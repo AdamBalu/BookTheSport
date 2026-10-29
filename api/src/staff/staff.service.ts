@@ -115,8 +115,10 @@ export class StaffService {
 
     const { user, isNew } = await this.findOrCreateUser(email, input.staff)
     if (!user.enabled) throw accountDisabled()
-    await this.keycloak.grantStaffRole(user.id)
+    // Untrusted credentials go before the role: an unverified account never holds `staff` with a password or OTP
+    // someone else may have set.
     const credentials = isNew ? new Set<string>() : await this.trustedCredentials(user)
+    await this.keycloak.grantStaffRole(user.id)
 
     const memberId = await this.tenantDb.run(centreId, (tx) => this.saveMember(tx, centreId, input, user, isNew))
 
@@ -158,6 +160,7 @@ export class StaffService {
       const cooldownStart = new Date(now.getTime() - RESEND_COOLDOWN_MS)
       const { count } = await tx.staffMember.updateMany({
         where: {
+          centreId,
           id: staffMemberId,
           OR: [{ invitationSentAt: null }, { invitationSentAt: { lte: cooldownStart } }],
         },
@@ -180,7 +183,7 @@ export class StaffService {
     } catch (err: unknown) {
       await this.tenantDb.run(centreId, (tx) =>
         tx.staffMember.updateMany({
-          where: { id: staffMemberId, invitationSentAt: now },
+          where: { centreId, id: staffMemberId, invitationSentAt: now },
           data: { invitationSentAt: claimed.previous },
         }),
       )
@@ -294,7 +297,11 @@ export class StaffService {
     const credentials = await this.keycloak.getCredentials(user.id)
     if (user.emailVerified) return new Set(credentials.map((credential) => credential.type))
     const kept: string[] = []
-    for (const credential of credentials) {
+    // The password first: if a later deletion fails, the account is at worst left without a known password.
+    const ordered = [...credentials].sort(
+      (a, b) => Number(b.type === PASSWORD_CREDENTIAL) - Number(a.type === PASSWORD_CREDENTIAL),
+    )
+    for (const credential of ordered) {
       if (UNTRUSTED_WHEN_UNVERIFIED.includes(credential.type)) {
         await this.keycloak.deleteCredential(user.id, credential.id)
       } else {

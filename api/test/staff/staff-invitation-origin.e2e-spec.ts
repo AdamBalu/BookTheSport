@@ -51,8 +51,6 @@ describe('StaffController invitation link behind a trusted proxy (TRUST_PROXY=1)
       })
     expect(res.status).toBe(201)
     expect(res.body.invitationSentAt).toEqual(expect.any(String))
-    expect(keycloakAdminFake.setupEmails.map((mail) => mail.redirectUri)).toEqual([
-      `http://jih.${TEST_BASE_DOMAIN}:8443/`,
-    ])
+    expect(keycloakAdminFake.setupEmails.map((mail) => mail.redirectUri)).toEqual([`http://jih.${TEST_BASE_DOMAIN}/`])
   })
 })

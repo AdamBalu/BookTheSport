@@ -13,7 +13,7 @@ const CLIENT_ID = 'test-api-admin'
 const CLIENT_SECRET = 'test-api-admin-secret'
 const WEB_CLIENT_ID = 'test-web'
 /** The web client's registered redirect URIs (PUBLIC_WEB_SCHEME / PUBLIC_WEB_PORT in .env.test). */
-const REGISTERED_REDIRECTS = ['http://jih.bookthesport.test:8443/', 'http://sever.bookthesport.test:8443/']
+const REGISTERED_REDIRECTS = ['http://jih.bookthesport.test/', 'http://sever.bookthesport.test/']
 
 const STAFF_ROLE = { id: 'role-staff', name: 'staff' }
 const PLATFORM_ADMIN_ROLE = { id: 'role-platform-admin', name: 'platform_admin' }

@@ -18,8 +18,8 @@ import { expectStaffProtected } from '../utils/security.utils'
 
 const STAFF = `/${STAFF_TAG}`
 const JIH_HOST = `jih.${TEST_BASE_DOMAIN}`
-/** PUBLIC_WEB_SCHEME and PUBLIC_WEB_PORT in test/config/.env.test. */
-const JIH_ORIGIN = `http://${JIH_HOST}:8443/`
+/** PUBLIC_WEB_SCHEME in test/config/.env.test, no PUBLIC_WEB_PORT. */
+const JIH_ORIGIN = `http://${JIH_HOST}/`
 const UNKNOWN_ID = '00000000-0000-4000-8000-00000000dead'
 const TX_PROBE = 'keycloak-tx-probe'
 const FIXTURE_STAFF: readonly TestUsername[] = [
@@ -301,7 +301,7 @@ describe('StaffController', () => {
         email: 'unverified@example.com',
         firstName: 'Un',
         lastName: 'Verified',
-        credentials: ['password', 'otp'],
+        credentials: ['otp', 'password'],
       })
       const res = await api()
         .post(STAFF)
@@ -310,7 +310,10 @@ describe('StaffController', () => {
         .send({ ...invitation, email: 'unverified@example.com' })
       expect(res.status).toBe(201)
       expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('createUser')
+      // Deleted password first, both before the role grant.
       expect(keycloakAdminFake.deletedCredentials).toEqual(['password', 'otp'])
+      const operations = keycloakAdminFake.calls.map((call) => call.operation)
+      expect(operations.lastIndexOf('deleteCredential')).toBeLessThan(operations.indexOf('grantStaffRole'))
       expect(keycloakAdminFake.users.get(user.id)?.credentials).toEqual([])
       expect(keycloakAdminFake.setupEmails).toEqual([
         expect.objectContaining({ userId: user.id, actions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP', 'VERIFY_EMAIL'] }),
