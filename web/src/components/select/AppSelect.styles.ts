@@ -63,13 +63,13 @@ export const Option = styled('li')(({ theme }) => ({
   fontSize: px(tokens.type.label.size),
   ...trackHover('background-color'),
   '& .lead': { display: 'inline-flex', color: theme.vars.palette.text.secondary },
-  '& .check': { color: theme.vars.palette.primary.main, visibility: 'hidden', flex: '0 0 auto' },
+  '& .check': { color: theme.vars.palette.accentInk, visibility: 'hidden', flex: '0 0 auto' },
   '&:hover, &[data-active="true"]': { backgroundColor: theme.vars.palette.accentTint },
   '&[aria-selected="true"]': {
     fontWeight: tokens.type.label.weight,
     color: theme.vars.palette.accentStrong,
     backgroundColor: theme.vars.palette.accentTint,
-    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
+    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
     '& .check': { visibility: 'visible' },
   },
   '&[aria-disabled="true"]': {

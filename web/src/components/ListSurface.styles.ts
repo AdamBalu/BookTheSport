@@ -39,7 +39,7 @@ export const ListRowButton = styled(ButtonBase)(({ theme }) => ({
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
   '& > svg': { color: theme.vars.palette.text.secondary },
   '&.Mui-focusVisible': {
-    outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(-space.focusRing * 2),
   },
 }))

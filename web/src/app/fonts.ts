@@ -1,0 +1,6 @@
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/manrope'
+import '@fontsource-variable/outfit'
+import '@fontsource-variable/sora'
+import '@fontsource-variable/source-sans-3'

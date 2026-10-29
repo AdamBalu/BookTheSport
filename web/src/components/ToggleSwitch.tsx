@@ -25,7 +25,7 @@ export const ToggleSwitch = styled(Switch)(({ theme }) => ({
       '& + .MuiSwitch-track': { backgroundColor: theme.vars.palette.primary.main, opacity: 1 },
     },
     '&.Mui-focusVisible + .MuiSwitch-track': {
-      outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
       outlineOffset: px(space.focusRing),
     },
     '&.Mui-disabled + .MuiSwitch-track': { opacity: space.disabledOpacity },

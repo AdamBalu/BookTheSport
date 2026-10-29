@@ -40,6 +40,6 @@ export const Badge = styled('span', { shouldForwardProp: (prop) => prop !== 'ton
     display: 'grid',
     placeItems: 'center',
     backgroundColor: tone === 'accent' ? theme.vars.palette.accentTint : theme.vars.palette.warningTint,
-    color: tone === 'accent' ? theme.vars.palette.primary.main : theme.vars.palette.warning.main,
+    color: tone === 'accent' ? theme.vars.palette.accentInk : theme.vars.palette.warning.main,
   }),
 )

@@ -24,7 +24,7 @@ export const Input = styled(InputBase, { shouldForwardProp: (prop) => prop !== '
     ...(onSurface && { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' }),
     '&.Mui-focused': {
       backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.primary.main}`,
+      boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.accentInk}`,
     },
     '&.Mui-error': { boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.error.main}` },
   }),

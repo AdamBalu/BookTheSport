@@ -6,9 +6,10 @@ import { App } from 'src/app/App'
 import { ShellProviders } from 'src/app/providers'
 import { boot } from 'src/centre/boot'
 import { BootFallbackView } from 'src/centre/BootFallbackView'
+import { waitForFonts } from 'src/centre/waitForFonts'
 import { env } from 'src/config/env'
 
-import '@fontsource-variable/manrope'
+import 'src/app/fonts'
 
 if (env.SENTRY_DSN) {
   Sentry.init({
@@ -22,9 +23,11 @@ if (env.SENTRY_DSN) {
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')
 
-const { context, language, i18n, theme } = boot()
+const { context, language, i18n, theme, fontPair } = boot()
 document.documentElement.lang = language
 if (context.kind === 'ok') document.title = context.centre.name
+
+await waitForFonts(fontPair)
 
 createRoot(root).render(
   <StrictMode>

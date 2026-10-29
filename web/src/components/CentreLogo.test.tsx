@@ -1,0 +1,27 @@
+import { screen } from '@testing-library/react'
+
+import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
+import { renderWithProviders } from 'src/test/render'
+
+import { CentreLogo } from './CentreLogo'
+
+describe('CentreLogo', () => {
+  it("shows the centre's logo at its stored size next to the name", () => {
+    renderWithProviders(<CentreLogo />, { centre: jihCentre })
+
+    const logo = screen.getByRole('presentation')
+    expect(logo).toHaveAttribute('src', jihCentre.look?.logo?.url)
+    expect(logo).toHaveAttribute('width', '1024')
+    expect(logo).toHaveAttribute('height', '1024')
+    expect(screen.getByText('Sportcentrum Jih')).toBeInTheDocument()
+    expect(screen.queryByText('SJ')).not.toBeInTheDocument()
+  })
+
+  it('falls back to the initials without a logo', () => {
+    renderWithProviders(<CentreLogo />, { centre: severCentre })
+
+    expect(screen.queryByRole('presentation')).not.toBeInTheDocument()
+    expect(screen.getByText('SS')).toBeInTheDocument()
+    expect(screen.getByText('Sportcentrum Sever')).toBeInTheDocument()
+  })
+})

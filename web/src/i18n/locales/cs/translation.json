@@ -213,5 +213,13 @@
   "staffHome": {
     "title": "Jste přihlášeni",
     "body": "{{role}} · {{centre}}. Pro vaši roli tu zatím nic není."
+  },
+  "look": {
+    "fontPair": {
+      "manrope": "Manrope · Manrope",
+      "outfitInter": "Outfit · Inter",
+      "soraSourceSans3": "Sora · Source Sans 3",
+      "frauncesInter": "Fraunces · Inter"
+    }
   }
 }

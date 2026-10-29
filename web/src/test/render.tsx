@@ -33,7 +33,7 @@ export const renderWithProviders = (
     ...render(
       <AxiosAuthBinder>
         <QueryClientProvider client={queryClient}>
-          <ThemeProvider theme={createAppTheme(centre.brand)}>
+          <ThemeProvider theme={createAppTheme(centre.look)}>
             <SnackbarProvider>
               <CurrentCentreContext value={centre}>
                 <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>

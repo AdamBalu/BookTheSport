@@ -90,6 +90,6 @@ export const TabLink = styled(NavLink)(({ theme }) => ({
   lineHeight: type.tabLabel.lineHeight,
   color: theme.vars.palette.text.secondary,
   textDecoration: 'none',
-  '&.active': { color: theme.vars.palette.primary.main },
+  '&.active': { color: theme.vars.palette.accentInk },
   ...focusRing(theme),
 }))

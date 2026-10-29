@@ -33,7 +33,7 @@ export const Field = styled('div')(({ theme }) => ({
 export const RangeInput = styled(InputBase)(({ theme }) => ({
   width: space.rangeFieldWidth,
   '&[data-active="true"]': {
-    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
+    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
   },
 }))
 

@@ -21,10 +21,10 @@ const TriggerRoot = styled(ButtonBase)(({ theme }) => ({
   color: theme.vars.palette.text.primary,
   whiteSpace: 'nowrap',
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  '& .lead': { display: 'inline-flex', color: theme.vars.palette.primary.main },
+  '& .lead': { display: 'inline-flex', color: theme.vars.palette.accentInk },
   '& .chevron': { color: theme.vars.palette.text.secondary, fontSize: space.chevron },
   '&.Mui-focusVisible': {
-    outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(space.focusRing),
   },
   ...pressable(),

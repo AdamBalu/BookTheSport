@@ -23,6 +23,6 @@ export const Legend = styled(StaggerGroup)(({ theme }) => ({
   color: theme.vars.palette.text.secondary,
   '& > span': { display: 'inline-flex', alignItems: 'center', gap: theme.spacing(3) },
   '& i': { width: space.legendDot, height: space.legendDot, borderRadius: space.dotRadius },
-  '& .free': { backgroundColor: theme.vars.palette.primary.main },
+  '& .free': { backgroundColor: theme.vars.palette.accentInk },
   '& .soldOut': { backgroundColor: theme.vars.palette.divider },
 }))

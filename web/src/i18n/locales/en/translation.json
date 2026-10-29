@@ -209,5 +209,13 @@
   "staffHome": {
     "title": "You are signed in",
     "body": "{{role}} · {{centre}}. There is nothing here for your role yet."
+  },
+  "look": {
+    "fontPair": {
+      "manrope": "Manrope · Manrope",
+      "outfitInter": "Outfit · Inter",
+      "soraSourceSans3": "Sora · Source Sans 3",
+      "frauncesInter": "Fraunces · Inter"
+    }
   }
 }

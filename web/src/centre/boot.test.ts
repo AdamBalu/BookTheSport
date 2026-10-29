@@ -18,8 +18,11 @@ describe('boot', () => {
     const jih = bootWith(jihCentre)
     const sever = bootWith(severCentre)
 
-    expect(jih.theme.colorSchemes.light?.palette.primary.main).toBe(jihCentre.brand?.accent)
-    expect(sever.theme.colorSchemes.light?.palette.primary.main).toBe(severCentre.brand?.accent)
+    expect(jih.theme.colorSchemes.light?.palette.primary.main).toBe(jihCentre.look?.palette.light.accent)
+    expect(sever.theme.colorSchemes.light?.palette.primary.main).toBe(severCentre.look?.palette.light.accent)
+    expect(sever.theme.colorSchemes.dark?.palette.accentInk).toBe(severCentre.look?.palette.dark.accentInk)
+    expect(jih.fontPair).toBe('manrope')
+    expect(sever.fontPair).toBe('outfit_inter')
   })
 
   it("starts in the centre's language unless the user chose another one", () => {
@@ -33,9 +36,10 @@ describe('boot', () => {
   })
 
   it('boots the base design when no centre resolved', () => {
-    const { context, theme } = bootWith(null)
+    const { context, theme, fontPair } = bootWith(null)
 
     expect(context.kind).toBe('notFound')
+    expect(fontPair).toBe('manrope')
     expect(theme.colorSchemes.light?.palette.primary.main).toBe(tokens.color.light.accent)
   })
 })

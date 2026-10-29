@@ -20,5 +20,5 @@
     "paths": { "src/*": ["./src/*"] }
   },
   "include": ["src"],
-  "exclude": ["src/app/keycloakThemeAssets.test.ts"]
+  "exclude": ["src/app/keycloakThemeAssets.test.ts", "src/app/fontPairs.test.ts", "src/test/woff2.ts"]
 }

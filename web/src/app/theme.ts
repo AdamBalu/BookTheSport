@@ -1,8 +1,11 @@
 import { createTheme, type CSSObject, type CSSProperties, type Theme } from '@mui/material/styles'
 
-import { type CentreBrand, deriveBrand } from './brand'
+import { basePalette } from './basePalette'
+import { DEFAULT_FONT_PAIR, FONT_PAIRS } from './fontPairs'
 import { motion, pressable } from './motion'
 import { mockupTokens, tokens } from './tokens'
+
+import type { CentreLookDto, SchemePaletteDto } from 'src/api/model'
 
 type Shadows = { card: string; popover: string }
 type TypeScale = { size: number; weight: number; lineHeight: number; letterSpacing?: string }
@@ -15,6 +18,7 @@ declare module '@mui/material/styles' {
   interface Palette {
     accentTint: string
     accentStrong: string
+    accentInk: string
     successTint: string
     warningTint: string
     successSoft: string
@@ -24,6 +28,7 @@ declare module '@mui/material/styles' {
   interface PaletteOptions {
     accentTint?: string
     accentStrong?: string
+    accentInk?: string
     successTint?: string
     warningTint?: string
     successSoft?: string
@@ -73,12 +78,12 @@ const scale = ({ size, weight, lineHeight, letterSpacing }: TypeScale): CSSPrope
   ...(letterSpacing ? { letterSpacing } : {}),
 })
 
-const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
+const scheme = (mode: 'light' | 'dark', accent: SchemePaletteDto) => {
   const color = tokens.color[mode]
-  const accent = deriveBrand(brand?.accent ?? tokens.color.light.accent)[mode]
   return {
     palette: {
       primary: { main: accent.accent, contrastText: accent.onAccent, dark: accent.accentStrong },
+      secondary: { main: accent.secondary, contrastText: accent.onSecondary },
       success: { main: color.success },
       warning: { main: color.warning },
       error: { main: color.danger },
@@ -87,6 +92,7 @@ const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
       divider: color.border,
       accentTint: accent.accentTint,
       accentStrong: accent.accentStrong,
+      accentInk: accent.accentInk,
       successTint: color.successTint,
       warningTint: mockupTokens.color[mode].warningTint,
       successSoft: mockupTokens.color[mode].successSoft,
@@ -101,22 +107,28 @@ const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
 
 export const focusRing = (theme: Theme): CSSObject => ({
   '&.Mui-focusVisible, &:focus-visible': {
-    outline: `${px(mockupTokens.space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+    outline: `${px(mockupTokens.space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(mockupTokens.space.focusRing),
   },
 })
 
-export const createAppTheme = (brand?: CentreBrand | null): Theme =>
-  createTheme({
-    cssVariables: { colorSchemeSelector: 'class' },
-    colorSchemes: { light: scheme('light', brand ?? null), dark: scheme('dark', brand ?? null) },
+type ThemeScope = { cssVarPrefix?: string; rootSelector?: string }
+
+export const createAppTheme = (
+  look: Pick<CentreLookDto, 'fontPair' | 'palette'> | null,
+  scope: ThemeScope = {},
+): Theme => {
+  const palette = look?.palette ?? basePalette
+  const fonts = FONT_PAIRS[look?.fontPair ?? DEFAULT_FONT_PAIR]
+  return createTheme({
+    cssVariables: { colorSchemeSelector: 'class', ...scope },
+    colorSchemes: { light: scheme('light', palette.light), dark: scheme('dark', palette.dark) },
     spacing: SPACING_UNIT,
     shape: { borderRadius: tokens.space.radius },
-    // @fontsource-variable registers the family as "Manrope Variable"; the §7 stack follows it.
     typography: {
-      fontFamily: `'Manrope Variable', ${tokens.font.family}`,
-      h1: scale(tokens.type.pageTitle),
-      h2: scale(tokens.type.cardTitle),
+      fontFamily: fonts.body,
+      h1: { ...scale(tokens.type.pageTitle), fontFamily: fonts.heading },
+      h2: { ...scale(tokens.type.cardTitle), fontFamily: fonts.heading },
       body1: scale(tokens.type.body),
       button: { ...scale(tokens.type.button), textTransform: 'none' },
       subtitle1: scale(tokens.type.label),
@@ -136,6 +148,7 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
             color: theme.vars.palette.text.primary,
             WebkitFontSmoothing: 'antialiased',
           },
+          'button, input, select, textarea': { fontFamily: 'inherit' },
         }),
       },
       MuiTypography: {
@@ -163,7 +176,10 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
             borderRadius: px(mockupTokens.space.controlRadius),
             ...scale(tokens.type.label),
           }),
-          text: ({ theme }) => ({ '&:hover': { backgroundColor: theme.vars.palette.accentTint } }),
+          text: ({ theme }) => ({
+            color: theme.vars.palette.accentInk,
+            '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+          }),
         },
       },
       MuiIconButton: {
@@ -188,11 +204,14 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
             boxShadow: theme.vars.palette.shadow.card,
             paddingInline: theme.spacing(layout.card),
             '&.Mui-focused': {
-              boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.primary.main}`,
+              boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.accentInk}`,
             },
           }),
           input: { padding: 0 },
         },
+      },
+      MuiCircularProgress: {
+        styleOverrides: { colorPrimary: ({ theme }) => ({ color: theme.vars.palette.accentInk }) },
       },
       MuiCard: {
         styleOverrides: {
@@ -253,3 +272,4 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
       },
     },
   })
+}

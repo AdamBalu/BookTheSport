@@ -29,10 +29,10 @@ export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'inv
     '&:hover': { backgroundColor: theme.vars.palette.accentTint },
     '&:has(input:checked)': {
       backgroundColor: theme.vars.palette.accentTint,
-      boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
+      boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
     },
     '&:has(input:focus-visible)': {
-      outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
       outlineOffset: px(space.focusRing),
     },
   }),

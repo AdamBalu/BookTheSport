@@ -28,7 +28,7 @@ const Day = styled(PickerDay)(({ theme }) => ({
   ...trackHover('background-color'),
   '&:hover, &:focus': { backgroundColor: theme.vars.palette.accentTint },
   '&:focus-visible': {
-    outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(-space.focusRing),
   },
   '& .dot': {
@@ -37,7 +37,7 @@ const Day = styled(PickerDay)(({ theme }) => ({
     borderRadius: space.dotRadius,
     backgroundColor: 'transparent',
   },
-  '&[data-availability="free"] .dot': { backgroundColor: theme.vars.palette.primary.main },
+  '&[data-availability="free"] .dot': { backgroundColor: theme.vars.palette.accentInk },
   '&[data-availability="soldOut"]': { color: theme.vars.palette.text.secondary },
   '&[data-availability="soldOut"] .dot': { backgroundColor: theme.vars.palette.divider },
   '&.MuiPickerDay-today:not(.Mui-selected)': {
