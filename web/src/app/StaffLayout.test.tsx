@@ -18,6 +18,7 @@ describe('StaffLayout', () => {
     expect(await screen.findByText('Martin S.')).toBeInTheDocument()
     expect(screen.getByText('Centre admin')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Staff' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Look' })).toHaveAttribute('href', '/admin/look')
     await signOutAndExpectCleared(user, auth, queryClient)
   })
 
@@ -27,6 +28,7 @@ describe('StaffLayout', () => {
 
     expect(await screen.findByText('Reception')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Look' })).not.toBeInTheDocument()
   })
 })
 

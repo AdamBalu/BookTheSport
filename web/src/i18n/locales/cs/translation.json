@@ -4,7 +4,9 @@
     "profile": "Profil",
     "staff": "Personál",
     "account": "Účet",
-    "signOut": "Odhlásit se"
+    "signOut": "Odhlásit se",
+    "settings": "Nastavení",
+    "look": "Vzhled"
   },
   "languages": {
     "cs": "Čeština",
@@ -181,7 +183,18 @@
     "OWN_ACCESS_CHANGE": "Vlastní roli ani přístup změnit nemůžete.",
     "STAFF_ALREADY_ACTIVE": "Tento člen personálu už má přihlášení nastavené.",
     "IDENTITY_UNAVAILABLE": "Přihlašovací služba teď neodpovídá. Zkuste to prosím za chvíli.",
-    "STAFF_ACCOUNT_DISABLED": "K tomuto e-mailu patří zablokovaný účet, pozvat ho nelze."
+    "STAFF_ACCOUNT_DISABLED": "K tomuto e-mailu patří zablokovaný účet, pozvat ho nelze.",
+    "BRAND_COLOUR_UNREADABLE": "Tuto barvu nelze použít, text na ní by nebyl čitelný.",
+    "INVALID_LOGO": "Logo už neplatí. Nahrajte ho prosím znovu.",
+    "FILE_TYPE_NOT_ALLOWED": "Tento typ souboru nahrát nelze.",
+    "FILE_TOO_LARGE": "Soubor je příliš velký.",
+    "IMAGE_TOO_SMALL": "Obrázek je příliš malý.",
+    "IMAGE_UNREADABLE": "Obrázek se nepodařilo přečíst.",
+    "PHOTO_LIMIT_REACHED": "Víc fotek už centrum mít nemůže.",
+    "PHOTO_ORDER_MISMATCH": "Fotky se mezitím změnily. Načtěte stránku znovu.",
+    "MAP_LOCATION_INCOMPLETE": "Vyplňte zeměpisnou šířku i délku, nebo ani jednu.",
+    "SVG_NOT_SUPPORTED": "Tohle SVG neumíme zpracovat. Nahrajte prosím PNG.",
+    "LOGO_UPLOAD_LIMIT_REACHED": "Nahráli jste už hodně log bez zveřejnění. Zveřejněte vzhled, nebo to zkuste později."
   },
   "components": {
     "select": {
@@ -220,6 +233,74 @@
       "outfitInter": "Outfit · Inter",
       "soraSourceSans3": "Sora · Source Sans 3",
       "frauncesInter": "Fraunces · Inter"
+    },
+    "title": "Vzhled",
+    "subtitle": "Změny uvidíte hned v náhledu, zákazníci po zveřejnění",
+    "publish": "Zveřejnit vzhled",
+    "published": "Vzhled je zveřejněný",
+    "loadError": "Vzhled se nepodařilo načíst",
+    "checkFailed": "Kontrast barev se nepodařilo ověřit. Zkuste to znovu.",
+    "logo": {
+      "title": "Logo",
+      "drop": "Přetáhněte sem nové logo",
+      "uploading": "Nahráváme logo…",
+      "hint": "SVG nebo PNG, alespoň 512 px · v záhlaví",
+      "svgNotSupported": {
+        "text": "Převeďte text v logu na křivky, nebo nahrajte PNG.",
+        "filter": "Logo používá filtry nebo efekty. Odstraňte je, nebo nahrajte PNG.",
+        "image": "Logo obsahuje vložený obrázek. Nahrajte ho rovnou jako PNG.",
+        "external_reference": "Logo odkazuje na jiné soubory. Uložte ho jako samostatné SVG, nebo nahrajte PNG.",
+        "too_complex": "Logo je příliš složité. Zjednodušte ho, nebo nahrajte PNG.",
+        "unsupported_content": "Logo obsahuje prvky, které neumíme zobrazit. Nahrajte prosím PNG."
+      }
+    },
+    "colours": {
+      "title": "Barvy",
+      "accent": "Hlavní barva",
+      "secondary": "Doplňková barva",
+      "accentCaption": "{{value}} · tmavý režim {{dark}}",
+      "secondaryOnWhite": "{{value}} · text na ní bílý",
+      "secondaryOnInk": "{{value}} · text na ní tmavý",
+      "readable": "Kontrast OK {{ratio}} : 1",
+      "unreadable": "Nelze použít",
+      "attempt": "Zkusili jste {{value}}",
+      "attemptReason": "Bílý text má kontrast {{white}} : 1, tmavý {{ink}} : 1. Pro čitelnost potřebujeme aspoň 4,5 : 1.",
+      "suggestion": "Nejbližší čitelný odstín: {{value}}, kontrast {{ratio}} : 1",
+      "apply": "Použít",
+      "applyLabel": "Použít {{value}}"
+    },
+    "fonts": {
+      "title": "Písmo",
+      "label": "Dvojice písem",
+      "note": "Všechna písma hostujeme sami a mají českou i slovenskou diakritiku."
+    },
+    "fontPairCaption": {
+      "manrope": "Výchozí, měkké a čisté",
+      "outfitInter": "Sportovní nadpisy, neutrální text",
+      "soraSourceSans3": "Technické, úsporné",
+      "frauncesInter": "Elegantní nadpisy pro wellness"
+    },
+    "details": {
+      "title": "Veřejné údaje centra",
+      "caption": "Název, adresa, mapa, kontakty, fotky, provozní řád a obchodní podmínky"
+    },
+    "preview": {
+      "title": "Živý náhled",
+      "subtitle": "Rezervace zákazníka",
+      "light": "Fresh snow",
+      "dark": "Winter night",
+      "time": "9:41",
+      "signal": "●●●",
+      "day1": "Čt",
+      "day2": "Pá",
+      "day3": "So",
+      "slot": "18:00–19:00",
+      "promo": "Akce",
+      "service": "Squash · Kurt 2 · 60 min",
+      "priceLabel": "Studentská cena",
+      "price": "370 Kč",
+      "continue": "Pokračovat",
+      "note": "Náhled používá stejné komponenty jako stránky zákazníka. Vzhled je na stránce hned od prvního vykreslení."
     }
   }
 }
