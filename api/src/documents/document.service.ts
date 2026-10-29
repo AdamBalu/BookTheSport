@@ -9,6 +9,7 @@ import { describeError } from '../common/exceptions/error-description'
 import { browserFileUrl } from '../files/config'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
+import { CentreContextStore } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
 import { ImageDocumentKind, ImagePipeline } from './image-pipeline'
 import { publicImageRow } from './public-image-row'
@@ -50,6 +51,7 @@ export class DocumentService {
     private readonly pipeline: ImagePipeline,
     private readonly store: DocumentStore,
     private readonly logger: CustomLogger,
+    private readonly centres: CentreContextStore,
   ) {}
 
   /**
@@ -62,6 +64,7 @@ export class DocumentService {
     input: StoreImageInput,
     link?: (tx: TenantTx, image: StoredImage) => Promise<void>,
   ): Promise<StoredImage> {
+    this.assertResolvedCentre(input.centreId)
     const processed = await this.pipeline.process(input.kind, input.bytes)
     const row = publicImageRow(input.centreId, randomUUID(), input.kind, processed)
     const image: StoredImage = {
@@ -89,6 +92,7 @@ export class DocumentService {
    * served. The row is read in its own `TenantDb.run`; the bytes stream after it, outside any transaction.
    */
   async openPublic(centreId: string, documentId: string): Promise<PublicFile | null> {
+    this.assertResolvedCentre(centreId)
     const document = await this.tenantDb.run(centreId, (tx) =>
       tx.document.findFirst({
         where: { id: documentId, sensitivity: DocumentSensitivity.public, deletedAt: null },
@@ -98,6 +102,29 @@ export class DocumentService {
     if (!document) return null
     const stream = await this.store.open(document.storageKey)
     return { contentType: document.contentType, byteSize: document.byteSize, sha256: document.sha256, stream }
+  }
+
+  /**
+   * Deletes a Document row inside the caller's tenant transaction (whatever pointed to it must be unlinked first) and
+   * answers its storage key: the caller removes the file with `removeFiles` after the commit, never before.
+   */
+  async deleteDocument(tx: TenantTx, documentId: string): Promise<string> {
+    const { storageKey } = await tx.document.delete({ where: { id: documentId }, select: { storageKey: true } })
+    return storageKey
+  }
+
+  /** After the commit that deleted their rows (design §3): best effort, each failure logged. */
+  async removeFiles(storageKeys: readonly string[]): Promise<void> {
+    for (const storageKey of storageKeys) await this.removeFile(storageKey)
+  }
+
+  /**
+   * Inside a request the centre is the one it resolved to, never another (review finding 9): a caller passing a
+   * different id is a bug. Outside a request (seed, jobs) no centre is resolved and the explicit id stands.
+   */
+  private assertResolvedCentre(centreId: string): void {
+    const resolved = this.centres.get()
+    if (resolved && resolved.id !== centreId) throw new Error('The document centre is not the resolved centre.')
   }
 
   /** Best effort: a file left behind is only wasted space, never served (no row points to it). */

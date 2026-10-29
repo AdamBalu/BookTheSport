@@ -2,6 +2,7 @@ import { JwtService } from '@nestjs/jwt'
 
 import { TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
 import { RS256 } from '../../src/auth/authentication/strategies/jwt.strategy'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 
 // Test-only keypair generated for this project (openssl genrsa); the public half is JWT_PUBLIC_KEY in test/config/.env.test.
 const JWT_PRIVATE_KEY =
@@ -55,4 +56,13 @@ export function getAuthHeader(identity: TestUsername, options: TokenOptions = {}
   }
   const token = jwt.sign(payload, { secret: JWT_PRIVATE_KEY, algorithm: RS256 })
   return { Authorization: `Bearer ${token}` }
+}
+
+/** The seeded UserAccount id of a realm test user: the actor id in `updatedBy` and audit entries. */
+export async function accountIdOf(db: ExtendedPrismaClient, identity: TestUsername): Promise<string> {
+  const account = await db.userAccount.findUniqueOrThrow({
+    where: { keycloakSubject: TEST_IDENTITIES[identity].subject },
+    select: { id: true },
+  })
+  return account.id
 }

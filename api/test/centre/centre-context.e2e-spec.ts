@@ -6,11 +6,72 @@ import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
 import { createTestApp } from '../create-app'
-import { centreUrl, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
+import { centreUrl, inCentre, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
+import { BASE_ACCENT_PALETTE } from '../utils/look.fixtures'
 
 const CONTEXT_PATH = `/${CENTRE_CONTEXT_TAG}`
 const SCRIPT_PATH = `/${CENTRE_CONTEXT_SCRIPT_PATH}`
 const SCRIPT_PREFIX = 'window.__CENTRE_CONTEXT__='
+
+/** The Keycloak pages' origin (KEYCLOAK_PUBLIC_ORIGIN in test/config/.env.test). */
+const KEYCLOAK_ORIGIN = 'http://localhost:8180'
+
+/** The derived palettes (rule R2) of the seeded colours; jih's accent is the base, so its accent fields are verbatim. */
+const JIH_LOOK = {
+  fontPair: 'manrope',
+  logo: null,
+  palette: BASE_ACCENT_PALETTE,
+}
+
+const SEVER_LOOK = {
+  fontPair: 'manrope',
+  logo: null,
+  palette: {
+    light: {
+      accent: '#F5D547',
+      onAccent: '#201B08',
+      accentTint: '#FEFCF2',
+      accentStrong: '#887300',
+      accentInk: '#867100',
+      secondary: '#1D4ED8',
+      onSecondary: '#FFFFFF',
+    },
+    dark: {
+      accent: '#FAD400',
+      onAccent: '#201B08',
+      accentTint: '#404022',
+      accentStrong: '#FFFFFD',
+      accentInk: '#FAD400',
+      secondary: '#1D4ED8',
+      onSecondary: '#FFFFFF',
+    },
+  },
+}
+
+const SKRIPT_LOOK = {
+  fontPair: 'manrope',
+  logo: null,
+  palette: {
+    light: {
+      accent: '#6D28D9',
+      onAccent: '#FFFFFF',
+      accentTint: '#F5F0FC',
+      accentStrong: '#511BA4',
+      accentInk: '#6D28D9',
+      secondary: '#14202B',
+      onSecondary: '#FFFFFF',
+    },
+    dark: {
+      accent: '#9972FF',
+      onAccent: '#1B1829',
+      accentTint: '#2E2F50',
+      accentStrong: '#BAA8FF',
+      accentInk: '#9972FF',
+      secondary: '#14202B',
+      onSecondary: '#FFFFFF',
+    },
+  },
+}
 
 const JIH = {
   id: CENTRE_IDS.jih,
@@ -20,7 +81,7 @@ const JIH = {
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
-  brand: { accent: '#0F7C6E', secondary: '#F2C14E', tertiary: null },
+  look: JIH_LOOK,
 }
 
 const SEVER = {
@@ -31,7 +92,7 @@ const SEVER = {
   currency: 'EUR',
   defaultLanguage: 'en',
   timezone: 'Europe/Bratislava',
-  brand: { accent: '#F5D547', secondary: '#1D4ED8', tertiary: null },
+  look: SEVER_LOOK,
 }
 
 const SKRIPT = {
@@ -42,7 +103,7 @@ const SKRIPT = {
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
-  brand: { accent: '#6D28D9', secondary: '#14202B', tertiary: null },
+  look: SKRIPT_LOOK,
 }
 
 const CENTRE_NOT_FOUND = { statusCode: 404, code: 'CENTRE_NOT_FOUND', message: 'No centre is served at this address.' }
@@ -87,17 +148,40 @@ describe('CentreContextController', () => {
       expect(context.body).toEqual(JIH)
     })
 
-    it('answers with Vary: Host, X-Forwarded-Host and Cache-Control: private, no-cache', async () => {
+    it('answers with Vary: Host, X-Forwarded-Host, Origin and Cache-Control: private, no-cache', async () => {
       const res = await api().get(centreUrl('jih', CONTEXT_PATH))
-      expect(res.headers.vary).toBe('Host, X-Forwarded-Host')
+      expect(res.headers.vary).toBe('Host, X-Forwarded-Host, Origin')
       expect(res.headers['cache-control']).toBe('private, no-cache')
     })
 
-    it('allows no cross-origin use: the web reaches the api same-origin through /api (ADR-0009)', async () => {
-      const res = await api()
+    it('allows no other cross-origin use: the web reaches the api same-origin through /api (ADR-0009)', async () => {
+      const preflight = await api()
         .options(centreUrl('jih', CONTEXT_PATH))
         .set({ Origin: 'http://evil.test', 'Access-Control-Request-Method': 'GET' })
-      expect(res.headers['access-control-allow-origin']).toBeUndefined()
+      expect(preflight.headers['access-control-allow-origin']).toBeUndefined()
+      const evil = await api().get(centreUrl('jih', CONTEXT_PATH)).set({ Origin: 'https://evil.example' }).expect(200)
+      expect(evil.headers['access-control-allow-origin']).toBeUndefined()
+    })
+
+    it('allows the Keycloak origin to read the JSON, without credentials (ADR-0027 draft)', async () => {
+      const res = await api().get(centreUrl('sever', CONTEXT_PATH)).set({ Origin: KEYCLOAK_ORIGIN }).expect(200)
+      expect(res.headers['access-control-allow-origin']).toBe(KEYCLOAK_ORIGIN)
+      expect(res.headers['access-control-allow-credentials']).toBeUndefined()
+      expect(res.body).toEqual(SEVER)
+    })
+
+    it('reads a stored unreadable colour as its suggestion: reading never fails (design §2)', async () => {
+      await inCentre(db, CENTRE_IDS.jih, (tx) =>
+        tx.centreSite.update({ where: { centreId: CENTRE_IDS.jih }, data: { accentColor: '#D9534F' } }),
+      )
+      try {
+        const res = await api().get(centreUrl('jih', CONTEXT_PATH)).expect(200)
+        expect(res.body.look.palette.light).toMatchObject({ accent: '#DD5652', onAccent: '#291513' })
+      } finally {
+        await inCentre(db, CENTRE_IDS.jih, (tx) =>
+          tx.centreSite.update({ where: { centreId: CENTRE_IDS.jih }, data: { accentColor: '#0F7C6E' } }),
+        )
+      }
     })
 
     it('ignores X-Forwarded-Host without TRUST_PROXY', async () => {
@@ -166,25 +250,26 @@ describe('CentreContextController', () => {
         currency: 'EUR',
         defaultLanguage: 'en',
         timezone: 'Europe/Prague',
-        brand: null,
+        look: null,
       })
     })
   })
 
   describe('[GET] /centre-context.js', () => {
     it('serves the escaped boot script with no-cache, an ETag and nosniff', async () => {
-      const res = await api().get(centreUrl('skript', SCRIPT_PATH))
+      const res = await api().get(centreUrl('skript', SCRIPT_PATH)).set({ Origin: KEYCLOAK_ORIGIN })
       expect(res.status).toBe(200)
       expect(res.headers['content-type']).toBe('application/javascript; charset=utf-8')
       expect(res.headers['cache-control']).toBe('private, no-cache')
       expect(res.headers.vary).toBe('Host, X-Forwarded-Host')
       expect(res.headers['x-content-type-options']).toBe('nosniff')
+      expect(res.headers['access-control-allow-origin']).toBeUndefined()
       expect(res.headers.etag).toEqual(expect.any(String))
       expect(res.text).toBe(
         `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
           '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
           '"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
-          '"brand":{"accent":"#6D28D9","secondary":"#14202B","tertiary":null}};',
+          `"look":${JSON.stringify(SKRIPT_LOOK)}};`,
       )
       expect(res.text).not.toContain('</script')
       expect(JSON.parse(res.text.slice(SCRIPT_PREFIX.length, -1))).toEqual(SKRIPT)

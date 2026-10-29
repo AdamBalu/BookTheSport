@@ -82,6 +82,15 @@ export const ConfigSchema = Joi.object({
   // The client the invitation e-mail's link signs in to.
   KEYCLOAK_WEB_CLIENT_ID: Joi.string().required(),
   INVITATION_LIFESPAN_HOURS: Joi.number().integer().positive().default(72),
+  // The Keycloak pages' origin (scheme://host[:port], no path): the one origin GET /centre-context answers with CORS
+  // (design §6, ADR-0027 draft). Stage and production must name theirs.
+  KEYCLOAK_PUBLIC_ORIGIN: Joi.string()
+    .pattern(/^https?:\/\/[a-z0-9.-]+(:[0-9]{1,5})?$/)
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.required(),
+      otherwise: Joi.optional().default('http://localhost:8180'),
+    }),
   // The centres' public web origin is <scheme>://<centre host>[:<port>]: links in e-mails (setup invitations) are built
   // from the resolved centre and these, never from request headers. No port = the scheme's default.
   PUBLIC_WEB_SCHEME: Joi.string().valid('http', 'https').default('https'),

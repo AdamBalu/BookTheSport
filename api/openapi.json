@@ -514,6 +514,148 @@
         ]
       }
     },
+    "/site/look/check": {
+      "post": {
+        "operationId": "SiteLook_check",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookColoursDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookCheckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/site/look": {
+      "put": {
+        "operationId": "SiteLook_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSiteLookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteLookDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/site/logo-uploads": {
+      "post": {
+        "operationId": "SiteLook_uploadLogo",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedImageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
     "/staff": {
       "get": {
         "operationId": "Staff_getAll",
@@ -765,10 +907,54 @@
           "en"
         ]
       },
-      "CentreBrandDto": {
+      "FontPair": {
+        "type": "string",
+        "enum": [
+          "manrope",
+          "outfit_inter",
+          "sora_source_sans_3",
+          "fraunces_inter"
+        ]
+      },
+      "ImageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height"
+        ]
+      },
+      "SchemePaletteDto": {
         "type": "object",
         "properties": {
           "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "onAccent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "accentTint": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "accentStrong": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "accentInk": {
             "type": "string",
             "pattern": "^#[0-9A-F]{6}$"
           },
@@ -776,16 +962,63 @@
             "type": "string",
             "pattern": "^#[0-9A-F]{6}$"
           },
-          "tertiary": {
+          "onSecondary": {
             "type": "string",
-            "nullable": true,
             "pattern": "^#[0-9A-F]{6}$"
           }
         },
         "required": [
           "accent",
+          "onAccent",
+          "accentTint",
+          "accentStrong",
+          "accentInk",
           "secondary",
-          "tertiary"
+          "onSecondary"
+        ]
+      },
+      "SchemePalettesDto": {
+        "type": "object",
+        "properties": {
+          "light": {
+            "$ref": "#/components/schemas/SchemePaletteDto"
+          },
+          "dark": {
+            "$ref": "#/components/schemas/SchemePaletteDto"
+          }
+        },
+        "required": [
+          "light",
+          "dark"
+        ]
+      },
+      "CentreLookDto": {
+        "type": "object",
+        "properties": {
+          "fontPair": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FontPair"
+              }
+            ]
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "palette": {
+            "$ref": "#/components/schemas/SchemePalettesDto"
+          }
+        },
+        "required": [
+          "fontPair",
+          "logo",
+          "palette"
         ]
       },
       "CentreContextDto": {
@@ -824,12 +1057,12 @@
           "timezone": {
             "type": "string"
           },
-          "brand": {
+          "look": {
             "nullable": true,
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/CentreBrandDto"
+                "$ref": "#/components/schemas/CentreLookDto"
               }
             ]
           }
@@ -842,7 +1075,7 @@
           "currency",
           "defaultLanguage",
           "timezone",
-          "brand"
+          "look"
         ]
       },
       "ErrorCode": {
@@ -1254,6 +1487,207 @@
           "lastName",
           "phone",
           "email"
+        ]
+      },
+      "LookColoursDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#0F7C6E"
+          },
+          "secondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#F2C14E"
+          }
+        },
+        "required": [
+          "accent",
+          "secondary"
+        ]
+      },
+      "ColourSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "contrast": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "contrast"
+        ]
+      },
+      "ColourCheckDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "readable": {
+            "type": "boolean"
+          },
+          "onColour": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "contrastWithWhite": {
+            "type": "number"
+          },
+          "contrastWithInk": {
+            "type": "number"
+          },
+          "darkValue": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "suggestion": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ColourSuggestionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "readable",
+          "onColour",
+          "contrastWithWhite",
+          "contrastWithInk",
+          "darkValue",
+          "suggestion"
+        ]
+      },
+      "LookCheckDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "$ref": "#/components/schemas/ColourCheckDto"
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/ColourCheckDto"
+          },
+          "palette": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SchemePalettesDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accent",
+          "secondary",
+          "palette"
+        ]
+      },
+      "UpdateSiteLookDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#0F7C6E"
+          },
+          "secondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#F2C14E"
+          },
+          "fontPair": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FontPair"
+              }
+            ]
+          },
+          "logoDocumentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "accent",
+          "secondary",
+          "fontPair",
+          "logoDocumentId"
+        ]
+      },
+      "SiteLookDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "secondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "fontPair": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FontPair"
+              }
+            ]
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "check": {
+            "$ref": "#/components/schemas/LookCheckDto"
+          }
+        },
+        "required": [
+          "accent",
+          "secondary",
+          "fontPair",
+          "logo",
+          "check"
+        ]
+      },
+      "UploadedImageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height",
+          "documentId"
         ]
       },
       "StaffMemberDto": {

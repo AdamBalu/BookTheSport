@@ -44,6 +44,9 @@ const RULES: Record<ImageDocumentKind, ImageRule> = {
   centre_map: { inputs: ['png', 'webp'], maxBytes: 2 * MB, minLongSide: 1, maxSide: 2400, output: 'webp' },
 }
 
+/** The largest upload of this kind: the upload interceptor's limit agrees with the pipeline's. */
+export const maxUploadBytes = (kind: ImageDocumentKind): number => RULES[kind].maxBytes
+
 /** Review Focus 1: a decompression bomb is refused before it is decoded. */
 const MAX_INPUT_PIXELS = 50_000_000
 /** sharp rasterises SVG at 72 dpi unless told otherwise. */

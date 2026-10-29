@@ -133,6 +133,11 @@ export class AppConfigService {
       invitationLifespanHours: this.configService.getOrThrow<number>('INVITATION_LIFESPAN_HOURS'),
     }
   }
+  /** The Keycloak pages' origin, the only one `GET /centre-context` allows by CORS (design §6). */
+  get keycloakPublicOrigin(): string {
+    return this.configService.getOrThrow<string>('KEYCLOAK_PUBLIC_ORIGIN')
+  }
+
   get publicWeb(): PublicWebConfigData {
     return {
       scheme: this.configService.getOrThrow<'http' | 'https'>('PUBLIC_WEB_SCHEME'),

@@ -5,6 +5,7 @@ import { AppConfigService } from '../config/app-config.service'
 import { LoggingModule } from '../logging/logging.module'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { DocumentService } from './document.service'
+import { ImageMapper } from './image.mapper'
 import { ImagePipeline } from './image-pipeline'
 import { DocumentStore } from './store/document-store'
 import { FilesystemDocumentStore } from './store/filesystem.driver'
@@ -14,6 +15,7 @@ import { FilesystemDocumentStore } from './store/filesystem.driver'
   imports: [AppConfigModule, LoggingModule, TenancyModule],
   providers: [
     DocumentService,
+    ImageMapper,
     ImagePipeline,
     {
       provide: DocumentStore,
@@ -21,6 +23,6 @@ import { FilesystemDocumentStore } from './store/filesystem.driver'
       inject: [AppConfigService],
     },
   ],
-  exports: [DocumentService],
+  exports: [DocumentService, ImageMapper],
 })
 export class DocumentsModule {}

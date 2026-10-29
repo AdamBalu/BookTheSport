@@ -8,6 +8,8 @@ export class AppException extends HttpException {
     status: HttpStatus,
     readonly code: ErrorCodeEnum,
     message: string,
+    /** Machine-readable specifics, e.g. the failing field names (`ErrorDto.details`). */
+    readonly details?: string[],
   ) {
     super(message, status)
   }

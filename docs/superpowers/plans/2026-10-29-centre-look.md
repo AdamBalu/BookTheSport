@@ -153,12 +153,20 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - A1: pipeline SVG rules also refuse CSS `url(...)` / `@import` to anything but `#…`, and nested `data:image/svg+xml`; embedded `data:image/(png|jpeg|webp|gif)` is kept. Over-size bytes answer 413 FILE_TOO_LARGE from the pipeline as well, so the Multer limit in A2/A3 and the pipeline agree. `centre_map`: PNG/WebP in, at most 2 MB, WebP out.
 - A1: the seed (`prisma/seed/site.seed.ts`, run after identities) resets look, details and photos to the seed state on every run (CentrePhoto rows not in the seed are removed), writes images through `ImagePipeline` + `FilesystemDocumentStore`, rewrites its own Document rows as the owner, and leaves `mapDocumentId` null (A3 renders the map on save). Seeded ids: jih logo `d0c00000-0000-4000-8000-000000000001`, photos `…011`–`…013`.
 - A1: e2e specs get their own document store per spec file (`test/config/document-store.setup.ts`, mkdtemp). The pipeline cases call `DocumentService` from the e2e app (A1 has no upload route); A2/A3 add the HTTP-level upload cases.
+- A2: R1 picks white or the hue ink (L and C of the dark `onAccent`, the colour's hue), whichever contrasts more, measured unrounded; reported ratios are floored to 2 decimals. The suggestion searches OKLCH lightness both ways in 0.005 steps (darker wins a tie) and is rechecked on the rounded hex: `#D9534F` (3.96 white, 4.37 hue ink) → `#DD5652` (4.56).
+- A2: R2 derivation: `accentInk` moves lightness (darker in light, lighter in dark) until 4.5:1 on both canvas and surface; `accentStrong` likewise against `accentTint`; the dark fill is the base light→dark step **capped at OKLCH L 0.85 unless the accent itself is lighter**, then lightened until R1 passes. Without the cap a light yellow (`#F5D547`, `#FFFF66`) stepped past L 1 and became white in dark mode; now sever's dark accent is `#FAD400`.
+- A2: `PUT /site/look` is `@ManualTenantTransaction()`: the change, its audit entry (changed fields of accent / secondary / fontPairKey / logoDocumentId) and the replaced logo's Document row deletion are one `TenantDb.run`; the replaced file goes after the commit (`DocumentService.removeFiles`). A replaced logo therefore no longer exists, which is what makes a republish answer INVALID_LOGO (Review Focus 2). `BRAND_COLOUR_UNREADABLE` carries `details` = the failing fields (`AppException` gained optional `details`).
+- A2: centre-context `look` is nullable like `brand` was (no CentreSite = base design). A stored colour that fails R1 reads as its suggestion; an unknown `fontPairKey` reads as `manrope`.
+- A2: CORS: `GET /centre-context` sets `Access-Control-Allow-Origin` only when `Origin` equals `KEYCLOAK_PUBLIC_ORIGIN` (new env, default `http://localhost:8180`, required in stage/production), no credentials, `Vary: Host, X-Forwarded-Host, Origin`; the `.js` route and preflights get none.
+- A2: `GET /site` (SiteAdminDto with look + A3's details + photos) is left to a follow-up once A3's DTOs and services are committed (coordinator).
+- A2 + A3 shared files committed with A2 (A3 authored them): `documents/image.dto.ts` (+ `UploadedImageDto`), `image.mapper.ts`, `image-upload.ts` (typed `IMAGE_UPLOAD_BODY: ApiBodyOptions`, the `as const` did not type-check with `@ApiBody`), `DocumentService.deleteDocument` / `removeFiles`, `maxUploadBytes`.
 
 ### Deviations
 
 - A1: `.data/` is ignored in the root `.gitignore` (there is no `api/.gitignore`).
 - A1: hand-SQL CHECKs beyond design §8: Document storage key format, sha256 hex, positive size, image width/height both-or-neither; `centre_photo.sort_order >= 0`. `DocumentKind` lands with every ERD value (plus `centre_map`), not only the image kinds.
 - A1: seed brand values changed per design §8 (jih secondary `#F2C14E`; sever accent `#F5D547`, secondary `#1D4ED8`). `e2e/web/specs/platform-foundation.spec.ts` still expects sever `#1D4ED8` and fails against the reseeded stack until QE updates it (design §10 QE).
+- A2: the web still derives its own palette and reads `brand`; after `generate-api` its `ts:check` fails until W1 (expected, W1 lands next).
 
 ### Tradeoffs
 

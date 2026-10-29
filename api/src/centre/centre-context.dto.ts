@@ -1,21 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 
+import { CentreLookDto } from '../site/look/site-look.dto'
 import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from './centre-context.enum'
-
-/** `#RRGGBB`, upper case: the `centre_site_colours_hex` CHECK, published so generated clients validate it (XC-19). */
-const BRAND_COLOUR_PATTERN = '^#[0-9A-F]{6}$'
-
-/** Brand colours. A response DTO carries Swagger decorators only; the database CHECK enforces the format. */
-export class CentreBrandDto {
-  @ApiProperty({ pattern: BRAND_COLOUR_PATTERN })
-  accent: string
-
-  @ApiProperty({ pattern: BRAND_COLOUR_PATTERN })
-  secondary: string
-
-  @ApiProperty({ type: String, nullable: true, pattern: BRAND_COLOUR_PATTERN })
-  tertiary: string | null
-}
 
 export class CentreContextDto {
   @ApiProperty()
@@ -41,7 +27,7 @@ export class CentreContextDto {
   @ApiProperty()
   timezone: string
 
-  /** `null`: the base design. */
-  @ApiProperty({ type: CentreBrandDto, nullable: true })
-  brand: CentreBrandDto | null
+  /** The centre's look with its derived palette (design §7); `null`: the base design. */
+  @ApiProperty({ type: CentreLookDto, nullable: true })
+  look: CentreLookDto | null
 }

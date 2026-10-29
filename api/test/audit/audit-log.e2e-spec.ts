@@ -4,14 +4,14 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
-import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
+import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { AuditModule } from '../../src/audit/audit.module'
 import { AuditService } from '../../src/audit/audit.service'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
-import { getAuthHeader } from '../utils/auth.utils'
+import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { asApp as asAppIn, centreUrl, inCentre as inCentreAs, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 
 const PROBE = 'audit-probe'
@@ -82,11 +82,7 @@ describe('AuditService and audit_log_entry', () => {
     app = await createTestApp({ imports: [AuditProbeModule] })
     db = await seedTestCentres(app)
     await seedIdentities(db)
-    const account = await db.userAccount.findUniqueOrThrow({
-      where: { keycloakSubject: TEST_IDENTITIES['test-centre-admin'].subject },
-      select: { id: true },
-    })
-    adminAccountId = account.id
+    adminAccountId = await accountIdOf(db, 'test-centre-admin')
   })
 
   afterAll(async () => {

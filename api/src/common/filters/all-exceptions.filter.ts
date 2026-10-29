@@ -75,7 +75,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return PRISMA_ERRORS[exception.code] ?? INTERNAL_ERROR
     }
     if (exception instanceof AppException) {
-      return { statusCode: exception.getStatus(), code: exception.code, message: exception.message }
+      const { details } = exception
+      return {
+        statusCode: exception.getStatus(),
+        code: exception.code,
+        message: exception.message,
+        ...(details ? { details } : {}),
+      }
     }
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus()
