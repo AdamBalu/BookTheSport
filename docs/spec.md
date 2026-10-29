@@ -154,6 +154,12 @@ These are expensive to add later and apply to every feature.
   - **Discount rules sit beside the price grid.** Rules such as sibling or repeat-week discounts, with a no-stacking option, are evaluated by the same pricing engine (PRC-7 snapshot).
   - **Documents carry a sensitivity class.** The document store used for invoices and receipts supports per-document sensitivity, encryption, access logging and retention, ready for health and insurance documents.
   - **Attendance is per person per day.** Check-in (CHK) writes an attendance record that can later hold several participants and several days.
+- **XC-26 (P1) Configuration changes never rewrite the past (owner).** Any change an admin makes while customers already hold something under the old settings (customer groups, price lists, booking and cancellation rules, products) applies from an effective date and never retroactively:
+  - Bookings keep their price snapshot (PRC-7); passes, memberships and vouchers already sold keep their uses, validity and terms.
+  - Renaming changes only a label; references use stable ids.
+  - Changing how customers join a group, or its validity, applies to new members by default; applying it to existing members is an explicit choice, shown with its impact first ("affects 612 customers, 41 lose the group earlier").
+  - Anything in use (a group, a price list, a product) cannot be deleted, only archived: nothing new is created under it and what exists runs its course.
+  - Every change is audited with who, when, and the old and new values (ADM-5).
 - **XC-24 (P0)** Visual checks of the base design on phone, tablet and desktop, with at least two different centre brandings (§4.1).
 
 ## 4. Functional requirements

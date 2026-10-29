@@ -2781,7 +2781,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">PRC-3, PRC-4, MEM-1, STU-1</span>
       <h3>Customer groups</h3>
-      <p>Groups are the price-list columns. Each group has one way in: assigned by staff with an expiry, granted by a membership product, or verified at the desk (student card until its expiry). "Všichni" is built in and cannot be removed. Creating a group lives only here.</p>
+      <p>Groups are the price-list columns. Each group has one way in: assigned by staff with an expiry, granted by a membership product, or verified at the desk (student card until its expiry). "Všichni" is built in and cannot be removed. Creating a group lives only here. Second state: editing a group in use (XC-26). Changes never rewrite the past: the dialog shows how many customers are affected and defaults to applying the change to new members only, with an effective date; bookings, passes and memberships already sold keep their terms. A group in use cannot be deleted, only archived (no new members; existing ones run out).</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -2827,6 +2827,24 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="card stack"><span class="ti"><svg><use href="#i-shield"/></svg></span><p class="lbl">Ověřením na recepci</p><p class="cap">Recepce ověří doklad, například ISIC, a zadá jeho platnost. Do té doby se už nikdo neptá.</p></div>
           </div>
           <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.</p></div>
+        </div>
+      </div>
+    
+      <div class="scrim" style="border-radius:20px;width:620px;max-width:100%">
+        <div class="dialog">
+          <div class="row"><p class="t-card grow">Upravit skupinu · Studenti</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+          <div class="field"><label for="ad-g-name">Název</label><input id="ad-g-name" class="input" value="Studenti"></div>
+          <div class="field"><label>Platnost členství ve skupině</label><div class="input-wrap ad-sel"><input class="input focus" value="Do 30. 6. každého roku" readonly aria-label="Platnost"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div><p class="cap">Dříve: do konce platnosti karty ISIC</p></div>
+          <div class="card flat stack" style="gap:8px">
+            <div class="row" style="gap:8px"><span class="ti" style="color:var(--warning)"><svg><use href="#i-alert"/></svg></span><p class="lbl">Týká se 612 zákazníků ve skupině</p></div>
+            <div class="stack" data-select-group="single">
+              <div class="card tap selectable sel"><div><p class="lbl">Jen pro nové členy</p><p class="cap">Stávajícím zůstává jejich dosavadní platnost (doporučeno)</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+              <div class="card tap selectable"><div><p class="lbl">Přepočítat i stávajícím</p><p class="cap">Všem 612 se platnost změní na 30. 6. 2027; 41 z nich tím skupinu ztratí dříve</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+            </div>
+          </div>
+          <div class="field"><label>Platí od</label><div class="input-wrap ad-sel"><input class="input" value="1. 11. 2026" readonly aria-label="Platí od"><span class="ti"><svg><use href="#i-calendar"/></svg></span></div></div>
+          <p class="cap">Hotové rezervace, prodané permanentky a členství se nemění. Změna se zapíše do audit logu.</p>
+          <div class="row"><button class="btn text danger" style="color:var(--danger)">Archivovat skupinu</button><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Uloženo">Uložit změny</button></div>
         </div>
       </div>
     </div>
