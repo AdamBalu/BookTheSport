@@ -164,6 +164,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .list .item{display:flex;align-items:center;gap:12px;padding:14px var(--pad);min-height:56px}
 .list .item+.item{border-top:1px solid var(--divider)}
 .list .item.tap{border-radius:0}
+.list .item>.grow{min-width:180px}
+.list .item>.grow>p.lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .item>.row{flex:0 1 auto;min-width:0}
 .table{width:100%;border-collapse:separate;border-spacing:0;background:var(--paper);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:hidden;font-size:14px}
 .table th{text-align:left;font-size:12px;font-weight:700;color:var(--text-secondary);padding:12px 14px;background:var(--paper);border-bottom:1px solid var(--divider)}
 .table td{padding:12px 14px;border-bottom:1px solid var(--divider)}
@@ -279,7 +282,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 
 /* reception fragment additions */
 .rc-hl{color:var(--primary-strong);background:var(--primary-tint);border-radius:4px;padding:0 1px}
-.list .item.rc-active{background:var(--primary-tint);box-shadow:inset 3px 0 0 var(--primary)}
+.list .item.rc-active{background:var(--primary-tint);box-shadow:inset 0 0 0 1.5px var(--primary)}
 .bk.rc-open{box-shadow:inset 0 0 0 2px var(--primary);z-index:30}
 .cal .ch.rc-today{color:var(--primary-strong);background:var(--primary-tint)}
 .scan.rc-scan::before{inset:60px 70px}
@@ -1544,37 +1547,32 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         </aside>
         <div class="main">
           <div class="row" style="align-items:flex-start">
-            <div class="stack grow" style="max-width:640px">
+            <div class="stack" style="flex:1 1 640px;max-width:640px;min-width:0">
               <div class="input-wrap"><span class="ti"><svg><use href="#i-search"/></svg></span><input class="input with-icon focus" style="padding-right:44px" value="nová" aria-label="Hledat zákazníka"><span class="kbd" style="position:absolute;right:14px;top:15px">Esc</span></div>
               <div class="list" data-enter>
                 <a class="item tap rc-active" href="#screen-reception-customer-card" style="color:inherit;text-decoration:none">
                   <span class="avatar">JN</span>
-                  <div class="grow"><p class="lbl">Jana <span class="rc-hl">Nová</span>ková</p><p class="cap tnum">+420 604 123 456 · jana.novakova@email.cz</p></div>
-                  <div class="row wrap" style="justify-content:flex-end;gap:6px"><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-student"/></svg></span>Student do 30. 9. 2027</span><span class="badge b-unpaid">Dluh 185 Kč</span><span class="badge b-paid">Dnes 18:00 · Kurt 2</span></div>
+                  <div class="grow"><p class="lbl">Jana <span class="rc-hl">Nová</span>ková</p><p class="cap tnum">+420 604 123 456 · jana.novakova@email.cz</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-student"/></svg></span>Student do 30. 9. 2027</span><span class="badge b-unpaid">Dluh 185 Kč</span><span class="badge b-paid">Dnes 18:00 · Kurt 2</span></div></div>
                   <span class="ti muted"><svg><use href="#i-chev-r"/></svg></span>
                 </a>
                 <a class="item tap" href="#screen-reception-customer-card" style="color:inherit;text-decoration:none">
                   <span class="avatar">KN</span>
-                  <div class="grow"><p class="lbl">Kateřina <span class="rc-hl">Nová</span>ková</p><p class="cap tnum">+420 731 555 210</p></div>
-                  <div class="row wrap" style="justify-content:flex-end;gap:6px"><span class="badge b-benefit">MultiSport</span><span class="badge b-neutral">Zítra 7:00 · Kurt 1</span></div>
+                  <div class="grow"><p class="lbl">Kateřina <span class="rc-hl">Nová</span>ková</p><p class="cap tnum">+420 731 555 210</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-benefit">MultiSport</span><span class="badge b-neutral">Zítra 7:00 · Kurt 1</span></div></div>
                   <span class="ti muted"><svg><use href="#i-chev-r"/></svg></span>
                 </a>
                 <a class="item tap" href="#screen-reception-customer-card" style="color:inherit;text-decoration:none">
                   <span class="avatar">PN</span>
-                  <div class="grow"><p class="lbl">Petr <span class="rc-hl">Nová</span>k</p><p class="cap tnum">+420 777 908 112 · č. člena 01482</p></div>
-                  <div class="row wrap" style="justify-content:flex-end;gap:6px"><span class="badge b-paid">Člen do 31. 12. 2026</span></div>
+                  <div class="grow"><p class="lbl">Petr <span class="rc-hl">Nová</span>k</p><p class="cap tnum">+420 777 908 112 · č. člena 01482</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Člen do 31. 12. 2026</span></div></div>
                   <span class="ti muted"><svg><use href="#i-chev-r"/></svg></span>
                 </a>
                 <a class="item tap" href="#screen-reception-customer-card" style="color:inherit;text-decoration:none">
                   <span class="avatar">ON</span>
-                  <div class="grow"><p class="lbl">Ondra <span class="rc-hl">Nová</span>k</p><p class="cap">Dítě · rodina Jany Novákové</p></div>
-                  <div class="row wrap" style="justify-content:flex-end;gap:6px"><span class="badge b-neutral">Dětský klub</span></div>
+                  <div class="grow"><p class="lbl">Ondra <span class="rc-hl">Nová</span>k</p><p class="cap">Dítě · rodina Jany Novákové</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-neutral">Dětský klub</span></div></div>
                   <span class="ti muted"><svg><use href="#i-chev-r"/></svg></span>
                 </a>
                 <a class="item tap" href="#screen-reception-customer-card" style="color:inherit;text-decoration:none">
                   <span class="avatar">TN</span>
-                  <div class="grow"><p class="lbl">Tereza <span class="rc-hl">Nová</span>čková</p><p class="cap tnum">+420 602 314 870</p></div>
-                  <div class="row wrap" style="justify-content:flex-end;gap:6px"><span class="badge b-noshow">Blokace rezervací</span></div>
+                  <div class="grow"><p class="lbl">Tereza <span class="rc-hl">Nová</span>čková</p><p class="cap tnum">+420 602 314 870</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-noshow">Blokace rezervací</span></div></div>
                   <span class="ti muted"><svg><use href="#i-chev-r"/></svg></span>
                 </a>
               </div>
