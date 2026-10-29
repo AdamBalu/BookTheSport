@@ -10,11 +10,13 @@ const LOCAL_DEV = {
 
 const nonEmpty = (value: string | undefined) => (value === '' ? undefined : value)
 
-const EAS_PROJECT_ID = nonEmpty(process.env.EAS_PROJECT_ID)
+// EAS project @blaubalu/bookthesport (not a secret); EAS_PROJECT_ID overrides it, e.g. for a fork
+const EAS_PROJECT_ID = nonEmpty(process.env.EAS_PROJECT_ID) ?? 'ec3ff5b9-7009-46d0-ae5e-59e923a6d64c'
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'BookTheSport',
+  owner: 'blaubalu', // Expo account that owns the EAS project
   slug: 'bookthesport',
   scheme: 'bookthesport', // deep-link scheme — required by the OIDC redirect
   version: '0.1.0',
@@ -38,7 +40,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     API_URL: process.env.API_URL ?? LOCAL_DEV.API_URL,
     OIDC_AUTHORITY: process.env.OIDC_AUTHORITY ?? LOCAL_DEV.OIDC_AUTHORITY,
     OIDC_CLIENT_ID: process.env.OIDC_CLIENT_ID ?? LOCAL_DEV.OIDC_CLIENT_ID,
-    SENTRY_DSN: nonEmpty(process.env.SENTRY_DSN), // absent or '' (the eas.json placeholder) = Sentry disabled
+    SENTRY_DSN: nonEmpty(process.env.SENTRY_DSN), // absent or '' = Sentry disabled (set it as an EAS env var per environment)
     SENTRY_ENVIRONMENT: nonEmpty(process.env.SENTRY_ENVIRONMENT),
     eas: { projectId: EAS_PROJECT_ID },
   },
