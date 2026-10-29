@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { IconButton, Menu, MenuItem } from '@mui/material'
@@ -12,41 +12,49 @@ import { useStaffRefresh } from './useStaffRefresh'
 
 import type { StaffMemberDto } from 'src/api/model'
 
-type StaffRowMenuProps = { member: StaffMemberDto; onEdit: (member: StaffMemberDto) => void }
+type StaffRowMenuProps = { member: StaffMemberDto; self: boolean; onEdit: (member: StaffMemberDto) => void }
 
-// Row actions: edit, resend the invitation while two-factor setup is pending, deactivate or reactivate.
-export const StaffRowMenu = ({ member, onEdit }: StaffRowMenuProps) => {
+// Row actions: edit, resend the invitation while two-factor setup is pending, deactivate or reactivate. The own row
+// offers neither edit nor deactivation (the api refuses OWN_ACCESS_CHANGE anyway).
+export const StaffRowMenu = ({ member, self, onEdit }: StaffRowMenuProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useStaffRefresh()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const updateStaff = useStaffUpdate()
   const resend = useStaffResendInvitation()
+  const menuId = useId()
   const deactivated = member.deactivatedAt !== null
+  const canEdit = !deactivated && !self
+  const canResend = !deactivated && !member.twoFactorActive
+  const canToggle = !self
   const close = () => {
     setAnchor(null)
   }
   const feedback = (successKey: string) => ({
     onSuccess: () => {
-      refresh()
       enqueueSnackbar(t(successKey), { variant: 'success' })
     },
+    onSettled: refresh,
     onError: (error: unknown) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
   })
 
+  if (!canEdit && !canResend && !canToggle) return null
   return (
     <>
       <IconButton
         aria-label={t('staff.menu.label', { name: staffName(member) })}
         aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        aria-controls={anchor ? menuId : undefined}
         onClick={(event) => {
           setAnchor(event.currentTarget)
         }}
       >
         <DotsIcon />
       </IconButton>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
-        {!deactivated && (
+      <Menu id={menuId} anchorEl={anchor} open={anchor !== null} onClose={close}>
+        {canEdit && (
           <MenuItem
             onClick={() => {
               close()
@@ -56,7 +64,7 @@ export const StaffRowMenu = ({ member, onEdit }: StaffRowMenuProps) => {
             {t('staff.menu.edit')}
           </MenuItem>
         )}
-        {!deactivated && !member.twoFactorActive && (
+        {canResend && (
           <MenuItem
             onClick={() => {
               close()
@@ -66,17 +74,19 @@ export const StaffRowMenu = ({ member, onEdit }: StaffRowMenuProps) => {
             {t('staff.menu.resend')}
           </MenuItem>
         )}
-        <MenuItem
-          onClick={() => {
-            close()
-            updateStaff.mutate(
-              { staffMemberId: member.id, data: { deactivated: !deactivated } },
-              feedback(deactivated ? 'staff.toast.reactivated' : 'staff.toast.deactivated'),
-            )
-          }}
-        >
-          {t(deactivated ? 'staff.menu.reactivate' : 'staff.menu.deactivate')}
-        </MenuItem>
+        {canToggle && (
+          <MenuItem
+            onClick={() => {
+              close()
+              updateStaff.mutate(
+                { staffMemberId: member.id, data: { deactivated: !deactivated } },
+                feedback(deactivated ? 'staff.toast.reactivated' : 'staff.toast.deactivated'),
+              )
+            }}
+          >
+            {t(deactivated ? 'staff.menu.reactivate' : 'staff.menu.deactivate')}
+          </MenuItem>
+        )}
       </Menu>
     </>
   )

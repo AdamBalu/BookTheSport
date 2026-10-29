@@ -58,11 +58,32 @@ const unauthorized = () => new HttpResponse(null, { status: 401 })
 const failure = (statusCode: number, code: ErrorCode) =>
   HttpResponse.json({ statusCode, code, message: code }, { status: statusCode })
 
-export const staffListHandler = (members: () => StaffMemberDto[] = () => staffMembers) =>
+/** GET /staff answers the members; `total` may exceed them (a centre larger than one page). */
+export const staffListHandler = (members: () => StaffMemberDto[] = () => staffMembers, total?: number) =>
   http.get(STAFF_URL, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const data = members()
-    return HttpResponse.json<StaffMemberPage>({ data, pageSize: 50, pageNumber: 0, pageCount: 1, total: data.length })
+    return HttpResponse.json<StaffMemberPage>({
+      data,
+      pageSize: 200,
+      pageNumber: 0,
+      pageCount: 1,
+      total: total ?? data.length,
+    })
+  })
+
+/** GET /staff fails while `fails()` says so, then answers the default list. */
+export const staffListFailsThenHandler = (fails: () => boolean) =>
+  http.get(STAFF_URL, ({ request }) => {
+    if (fails()) return failure(500, 'INTERNAL')
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json<StaffMemberPage>({
+      data: staffMembers,
+      pageSize: 200,
+      pageNumber: 0,
+      pageCount: 1,
+      total: staffMembers.length,
+    })
   })
 
 /** POST /staff hands the body to `onBody`; `mailed: false` answers like a failed setup e-mail. */

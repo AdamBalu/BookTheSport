@@ -16,10 +16,17 @@ type ChoiceCardsProps<T extends FieldValues> = {
   name: FieldPath<T>
   label: string
   options: ChoiceOption[]
+  onChange?: (value: string) => void
 }
 
 // A single choice drawn as flat selectable cards with a round check (mockup .card.flat.selectable in a dialog).
-export const ChoiceCards = <T extends FieldValues>({ control, name, label, options }: ChoiceCardsProps<T>) => {
+export const ChoiceCards = <T extends FieldValues>({
+  control,
+  name,
+  label,
+  options,
+  onChange,
+}: ChoiceCardsProps<T>) => {
   const labelId = useId()
   return (
     <Controller
@@ -39,6 +46,7 @@ export const ChoiceCards = <T extends FieldValues>({ control, name, label, optio
                   value={option.value}
                   checked={field.value === option.value}
                   onChange={() => {
+                    onChange?.(option.value)
                     field.onChange(option.value)
                   }}
                   onBlur={field.onBlur}

@@ -12,6 +12,7 @@ import {
 } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { signOutAndExpectCleared } from 'src/test/signOut'
 
 import { ProfileView } from './ProfileView'
 
@@ -78,10 +79,7 @@ describe('ProfileView', () => {
     const { user, auth, queryClient } = renderProfile()
     await screen.findByText('Jana Nováková')
 
-    await user.click(screen.getByRole('button', { name: 'Sign out' }))
-
-    expect(auth.signoutRedirect).toHaveBeenCalledOnce()
-    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+    await signOutAndExpectCleared(user, auth, queryClient)
   })
 
   it('moves the appearance with the arrow keys, one tab stop for the group', async () => {

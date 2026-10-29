@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import {
   adminMember,
   pendingMember,
   refundMember,
   resendFailsHandler,
   resendHandler,
+  staffListFailsThenHandler,
   staffListHandler,
   updateFailsHandler,
   updateHandler,
@@ -36,6 +38,62 @@ describe('StaffView', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('offers neither edit nor deactivation on the own row', async () => {
+    server.use(
+      staffListHandler(),
+      meHandler(() => staffMe('centre_admin')),
+    )
+    renderWithProviders(<StaffView />)
+
+    await row('Martin S.')
+    expect(screen.queryByRole('button', { name: 'More actions: Martin S.' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More actions: Lenka D.' })).toBeInTheDocument()
+  })
+
+  it('says how many are shown when the centre has more staff than one page', async () => {
+    server.use(staffListHandler(() => [adminMember, refundMember], 250))
+    renderWithProviders(<StaffView />)
+
+    expect(await screen.findByText(/250 people · .* Showing 2 of 250\./)).toBeInTheDocument()
+  })
+
+  it('offers a retry when the list cannot be loaded', async () => {
+    let calls = 0
+    server.use(
+      staffListFailsThenHandler(() => {
+        calls += 1
+        return calls === 1
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<StaffView />)
+
+    await user.click(await screen.findByRole('button', { name: 'Reload' }))
+
+    expect(await screen.findByText('Martin S.')).toBeInTheDocument()
+  })
+
+  it('demoting a centre admin to reception starts the permissions from none', async () => {
+    let patch: unknown
+    server.use(
+      updateHandler((_, body) => {
+        patch = body
+      }),
+    )
+    const user = renderStaff()
+    await user.click(within(await openMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Edit' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit staff member' })
+
+    await user.click(within(dialog).getByRole('radio', { name: /Reception/ }))
+
+    expect(within(dialog).getByRole('switch', { name: /Refunds/ })).not.toBeChecked()
+    expect(within(dialog).getByRole('switch', { name: /Export/ })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(patch).toEqual({ role: 'reception', canRefund: false, canExport: false })
+    })
   })
 
   it('lists the staff with roles, permissions, two-factor state and last sign-in', async () => {
@@ -150,7 +208,7 @@ describe('StaffView', () => {
     expect(within(dialog).getByRole('switch', { name: /Refunds/ })).toBeDisabled()
   })
 
-  it('saves a role change from the edit dialog', async () => {
+  it('sends only the permission that changed', async () => {
     let patch: unknown
     server.use(
       updateHandler((_, body) => {
@@ -166,7 +224,7 @@ describe('StaffView', () => {
 
     expect(await screen.findByText('Your changes are saved.')).toBeInTheDocument()
     await waitFor(() => {
-      expect(patch).toEqual({ role: 'reception', canRefund: true, canExport: false })
+      expect(patch).toEqual({ canExport: false })
     })
   })
 })

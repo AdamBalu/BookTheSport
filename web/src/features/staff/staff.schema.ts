@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
-import { StaffCreateBody, staffCreateBodyEmailMax } from 'src/api/zod/staff/staff.zod'
+import {
+  StaffCreateBody,
+  staffCreateBodyEmailMax,
+  staffCreateBodyFirstNameMax,
+  staffCreateBodyLastNameMax,
+} from 'src/api/zod/staff/staff.zod'
 
 // The dialog asks for one "first and last name" field (mockup); the last word is the last name.
 export const splitName = (fullName: string) => {
@@ -15,7 +20,11 @@ export const staffDialogSchema = StaffCreateBody.pick({ role: true, canRefund: t
     .string()
     .trim()
     .min(1, 'validation.required')
-    .refine((name) => splitName(name).firstName !== '', 'staff.dialog.nameIncomplete'),
+    .refine((name) => splitName(name).firstName !== '', 'staff.dialog.nameIncomplete')
+    .refine((name) => {
+      const { firstName, lastName } = splitName(name)
+      return firstName.length <= staffCreateBodyFirstNameMax && lastName.length <= staffCreateBodyLastNameMax
+    }, 'validation.tooLong'),
   email: z
     .string()
     .trim()

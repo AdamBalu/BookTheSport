@@ -3,7 +3,8 @@
     "label": "Main navigation",
     "profile": "Profile",
     "staff": "Staff",
-    "account": "Account"
+    "account": "Account",
+    "signOut": "Sign out"
   },
   "languages": {
     "cs": "Čeština",
@@ -128,7 +129,8 @@
       "resent": "We sent the invitation again.",
       "deactivated": "Access is deactivated.",
       "reactivated": "Access is active again."
-    }
+    },
+    "shown": "Showing {{shown}} of {{total}}."
   },
   "centre": {
     "notFound": {
@@ -203,5 +205,9 @@
     "required": "This field is required.",
     "tooLong": "The text is too long.",
     "email": "Enter a valid e-mail."
+  },
+  "staffHome": {
+    "title": "You are signed in",
+    "body": "{{role}} · {{centre}}. There is nothing here for your role yet."
   }
 }

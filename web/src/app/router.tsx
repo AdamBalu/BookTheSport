@@ -13,7 +13,14 @@ import { StaffView } from 'src/features/staff/StaffView'
 import { CustomerLayout } from './CustomerLayout'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
-import { ADMIN_STAFF_ROUTE, DEV_COMPONENTS_ROUTE, PROFILE_COMPLETE_ROUTE, PROFILE_ROUTE } from './routes'
+import {
+  ADMIN_STAFF_ROUTE,
+  DEV_COMPONENTS_ROUTE,
+  PROFILE_COMPLETE_ROUTE,
+  PROFILE_ROUTE,
+  STAFF_HOME_ROUTE,
+} from './routes'
+import { StaffHomeView } from './StaffHomeView'
 import { StaffLayout } from './StaffLayout'
 
 export const router = createBrowserRouter([
@@ -49,14 +56,25 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        path: STAFF_HOME_ROUTE,
         element: (
           <RequireSignIn>
-            <RequireStaff minRole="centre_admin">
+            <RequireStaff minRole="reception">
               <StaffLayout />
             </RequireStaff>
           </RequireSignIn>
         ),
-        children: [{ path: ADMIN_STAFF_ROUTE, element: <StaffView /> }],
+        children: [
+          { index: true, element: <StaffHomeView /> },
+          {
+            path: ADMIN_STAFF_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <StaffView />
+              </RequireStaff>
+            ),
+          },
+        ],
       },
       { path: '*', element: <NotFoundView /> },
     ],

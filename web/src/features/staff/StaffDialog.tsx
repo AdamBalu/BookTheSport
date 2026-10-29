@@ -43,7 +43,13 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useStaffRefresh()
   const editing = member !== null
-  const { control, handleSubmit, reset } = useForm<StaffDialogValues>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { dirtyFields },
+  } = useForm<StaffDialogValues>({
     resolver: zodResolver(editing ? staffEditSchema : staffDialogSchema),
     values: defaultsFor(member),
   })
@@ -62,18 +68,38 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
     canRefund: admin || values.canRefund,
     canExport: admin || values.canExport,
   })
+  // A centre admin has every permission; stepping down to reception starts from none, not from "all".
+  const changeRole = (next: string) => {
+    if (next !== 'reception' || role !== 'centre_admin') return
+    setValue('canRefund', false, { shouldDirty: true })
+    setValue('canExport', false, { shouldDirty: true })
+  }
+  // An edit sends only what the admin changed.
+  const changedAccess = (values: StaffDialogValues) => {
+    const all = access(values)
+    return {
+      ...(dirtyFields.role && { role: all.role }),
+      ...(dirtyFields.canRefund && { canRefund: all.canRefund }),
+      ...(dirtyFields.canExport && { canExport: all.canExport }),
+    }
+  }
 
   const onSubmit = handleSubmit((values) => {
     if (member) {
+      const data = changedAccess(values)
+      if (Object.keys(data).length === 0) {
+        onClose()
+        return
+      }
       updateStaff.mutate(
-        { staffMemberId: member.id, data: access(values) },
+        { staffMemberId: member.id, data },
         {
           onSuccess: () => {
-            refresh()
             enqueueSnackbar(t('staff.toast.saved'), { variant: 'success' })
             onClose()
           },
           onError,
+          onSettled: refresh,
         },
       )
       return
@@ -82,7 +108,6 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
       { data: { ...splitName(values.name), email: values.email, ...access(values) } },
       {
         onSuccess: (created) => {
-          refresh()
           if (created.invitationSentAt === null) {
             enqueueSnackbar(t('staff.toast.invitedNoMail'), { variant: 'warning', persist: true })
           } else {
@@ -91,6 +116,7 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
           close()
         },
         onError,
+        onSettled: refresh,
       },
     )
   })
@@ -107,7 +133,7 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
       {member ? (
         <ReadOnly>
           <Typography variant="subtitle1">{staffName(member)}</Typography>
-          <Typography variant="caption">{member.email}</Typography>
+          {staffName(member) !== member.email && <Typography variant="caption">{member.email}</Typography>}
         </ReadOnly>
       ) : (
         <Grid2 stackOnPhone>
@@ -127,6 +153,7 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
         control={control}
         name="role"
         label={t('staff.dialog.role')}
+        onChange={changeRole}
         options={(['reception', 'centre_admin'] satisfies StaffRole[]).map((value) => ({
           value,
           title: t(`staff.role.${value}`),

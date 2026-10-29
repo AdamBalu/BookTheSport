@@ -14,6 +14,13 @@ export const Page = styled('main')(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
 }))
 
+// The same state inside a shell that already has its own main landmark and height.
+export const InlinePage = styled('div')(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'center',
+  padding: theme.spacing(layout.section * 2, 0),
+}))
+
 export const Block = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',

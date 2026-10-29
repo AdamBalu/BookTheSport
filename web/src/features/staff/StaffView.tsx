@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { useStaffGetAll } from 'src/api/endpoints/staff/staff'
+import { useMe } from 'src/auth/useMe'
 import { Grid2 } from 'src/components/Grid2'
-import { MailIcon, SettingsIcon, UsersIcon } from 'src/components/icons/icons'
+import { AlertIcon, MailIcon, SettingsIcon, UsersIcon } from 'src/components/icons/icons'
+import { StateView } from 'src/components/StateView'
 
 import { StaffDialog } from './StaffDialog'
 import { StaffTable } from './StaffTable'
@@ -13,12 +15,16 @@ import { Header, RoleCard, TitleBlock } from './StaffView.styles'
 
 import type { StaffMemberDto } from 'src/api/model'
 
+// A centre's whole staff on one page; the count says so when a centre ever outgrows it.
+const STAFF_PAGE_SIZE = 200
+
 type DialogState = { open: false } | { open: true; member: StaffMemberDto | null }
 
 // screen-admin-staff: the centre's staff with roles, extra permissions and two-factor state; invite and edit.
 export const StaffView = () => {
   const { t } = useTranslation()
-  const staff = useStaffGetAll()
+  const staff = useStaffGetAll({ pageSize: STAFF_PAGE_SIZE })
+  const selfId = useMe().data?.staff?.staffMemberId ?? null
   const [dialog, setDialog] = useState<DialogState>({ open: false })
   const openDialog = (member: StaffMemberDto | null) => {
     setDialog({ open: true, member })
@@ -32,6 +38,8 @@ export const StaffView = () => {
           {staff.isSuccess && (
             <Typography variant="caption" component="p">
               {t('staff.summary', { count: staff.data.total })}
+              {staff.data.total > staff.data.data.length &&
+                ` ${t('staff.shown', { shown: staff.data.data.length, total: staff.data.total })}`}
             </Typography>
           )}
         </TitleBlock>
@@ -46,8 +54,25 @@ export const StaffView = () => {
         </Button>
       </Header>
       {staff.isPending && <StaffTableSkeleton />}
-      {staff.isError && <Typography role="alert">{t('staff.loadError')}</Typography>}
-      {staff.isSuccess && <StaffTable members={staff.data.data} onEdit={openDialog} />}
+      {staff.isError && (
+        <StateView
+          inline
+          tone="warning"
+          icon={<AlertIcon />}
+          title={t('staff.loadError')}
+          message={t('common.error.retryLater')}
+          action={
+            <Button
+              onClick={() => {
+                void staff.refetch()
+              }}
+            >
+              {t('common.action.reload')}
+            </Button>
+          }
+        />
+      )}
+      {staff.isSuccess && <StaffTable members={staff.data.data} selfId={selfId} onEdit={openDialog} />}
       <Grid2 stackOnPhone>
         <RoleCard>
           <div>

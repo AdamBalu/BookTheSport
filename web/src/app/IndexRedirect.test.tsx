@@ -6,7 +6,7 @@ import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { IndexRedirect } from './IndexRedirect'
-import { ADMIN_STAFF_ROUTE, PROFILE_ROUTE } from './routes'
+import { ADMIN_STAFF_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
 
 import type { MeDto } from 'src/api/model'
 
@@ -44,9 +44,9 @@ describe('IndexRedirect', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(ADMIN_STAFF_ROUTE)
   })
 
-  it('sends reception to the profile until a reception screen exists', async () => {
+  it('sends reception to the staff shell, never to customer onboarding', async () => {
     renderAt(staffMe('reception'))
 
-    expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_ROUTE)
+    expect(await screen.findByRole('status')).toHaveTextContent(new RegExp(`^${STAFF_HOME_ROUTE}$`))
   })
 })

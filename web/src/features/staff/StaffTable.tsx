@@ -11,7 +11,7 @@ import { Badges, Person, Table, TableFrame } from './StaffView.styles'
 
 import type { StaffMemberDto } from 'src/api/model'
 
-type StaffTableProps = { members: StaffMemberDto[]; onEdit: (member: StaffMemberDto) => void }
+type StaffTableProps = { members: StaffMemberDto[]; selfId: string | null; onEdit: (member: StaffMemberDto) => void }
 
 const Permissions = ({ member }: { member: StaffMemberDto }) => {
   const { t } = useTranslation()
@@ -56,11 +56,11 @@ const LastSignIn = ({ member }: { member: StaffMemberDto }) => {
 }
 
 // The staff list of screen-admin-staff: who, role, extra permissions, two-factor state, last sign-in, actions.
-export const StaffTable = ({ members, onEdit }: StaffTableProps) => {
+export const StaffTable = ({ members, selfId, onEdit }: StaffTableProps) => {
   const { t } = useTranslation()
   return (
     <TableFrame>
-      <Table>
+      <Table aria-label={t('staff.title')}>
         <thead>
           <tr>
             <th scope="col">{t('staff.column.name')}</th>
@@ -96,7 +96,7 @@ export const StaffTable = ({ members, onEdit }: StaffTableProps) => {
               </td>
               <LastSignIn member={member} />
               <td>
-                <StaffRowMenu member={member} onEdit={onEdit} />
+                <StaffRowMenu member={member} self={member.id === selfId} onEdit={onEdit} />
               </td>
             </tr>
           ))}

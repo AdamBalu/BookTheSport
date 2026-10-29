@@ -3,7 +3,8 @@
     "label": "Hlavní navigace",
     "profile": "Profil",
     "staff": "Personál",
-    "account": "Účet"
+    "account": "Účet",
+    "signOut": "Odhlásit se"
   },
   "languages": {
     "cs": "Čeština",
@@ -130,7 +131,8 @@
       "resent": "Pozvánku jsme poslali znovu.",
       "deactivated": "Přístup je deaktivovaný.",
       "reactivated": "Přístup je znovu aktivní."
-    }
+    },
+    "shown": "Zobrazeno {{shown}} z {{total}}."
   },
   "centre": {
     "notFound": {
@@ -207,5 +209,9 @@
     "required": "Toto pole je povinné.",
     "tooLong": "Text je příliš dlouhý.",
     "email": "Zadejte platný e-mail."
+  },
+  "staffHome": {
+    "title": "Jste přihlášeni",
+    "body": "{{role}} · {{centre}}. Pro vaši roli tu zatím nic není."
   }
 }
