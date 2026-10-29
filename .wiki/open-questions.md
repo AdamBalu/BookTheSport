@@ -13,6 +13,7 @@ Unresolved questions for BookTheSport. A question is a top-level bullet under a 
 Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` §11.
 
 - **First payment gateway.** Recommendation: Comgate (centres already have contracts, lower fees on small CZK payments, bank buttons, Google Pay and Apple Pay); Stripe with Connect second. Confirm current Comgate fees, test mode and recurring-payment approval; lock in an ADR (spec PAY-1).
+  - Resolved 2026-10-29: Comgate first, verified from its public 2026 Start price list and API docs (owner will not contact Comgate). Details in spec PAY-1 and XC-9; the ADR is software-architect's.
 - **Keycloak tenant model.** Recommendation: one realm; staff centre memberships and roles as token claims; one customer identity across centres with a profile per centre (spec §6).
 - **Custom-domain TLS and address-to-centre mapping** (spec XC-4, §6).
 - **Hosting and the secret store per environment** (spec XC-18, §6).

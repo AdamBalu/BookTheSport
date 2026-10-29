@@ -117,7 +117,7 @@ These are expensive to add later and apply to every feature.
 
 - **XC-7 (P1)** **No double bookings, even under load.** The database refuses overlapping active bookings of the same resource with an exclusion constraint over the time range (`btree_gist`, `tstzrange(starts_at, ends_at)`, ignoring cancelled bookings). Application checks are a courtesy, never the guarantee.
 - **XC-8 (P1)** Every price is calculated on the server. The client shows prices; it never computes or sends one that is trusted.
-- **XC-9 (P2)** Payment gateway notifications are verified by signature and processed exactly once, keyed by the provider's unique event id.
+- **XC-9 (P2)** Payment gateway notifications are never trusted on their own and are processed exactly once, keyed by the provider's unique transaction or event id. Where the provider signs notifications, the signature is checked. Comgate does not sign them, so a Comgate notification is accepted only from Comgate's published IP addresses, with the merchant secret, and the payment status is then confirmed by calling Comgate's status API.
 - **XC-10 (P2)** Credit, passes and vouchers are money. A balance is the sum of ledger entries written in the same transaction as the booking or payment that caused them, never a number that is overwritten.
 - **XC-11 (P2)** Refunds only by roles holding the Refund permission, and every refund is logged with who, when, how much and why.
 - **XC-12 (P1)** Unpaid bookings expire, so nobody can park every court without paying (§4.5).
@@ -236,7 +236,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 
 ### 4.9 Payments (PAY)
 
-- **PAY-1 (P2)** **Online payments through one gateway first**, behind a provider-neutral payment layer so a second gateway can be added. Money goes to the centre's own merchant account, never through the operator. [OPEN QUESTION: which gateway first. Recommendation (call): Comgate, because Czech centres already use it (Sprint Brno does), so a centre keeps its own contract; its fees are lower on small CZK payments; and it offers bank buttons, cards, Google Pay and Apple Pay. Stripe with Connect second. To confirm with Comgate: current fees, test mode, and approval of recurring payments. To be locked by software-architect in an ADR.]
+- **PAY-1 (P2)** **Online payments through one gateway first**, behind a provider-neutral payment layer so a second gateway can be added. Money goes to the centre's own merchant account, never through the operator. **First gateway: Comgate (call), Stripe with Connect second.** Verified from Comgate's public price list and API documentation, 2026-10-29: Czech centres already use it (Sprint Brno does), so a centre keeps its own contract; the 2026 Start tariff charges nothing for cards, Google Pay and Apple Pay up to 50,000 CZK a month and 1% above that, with prices guaranteed until 31 December 2026; payments, refunds and statements are in its REST API; a `test` flag creates test payments. Recurring payments are enabled per merchant on request, which only affects automatic membership renewal (MEM-2, not in version 1). Development and automated tests run against a mocked Comgate API; live test payments need a Comgate merchant account, the centre's or the operator's. The ADR is software-architect's.
 - **PAY-6 (P2)** **Google Pay and Apple Pay are offered at checkout (owner)**, alongside cards and, where the gateway supports them, Czech bank buttons.
 - **PAY-2 (P2)** Reception records payments the system cannot take: cash and the bank's standalone card terminal. Each is a ledger entry with the staff member and time.
 - **PAY-3 (P2)** Refunds (XC-11): to the original payment method through the gateway, or to credit.
@@ -444,7 +444,7 @@ Version 1 is phases P0 to P3 complete, which includes MultiSport (BEN-1 to BEN-5
 
 Collected from the tags above and the session; mirrored in `.wiki/open-questions.md`.
 
-1. [OPEN QUESTION: Which payment gateway first? Recommendation Comgate, Stripe with Connect second; confirm current Comgate fees, test mode and recurring-payment approval.]
+1. Resolved: Comgate first, Stripe second (PAY-1).
 2. [OPEN QUESTION: Keycloak tenant model; recommendation one realm.]
 3. [OPEN QUESTION: Custom-domain TLS and address-to-centre mapping.]
 4. [OPEN QUESTION: Hosting and secret store per environment.]
