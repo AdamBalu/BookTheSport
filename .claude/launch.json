@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mockups",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "http-server", "docs/html/files", "-p", "4600", "-c-1", "--silent"],
+      "port": 4600
+    }
+  ]
+}
