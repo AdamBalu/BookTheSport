@@ -1,14 +1,12 @@
 import { createBrowserRouter } from 'react-router'
 
 import { ProtectedRoute } from 'src/auth/ProtectedRoute'
-import { Role } from 'src/auth/role.enum'
 import { FullPageSpinner } from 'src/components/FullPageSpinner'
-import { DemoView } from 'src/features/demo/DemoView'
 
 import { AppLayout } from './AppLayout'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
-import { DEMO_ROUTE, DEV_COMPONENTS_ROUTE } from './routes'
+import { DEV_COMPONENTS_ROUTE, HOME_ROUTE } from './routes'
 
 export const router = createBrowserRouter([
   {
@@ -17,14 +15,8 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <IndexRedirect /> },
-      {
-        path: DEMO_ROUTE,
-        element: (
-          <ProtectedRoute roles={[Role.ProductsAdmin]}>
-            <DemoView />
-          </ProtectedRoute>
-        ),
-      },
+      // Signed-in landing: the layout alone shows the centre; the account and staff screens replace it.
+      { path: HOME_ROUTE, element: <ProtectedRoute roles={[]}>{null}</ProtectedRoute> },
     ],
   },
   ...(import.meta.env.DEV

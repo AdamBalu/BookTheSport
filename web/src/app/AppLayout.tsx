@@ -7,7 +7,7 @@ import { styled } from '@mui/material/styles'
 import { useCentre } from 'src/centre/useCentre'
 import { useUiStore } from 'src/common/ui.store'
 
-import { DEMO_ROUTE } from './routes'
+import { HOME_ROUTE } from './routes'
 
 const Main = styled('main')(({ theme }) => ({ flexGrow: 1, padding: theme.spacing(2) }))
 
@@ -37,8 +37,8 @@ export const AppLayout = () => {
         {sidebarOpen && (
           <Box component="nav" aria-label={t('app.nav.label')}>
             <List>
-              <ListItemButton component={Link} to={DEMO_ROUTE}>
-                {t('app.nav.demo')}
+              <ListItemButton component={Link} to={HOME_ROUTE}>
+                {t('app.nav.home')}
               </ListItemButton>
             </List>
           </Box>

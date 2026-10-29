@@ -2,7 +2,7 @@
   "app": {
     "nav": {
       "label": "Hlavní navigace",
-      "demo": "Ukázkové položky"
+      "home": "Úvod"
     }
   },
   "centre": {
@@ -58,20 +58,6 @@
       "days_many": "{{count}} dne",
       "days_other": "{{count}} dní",
       "apply": "Použít"
-    }
-  },
-  "demo": {
-    "list": {
-      "title": "Ukázkové položky",
-      "name": "Název",
-      "createdAt": "Vytvořeno",
-      "empty": "Zatím žádné položky.",
-      "new": "Nová položka"
-    },
-    "form": {
-      "title": "Nová položka",
-      "name": "Název",
-      "created": "Položka vytvořena."
     }
   },
   "validation": {

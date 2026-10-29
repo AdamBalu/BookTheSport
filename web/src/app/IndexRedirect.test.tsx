@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react'
 import { renderWithProviders } from 'src/test/render'
 
 import { IndexRedirect } from './IndexRedirect'
-import { DEMO_ROUTE } from './routes'
+import { HOME_ROUTE } from './routes'
 
 const LocationProbe = () => {
   const { pathname, search, hash } = useLocation()
@@ -16,11 +16,11 @@ describe('IndexRedirect', () => {
     renderWithProviders(
       <Routes>
         <Route index element={<IndexRedirect />} />
-        <Route path={DEMO_ROUTE} element={<LocationProbe />} />
+        <Route path={HOME_ROUTE} element={<LocationProbe />} />
       </Routes>,
       { route: '/?code=abc&state=xyz#frag' },
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent(`${DEMO_ROUTE}?code=abc&state=xyz#frag`)
+    expect(screen.getByRole('status')).toHaveTextContent(`${HOME_ROUTE}?code=abc&state=xyz#frag`)
   })
 })

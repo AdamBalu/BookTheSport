@@ -2,7 +2,7 @@
   "app": {
     "nav": {
       "label": "Main navigation",
-      "demo": "Demo items"
+      "home": "Home"
     }
   },
   "centre": {
@@ -56,20 +56,6 @@
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
       "apply": "Apply"
-    }
-  },
-  "demo": {
-    "list": {
-      "title": "Demo items",
-      "name": "Name",
-      "createdAt": "Created",
-      "empty": "No items yet.",
-      "new": "New item"
-    },
-    "form": {
-      "title": "New item",
-      "name": "Name",
-      "created": "Item created."
     }
   },
   "validation": {
