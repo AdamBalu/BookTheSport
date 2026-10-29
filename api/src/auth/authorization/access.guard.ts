@@ -5,10 +5,10 @@ import { Request } from 'express'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { getCentreScopeOf } from '../../tenancy/centre-scope.decorator'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { AuthenticatedUser } from '../authentication/jwt.types'
-import { IS_PUBLIC_KEY } from '../authentication/public.decorator'
-import { ACCESS_KEY, AccessRequirement } from './access.decorator'
+import { getRouteAccess } from '../route-access'
 import { ActorContextStore } from './actor-context.store'
 import { StaffAccess, StaffAccessReader } from './staff-access.reader'
 import { StaffRoleEnum } from './staff-role.enum'
@@ -37,16 +37,24 @@ export class AccessGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()]
-    if (this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, targets)) return true
-    const requirement = this.reflector.getAllAndOverride<AccessRequirement | undefined>(ACCESS_KEY, targets)
+    const requirement = getRouteAccess(this.reflector, targets)
     if (!requirement) {
       throw new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, 'The route declares no access rule.')
     }
+    if (requirement.kind === 'public') return true
 
+    const centre = this.centres.get()
+    // Fail closed: CentreGuard already answers this for scope `required`; staff routes never run without a centre.
+    if (!centre && (requirement.kind === 'staff' || getCentreScopeOf(this.reflector, targets) === 'required')) {
+      throw new AppException(
+        HttpStatus.NOT_FOUND,
+        ErrorCodeEnum.CENTRE_NOT_FOUND,
+        'No centre is served at this address.',
+      )
+    }
     const req = context.switchToHttp().getRequest<Request & { user: AuthenticatedUser }>()
     const { user } = req
     const twoFactor = user.amr.includes(OTP_METHOD)
-    const centre = this.centres.get()
     // Guards run before the tenant transaction opens, so this never nests (TenantDb.run refuses to).
     const staff = centre ? await this.tenantDb.run(centre.id, (tx) => this.staffReader.findActive(tx, user.id)) : null
     this.actors.set({

@@ -34,7 +34,7 @@ export function getAuthHeader(identity: TestUsername, options: TokenOptions = {}
   const twoFactor = options.twoFactor ?? roles.includes('staff')
   const payload = {
     sub: subject,
-    preferred_username: email,
+    preferred_username: identity, // Keycloak keeps the import username here (T1 note), not the e-mail
     aud: ['test-audience', 'account'], // must include the AUDIENCE value from .env.test
     name: identity,
     email,

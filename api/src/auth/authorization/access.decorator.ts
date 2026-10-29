@@ -9,8 +9,14 @@ export type AccessRequirement = { kind: 'signedIn' } | { kind: 'staff'; minRole:
 
 /** Class level with per-method override, like `@Public()`. */
 export const Access = {
-  /** Any valid token at the resolved centre: customer, staff or platform admin. */
+  /**
+   * Any valid token: customer, staff or platform admin, at the resolved centre. Only a route explicitly scoped
+   * `@CentreScope('optional' | 'none')` runs without a centre (the actor then has no staff membership).
+   */
   signedIn: () => SetMetadata(ACCESS_KEY, { kind: 'signedIn' } satisfies AccessRequirement),
-  /** An active staff member of the resolved centre, signed in with 2FA, with at least `minRole`. */
+  /**
+   * An active staff member of the resolved centre, signed in with 2FA, with at least `minRole`. Needs the default
+   * `required` centre scope: the route inventory spec fails on `Access.staff` with scope `optional` or `none`.
+   */
   staff: (minRole: StaffRoleEnum) => SetMetadata(ACCESS_KEY, { kind: 'staff', minRole } satisfies AccessRequirement),
 }

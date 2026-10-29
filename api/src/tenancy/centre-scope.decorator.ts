@@ -11,8 +11,12 @@ const CENTRE_SCOPE_KEY = 'centreScope'
 
 export const CentreScope = (scope: CentreScopeValue) => SetMetadata(CENTRE_SCOPE_KEY, scope)
 
+/** Handler first, then class; `required` when neither declares a scope. */
+export const getCentreScopeOf = (
+  reflector: Reflector,
+  targets: Parameters<Reflector['getAllAndOverride']>[1],
+): CentreScopeValue =>
+  reflector.getAllAndOverride<CentreScopeValue | undefined>(CENTRE_SCOPE_KEY, targets) ?? 'required'
+
 export const getCentreScope = (reflector: Reflector, context: ExecutionContext): CentreScopeValue =>
-  reflector.getAllAndOverride<CentreScopeValue | undefined>(CENTRE_SCOPE_KEY, [
-    context.getHandler(),
-    context.getClass(),
-  ]) ?? 'required'
+  getCentreScopeOf(reflector, [context.getHandler(), context.getClass()])

@@ -257,6 +257,9 @@ describe('Tenancy invariants', () => {
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
         WHERE n.nspname = 'public' AND p.proname = 'app_sync_user_account'`
       expect(owners).toEqual([{ owner: 'bts_identity_writer', superuser: false, bypassRls: false, login: false }])
+      const [schema] = await db.$queryRaw<{ create: boolean }[]>`
+        SELECT has_schema_privilege('bts_identity_writer', 'public', 'CREATE') AS "create"`
+      expect(schema).toEqual({ create: false }) // granted only for the ownership change, then revoked
       const grants = await db.$queryRaw<{ table_name: string; privilege: string }[]>`
         SELECT t.table_name, p.privilege
         FROM unnest(${[...tenantTables, ...platformTables]}::text[]) AS t(table_name)

@@ -3,10 +3,12 @@ import request from 'supertest'
 
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { AuthModule } from '../../src/auth/auth.module'
+import { Public } from '../../src/auth/authentication/public.decorator'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { ActorContext, ActorContextStore } from '../../src/auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
@@ -18,6 +20,9 @@ const SIGNED_IN_PATH = `/${PROBE}/signed-in`
 const RECEPTION_PATH = `/${PROBE}/reception`
 const ADMIN_PATH = `/${PROBE}/admin`
 const UNDECLARED_PATH = `/${UNDECLARED}`
+const PUBLIC_CLASS = 'access-public-class'
+const OPTIONAL_SCOPE_PATH = '/access-optional-scope'
+const PUBLIC_OVERRIDE_PATH = `/${PROBE}/public-override`
 
 /** Spec-local: class-level `Access.staff(centre_admin)` with per-method overrides, answering the actor context. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
@@ -41,6 +46,43 @@ class AccessProbeController {
   admin(): ActorContext {
     return this.actors.get()
   }
+
+  @Public()
+  @Get('public-override')
+  publicOverride(): string {
+    return 'open'
+  }
+}
+
+/** Spec-local: a `@Public()` class whose method declares `Access.staff` — the method wins, token and staff rules apply. */
+@Public()
+@Controller(PUBLIC_CLASS)
+class PublicClassProbeController {
+  constructor(private readonly actors: ActorContextStore) {}
+
+  @Get()
+  open(): string {
+    return 'open'
+  }
+
+  @Access.staff(StaffRoleEnum.RECEPTION)
+  @Get('staff')
+  staff(): ActorContext {
+    return this.actors.get()
+  }
+}
+
+/** Spec-local: `Access.signedIn` on a route explicitly scoped `optional` runs with or without a centre. */
+@CentreScope('optional')
+@Access.signedIn()
+@Controller(OPTIONAL_SCOPE_PATH.slice(1))
+class OptionalScopeProbeController {
+  constructor(private readonly actors: ActorContextStore) {}
+
+  @Get()
+  get(): ActorContext {
+    return this.actors.get()
+  }
 }
 
 /** Spec-local: neither `@Public()` nor `Access.*`. */
@@ -52,7 +94,15 @@ class UndeclaredProbeController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [AccessProbeController, UndeclaredProbeController] })
+@Module({
+  imports: [AuthModule],
+  controllers: [
+    AccessProbeController,
+    UndeclaredProbeController,
+    PublicClassProbeController,
+    OptionalScopeProbeController,
+  ],
+})
 class AccessProbeModule {}
 
 const staffOf = (staffMemberId: string, role: StaffRoleEnum, canRefund = false, canExport = false) => ({
@@ -234,6 +284,46 @@ describe('AccessGuard', () => {
       const res = await api().get(jih(ADMIN_PATH)).set(getAuthHeader('test-centre-admin'))
       expect(res.status).toBe(200)
       expect(res.body.staff).toEqual(staffOf(staffIds['test-centre-admin'], StaffRoleEnum.CENTRE_ADMIN))
+    })
+  })
+  describe('precedence: the method declaration overrides the class one, whichever key', () => {
+    it('a method-level @Public() on an Access.staff class needs no token', async () => {
+      const res = await api().get(jih(PUBLIC_OVERRIDE_PATH))
+      expect(res.status).toBe(200)
+      expect(res.text).toBe('open')
+    })
+
+    it('an undecorated method of a @Public() class stays public', async () => {
+      await api()
+        .get(jih(`/${PUBLIC_CLASS}`))
+        .expect(200)
+    })
+
+    it('a method-level Access.staff on a @Public() class applies the staff rules', async () => {
+      await expectStaffProtected(app, 'get', jih(`/${PUBLIC_CLASS}/staff`), { minRole: StaffRoleEnum.RECEPTION })
+      const res = await api()
+        .get(jih(`/${PUBLIC_CLASS}/staff`))
+        .set(getAuthHeader('test-reception'))
+      expect(res.status).toBe(200)
+      expect(res.body.staff).toEqual(staffOf(staffIds['test-reception'], StaffRoleEnum.RECEPTION))
+    })
+  })
+
+  describe('Access.signedIn on an explicitly optional centre scope', () => {
+    it('runs without a centre, with no staff membership', async () => {
+      const res = await api().get(OPTIONAL_SCOPE_PATH).set(getAuthHeader('test-reception'))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(expect.objectContaining({ twoFactor: true, staff: null }))
+    })
+
+    it('reads the membership when a centre resolves', async () => {
+      const res = await api().get(jih(OPTIONAL_SCOPE_PATH)).set(getAuthHeader('test-reception'))
+      expect(res.status).toBe(200)
+      expect(res.body.staff).toEqual(staffOf(staffIds['test-reception'], StaffRoleEnum.RECEPTION))
+    })
+
+    it('still needs a token', async () => {
+      await expectSignedIn(app, 'get', OPTIONAL_SCOPE_PATH)
     })
   })
 })

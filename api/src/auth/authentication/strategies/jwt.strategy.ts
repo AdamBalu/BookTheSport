@@ -12,8 +12,9 @@ export abstract class JwtStrategy extends PassportStrategy(Strategy) {
       id: payload.sub,
       username: payload.preferred_username,
       name: payload.name,
-      roles: payload.realm_access?.roles ?? [],
-      email: payload.email,
+      roles: Array.isArray(payload.realm_access?.roles) ? payload.realm_access.roles : [],
+      // Keycloak always sends it for this realm; a token without one gets '', and nothing syncs or claims on ''.
+      email: typeof payload.email === 'string' ? payload.email : '',
       firstname: payload.given_name,
       lastname: payload.family_name,
       groups: payload.groups,

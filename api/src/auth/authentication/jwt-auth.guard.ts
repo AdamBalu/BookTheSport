@@ -2,7 +2,7 @@ import { ExecutionContext, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { AuthGuard } from '@nestjs/passport'
 
-import { IS_PUBLIC_KEY } from './public.decorator'
+import { getRouteAccess } from '../route-access'
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
@@ -11,11 +11,8 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 
   override canActivate(context: ExecutionContext) {
-    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ])
-    if (isPublic) return true
+    // The same precedence as AccessGuard: a method-level Access.* on a @Public() class still needs a token.
+    if (getRouteAccess(this.reflector, [context.getHandler(), context.getClass()])?.kind === 'public') return true
     return super.canActivate(context)
   }
 }
