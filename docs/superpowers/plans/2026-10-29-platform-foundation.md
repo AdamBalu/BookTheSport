@@ -127,6 +127,11 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - T1: Centre and CentreSite are not in `SOFT_DELETE_MODELS` — ERD Choice 7 limits soft delete to CustomerNote, OpeningException and BookingWatch; configuration is archived, never soft-deleted.
 - T1: the seed upserts CentreSite by its unique `centreId` (sites get generated uuid7 ids); only the centres have fixed ids. `CENTRE_IDS` is exported from `prisma/seed/centres.seed.ts` for tests and T2's `test/utils/centre.utils.ts`.
 - T1: the `skript` centre's secondary colour is `#14202B` (the design gave only its accent `#6D28D9`); its timezone is the default `Europe/Prague`, no custom domain.
+- T1: `Centre.updatedBy` is deferred to platform-administration, the first Centre write path (PLT-1); today only the seed writes `centre`, as the owner. CentreSite's `updatedBy` likewise arrives with centre-look.
+- T1: the drift check `npx prisma migrate dev --create-only --name drift_check` ran empty ("This is an empty migration.") after the hand-SQL; the folder was deleted.
+- T1 review follow-up: hardening goes into the new hand-SQL-only migration `20261029162315_tenancy_hardening` (the applied `tenancy_foundation` is never edited): both helpers `SET search_path = pg_catalog, public`, `REVOKE EXECUTE ON FUNCTION app_enable_tenant_rls(regclass) FROM PUBLIC`, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`.
+- T1 review follow-up: the invariants spec now also asserts, from the catalog, exactly one PERMISSIVE / ALL / `{public}` policy per tenant table whose qual and with_check equal centre_site's; a positional `centre_id → centre_id` pair in every tenant-to-tenant FK; an FK `(centre_id) → centre(id)` on every tenant table; non-partial `(centre_id, id)` indexes; no bts_app writes on platform tables except an explicit allowlist (`demo_item`, sample module); bts_app SELECT on every public table but `_prisma_migrations`; `security_invoker=true` on every public view. Tenant tables are relkind `r`/`p` only.
+- T1 review follow-up: the seed runs only with `ENV` in `development`, `test`, `local` (allowlist, so an unset or mistyped ENV refuses); `prisma/seed/index.ts` fails with exit code 1 and names a missing `MIGRATION_DATABASE_URL`.
 
 ### Deviations
 

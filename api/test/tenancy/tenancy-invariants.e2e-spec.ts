@@ -8,25 +8,35 @@ type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
 
 const SEVER_SITE_ID = 'a1b2c3d4-0000-4000-8000-000000000999'
 const RLS_VIOLATION = /row-level security policy/
+/** Platform tables bts_app may write. Each entry carries its reason. */
+const PLATFORM_WRITE_ALLOWLIST = [
+  'demo_item', // agent-stack sample module, written by the demo routes until accounts-sign-in removes it (ADR-0001)
+]
 
 /**
  * ADR-0004 / ADR-0010, enforced from the catalog: every future tenant table is covered without editing this spec.
- * A tenant table is any public table with a `centre_id` column.
+ * A tenant table is any public table (relkind r/p) with a `centre_id` column; every other public table except
+ * `_prisma_migrations` is a platform table.
  */
 describe('Tenancy invariants', () => {
   let app: INestApplication
   let db: ExtendedPrismaClient
   let tenantTables: string[]
+  let platformTables: string[]
 
   beforeAll(async () => {
     app = await createTestApp()
     db = app.get(PRISMA_CLIENT)
     await seedCentres(db)
-    const rows = await db.$queryRaw<{ table_name: string }[]>`
-      SELECT table_name FROM information_schema.columns
-      WHERE table_schema = 'public' AND column_name = 'centre_id'
-      ORDER BY table_name`
-    tenantTables = rows.map((r) => r.table_name)
+    const rows = await db.$queryRaw<{ table_name: string; tenant: boolean }[]>`
+      SELECT c.relname::text AS table_name,
+        EXISTS (SELECT 1 FROM pg_attribute a
+                WHERE a.attrelid = c.oid AND a.attname = 'centre_id' AND NOT a.attisdropped) AS tenant
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> '_prisma_migrations'
+      ORDER BY c.relname`
+    tenantTables = rows.filter((r) => r.tenant).map((r) => r.table_name)
+    platformTables = rows.filter((r) => !r.tenant).map((r) => r.table_name)
   })
 
   afterAll(async () => {
@@ -45,24 +55,52 @@ describe('Tenancy invariants', () => {
     expect(tenantTables).toContain('centre_site')
   })
 
-  it('every tenant table has ENABLE + FORCE row level security and the tenant_isolation policy', async () => {
-    const rows = await db.$queryRaw<{ table_name: string; rls: boolean; forced: boolean; policy: boolean }[]>`
-      SELECT c.relname AS table_name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
-        EXISTS (SELECT 1 FROM pg_policies p
-                WHERE p.schemaname = 'public' AND p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS policy
+  it('every tenant table has ENABLE + FORCE row level security', async () => {
+    const rows = await db.$queryRaw<{ table_name: string; rls: boolean; forced: boolean }[]>`
+      SELECT c.relname::text AS table_name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relname = ANY(${tenantTables})
       ORDER BY c.relname`
-    expect(rows).toEqual(tenantTables.map((table_name) => ({ table_name, rls: true, forced: true, policy: true })))
+    expect(rows).toEqual(tenantTables.map((table_name) => ({ table_name, rls: true, forced: true })))
   })
 
-  it('every tenant table has a unique index on (centre_id, id)', async () => {
+  it('every tenant table has exactly the canonical tenant_isolation policy and no other', async () => {
+    // Canonical text: what app_enable_tenant_rls() produced for centre_site, the first tenant table.
+    const [canonical] = await db.$queryRaw<{ qual: string; with_check: string }[]>`
+      SELECT qual, with_check FROM pg_policies WHERE schemaname = 'public' AND tablename = 'centre_site'`
+    expect(canonical?.qual).toContain('app_current_centre_id()')
+    const rows = await db.$queryRaw<{ table_name: string; policies: unknown[] }[]>`
+      SELECT t.table_name,
+        COALESCE((SELECT json_agg(json_build_object('name', p.policyname::text, 'permissive', p.permissive,
+                    'roles', p.roles::text[], 'cmd', p.cmd, 'qual', p.qual, 'withCheck', p.with_check))
+                  FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = t.table_name), '[]'::json)
+          AS policies
+      FROM unnest(${tenantTables}::text[]) AS t(table_name)
+      ORDER BY t.table_name`
+    expect(rows).toEqual(
+      tenantTables.map((table_name) => ({
+        table_name,
+        policies: [
+          {
+            name: 'tenant_isolation',
+            permissive: 'PERMISSIVE',
+            roles: ['public'],
+            cmd: 'ALL',
+            qual: canonical?.qual,
+            withCheck: canonical?.with_check,
+          },
+        ],
+      })),
+    )
+  })
+
+  it('every tenant table has a unique, non-partial index on exactly (centre_id, id)', async () => {
     const rows = await db.$queryRaw<{ table_name: string }[]>`
-      SELECT DISTINCT c.relname AS table_name
+      SELECT DISTINCT c.relname::text AS table_name
       FROM pg_index i
       JOIN pg_class c ON c.oid = i.indrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND i.indisunique AND c.relname = ANY(${tenantTables})
+      WHERE n.nspname = 'public' AND i.indisunique AND i.indpred IS NULL AND c.relname = ANY(${tenantTables})
         AND (SELECT array_agg(a.attname::text ORDER BY a.attname)
              FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum = ANY(i.indkey)) = ARRAY['centre_id', 'id']
         AND i.indnkeyatts = 2
@@ -70,16 +108,80 @@ describe('Tenancy invariants', () => {
     expect(rows.map((r) => r.table_name)).toEqual(tenantTables)
   })
 
-  it('every foreign key between two tenant tables includes centre_id in its key', async () => {
+  it('every foreign key between two tenant tables maps centre_id to the referenced centre_id', async () => {
     const rows = await db.$queryRaw<{ constraint_name: string }[]>`
-      SELECT con.conname AS constraint_name
+      SELECT con.conname::text AS constraint_name
       FROM pg_constraint con
       JOIN pg_class src ON src.oid = con.conrelid
       JOIN pg_class dst ON dst.oid = con.confrelid
       WHERE con.contype = 'f' AND src.relname = ANY(${tenantTables}) AND dst.relname = ANY(${tenantTables})
-        AND NOT EXISTS (SELECT 1 FROM pg_attribute a
-                        WHERE a.attrelid = con.conrelid AND a.attnum = ANY(con.conkey) AND a.attname = 'centre_id')`
+        AND NOT EXISTS (
+          SELECT 1
+          FROM unnest(con.conkey, con.confkey) WITH ORDINALITY AS k(src_att, dst_att, ord)
+          JOIN pg_attribute sa ON sa.attrelid = con.conrelid AND sa.attnum = k.src_att
+          JOIN pg_attribute da ON da.attrelid = con.confrelid AND da.attnum = k.dst_att
+          WHERE sa.attname = 'centre_id' AND da.attname = 'centre_id')`
     expect(rows).toEqual([])
+  })
+
+  it('every tenant table has a foreign key (centre_id) -> centre(id)', async () => {
+    const rows = await db.$queryRaw<{ table_name: string }[]>`
+      SELECT DISTINCT src.relname::text AS table_name
+      FROM pg_constraint con
+      JOIN pg_class src ON src.oid = con.conrelid
+      JOIN pg_class dst ON dst.oid = con.confrelid
+      JOIN pg_namespace dn ON dn.oid = dst.relnamespace
+      WHERE con.contype = 'f' AND src.relname = ANY(${tenantTables})
+        AND dn.nspname = 'public' AND dst.relname = 'centre'
+        AND cardinality(con.conkey) = 1
+        AND (SELECT attname FROM pg_attribute WHERE attrelid = con.conrelid AND attnum = con.conkey[1]) = 'centre_id'
+        AND (SELECT attname FROM pg_attribute WHERE attrelid = con.confrelid AND attnum = con.confkey[1]) = 'id'
+      ORDER BY table_name`
+    expect(rows.map((r) => r.table_name)).toEqual(tenantTables)
+  })
+
+  it('bts_app cannot write platform tables (allowlist excepted)', async () => {
+    expect(platformTables).toContain('centre')
+    const rows = await db.$queryRaw<{ table_name: string }[]>`
+      SELECT t.table_name FROM unnest(${platformTables}::text[]) AS t(table_name)
+      WHERE has_table_privilege('bts_app', quote_ident(t.table_name), 'INSERT')
+         OR has_table_privilege('bts_app', quote_ident(t.table_name), 'UPDATE')
+         OR has_table_privilege('bts_app', quote_ident(t.table_name), 'DELETE')
+      ORDER BY t.table_name`
+    expect(rows.map((r) => r.table_name)).toEqual(PLATFORM_WRITE_ALLOWLIST)
+  })
+
+  it('bts_app can read every public table except _prisma_migrations', async () => {
+    const rows = await db.$queryRaw<{ table_name: string }[]>`
+      SELECT t.table_name FROM unnest(${[...tenantTables, ...platformTables]}::text[]) AS t(table_name)
+      WHERE NOT has_table_privilege('bts_app', quote_ident(t.table_name), 'SELECT')`
+    expect(rows).toEqual([])
+  })
+
+  it('every public view runs with security_invoker (views must not bypass RLS)', async () => {
+    const rows = await db.$queryRaw<{ view_name: string }[]>`
+      SELECT c.relname::text AS view_name
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'v'
+        AND NOT COALESCE('security_invoker=true' = ANY(c.reloptions), false)`
+    expect(rows).toEqual([])
+  })
+
+  it('the tenancy helpers pin search_path, and bts_app can neither enable RLS nor create in public', async () => {
+    const functions = await db.$queryRaw<{ name: string; config: string[] | null }[]>`
+      SELECT p.proname::text AS name, p.proconfig AS config
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.proname IN ('app_current_centre_id', 'app_enable_tenant_rls')
+      ORDER BY p.proname`
+    expect(functions).toEqual([
+      { name: 'app_current_centre_id', config: ['search_path=pg_catalog, public'] },
+      { name: 'app_enable_tenant_rls', config: ['search_path=pg_catalog, public'] },
+    ])
+    const [privileges] = await db.$queryRaw<{ enableRls: boolean; currentCentre: boolean; createInPublic: boolean }[]>`
+      SELECT has_function_privilege('bts_app', 'app_enable_tenant_rls(regclass)', 'EXECUTE') AS "enableRls",
+             has_function_privilege('bts_app', 'app_current_centre_id()', 'EXECUTE') AS "currentCentre",
+             has_schema_privilege('bts_app', 'public', 'CREATE') AS "createInPublic"`
+    expect(privileges).toEqual({ enableRls: false, currentCentre: true, createInPublic: false })
   })
 
   it('bts_app reads centre but cannot write it', async () => {
@@ -153,6 +255,18 @@ describe('Tenancy invariants', () => {
         INSERT INTO centre_site (id, centre_id, accent_color, secondary_color, updated_at)
         VALUES (gen_random_uuid(), ${centre.id}::uuid, 'red', '#0E141A', now())`,
     ).rejects.toThrow(/centre_site_colours_hex/)
+  })
+
+  it.each(['production', 'stage', ''])('the seed refuses ENV=%p', async (env) => {
+    const original = process.env.ENV
+    process.env.ENV = env
+    try {
+      await expect(seedCentres(db)).rejects.toThrow(
+        `The demo seed runs only with ENV in development, test, local; got '${env}'.`,
+      )
+    } finally {
+      process.env.ENV = original
+    }
   })
 
   it('seeding twice leaves the same rows', async () => {

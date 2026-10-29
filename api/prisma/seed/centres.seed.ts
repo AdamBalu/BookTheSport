@@ -8,6 +8,9 @@ export const CENTRE_IDS = {
   skript: 'a1b2c3d4-0000-4000-8000-000000000003',
 } as const
 
+/** Allowlist, not a production denylist: an unset, mistyped or new ENV never seeds demo data. */
+const SEED_ENVS: readonly string[] = ['development', 'test', 'local']
+
 interface CentreSeed {
   id: string
   slug: string
@@ -58,8 +61,9 @@ const CENTRES: readonly CentreSeed[] = [
  * transaction with `app.centre_id` set, because FORCE row level security applies to the owner too (ADR-0010).
  */
 export async function seedCentres(client: ExtendedPrismaClient): Promise<void> {
-  if (process.env.ENV === 'production') {
-    throw new Error('The demo seed never runs with ENV=production.')
+  const env = process.env.ENV ?? ''
+  if (!SEED_ENVS.includes(env)) {
+    throw new Error(`The demo seed runs only with ENV in ${SEED_ENVS.join(', ')}; got '${env}'.`)
   }
   for (const { brand, ...centre } of CENTRES) {
     await client.centre.upsert({ where: { id: centre.id }, create: centre, update: centre })
