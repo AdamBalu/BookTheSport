@@ -1,0 +1,40 @@
+{
+  "app": {
+    "title": "BookTheSport",
+    "nav": {
+      "label": "Main navigation",
+      "demo": "Demo items"
+    }
+  },
+  "common": {
+    "loading": "Loading",
+    "action": {
+      "cancel": "Cancel",
+      "reload": "Reload",
+      "save": "Save",
+      "toggleNavigation": "Toggle navigation"
+    },
+    "error": {
+      "forbidden": "You do not have access to this page.",
+      "save": "Saving failed. Try again.",
+      "unexpected": "Something went wrong."
+    }
+  },
+  "demo": {
+    "list": {
+      "title": "Demo items",
+      "name": "Name",
+      "createdAt": "Created",
+      "empty": "No items yet.",
+      "new": "New item"
+    },
+    "form": {
+      "title": "New item",
+      "name": "Name",
+      "created": "Item created."
+    }
+  },
+  "validation": {
+    "required": "This field is required."
+  }
+}

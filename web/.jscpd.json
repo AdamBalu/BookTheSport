@@ -1,0 +1,11 @@
+{
+  "threshold": 3,
+  "minTokens": 50,
+  "minLines": 5,
+  "mode": "strict",
+  "format": ["typescript", "tsx", "javascript"],
+  "ignore": ["**/node_modules/**", "**/dist/**", "**/coverage/**", "**/generated/**", "**/src/api/**", "**/*.snap"],
+  "gitignore": true,
+  "absolute": true,
+  "reporters": ["consoleFull"]
+}

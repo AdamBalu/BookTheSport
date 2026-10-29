@@ -1,0 +1,49 @@
+import { server } from './server'
+
+import '@testing-library/jest-dom/vitest'
+import 'src/i18n/i18n'
+
+// API_URL is the literal the scenario handlers in mocks/ match.
+Object.assign(window, {
+  __ENV__: {
+    API_URL: 'http://localhost/api',
+    OIDC_AUTHORITY: 'http://localhost/auth/realms/test',
+    OIDC_CLIENT_ID: 'web',
+  },
+})
+
+// MUI needs both; jsdom has neither.
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }),
+})
+class ResizeObserverStub {
+  observe = vi.fn()
+  unobserve = vi.fn()
+  disconnect = vi.fn()
+}
+globalThis.ResizeObserver = ResizeObserverStub
+
+vi.mock('react-oidc-context', async () => {
+  const { useMockAuth } = await import('./auth.mock')
+  return { useAuth: useMockAuth }
+})
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' })
+})
+afterEach(() => {
+  server.resetHandlers()
+})
+afterAll(() => {
+  server.close()
+})
