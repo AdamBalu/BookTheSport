@@ -45,6 +45,9 @@ function enableSentry(app: INestApplication) {
         delete event.request.cookies
         delete event.request.headers
       }
+      for (const breadcrumb of event.breadcrumbs ?? []) {
+        if (breadcrumb.data) stripUrlAttributes(breadcrumb.data)
+      }
       delete event.user
       return event
     },

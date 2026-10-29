@@ -42,7 +42,8 @@ export class CentreResolver {
     private readonly config: AppConfigService,
   ) {}
 
-  async resolve(req: Request): Promise<ResolvedCentre | null> {
+  /** `beforeLookup` runs only when the answer is not cached, right before the database query; it may throw. */
+  async resolve(req: Request, beforeLookup?: () => void): Promise<ResolvedCentre | null> {
     const lookup = this.toLookup(req)
     if (!lookup) return null
     const key = cacheKey(lookup)
@@ -57,6 +58,7 @@ export class CentreResolver {
       return null
     }
 
+    beforeLookup?.()
     const centre = await this.txHost.tx.centre.findFirst({
       where: { ...lookup, deletedAt: null },
       select: { id: true, slug: true, timezone: true, currency: true },

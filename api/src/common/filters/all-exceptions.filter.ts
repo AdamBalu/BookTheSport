@@ -1,7 +1,15 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common'
-import { Response } from 'express'
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  ServiceUnavailableException,
+} from '@nestjs/common'
+import { Request, Response } from 'express'
 
 import { Prisma } from '../../../generated/prisma'
+import { HEALTH_PATH } from '../../health/health.controller'
 import { CustomLogger } from '../../logging/logger.service'
 import { ErrorCodeEnum, ErrorDto } from '../dto/error.dto'
 import { AppException } from '../exceptions/app.exception'
@@ -38,25 +46,26 @@ const exposedClientStatus = (exception: unknown): number | undefined => {
 }
 
 /**
- * Every error answers `ErrorDto { statusCode, code, message, details? }` (ADR-0014). A deliberate 5xx HttpException
- * (Terminus' 503) keeps its own body and is not captured; only unexpected errors go to Sentry, Prisma ones by name and
- * code only (NFR-11).
+ * Every error answers `ErrorDto { statusCode, code, message, details? }` (ADR-0014); a 5xx never echoes its exception's
+ * body. The one pass-through is the health check's 503 (Terminus' report, for monitoring). Unexpected errors go to
+ * Sentry, Prisma ones by name and code only (NFR-11); a deliberate 503 is logged, not captured.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   constructor(private readonly logger: CustomLogger) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
-    const response = host.switchToHttp().getResponse<Response>()
-    if (exception instanceof HttpException && exception.getStatus() >= 500) {
+    const http = host.switchToHttp()
+    const response = http.getResponse<Response>()
+    const isServiceUnavailable = exception instanceof ServiceUnavailableException
+    if (isServiceUnavailable && http.getRequest<Request>().path === HEALTH_PATH) {
       return response.status(exception.getStatus()).json(exception.getResponse())
     }
     const body = this.toErrorDto(exception)
     if (body.statusCode >= 500) {
-      this.logger.errorWithCapture(
-        { message: 'Unhandled exception', code: 'UNHANDLED_EXCEPTION' },
-        toCapturableError(exception),
-      )
+      const record = { message: 'Unhandled exception', code: 'UNHANDLED_EXCEPTION' }
+      if (isServiceUnavailable) this.logger.error(record)
+      else this.logger.errorWithCapture(record, toCapturableError(exception))
     }
     return response.status(body.statusCode).json(body)
   }
@@ -70,6 +79,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus()
+      if (statusCode >= 500) return { statusCode, code: ErrorCodeEnum.INTERNAL, message: INTERNAL_ERROR.message }
       const code = codeForStatus(statusCode)
       // class-validator (ValidationPipe) answers `message: string[]`: those are the details.
       const payload = exception.getResponse()

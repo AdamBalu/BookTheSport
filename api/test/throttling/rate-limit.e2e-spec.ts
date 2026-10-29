@@ -3,6 +3,7 @@ import request from 'supertest'
 
 import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { HEALTH_PATH } from '../../src/health/health.controller'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -51,12 +52,14 @@ describe('CentreThrottlerGuard', () => {
 
   describe('the miss limiter (addresses that resolve to no centre)', () => {
     let app: INestApplication
+    let db: ExtendedPrismaClient
 
     beforeAll(async () => {
       app = await createTestApp({
         rateLimits: { clientPerMinute: UNLIMITED, centrePerMinute: UNLIMITED, missPerMinute: LIMIT },
       })
-      await seedTestCentres(app)
+      db = await seedTestCentres(app)
+      await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(200) // jih is now cached
     })
 
     afterAll(async () => {
@@ -73,7 +76,18 @@ describe('CentreThrottlerGuard', () => {
       expect(res.status).toBe(429)
       expect(res.body).toEqual(RATE_LIMITED)
 
+      // The client is now blocked: an address the resolver has not cached gets 429 without a database lookup.
+      const lookup = jest.spyOn(db.centre, 'findFirst')
+      const unknown = await request(app.getHttpServer()).get(centreUrl('nope-more', CONTEXT_PATH))
+      expect(unknown.status).toBe(429)
+      expect(unknown.body).toEqual(RATE_LIMITED)
+      const known = await request(app.getHttpServer()).get(centreUrl('sever', CONTEXT_PATH))
+      expect(known.status).toBe(429)
+      expect(lookup).not.toHaveBeenCalled()
+
+      // A centre already in the resolver cache still answers.
       await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(200)
+      lookup.mockRestore()
     })
   })
 })

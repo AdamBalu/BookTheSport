@@ -22,9 +22,10 @@ export const ConfigSchema = Joi.object({
     .when('ENV', { is: 'production', then: Joi.valid(false) }),
   // A hop count (the ingress in front of the api) or the proxy addresses; 0 trusts no X-Forwarded-* header.
   // The ingress must overwrite X-Forwarded-Host / X-Forwarded-For, never append to client-supplied values.
+  // Required in stage and production: those always run behind an ingress, and its trust must be stated.
   TRUST_PROXY: Joi.alternatives()
     .try(Joi.number().integer().min(0), Joi.string().pattern(PROXY_ADDRESS_LIST))
-    .default(0),
+    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.required(), otherwise: Joi.optional().default(0) }),
 
   // ADR-0012: per-centre rate limits (XC-5).
   RATE_LIMIT_CLIENT_PER_MINUTE: Joi.number().integer().positive().default(600),
