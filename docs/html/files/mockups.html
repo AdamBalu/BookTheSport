@@ -242,10 +242,12 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .slots .band{display:flex;flex-direction:column;gap:var(--gap)}
 .slots .band .row{gap:8px}
 .slots .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
-.tchip{height:44px;border:none;border-radius:12px;background:var(--paper);box-shadow:var(--shadow-card);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);cursor:pointer;transition:background-color var(--track-out) linear,transform var(--press) ease}
+.tchip{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;border:none;border-radius:12px;background:var(--paper);box-shadow:var(--shadow-card);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);cursor:pointer;transition:background-color var(--track-out) linear,transform var(--press) ease}
 .tchip:hover{background:var(--primary-tint);transition-duration:var(--track-in)}
 .tchip:active{transform:scale(.985)}
+.tchip small{font-size:11px;font-weight:500;color:var(--text-secondary)}
 .tchip.sel,.tchip.sel:hover{background:var(--primary);color:var(--on-primary)}
+.tchip.sel small{color:var(--on-primary);opacity:.85}
 .slots .none{font-size:13px;color:var(--text-secondary)}
 .slots .tgrid.fixed{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tchip.off{background:transparent;box-shadow:inset 0 0 0 1px var(--divider);color:var(--text-secondary);opacity:.45;cursor:default;display:flex;align-items:center;justify-content:center;font-weight:500}
@@ -3604,15 +3606,17 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     hw+='<div class="cal-now" style="grid-column:'+(today+2)+';grid-row:'+(17+2)+';margin-top:calc(0.33 * 28px)"></div>';
     calW.innerHTML=hw;
   }
-  document.querySelectorAll('[data-slots]').forEach(function(el){
+  function renderSlots(el){
     var d=JSON.parse(el.getAttribute('data-slots')),h='',f=function(i){var x=d.from+i/2;return Math.floor(x)+':'+(x%1?'30':'00')};
     var last=d.last!=null?d.last:28,first=d.now!=null?Math.floor(Math.ceil((d.now-d.from)*2)/4)*4:0,free=0;
     h+='<div class="tgrid fixed" role="listbox" aria-label="Začátek hry">';
     for(var i=first;i<=last;i++){var ok=d.starts.indexOf(i)>-1&&(d.now==null||d.from+i/2>=d.now);if(ok)free++;
-      h+=ok?'<button class="tchip'+(i===d.sel?' sel':'')+'" role="option" aria-selected="'+(i===d.sel)+'">'+f(i)+'</button>':'<span class="tchip off" aria-hidden="true">'+f(i)+'</span>'}
+      h+=ok?'<button class="tchip'+(i===d.sel?' sel':'')+'" role="option" aria-selected="'+(i===d.sel)+'" aria-label="'+f(i)+' až '+f(i+(d.len||2))+'">'+f(i)+'<small>do '+f(i+(d.len||2))+'</small></button>':'<span class="tchip off" aria-hidden="true">'+f(i)+'</span>'}
     h+='</div>';if(!free)h+='<p class="none">Tento den už nic volného</p>';
     el.innerHTML=h;
-  });
+  }
+  document.querySelectorAll('[data-slots]').forEach(renderSlots);
+  document.addEventListener('click',function(ev){var sb=ev.target.closest('.seg button');if(!sb||!/min/.test(sb.textContent))return;var scope=sb.closest('[data-glide-scope]')||sb.closest('.phone')||sb.closest('.desktop');var sl=scope&&scope.querySelector('[data-slots]');if(!sl)return;var d=JSON.parse(sl.getAttribute('data-slots'));d.len=Math.round(parseInt(sb.textContent,10)/30);d.last=30-d.len;var cur=sl.querySelector('.tchip.sel');sl.setAttribute('data-slots',JSON.stringify(d));renderSlots(sl)});
   document.addEventListener('click',function(ev){var c=ev.target.closest('.tchip');if(!c)return;c.closest('.slots').querySelectorAll('.tchip').forEach(function(x){x.classList.remove('sel');x.setAttribute('aria-selected','false')});c.classList.add('sel');c.setAttribute('aria-selected','true')});
   var cal=document.getElementById('rcal');
   if(cal){
