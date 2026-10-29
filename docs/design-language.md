@@ -1,0 +1,166 @@
+# Design language
+
+- **Owner:** Adam Balušeskul. Defined 2026-10-29 in a visual session where the owner reacted to live samples.
+- **Scope:** app-agnostic. It is written so it can move to its own repository when a second app uses it. BookTheSport applies it as its base design (ADR-0002); a centre's brand colour is the one thing that changes per tenant.
+- **Markers:** **(owner)** = chosen by the owner from live samples. **(call)** = filled in by the author to complete the system, consistent with the owner's choices; overrule freely.
+
+## 1. The feeling
+
+**A soft winter breeze (owner).** Moving through the app feels light, calm and fresh, never cheap.
+
+1. **Fast is felt, not seen (owner).** Content appears immediately. Motion only accompanies what is already there. It never makes anyone wait and never blocks a tap.
+2. **Soft, not flickery (owner).** Things settle into place slowly at the end of their movement. Nothing snaps, pops, bounces or flashes.
+3. **Big and reachable (owner).** Large cards and buttons, placed where the hand expects them, so everything is fast to reach.
+4. **Room to breathe (owner).** Use the available space, but give every component its own air.
+5. **Seasoning, not decoration (owner).** Small animations here and there make the page feel alive. Each one has a reason: it confirms, it guides, or it shows a change.
+6. **Quiet ground, one voice (call).** Neutral, cool surfaces carry no colour of their own, so the brand accent is the one thing that speaks. One filled accent element per view.
+7. **Not cheap means restraint (call).** No gradients for their own sake, no glow, no heavy shadows, no random timings. Every value comes from this document.
+
+## 2. Colour
+
+### 2.1 Fresh snow (light) (owner)
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#F7F9FB` | Page background |
+| `surface` | `#FFFFFF` | Cards, chips, inputs |
+| `text` | `#14202B` | Primary text |
+| `text-muted` | `#5B6B7A` | Secondary text, captions |
+| `border` | `#E3E8ED` | Rare hairlines, such as dividers in dense tables (call) |
+| `shadow-card` | `0 1px 2px rgba(20,32,43,.06)` | Card lift: barely visible |
+
+### 2.2 Winter night (dark) (owner)
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#0E141A` | Page background |
+| `surface` | `#17202A` | Cards, chips, inputs |
+| `text` | `#E8EEF3` | Primary text |
+| `text-muted` | `#93A2B0` | Secondary text |
+| `border` | `rgba(255,255,255,.08)` | Rare hairlines (call) |
+| `shadow-card` | `inset 0 0 0 1px rgba(255,255,255,.05)` | Cards are edged, not shadowed |
+
+Dark mode follows the device setting by default; the user can override it, and the choice is remembered (owner).
+
+### 2.3 Accent (the brand colour)
+
+The accent is a single colour, supplied per product or per tenant. The reference accent used in every sample is teal.
+
+| Token | Light | Dark | Rule |
+|---|---|---|---|
+| `accent` | `#0F7C6E` | `#35B3A1` | Dark mode uses a lighter step of the same hue, so it keeps contrast on the dark canvas (owner) |
+| `on-accent` | `#FFFFFF` | `#06201C` | Text on a filled accent. Chosen automatically: dark text on light accents, white on dark ones (call) |
+| `accent-tint` | `#EEF7F5` | `#13302D` | Hover and selected backgrounds: the accent mixed about 7% into the surface (light) or about 18% into the surface (dark) (call) |
+| `success-tint` | `#E3F4F0` | `#123A33` | Calm confirmed state, such as a booked button (owner, from the confirm interaction) |
+
+Any accent must reach WCAG AA contrast against `on-accent`. If it can't, the tooling derives the nearest compliant step and says so (call).
+
+### 2.4 Status colours (call)
+
+Distinct from the accent, so status never reads as brand.
+
+| Token | Light | Dark |
+|---|---|---|
+| `success` | `#1E8E5A` | `#4CC38A` |
+| `warning` | `#B7791F` | `#E0A84B` |
+| `danger` | `#C2413A` | `#F07167` |
+
+Status colours appear as text, icons and tints of themselves, rarely as large fills.
+
+## 3. Typography
+
+**Manrope (owner)**, self-hosted, with Czech and Slovak diacritics. Fallback: `system-ui, sans-serif`.
+
+| Role | Size | Weight | Line height | Notes |
+|---|---|---|---|---|
+| Page title | 22 px | 700 | 1.25 | Letter spacing -0.01em (owner, from samples) |
+| Card title, time | 18 px | 700 | 1.3 | The most important number on a card (owner, from samples) |
+| Body | 16 px | 400 | 1.5 | (call) |
+| Button | 16 px | 700 | 1 | (owner, from samples) |
+| Label, price | 15 px | 600 | 1.4 | (call) |
+| Caption, secondary | 13 px | 400 | 1.4 | Muted colour (owner, from samples) |
+| Large figure | 34 px | 700 | 1.1 | Totals and prices that animate. Tabular numbers (owner, from samples) |
+
+Numbers that change or line up use tabular figures. Sentence case everywhere (call).
+
+## 4. Shape and space (owner)
+
+| Token | Value |
+|---|---|
+| `radius` | 16 px for cards, buttons, chips and inputs |
+| `radius-container` | 24 px for sheets and phone-sized panels (call) |
+| `card-padding` | 16 px |
+| `gap` | 10 px between sibling elements |
+| `section` | 20 px between sections |
+| `button-height` | 52 px for primary buttons; never under 44 px for any target |
+| `chip` | padding 10 × 13 px (60% × 80% of the card padding) |
+
+Layout uses the full width available, then gives components air through `gap` and `section`, never through empty columns (call). The main action sits at the bottom of the screen on phones, within thumb reach (call).
+
+## 5. Motion
+
+### 5.1 Base values (owner, tuned live)
+
+| Token | Value |
+|---|---|
+| `ease` | `cubic-bezier(.22,1,.36,1)`: fast start, long soft settle |
+| `enter-duration` | 470 ms |
+| `enter-stagger` | 45 ms between siblings |
+| `enter-rise` | 6 px upwards, with opacity 0 → 1 |
+| `state-duration` | 300 ms for colour and background changes |
+| `press` | scale to 0.985 over 140 ms |
+| `hover` | soft tint (`accent-tint`); no lift, no outline |
+
+### 5.2 Signature interactions (owner)
+
+1. **Select.** The card settles into `accent-tint` with a 1.5 px inset accent ring, and a check mark grows in from 50% to full size inside a circle that fills with the accent. All over `state-duration`.
+2. **Confirm.** The button label fades out over 160 ms; the button calms into `success-tint` with accent-dark text; the new label (a check and "Booked") rises in over `enter-duration`.
+3. **Number glide.** A changing number (price, total, balance) counts to its new value over `enter-duration` with an ease-out curve, instead of jumping.
+
+### 5.3 Rules (call)
+
+- Animate only `transform`, `opacity` and colours. Never animate layout (width, height, top, left).
+- Entering lists stagger at most the first 8 items; the rest appear with the last of them.
+- A loading indicator appears only if loading takes longer than 300 ms, then stays at least 400 ms. That prevents the flicker the owner disliked.
+- Leaving elements fade out in 160 ms; nothing slides away.
+- Interaction is never blocked by animation: a tap during an animation acts immediately.
+- `prefers-reduced-motion`: rises and scales are dropped; opacity and colour changes stay, at half duration.
+
+## 6. Components (call, following the above)
+
+- **Cards** are the main container: `surface`, `radius`, `card-padding`, `shadow-card`. No borders in light mode.
+- **Buttons:** one filled accent button per view; secondary buttons are `surface` with text in `text`; tertiary are text-only in `accent`.
+- **Chips** (dates, filters): `surface` at rest, filled `accent` when selected.
+- **Inputs:** `surface`, `radius`, 52 px tall, a 1.5 px `accent` ring on focus.
+- **Icons:** outline style, 1.5 px stroke, rounded joins, 20 px in text and 24 px standalone, in `text` or `text-muted`.
+- **Empty states:** one short line and one action; no illustrations required.
+
+## 7. Machine-readable tokens
+
+The values above as one object, for seeding `web/src/app/tokens.ts`, `mobile/src/app/tokens.ts` and the mockups.
+
+```json
+{
+  "font": { "family": "Manrope, system-ui, sans-serif" },
+  "color": {
+    "light": { "canvas": "#F7F9FB", "surface": "#FFFFFF", "text": "#14202B", "textMuted": "#5B6B7A", "border": "#E3E8ED",
+               "accent": "#0F7C6E", "onAccent": "#FFFFFF", "accentTint": "#EEF7F5", "successTint": "#E3F4F0",
+               "success": "#1E8E5A", "warning": "#B7791F", "danger": "#C2413A" },
+    "dark":  { "canvas": "#0E141A", "surface": "#17202A", "text": "#E8EEF3", "textMuted": "#93A2B0", "border": "rgba(255,255,255,.08)",
+               "accent": "#35B3A1", "onAccent": "#06201C", "accentTint": "#13302D", "successTint": "#123A33",
+               "success": "#4CC38A", "warning": "#E0A84B", "danger": "#F07167" }
+  },
+  "shadow": { "cardLight": "0 1px 2px rgba(20,32,43,.06)", "cardDark": "inset 0 0 0 1px rgba(255,255,255,.05)" },
+  "type": {
+    "pageTitle": { "size": 22, "weight": 700, "lineHeight": 1.25, "letterSpacing": "-0.01em" },
+    "cardTitle": { "size": 18, "weight": 700, "lineHeight": 1.3 },
+    "body": { "size": 16, "weight": 400, "lineHeight": 1.5 },
+    "button": { "size": 16, "weight": 700, "lineHeight": 1 },
+    "label": { "size": 15, "weight": 600, "lineHeight": 1.4 },
+    "caption": { "size": 13, "weight": 400, "lineHeight": 1.4 },
+    "figure": { "size": 34, "weight": 700, "lineHeight": 1.1 }
+  },
+  "space": { "radius": 16, "radiusContainer": 24, "cardPadding": 16, "gap": 10, "section": 20, "buttonHeight": 52, "minTarget": 44 },
+  "motion": { "ease": "cubic-bezier(.22,1,.36,1)", "enter": 470, "stagger": 45, "rise": 6, "state": 300, "pressScale": 0.985, "press": 140, "exit": 160, "loaderDelay": 300, "loaderMin": 400 }
+}
+```
