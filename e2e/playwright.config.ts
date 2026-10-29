@@ -16,8 +16,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  // The api rate-limits per centre and client IP; keep the local run gentle.
-  workers: 2,
+  // One worker: Keycloak's brute-force detection refuses a second sign-in of the same account within the same second
+  // (`user_temporarily_disabled`, locked for minimumQuickLoginWaitSeconds), and the specs share the seeded test users.
+  // It also keeps the api's per-centre rate limit out of reach.
+  workers: 1,
   reporter: [['list']],
   timeout: 60_000,
   expect: { timeout: 10_000 },

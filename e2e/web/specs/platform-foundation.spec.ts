@@ -1,14 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { centreUrl, signInThroughKeycloak } from '../support/stack.ts'
+
 // Platform foundation (docs/superpowers/plans/2026-10-29-platform-foundation.md, Task 5) on the real stack:
 // the centre is resolved from the address (XC-4) and its design is applied before the bundle paints (ARC-4),
 // centre content is escaped (XC-19), the layout holds at phone/tablet/desktop (XC-24), the language follows the
-// centre (NFR-7), a real Keycloak login returns to the centre subdomain, and the shared dropdown and date picker
+// centre (NFR-7), a real Keycloak login (test-customer, /profile) returns to the centre subdomain, and the shared dropdown and date picker
 // (ARC-6, screen-component-dropdown / screen-component-date-picker) open as the mockup draws them.
 // Seed: api `npm run seed` (centres jih, sever, skript). Showcase: /dev/components (dev server only).
 
 const PORT = process.env.E2E_WEB_PORT ?? '5173'
-const centreUrl = (slug: string | null, path: string) => `http://${slug ? `${slug}.` : ''}localhost:${PORT}${path}`
 
 const SHOWCASE = '/dev/components'
 const MIN_TARGET = 44
@@ -83,13 +84,6 @@ const expectBottomSheet = async (sheet: Locator, width: number, height: number) 
     .toEqual([0, width, height])
 }
 
-const loginThroughKeycloak = async (page: Page, user: string) => {
-  await page.waitForURL(/\/realms\/bookthesport\/protocol\/openid-connect\/auth/)
-  await page.locator('#username').fill(user)
-  await page.locator('#password').fill(user)
-  await page.locator('#kc-login').click()
-}
-
 test.describe('centre branding (XC-4, ARC-4, NFR-7, XC-24)', () => {
   for (const centre of CENTRES) {
     for (const viewport of VIEWPORTS) {
@@ -158,35 +152,36 @@ test.describe('centre branding (XC-4, ARC-4, NFR-7, XC-24)', () => {
 test.describe('centre content is escaped (XC-19)', () => {
   test('the skript centre name renders as text and never runs', async ({ page }) => {
     const dialogs = failOnDialog(page)
-    await page.goto(centreUrl('skript', '/demo'))
-    await loginThroughKeycloak(page, 'test-products-admin')
+    await page.goto(centreUrl('skript', '/profile'))
+    await signInThroughKeycloak(page, 'test-customer')
 
-    await page.waitForURL(centreUrl('skript', '/demo'))
-    const appBarTitle = page.getByRole('banner').getByRole('heading', { level: 1 })
-    await expect(appBarTitle).toHaveText(SKRIPT_NAME)
+    // test-customer has no profile at skript: onboarding names the centre twice (subtitle and consent text).
+    await page.waitForURL(centreUrl('skript', '/profile/complete'))
+    await expect(page.getByText(`Ještě pár údajů pro profil v centru ${SKRIPT_NAME}.`)).toBeVisible()
+    await expect(page.getByText(/^Souhlasím s obchodními podmínkami/)).toContainText(`centra ${SKRIPT_NAME}.`)
     await expect(page).toHaveTitle(SKRIPT_NAME)
-    expect(await page.getByRole('banner').locator('script').count()).toBe(0)
+    expect(await page.locator('#root script').count()).toBe(0)
     expect(dialogs).toEqual([])
   })
 })
 
 test.describe('sign-in on a centre subdomain', () => {
-  test('test-products-admin signs in through Keycloak, returns to jih and /demo loads through /api', async ({
+  test('test-customer signs in through Keycloak, returns to jih and /profile loads /me through /api', async ({
     page,
   }) => {
-    await page.goto(centreUrl('jih', '/demo'))
-    await loginThroughKeycloak(page, 'test-products-admin')
+    await page.goto(centreUrl('jih', '/profile'))
+    await signInThroughKeycloak(page, 'test-customer')
 
-    const items = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.startsWith('/api/demo/items') && response.request().method() === 'GET',
+    const me = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/me' && response.request().method() === 'GET',
     )
-    await page.waitForURL(centreUrl('jih', '/demo'))
-    const response = await items
+    await page.waitForURL(centreUrl('jih', '/profile'))
+    const response = await me
     expect(response.status()).toBe(200)
     expect(new URL(response.url()).host).toBe(`jih.localhost:${PORT}`)
     expect(response.request().headers().authorization).toMatch(/^Bearer /)
-    await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Sportcentrum Jih')
+    await expect(page.getByRole('banner')).toContainText('Sportcentrum Jih')
+    await expect(page.getByRole('heading', { level: 1, name: 'Profil' })).toBeVisible()
     expect(await cssVar(page, '--mui-palette-primary-main')).toBe('#0F7C6E')
   })
 })

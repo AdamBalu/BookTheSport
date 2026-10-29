@@ -63,10 +63,6 @@
             "staff"
           ]
         }
-      },
-      {
-        "name": "PRODUCTS_ADMIN",
-        "description": "Temporary scaffold role for the api demo module and test-products-admin; removed with the demo (accounts-sign-in Task 3)."
       }
     ]
   },
@@ -973,26 +969,6 @@
           "secretData": "{\"value\": \"bts-dev-totp-test-platform-admin\"}",
           "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
         }
-      ]
-    },
-    {
-      "username": "test-products-admin",
-      "enabled": true,
-      "email": "test-products-admin@example.com",
-      "emailVerified": true,
-      "firstName": "Test",
-      "lastName": "ProductsAdmin",
-      "credentials": [
-        {
-          "type": "password",
-          "userLabel": "dev",
-          "secretData": "{\"value\": \"eEWu0GtOCsAoLMS4FK5FVftjxU9TSGZanGeEtyOXyX6oPDaJ2RcT9HDf+NcmYuTX28nn4vVjAxbRIjCDTyvacg==\", \"salt\": \"vMbXNLk9AaHc4LR07fOMNg==\", \"additionalParameters\": {}}",
-          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
-        }
-      ],
-      "realmRoles": [
-        "default-roles-bookthesport",
-        "PRODUCTS_ADMIN"
       ]
     },
     {
