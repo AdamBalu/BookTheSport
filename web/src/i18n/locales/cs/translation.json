@@ -243,7 +243,6 @@
     "publish": "Zveřejnit vzhled",
     "published": "Vzhled je zveřejněný",
     "loadError": "Vzhled se nepodařilo načíst",
-    "checkFailed": "Kontrast barev se nepodařilo ověřit. Zkuste to znovu.",
     "logo": {
       "title": "Logo",
       "drop": "Přetáhněte sem nové logo",
@@ -256,7 +255,9 @@
         "external_reference": "Logo odkazuje na jiné soubory. Uložte ho jako samostatné SVG, nebo nahrajte PNG.",
         "too_complex": "Logo je příliš složité. Zjednodušte ho, nebo nahrajte PNG.",
         "unsupported_content": "Logo obsahuje prvky, které neumíme zobrazit. Nahrajte prosím PNG."
-      }
+      },
+      "unknown": "Současné logo se nepodařilo rozpoznat, proto teď vzhled zveřejnit nejde. Nahrajte logo znovu.",
+      "uploadFailed": "Logo se nepodařilo nahrát. Zkuste to znovu."
     },
     "colours": {
       "title": "Barvy",
@@ -271,7 +272,10 @@
       "attemptReason": "Bílý text má kontrast {{white}} : 1, tmavý {{ink}} : 1. Pro čitelnost potřebujeme aspoň 4,5 : 1.",
       "suggestion": "Nejbližší čitelný odstín: {{value}}, kontrast {{ratio}} : 1",
       "apply": "Použít",
-      "applyLabel": "Použít {{value}}"
+      "applyLabel": "Použít {{value}}",
+      "checking": "Ověřujeme kontrast…",
+      "checkFailed": "Kontrast se nepodařilo ověřit.",
+      "retry": "Zkusit znovu"
     },
     "fonts": {
       "title": "Písmo",
@@ -304,7 +308,8 @@
       "priceLabel": "Studentská cena",
       "price": "370 Kč",
       "continue": "Pokračovat",
-      "note": "Náhled používá stejné komponenty jako stránky zákazníka. Vzhled je na stránce hned od prvního vykreslení."
+      "note": "Náhled používá stejné komponenty jako stránky zákazníka. Vzhled je na stránce hned od prvního vykreslení.",
+      "description": "Náhled rezervace zákazníka ({{scheme}}): hlavní barva {{accent}}, písmo {{fonts}}."
     }
   },
   "publicHome": {

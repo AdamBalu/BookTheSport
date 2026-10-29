@@ -7,6 +7,7 @@ const { space } = mockupTokens
 
 // Mockup .ad-upload: a dashed drop zone that is also the file picker.
 export const DropZone = styled('label')(({ theme }) => ({
+  position: 'relative',
   display: 'flex',
   alignItems: 'center',
   gap: theme.spacing(8),
@@ -23,11 +24,3 @@ export const DropZone = styled('label')(({ theme }) => ({
   },
   '& > svg': { color: theme.vars.palette.text.secondary },
 }))
-
-export const HiddenFileInput = styled('input')({
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  opacity: 0,
-  overflow: 'hidden',
-})

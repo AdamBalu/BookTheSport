@@ -15,12 +15,12 @@ import { ListRowLink, ListSurface } from 'src/components/ListSurface.styles'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { errorMessageKey } from 'src/utils/apiError'
 
-import { ColoursCard } from './ColoursCard'
+import { type CheckState, ColoursCard } from './ColoursCard'
 import { Caption } from './ColoursCard.styles'
 import { FontPairCard } from './FontPairCard'
 import { LogoUploadCard } from './LogoUploadCard'
-import { logoErrorKey } from './look.errors'
-import { logoDocumentId } from './look.format'
+import { logoErrorKey, logoFileProblemKey } from './look.errors'
+import { currentLogoId, sameColours } from './look.format'
 import { lookSchema, type LookValues } from './look.schema'
 import { LookPreview } from './LookPreview'
 import { LookGrid, RowText, SettingsColumn } from './LookView.styles'
@@ -37,6 +37,7 @@ export const LookEditor = ({ look }: { look: SiteLookDto }) => {
   const centre = useCentre()
   const applyLook = useApplyCentreLook()
   const [uploaded, setUploaded] = useState<UploadedImageDto | null>(null)
+  const logoId = currentLogoId(look)
   const {
     control,
     handleSubmit,
@@ -45,26 +46,40 @@ export const LookEditor = ({ look }: { look: SiteLookDto }) => {
   } = useForm<LookValues>({
     resolver: zodResolver(lookSchema),
     defaultValues: {
-      accent: look.accent,
-      secondary: look.secondary,
+      accent: look.check.accent.value,
+      secondary: look.check.secondary.value,
       fontPair: look.fontPair,
-      logoDocumentId: logoDocumentId(look.logo),
+      logoDocumentId: logoId ?? null,
     },
   })
   const [accent, secondary, fontPair] = useWatch({ control, name: ['accent', 'secondary', 'fontPair'] })
-  const { latest, valid, check } = useLookCheck(look.check, centre.look?.palette ?? basePalette)
+  const { latest, valid, failed, check, retry } = useLookCheck(look.check, centre.look?.palette ?? basePalette)
   const upload = useSiteLookUploadLogo()
   const publish = useSiteLookUpdate()
 
-  const checking = latest.accent.value !== accent || latest.secondary.value !== secondary
+  const draft = { accent, secondary }
+  const checkState: CheckState =
+    failed && sameColours(failed, draft)
+      ? 'failed'
+      : sameColours({ accent: latest.accent.value, secondary: latest.secondary.value }, draft)
+        ? 'done'
+        : 'checking'
   const readable = latest.accent.readable && latest.secondary.readable
-  const canPublish = isDirty && !checking && readable && !upload.isPending && !publish.isPending
+  // Without the current logo's id a publish could drop the logo, so it waits for a new upload (fail closed).
+  const logoUnknown = logoId === undefined && uploaded === null
+  const canPublish =
+    isDirty && checkState === 'done' && readable && !logoUnknown && !upload.isPending && !publish.isPending
 
   const changeColour = (kind: ColourKind, value: string) => {
     setValue(kind, value, { shouldDirty: true })
     check({ accent, secondary, [kind]: value })
   }
   const uploadLogo = (file: File) => {
+    const problem = logoFileProblemKey(file)
+    if (problem) {
+      enqueueSnackbar(t(problem), { variant: 'error' })
+      return
+    }
     upload.mutate(
       { data: { file } },
       {
@@ -108,8 +123,15 @@ export const LookEditor = ({ look }: { look: SiteLookDto }) => {
       <CurrentCentreContext value={draftCentre}>
         <LookGrid>
           <SettingsColumn>
-            <LogoUploadCard uploading={upload.isPending} onFile={uploadLogo} />
-            <ColoursCard valid={valid} latest={latest} draft={{ accent, secondary }} onChange={changeColour} />
+            <LogoUploadCard uploading={upload.isPending} currentUnknown={logoUnknown} onFile={uploadLogo} />
+            <ColoursCard
+              valid={valid}
+              latest={latest}
+              draft={draft}
+              state={checkState}
+              onChange={changeColour}
+              onRetry={retry}
+            />
             <FontPairCard
               value={fontPair}
               onChange={(pair) => {

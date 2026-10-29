@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -17,6 +18,8 @@ type ColourFieldProps = { kind: ColourKind; check: ColourCheckDto; value: string
 // One brand colour: the last readable value with its verdict; the swatch opens the native picker on the draft.
 export const ColourField = ({ kind, check, value, onChange }: ColourFieldProps) => {
   const { t, i18n } = useTranslation()
+  const captionId = useId()
+  const verdictId = useId()
   const label = t(`look.colours.${kind}`)
   const caption =
     kind === 'accent'
@@ -30,6 +33,7 @@ export const ColourField = ({ kind, check, value, onChange }: ColourFieldProps) 
         <input
           type="color"
           aria-label={label}
+          aria-describedby={`${captionId} ${verdictId}`}
           value={value.toLowerCase()}
           onChange={(event) => {
             onChange(event.target.value.toUpperCase())
@@ -38,9 +42,9 @@ export const ColourField = ({ kind, check, value, onChange }: ColourFieldProps) 
       </Swatch>
       <RowText>
         <Typography variant="subtitle1">{label}</Typography>
-        <Caption>{caption}</Caption>
+        <Caption id={captionId}>{caption}</Caption>
       </RowText>
-      <StatusBadge tone="done">
+      <StatusBadge tone="done" id={verdictId} role="status">
         <CheckIcon />
         {t('look.colours.readable', { ratio: formatRatio(textContrast(check), i18n.language) })}
       </StatusBadge>

@@ -115,6 +115,7 @@ export const mockupTokens = {
     stateBadge: 64,
     stateMaxWidthPhone: 320,
     previewColumn: 548,
+    previewSkeletonHeight: 520,
     previewPhoneMaxWidth: 264,
     previewPhoneRadius: 30,
     previewStatusBar: 34,

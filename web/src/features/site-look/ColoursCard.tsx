@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Typography } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 
 import { ColourField, type ColourKind } from './ColourField'
-import { Divider } from './ColoursCard.styles'
+import { Announcements, Caption, ColourRow, Divider, GrowCaption } from './ColoursCard.styles'
 import { StackCard } from './LookView.styles'
 import { RejectedColour } from './RejectedColour'
 
@@ -10,15 +10,19 @@ import type { LookCheckDto } from 'src/api/model'
 
 const KINDS = ['accent', 'secondary'] as const satisfies ColourKind[]
 
+export type CheckState = 'done' | 'checking' | 'failed'
+
 type ColoursCardProps = {
   valid: LookCheckDto
   latest: LookCheckDto
   draft: Record<ColourKind, string>
+  state: CheckState
   onChange: (kind: ColourKind, value: string) => void
+  onRetry: () => void
 }
 
-// Mockup "Barvy": the readable colours on top, a rejected attempt under a divider.
-export const ColoursCard = ({ valid, latest, draft, onChange }: ColoursCardProps) => {
+// Mockup "Barvy": the readable colours on top, a rejected attempt under a divider, and the check's own state.
+export const ColoursCard = ({ valid, latest, draft, state, onChange, onRetry }: ColoursCardProps) => {
   const { t } = useTranslation()
   const rejected = KINDS.filter((kind) => !latest[kind].readable)
   return (
@@ -35,16 +39,27 @@ export const ColoursCard = ({ valid, latest, draft, onChange }: ColoursCardProps
           }}
         />
       ))}
-      {rejected.length > 0 && <Divider />}
-      {rejected.map((kind) => (
-        <RejectedColour
-          key={kind}
-          check={latest[kind]}
-          onApply={(value) => {
-            onChange(kind, value)
-          }}
-        />
-      ))}
+      <Announcements aria-live="polite">
+        {rejected.length > 0 && <Divider />}
+        {rejected.map((kind) => (
+          <RejectedColour
+            key={kind}
+            check={latest[kind]}
+            onApply={(value) => {
+              onChange(kind, value)
+            }}
+          />
+        ))}
+        {state === 'checking' && <Caption>{t('look.colours.checking')}</Caption>}
+        {state === 'failed' && (
+          <ColourRow>
+            <GrowCaption>{t('look.colours.checkFailed')}</GrowCaption>
+            <Button variant="text" size="small" onClick={onRetry}>
+              {t('look.colours.retry')}
+            </Button>
+          </ColourRow>
+        )}
+      </Announcements>
     </StackCard>
   )
 }

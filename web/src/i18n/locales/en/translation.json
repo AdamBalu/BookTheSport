@@ -239,7 +239,6 @@
     "publish": "Publish look",
     "published": "The look is published",
     "loadError": "The look could not be loaded",
-    "checkFailed": "The colour contrast could not be checked. Try again.",
     "logo": {
       "title": "Logo",
       "drop": "Drop a new logo here",
@@ -252,7 +251,9 @@
         "external_reference": "The logo refers to other files. Save it as a self-contained SVG, or upload a PNG.",
         "too_complex": "The logo is too complex. Simplify it, or upload a PNG.",
         "unsupported_content": "The logo contains elements we cannot display. Please upload a PNG."
-      }
+      },
+      "unknown": "We could not identify the current logo, so the look cannot be published now. Upload the logo again.",
+      "uploadFailed": "The logo could not be uploaded. Try again."
     },
     "colours": {
       "title": "Colours",
@@ -267,7 +268,10 @@
       "attemptReason": "White text has a contrast of {{white}} : 1, dark text {{ink}} : 1. Readable text needs at least 4.5 : 1.",
       "suggestion": "Nearest readable shade: {{value}}, contrast {{ratio}} : 1",
       "apply": "Use",
-      "applyLabel": "Use {{value}}"
+      "applyLabel": "Use {{value}}",
+      "checking": "Checking the contrast…",
+      "checkFailed": "The contrast could not be checked.",
+      "retry": "Try again"
     },
     "fonts": {
       "title": "Fonts",
@@ -300,7 +304,8 @@
       "priceLabel": "Student price",
       "price": "CZK 370",
       "continue": "Continue",
-      "note": "The preview uses the same components as the customer pages. The look is on the page from the first paint."
+      "note": "The preview uses the same components as the customer pages. The look is on the page from the first paint.",
+      "description": "Customer booking preview ({{scheme}}): main colour {{accent}}, fonts {{fonts}}."
     }
   },
   "publicHome": {

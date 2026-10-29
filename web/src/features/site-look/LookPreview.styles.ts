@@ -21,6 +21,7 @@ export const Phones = styled('div')(({ theme }) => ({
 }))
 
 export const PhoneColumn = styled('div')(({ theme }) => ({
+  position: 'relative',
   flex: '1 1 0',
   minWidth: 0,
   width: '100%',
@@ -123,4 +124,17 @@ export const Price = styled('span')({
   fontSize: tokens.type.label.size,
   fontWeight: tokens.type.label.weight,
   fontVariantNumeric: 'tabular-nums',
+})
+
+// The phones are inert pictures; this sentence tells a screen reader what they show.
+export const PhoneDescription = styled('p')({
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
 })

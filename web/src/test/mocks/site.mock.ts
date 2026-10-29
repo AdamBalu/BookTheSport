@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 
 import { jihCentre } from 'src/test/fixtures/centre-context'
 
@@ -24,6 +24,13 @@ const failure = (statusCode: number, code: ErrorCode, details?: string[]) =>
   HttpResponse.json({ statusCode, code, message: code, details }, { status: statusCode })
 
 const jihPalette = jihCentre.look?.palette ?? null
+
+// Each readable accent gets its own palette (accent and its dark fill), so the preview shows which one it uses.
+const paletteFor = (accent: ColourCheckDto) =>
+  jihPalette && {
+    light: { ...jihPalette.light, accent: accent.value },
+    dark: { ...jihPalette.dark, accent: accent.darkValue ?? accent.value },
+  }
 
 const readable = (value: string, darkValue: string | null, contrast: number): ColourCheckDto => ({
   value,
@@ -57,7 +64,7 @@ const lookCheck = ({ accent, secondary }: LookColoursDto): LookCheckDto => {
   return {
     accent: accentCheck,
     secondary: secondaryCheck,
-    palette: accentCheck.readable && secondaryCheck.readable ? jihPalette : null,
+    palette: accentCheck.readable && secondaryCheck.readable ? paletteFor(accentCheck) : null,
   }
 }
 
@@ -65,8 +72,8 @@ export const jihLook: SiteLookDto = {
   accent: '#0F7C6E',
   secondary: '#F2C14E',
   fontPair: 'manrope',
-  logo: jihCentre.look?.logo ?? null,
   logoDocumentId: 'd0c00000-0000-4000-8000-000000000001',
+  logo: jihCentre.look?.logo ?? null,
   check: lookCheck({ accent: '#0F7C6E', secondary: '#F2C14E' }),
 }
 
@@ -80,27 +87,39 @@ const site = (look: SiteLookDto): SiteAdminDto => ({
 export const siteHandler = (look: () => SiteLookDto = () => jihLook) =>
   http.get(SITE_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(site(look())) : unauthorized()))
 
-/** POST /site/look/check answers the contrast verdict of the posted colours. */
-export const lookCheckHandler = (onBody: (body: LookColoursDto) => void = () => undefined) =>
+/** POST /site/look/check answers the contrast verdict of the posted colours, after `delays[accent]` ms if set. */
+export const lookCheckHandler = (
+  onBody: (body: LookColoursDto) => void = () => undefined,
+  delays: Record<string, number> = {},
+) =>
   http.post(CHECK_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as LookColoursDto
     onBody(body)
+    await delay(delays[body.accent] ?? 0)
     return HttpResponse.json(lookCheck(body))
   })
 
-/** PUT /site/look hands the body to `onBody` and answers the published look. */
-export const publishLookHandler = (onBody: (body: UpdateSiteLookDto) => void) =>
+/** POST /site/look/check fails while `fails()` says so, then answers like lookCheckHandler. */
+export const lookCheckFailsThenHandler = (fails: () => boolean) =>
+  http.post(CHECK_URL, async ({ request }) => {
+    if (fails()) return failure(500, 'INTERNAL')
+    return HttpResponse.json(lookCheck((await request.json()) as LookColoursDto))
+  })
+
+/** PUT /site/look hands the body to `onBody` and answers the published look, after `wait` ms. */
+export const publishLookHandler = (onBody: (body: UpdateSiteLookDto) => void, wait = 0) =>
   http.put(LOOK_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as UpdateSiteLookDto
     onBody(body)
+    await delay(wait)
     return HttpResponse.json<SiteLookDto>({
       accent: body.accent,
       secondary: body.secondary,
       fontPair: body.fontPair,
+      logoDocumentId: body.logoDocumentId,
       logo: jihLook.logo,
-      logoDocumentId: jihLook.logoDocumentId,
       check: lookCheck(body),
     })
   })
@@ -112,10 +131,13 @@ export const uploadedLogo: UploadedImageDto = {
   height: 400,
 }
 
-/** POST /site/logo-uploads answers the stored image. */
-export const logoUploadHandler = http.post(LOGO_URL, ({ request }) =>
-  isAuthorized(request) ? HttpResponse.json(uploadedLogo, { status: 201 }) : unauthorized(),
-)
+/** POST /site/logo-uploads answers the stored image, after `wait` ms. */
+export const logoUploadHandler = (wait = 0) =>
+  http.post(LOGO_URL, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    await delay(wait)
+    return HttpResponse.json(uploadedLogo, { status: 201 })
+  })
 
 export const publishLookFailsHandler = (code: ErrorCode) => http.put(LOOK_URL, () => failure(400, code))
 export const logoUploadFailsHandler = (code: ErrorCode, details?: string[]) =>

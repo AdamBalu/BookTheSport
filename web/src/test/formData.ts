@@ -10,5 +10,8 @@ export const recordFormData = () => {
       }
     },
   )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
   return parts
 }

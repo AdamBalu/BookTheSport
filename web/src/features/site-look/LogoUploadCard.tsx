@@ -3,18 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { CentreLogo } from 'src/components/CentreLogo'
+import { HiddenFileInput } from 'src/components/form/HiddenFileInput'
 import { DownloadIcon } from 'src/components/icons/icons'
 
-import { Caption } from './ColoursCard.styles'
-import { DropZone, HiddenFileInput } from './LogoUploadCard.styles'
+import { Caption, WarningCaption } from './ColoursCard.styles'
+import { DropZone } from './LogoUploadCard.styles'
+import { LOGO_ACCEPT } from './look.errors'
 import { RowText, StackCard } from './LookView.styles'
 
-const LOGO_TYPES = 'image/svg+xml,image/png,image/jpeg,image/webp'
-
-type LogoUploadCardProps = { uploading: boolean; onFile: (file: File) => void }
+type LogoUploadCardProps = { uploading: boolean; currentUnknown: boolean; onFile: (file: File) => void }
 
 // Mockup "Logo": drop or pick a file; the upload previews at once and goes live with the published look.
-export const LogoUploadCard = ({ uploading, onFile }: LogoUploadCardProps) => {
+export const LogoUploadCard = ({ uploading, currentUnknown, onFile }: LogoUploadCardProps) => {
   const { t } = useTranslation()
   const [dragging, setDragging] = useState(false)
   const take = (files: FileList | null) => {
@@ -48,7 +48,7 @@ export const LogoUploadCard = ({ uploading, onFile }: LogoUploadCardProps) => {
         <DownloadIcon />
         <HiddenFileInput
           type="file"
-          accept={LOGO_TYPES}
+          accept={LOGO_ACCEPT}
           disabled={uploading}
           onChange={(event) => {
             take(event.target.files)
@@ -56,6 +56,7 @@ export const LogoUploadCard = ({ uploading, onFile }: LogoUploadCardProps) => {
           }}
         />
       </DropZone>
+      {currentUnknown && <WarningCaption role="alert">{t('look.logo.unknown')}</WarningCaption>}
     </StackCard>
   )
 }

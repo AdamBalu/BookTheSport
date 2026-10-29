@@ -1,10 +1,12 @@
-import type { ColourCheckDto, ImageDto } from 'src/api/model'
+import type { ColourCheckDto, LookColoursDto, SiteLookDto } from 'src/api/model'
 
 const WHITE = '#FFFFFF'
-const FILE_ID = /\/files\/([0-9a-f-]{36})$/i
+/** The current logo's Document id: null without a logo, undefined when the api sent a logo without its id. */
+export const currentLogoId = (look: SiteLookDto): string | null | undefined =>
+  look.logo && !look.logoDocumentId ? undefined : look.logoDocumentId
 
-// SiteLookDto carries the logo as an image only; its Document id is the last segment of the served URL.
-export const logoDocumentId = (logo: ImageDto | null) => (logo ? (FILE_ID.exec(logo.url)?.[1] ?? null) : null)
+export const sameColours = (a: LookColoursDto, b: LookColoursDto) =>
+  a.accent === b.accent && a.secondary === b.secondary
 
 export const textOnColourIsWhite = (check: ColourCheckDto) => check.onColour === WHITE
 

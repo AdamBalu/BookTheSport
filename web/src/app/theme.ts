@@ -121,7 +121,7 @@ export const focusRing = (theme: Theme): CSSObject => ({
 })
 
 // A scoped theme (the look editor's preview phones) renders one scheme under its own prefix and root selector.
-type ThemeScope = { cssVarPrefix?: string; rootSelector?: string; scheme?: Scheme }
+type ThemeScope = { cssVarPrefix?: string; rootSelector?: string; colorSchemeSelector?: string; scheme?: Scheme }
 
 export const createAppTheme = (
   look: Pick<CentreLookDto, 'fontPair' | 'palette'> | null,

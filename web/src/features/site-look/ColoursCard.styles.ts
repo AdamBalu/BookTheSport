@@ -12,14 +12,21 @@ export const ColourRow = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
 }))
 
-// Mockup .swatch; the native colour input covers it, so the swatch is what opens the picker.
-export const Swatch = styled('label')(({ theme }) => ({
-  position: 'relative',
+const swatch = {
   flex: '0 0 auto',
   width: tokens.space.minTarget,
   height: tokens.space.minTarget,
   borderRadius: space.controlRadius,
   boxShadow: shadow.swatch,
+} as const
+
+// Mockup .swatch of a rejected attempt: a colour sample, nothing to click.
+export const StaticSwatch = styled('span')(swatch)
+
+// Mockup .swatch; the native colour input covers it, so the swatch is what opens the picker.
+export const Swatch = styled('label')(({ theme }) => ({
+  ...swatch,
+  position: 'relative',
   cursor: 'pointer',
   '& input': {
     position: 'absolute',
@@ -57,3 +64,14 @@ export const Caption = styled('p')(({ theme }) => ({
 }))
 
 export const GrowCaption = styled(Caption)({ flex: 1, minWidth: 0 })
+
+export const WarningCaption = styled(Caption)(({ theme }) => ({ color: theme.vars.palette.warning.main }))
+
+// The verdicts and the check's state are announced as they change (polite, never interrupting).
+export const Announcements = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+  // Empty, it stays in the accessibility tree (a live region must exist before it speaks) but takes no gap.
+  '&:empty': { marginTop: theme.spacing(-layout.gap) },
+}))

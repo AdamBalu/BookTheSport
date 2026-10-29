@@ -4,7 +4,7 @@ import { Button, Typography } from '@mui/material'
 import { CloseIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 
-import { Caption, ColourRow, GrowCaption, SuggestionSwatch, Swatch } from './ColoursCard.styles'
+import { Caption, ColourRow, GrowCaption, StaticSwatch, SuggestionSwatch } from './ColoursCard.styles'
 import { formatRatio } from './look.format'
 import { RowText } from './LookView.styles'
 
@@ -19,7 +19,7 @@ export const RejectedColour = ({ check, onApply }: RejectedColourProps) => {
   return (
     <>
       <ColourRow>
-        <Swatch as="span" style={{ backgroundColor: check.value }} />
+        <StaticSwatch style={{ backgroundColor: check.value }} />
         <RowText>
           <Typography variant="subtitle1">{t('look.colours.attempt', { value: check.value })}</Typography>
           <Caption>
