@@ -279,7 +279,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 
 ### 4.10 Credit and deposits (CRD)
 
-- **CRD-1 (P2)** **A customer tops up credit online (owner)** through the gateway, and can top up at the desk with cash or terminal. Besides a few preset amounts from the centre's settings, the customer (and reception) can enter any amount within the centre's minimum and maximum (owner).
+- **CRD-1 (P2)** **A customer tops up credit online (owner)** through the gateway, and can top up at the desk with cash or terminal. The centre admin sets the preset top-up amounts and whether a custom amount is allowed, with its minimum and maximum; when allowed, the customer (and reception) can enter any amount in that range, otherwise only the presets are offered (owner).
 - **CRD-2 (P2)** Credit pays for bookings, add-ons, passes and fees, fully or partly.
 - **CRD-3 (P2)** Credit belongs to one centre **(call)**, the centre that received the money.
 - **CRD-4 (P8, with loyalty programmes)** A top-up bonus ("top up 2,000, get 2,200") is not in version 1 (owner: free credit is risky unless its customisation is solid). When added, bonus credit is a separate ledger entry with its own rules: not refundable or paid out, its own expiry, whether it is spent before or after paid credit, behaviour on partial refunds, tiers, time-limited promotions and customer groups, and its VAT treatment confirmed by an accountant.

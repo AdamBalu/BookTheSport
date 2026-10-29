@@ -2964,7 +2964,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">PAS-1, PAS-2, PAS-3, MEM-1, MEM-2, VOU-1, VOU-2, VOU-3, CRD-4, CRD-5</span>
       <h3>Products</h3>
-      <p>Tabs: passes, memberships, vouchers, discount codes, credit. Each product tab is a list plus an editor (passes drawn). Membership editor: period, granted group, extra horizon, free hours, manual renewal with reminder. Voucher: value, PDF. Code: % or amount, validity, activity, use limit; strings are generated long and random, never typed. Second state: the Kredit tab with credit rules.</p>
+      <p>Tabs: passes, memberships, vouchers, discount codes, credit. Each product tab is a list plus an editor (passes drawn). Membership editor: period, granted group, extra horizon, free hours, manual renewal with reminder. Voucher: value, PDF. Code: % or amount, validity, activity, use limit; strings are generated long and random, never typed. Second state: the Kredit tab with credit rules: the top-up amounts offered, whether customers may type their own amount and its minimum and maximum (switching it off hides the field for customers and reception), and credit validity.</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -3058,7 +3058,25 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
           <div class="seg"><button><span class="ti"><svg><use href="#i-ticket"/></svg></span>Permanentky</button><button><span class="ti"><svg><use href="#i-users"/></svg></span>Členství</button><button><span class="ti"><svg><use href="#i-gift"/></svg></span>Poukazy</button><button><span class="ti"><svg><use href="#i-tag"/></svg></span>Slevové kódy</button><button class="on"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</button></div>
           <div class="grid2" style="max-width:820px;align-items:start">
-            
+            <div class="card stack">
+              <p class="t-card">Dobití kreditu</p>
+              <div class="stack-s">
+                <p class="lbl">Nabízené částky</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 44px"><input class="ad-cell tnum" value="500 Kč" aria-label="Částka"><button class="icon-btn" aria-label="Odebrat 500 Kč"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 44px"><input class="ad-cell tnum" value="1 000 Kč" aria-label="Částka"><button class="icon-btn" aria-label="Odebrat 1 000 Kč"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 44px"><input class="ad-cell tnum" value="2 000 Kč" aria-label="Částka"><button class="icon-btn" aria-label="Odebrat 2 000 Kč"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 44px"><input class="ad-cell tnum" value="5 000 Kč" aria-label="Částka"><button class="icon-btn" aria-label="Odebrat 5 000 Kč"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <button class="btn link"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat částku</button>
+              </div>
+              <div class="list">
+                <div class="item"><div class="grow"><p class="lbl">Zákazník může zadat jinou částku</p><p class="cap">Vypnuto = jen nabízené částky</p></div><span class="toggle on" role="switch" aria-checked="true" data-reveal-toggle></span></div>
+              </div>
+              <div class="stack-s" data-reveal>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><p class="lbl">Nejnižší částka</p><input class="ad-cell c tnum" value="100 Kč" aria-label="Nejnižší částka"></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><p class="lbl">Nejvyšší částka</p><input class="ad-cell c tnum" value="20 000 Kč" aria-label="Nejvyšší částka"></div>
+              </div>
+              <p class="cap">Platí online i na recepci.</p>
+            </div>
             <div class="card stack">
               <p class="t-card">Platnost kreditu</p>
               <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><div><p class="lbl">Propadne po poslední návštěvě</p><p class="cap">E-mail s upozorněním 30 dní předem</p></div><input class="ad-cell c" value="12 měs." aria-label="Platnost kreditu"></div>
@@ -3856,6 +3874,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
   document.addEventListener('click',function(ev){var b=ev.target.closest('[data-expand]');if(!b)return;var panel=b.nextElementSibling;if(!panel||!panel.classList.contains('expand'))return;var open=panel.hasAttribute('hidden');
     if(open){panel.removeAttribute('hidden');b.setAttribute('aria-expanded','true');b.querySelector('.lt').textContent='Skrýt';[].forEach.call(panel.querySelectorAll('.hrow,.lbl'),function(r,i){r.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:470,delay:Math.min(i,8)*45,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
     else{panel.setAttribute('hidden','');b.setAttribute('aria-expanded','false');b.querySelector('.lt').textContent='Celý týden'}});
+  document.addEventListener('click',function(ev){var g=ev.target.closest('[data-reveal-toggle]');if(!g)return;var on=!g.classList.contains('on');g.classList.toggle('on',on);g.setAttribute('aria-checked',on);var r=g.closest('.card').querySelector('[data-reveal]');if(r)r.hidden=!on});
   function setTopup(box,amt){var base=+box.getAttribute('data-topup'),scope=box.closest('.dialog,.phone,.desktop')||document,f=amt.toLocaleString('cs-CZ')+' Kč';var nb=scope.querySelector('[data-topup-new]');if(nb)glide(nb,base+amt);var a=scope.querySelector('[data-topup-amt]');if(a)a.textContent=f;var b=scope.querySelector('[data-topup-btn]');if(b)b.textContent='Dobít '+f}
   document.addEventListener('click',function(ev){var c=ev.target.closest('[data-topup] .chip');if(!c)return;var box=c.closest('[data-topup]'),amt=parseInt(c.textContent.replace(/[^0-9]/g,''),10);if(!amt)return;box.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c)});var inp=box.parentNode.querySelector('[data-topup-custom]');if(inp)inp.value='';setTopup(box,amt)});
   document.addEventListener('input',function(ev){var inp=ev.target.closest('[data-topup-custom]');if(!inp)return;var box=inp.closest('.stack,.card').querySelector('[data-topup]');if(!box)return;var amt=parseInt(inp.value.replace(/[^0-9]/g,''),10)||0;box.querySelectorAll('.chip').forEach(function(x){x.classList.remove('on')});if(amt)setTopup(box,amt)});
