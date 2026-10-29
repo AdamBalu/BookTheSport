@@ -21,7 +21,6 @@ declare module '@mui/material/styles' {
     accentInk: string
     successTint: string
     warningTint: string
-    dangerTint: string
     successSoft: string
     scrim: string
     shadow: Shadows
@@ -32,7 +31,6 @@ declare module '@mui/material/styles' {
     accentInk?: string
     successTint?: string
     warningTint?: string
-    dangerTint?: string
     successSoft?: string
     scrim?: string
     shadow?: Shadows
@@ -80,9 +78,7 @@ const scale = ({ size, weight, lineHeight, letterSpacing }: TypeScale): CSSPrope
   ...(letterSpacing ? { letterSpacing } : {}),
 })
 
-type Scheme = 'light' | 'dark'
-
-const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
+const scheme = (mode: 'light' | 'dark', accent: SchemePaletteDto) => {
   const color = tokens.color[mode]
   return {
     palette: {
@@ -99,7 +95,6 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       accentInk: accent.accentInk,
       successTint: color.successTint,
       warningTint: mockupTokens.color[mode].warningTint,
-      dangerTint: mockupTokens.color[mode].dangerTint,
       successSoft: mockupTokens.color[mode].successSoft,
       scrim: mockupTokens.color[mode].scrim,
       shadow: {
@@ -117,21 +112,17 @@ export const focusRing = (theme: Theme): CSSObject => ({
   },
 })
 
-// A scoped theme (the look editor's preview phones) renders one scheme under its own prefix and root selector.
-type ThemeScope = { cssVarPrefix?: string; rootSelector?: string; scheme?: Scheme }
+type ThemeScope = { cssVarPrefix?: string; rootSelector?: string }
 
 export const createAppTheme = (
   look: Pick<CentreLookDto, 'fontPair' | 'palette'> | null,
-  { scheme: only, ...scope }: ThemeScope = {},
+  scope: ThemeScope = {},
 ): Theme => {
   const palette = look?.palette ?? basePalette
   const fonts = FONT_PAIRS[look?.fontPair ?? DEFAULT_FONT_PAIR]
   return createTheme({
     cssVariables: { colorSchemeSelector: 'class', ...scope },
-    colorSchemes: only
-      ? { [only]: scheme(only, palette[only]) }
-      : { light: scheme('light', palette.light), dark: scheme('dark', palette.dark) },
-    ...(only && { defaultColorScheme: only }),
+    colorSchemes: { light: scheme('light', palette.light), dark: scheme('dark', palette.dark) },
     spacing: SPACING_UNIT,
     shape: { borderRadius: tokens.space.radius },
     typography: {

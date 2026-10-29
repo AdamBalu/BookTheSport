@@ -41,4 +41,14 @@ describe('waitForFonts', () => {
 
     await expect(waitForFonts('fraunces_inter')).resolves.toBeUndefined()
   })
+
+  it('resolves when the browser has no font loading API or a load throws', async () => {
+    Object.defineProperty(document, 'fonts', { configurable: true, value: undefined })
+    await expect(waitForFonts('manrope')).resolves.toBeUndefined()
+
+    stubFonts(() => {
+      throw new SyntaxError('bad font')
+    })
+    await expect(waitForFonts('sora_source_sans_3')).resolves.toBeUndefined()
+  })
 })

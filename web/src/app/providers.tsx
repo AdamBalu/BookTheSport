@@ -8,13 +8,13 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { AxiosAuthBinder } from 'src/auth/AxiosAuthBinder'
 import { oidcConfig } from 'src/auth/oidc'
 import { flagTwoFactorRequired } from 'src/auth/twoFactor'
-import { ApplyCentreLookContext, CurrentCentreContext } from 'src/centre/useCentre'
+import { CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
 
 import type { Theme } from '@mui/material/styles'
 import type { i18n as I18n } from 'i18next'
 import type { ReactNode } from 'react'
-import type { CentreContextDto, CentreLookDto } from 'src/api/model'
+import type { CentreContextDto } from 'src/api/model'
 
 const queryClient = new QueryClient({
   // A 403 TWO_FACTOR_REQUIRED anywhere switches the staff screens to the re-sign-in view (design §8).
@@ -38,9 +38,8 @@ export const AppProviders = ({
   theme,
   i18n,
   centre,
-  applyLook,
   children,
-}: BootInstances & { centre: CentreContextDto; applyLook: (look: CentreLookDto) => void; children: ReactNode }) => (
+}: BootInstances & { centre: CentreContextDto; children: ReactNode }) => (
   <AuthProvider {...oidcConfig}>
     <AxiosAuthBinder>
       <QueryClientProvider client={queryClient}>
@@ -49,9 +48,7 @@ export const AppProviders = ({
           <SnackbarProvider>
             <I18nextProvider i18n={i18n}>
               <CurrentCentreContext value={centre}>
-                <ApplyCentreLookContext value={applyLook}>
-                  <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
-                </ApplyCentreLookContext>
+                <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
               </CurrentCentreContext>
             </I18nextProvider>
           </SnackbarProvider>

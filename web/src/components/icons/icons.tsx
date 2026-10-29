@@ -90,20 +90,3 @@ export const DotsIcon = createOutlineIcon(
   </>,
   'DotsIcon',
 )
-export const PaletteIcon = createOutlineIcon(
-  <>
-    <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.4-1.3-1.6-1.3-3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3z" />
-    <circle cx="7.5" cy="11" r="1" />
-    <circle cx="10" cy="7" r="1" />
-    <circle cx="15" cy="7" r="1" />
-  </>,
-  'PaletteIcon',
-)
-export const DownloadIcon = createOutlineIcon(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />, 'DownloadIcon')
-export const BuildingIcon = createOutlineIcon(
-  <>
-    <rect x="4" y="3" width="16" height="18" rx="2" />
-    <path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2" />
-  </>,
-  'BuildingIcon',
-)

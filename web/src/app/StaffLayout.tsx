@@ -6,13 +6,13 @@ import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
-import { LogoutIcon, PaletteIcon, UserIcon } from 'src/components/icons/icons'
+import { LogoutIcon, UserIcon } from 'src/components/icons/icons'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
-import { ADMIN_LOOK_ROUTE, ADMIN_STAFF_ROUTE } from './routes'
-import { Main, NavCaption, Shell, Sidebar, SidebarLogo, SideNav, SideNavLink, Who, WhoText } from './StaffLayout.styles'
+import { ADMIN_STAFF_ROUTE } from './routes'
+import { Main, Shell, Sidebar, SidebarLogo, SideNavLink, Who, WhoText } from './StaffLayout.styles'
 
 // Staff shell (screen-admin-staff): sidebar with the sections the role may open, who is signed in, sign-out.
 export const StaffLayout = () => {
@@ -26,17 +26,12 @@ export const StaffLayout = () => {
       <Sidebar>
         <SidebarLogo />
         {staff && hasStaffRole(staff.role, 'centre_admin') && (
-          <SideNav aria-label={t('nav.label')}>
-            <NavCaption>{t('nav.settings')}</NavCaption>
-            <SideNavLink to={ADMIN_LOOK_ROUTE}>
-              <PaletteIcon />
-              {t('nav.look')}
-            </SideNavLink>
+          <nav aria-label={t('nav.label')}>
             <SideNavLink to={ADMIN_STAFF_ROUTE}>
               <UserIcon />
               {t('nav.staff')}
             </SideNavLink>
-          </SideNav>
+          </nav>
         )}
         {me && staff && (
           <Who>

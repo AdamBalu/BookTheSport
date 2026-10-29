@@ -10,6 +10,8 @@ import simpleImportSortPlugin from 'eslint-plugin-simple-import-sort'
 import tseslint from 'typescript-eslint'
 import js from '@eslint/js'
 
+import prettierConfig from './prettier.config.mjs'
+
 export default defineConfig([
   {
     ignores: ['dist/**/*', 'coverage/**/*', 'node_modules/**/*', 'src/api/**/*'],
@@ -83,6 +85,21 @@ export default defineConfig([
     files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
     // Plain JS config files are in no tsconfig; type-aware rules cannot run on them.
     extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
+    // The Keycloak theme's static scripts (linted from the repo root by `lint:check`): classic browser scripts.
+    files: ['keycloak/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+      },
+    },
+    // Prettier looks for its config beside the linted file; the theme has none of its own.
+    rules: { 'prettier/prettier': ['error', prettierConfig] },
   },
   {
     files: ['**/*.cjs'],

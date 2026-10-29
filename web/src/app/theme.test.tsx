@@ -83,25 +83,6 @@ describe('createAppTheme', () => {
     )
   })
 
-  it('renders a single scheme at the scoped root, for a dark preview inside a light page', () => {
-    render(
-      <ThemeProvider
-        theme={createAppTheme(severLook, { scheme: 'dark', cssVarPrefix: 'pv-dark', rootSelector: '#dark-preview' })}
-        disableNestedContext
-        colorSchemeNode={null}
-        storageManager={null}
-        defaultMode="dark"
-      >
-        <CssBaseline />
-      </ThemeProvider>,
-    )
-
-    expect(varsFor('#dark-preview', 'pv-dark')).toContain(
-      `--pv-dark-palette-primary-main:${severLook.palette.dark.accent}`,
-    )
-    expect(document.documentElement).not.toHaveClass('dark')
-  })
-
   it('draws focus rings and text buttons in accentInk, not in the accent fill', () => {
     const theme = createAppTheme(severLook)
     render(

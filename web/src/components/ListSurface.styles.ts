@@ -1,6 +1,5 @@
-import { Link } from 'react-router'
 import { ButtonBase } from '@mui/material'
-import { styled, type Theme } from '@mui/material/styles'
+import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
@@ -29,27 +28,18 @@ export const ListRow = styled('div')(({ theme }) => ({
   padding: theme.spacing(1, 2, 1, layout.card),
 }))
 
-const rowAction = (theme: Theme) =>
-  ({
-    ...itemBase,
-    justifyContent: 'flex-start',
-    gap: theme.spacing(6),
-    padding: theme.spacing(7, layout.card),
-    ...theme.typography.body1,
-    textAlign: 'left',
-    transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
-    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-    '& > svg': { color: theme.vars.palette.text.secondary },
-    '&.Mui-focusVisible, &:focus-visible': {
-      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
-      outlineOffset: px(-space.focusRing * 2),
-    },
-  }) as const
-
-export const ListRowButton = styled(ButtonBase)(({ theme }) => rowAction(theme))
-
-export const ListRowLink = styled(Link)(({ theme }) => ({
-  ...rowAction(theme),
-  color: theme.vars.palette.text.primary,
-  textDecoration: 'none',
+export const ListRowButton = styled(ButtonBase)(({ theme }) => ({
+  ...itemBase,
+  justifyContent: 'flex-start',
+  gap: theme.spacing(6),
+  padding: theme.spacing(7, layout.card),
+  ...theme.typography.body1,
+  textAlign: 'left',
+  transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  '& > svg': { color: theme.vars.palette.text.secondary },
+  '&.Mui-focusVisible': {
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
+    outlineOffset: px(-space.focusRing * 2),
+  },
 }))

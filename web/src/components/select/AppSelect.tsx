@@ -22,7 +22,6 @@ type AppSelectProps<V extends string> = {
   heading?: string
   sheetTitle: string
   sheetSubtitle?: string
-  field?: boolean
 }
 
 const focusOnMount = (node: HTMLElement | null) => {
@@ -45,7 +44,6 @@ export const AppSelect = <V extends string>({
   heading,
   sheetTitle,
   sheetSubtitle,
-  field = false,
 }: AppSelectProps<V>) => {
   const { t } = useTranslation()
   const listboxId = useId()
@@ -138,7 +136,6 @@ export const AppSelect = <V extends string>({
         aria-haspopup="listbox"
         aria-label={t('components.select.trigger', { label, value: current?.label ?? placeholder ?? '' })}
         expanded={anchorEl !== null}
-        field={field}
         icon={icon}
         text={current?.label ?? placeholder}
         onClick={open}
@@ -157,11 +154,7 @@ export const AppSelect = <V extends string>({
           )
         }
       >
-        {sheet ? (
-          body
-        ) : (
-          <PopoverBody style={field && anchorEl ? { width: anchorEl.offsetWidth } : undefined}>{body}</PopoverBody>
-        )}
+        {sheet ? body : <PopoverBody>{body}</PopoverBody>}
       </ResponsiveSurface>
     </>
   )

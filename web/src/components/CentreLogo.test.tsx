@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 
 import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
 import { renderWithProviders } from 'src/test/render'
@@ -23,5 +23,15 @@ describe('CentreLogo', () => {
     expect(screen.queryByRole('presentation')).not.toBeInTheDocument()
     expect(screen.getByText('SS')).toBeInTheDocument()
     expect(screen.getByText('Sportcentrum Sever')).toBeInTheDocument()
+  })
+
+  it('falls back to the initials when the logo fails to load', () => {
+    renderWithProviders(<CentreLogo />, { centre: jihCentre })
+
+    fireEvent.error(screen.getByRole('presentation'))
+
+    expect(screen.queryByRole('presentation')).not.toBeInTheDocument()
+    expect(screen.getByText('SJ')).toBeInTheDocument()
+    expect(screen.getByText('Sportcentrum Jih')).toBeInTheDocument()
   })
 })

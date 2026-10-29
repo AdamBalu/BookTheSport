@@ -11,7 +11,7 @@
 <#if !documentTitle?markup_string?trim?has_content><#assign documentTitle = titleHtml></#if>
 <#assign hasSubtitle = subtitleHtml?markup_string?trim?has_content>
 <!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}" data-bts-page="${pageId}">
 <head>
     <meta charset="utf-8">
     <#if properties.meta?has_content>

@@ -1,16 +1,11 @@
 import { createContext, use } from 'react'
 
-import type { CentreContextDto, CentreLookDto } from 'src/api/model'
+import type { CentreContextDto } from 'src/api/model'
 
 export const CurrentCentreContext = createContext<CentreContextDto | null>(null)
-
-// Publishing a look swaps the shell's theme and centre in place; no reload (design §9).
-export const ApplyCentreLookContext = createContext<(look: CentreLookDto) => void>(() => undefined)
 
 export const useCentre = (): CentreContextDto => {
   const centre = use(CurrentCentreContext)
   if (!centre) throw new Error('useCentre() needs a resolved centre above it (AppProviders)')
   return centre
 }
-
-export const useApplyCentreLook = () => use(ApplyCentreLookContext)

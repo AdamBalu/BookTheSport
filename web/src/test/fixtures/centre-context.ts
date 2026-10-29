@@ -53,7 +53,7 @@ export const severLook: CentreLookDto = {
       accent: '#FAD400',
       onAccent: '#201B08',
       accentTint: '#404022',
-      accentStrong: '#FFE477',
+      accentStrong: '#FFFFFD',
       accentInk: '#FAD400',
       secondary: '#1D4ED8',
       onSecondary: '#FFFFFF',

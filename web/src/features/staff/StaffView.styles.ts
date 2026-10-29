@@ -8,6 +8,15 @@ const { space } = mockupTokens
 // Long e-mails wrap inside the name column; below this width the table scrolls in its frame instead.
 const NAME_COLUMN_MIN_WIDTH = 240
 
+export const Header = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+}))
+
+export const TitleBlock = styled('div')({ flex: 1, minWidth: 0 })
+
 // Mockup .table: one paper surface; on narrow screens it scrolls inside its own frame, never the page.
 export const TableFrame = styled('div')(({ theme }) => ({
   overflowX: 'auto',

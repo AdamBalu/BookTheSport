@@ -4,9 +4,7 @@
     "profile": "Profile",
     "staff": "Staff",
     "account": "Account",
-    "signOut": "Sign out",
-    "settings": "Settings",
-    "look": "Look"
+    "signOut": "Sign out"
   },
   "languages": {
     "cs": "Čeština",
@@ -181,18 +179,7 @@
     "OWN_ACCESS_CHANGE": "You cannot change your own role or access.",
     "STAFF_ALREADY_ACTIVE": "This staff member has already set up their sign-in.",
     "IDENTITY_UNAVAILABLE": "The sign-in service is not responding. Please try again in a moment.",
-    "STAFF_ACCOUNT_DISABLED": "This e-mail belongs to a disabled account and cannot be invited.",
-    "BRAND_COLOUR_UNREADABLE": "This colour cannot be used: text on it would not be readable.",
-    "INVALID_LOGO": "This logo is no longer valid. Please upload it again.",
-    "FILE_TYPE_NOT_ALLOWED": "This file type cannot be uploaded.",
-    "FILE_TOO_LARGE": "The file is too large.",
-    "IMAGE_TOO_SMALL": "The image is too small.",
-    "IMAGE_UNREADABLE": "The image could not be read.",
-    "PHOTO_LIMIT_REACHED": "The centre cannot have more photos.",
-    "PHOTO_ORDER_MISMATCH": "The photos have changed in the meantime. Reload the page.",
-    "MAP_LOCATION_INCOMPLETE": "Fill in both latitude and longitude, or neither.",
-    "SVG_NOT_SUPPORTED": "We cannot process this SVG. Please upload a PNG.",
-    "LOGO_UPLOAD_LIMIT_REACHED": "You have uploaded many logos without publishing. Publish the look, or try again later."
+    "STAFF_ACCOUNT_DISABLED": "This e-mail belongs to a disabled account and cannot be invited."
   },
   "components": {
     "select": {
@@ -229,74 +216,6 @@
       "outfitInter": "Outfit · Inter",
       "soraSourceSans3": "Sora · Source Sans 3",
       "frauncesInter": "Fraunces · Inter"
-    },
-    "title": "Look",
-    "subtitle": "You see changes in the preview right away, customers after you publish",
-    "publish": "Publish look",
-    "published": "The look is published",
-    "loadError": "The look could not be loaded",
-    "checkFailed": "The colour contrast could not be checked. Try again.",
-    "logo": {
-      "title": "Logo",
-      "drop": "Drop a new logo here",
-      "uploading": "Uploading the logo…",
-      "hint": "SVG or PNG, at least 512 px · in the header",
-      "svgNotSupported": {
-        "text": "Convert the text in the logo to outlines, or upload a PNG.",
-        "filter": "The logo uses filters or effects. Remove them, or upload a PNG.",
-        "image": "The logo contains an embedded image. Upload it as a PNG instead.",
-        "external_reference": "The logo refers to other files. Save it as a self-contained SVG, or upload a PNG.",
-        "too_complex": "The logo is too complex. Simplify it, or upload a PNG.",
-        "unsupported_content": "The logo contains elements we cannot display. Please upload a PNG."
-      }
-    },
-    "colours": {
-      "title": "Colours",
-      "accent": "Main colour",
-      "secondary": "Secondary colour",
-      "accentCaption": "{{value}} · dark mode {{dark}}",
-      "secondaryOnWhite": "{{value}} · white text on it",
-      "secondaryOnInk": "{{value}} · dark text on it",
-      "readable": "Contrast OK {{ratio}} : 1",
-      "unreadable": "Cannot be used",
-      "attempt": "You tried {{value}}",
-      "attemptReason": "White text has a contrast of {{white}} : 1, dark text {{ink}} : 1. Readable text needs at least 4.5 : 1.",
-      "suggestion": "Nearest readable shade: {{value}}, contrast {{ratio}} : 1",
-      "apply": "Use",
-      "applyLabel": "Use {{value}}"
-    },
-    "fonts": {
-      "title": "Fonts",
-      "label": "Font pair",
-      "note": "We host every font ourselves, and all of them have Czech and Slovak diacritics."
-    },
-    "fontPairCaption": {
-      "manrope": "Default, soft and clean",
-      "outfitInter": "Sporty headings, neutral text",
-      "soraSourceSans3": "Technical, compact",
-      "frauncesInter": "Elegant headings for wellness"
-    },
-    "details": {
-      "title": "Public centre details",
-      "caption": "Name, address, map, contacts, photos, operating rules and terms"
-    },
-    "preview": {
-      "title": "Live preview",
-      "subtitle": "Customer booking",
-      "light": "Fresh snow",
-      "dark": "Winter night",
-      "time": "9:41",
-      "signal": "●●●",
-      "day1": "Thu",
-      "day2": "Fri",
-      "day3": "Sat",
-      "slot": "18:00–19:00",
-      "promo": "Offer",
-      "service": "Squash · Court 2 · 60 min",
-      "priceLabel": "Student price",
-      "price": "CZK 370",
-      "continue": "Continue",
-      "note": "The preview uses the same components as the customer pages. The look is on the page from the first paint."
     }
   }
 }

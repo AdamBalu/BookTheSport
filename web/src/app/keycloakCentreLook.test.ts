@@ -106,6 +106,24 @@ const settled = () =>
     expect(isPending()).toBe(false)
   })
 
+const showWithLogo = async () => {
+  openLogin(withRedirect(ORIGIN))
+  const context = sever()
+  runScript(() =>
+    Promise.resolve(json({ ...context, look: { ...context.look, logo: { url: LOGO_URL, width: 640, height: 512 } } })),
+  )
+  await settled()
+}
+
+// Runs the script with a centre-context that would apply, and expects it never to be asked for.
+const expectNoCentreLook = (storedOrigin: string | null = null) => {
+  const { calls, errors } = runScript(() => Promise.resolve(json(sever())))
+  expect(calls).toHaveLength(0)
+  expect(sessionStorage.getItem('bts-centre-origin')).toBe(storedOrigin)
+  expect(isPending()).toBe(false)
+  expectBaseDesign(errors)
+}
+
 const expectBaseDesign = (errors: string[]) => {
   expect(root().getAttribute('style')).toBeNull()
   expect(root().getAttribute('data-bts-font-pair')).toBeNull()
@@ -120,6 +138,7 @@ beforeEach(() => {
   root().removeAttribute('style')
   root().removeAttribute('class')
   root().removeAttribute('data-bts-font-pair')
+  root().setAttribute('data-bts-page', 'login')
   sessionStorage.clear()
 })
 
@@ -159,16 +178,7 @@ describe('centre-look.js (Keycloak theme)', () => {
   })
 
   it('shows the uploaded logo from the centre origin with its pixel size', async () => {
-    openLogin(withRedirect(ORIGIN))
-    const context = sever()
-
-    runScript(() =>
-      Promise.resolve(
-        json({ ...context, look: { ...context.look, logo: { url: LOGO_URL, width: 640, height: 512 } } }),
-      ),
-    )
-
-    await settled()
+    await showWithLogo()
     const images = document.querySelectorAll('img')
     expect(images).toHaveLength(2)
     for (const image of images) {
@@ -235,11 +245,7 @@ describe('centre-look.js (Keycloak theme)', () => {
     it('without a redirect_uri and nothing stored (a bookmarked login page)', () => {
       openLogin('?client_id=web')
 
-      const { calls, errors } = runScript(() => Promise.resolve(json(sever())))
-
-      expect(calls).toHaveLength(0)
-      expect(isPending()).toBe(false)
-      expectBaseDesign(errors)
+      expectNoCentreLook()
     })
 
     it.each([
@@ -251,21 +257,14 @@ describe('centre-look.js (Keycloak theme)', () => {
     ])('with %s as the redirect_uri', (_label, redirectUri) => {
       openLogin(withRedirect(redirectUri))
 
-      const { calls, errors } = runScript(() => Promise.resolve(json(sever())))
-
-      expect(calls).toHaveLength(0)
-      expect(sessionStorage.getItem('bts-centre-origin')).toBeNull()
-      expectBaseDesign(errors)
+      expectNoCentreLook()
     })
 
     it('with a stored origin that is not a centre origin', () => {
       sessionStorage.setItem('bts-centre-origin', 'javascript:alert(1)')
       openLogin('')
 
-      const { calls, errors } = runScript(() => Promise.resolve(json(sever())))
-
-      expect(calls).toHaveLength(0)
-      expectBaseDesign(errors)
+      expectNoCentreLook('javascript:alert(1)')
     })
 
     it.each([
@@ -326,7 +325,14 @@ describe('centre-look.js (Keycloak theme)', () => {
 
     it.each([
       ['an empty name', ''],
+      ['a blank name', ' \t '],
       ['a name that is not a string', 42],
+      ['a name over 120 characters', 'S'.repeat(121)],
+      ['a right-to-left override in the name', 'Sportcentrum \u202Everes'],
+      ['a bidi isolate in the name', 'Sportcentrum \u2066Sever\u2069'],
+      ['a right-to-left mark in the name', 'Sportcentrum\u200F Sever'],
+      ['a control character in the name', 'Sportcentrum\u0007 Sever'],
+      ['a C1 control in the name', 'Sportcentrum\u0085Sever'],
     ])('with %s', async (_label, name) => {
       openLogin(withRedirect(ORIGIN))
 
@@ -334,6 +340,36 @@ describe('centre-look.js (Keycloak theme)', () => {
 
       await settled()
       expectBaseDesign(errors)
+    })
+
+    it('with an unregistered https origin on an error page: no fetch, nothing stored', () => {
+      root().setAttribute('data-bts-page', 'error')
+      openLogin(withRedirect('https://evil.example/cb'))
+
+      expectNoCentreLook()
+      expect(sessionStorage.length).toBe(0)
+    })
+
+    it('on an error page, and clears the origin a validated page stored', () => {
+      sessionStorage.setItem('bts-centre-origin', ORIGIN)
+      root().setAttribute('data-bts-page', 'error')
+      openLogin('?client_id=web')
+
+      expectNoCentreLook()
+    })
+
+    it('on an info page, which never takes the origin from its query', () => {
+      root().setAttribute('data-bts-page', 'info')
+      openLogin(withRedirect('https://evil.example/cb'))
+
+      expectNoCentreLook()
+    })
+
+    it('when the page does not say which page it is', () => {
+      root().removeAttribute('data-bts-page')
+      openLogin(withRedirect(ORIGIN))
+
+      expectNoCentreLook()
     })
 
     it('with a tampered cached look, and refetches', async () => {
@@ -350,31 +386,76 @@ describe('centre-look.js (Keycloak theme)', () => {
     })
   })
 
-  it('shows the base design after 1500 ms when centre-context does not answer, and ignores a late answer', async () => {
+  it('shows the base design after 1500 ms when centre-context does not answer, and aborts the fetch', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       openLogin(withRedirect(ORIGIN))
-      let answer: (response: Response) => void = () => undefined
 
-      const { errors } = runScript(
-        () =>
-          new Promise<Response>((resolve) => {
-            answer = resolve
+      const { calls, errors } = runScript(
+        (url) =>
+          new Promise<Response>((_resolve, reject) => {
+            const signal = calls.find((call) => call.url === url)?.init?.signal
+            signal?.addEventListener('abort', () => {
+              reject(new DOMException('Aborted', 'AbortError'))
+            })
           }),
       )
 
       vi.advanceTimersByTime(1499)
       expect(isPending()).toBe(true)
+      expect(calls[0]?.init?.signal?.aborted).toBe(false)
       vi.advanceTimersByTime(1)
       expect(isPending()).toBe(false)
+      expect(calls[0]?.init?.signal?.aborted).toBe(true)
 
-      answer(json(sever()))
       await vi.waitFor(() => {
-        expect(sessionStorage.getItem(`bts-centre-look:${ORIGIN}`)).not.toBeNull()
+        expect(errors).toEqual([])
       })
       expectBaseDesign(errors)
+      expect(sessionStorage.getItem(`bts-centre-look:${ORIGIN}`)).toBeNull()
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('applies a cached look to the page even when the DOM is ready only after the cap', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
+    try {
+      sessionStorage.setItem('bts-centre-origin', ORIGIN)
+      const context = sever()
+      sessionStorage.setItem(`bts-centre-look:${ORIGIN}`, JSON.stringify({ name: context.name, look: context.look }))
+      openLogin('?session_code=abc')
+
+      runScript(() => new Promise<Response>(() => undefined))
+      vi.advanceTimersByTime(1500)
+      expect(isPending()).toBe(false)
+      expect(names()).toEqual(['BookTheSport', 'BookTheSport'])
+
+      readyState.mockReturnValue('interactive')
+      document.dispatchEvent(new Event('DOMContentLoaded'))
+
+      expect(names()).toEqual(['Sportcentrum Sever', 'Sportcentrum Sever'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('applies a trimmed name', async () => {
+    openLogin(withRedirect(ORIGIN))
+
+    runScript(() => Promise.resolve(json({ ...sever(), name: '  Sportcentrum Sever \n' })))
+
+    await settled()
+    expect(names()).toEqual(['Sportcentrum Sever', 'Sportcentrum Sever'])
+  })
+
+  it('gives a logo that fails to load its place back to the initials', async () => {
+    await showWithLogo()
+    for (const image of document.querySelectorAll('img')) image.dispatchEvent(new Event('error'))
+
+    expect(document.querySelectorAll('img')).toHaveLength(0)
+    expect(document.querySelector('[data-bts-centre-logo="lg"]')?.textContent).toBe('SS')
+    expect(document.querySelector('[data-bts-centre-logo="sm"]')?.textContent).toBe('SS')
   })
 })

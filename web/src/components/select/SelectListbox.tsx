@@ -4,7 +4,7 @@ import { Tooltip } from '@mui/material'
 import { CheckIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 
-import { Empty, Option, OptionCaption, OptionLabel, PopoverList, Reason, SheetList } from './AppSelect.styles'
+import { Empty, Option, OptionLabel, PopoverList, Reason, SheetList } from './AppSelect.styles'
 import { type AppSelectOption, optionId } from './selectOption'
 
 import type { KeyboardEvent } from 'react'
@@ -66,7 +66,6 @@ export const SelectListbox = <V extends string>({
               <Reason>· {option.disabledReason}</Reason>
             </>
           )}
-          {option.caption && <OptionCaption>{option.caption}</OptionCaption>}
         </OptionLabel>
         {option.adornment}
         <CheckIcon className="check" />

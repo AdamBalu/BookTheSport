@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 export type AppSelectOption<V extends string = string> = {
   value: V
   label: string
-  caption?: string
   disabledReason?: string
   icon?: ReactNode
   adornment?: ReactNode

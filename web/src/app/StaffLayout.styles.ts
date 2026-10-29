@@ -41,23 +41,6 @@ export const SidebarLogo = styled(CentreLogo)(({ theme }) => ({
   [theme.breakpoints.up('md')]: { margin: theme.spacing(0, 3, 9) },
 }))
 
-export const SideNav = styled('nav')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: theme.spacing(2),
-  [theme.breakpoints.up('md')]: { flexDirection: 'column', flexWrap: 'nowrap' },
-}))
-
-// Mockup .ad-navcap: the "Nastavení" group label, shown in the desktop sidebar only.
-export const NavCaption = styled('p')(({ theme }) => ({
-  display: 'none',
-  margin: 0,
-  ...theme.typography.groupLabel,
-  color: theme.vars.palette.text.secondary,
-  padding: theme.spacing(0, 6, 2),
-  [theme.breakpoints.up('md')]: { display: 'block' },
-}))
-
 export const SideNavLink = styled(NavLink)(({ theme }) => ({
   ...navItem(theme),
   gap: theme.spacing(6),
