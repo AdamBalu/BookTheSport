@@ -15,7 +15,8 @@
   "waitIncrementSeconds": 60,
   "maxFailureWaitSeconds": 900,
   "maxDeltaTimeSeconds": 43200,
-  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 100,
+  "minimumQuickLoginWaitSeconds": 5,
   "passwordPolicy": "length(8) and notUsername",
   "internationalizationEnabled": true,
   "supportedLocales": [
