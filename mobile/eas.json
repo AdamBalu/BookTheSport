@@ -1,0 +1,44 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "API_URL": "http://localhost:8080",
+        "OIDC_AUTHORITY": "http://localhost:8180/realms/bookthesport",
+        "OIDC_CLIENT_ID": "bookthesport-mobile",
+        "SENTRY_DSN": "",
+        "SENTRY_ENVIRONMENT": "development"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "env": {
+        "API_URL": "https://api.stage.bookthesport.example",
+        "OIDC_AUTHORITY": "https://auth.stage.bookthesport.example/realms/bookthesport",
+        "OIDC_CLIENT_ID": "bookthesport-mobile",
+        "SENTRY_DSN": "",
+        "SENTRY_ENVIRONMENT": "stage"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "channel": "production",
+      "env": {
+        "API_URL": "https://api.bookthesport.example",
+        "OIDC_AUTHORITY": "https://auth.bookthesport.example/realms/bookthesport",
+        "OIDC_CLIENT_ID": "bookthesport-mobile",
+        "SENTRY_DSN": "",
+        "SENTRY_ENVIRONMENT": "production"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

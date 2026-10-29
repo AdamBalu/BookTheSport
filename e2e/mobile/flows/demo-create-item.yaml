@@ -1,0 +1,27 @@
+# agent-stack:sample-feature (deletable) — goes with mobile/src/features/demo/.
+# Signs in as test-products-admin through the Keycloak login page, then creates a demo item.
+# Runs against an EAS preview/development build (`npm run e2e` in mobile/ on a host with Maestro + a device/simulator).
+appId: com.bookthesport.mobile
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "auth.login.signInButton"
+- tapOn:
+    id: "username"
+- inputText: "test-products-admin"
+- tapOn:
+    id: "password"
+- inputText: "test-products-admin"
+- tapOn:
+    id: "kc-login"
+- assertVisible:
+    id: "demo.list.addButton"
+- tapOn:
+    id: "demo.list.addButton"
+- tapOn:
+    id: "demo.form.nameInput"
+- inputText: "Maestro court"
+- tapOn:
+    id: "demo.form.saveButton"
+- assertVisible: "Maestro court"
