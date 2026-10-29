@@ -326,7 +326,7 @@ A benefit card provider pays the centre per visit. The partner contract is betwe
 
 ### 5.2 Devices and accessibility
 
-- **NFR-4** Customers mostly use phones; reception uses a desktop or a tablet; admins use a desktop. Every screen works from 360 px wide up.
+- **NFR-4** No device is assumed to be the customers' main one: every customer screen is designed for both phone and desktop, and works from 360 px wide up. Reception uses a desktop, plus a tablet or phone for QR check-in (CHK-2); admins use a desktop.
 - **NFR-5** WCAG 2.1 AA, touch targets at least 44 px, full keyboard use for staff screens.
 - **NFR-6** Current versions of Chrome, Safari, Firefox and Edge, including iOS Safari.
 
