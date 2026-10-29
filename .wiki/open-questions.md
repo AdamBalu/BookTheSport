@@ -40,4 +40,20 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Production `/api` routing.** `web/nginx.conf` has no `/api` location; the ingress must route `/api` to the api same-origin (ADR-0009). Hosting decides.
 - **Brand colours as non-text marks.** Only text on the accent is guaranteed 4.5:1; the availability dot, selection ring and focus outline are not checked for 3:1 (WCAG 1.4.11). Owner: centre-look (TEN-3).
 - **Saving the customer's language choice.** The web reads a stored `bts-language` override but nothing writes it yet (NFR-7 "a customer can switch"). Owner: accounts-sign-in or the customer profile.
+  - Resolved 2026-10-29: the profile stores the language (`PATCH /me/profile`), and it wins over the stored device choice.
 - **Court popover width.** The mockup's court popover is 320 px wide, the shared dropdown sizes to content (≥ 260 px); the consuming card decides.
+
+## Accounts and sign-in (2026-10-29)
+
+- **Production blocker: the api's Keycloak client is platform-admin-equivalent.** `manage-users` can grant `platform_admin` and reset any credentials. Scope it with fine-grained admin permissions v2 (map only role `staff`), secret from the secret store. Owner: hosting / platform-administration.
+- **Production realm checklist.** Reusable OTP off, direct grants off on web and mobile clients, `sslRequired` external, real SMTP, per-host redirect URIs, generated client secret, `bts_identity_writer` provisioned and granted to the migration role before the first deploy. `default.reference.maxAge` must stay ≥ the SSO session max lifespan.
+- **Lost authenticator.** A staff member who loses the phone cannot recover by e-mail; an admin-triggered OTP reset is needed before the first live centre. Owner: centre-administration or platform-administration.
+- **The `staff` realm role is never revoked.** Not on deactivation and not after a failed invite; a centre admin can thereby make a customer answer OTP prompts at every centre. Revoke through a cross-centre view when no active membership remains, and decide whether inviting an existing customer needs their consent. Owner: platform-administration.
+- **Stale e-mail mirror conflict.** If a user changes their Keycloak e-mail and has not signed in since, a new user registering with the old e-mail gets 409 ACCOUNT_CONFLICT. Resolution: on conflict, re-read the holder from Keycloak outside the request transaction and re-sync. Owner: platform-administration.
+- **Customer numbers vs imported numbers.** `customer_number_seq` can collide with imported numeric customer numbers. Owner: the import card (XC-27).
+- **GDPR delete vs staff memberships.** `StaffMember → UserAccount` is Restrict while GDPR-4 deletes the account. Owner: customer-data-gdpr.
+- **Centre branding on Keycloak pages; terms text at onboarding** (`termsVersion` 1 has no text yet). Owner: centre-look.
+- **Sign-out across centre hosts.** Signing out at one centre host leaves another host's tab signed in until its tokens expire. Hosting decides on front- or back-channel logout.
+- **Themed toasts.** Notifications still use the toast library's own colours instead of the design tokens.
+- **Invitation e-mails.** Keycloak's default copy reads oddly for an empty action list; an earlier invitation link stays valid after a resend. Branded e-mails come later.
+- **Dev data from e2e runs.** Staff rows cannot be deleted, so each staff spec run leaves `e2e-*` members in the dev database.

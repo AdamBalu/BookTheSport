@@ -13,7 +13,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Platform foundation](features/platform-foundation.md) | R1 (P0) | Done | §3, §5, §6, XC-1–XC-26 (core), NFR-1–NFR-12, ARC-1–ARC-6 | software-architect, api-dev, web-dev |
 | [Centre look](features/centre-look.md) | R1 (P0) | Discovery | §4.1, TEN-1–TEN-6 | software-architect, api-dev, web-dev |
 | [Platform administration](features/platform-administration.md) | R1 (P0) | Discovery | §4.17, PLT-1–PLT-3, XC-6, XC-20 | software-architect, api-dev, web-dev |
-| [Accounts and sign-in](features/accounts-sign-in.md) | R1 (P1) | Discovery | §4.2, AUTH-1–AUTH-6 (excl. AUTH-3) | software-architect, api-dev, web-dev |
+| [Accounts and sign-in](features/accounts-sign-in.md) | R1 (P1) | Done | §4.2, AUTH-1–AUTH-6 (excl. AUTH-3), ADM-2 | software-architect, api-dev, web-dev |
 | [Resources and opening hours](features/resources-opening-hours.md) | R1 (P1) | Discovery | §4.3, RES-1–RES-8 (excl. RES-6) | software-architect, api-dev, web-dev |
 | [Pricing](features/pricing.md) | R1 (P1) | Discovery | §4.4, PRC-1–PRC-10 | software-architect, api-dev, web-dev |
 | [Customer booking](features/customer-booking.md) | R1 (P1) | Discovery | §4.5, BKG-1–BKG-18 (excl. BKG-12), XC-12 | software-architect, api-dev, web-dev |
@@ -24,7 +24,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Student status](features/student-status.md) | R1 (P1) | Discovery | §4.13, STU-1–STU-2 | software-architect, api-dev, web-dev |
 | [Notifications](features/notifications.md) | R1 (P1) | Discovery | §4.14, NOT-1–NOT-3 | software-architect, api-dev |
 | [Customer data (GDPR)](features/customer-data-gdpr.md) | R1 (P1) | Discovery | §4.15, GDPR-1–GDPR-4, XC-16, XC-17 | software-architect, api-dev, web-dev |
-| [Centre administration](features/centre-administration.md) | R1 (P1) | Discovery | §4.16, ADM-1–ADM-5 | software-architect, api-dev, web-dev |
+| [Centre administration](features/centre-administration.md) | R1 (P1) | Discovery | §4.16, ADM-1, ADM-3–ADM-5 | software-architect, api-dev, web-dev |
 | [Payments](features/payments.md) | R1 (P2) | Discovery | §4.9, PAY-1–PAY-6, XC-9, XC-11, XC-13, XC-23 | software-architect, api-dev, web-dev |
 | [Credit and deposits](features/credit.md) | R1 (P2) | Discovery | §4.10, CRD-1–CRD-6 (excl. CRD-4) | software-architect, api-dev, web-dev |
 | [Passes, memberships and vouchers](features/passes-memberships-vouchers.md) | R1 (P3) | Discovery | §4.11, PAS-1–PAS-3, MEM-1–MEM-2, VOU-1–VOU-3 | software-architect, api-dev, web-dev |

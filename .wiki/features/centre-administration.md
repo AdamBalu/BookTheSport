@@ -9,7 +9,7 @@
 ## Spec refs
 
 - §4.16 — Centre administration (ADM)
-- Requirement IDs: `ADM-1`, `ADM-2`, `ADM-3`, `ADM-5`; later phase within R1: `ADM-4` (P2)
+- Requirement IDs: `ADM-1`, `ADM-3`, `ADM-5` (`ADM-2` staff management shipped with [[accounts-sign-in]]); later phase within R1: `ADM-4` (P2)
 - Related: `XC-26` (effective-dated changes, audited old/new values), §2.2 permission matrix
 
 ## Mockup anchors
@@ -63,5 +63,7 @@ _Indicative, the architect's plan decides._
 - Seed users: `centre-admin`, `reception`, `reception-refund`; role model from [[accounts-sign-in]]
 
 ## Notes
+
+- From accounts-sign-in: staff invite, role, permission and deactivation writes must emit AuditLogEntry once ADM-5 lands (binding).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

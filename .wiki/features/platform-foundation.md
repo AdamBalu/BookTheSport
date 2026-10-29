@@ -75,7 +75,7 @@ _Indicative, the architect's plan decides._
 - Three centres (`api/prisma/seed/centres.seed.ts`): "Sportcentrum Jih" (`jih`, CZK, cs, Europe/Prague, custom domain `sportcentrum-jih.test`, accent #0F7C6E), "Sportcentrum Sever" (`sever`, EUR, en, accent #1D4ED8), `skript` with the name `Sportcentrum <script>alert(1)</script>` (XC-19) — a request on `jih` sees no `sever` row, and RLS returns zero rows without `app.centre_id` (XC-2)
 - Resolvable by subdomain and, in dev, by path prefix `/c/jih`, `/c/sever` (XC-4)
 - Moved: XC-7 concurrency and the DST bookings → [[customer-booking]]; the 630 CZK ledger → the first card that creates `Order`; per-record foreign 404 → [[resources-opening-hours]]
-- Keycloak scaffold users `test-user`, `test-tech-admin`, `test-products-admin` remain placeholders until [[accounts-sign-in]]
+- Test identities: the real role model and its `test-*` users arrived with [[accounts-sign-in]] (dev-environment.md)
 
 ## Notes
 

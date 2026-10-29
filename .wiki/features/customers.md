@@ -63,4 +63,6 @@ _Indicative, the architect's plan decides._
 
 ## Notes
 
+- From accounts-sign-in: the api `POST /customers/walk-in` exists; this card adds the "Nový zákazník" UI in pickers and search, and the phone-match claim confirmation, which is the CUS-4 merge of the desk profile into the account profile (ADR-0008). Converting `emailNormalized` to a partial unique (excluding merged and anonymised) belongs here or to GDPR.
+
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

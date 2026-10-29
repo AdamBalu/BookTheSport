@@ -21,3 +21,11 @@ The api answers `ErrorDto` with a `code`; the web shows `t('errors.<CODE>')` and
 ## Long work outside the request transaction
 
 A route that streams, calls an external service or runs longer than a moment uses `@CentreScope('none')` and does each database step in its own `TenantDb.run(centreId, fn)`, so it never holds the request transaction and its connection. See ADR-0010.
+
+## Access on every route
+
+Every controller method has `@Public()`, `Access.signedIn()` or `Access.staff(minRole)`; the inventory spec fails otherwise. Staff routes answer 404 for anyone without an active membership at the resolved centre. See ADR-0016.
+
+## Error codes the web maps
+
+A new api failure case adds an `ErrorCode` value, documents it on the route, and adds `errors.<CODE>` in cs and en; field-level codes (e.g. `INVALID_PHONE`) are set on the form field. See ADR-0014.

@@ -14,38 +14,44 @@ npm run start:dev                       # bind address is HOST in .env (ADR-0013
 cd web && npm run dev                   # Vite on :5173; open http://jih.localhost:5173 (sever, skript too)
 cd mobile && npm run web                # RN Web on :8081
 # realm re-import or new roles init script: docker compose down -v && docker compose up -d (wipes the dev DB)
-cd e2e && npm run test:web              # Playwright regression specs against the running stack
+cd e2e && npm run test:web              # Playwright regression specs against the running stack (1 worker; env E2E_WEB_PORT, E2E_BROWSER_CHANNEL, E2E_KEYCLOAK_URL, E2E_MAILPIT_URL)
 ```
 
 ## Ports
 
 | Service | Port |
 |---|---|
-| PostgreSQL: db `bookthesport`; owner `bookthesport` (migrations, seed); runtime role `bts_app`; platform role `bts_platform` (BYPASSRLS); password = username, created by `docker/postgres/init/01-roles.sql` | 5432 |
+| PostgreSQL: db `bookthesport`; owner `bookthesport` (migrations, seed); runtime role `bts_app`; platform role `bts_platform` (BYPASSRLS); `bts_identity_writer` (NOLOGIN, owns `app_sync_user_account` — dropping it needs `REASSIGN OWNED` first); created by `docker/postgres/init/01-roles.sql` on a new volume (on an older volume: `CREATE ROLE bts_identity_writer NOLOGIN;`) | 5432 |
 | Keycloak (admin console admin/admin, dev only) | 8180, health 9180 |
 | api (`/health`, `/swagger`) | 8080 |
 | web (Vite; `/api` proxied to `API_PROXY_TARGET`, default `http://localhost:8080`, Host kept) | 5173 |
-| mobile (RN Web) | 8081 |
+| mobile (RN Web; the only port in the mobile client's redirect URIs) | 8081 |
+| Mailpit (SMTP / UI) | 1025 / 8025 on 127.0.0.1 |
 
 ## Test users
 
-Realm `bookthesport`; clients `bookthesport-web` and `bookthesport-mobile` (public, PKCE S256). Password = username.
+Realm `bookthesport`; clients `bookthesport-web` and `bookthesport-mobile` (public, PKCE S256). Password = username. Staff need an OTP code: `cd e2e && npm run -s totp -- <user>` (raw secret `bts-dev-totp-<user>`).
 
-| User | Role |
-|---|---|
-| test-user | USER |
-| test-tech-admin | TECH_ADMIN |
-| test-products-admin | PRODUCTS_ADMIN |
+| User | Realm roles | In the database |
+|---|---|---|
+| test-customer | — | profiles at jih and sever (different phones) |
+| test-claimer | — | unclaimed desk profile at jih (reset by every seed run) |
+| test-reception | staff | jih reception |
+| test-reception-refund | staff | jih reception with Refund and Export |
+| test-centre-admin | staff | jih centre admin |
+| test-invited-reception | staff | jih reception, invitation pending (no password, no OTP) |
+| test-platform-admin | platform_admin (composite of staff) | none |
 
-The roles are the scaffold's placeholders, replaced by the BookTheSport role model in the first feature that needs it.
-
-Dev token for curl:
+Dev token for curl (staff):
 
 ```bash
+CODE=$(cd e2e && npm run -s totp -- test-reception)
 curl -s -X POST http://localhost:8180/realms/bookthesport/protocol/openid-connect/token \
   -d grant_type=password -d client_id=bookthesport-web \
-  -d username=test-products-admin -d password=test-products-admin
+  -d username=test-reception -d password=test-reception -d totp=$CODE
 ```
+
+Mail from Keycloak lands in Mailpit (http://127.0.0.1:8025). The api's admin client is `bookthesport-api-admin` (dev secret in `api/.example.env`). Two failed sign-ins within 100 ms lock an account for 5 s; ten failures lock it.
 
 ## Centres in dev
 
