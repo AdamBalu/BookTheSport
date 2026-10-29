@@ -12,10 +12,10 @@ import { RowText } from './SiteDetailsView.styles'
 
 import type { SiteDetailsDto } from 'src/api/model'
 
-type TextsCardProps = { details: SiteDetailsDto; onOpen: (text: CentreText) => void }
+type TextsCardProps = { details: SiteDetailsDto; disabled: boolean; onOpen: (text: CentreText) => void }
 
 // Mockup "Texty": terms with their version, the house rules and the privacy notice; each opens its text dialog.
-export const TextsCard = ({ details, onOpen }: TextsCardProps) => {
+export const TextsCard = ({ details, disabled, onOpen }: TextsCardProps) => {
   const { t, i18n } = useTranslation()
   const centre = useCentre()
   const caption = (text: CentreText) => {
@@ -35,6 +35,7 @@ export const TextsCard = ({ details, onOpen }: TextsCardProps) => {
         {CENTRE_TEXTS.map((text) => (
           <ListRowButton
             key={text}
+            disabled={disabled}
             onClick={() => {
               onOpen(text)
             }}

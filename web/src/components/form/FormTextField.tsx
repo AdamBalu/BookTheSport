@@ -48,7 +48,9 @@ export const FormTextField = <T extends FieldValues>({
       control={control}
       render={({ field, fieldState }) => {
         const error = fieldState.error?.message
-        const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
+        const message = error ? `${id}-error` : hint ? `${id}-hint` : undefined
+        const describedBy =
+          [message, maxLength === undefined ? undefined : `${id}-count`].filter(Boolean).join(' ') || undefined
         const value = (field.value as string | null | undefined) ?? ''
         return (
           <Field>
@@ -80,7 +82,7 @@ export const FormTextField = <T extends FieldValues>({
                   )
                 )}
                 {maxLength !== undefined && (
-                  <Count variant="caption">
+                  <Count id={`${id}-count`} variant="caption">
                     {count.format(value.length)} / {count.format(maxLength)}
                   </Count>
                 )}

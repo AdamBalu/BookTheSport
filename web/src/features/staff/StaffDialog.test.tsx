@@ -41,6 +41,20 @@ describe('StaffDialog (invite)', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('refuses an e-mail the api would refuse: only plain characters before the @', async () => {
+    const { dialog, fill, send, onClose } = renderInvite()
+
+    await fill('Ondřej Malý', "o'maly@sportcentrumjih.cz")
+    await send()
+
+    expect(
+      await within(dialog).findByText(
+        'Before the @ only letters without accents, digits, dot, hyphen, underscore and plus are allowed.',
+      ),
+    ).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('invites with the split name, the role and the permissions, then confirms', async () => {
     let body: unknown
     server.use(

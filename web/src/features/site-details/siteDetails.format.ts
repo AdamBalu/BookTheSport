@@ -1,4 +1,4 @@
-import { parseCoordinate } from 'src/utils/coordinate'
+import { formatCoordinate, parseCoordinate } from 'src/utils/coordinate'
 import { formatPhone } from 'src/utils/phone'
 
 import type { SiteDetailsValues } from './siteDetails.schema'
@@ -20,8 +20,8 @@ export const toFormValues = (details: SiteDetailsDto): SiteDetailsValues => ({
   addressPostalCode: orEmpty(details.addressPostalCode),
   addressCity: orEmpty(details.addressCity),
   addressNote: orEmpty(details.addressNote),
-  latitude: details.latitude === null ? '' : String(details.latitude),
-  longitude: details.longitude === null ? '' : String(details.longitude),
+  latitude: details.latitude === null ? '' : formatCoordinate(details.latitude),
+  longitude: details.longitude === null ? '' : formatCoordinate(details.longitude),
   contactPhone: details.contactPhone ? formatPhone(details.contactPhone) : '',
   contactEmail: orEmpty(details.contactEmail),
 })

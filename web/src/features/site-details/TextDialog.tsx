@@ -19,6 +19,7 @@ import { errorMessageKey } from 'src/utils/apiError'
 
 import { type CentreText, savedDetailsBody } from './siteDetails.format'
 import { centreTextSchema, type CentreTextValues } from './siteDetails.schema'
+import { useDetailsWrites } from './useDetailsWrites'
 import { useSiteRefresh } from './useSiteRefresh'
 
 import type { SiteDetailsDto } from 'src/api/model'
@@ -38,6 +39,7 @@ export const TextDialog = ({ text, details, open, onClose }: TextDialogProps) =>
   const queryClient = useQueryClient()
   const refresh = useSiteRefresh()
   const save = useSiteDetailsUpdate()
+  const writes = useDetailsWrites(details)
   const saved = details[text] ?? ''
   const { control, handleSubmit, reset } = useForm<CentreTextValues>({
     resolver: zodResolver(centreTextSchema(TEXT_MAX[text])),
@@ -49,18 +51,19 @@ export const TextDialog = ({ text, details, open, onClose }: TextDialogProps) =>
     onClose()
   }
   const onSubmit = handleSubmit((values) => {
-    if (values.text.trim() === saved.trim()) {
+    const current = writes.latest()
+    if (values.text.trim() === (current[text] ?? '').trim()) {
       close()
       return
     }
-    const body = { ...savedDetailsBody(details), [text]: values.text.trim() === '' ? null : values.text }
+    const body = { ...savedDetailsBody(current), [text]: values.text.trim() === '' ? null : values.text }
     save.mutate(
       { data: body },
       {
         onSuccess: (updated) => {
           queryClient.setQueryData(getSiteGetQueryKey(), (site) => site && { ...site, details: updated })
           enqueueSnackbar(
-            text === 'termsText' && updated.termsVersion !== details.termsVersion
+            text === 'termsText' && updated.termsVersion !== current.termsVersion
               ? t('siteDetails.texts.savedVersion', { version: updated.termsVersion })
               : t('siteDetails.texts.saved'),
             { variant: 'success' },
@@ -81,6 +84,7 @@ export const TextDialog = ({ text, details, open, onClose }: TextDialogProps) =>
       onSubmit={(event) => void onSubmit(event)}
       submitLabel={t('siteDetails.texts.save')}
       submitting={save.isPending}
+      submitDisabled={writes.saving}
       wide
     >
       <FormTextField

@@ -14,8 +14,8 @@ type PhotoTileProps = {
   picked: boolean
   dragging: boolean
   removing: boolean
+  buttonRef: (button: HTMLButtonElement | null) => void
   onPick: () => void
-  onCancelPick: () => void
   onDragStart: () => void
   onDragEnd: () => void
   onDrop: () => void
@@ -34,8 +34,8 @@ export const PhotoTile = ({
   picked,
   dragging,
   removing,
+  buttonRef,
   onPick,
-  onCancelPick,
   onDragStart,
   onDragEnd,
   onDrop,
@@ -59,12 +59,10 @@ export const PhotoTile = ({
       }}
     >
       <PhotoButton
+        ref={buttonRef}
         aria-pressed={picked}
         aria-label={t('siteDetails.photos.photo', { position, count })}
         onClick={onPick}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && picked) onCancelPick()
-        }}
       >
         <img src={photo.url} width={photo.width} height={photo.height} alt="" draggable={false} />
       </PhotoButton>

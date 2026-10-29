@@ -23,6 +23,7 @@ import { siteDetailsSchema, type SiteDetailsValues } from './siteDetails.schema'
 import { DetailsGrid } from './SiteDetailsView.styles'
 import { TextDialog } from './TextDialog'
 import { TextsCard } from './TextsCard'
+import { useDetailsWrites } from './useDetailsWrites'
 import { useSiteRefresh } from './useSiteRefresh'
 
 import type { SiteAdminDto } from 'src/api/model'
@@ -36,6 +37,7 @@ export const SiteDetailsEditor = ({ site }: { site: SiteAdminDto }) => {
   const queryClient = useQueryClient()
   const refresh = useSiteRefresh()
   const save = useSiteDetailsUpdate()
+  const writes = useDetailsWrites(site.details)
   const [textDialog, setTextDialog] = useState<TextState>({ open: false, text: 'termsText' })
   const {
     control,
@@ -56,7 +58,7 @@ export const SiteDetailsEditor = ({ site }: { site: SiteAdminDto }) => {
   }
   const onSubmit = handleSubmit((values) => {
     save.mutate(
-      { data: detailsBody(values, site.details) },
+      { data: detailsBody(values, writes.latest()) },
       {
         onSuccess: (updated) => {
           queryClient.setQueryData(getSiteGetQueryKey(), (current) => current && { ...current, details: updated })
@@ -81,7 +83,12 @@ export const SiteDetailsEditor = ({ site }: { site: SiteAdminDto }) => {
             {t('siteDetails.subtitle')}
           </Typography>
         </TitleBlock>
-        <Button size="small" disabled={!isDirty} loading={save.isPending} onClick={() => void onSubmit()}>
+        <Button
+          size="small"
+          disabled={!isDirty || writes.saving}
+          loading={save.isPending}
+          onClick={() => void onSubmit()}
+        >
           {t('siteDetails.save')}
         </Button>
       </PageHeader>
@@ -95,6 +102,7 @@ export const SiteDetailsEditor = ({ site }: { site: SiteAdminDto }) => {
           <PhotosCard photos={site.photos} />
           <TextsCard
             details={site.details}
+            disabled={writes.saving}
             onOpen={(text) => {
               setTextDialog({ open: true, text })
             }}

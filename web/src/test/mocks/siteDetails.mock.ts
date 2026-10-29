@@ -53,12 +53,15 @@ export const siteStore = (details = jihDetails, photos = jihPhotos) => {
     orders: [] as number[][],
     deleted: [] as number[],
   }
+  // A test may hold a write open (`holds.details = gate.promise`) to see the page while it is pending.
+  const holds: { details?: Promise<void>; upload?: Promise<void> } = {}
   const handlers = [
     http.get(SITE_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(site) : unauthorized())),
     http.put(DETAILS_URL, async ({ request }) => {
       if (!isAuthorized(request)) return unauthorized()
       const body = (await request.json()) as UpdateSiteDetailsDto
       requests.details.push(body)
+      await holds.details
       const termsChanged = body.termsText !== site.details.termsText
       site.details = {
         ...site.details,
@@ -68,8 +71,9 @@ export const siteStore = (details = jihDetails, photos = jihPhotos) => {
       }
       return HttpResponse.json(site.details)
     }),
-    http.post(PHOTOS_URL, ({ request }) => {
+    http.post(PHOTOS_URL, async ({ request }) => {
       if (!isAuthorized(request)) return unauthorized()
+      await holds.upload
       requests.uploads += 1
       const added = photo(20 + requests.uploads, site.photos.length)
       site.photos = [...site.photos, added]
@@ -90,9 +94,27 @@ export const siteStore = (details = jihDetails, photos = jihPhotos) => {
       return new HttpResponse(null, { status: 204 })
     }),
   ]
-  return { site, requests, handlers }
+  return { site, requests, holds, handlers }
 }
 
 export const saveDetailsFailsHandler = (code: ErrorCode) => http.put(DETAILS_URL, () => failure(400, code))
 export const photoUploadFailsHandler = (code: ErrorCode, status = 400) =>
   http.post(PHOTOS_URL, () => failure(status, code))
+
+/** A promise a test resolves by hand, to keep a request pending. */
+export const gate = () => {
+  const opener: { open: () => void } = { open: () => undefined }
+  const promise = new Promise<void>((resolve) => {
+    opener.open = resolve
+  })
+  return {
+    promise,
+    open: () => {
+      opener.open()
+    },
+  }
+}
+
+export const photoOrderFailsHandler = (code: ErrorCode) => http.put(ORDER_URL, () => failure(400, code))
+export const photoUploadFailsWithoutBodyHandler = (status: number) =>
+  http.post(PHOTOS_URL, () => new HttpResponse(null, { status }))

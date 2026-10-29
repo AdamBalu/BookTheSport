@@ -225,7 +225,9 @@
   "validation": {
     "required": "Toto pole je povinné.",
     "tooLong": "Text je příliš dlouhý.",
-    "email": "Zadejte platný e-mail."
+    "email": "Zadejte platný e-mail.",
+    "plainEmail": "Před zavináčem mohou být jen písmena bez diakritiky, číslice, tečka, pomlčka, podtržítko a plus.",
+    "controlCharacters": "Text obsahuje neviditelné řídicí znaky. Vložte ho prosím znovu jako prostý text."
   },
   "staffHome": {
     "title": "Jste přihlášeni",
@@ -361,7 +363,9 @@
       "invalid": "Zadejte číslo, například 49,1712.",
       "mapAlt": "Mapa s polohou centra",
       "mapPlaceholder": "Mapa",
-      "mapCaption": "© OpenStreetMap contributors · obrázek mapy se vytvoří při uložení"
+      "mapCaption": "© OpenStreetMap contributors · obrázek mapy se vytvoří při uložení",
+      "latitudeRange": "Zeměpisná šířka je číslo od −90 do 90.",
+      "longitudeRange": "Zeměpisná délka je číslo od −180 do 180."
     },
     "contacts": {
       "title": "Kontakty",
@@ -384,7 +388,8 @@
       "error": {
         "FILE_TYPE_NOT_ALLOWED": "Nahrajte fotku jako JPG, PNG nebo WebP.",
         "FILE_TOO_LARGE": "Fotka je příliš velká, může mít nejvýš 10 MB.",
-        "IMAGE_TOO_SMALL": "Fotka je příliš malá, musí mít alespoň 800 px na delší straně."
+        "IMAGE_TOO_SMALL": "Fotka je příliš malá, musí mít alespoň 800 px na delší straně.",
+        "PHOTO_ORDER_MISMATCH": "Pořadí jsme načetli znovu."
       }
     },
     "texts": {

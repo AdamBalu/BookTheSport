@@ -221,7 +221,9 @@
   "validation": {
     "required": "This field is required.",
     "tooLong": "The text is too long.",
-    "email": "Enter a valid e-mail."
+    "email": "Enter a valid e-mail.",
+    "plainEmail": "Before the @ only letters without accents, digits, dot, hyphen, underscore and plus are allowed.",
+    "controlCharacters": "The text contains invisible control characters. Please paste it again as plain text."
   },
   "staffHome": {
     "title": "You are signed in",
@@ -357,7 +359,9 @@
       "invalid": "Enter a number, for example 49.1712.",
       "mapAlt": "Map with the centre's location",
       "mapPlaceholder": "Map",
-      "mapCaption": "© OpenStreetMap contributors · the map image is drawn when you save"
+      "mapCaption": "© OpenStreetMap contributors · the map image is drawn when you save",
+      "latitudeRange": "Latitude is a number from −90 to 90.",
+      "longitudeRange": "Longitude is a number from −180 to 180."
     },
     "contacts": {
       "title": "Contacts",
@@ -380,7 +384,8 @@
       "error": {
         "FILE_TYPE_NOT_ALLOWED": "Upload the photo as JPG, PNG or WebP.",
         "FILE_TOO_LARGE": "The photo is too large, it can be at most 10 MB.",
-        "IMAGE_TOO_SMALL": "The photo is too small, it needs at least 800 px on its longer side."
+        "IMAGE_TOO_SMALL": "The photo is too small, it needs at least 800 px on its longer side.",
+        "PHOTO_ORDER_MISMATCH": "We have reloaded the order."
       }
     },
     "texts": {

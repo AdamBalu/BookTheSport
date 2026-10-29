@@ -14,6 +14,7 @@ type AppDialogProps = {
   onSubmit: SubmitEventHandler<HTMLFormElement>
   submitLabel: string
   submitting: boolean
+  submitDisabled?: boolean
   wide?: boolean
   children: ReactNode
 }
@@ -27,6 +28,7 @@ export const AppDialog = ({
   onSubmit,
   submitLabel,
   submitting,
+  submitDisabled = false,
   wide = false,
   children,
 }: AppDialogProps) => {
@@ -49,7 +51,7 @@ export const AppDialog = ({
           <SecondaryButton size="small" onClick={onClose}>
             {t('common.action.cancel')}
           </SecondaryButton>
-          <Button type="submit" size="small" loading={submitting}>
+          <Button type="submit" size="small" loading={submitting} disabled={submitDisabled}>
             {submitLabel}
           </Button>
         </Actions>

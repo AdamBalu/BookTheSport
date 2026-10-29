@@ -3,7 +3,15 @@ import { userEvent } from '@testing-library/user-event'
 
 import { recordFormData } from 'src/test/formData'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
-import { jihDetails, photo, photoUploadFailsHandler, siteStore } from 'src/test/mocks/siteDetails.mock'
+import {
+  gate,
+  jihDetails,
+  photo,
+  photoOrderFailsHandler,
+  photoUploadFailsHandler,
+  photoUploadFailsWithoutBodyHandler,
+  siteStore,
+} from 'src/test/mocks/siteDetails.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -106,6 +114,76 @@ describe('PhotosCard', () => {
     expect(
       card.getByText('The centre has 12 photos, it cannot have more. Remove one to add a new one.'),
     ).toBeInTheDocument()
+  })
+
+  it('rolls a refused order back and says the order was reloaded', async () => {
+    const { user } = renderPhotos()
+    const card = await photosCard()
+    server.use(photoOrderFailsHandler('PHOTO_ORDER_MISMATCH'))
+    const firstSrc = card.getByRole('button', { name: 'Photo 1 of 3' }).querySelector('img')?.getAttribute('src')
+
+    await user.click(card.getByRole('button', { name: 'Photo 1 of 3' }))
+    await user.click(card.getByRole('button', { name: 'Photo 3 of 3' }))
+
+    expect(await screen.findByText('We have reloaded the order.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(card.getByRole('button', { name: 'Photo 1 of 3' }).querySelector('img')).toHaveAttribute('src', firstSrc)
+    })
+  })
+
+  it('drops a picked photo on Escape wherever the focus is', async () => {
+    const { user } = renderPhotos()
+    const card = await photosCard()
+
+    await user.click(card.getByRole('button', { name: 'Photo 2 of 3' }))
+    expect(card.getByRole('button', { name: 'Photo 2 of 3' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('heading', { name: 'Public centre details' }))
+    await user.keyboard('{Escape}')
+
+    expect(card.getByRole('button', { name: 'Photo 2 of 3' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('keeps the add tile in place, busy, while a photo uploads', async () => {
+    recordFormData()
+    const { user, store } = renderPhotos()
+    const card = await photosCard()
+    const upload = gate()
+    store.holds.upload = upload.promise
+
+    await user.upload(card.getByLabelText('Add a photo'), photoFile())
+
+    expect(card.getByLabelText('Add a photo')).toHaveAttribute('aria-disabled', 'true')
+    expect(card.getByText('Add a photo').closest('label')).toHaveAttribute('aria-busy', 'true')
+    expect(card.getByRole('status')).toHaveTextContent('Uploading the photo')
+    upload.open()
+    expect(await card.findByText('4 of 12')).toBeInTheDocument()
+    expect(card.getByLabelText('Add a photo')).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('moves focus to the next photo after a removal, or to the add tile after the last one', async () => {
+    const { user } = renderPhotos()
+    const card = await photosCard()
+
+    await user.click(card.getByRole('button', { name: 'Remove photo 2' }))
+    await waitFor(() => {
+      expect(card.getByRole('button', { name: 'Photo 2 of 2' })).toHaveFocus()
+    })
+
+    await user.click(card.getByRole('button', { name: 'Remove photo 2' }))
+    await waitFor(() => {
+      expect(card.getByLabelText('Add a photo')).toHaveFocus()
+    })
+  })
+
+  it('reads a body-less 413 from a proxy as a photo that is too large', async () => {
+    recordFormData()
+    const { user } = renderPhotos()
+    const card = await photosCard()
+    server.use(photoUploadFailsWithoutBodyHandler(413))
+
+    await user.upload(card.getByLabelText('Add a photo'), photoFile())
+
+    expect(await screen.findByText('The photo is too large, it can be at most 10 MB.')).toBeInTheDocument()
   })
 
   it.each([

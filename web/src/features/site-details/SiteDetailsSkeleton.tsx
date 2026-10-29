@@ -17,7 +17,7 @@ const TEXT_ROWS = 3
 export const SiteDetailsSkeleton = () => {
   const { t } = useTranslation()
   return (
-    <SectionColumn aria-busy="true" aria-label={t('common.loading')}>
+    <SectionColumn role="status" aria-busy="true" aria-label={t('common.loading')}>
       <PageHeader>
         <Skeleton variant="rounded" width={tokens.space.minTarget} height={tokens.space.minTarget} />
         <TitleBlock>

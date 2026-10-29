@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Skeleton, Typography } from '@mui/material'
 
@@ -13,6 +13,8 @@ import { usePhotoActions } from './usePhotoActions'
 
 import type { CentrePhotoDto } from 'src/api/model'
 
+// The api caps a centre at 12 photos (PHOTO_LIMIT_REACHED) and an order at the same 12 ids; the contract exposes the
+// cap only as the order's maxItems, so the editor reads it from there.
 const PHOTO_LIMIT = sitePhotosUpdateOrderBodyPhotoIdsMax
 
 // Mockup "Fotky": the public page's photos in their order, at most 12; add, remove and reorder them.
@@ -22,8 +24,25 @@ export const PhotosCard = ({ photos }: { photos: CentrePhotoDto[] }) => {
   const [pickedId, setPickedId] = useState<number | null>(null)
   const [dragId, setDragId] = useState<number | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const photoButtons = useRef(new Map<number, HTMLButtonElement>())
+  const addInput = useRef<HTMLInputElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
   const ordered = [...photos].sort((a, b) => a.sortOrder - b.sortOrder)
   const full = ordered.length >= PHOTO_LIMIT
+
+  // Escape drops a picked photo wherever focus is (a keyboard user may have tabbed past the grid).
+  useEffect(() => {
+    if (pickedId === null) return
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setPickedId(null)
+      setAnnouncement('')
+    }
+    document.addEventListener('keydown', cancel)
+    return () => {
+      document.removeEventListener('keydown', cancel)
+    }
+  }, [pickedId])
 
   const move = (photoId: number, to: number) => {
     const from = ordered.findIndex((photo) => photo.id === photoId)
@@ -41,10 +60,20 @@ export const PhotosCard = ({ photos }: { photos: CentrePhotoDto[] }) => {
     if (pickedId === photo.id) setAnnouncement('')
     else move(pickedId, index)
   }
+  // Focus goes to the photo that takes the removed one's place, else the add tile, else the card title.
+  const remove = (photo: CentrePhotoDto, index: number) => {
+    setPickedId(null)
+    const next = ordered[index + 1]
+    actions.remove(photo, () => {
+      const target = (next && photoButtons.current.get(next.id)) ?? addInput.current ?? title.current
+      target?.focus()
+    })
+  }
 
   return (
     <DetailsSection
       title={t('siteDetails.photos.title')}
+      titleRef={title}
       aside={
         <PhotoCount variant="caption">
           {t('siteDetails.photos.count', { count: ordered.length, limit: PHOTO_LIMIT })}
@@ -61,12 +90,12 @@ export const PhotosCard = ({ photos }: { photos: CentrePhotoDto[] }) => {
             picked={pickedId === photo.id}
             dragging={dragId === photo.id}
             removing={actions.removingId === photo.id}
+            buttonRef={(button) => {
+              if (button) photoButtons.current.set(photo.id, button)
+              else photoButtons.current.delete(photo.id)
+            }}
             onPick={() => {
               pick(photo, index)
-            }}
-            onCancelPick={() => {
-              setPickedId(null)
-              setAnnouncement('')
             }}
             onDragStart={() => {
               setPickedId(null)
@@ -80,22 +109,21 @@ export const PhotosCard = ({ photos }: { photos: CentrePhotoDto[] }) => {
               setDragId(null)
             }}
             onRemove={() => {
-              setPickedId(null)
-              actions.remove(photo)
+              remove(photo, index)
             }}
           />
         ))}
         {actions.uploading && (
-          <UploadingTile aria-busy="true" aria-label={t('siteDetails.photos.uploading')}>
+          <UploadingTile aria-hidden>
             <Skeleton variant="rounded" animation="wave" />
           </UploadingTile>
         )}
-        {!full && !actions.uploading && <PhotoAddTile onFile={actions.add} />}
+        {!full && <PhotoAddTile uploading={actions.uploading} inputRef={addInput} onFile={actions.add} />}
       </PhotoGrid>
       <Typography variant="caption" component="p">
         {t(full ? 'siteDetails.photos.limitReached' : 'siteDetails.photos.hint', { limit: PHOTO_LIMIT })}
       </Typography>
-      <Announcement role="status">{announcement}</Announcement>
+      <Announcement role="status">{actions.uploading ? t('siteDetails.photos.uploading') : announcement}</Announcement>
     </DetailsSection>
   )
 }
