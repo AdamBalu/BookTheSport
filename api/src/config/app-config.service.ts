@@ -57,6 +57,13 @@ export interface DocumentStoreConfigData {
   dir: string
 }
 
+export interface MapTilesConfigData {
+  /** With `{z}`, `{x}` and `{y}` placeholders. */
+  urlTemplate: string
+  userAgent: string
+  timeoutMs: number
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -147,6 +154,14 @@ export class AppConfigService {
 
   get documentStore(): DocumentStoreConfigData {
     return { dir: this.configService.getOrThrow<string>('DOCUMENT_STORE_DIR') }
+  }
+
+  get mapTiles(): MapTilesConfigData {
+    return {
+      urlTemplate: this.configService.getOrThrow<string>('MAP_TILE_URL_TEMPLATE'),
+      userAgent: this.configService.getOrThrow<string>('MAP_TILE_USER_AGENT'),
+      timeoutMs: this.configService.getOrThrow<number>('MAP_TILE_TIMEOUT_MS'),
+    }
   }
 
   // + externalApi (external-api profile) and one getter per further integrated external service

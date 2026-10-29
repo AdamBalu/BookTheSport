@@ -656,6 +656,215 @@
         ]
       }
     },
+    "/site/details": {
+      "put": {
+        "operationId": "SiteDetails_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSiteDetailsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDetailsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/site/photos": {
+      "post": {
+        "operationId": "SitePhotos_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CentrePhotoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/site/photos/order": {
+      "put": {
+        "operationId": "SitePhotos_updateOrder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePhotoOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/site/photos/{photoId}": {
+      "delete": {
+        "operationId": "SitePhotos_delete",
+        "parameters": [
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/site/public": {
+      "get": {
+        "operationId": "PublicSite_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSiteDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
     "/staff": {
       "get": {
         "operationId": "Staff_getAll",
@@ -1688,6 +1897,375 @@
           "width",
           "height",
           "documentId"
+        ]
+      },
+      "UpdateSiteDetailsDto": {
+        "type": "object",
+        "properties": {
+          "tagline": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 600
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "addressPostalCode": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 12
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "addressNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254,
+            "format": "email"
+          },
+          "termsText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50000
+          },
+          "rulesText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50000
+          },
+          "privacyText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50000
+          }
+        },
+        "required": [
+          "tagline",
+          "description",
+          "addressStreet",
+          "addressPostalCode",
+          "addressCity",
+          "addressNote",
+          "latitude",
+          "longitude",
+          "contactPhone",
+          "contactEmail",
+          "termsText",
+          "rulesText",
+          "privacyText"
+        ]
+      },
+      "SiteDetailsDto": {
+        "type": "object",
+        "properties": {
+          "tagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressPostalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "termsText": {
+            "type": "string",
+            "nullable": true
+          },
+          "rulesText": {
+            "type": "string",
+            "nullable": true
+          },
+          "privacyText": {
+            "type": "string",
+            "nullable": true
+          },
+          "termsVersion": {
+            "type": "number"
+          },
+          "termsUpdatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "mapImage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tagline",
+          "description",
+          "addressStreet",
+          "addressPostalCode",
+          "addressCity",
+          "addressNote",
+          "latitude",
+          "longitude",
+          "contactPhone",
+          "contactEmail",
+          "termsText",
+          "rulesText",
+          "privacyText",
+          "termsVersion",
+          "termsUpdatedAt",
+          "mapImage"
+        ]
+      },
+      "CentrePhotoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "id": {
+            "type": "number"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height",
+          "id",
+          "sortOrder"
+        ]
+      },
+      "UpdatePhotoOrderDto": {
+        "type": "object",
+        "properties": {
+          "photoIds": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "photoIds"
+        ]
+      },
+      "PublicAddressDto": {
+        "type": "object",
+        "properties": {
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "street",
+          "postalCode",
+          "city",
+          "note"
+        ]
+      },
+      "PublicLocationDto": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "PublicTermsDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "text",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "PublicSiteDto": {
+        "type": "object",
+        "properties": {
+          "tagline": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicAddressDto"
+              }
+            ]
+          },
+          "location": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicLocationDto"
+              }
+            ]
+          },
+          "mapImage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageDto"
+            }
+          },
+          "terms": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicTermsDto"
+              }
+            ]
+          },
+          "rulesText": {
+            "type": "string",
+            "nullable": true
+          },
+          "privacyText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "tagline",
+          "description",
+          "address",
+          "location",
+          "mapImage",
+          "contactPhone",
+          "contactEmail",
+          "photos",
+          "terms",
+          "rulesText",
+          "privacyText"
         ]
       },
       "StaffMemberDto": {

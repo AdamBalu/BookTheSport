@@ -160,6 +160,14 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - A2: CORS: `GET /centre-context` sets `Access-Control-Allow-Origin` only when `Origin` equals `KEYCLOAK_PUBLIC_ORIGIN` (new env, default `http://localhost:8180`, required in stage/production), no credentials, `Vary: Host, X-Forwarded-Host, Origin`; the `.js` route and preflights get none.
 - A2: `GET /site` (SiteAdminDto with look + A3's details + photos) is left to a follow-up once A3's DTOs and services are committed (coordinator).
 - A2 + A3 shared files committed with A2 (A3 authored them): `documents/image.dto.ts` (+ `UploadedImageDto`), `image.mapper.ts`, `image-upload.ts` (typed `IMAGE_UPLOAD_BODY: ApiBodyOptions`, the `as const` did not type-check with `@ApiBody`), `DocumentService.deleteDocument` / `removeFiles`, `maxUploadBytes`.
+- A3: `PUT /site/details` renders the map **before** the save, outside any transaction, then one step stores the map Document, saves the details, deletes the replaced map Document and writes one audit entry (via `storeImage(…, link)`); the old map file goes after the commit. So a location change is one atomic write with one audit entry. A map is rendered when the point is set and either changed or has no map yet (the seed's null map renders on the first save); clearing the point clears the map. Tile failure or timeout (`MAP_TILE_TIMEOUT_MS`, per tile) → saved without a new map, warn `MAP_RENDER_FAILED` (Review Focus 4).
+- A3: map rendering: z16, the point's tile in the middle column of 3 and the row pair the point is nearer the middle of, stitched to 768 × 512, cropped to 768 × 320 around the point's row, pin tip on the true point (not always centred horizontally); PNG handed to the pipeline (`centre_map` → WebP). Tiles are fetched in parallel with the configured User-Agent, no proxy, no redirects, at most 1 MB each, decoded and normalised to 256 px.
+- A3: terms normalisation (Review Focus 3): `
+`/`` → `
+`, trailing whitespace of every line dropped, trimmed, empty → null; a change of that form bumps `termsVersion` and sets `termsUpdatedAt` (null → text and text → null included); an unchanged terms text keeps its stored form. Description, rules and privacy get the same normalisation; single-line fields are trimmed, empty → null; e-mail lower-cased; phone through `customer/phone.ts` with the centre's region.
+- A3: writes to the site and its photos serialise on `SELECT … FOR UPDATE` of the `centre_site` row (`site/site-lock.ts`): concurrent terms bumps and the photo limit (re-checked under the lock in the upload's link step, after a cheap pre-check before the pipeline). Photo order audit = one `CentreSite` entry `{ photoOrder: [ids] }` before/after (unchanged order writes nothing); only moved photos are rewritten. Upload/delete audit = one `CentrePhoto` entry each. Delete removes the photo, its Document row (one step) and then the file.
+- A3: `SiteDetailsService.getDetails()` and `SitePhotosService.getAll()` read in the current transaction, for A2's `GET /site`. `SiteScope` (`site/site-scope.ts`) gives the resolved centre and the acting admin's UserAccount id (`updatedBy`).
+- A3: the global JSON body limit is 1 MB (`app.setup.ts`): Express's 100 kB default rejected a details save with three full 50 000-character Czech texts (tested at ~300 kB).
 
 ### Deviations
 
@@ -167,10 +175,16 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - A1: hand-SQL CHECKs beyond design §8: Document storage key format, sha256 hex, positive size, image width/height both-or-neither; `centre_photo.sort_order >= 0`. `DocumentKind` lands with every ERD value (plus `centre_map`), not only the image kinds.
 - A1: seed brand values changed per design §8 (jih secondary `#F2C14E`; sever accent `#F5D547`, secondary `#1D4ED8`). `e2e/web/specs/platform-foundation.spec.ts` still expects sever `#1D4ED8` and fails against the reseeded stack until QE updates it (design §10 QE).
 - A2: the web still derives its own palette and reads `brand`; after `generate-api` its `ts:check` fails until W1 (expected, W1 lands next).
+- A3: `GET /site/public` returns `terms.updatedAt` nullable (an imported text may have no date) and `address: null` only when all four address fields are null.
+- A3: an e-mail with surrounding spaces is a 400 (`IsEmail` runs on the raw value); the client trims.
 
 ### Tradeoffs
 
 - A1: `sharp` 0.35.5 (exact). Installs with the win32-x64 prebuilt on dev Windows (verified: libvips 8.18.7, librsvg 2.63.2); the lockfile carries the linux-x64 and linuxmusl-x64 prebuilts for CI and the `node:24-alpine` image, not yet exercised there.
 - A1: a Document row whose file is missing from the store answers 500 (captured), not 404: it is a storage fault, not a client error.
+- A3: the seed resets `mapDocumentId` to null but leaves earlier map Documents (row + file) behind, unreferenced and unserved-by-link; harmless in dev, a seed clean-up candidate.
+- A3: concurrent details saves with different points: last write wins, and the map linked is the one rendered by the last save (no re-check of the point inside the step).
 
 ### Open questions
+
+- A3: OSM tile User-Agent in stage/production must carry a real contact (env required there); dev default `BookTheSport-dev/0.1 (development; low volume)` has none. Owner: hosting (with the production tile-source question).
