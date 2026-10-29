@@ -1,0 +1,182 @@
+# CI gate (CLAUDE.md "Static analysis doctrine"): one blocking job per tool per workspace — no `|| true`,
+# no continue-on-error, no --max-warnings. stdout+stderr of every job is uploaded as an artifact, also on failure.
+# Locally the same gate is `node scripts/verify.mjs` (repo root) or `npm run verify` (per workspace).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  # jscpd ratchet + frozen options. Full history so origin/<base> resolves (the script fails in CI otherwise).
+  check-jscpd-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: check-jscpd-config
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ci-logs
+          node scripts/check-jscpd-config.mjs 2>&1 | tee ci-logs/check-jscpd-config.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-check-jscpd-config
+          path: ci-logs/
+          if-no-files-found: warn
+
+  # The api's committed OpenAPI spec must match its source. web/ and mobile/ generate their clients from it,
+  # so their jobs `needs: openapi-dump`.
+  openapi-dump:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - name: openapi:dump + diff
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          npm run openapi:dump 2>&1 | tee ../ci-logs/api-openapi-dump.log
+          git diff --exit-code openapi.json 2>&1 | tee ../ci-logs/api-openapi-diff.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-api-openapi-dump
+          path: ci-logs/
+          if-no-files-found: warn
+
+  # One job per api tool (the `verify` steps, split out). Every job is blocking; fail-fast is off only so
+  # that one failing tool does not cancel the others' reports.
+  api:
+    name: api ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [ts:check, lint:check, knip, jscpd, depcruise, test:e2e]
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - name: npm run ${{ matrix.tool }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          npm run "${{ matrix.tool }}" 2>&1 | tee "../ci-logs/api-${TOOL//:/-}.log"
+        env:
+          TOOL: ${{ matrix.tool }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-api-${{ strategy.job-index }}
+          path: ci-logs/
+          if-no-files-found: warn
+
+  # --- web/ jobs ---------------------------------------------------------------------------------------
+  # One job per web tool (the `verify` steps, split out). `npm ci` runs postinstall → generate-api from the
+  # committed ../api/openapi.json, which openapi-dump has just proven current.
+  web:
+    name: web ${{ matrix.tool }}
+    needs: openapi-dump
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [ts:check, lint:check, knip, jscpd, depcruise, test, build]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: npm run ${{ matrix.tool }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          npm run "${{ matrix.tool }}" 2>&1 | tee "../ci-logs/web-${TOOL//:/-}.log"
+        env:
+          TOOL: ${{ matrix.tool }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-web-${{ strategy.job-index }}
+          path: ci-logs/
+          if-no-files-found: warn
+
+
+  # --- mobile/ jobs ------------------------------------------------------------------------------------
+  # One job per mobile tool (the `verify` steps, split out). `npm ci` runs postinstall → generate-api from the
+  # committed ../api/openapi.json, which openapi-dump has just proven current.
+  mobile:
+    name: mobile ${{ matrix.tool }}
+    needs: openapi-dump
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [ts:check, lint:check, knip, jscpd, depcruise, test]
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: npm run ${{ matrix.tool }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          npm run "${{ matrix.tool }}" 2>&1 | tee "../ci-logs/mobile-${TOOL//:/-}.log"
+        env:
+          TOOL: ${{ matrix.tool }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-mobile-${{ strategy.job-index }}
+          path: ci-logs/
+          if-no-files-found: warn
