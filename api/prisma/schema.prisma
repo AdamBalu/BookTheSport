@@ -67,15 +67,19 @@ enum Language {
 
 /// Platform-level tenant root (XC-1, XC-4): no RLS, the runtime role bts_app reads it only (ADR-0010).
 model Centre {
-  id              String       @id @default(uuid(7)) @db.Uuid
-  slug            String       @unique
-  customDomain    String?      @unique @map("custom_domain")
-  name            String
-  status          CentreStatus @default(active)
-  currency        Currency
-  defaultLanguage Language     @map("default_language")
-  timezone        String       @default("Europe/Prague")
-  site            CentreSite?
+  id               String            @id @default(uuid(7)) @db.Uuid
+  slug             String            @unique
+  customDomain     String?           @unique @map("custom_domain")
+  name             String
+  status           CentreStatus      @default(active)
+  currency         Currency
+  defaultLanguage  Language          @map("default_language")
+  timezone         String            @default("Europe/Prague")
+  site             CentreSite?
+  staffMembers     StaffMember[]
+  customerProfiles CustomerProfile[]
+  people           Person[]
+  consents         ConsentRecord[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -92,6 +96,7 @@ model CentreSite {
   accentColor    String  @map("accent_color")
   secondaryColor String  @map("secondary_color")
   tertiaryColor  String? @map("tertiary_color")
+  termsVersion   Int     @default(1) @map("terms_version")
   centre         Centre  @relation(fields: [centreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy arrives with centre-look's write path
@@ -101,4 +106,159 @@ model CentreSite {
 
   @@unique([centreId, id])
   @@map("centre_site")
+}
+
+enum StaffRole {
+  reception
+  centre_admin
+
+  @@map("staff_role")
+}
+
+enum PersonRelation {
+  self
+  child
+  partner
+  other
+
+  @@map("person_relation")
+}
+
+enum ConsentKind {
+  terms
+  privacy
+  marketing
+
+  @@map("consent_kind")
+}
+
+enum ConsentSource {
+  sign_up
+  account_settings
+  desk
+  imported
+
+  @@map("consent_source")
+}
+
+/// Platform-level (no RLS): bts_app reads only and writes through app_sync_user_account (ADR-0010, ADR-0018 draft).
+/// email is lower-cased and trimmed, CHECK-constrained (ERD Choice 22).
+model UserAccount {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  keycloakSubject  String            @unique @map("keycloak_subject")
+  email            String            @unique
+  firstName        String?           @map("first_name")
+  lastName         String?           @map("last_name")
+  staffMemberships StaffMember[]
+  customerProfiles CustomerProfile[]
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@map("identity_user_account")
+}
+
+/// Tenant-scoped (ADR-0004): the api's staff authorisation source (ERD Choice 2). Deactivated, never deleted.
+model StaffMember {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  centreId         String      @map("centre_id") @db.Uuid
+  userAccountId    String      @map("user_account_id") @db.Uuid
+  role             StaffRole
+  canRefund        Boolean     @default(false) @map("can_refund")
+  canExport        Boolean     @default(false) @map("can_export")
+  invitationSentAt DateTime?   @map("invitation_sent_at") @db.Timestamptz(3)
+  activatedAt      DateTime?   @map("activated_at") @db.Timestamptz(3)
+  lastSignInAt     DateTime?   @map("last_sign_in_at") @db.Timestamptz(3)
+  deactivatedAt    DateTime?   @map("deactivated_at") @db.Timestamptz(3)
+  centre           Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  userAccount      UserAccount @relation(fields: [userAccountId], references: [id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, userAccountId])
+  @@unique([centreId, id])
+  @@map("identity_staff_member")
+}
+
+/// Tenant-scoped (ADR-0004): the customer at one centre. Walk-in and imported profiles have no account until claimed
+/// (ADR-0008). customerNumber defaults from customer_number_seq; emailNormalized and phoneE164 are CHECK-constrained.
+model CustomerProfile {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  centreId        String          @map("centre_id") @db.Uuid
+  userAccountId   String?         @map("user_account_id") @db.Uuid
+  customerNumber  String          @default(dbgenerated("(nextval('customer_number_seq'::regclass))::text")) @map("customer_number")
+  emailNormalized String?         @map("email_normalized")
+  phoneE164       String?         @map("phone_e164")
+  phoneRaw        String?         @map("phone_raw")
+  language        Language
+  centre          Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  userAccount     UserAccount?    @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
+  people          Person[]
+  consents        ConsentRecord[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, userAccountId])
+  @@unique([centreId, customerNumber])
+  @@unique([centreId, emailNormalized])
+  @@unique([centreId, id])
+  @@index([centreId, phoneE164])
+  @@map("customer_profile")
+}
+
+/// Tenant-scoped (ADR-0004): a human attendee owned by a profile (XC-25). Version 1 has exactly one `self` person per
+/// profile (partial unique customer_person_one_self). dateOfBirth is never asked at sign-up (AUTH-2).
+model Person {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  centreId          String          @map("centre_id") @db.Uuid
+  customerProfileId String          @map("customer_profile_id") @db.Uuid
+  relation          PersonRelation  @default(self)
+  firstName         String          @map("first_name")
+  lastName          String          @map("last_name")
+  dateOfBirth       DateTime?       @map("date_of_birth") @db.Date
+  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  profile           CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("customer_person")
+}
+
+/// Tenant-scoped (ADR-0004), append-only (bts_app has no UPDATE/DELETE): terms, privacy and marketing consents
+/// (GDPR-3, ERD Choice 17). The current consent of a kind is the latest record.
+model ConsentRecord {
+  id                BigInt          @id @default(autoincrement())
+  centreId          String          @map("centre_id") @db.Uuid
+  customerProfileId String          @map("customer_profile_id") @db.Uuid
+  kind              ConsentKind
+  granted           Boolean
+  source            ConsentSource
+  termsVersion      Int?            @map("terms_version")
+  givenAt           DateTime        @map("given_at") @db.Timestamptz(3)
+  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  profile           CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@index([centreId, customerProfileId, kind, givenAt])
+  @@map("customer_consent")
 }

@@ -1,5 +1,26 @@
-import { createPrismaClient } from '../../src/prisma/prisma.client'
+import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
+import { seedIdentities } from './identities.seed'
+
+type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
+
+/**
+ * Tenant tables are under FORCE row level security, so count centre by centre; the explicit `centreId` filter keeps the
+ * count right when the owner is a superuser and bypasses RLS.
+ */
+async function countPerCentre(
+  client: ExtendedPrismaClient,
+  count: (tx: Tx, centreId: string) => Promise<number>,
+): Promise<number> {
+  let total = 0
+  for (const centreId of Object.values(CENTRE_IDS)) {
+    total += await client.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
+      return count(tx, centreId)
+    })
+  }
+  return total
+}
 
 // `npm run seed`: the idempotent dev seed, run as the schema owner (MIGRATION_DATABASE_URL), never as bts_app.
 async function seed(): Promise<void> {
@@ -10,16 +31,24 @@ async function seed(): Promise<void> {
   const client = createPrismaClient({ url })
   try {
     await seedCentres(client)
-    const centres = await client.centre.count()
-    // centre_site is under FORCE row level security (a superuser owner bypasses it), so count centre by centre.
-    let sites = 0
-    for (const centreId of Object.values(CENTRE_IDS)) {
-      sites += await client.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
-        return tx.centreSite.count({ where: { centreId } })
-      })
+    await seedIdentities(client)
+    const counts = {
+      centre: await client.centre.count(),
+      centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
+      identity_user_account: await client.userAccount.count(),
+      identity_staff_member: await countPerCentre(client, (tx, centreId) =>
+        tx.staffMember.count({ where: { centreId } }),
+      ),
+      customer_profile: await countPerCentre(client, (tx, centreId) =>
+        tx.customerProfile.count({ where: { centreId } }),
+      ),
+      customer_person: await countPerCentre(client, (tx, centreId) => tx.person.count({ where: { centreId } })),
+      customer_consent: await countPerCentre(client, (tx, centreId) => tx.consentRecord.count({ where: { centreId } })),
     }
-    process.stdout.write(`Seeded: centre ${String(centres)}, centre_site ${String(sites)}\n`)
+    const summary = Object.entries(counts)
+      .map(([table, n]) => `${table} ${String(n)}`)
+      .join(', ')
+    process.stdout.write(`Seeded: ${summary}\n`)
   } finally {
     await client.$disconnect()
   }

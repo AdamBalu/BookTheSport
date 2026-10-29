@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
+import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 
@@ -28,6 +29,7 @@ describe('Tenancy invariants', () => {
     app = await createTestApp()
     db = app.get(PRISMA_CLIENT)
     await seedCentres(db)
+    await seedIdentities(db)
     const rows = await db.$queryRaw<{ table_name: string; tenant: boolean }[]>`
       SELECT c.relname::text AS table_name,
         EXISTS (SELECT 1 FROM pg_attribute a
@@ -52,7 +54,16 @@ describe('Tenancy invariants', () => {
     })
 
   it('finds the tenant tables (the checks below are not vacuous)', () => {
-    expect(tenantTables).toContain('centre_site')
+    expect(tenantTables).toEqual(
+      expect.arrayContaining([
+        'centre_site',
+        'customer_consent',
+        'customer_person',
+        'customer_profile',
+        'identity_staff_member',
+      ]),
+    )
+    expect(platformTables).toEqual(expect.arrayContaining(['centre', 'identity_user_account']))
   })
 
   it('every tenant table has ENABLE + FORCE row level security', async () => {
@@ -193,6 +204,158 @@ describe('Tenancy invariants', () => {
     expect(privileges).toEqual({ sel: true, ins: false, upd: false, del: false })
   })
 
+  describe('identity and customer tables', () => {
+    const SUBJECT = 'invariants-subject-1'
+
+    it('bts_app reads identity_user_account but cannot write it', async () => {
+      const [privileges] = await db.$queryRaw<{ sel: boolean; ins: boolean; upd: boolean; del: boolean }[]>`
+        SELECT has_table_privilege('bts_app', 'identity_user_account', 'SELECT') AS sel,
+               has_table_privilege('bts_app', 'identity_user_account', 'INSERT') AS ins,
+               has_table_privilege('bts_app', 'identity_user_account', 'UPDATE') AS upd,
+               has_table_privilege('bts_app', 'identity_user_account', 'DELETE') AS del`
+      expect(privileges).toEqual({ sel: true, ins: false, upd: false, del: false })
+    })
+
+    it('bts_app may only read and append customer_consent (append-only log)', async () => {
+      const [privileges] = await db.$queryRaw<{ sel: boolean; ins: boolean; upd: boolean; del: boolean }[]>`
+        SELECT has_table_privilege('bts_app', 'customer_consent', 'SELECT') AS sel,
+               has_table_privilege('bts_app', 'customer_consent', 'INSERT') AS ins,
+               has_table_privilege('bts_app', 'customer_consent', 'UPDATE') AS upd,
+               has_table_privilege('bts_app', 'customer_consent', 'DELETE') AS del`
+      expect(privileges).toEqual({ sel: true, ins: true, upd: false, del: false })
+    })
+
+    it('app_sync_user_account is SECURITY DEFINER with a pinned search_path, executable only by the app roles', async () => {
+      const functions = await db.$queryRaw<
+        { definer: boolean; config: string[] | null; args: string; result: string }[]
+      >`
+        SELECT p.prosecdef AS definer, p.proconfig AS config,
+               pg_get_function_identity_arguments(p.oid) AS args, pg_get_function_result(p.oid) AS result
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'app_sync_user_account'`
+      expect(functions).toEqual([
+        {
+          definer: true,
+          config: ['search_path=pg_catalog, public'],
+          args: 'subject text, email text, first text, last text',
+          result: 'uuid',
+        },
+      ])
+      const grantees = await db.$queryRaw<{ grantee: string }[]>`
+        SELECT COALESCE(r.rolname::text, 'PUBLIC') AS grantee
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        CROSS JOIN LATERAL aclexplode(p.proacl) a
+        LEFT JOIN pg_roles r ON r.oid = a.grantee
+        WHERE n.nspname = 'public' AND p.proname = 'app_sync_user_account'
+          AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner
+        ORDER BY grantee`
+      expect(grantees.map((g) => g.grantee)).toEqual(['bts_app', 'bts_platform'])
+    })
+
+    it('bts_app upserts an account through app_sync_user_account, never directly', async () => {
+      const sync = (email: string, first: string | null, last: string | null) =>
+        asApp(
+          null,
+          (tx) => tx.$queryRaw<{ id: string }[]>`
+            SELECT app_sync_user_account(${SUBJECT}, ${email}, ${first}, ${last})::text AS id`,
+        )
+      const first = await sync(' Sync@Example.com ', 'Jan', 'Novák')
+      const second = await sync('sync2@example.com', 'Jana', null)
+      expect(second).toEqual(first)
+      const rows = await db.$queryRaw<{ email: string; first_name: string; last_name: string | null }[]>`
+        SELECT email, first_name, last_name FROM identity_user_account WHERE keycloak_subject = ${SUBJECT}`
+      expect(rows).toEqual([{ email: 'sync2@example.com', first_name: 'Jana', last_name: null }])
+      await expect(
+        asApp(
+          null,
+          (tx) => tx.$executeRaw`
+            INSERT INTO identity_user_account (id, keycloak_subject, email, updated_at)
+            VALUES (gen_random_uuid(), 'direct-insert', 'direct@example.com', now())`,
+        ),
+      ).rejects.toThrow(/permission denied/)
+    })
+
+    it('app_sync_user_account normalises the e-mail and rejects one held by another subject', async () => {
+      const rows = await asApp(null, async (tx) => {
+        const [synced] = await tx.$queryRaw<{ id: string }[]>`
+          SELECT app_sync_user_account('invariants-subject-3', ' Third@Example.COM ', NULL, NULL)::text AS id`
+        return tx.$queryRaw<{ email: string }[]>`
+          SELECT email FROM identity_user_account WHERE id = ${synced?.id}::uuid`
+      })
+      expect(rows).toEqual([{ email: 'third@example.com' }])
+      await expect(
+        asApp(
+          null,
+          (tx) => tx.$queryRaw`SELECT app_sync_user_account('invariants-subject-2', 'SYNC2@example.com', NULL, NULL)`,
+        ),
+      ).rejects.toThrow(/identity_user_account_email_key/)
+    })
+
+    it('identity_user_account.email must be lower-cased and trimmed (CHECK)', async () => {
+      await expect(
+        db.$executeRaw`
+          INSERT INTO identity_user_account (id, keycloak_subject, email, updated_at)
+          VALUES (gen_random_uuid(), 'mixed-case', 'Mixed@Example.com', now())`,
+      ).rejects.toThrow(/identity_user_account_email_lower/)
+    })
+
+    describe('customer_profile and customer_person under bts_app at jih', () => {
+      const PROFILE_ID = 'b0000000-0000-4000-8000-0000000000aa'
+
+      const insertProfile = (tx: Tx, email: string | null, phone: string | null) => tx.$executeRaw`
+        INSERT INTO customer_profile (id, centre_id, email_normalized, phone_e164, language, updated_at)
+        VALUES (gen_random_uuid(), ${CENTRE_IDS.jih}::uuid, ${email}, ${phone}, 'cs', now())`
+
+      it('numbers a new profile from customer_number_seq (100001 and up)', async () => {
+        const rows = await asApp(CENTRE_IDS.jih, async (tx) => {
+          await tx.$executeRaw`
+            INSERT INTO customer_profile (id, centre_id, language, updated_at)
+            VALUES (${PROFILE_ID}::uuid, ${CENTRE_IDS.jih}::uuid, 'cs', now())`
+          return tx.$queryRaw<{ customer_number: string }[]>`
+            SELECT customer_number FROM customer_profile WHERE id = ${PROFILE_ID}::uuid`
+        })
+        expect(rows).toEqual([{ customer_number: expect.stringMatching(/^1\d{5,}$/) }])
+        expect(Number(rows[0]?.customer_number)).toBeGreaterThanOrEqual(100001)
+      })
+
+      it('rejects an e-mail that is not normalised (CHECK)', async () => {
+        await expect(asApp(CENTRE_IDS.jih, (tx) => insertProfile(tx, 'Klara@Example.com', null))).rejects.toThrow(
+          /customer_profile_email_normalized_lower/,
+        )
+      })
+
+      it('rejects a phone that is not E.164 (CHECK)', async () => {
+        await expect(asApp(CENTRE_IDS.jih, (tx) => insertProfile(tx, null, '604 123 456'))).rejects.toThrow(
+          /customer_profile_phone_e164_format/,
+        )
+      })
+
+      it('allows exactly one self person per profile (partial unique)', async () => {
+        const insertSelf = (tx: Tx) => tx.$executeRaw`
+          INSERT INTO customer_person (id, centre_id, customer_profile_id, first_name, last_name, updated_at)
+          VALUES (gen_random_uuid(), ${CENTRE_IDS.jih}::uuid, ${PROFILE_ID}::uuid, 'Jan', 'Novák', now())`
+        await asApp(CENTRE_IDS.jih, insertSelf)
+        await expect(asApp(CENTRE_IDS.jih, insertSelf)).rejects.toThrow(/customer_person_one_self/)
+      })
+
+      it('appends a consent but denies updating or deleting one', async () => {
+        await asApp(
+          CENTRE_IDS.jih,
+          (tx) => tx.$executeRaw`
+            INSERT INTO customer_consent (centre_id, customer_profile_id, kind, granted, source, given_at, updated_at)
+            VALUES (${CENTRE_IDS.jih}::uuid, ${PROFILE_ID}::uuid, 'terms', true, 'sign_up', now(), now())`,
+        )
+        await expect(
+          asApp(CENTRE_IDS.jih, (tx) => tx.$executeRaw`UPDATE customer_consent SET granted = false`),
+        ).rejects.toThrow(/permission denied/)
+        await expect(asApp(CENTRE_IDS.jih, (tx) => tx.$executeRaw`DELETE FROM customer_consent`)).rejects.toThrow(
+          /permission denied/,
+        )
+      })
+    })
+  })
+
   it('btree_gist is installed (ARC-5)', async () => {
     const rows = await db.$queryRaw<
       { extname: string }[]
@@ -205,6 +368,24 @@ describe('Tenancy invariants', () => {
       const rows = await asApp(null, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id::text FROM centre_site`)
       expect(rows).toEqual([])
     })
+
+    it.each(['identity_staff_member', 'customer_profile', 'customer_person', 'customer_consent'])(
+      'returns no %s rows when no centre is set, and only the set centre rows otherwise',
+      async (table) => {
+        const count = (centreId: string | null) =>
+          asApp(centreId, async (tx) => {
+            const [row] = await tx.$queryRawUnsafe<{ total: number; foreign: number }[]>(
+              `SELECT count(*)::int AS total, count(*) FILTER (WHERE centre_id <> $1::uuid)::int AS foreign FROM ${table}`,
+              CENTRE_IDS.jih,
+            )
+            return row
+          })
+        const [owner] = await db.$queryRawUnsafe<{ total: number }[]>(`SELECT count(*)::int AS total FROM ${table}`)
+        expect(owner?.total).toBeGreaterThan(0) // seeded, so the zero below is not vacuous
+        expect(await count(null)).toEqual({ total: 0, foreign: 0 })
+        expect(await count(CENTRE_IDS.jih)).toEqual({ total: expect.any(Number), foreign: 0 })
+      },
+    )
 
     it('returns exactly the set centre row', async () => {
       const rows = await asApp(
@@ -270,10 +451,59 @@ describe('Tenancy invariants', () => {
   })
 
   it('seeding twice leaves the same rows', async () => {
+    const subjects = Object.values(TEST_IDENTITIES).map((i) => i.subject)
+    /** Every seeded identity row except updated_at, which a re-run bumps. */
+    const snapshot = () => db.$queryRaw<{ rows: unknown }[]>`
+      SELECT json_build_object(
+        'accounts', (SELECT json_agg(to_jsonb(a) - 'updated_at' ORDER BY a.keycloak_subject)
+                     FROM identity_user_account a WHERE a.keycloak_subject = ANY(${subjects})),
+        'staff', (SELECT json_agg(to_jsonb(s) - 'updated_at' ORDER BY s.id) FROM identity_staff_member s),
+        'profiles', (SELECT json_agg(to_jsonb(p) - 'updated_at' ORDER BY p.id) FROM customer_profile p),
+        'people', (SELECT json_agg(to_jsonb(p) - 'updated_at' ORDER BY p.id) FROM customer_person p),
+        'consents', (SELECT json_agg(to_jsonb(c) - 'updated_at' ORDER BY c.id) FROM customer_consent c)
+      ) AS rows`
+    const before = await snapshot()
     await seedCentres(db)
-    const [counts] = await db.$queryRaw<{ centres: number; sites: number }[]>`
+    await seedIdentities(db)
+    expect(await snapshot()).toEqual(before)
+    const [counts] = await db.$queryRaw<Record<string, number>[]>`
       SELECT (SELECT count(*)::int FROM centre WHERE id = ANY(${Object.values(CENTRE_IDS)}::uuid[])) AS centres,
-             (SELECT count(*)::int FROM centre_site WHERE centre_id = ANY(${Object.values(CENTRE_IDS)}::uuid[])) AS sites`
-    expect(counts).toEqual({ centres: 3, sites: 3 })
+             (SELECT count(*)::int FROM centre_site WHERE centre_id = ANY(${Object.values(CENTRE_IDS)}::uuid[])) AS sites,
+             (SELECT count(*)::int FROM identity_user_account WHERE keycloak_subject = ANY(${subjects})) AS accounts,
+             (SELECT count(*)::int FROM identity_staff_member s JOIN identity_user_account a ON a.id = s.user_account_id
+              WHERE a.keycloak_subject = ANY(${subjects})) AS staff,
+             (SELECT count(*)::int FROM customer_profile WHERE id::text LIKE 'c2000000-%') AS profiles,
+             (SELECT count(*)::int FROM customer_person WHERE customer_profile_id::text LIKE 'c2000000-%') AS people,
+             (SELECT count(*)::int FROM customer_consent WHERE customer_profile_id::text LIKE 'c2000000-%') AS consents`
+    expect(counts).toEqual({ centres: 3, sites: 3, accounts: 7, staff: 4, profiles: 4, people: 4, consents: 4 })
+  })
+
+  it('the seed links each test identity by its fixed Keycloak subject and unlinks the claim fixture again', async () => {
+    const claimer = TEST_IDENTITIES['test-claimer']
+    const [account] = await db.$queryRaw<{ id: string }[]>`
+      SELECT id::text FROM identity_user_account WHERE keycloak_subject = ${claimer.subject}`
+    await db.$executeRaw`
+      UPDATE customer_profile SET user_account_id = ${account?.id}::uuid WHERE email_normalized = ${claimer.email}`
+    await seedIdentities(db)
+    const rows = await db.$queryRaw<{ email: string; linked: boolean }[]>`
+      SELECT email_normalized AS email, user_account_id IS NOT NULL AS linked FROM customer_profile
+      WHERE id::text LIKE 'c2000000-%' ORDER BY id`
+    expect(rows).toEqual([
+      { email: TEST_IDENTITIES['test-customer'].email, linked: true },
+      { email: TEST_IDENTITIES['test-customer'].email, linked: true },
+      { email: null, linked: false },
+      { email: claimer.email, linked: false },
+    ])
+    const staff = await db.$queryRaw<{ subject: string; role: string; refund: boolean; active: boolean }[]>`
+      SELECT a.keycloak_subject AS subject, s.role::text AS role, s.can_refund AS refund,
+             s.activated_at IS NOT NULL AS active
+      FROM identity_staff_member s JOIN identity_user_account a ON a.id = s.user_account_id
+      WHERE s.centre_id = ${CENTRE_IDS.jih}::uuid ORDER BY a.keycloak_subject`
+    expect(staff).toEqual([
+      { subject: TEST_IDENTITIES['test-reception'].subject, role: 'reception', refund: false, active: true },
+      { subject: TEST_IDENTITIES['test-reception-refund'].subject, role: 'reception', refund: true, active: true },
+      { subject: TEST_IDENTITIES['test-centre-admin'].subject, role: 'centre_admin', refund: false, active: true },
+      { subject: TEST_IDENTITIES['test-invited-reception'].subject, role: 'reception', refund: false, active: false },
+    ])
   })
 })

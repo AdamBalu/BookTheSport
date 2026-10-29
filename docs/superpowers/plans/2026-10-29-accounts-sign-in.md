@@ -175,9 +175,18 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - ADR drafts 0016–0021 are in the design doc §10; landed by `/wiki-sync` at the end of the card.
 - Strict-fidelity deviations approved by team-lead from design §5/§8: Keycloak pages carry no centre branding (Keycloak cannot see the centre host; centre-look owns it); phone and the consent cards live in in-app onboarding, not the Keycloak register page; the "return to your slot" card waits for customer-booking; appearance is remembered on the device; profile sections owned by STU/NOT/GDPR cards are omitted, not stubbed.
 - The `DemoItem` model and its drop migration move from Task 2 to Task 3 so every commit builds.
+- T2: every new tenant model (`StaffMember`, `CustomerProfile`, `Person`, `ConsentRecord`) also carries a plain `centre Centre` relation besides the composite profile relation, because the invariants spec requires an FK `(centre_id) → centre(id)` on every tenant table; `Centre` gains the back-relations.
+- T2: `app_sync_user_account` is a `LANGUAGE sql` function using `$1…$4` (the named parameters `email`/`first`/`last` would otherwise be ambiguous with column names) and stores `lower(btrim(email))`, so the e-mail CHECK can never trip through the sync path even if a caller forgets to normalise (Review Focus 3 defence in depth). The CHECK still guards every other writer.
+- T2: `customer_number_seq` is created in a short hand-SQL prelude **above** the generated SQL, because the generated `CREATE TABLE customer_profile` already carries the `dbgenerated` default `(nextval('customer_number_seq'::regclass))::text`. Drift check (`prisma migrate dev --create-only`) after applying: empty migration — the default, the standalone sequence, the partial index and the CHECKs cause no drift.
+- T2: the seed creates a UserAccount for all seven realm test users (incl. test-claimer and test-platform-admin, which have no profile or staff row) and upserts accounts by `keycloakSubject`, using the returned id for staff and profiles, so an account first created by a real `GET /me` sync is reused. Account names copy the T1 realm export (`Test Customer`, …, `Klára Dvořáková`); profile/person names follow design §7 ("Jana Nováková", "Jana Novakova", "Petr Novák", "Klára Dvořáková"). Staff rows and the claim fixture are reset to the fixture on every run (`deactivatedAt` null, test-claimer desk profile unlinked); the append-only consent log is seeded once per profile, never rewritten. Fixed profile ids `c2000000-0000-4000-8000-000000000{101,102,201,202}`.
+- T2: `TEST_IDENTITIES` is exported from `api/prisma/seed/identities.seed.ts`; the `TestUsername`/`TestIdentity` types stay module-private until T3 needs them (knip flags unused exported types).
 
 ### Deviations
 
+- T2 (ERD): `CustomerProfile.emailNormalized` is a plain `@@unique([centreId, emailNormalized])` as design §7 specifies, not a partial index — PostgreSQL unique indexes never collide on NULL, and the model is not soft-deleted. `docs/erd.md` drops "partial" from that attribute and from the hand-SQL partial-uniques note accordingly.
+
 ### Tradeoffs
+
+- T2: none of the new models goes into `SOFT_DELETE_MODELS` (ERD Choice 7: UserAccount hard-deleted, StaffMember deactivated, profiles anonymised, consents append-only).
 
 ### Open questions

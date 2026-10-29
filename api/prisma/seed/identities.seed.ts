@@ -1,0 +1,235 @@
+import { ConsentKind, ConsentSource, Language, StaffRole } from '../../generated/prisma'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { CENTRE_IDS } from './centres.seed'
+
+type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
+
+type TestUsername =
+  | 'test-customer'
+  | 'test-claimer'
+  | 'test-reception'
+  | 'test-reception-refund'
+  | 'test-centre-admin'
+  | 'test-invited-reception'
+  | 'test-platform-admin'
+
+interface TestIdentity {
+  /** The fixed Keycloak user id in keycloak/realm-export.json, i.e. the token `sub`. */
+  subject: string
+  email: string
+}
+
+const identity = (username: TestUsername, subjectSuffix: string): TestIdentity => ({
+  subject: `00000000-0000-4000-8000-000000000${subjectSuffix}`,
+  email: `${username}@example.com`,
+})
+
+/** The realm's test users (password = username). Tests sign tokens for them; the seed links their database rows. */
+export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
+  'test-customer': identity('test-customer', '101'),
+  'test-claimer': identity('test-claimer', '102'),
+  'test-reception': identity('test-reception', '201'),
+  'test-reception-refund': identity('test-reception-refund', '202'),
+  'test-centre-admin': identity('test-centre-admin', '203'),
+  'test-invited-reception': identity('test-invited-reception', '204'),
+  'test-platform-admin': identity('test-platform-admin', '301'),
+}
+
+/** The login name as keycloak/realm-export.json holds it; GET /me re-syncs it from the token. */
+const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName: string }>> = {
+  'test-customer': { firstName: 'Test', lastName: 'Customer' },
+  'test-claimer': { firstName: 'Klára', lastName: 'Dvořáková' },
+  'test-reception': { firstName: 'Test', lastName: 'Reception' },
+  'test-reception-refund': { firstName: 'Test', lastName: 'ReceptionRefund' },
+  'test-centre-admin': { firstName: 'Test', lastName: 'CentreAdmin' },
+  'test-invited-reception': { firstName: 'Test', lastName: 'InvitedReception' },
+  'test-platform-admin': { firstName: 'Test', lastName: 'PlatformAdmin' },
+}
+
+/** Fixed instants, so a second run writes the same values. */
+const SIGNED_IN_AT = new Date('2026-10-29T07:30:00.000Z')
+const ACTIVATED_AT = new Date('2026-10-01T09:00:00.000Z')
+const INVITED_AT = new Date('2026-10-28T10:00:00.000Z')
+const CONSENTED_AT = new Date('2026-10-01T09:05:00.000Z')
+
+interface StaffSeed {
+  username: TestUsername
+  role: StaffRole
+  canRefund: boolean
+  canExport: boolean
+  invitationSentAt: Date | null
+  activatedAt: Date | null
+  lastSignInAt: Date | null
+}
+
+const JIH_STAFF: readonly StaffSeed[] = [
+  {
+    username: 'test-reception',
+    role: StaffRole.reception,
+    canRefund: false,
+    canExport: false,
+    invitationSentAt: INVITED_AT,
+    activatedAt: ACTIVATED_AT,
+    lastSignInAt: SIGNED_IN_AT,
+  },
+  {
+    username: 'test-reception-refund',
+    role: StaffRole.reception,
+    canRefund: true,
+    canExport: true,
+    invitationSentAt: INVITED_AT,
+    activatedAt: ACTIVATED_AT,
+    lastSignInAt: SIGNED_IN_AT,
+  },
+  {
+    username: 'test-centre-admin',
+    role: StaffRole.centre_admin,
+    canRefund: false,
+    canExport: false,
+    invitationSentAt: INVITED_AT,
+    activatedAt: ACTIVATED_AT,
+    lastSignInAt: SIGNED_IN_AT,
+  },
+  {
+    username: 'test-invited-reception',
+    role: StaffRole.reception,
+    canRefund: false,
+    canExport: false,
+    invitationSentAt: INVITED_AT,
+    activatedAt: null,
+    lastSignInAt: null,
+  },
+]
+
+interface ProfileSeed {
+  /** Fixed id: the upsert key, and stable for tests and fixtures. */
+  id: string
+  centreId: string
+  username: TestUsername | null
+  emailNormalized: string | null
+  phoneE164: string | null
+  phoneRaw: string | null
+  language: Language
+  person: { firstName: string; lastName: string }
+  signUpConsents: boolean
+}
+
+const PROFILES: readonly ProfileSeed[] = [
+  {
+    id: 'c2000000-0000-4000-8000-000000000101',
+    centreId: CENTRE_IDS.jih,
+    username: 'test-customer',
+    emailNormalized: TEST_IDENTITIES['test-customer'].email,
+    phoneE164: '+420604123456',
+    phoneRaw: '+420 604 123 456',
+    language: Language.cs,
+    person: { firstName: 'Jana', lastName: 'Nováková' },
+    signUpConsents: true,
+  },
+  {
+    id: 'c2000000-0000-4000-8000-000000000102',
+    centreId: CENTRE_IDS.sever,
+    username: 'test-customer',
+    emailNormalized: TEST_IDENTITIES['test-customer'].email,
+    phoneE164: '+421905123456',
+    phoneRaw: '+421 905 123 456',
+    language: Language.en,
+    person: { firstName: 'Jana', lastName: 'Novakova' },
+    signUpConsents: true,
+  },
+  {
+    // Walk-in: no account, no e-mail.
+    id: 'c2000000-0000-4000-8000-000000000201',
+    centreId: CENTRE_IDS.jih,
+    username: null,
+    emailNormalized: null,
+    phoneE164: '+420777123456',
+    phoneRaw: '+420 777 123 456',
+    language: Language.cs,
+    person: { firstName: 'Petr', lastName: 'Novák' },
+    signUpConsents: false,
+  },
+  {
+    // ADR-0008 claim fixture: the desk profile test-claimer claims by verified e-mail; unlinked again on every run.
+    id: 'c2000000-0000-4000-8000-000000000202',
+    centreId: CENTRE_IDS.jih,
+    username: null,
+    emailNormalized: TEST_IDENTITIES['test-claimer'].email,
+    phoneE164: null,
+    phoneRaw: null,
+    language: Language.cs,
+    person: { firstName: 'Klára', lastName: 'Dvořáková' },
+    signUpConsents: false,
+  },
+]
+
+const SIGN_UP_CONSENTS: readonly ConsentKind[] = [ConsentKind.terms, ConsentKind.privacy]
+
+const inCentre = <T>(client: ExtendedPrismaClient, centreId: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>
+  client.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
+    return fn(tx)
+  })
+
+async function seedProfile(tx: Tx, profile: ProfileSeed, accountIds: Record<TestUsername, string>): Promise<void> {
+  const { id, centreId, username, person, signUpConsents, ...contact } = profile
+  const data = { ...contact, userAccountId: username ? accountIds[username] : null }
+  await tx.customerProfile.upsert({
+    where: { centreId_id: { centreId, id } },
+    create: { id, centreId, ...data },
+    update: data,
+  })
+  const self = await tx.person.findFirst({ where: { customerProfileId: id, relation: 'self' }, select: { id: true } })
+  if (self) {
+    await tx.person.update({ where: { centreId_id: { centreId, id: self.id } }, data: person })
+  } else {
+    await tx.person.create({ data: { centreId, customerProfileId: id, ...person } })
+  }
+  // The consent log is append-only: seed it once, never rewrite it.
+  if (signUpConsents && (await tx.consentRecord.count({ where: { customerProfileId: id } })) === 0) {
+    await tx.consentRecord.createMany({
+      data: SIGN_UP_CONSENTS.map((kind) => ({
+        centreId,
+        customerProfileId: id,
+        kind,
+        granted: true,
+        source: ConsentSource.sign_up,
+        termsVersion: 1,
+        givenAt: CONSENTED_AT,
+      })),
+    })
+  }
+}
+
+/**
+ * Idempotent test identities (design §4/§7): one UserAccount per realm test user, the jih staff, and the customer
+ * profiles. Runs as the schema owner after seedCentres (which enforces the ENV allowlist); tenant rows are written with
+ * `app.centre_id` set, because FORCE row level security applies to the owner too (ADR-0010).
+ */
+export async function seedIdentities(client: ExtendedPrismaClient): Promise<void> {
+  const accountIds = {} as Record<TestUsername, string>
+  for (const [username, { subject, email }] of Object.entries(TEST_IDENTITIES) as [TestUsername, TestIdentity][]) {
+    const data = { email, ...ACCOUNT_NAMES[username] }
+    const account = await client.userAccount.upsert({
+      where: { keycloakSubject: subject },
+      create: { keycloakSubject: subject, ...data },
+      update: data,
+      select: { id: true },
+    })
+    accountIds[username] = account.id
+  }
+  await inCentre(client, CENTRE_IDS.jih, async (tx) => {
+    for (const { username, ...member } of JIH_STAFF) {
+      const userAccountId = accountIds[username]
+      const data = { ...member, deactivatedAt: null }
+      await tx.staffMember.upsert({
+        where: { centreId_userAccountId: { centreId: CENTRE_IDS.jih, userAccountId } },
+        create: { centreId: CENTRE_IDS.jih, userAccountId, ...data },
+        update: data,
+      })
+    }
+  })
+  for (const profile of PROFILES) {
+    await inCentre(client, profile.centreId, (tx) => seedProfile(tx, profile, accountIds))
+  }
+}

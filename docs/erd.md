@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-29 — platform-foundation: Centre, CentreSite (brand colours) implemented
+Last updated: 2026-10-29 — accounts-sign-in
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -94,7 +94,9 @@ erDiagram
   UserAccount {
     uuid id PK
     string keycloakSubject UK
-    string email UK "citext"
+    string email UK "lower-cased, CHECK"
+    string firstName "nullable, mirrored from Keycloak"
+    string lastName "nullable, mirrored"
   }
   StaffMember {
     uuid id PK
@@ -103,6 +105,9 @@ erDiagram
     StaffRole role
     bool canRefund
     bool canExport
+    timestamptz invitationSentAt
+    timestamptz activatedAt "first 2FA sign-in"
+    timestamptz lastSignInAt "token auth_time"
     timestamptz deactivatedAt
   }
   CustomerProfile {
@@ -110,8 +115,8 @@ erDiagram
     uuid centreId FK
     uuid userAccountId FK "nullable = walk-in; UK with centreId"
     uuid mergedIntoId FK "nullable"
-    string customerNumber UK "per centre"
-    string emailNormalized UK "lower-cased and trimmed, per centre, partial, nullable"
+    string customerNumber UK "per centre; default from customer_number_seq, imported kept"
+    string emailNormalized UK "lower-cased and trimmed (CHECK), per centre, nullable"
     string phoneE164 "libphonenumber, centre default region, indexed, not unique"
     string phoneRaw "as entered or imported"
     Language language
@@ -800,8 +805,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current rules (hold time, check-in mode and self check-in, late-cancel limit N/period/deposit, reminder lead, default refund target, credit expiry and payout, anonymisation period). Changes are audited with old and new values and never versioned, because no customer holds anything under these values. | BKG-4, BKG-7, CHK-0, CRD-5, GDPR-2, NOT-1 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A time-limited grant from the centre admin to one platform admin to see customer data. Every use is logged in PersonalDataAccess. | XC-20 |
-| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail). It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, GDPR-4 |
-| StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
+| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
+| StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Invitation, activation (first 2FA sign-in) and last sign-in for the staff screen (Choice 23). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
 | CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). A merge points the duplicate at the survivor. GDPR deletion anonymises the profile in place. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-14, CUS-1, CUS-4, GDPR-1–4, PLT-4 |
 | Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
 | CustomerNote | `customer_note` | Staff notes on the customer card. Soft-deleted. | CUS-2 |
@@ -935,6 +940,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 
 20. **A manual staff block lives on CustomerProfile** (`blockedAt`, `blockReason`, `blockedByStaffId`), so it is per centre. A blocked customer cannot book or buy online at that centre; reception can still serve them at the desk; credit, passes and history stay; block and unblock are audited. A platform-wide disable of a sign-in is a Keycloak user disable and needs no table. Alternative: block on UserAccount (platform-wide). Why: one centre's problem customer is not every centre's, and walk-in profiles have no account to block.
 
+21. **UserAccount mirrors the login name** (`firstName`, `lastName`) from the token. Alternative: Keycloak admin-API enrichment at read time. Why: ADR-0010 forbids external calls inside the tenant transaction, and GDPR-4 already defines the login as e-mail + password + name.
+22. **E-mail as lower-cased `text` + CHECK instead of `citext`** (`identity_user_account.email`, `customer_profile.emailNormalized`). Same semantics; no extension or Prisma preview feature.
+23. **StaffMember's activation and last-sign-in columns** (`invitationSentAt`, `activatedAt` = first 2FA sign-in, `lastSignInAt` = token `auth_time`). Alternative: read Keycloak credentials and events. Why: no admin-API reads per list, and "Aktivní" means "has signed in with 2FA here".
+
 ## Notes for implementation
 
 - **RLS:** every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` with one policy, `centre_id = current_setting('app.centre_id')::uuid`, for both USING and WITH CHECK. The api connects as a non-owner role. Cross-centre jobs loop per centre and run `SET LOCAL app.centre_id` each time. Only the platform module uses a BYPASSRLS role, for `centre`, `identity_user_account`, per-centre export/restore and import staging. `@@unique([centreId, id])` on every tenant model backs the composite FKs. All of this is in the first migrations (ARC-5).
@@ -943,7 +952,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
   - A constraint violation (23P01) answers 409.
   - A second exclusion constraint stops published PriceLists for the same activity and filter from overlapping on `daterange`.
 - **Other hand-SQL:**
-  - Partial uniques: one default group per centre; one `self` Person per profile; `emailNormalized` unique per centre; one active gateway account per provider; one ledger account per owner.
+  - Partial uniques: one default group per centre; one `self` Person per profile; one active gateway account per provider; one ledger account per owner.
   - CHECK constraints: Product kind columns; ledger account owner per kind; `cardsUsed <= cardsDeclared`; every window has start before end.
   - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up.
   - Search: `pg_trgm` + `unaccent` indexes on Person names, plus `phoneE164`, `emailNormalized` and customer number (CUS-1).
