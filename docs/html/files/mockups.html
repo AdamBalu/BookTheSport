@@ -209,21 +209,28 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 
 /* customer day timeline */
 .tline-wrap{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-.tline{display:grid;position:relative;column-gap:3px;row-gap:6px;--lab:64px;--cw:44px;--rh:48px;grid-template-columns:var(--lab) repeat(var(--n),var(--cw));grid-template-rows:22px;grid-auto-rows:var(--rh);width:max-content}
+.tline{display:grid;position:relative;column-gap:0;row-gap:8px;--lab:64px;--cw:44px;--rh:48px;grid-template-columns:var(--lab) repeat(var(--n),var(--cw));grid-template-rows:22px;grid-auto-rows:var(--rh);width:max-content}
 .tline.desk-tl{--lab:76px;--cw:minmax(0,1fr);width:100%}
 .tline .hh{grid-row:1;font-size:12px;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums;align-self:end;white-space:nowrap;margin-left:-2px}
-.tline .lab{position:sticky;left:0;z-index:4;background:var(--paper);display:flex;align-items:center;font-size:13px;font-weight:700;padding-right:6px}
+.tline .lab{position:sticky;left:0;z-index:4;background:var(--paper);display:flex;align-items:center;font-size:13px;font-weight:700;padding-right:8px}
 .phone .tline .lab{background:var(--bg)}
-.tline .gl{grid-row:2 / -1;border-left:1px solid var(--divider);pointer-events:none;z-index:0;margin-left:-2px}
-.tline .busy{background:var(--stripe);border-radius:10px;z-index:1}
-.tline .past{box-shadow:inset 0 0 0 1px var(--divider);border-radius:10px;opacity:.55;z-index:1}
-.tline .free{border:none;padding:0;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary);border-radius:10px;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center;color:var(--primary);transition:background-color var(--state) var(--ease),transform var(--press) ease}
-.tline .free .ti{width:16px;height:16px}
-.tline .free:hover{background:var(--primary-tint)}
-.tline .free:active{transform:scale(.96)}
-.tline .free.sel{background:var(--primary);color:var(--on-primary);box-shadow:none}
+.tline .run{margin:0 2px;border-radius:10px;min-width:0}
+.tline .busy{background:var(--stripe)}
+.tline .past{background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 9px)}
+.tline .free{display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary);overflow:hidden}
+.tline .z{border:none;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--primary);position:relative;transition:background-color var(--state) var(--ease)}
+.tline .z+.z::before{content:"";position:absolute;left:0;top:30%;bottom:30%;border-left:1px solid var(--divider)}
+.tline .z .ti{width:16px;height:16px;opacity:0;transform:scale(.6);transition:opacity var(--state) var(--ease),transform var(--state) var(--ease)}
+.tline .z:hover{background:var(--primary-tint)}
+.tline .z:hover .ti{opacity:1;transform:none}
+.tline .z.sel{background:var(--primary);color:var(--on-primary)}
+.tline .z.sel .ti{opacity:1;transform:none}
+.tline .z.sel+.z::before,.tline .z+.z.sel::before{display:none}
+.tline .z:focus-visible{outline:2px solid var(--primary);outline-offset:-4px}
 .tline .now{grid-row:1 / -1;z-index:3;pointer-events:none;border-left:2px solid var(--text);position:relative}
 .tline .now::before{content:"";position:absolute;top:24px;left:-5px;width:8px;height:8px;border-radius:4px;background:var(--text)}
+.variants{display:flex;flex-direction:column;gap:var(--section);width:100%;max-width:1320px;min-width:1100px}
+.variants>.cap{margin-bottom:-10px}
 /* reception calendar */
 .cal{display:grid;position:relative;background:var(--paper);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:visible}
 .cal .ch{position:sticky;top:0;font-size:13px;font-weight:700;padding:12px 8px;text-align:center;border-bottom:1px solid var(--divider);background:var(--paper);border-radius:var(--radius) var(--radius) 0 0}
@@ -418,7 +425,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-1, BKG-14, PRC-2, RES-4</span>
       <h3>Booking — calendar mode</h3>
-      <p>A horizontal timeline: courts are rows and time runs across the whole opening day (7:00–22:00), so the full day stays visible. Booked time is one quiet band per court, free half-hours are outlined accent cells (tap to start, tap the next to extend), past time is dimmed and a line marks now. Phone: scrolls sideways with 44 px targets and opens at the current time. Desktop: the whole day fits the width with no scrolling; hovering a free cell shows time and price. The dock shows the running selection and price. The toggle switches to time slots mode (screen-booking-timeslots); the admin sets the default per activity. Desktop: the grid widens to all six courts and the whole afternoon, and a summary card on the right replaces the phone dock.</p>
+      <p>A horizontal timeline: courts are rows and time runs across the whole opening day (7:00–22:00), so the full day stays visible. Time is drawn as runs, not cells: each continuous free stretch is one white band with a single accent outline and faint half-hour ticks (a "+" appears only under the pointer; chosen half-hours fill with the accent), booked time is one quiet grey band, past time is faintly hatched, and a line marks now. This stays calm whether a day is sold out, half free or almost empty (see the variants under the frames). Phone: scrolls sideways with 44 px targets and opens at the current time. Desktop: the whole day fits the width with no scrolling; hovering a free cell shows time and price. The dock shows the running selection and price. The toggle switches to time slots mode (screen-booking-timeslots); the admin sets the default per activity. Desktop: the grid widens to all six courts and the whole afternoon, and a summary card on the right replaces the phone dock.</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -466,7 +473,13 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
           </div>
         </div>
+      
+      <div class="variants">
+        <p class="cap">Same calendar on other days (state variants for developers; not separate screens):</p>
+        <div class="card stack" style="padding:20px"><div class="row between wrap"><div><p class="lbl">Út 4. listopadu · za týden</p><p class="cap">zhruba polovina volná</p></div></div><div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[[1,0,6],[1,14,4],[1,26,4],[2,2,8],[2,20,2],[3,0,12],[3,24,6],[4,6,6],[4,18,4],[5,0,4],[5,10,10],[6,4,10],[6,28,2]]}"></div></div></div>
+        <div class="card stack" style="padding:20px"><div class="row between wrap"><div><p class="lbl">St 26. listopadu · za měsíc</p><p class="cap">skoro vše volné</p></div></div><div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;busy&quot;:[[1,22,2],[2,20,4],[3,24,2],[4,0,2],[5,18,3],[6,26,2]]}"></div></div></div>
       </div>
+    </div>
     
   </section>
 
@@ -3383,23 +3396,25 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 
   document.querySelectorAll('[data-tline]').forEach(function(el){
     var d=JSON.parse(el.getAttribute('data-tline')),n=(d.to-d.from)*2,h='';el.style.setProperty('--n',n);
-    for(var k=0;k<n;k+=2){h+='<span class="hh" style="grid-column:'+(k+2)+' / span 2">'+(d.from+k/2)+':00</span><span class="gl" style="grid-column:'+(k+2)+'"></span>'}
-    var nowIdx=Math.ceil((d.now-d.from)*2);
+    for(var k=0;k<n;k+=2)h+='<span class="hh" style="grid-column:'+(k+2)+' / span 2">'+(d.from+k/2)+':00</span>';
+    var nowIdx=d.now==null?0:Math.ceil((d.now-d.from)*2);
     for(var c=1;c<=d.courts;c++){var row=c+1,cells=[],i;h+='<span class="lab" style="grid-row:'+row+';grid-column:1">Kurt '+c+'</span>';
-      for(i=0;i<n;i++)cells[i]=i<nowIdx?'p':'b';
-      d.free.forEach(function(f){if(f[0]!==c)return;for(var j=f[1];j<f[1]+f[2];j++)cells[j]='f'});
-      i=0;while(i<n){var kind=cells[i];
-        if(kind==='f'){var sel=d.sel&&d.sel[0]===c&&i>=d.sel[1]&&i<d.sel[1]+d.sel[2],hr=d.from+Math.floor(i/2),mm=i%2?'30':'00';
-          h+='<button class="free'+(sel?' sel':'')+'" style="grid-row:'+row+';grid-column:'+(i+2)+'" title="'+hr+':'+mm+' · Kurt '+c+' · '+d.price+' Kč / 30 min" aria-label="Volno '+hr+':'+mm+', kurt '+c+'"><span class="ti"><svg><use href="#i-'+(sel?'check':'plus')+'"/></svg></span></button>';i++;continue}
-        var j2=i;while(j2<n&&cells[j2]===kind)j2++;
-        h+='<span class="'+(kind==='p'?'past':'busy')+'" style="grid-row:'+row+';grid-column:'+(i+2)+' / span '+(j2-i)+'"></span>';i=j2}}
-    var fr=(d.now-d.from)*2,col=Math.floor(fr);
-    h+='<span class="now" style="grid-column:'+(col+2)+';margin-left:calc('+(fr-col).toFixed(3)+' * 100%)"></span>';
+      var base=d.busy?'f':'b';for(i=0;i<n;i++)cells[i]=base;
+      (d.free||[]).forEach(function(f){if(f[0]!==c)return;for(var j=f[1];j<f[1]+f[2];j++)cells[j]='f'});
+      (d.busy||[]).forEach(function(f){if(f[0]!==c)return;for(var j=f[1];j<f[1]+f[2];j++)cells[j]='b'});
+      for(i=0;i<nowIdx;i++)cells[i]='p';
+      i=0;while(i<n){var kind=cells[i],j2=i;while(j2<n&&cells[j2]===kind)j2++;var span=j2-i;
+        if(kind==='f'){var z='';for(var q=i;q<j2;q++){var sel=d.sel&&d.sel[0]===c&&q>=d.sel[1]&&q<d.sel[1]+d.sel[2],hr=d.from+Math.floor(q/2),mm=q%2?'30':'00';
+            z+='<button class="z'+(sel?' sel':'')+'" title="'+hr+':'+mm+' · Kurt '+c+' · '+d.price+' Kč / 30 min" aria-label="Volno '+hr+':'+mm+', kurt '+c+'"><span class="ti"><svg><use href="#i-'+(sel?'check':'plus')+'"/></svg></span></button>'}
+          h+='<div class="run free" style="--k:'+span+';grid-row:'+row+';grid-column:'+(i+2)+' / span '+span+'">'+z+'</div>'}
+        else h+='<span class="run '+(kind==='p'?'past':'busy')+'" style="grid-row:'+row+';grid-column:'+(i+2)+' / span '+span+'"></span>';
+        i=j2}}
+    if(d.now!=null){var fr=(d.now-d.from)*2,col=Math.floor(fr);h+='<span class="now" style="grid-column:'+(col+2)+';margin-left:calc('+(fr-col).toFixed(3)+' * 100%)"></span>'}
     el.innerHTML=h;
     var wrap=el.parentNode;
-    if(wrap.hasAttribute('data-tline-scroll')){setTimeout(function(){var nw=el.querySelector('.now');wrap.scrollLeft=Math.max(0,nw.offsetLeft-64-44)},60)}
+    if(wrap.hasAttribute('data-tline-scroll')){setTimeout(function(){var nw=el.querySelector('.now');if(nw)wrap.scrollLeft=Math.max(0,nw.offsetLeft-64-44)},60)}
   });
-  document.addEventListener('click',function(ev){var f=ev.target.closest('.tline .free');if(!f)return;f.classList.toggle('sel');f.querySelector('use').setAttribute('href',f.classList.contains('sel')?'#i-check':'#i-plus')});
+  document.addEventListener('click',function(ev){var f=ev.target.closest('.tline .z');if(!f)return;f.classList.toggle('sel');f.querySelector('use').setAttribute('href',f.classList.contains('sel')?'#i-check':'#i-plus')});
   var cal=document.getElementById('rcal');
   if(cal){
     var courts=['Kurt 1','Kurt 2','Kurt 3','Kurt 4','Kurt 5','Kurt 6'],html='<span class="ch"></span>';
