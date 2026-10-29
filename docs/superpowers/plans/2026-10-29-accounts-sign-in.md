@@ -199,9 +199,10 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 
 - T1: Keycloak user representations show `username` = e-mail (`registrationEmailAsUsername`), while tokens keep `preferred_username` = the import username (`test-reception`); login by `test-reception` and by `test-reception@example.com` both work. T5 must match users by `email` (`exact=true`), never by `username`.
 - T1: password-grant tokens carry no `auth_time` (browser tokens do). T4's `lastSignInAt = auth_time` must tolerate its absence (curl/e2e password grants).
-- T2 (ERD): `CustomerProfile.emailNormalized` is a plain `@@unique([centreId, emailNormalized])` as design §7 specifies, not a partial index — PostgreSQL unique indexes never collide on NULL, and the model is not soft-deleted. `docs/erd.md` drops "partial" from that attribute and from the hand-SQL partial-uniques note accordingly.
+- T2 (ERD): `CustomerProfile.emailNormalized` is a plain `@@unique([centreId, emailNormalized])` (design §7) until `mergedIntoId`/`anonymisedAt` land; the CUS-4/GDPR card converts it to the approved partial unique `WHERE merged_into_id IS NULL AND anonymised_at IS NULL`. `docs/erd.md` keeps "partial" as the target (review of 97c2aff).
 
 - T3 (runtime): with no `Access.*` route in the app until T4, the running-api evidence is `/health` 200, `/centre-context` 200, `/demo/items` 404 and `/me` 404 (route lands in T4, not 401 yet); the guard matrix is proven by `test/auth/access.e2e-spec.ts` only.
+- T2 review: `app_sync_user_account` is owned by the NOLOGIN role `bts_identity_writer` (no superuser, no BYPASSRLS; only SELECT/INSERT/UPDATE on `identity_user_account`), created by migration `20261029184119_harden_identity_sync` when absent (works on the existing dev volume without re-init; a non-superuser migration owner is granted membership so `ALTER FUNCTION … OWNER TO` succeeds). The function pins `search_path = pg_catalog, public, pg_temp` and `TimeZone = UTC`; new CHECKs `identity_user_account_email_shape` and `customer_profile_email_normalized_not_empty`.
 - T3: `keycloak/realm-export.json` still carries `test-products-admin` and the realm role `PRODUCTS_ADMIN` (T1 note): T3's dispatch forbids touching `keycloak/`, so dropping them is left to T9 (with `platform-foundation.spec.ts`) or a T1 follow-up.
 
 ### Tradeoffs
@@ -209,5 +210,9 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - T2: none of the new models goes into `SOFT_DELETE_MODELS` (ERD Choice 7: UserAccount hard-deleted, StaffMember deactivated, profiles anonymised, consents append-only).
 
 ### Open questions
+
+- T2 review: **`customer_number_seq` can collide with imported numbers.** Customer numbers are unique per centre, and an imported numeric number ≥ 100001 can meet a later `nextval` at the same centre (unique violation, aborting the request). The import card decides: a native prefix or range (e.g. own numbers from a high range), a separate source-number column kept beside ours, or bumping the sequence past the highest imported number per centre (global sequence, so the max over all centres).
+- T2 review: **Stale e-mail mirror lockout.** User A changes the Keycloak e-mail x → y but has not called `GET /me` since; user B registers with x → `app_sync_user_account` raises 23505 → 409 ACCOUNT_CONFLICT until A syncs. Proposed resolution (T4, and platform-administration for the cross-centre view): on ACCOUNT_CONFLICT, outside the request transaction, read the current holder from Keycloak by subject and re-sync it, then retry once.
+- T2 review: **StaffMember → UserAccount is `Restrict`, but GDPR-4 hard-deletes UserAccount** ("delete everywhere"). The GDPR card must decide: deactivate and detach memberships first (an anonymised placeholder account?), or SetNull on a nullable `userAccountId` for deactivated members.
 
 - T1: **Staff 2FA can be reset by e-mail alone.** The built-in `reset credentials` flow still has "Reset - Conditional OTP" (Reset OTP): whoever controls a staff mailbox can reset the password and re-enrol OTP. Removing it means a lost phone needs an admin reset (design Q2). Needs a decision (centre-administration or platform-administration); not changed in T1.

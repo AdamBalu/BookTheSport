@@ -174,7 +174,8 @@ model StaffMember {
 }
 
 /// Tenant-scoped (ADR-0004): the customer at one centre. Walk-in and imported profiles have no account until claimed
-/// (ADR-0008). customerNumber defaults from customer_number_seq; emailNormalized and phoneE164 are CHECK-constrained.
+/// (ADR-0008). customerNumber defaults from the global customer_number_seq
+/// (it can collide with an imported numeric number; the import card decides); emailNormalized and phoneE164 are CHECK-constrained.
 model CustomerProfile {
   id              String          @id @default(uuid(7)) @db.Uuid
   centreId        String          @map("centre_id") @db.Uuid

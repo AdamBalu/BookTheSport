@@ -40,6 +40,7 @@ I read the card, spec §2 / §3 / §4.2 / §4.15–4.17, `docs/erd.md`, ADR-0001
   - When the token says `email_verified=true` and there is an unclaimed profile at this centre with `emailNormalized = normalize(token.email)`, that profile is **linked** (`userAccountId` set). New consents are appended, a missing phone is filled, and the desk names are kept. The response says `claimed: true`. `GET /me` exposes `claimableProfile: true` beforehand, so the form can say "we found your profile from the desk".
   - When there is no e-mail match but an unclaimed profile has the same `phoneE164`, a new profile is created and the response carries `deskProfileHint: true`. The web shows "Ask reception to link your desk profile". Reception confirms through the CUS-4 merge. **No auto-claim by phone.**
 - `email_verified=false`: `POST /me/profile` answers 403 `EMAIL_NOT_VERIFIED`. Keycloak's `verifyEmail` normally blocks this before it can happen.
+- **Binding invariant (T3–T5, review of T2):** nothing authorises or claims by `identity_user_account.email`. Authorisation keys on the token `sub` (`keycloakSubject`); a claim matches the *verified token* e-mail against `CustomerProfile.emailNormalized`. The mirrored e-mail can be stale and is display data only.
 
 ## 3. Staff authorisation (ADR-0003)
 

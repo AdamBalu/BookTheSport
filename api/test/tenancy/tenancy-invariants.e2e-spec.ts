@@ -234,7 +234,7 @@ describe('Tenancy invariants', () => {
       expect(functions).toEqual([
         {
           definer: true,
-          config: ['search_path=pg_catalog, public'],
+          config: ['search_path=pg_catalog, public, pg_temp', 'TimeZone=UTC'],
           args: 'subject text, email text, first text, last text',
           result: 'uuid',
         },
@@ -249,6 +249,25 @@ describe('Tenancy invariants', () => {
           AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner
         ORDER BY grantee`
       expect(grantees.map((g) => g.grantee)).toEqual(['bts_app', 'bts_platform'])
+    })
+
+    it('app_sync_user_account is owned by bts_identity_writer, which may only read and upsert accounts', async () => {
+      const owners = await db.$queryRaw<{ owner: string; superuser: boolean; bypassRls: boolean; login: boolean }[]>`
+        SELECT r.rolname::text AS owner, r.rolsuper AS superuser, r.rolbypassrls AS "bypassRls", r.rolcanlogin AS login
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
+        WHERE n.nspname = 'public' AND p.proname = 'app_sync_user_account'`
+      expect(owners).toEqual([{ owner: 'bts_identity_writer', superuser: false, bypassRls: false, login: false }])
+      const grants = await db.$queryRaw<{ table_name: string; privilege: string }[]>`
+        SELECT t.table_name, p.privilege
+        FROM unnest(${[...tenantTables, ...platformTables]}::text[]) AS t(table_name)
+        CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) AS p(privilege)
+        WHERE has_table_privilege('bts_identity_writer', quote_ident(t.table_name), p.privilege)
+        ORDER BY t.table_name, p.privilege`
+      expect(grants).toEqual([
+        { table_name: 'identity_user_account', privilege: 'INSERT' },
+        { table_name: 'identity_user_account', privilege: 'SELECT' },
+        { table_name: 'identity_user_account', privilege: 'UPDATE' },
+      ])
     })
 
     it('bts_app upserts an account through app_sync_user_account, never directly', async () => {
@@ -298,6 +317,15 @@ describe('Tenancy invariants', () => {
       ).rejects.toThrow(/identity_user_account_email_lower/)
     })
 
+    it.each(['', '@example.com', 'no-at-sign'])(
+      'identity_user_account.email must look like an address, not %p (CHECK)',
+      async (email) => {
+        await expect(
+          asApp(null, (tx) => tx.$queryRaw`SELECT app_sync_user_account('invalid-email', ${email}, NULL, NULL)`),
+        ).rejects.toThrow(/identity_user_account_email_shape/)
+      },
+    )
+
     describe('customer_profile and customer_person under bts_app at jih', () => {
       const PROFILE_ID = 'b0000000-0000-4000-8000-0000000000aa'
 
@@ -320,6 +348,12 @@ describe('Tenancy invariants', () => {
       it('rejects an e-mail that is not normalised (CHECK)', async () => {
         await expect(asApp(CENTRE_IDS.jih, (tx) => insertProfile(tx, 'Klara@Example.com', null))).rejects.toThrow(
           /customer_profile_email_normalized_lower/,
+        )
+      })
+
+      it('rejects an empty e-mail instead of NULL (CHECK)', async () => {
+        await expect(asApp(CENTRE_IDS.jih, (tx) => insertProfile(tx, '', null))).rejects.toThrow(
+          /customer_profile_email_normalized_not_empty/,
         )
       })
 

@@ -116,7 +116,7 @@ erDiagram
     uuid userAccountId FK "nullable = walk-in; UK with centreId"
     uuid mergedIntoId FK "nullable"
     string customerNumber UK "per centre; default from customer_number_seq, imported kept"
-    string emailNormalized UK "lower-cased and trimmed (CHECK), per centre, nullable"
+    string emailNormalized UK "lower-cased and trimmed (CHECK), per centre, partial, nullable"
     string phoneE164 "libphonenumber, centre default region, indexed, not unique"
     string phoneRaw "as entered or imported"
     Language language
@@ -952,7 +952,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
   - A constraint violation (23P01) answers 409.
   - A second exclusion constraint stops published PriceLists for the same activity and filter from overlapping on `daterange`.
 - **Other hand-SQL:**
-  - Partial uniques: one default group per centre; one `self` Person per profile; one active gateway account per provider; one ledger account per owner.
+  - Partial uniques: one default group per centre; one `self` Person per profile; `emailNormalized` unique per centre; one active gateway account per provider; one ledger account per owner.
   - CHECK constraints: Product kind columns; ledger account owner per kind; `cardsUsed <= cardsDeclared`; every window has start before end.
   - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up.
   - Search: `pg_trgm` + `unaccent` indexes on Person names, plus `phoneE164`, `emailNormalized` and customer number (CUS-1).
