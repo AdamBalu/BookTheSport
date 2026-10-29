@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 
-import { fontAssets, renderTokensCss, TOKENS_CSS } from '../../scripts/keycloak-theme-assets.ts'
+import { FontPair } from 'src/api/model'
+
+import { fontAssets, fontPairStacks, renderTokensCss, TOKENS_CSS } from '../../scripts/keycloak-theme-assets.ts'
+import { basePalette } from './basePalette'
+import { FONT_PAIRS } from './fontPairs'
 import { mockupTokens, tokens } from './tokens'
 
 // core.autocrlf may check the committed file out with CRLF; the generator writes LF.
@@ -11,7 +16,7 @@ describe('Keycloak theme assets', () => {
     expect(committed(TOKENS_CSS)).toBe(renderTokensCss())
   })
 
-  it('commits the Manrope files the generator copies from @fontsource-variable/manrope', () => {
+  it('commits the font files the generator copies from @fontsource-variable', () => {
     for (const { source, target } of fontAssets()) {
       expect(readFileSync(target).equals(readFileSync(source))).toBe(true)
     }
@@ -20,10 +25,73 @@ describe('Keycloak theme assets', () => {
   it('carries both colour schemes and the mockup-only values', () => {
     const css = renderTokensCss()
 
-    expect(css).toContain(`--bts-accent: ${tokens.color.light.accent};`)
-    expect(css).toMatch(new RegExp(`prefers-color-scheme: dark[\\s\\S]*--bts-accent: ${tokens.color.dark.accent};`))
-    expect(css).toContain(`--bts-accent-strong: ${mockupTokens.color.light.accentStrong};`)
+    expect(css).toContain(`--bts-canvas: ${tokens.color.light.canvas};`)
+    expect(css).toMatch(new RegExp(`prefers-color-scheme: dark[\\s\\S]*--bts-canvas: ${tokens.color.dark.canvas};`))
+    expect(css).toContain(`--bts-success-soft: ${mockupTokens.color.light.successSoft};`)
     expect(css).toContain(`--bts-button-height: ${tokens.space.buttonHeight.toString()}px;`)
     expect(css).toContain(`--bts-disabled-opacity: ${mockupTokens.space.disabledOpacity.toString()};`)
+  })
+
+  it.each(['light', 'dark'] as const)(
+    'resolves each %s brand colour from centre-look.js or falls back to the base palette',
+    (scheme) => {
+      const css = renderTokensCss()
+      const block = scheme === 'light' ? css.split('@media (prefers-color-scheme: dark)')[0] : css.split('@media')[1]
+      const base = basePalette[scheme]
+
+      for (const [token, value] of [
+        ['accent', base.accent],
+        ['on-accent', base.onAccent],
+        ['accent-tint', base.accentTint],
+        ['accent-strong', base.accentStrong],
+        ['accent-ink', base.accentInk],
+      ] as const) {
+        expect(block).toContain(`--bts-${token}: var(--bts-brand-${scheme}-${token}, ${value});`)
+      }
+    },
+  )
+
+  it.each(Object.values(FontPair))('gives the %s pair the app stacks under data-bts-font-pair', (pair) => {
+    const css = renderTokensCss()
+
+    expect(fontPairStacks(pair)).toEqual({ heading: FONT_PAIRS[pair].heading, body: FONT_PAIRS[pair].body })
+    expect(css).toContain(
+      [
+        `:root[data-bts-font-pair='${pair}'] {`,
+        `  --bts-font-heading: ${FONT_PAIRS[pair].heading};`,
+        `  --bts-font-body: ${FONT_PAIRS[pair].body};`,
+        '}',
+      ].join('\n'),
+    )
+  })
+
+  it('defaults to the Manrope pair', () => {
+    const rootBlock = renderTokensCss().split(':root {')[1] ?? ''
+
+    expect(rootBlock).toContain(`--bts-font-heading: ${FONT_PAIRS.manrope.heading};`)
+    expect(rootBlock).toContain(`--bts-font-body: ${FONT_PAIRS.manrope.body};`)
+  })
+
+  it('ships a latin and a latin-ext face, with its file, for every family of every pair', () => {
+    const css = renderTokensCss()
+    const files = fontAssets().map(({ target }) => basename(target))
+    const families = new Set(
+      Object.values(FONT_PAIRS).flatMap(({ heading, body }) =>
+        [heading, body].map((stack) => /^'([^']+) Variable'/.exec(stack)?.[1] ?? stack),
+      ),
+    )
+
+    for (const family of families) {
+      const slug = family.toLowerCase().replaceAll(' ', '-')
+      for (const subset of ['latin', 'latin-ext']) {
+        const file = `${slug}-${subset}-wght-normal.woff2`
+        expect(files).toContain(file)
+        expect(css).toMatch(
+          new RegExp(
+            `font-family: '${family} Variable';[^}]*src: url\\('\\.\\./fonts/${file}'\\) format\\('woff2'\\);[^}]*unicode-range: U\\+`,
+          ),
+        )
+      }
+    }
   })
 })

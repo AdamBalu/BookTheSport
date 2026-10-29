@@ -18,5 +18,13 @@
     "noUncheckedSideEffectImports": true,
     "paths": { "src/*": ["./src/*"] }
   },
-  "include": ["vite.config.ts", "orval.config.ts", "scripts", "src/app/keycloakThemeAssets.test.ts", "src/app/fontPairs.test.ts", "src/test/woff2.ts"]
+  "include": [
+    "vite.config.ts",
+    "orval.config.ts",
+    "scripts",
+    "src/app/keycloakThemeAssets.test.ts",
+    "src/app/fontPairs.test.ts",
+    "src/app/keycloakCentreLook.test.ts",
+    "src/test/woff2.ts"
+  ]
 }

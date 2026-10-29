@@ -1,5 +1,7 @@
-/* BookTheSport login theme in the base design (screen-sign-in). Colours, type, radii, heights and motion come from
-   tokens.css (generated from web/src/app/tokens.ts); the px literals below are the mockup's layout-only geometry. */
+/* BookTheSport login theme (screen-sign-in) in the centre's look. Colours, type, radii, heights and motion come from
+   tokens.css (generated from web/src/app/tokens.ts); js/centre-look.js overrides only its --bts-brand-* inputs and the
+   font pair. The accent is a fill (with on-accent); every accent-coloured mark or text uses accent-ink (ADR-0024 R2).
+   The px literals below are the mockup's layout-only geometry. */
 
 *,
 *::before,
@@ -13,13 +15,18 @@ body {
 }
 
 body {
-  font-family: var(--bts-font);
+  font-family: var(--bts-font-body);
   font-size: var(--bts-body-size);
   font-weight: var(--bts-body-weight);
   line-height: var(--bts-body-line-height);
   background: var(--bts-canvas);
   color: var(--bts-text);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Set by centre-look.js until the centre's look is applied (at most 1.5 s), so the base design never flashes. */
+.bts-look-pending body {
+  visibility: hidden;
 }
 
 h1,
@@ -66,6 +73,7 @@ input {
 
 /* type */
 .bts-title {
+  font-family: var(--bts-font-heading);
   font-size: var(--bts-page-title-size);
   font-weight: var(--bts-page-title-weight);
   line-height: var(--bts-page-title-line-height);
@@ -269,6 +277,25 @@ input {
   flex: 0 0 auto;
 }
 
+/* The centre's uploaded logo in place of the initials (web CentreLogo): its own shape, no accent tile. */
+.bts-logo-img,
+.bts-logo-lg-img {
+  display: block;
+  width: auto;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.bts-logo-img {
+  height: 32px;
+  border-radius: var(--bts-option-radius);
+}
+
+.bts-logo-lg-img {
+  height: 56px;
+  border-radius: var(--bts-radius);
+}
+
 /* fields */
 .bts-field {
   display: flex;
@@ -317,7 +344,7 @@ input {
 
 .bts-input:focus,
 .bts-input:focus-visible {
-  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-accent);
+  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-accent-ink);
 }
 
 .bts-input[aria-invalid='true'],
@@ -400,7 +427,7 @@ input {
 
 .bts-btn-text {
   background: transparent;
-  color: var(--bts-accent);
+  color: var(--bts-accent-ink);
   padding: 0 12px;
 }
 
@@ -417,7 +444,7 @@ input {
 }
 
 .bts-link {
-  color: var(--bts-accent);
+  color: var(--bts-accent-ink);
   font-weight: var(--bts-label-weight);
   text-decoration: none;
   display: inline-flex;
@@ -458,7 +485,7 @@ input {
 .bts-icon-btn:focus-visible,
 .bts-link:focus-visible,
 .bts-option:has(input:focus-visible) {
-  outline: var(--bts-focus-ring) solid var(--bts-accent);
+  outline: var(--bts-focus-ring) solid var(--bts-accent-ink);
   outline-offset: var(--bts-focus-ring);
 }
 
@@ -567,7 +594,7 @@ input {
 
 .bts-option:has(input:checked) {
   background: var(--bts-accent-tint);
-  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-accent);
+  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-accent-ink);
 }
 
 .bts-option:has(input:checked) .bts-check {

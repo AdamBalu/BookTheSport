@@ -1,7 +1,9 @@
 <#-- Page frame of every login page (design §5, screen-sign-in). header="centered": logo, title and caption centred
      (sign-in); header="plain": title and caption left, the wordmark in the phone app bar (sign-up). hideWarnings drops
      the required-action warning on pages whose caption already says what to do. backUrl is the app-bar back target;
-     without one the back button is not rendered. A "title" section gives a plain-text <title> where the header is HTML. -->
+     without one the back button is not rendered. A "title" section gives a plain-text <title> where the header is HTML.
+     data-bts-centre-name / data-bts-centre-logo mark the slots js/centre-look.js fills with the centre's name and logo
+     (or initials); "BookTheSport" and "BTS" stay when there is no centre look. -->
 <#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false header="centered" hideWarnings=false backUrl="">
 <#assign titleHtml><#nested "header"></#assign>
 <#assign subtitleHtml><#nested "subtitle"></#assign>
@@ -22,6 +24,10 @@
     <#list properties.styles?split(' ') as style>
         <link href="${url.resourcesPath}/${style}" rel="stylesheet"/>
     </#list>
+    <#-- The centre's look (centre-look design §6): synchronous, so a cached look applies before the first paint. -->
+    <#list properties.scripts?split(' ') as script>
+        <script src="${url.resourcesPath}/${script}"></script>
+    </#list>
 </head>
 <body class="bts-body ${bodyClass}" data-page-id="login-${pageId}">
 <svg class="bts-sprite" aria-hidden="true" focusable="false">
@@ -34,7 +40,7 @@
 </svg>
 <div class="bts-page bts-header-${header}">
     <header class="bts-topbar">
-        <span class="bts-logo"><i aria-hidden="true">${msg("btsBrandInitials")}</i>${msg("btsBrand")}</span>
+        <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name>${msg("btsBrand")}</span></span>
     </header>
     <main class="bts-main">
         <div class="bts-appbar">
@@ -44,7 +50,7 @@
                 </a>
             </#if>
             <#if header = "plain">
-                <span class="bts-logo"><i aria-hidden="true">${msg("btsBrandInitials")}</i>${msg("btsBrand")}</span>
+                <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name>${msg("btsBrand")}</span></span>
             </#if>
         </div>
         <div class="bts-card">
@@ -55,9 +61,9 @@
                 </div>
             <#else>
                 <div class="bts-stack bts-head-center">
-                    <span class="bts-logo-lg" aria-hidden="true">${msg("btsBrandInitials")}</span>
+                    <span class="bts-logo-lg" aria-hidden="true" data-bts-centre-logo="lg">${msg("btsBrandInitials")}</span>
                     <h1 class="bts-title">${titleHtml}</h1>
-                    <p class="bts-cap"><#if hasSubtitle>${subtitleHtml}<#else>${msg("btsBrand")}</#if></p>
+                    <#if hasSubtitle><p class="bts-cap">${subtitleHtml}</p><#else><p class="bts-cap" data-bts-centre-name>${msg("btsBrand")}</p></#if>
                 </div>
             </#if>
 
