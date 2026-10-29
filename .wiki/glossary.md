@@ -1,3 +1,9 @@
 # Glossary
 
 Domain terms of BookTheSport as the spec, the code and the UI use them. Landed only via `/wiki-sync`.
+
+- **Due part** — one amount of an Order that falls due at a given time (now, at the booking's end, or an instalment date). An outstanding due part past its time is a debt (BKG-13).
+- **Opening balance** — the single ledger transaction that brings an imported balance (credit, voucher value, debt, pass uses) into the system at cutover (XC-27).
+- **Imported history** — a past booking brought in from a previous system (`origin = imported_history`): read-only and outside the double-booking check.
+- **Cutover** — the instant a centre switches from its previous system; it separates imported history from imported future bookings.
+- **Profile claim** — linking a walk-in or imported customer profile to a newly signed-up account; automatic only with a verified matching e-mail (ADR-0008).

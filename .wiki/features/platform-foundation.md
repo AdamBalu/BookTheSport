@@ -58,6 +58,11 @@ _Indicative, the architect's plan decides._
 
 - [ADR-0001 — Stack lock: agent-stack default stacks](../decisions.md#adr-0001--stack-lock-agent-stack-default-stacks)
 - [ADR-0002 — One base design, no skin families in version 1](../decisions.md#adr-0002--one-base-design-no-skin-families-in-version-1)
+- [ADR-0004 — Tenant isolation: forced RLS plus composite tenant foreign keys](../decisions.md#adr-0004--tenant-isolation-forced-rls-plus-composite-tenant-foreign-keys)
+- [ADR-0005 — Money: double-entry ledger, every sale an Order](../decisions.md#adr-0005--money-double-entry-ledger-every-sale-an-order)
+- [ADR-0006 — Configuration changes never rewrite the past (XC-26 mechanics)](../decisions.md#adr-0006--configuration-changes-never-rewrite-the-past-xc-26-mechanics)
+- [ADR-0007 — Built for import from other systems (XC-27)](../decisions.md#adr-0007--built-for-import-from-other-systems-xc-27)
+- Data model: [../../docs/erd.md](../../docs/erd.md)
 
 ## Seed data requirements
 

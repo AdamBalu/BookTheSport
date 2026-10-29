@@ -11,7 +11,7 @@
 - §4.17 — Platform administration (PLT)
 - Requirement IDs: `PLT-1` (P0), `PLT-2`, `PLT-3` (P1)
 - Cross-cutting owned here: `XC-20` (support access to customer data, granted and logged), `XC-6` (single-centre export / restore)
-- Out of scope for R1: `PLT-4` (P9, onboarding wizard, CSV imports, service billing)
+- Out of scope for R1: `PLT-4` (P9, onboarding wizard and service billing; imports from other systems moved to XC-27, see ADR-0007)
 
 ## Mockup anchors
 

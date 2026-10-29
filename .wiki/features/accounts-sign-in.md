@@ -49,6 +49,8 @@ _Indicative, the architect's plan decides._
 ## ADRs affecting this feature
 
 - [ADR-0001 — Stack lock: agent-stack default stacks](../decisions.md#adr-0001--stack-lock-agent-stack-default-stacks) — Keycloak; placeholder roles `USER`, `TECH_ADMIN`, `PRODUCTS_ADMIN` are replaced here
+- [ADR-0003 — Staff authorisation lives in the api database](../decisions.md#adr-0003--staff-authorisation-lives-in-the-api-database)
+- [ADR-0008 — Profiles are claimed automatically only by a verified e-mail](../decisions.md#adr-0008--profiles-are-claimed-automatically-only-by-a-verified-e-mail) — AUTH-5
 
 ## Seed data requirements
 

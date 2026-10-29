@@ -15,6 +15,7 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **First payment gateway.** Recommendation: Comgate (centres already have contracts, lower fees on small CZK payments, bank buttons, Google Pay and Apple Pay); Stripe with Connect second. Confirm current Comgate fees, test mode and recurring-payment approval; lock in an ADR (spec PAY-1).
   - Resolved 2026-10-29: Comgate first, verified from its public 2026 Start price list and API docs (owner will not contact Comgate). Details in spec PAY-1 and XC-9; the ADR is software-architect's.
 - **Keycloak tenant model.** Recommendation: one realm; staff centre memberships and roles as token claims; one customer identity across centres with a profile per centre (spec §6).
+  - Resolved 2026-10-29: one realm and one customer identity with a profile per centre; staff memberships and roles live in the api database, not in token claims (ADR-0003).
 - **Custom-domain TLS and address-to-centre mapping** (spec XC-4, §6).
 - **Hosting and the secret store per environment** (spec XC-18, §6).
 - **MultiSport partner API access** for software vendors, and how Centrum Viktoria records MultiSport visits today (spec BEN-6).
@@ -23,3 +24,7 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **"Student confirmations" at Centrum Viktoria:** what are they, and do other centres use similar schemes? Modelled as a benefit card provider meanwhile (spec BEN-1).
 - **VAT:** are typical centres VAT payers, and which rates apply to court hire versus passes and vouchers? Needs an accountant before P2 (spec PRC-8, PAY-4).
 - **GDPR processing contract template** between the operator and each centre; legal input before the first paying centre (spec XC-17).
+
+## Data model (2026-10-29)
+
+- **Import tooling has no feature card.** Spec XC-27 puts the import tooling (canonical format, dry-run report, first adapter) in P3, but no `.wiki/features/` card owns it. Create one with `/change-request` before P3 starts; the data model side is ADR-0007.

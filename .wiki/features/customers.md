@@ -9,7 +9,7 @@
 ## Spec refs
 
 - §4.7 — Customer search and customer card (CUS)
-- Requirement IDs: `CUS-1`–`CUS-6`
+- Requirement IDs: `CUS-1`–`CUS-7`
 - Related: `XC-16` (logged views), `NFR-1` (search p95 < 300 ms), `AUTH-5` (walk-in profiles)
 
 ## Mockup anchors
@@ -48,7 +48,7 @@ _Indicative, the architect's plan decides._
 
 ## ADRs affecting this feature
 
-- None.
+- [ADR-0008 — Profiles are claimed automatically only by a verified e-mail](../decisions.md#adr-0008--profiles-are-claimed-automatically-only-by-a-verified-e-mail) — duplicate detection and claim of walk-in profiles
 
 ## Seed data requirements
 
@@ -57,6 +57,7 @@ _Indicative, the architect's plan decides._
 - Exact phone `+420 777 123 456` ranks first; a customer with a booking today ranks above recent visitors (CUS-6)
 - "Eva Svobodová" card: Studenti until 31. 12. 2026, Členové permanent, credit 630 CZK, a pass 3 of 5 squash left, 1 booking today, 2 upcoming, unpaid 150 CZK, 2 late cancellations, BKG-7 block, note "Preferuje kurt 6" (CUS-2)
 - Duplicate pair "Tomáš Černý" (walk-in, phone only) and "Tomas Cerny" (online, same phone, e-mail) → merge keeps bookings and ledger of both (CUS-4)
+- "Petr Dvořák" blocked at Jih by `centre-admin` with reason "Opakované neplacení": online booking and purchase at Jih refused, reception can still book him at the desk, his profile at another centre is not blocked; block and unblock are audited (CUS-7)
 - Opening Eva's card as `reception` writes one audit entry with who and when (CUS-5)
 - Seed users: `reception` and `centre-admin` at Jih; role model from [[accounts-sign-in]]
 
