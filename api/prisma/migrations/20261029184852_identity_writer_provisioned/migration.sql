@@ -1,6 +1,6 @@
 -- agent-stack:hand-sql (ADR-0010): bts_identity_writer is provisioned outside migrations, like bts_app and bts_platform
 -- (dev: docker/postgres/init/01-roles.sql; tests: test/pglite-db.ts). Re-asserts the function's ownership and the
--- role's grants so they hold for a non-superuser migrator too; a no-op on a database 20261029184119 already set up.
+-- role's grants so they hold for a non-superuser migration role too.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bts_identity_writer') THEN
     RAISE EXCEPTION 'role bts_identity_writer must be provisioned first (.wiki/dev-environment.md)';
