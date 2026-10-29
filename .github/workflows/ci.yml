@@ -180,3 +180,39 @@ jobs:
           name: logs-mobile-${{ strategy.job-index }}
           path: ci-logs/
           if-no-files-found: warn
+
+  # --- e2e/ jobs ---------------------------------------------------------------------------------------
+  # One job per e2e tool (the `verify` steps, split out). `test` is `playwright test --list`: the specs must
+  # compile and load; running them against the real stack is the quality-engineer's phase-end gate.
+  e2e:
+    name: e2e ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [ts:check, lint:check, knip, jscpd, depcruise, test]
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - name: npm run ${{ matrix.tool }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          npm run "${{ matrix.tool }}" 2>&1 | tee "../ci-logs/e2e-${TOOL//:/-}.log"
+        env:
+          TOOL: ${{ matrix.tool }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-e2e-${{ strategy.job-index }}
+          path: ci-logs/
+          if-no-files-found: warn
