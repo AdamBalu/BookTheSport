@@ -41,18 +41,23 @@ export interface SiteDetailsExtra {
   now: Date
 }
 
-/** A single-line field: trimmed, empty → null. */
+/** A single-line field: NFC, line breaks and tabs folded into one space, trimmed, empty → null. */
 const singleLine = (value: string | null): string | null => {
-  const trimmed = value?.trim() ?? ''
-  return trimmed === '' ? null : trimmed
+  const text = (value ?? '')
+    .normalize('NFC')
+    .replace(/\s*[\t\r\n]+\s*/g, ' ')
+    .trim()
+  return text === '' ? null : text
 }
 
 /**
- * A multi-line text: `\r\n` and `\r` → `\n`, trailing whitespace of every line dropped, trimmed, empty → null. So an
- * edit that only changes whitespace or line endings saves the same text (Review Focus 3).
+ * A multi-line text: NFC (a decomposed "á" equals the composed one), `\r\n` and `\r` → `\n`, trailing whitespace of
+ * every line dropped, trimmed, empty → null. So an edit that only changes the encoding of a letter, whitespace or line
+ * endings saves the same text (Review Focus 3).
  */
 const normaliseText = (value: string | null): string | null => {
   const text = (value ?? '')
+    .normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .split('\n')
     .map((line) => line.trimEnd())

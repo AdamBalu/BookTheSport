@@ -16,7 +16,8 @@ const MAX_TILE_BYTES = 1024 * 1024
       imports: [AppConfigModule],
       useFactory: (configService: AppConfigService) => ({
         timeout: configService.mapTiles.timeoutMs,
-        maxRedirects: configService.http.maxRedirects,
+        // A tile URL never redirects: a redirect could point the server-side fetch anywhere.
+        maxRedirects: 0,
         maxContentLength: MAX_TILE_BYTES,
         // The OSM tile usage policy: an identifying User-Agent on every request.
         headers: { 'User-Agent': configService.mapTiles.userAgent },

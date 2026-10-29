@@ -126,6 +126,8 @@ export class SitePhotosService {
   async delete(photoId: number): Promise<void> {
     const centreId = this.scope.centre().id
     const storageKey = await this.tenantDb.run(centreId, async (tx) => {
+      // Serialised with uploads and reorders, so a reorder never sees a photo vanish half-way.
+      await lockCentreSite(tx, centreId)
       const where = { centreId_id: { centreId, id: photoId } }
       const photo = await tx.centrePhoto.findUniqueOrThrow({ where })
       await tx.centrePhoto.delete({ where })

@@ -5,7 +5,6 @@ import {
   HttpCode,
   Param,
   ParseFilePipe,
-  ParseIntPipe,
   Post,
   Put,
   UploadedFile,
@@ -25,6 +24,7 @@ import {
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { ParseInt32Pipe } from '../../common/validation/parse-int32.pipe'
 import { IMAGE_UPLOAD_BODY, ImageUploadInterceptor, UploadedImageFile } from '../../documents/image-upload'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
 import { PHOTO_ORDER_PATH, PHOTO_PARAM, PHOTOS_PATH, SITE_TAG } from '../config'
@@ -66,9 +66,10 @@ export class SitePhotosController {
   @ManualTenantTransaction()
   @Delete(PHOTO_PATH)
   @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ErrorDto })
   @ApiNotFoundResponse({ type: ErrorDto })
   @HttpCode(204)
-  delete(@Param(PHOTO_PARAM, ParseIntPipe) photoId: number): Promise<void> {
+  delete(@Param(PHOTO_PARAM, ParseInt32Pipe) photoId: number): Promise<void> {
     return this.sitePhotosService.delete(photoId)
   }
 }

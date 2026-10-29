@@ -16,6 +16,10 @@ const MAP_HEIGHT = 320
 const MAX_LATITUDE = 85.05112878
 /** A tile is 256 × 256; a decoder never gets more than a few of those. */
 const MAX_TILE_PIXELS = 4 * TILE * TILE
+/** What a tile server may answer; anything else (SVG, GIF, HTML error pages) is refused. */
+const TILE_FORMATS: readonly string[] = ['png', 'jpeg', 'webp']
+/** The whole render, decoding included, ends within this many per-tile timeouts. */
+const RENDER_DEADLINE_TIMEOUTS = 2
 
 const PIN_WIDTH = 32
 const PIN_HEIGHT = 44
@@ -46,8 +50,9 @@ export class MapTilesService {
     private readonly config: AppConfigService,
   ) {}
 
-  /** A 768 × 320 PNG around the point, the pin's tip on the point. */
+  /** A 768 × 320 PNG around the point, the pin's tip on the point; rejects past the render deadline. */
   async renderStaticMap(lat: number, lon: number): Promise<Buffer> {
+    const deadline = AbortSignal.timeout(RENDER_DEADLINE_TIMEOUTS * this.config.mapTiles.timeoutMs)
     const tilesPerSide = 2 ** ZOOM
     const worldX = ((lon + 180) / 360) * tilesPerSide * TILE
     const latRad = (clamp(lat, -MAX_LATITUDE, MAX_LATITUDE) * Math.PI) / 180
@@ -67,7 +72,8 @@ export class MapTilesService {
         refs.push({ x, y: firstY + row, left: column * TILE, top: row * TILE })
       }
     }
-    const tiles = await Promise.all(refs.map((ref) => this.tile(ref)))
+    const tiles = await Promise.all(refs.map((ref) => this.tile(ref, deadline)))
+    deadline.throwIfAborted()
     const stitched = await sharp({
       create: { width: MAP_WIDTH, height: ROWS * TILE, channels: 3, background: '#FFFFFF' },
     })
@@ -84,21 +90,26 @@ export class MapTilesService {
       top: Math.round(clamp(pointY - top - PIN_HEIGHT, 0, MAP_HEIGHT - PIN_HEIGHT)),
     }
     // sharp extracts before it composites: the pin is placed in the cropped image's coordinates.
-    return sharp(stitched)
+    const map = await sharp(stitched)
       .extract({ left: 0, top, width: MAP_WIDTH, height: MAP_HEIGHT })
       .composite([pin])
       .png()
       .toBuffer()
+    deadline.throwIfAborted()
+    return map
   }
 
-  /** One tile, decoded and normalised to 256 × 256 (a server may answer high-dpi tiles). */
-  private async tile(ref: TileRef): Promise<OverlayOptions> {
+  /** One raster tile (PNG, JPEG or WebP by its bytes), normalised to 256 × 256 (a server may answer high-dpi tiles). */
+  private async tile(ref: TileRef, deadline: AbortSignal): Promise<OverlayOptions> {
     const url = this.config.mapTiles.urlTemplate
       .replace('{z}', String(ZOOM))
       .replace('{x}', String(ref.x))
       .replace('{y}', String(ref.y))
-    const { data } = await firstValueFrom(this.http.get<ArrayBuffer>(url))
-    const input = await sharp(Buffer.from(data), { limitInputPixels: MAX_TILE_PIXELS })
+    const { data } = await firstValueFrom(this.http.get<ArrayBuffer>(url, { signal: deadline }))
+    const bytes = Buffer.from(data)
+    const { format } = await sharp(bytes, { limitInputPixels: MAX_TILE_PIXELS }).metadata()
+    if (!TILE_FORMATS.includes(format)) throw new Error(`A map tile is not a raster image (${format}).`)
+    const input = await sharp(bytes, { limitInputPixels: MAX_TILE_PIXELS })
       .resize(TILE, TILE, { fit: 'fill' })
       .png()
       .toBuffer()

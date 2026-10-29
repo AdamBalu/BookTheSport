@@ -3,10 +3,14 @@ import { IsEmail, ValidateIf } from 'class-validator'
 
 import { IsNumberOrNull } from '../../common/validation/is-number-or-null.decorator'
 import { IsStringOrNull } from '../../common/validation/is-string-or-null.decorator'
+import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 import { PHONE_MAX } from '../../customer/customer.dto'
 import { ImageDto } from '../../documents/image.dto'
 
-/** Design §5. All plain text, rendered as text only (XC-19); empty strings are saved as null. */
+/**
+ * Design §5. All plain text, rendered as text only (XC-19): no control characters (400); single-line fields fold line
+ * breaks and tabs into spaces; empty strings are saved as null.
+ */
 const TAGLINE_MAX = 120
 const DESCRIPTION_MAX = 600
 const STREET_MAX = 120
@@ -20,27 +24,33 @@ const TEXT_MAX = 50_000
 export class UpdateSiteDetailsDto {
   @ApiProperty({ type: String, nullable: true, maxLength: TAGLINE_MAX })
   @IsStringOrNull({ maxLength: TAGLINE_MAX })
+  @NoControlCharacters()
   tagline: string | null
 
   @ApiProperty({ type: String, nullable: true, maxLength: DESCRIPTION_MAX })
   @IsStringOrNull({ maxLength: DESCRIPTION_MAX })
+  @NoControlCharacters()
   description: string | null
 
   @ApiProperty({ type: String, nullable: true, maxLength: STREET_MAX })
   @IsStringOrNull({ maxLength: STREET_MAX })
+  @NoControlCharacters()
   addressStreet: string | null
 
   @ApiProperty({ type: String, nullable: true, maxLength: POSTAL_CODE_MAX })
   @IsStringOrNull({ maxLength: POSTAL_CODE_MAX })
+  @NoControlCharacters()
   addressPostalCode: string | null
 
   @ApiProperty({ type: String, nullable: true, maxLength: CITY_MAX })
   @IsStringOrNull({ maxLength: CITY_MAX })
+  @NoControlCharacters()
   addressCity: string | null
 
   /** E.g. "parkování zdarma". */
   @ApiProperty({ type: String, nullable: true, maxLength: ADDRESS_NOTE_MAX })
   @IsStringOrNull({ maxLength: ADDRESS_NOTE_MAX })
+  @NoControlCharacters()
   addressNote: string | null
 
   /** The map point: both or neither (400 MAP_LOCATION_INCOMPLETE). */
@@ -55,6 +65,7 @@ export class UpdateSiteDetailsDto {
   /** As entered; saved as E.164 with the centre's default region (400 INVALID_PHONE). */
   @ApiProperty({ type: String, nullable: true, maxLength: PHONE_MAX })
   @IsStringOrNull({ maxLength: PHONE_MAX })
+  @NoControlCharacters()
   contactPhone: string | null
 
   /** Saved lower-cased. */
@@ -68,14 +79,17 @@ export class UpdateSiteDetailsDto {
   /** A change of the normalised text (line endings, trailing spaces) increments `termsVersion`. */
   @ApiProperty({ type: String, nullable: true, maxLength: TEXT_MAX })
   @IsStringOrNull({ maxLength: TEXT_MAX })
+  @NoControlCharacters()
   termsText: string | null
 
   @ApiProperty({ type: String, nullable: true, maxLength: TEXT_MAX })
   @IsStringOrNull({ maxLength: TEXT_MAX })
+  @NoControlCharacters()
   rulesText: string | null
 
   @ApiProperty({ type: String, nullable: true, maxLength: TEXT_MAX })
   @IsStringOrNull({ maxLength: TEXT_MAX })
+  @NoControlCharacters()
   privacyText: string | null
 }
 

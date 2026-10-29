@@ -1,4 +1,6 @@
 import { INestApplication } from '@nestjs/common'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import sharp from 'sharp'
 import request from 'supertest'
 
@@ -37,6 +39,9 @@ const defined = <T>(value: T | null | undefined): T => {
   if (value === null || value === undefined) throw new Error('The test fixture is missing a value.')
   return value
 }
+
+/** jih's files in this spec's document store (test/config/document-store.setup.ts). */
+const storedFiles = () => readdirSync(join(process.env.DOCUMENT_STORE_DIR ?? '', CENTRE_IDS.jih))
 
 describe('SitePhotosController', () => {
   let app: INestApplication
@@ -148,6 +153,25 @@ describe('SitePhotosController', () => {
       })
       expect(await photoRows()).toHaveLength(12)
       expect(await inCentre(CENTRE_IDS.jih, (tx) => tx.document.count())).toBe(documents)
+    })
+
+    it('two uploads racing for the last place: one 201, one PHOTO_LIMIT_REACHED, no file left behind', async () => {
+      const bytes = await raster(800, 600)
+      for (let count = seededIds.length; count < 11; count++) await upload(bytes).expect(201)
+      const documents = await inCentre(CENTRE_IDS.jih, (tx) => tx.document.count())
+      const files = storedFiles().length
+
+      // Both pass the cheap pre-check (11 photos); the limit is decided under the site lock in the storing step.
+      const results = await Promise.all([upload(bytes), upload(bytes)])
+      expect(results.map((res) => res.status).sort()).toEqual([201, 400])
+      expect(results.find((res) => res.status === 400)?.body).toEqual({
+        statusCode: 400,
+        code: 'PHOTO_LIMIT_REACHED',
+        message: 'A centre can have at most 12 photos.',
+      })
+      expect(await photoRows()).toHaveLength(12)
+      expect(await inCentre(CENTRE_IDS.jih, (tx) => tx.document.count())).toBe(documents + 1)
+      expect(storedFiles()).toHaveLength(files + 1)
     })
 
     it('refuses what is not a usable photo, with the pipeline codes', async () => {
@@ -286,6 +310,15 @@ describe('SitePhotosController', () => {
       const res = await deletePhoto(defined(seededIds[0]), 'test-sever-admin', 'sever').expect(404)
       expect(res.body).toEqual(RECORD_NOT_FOUND)
       expect(await photoRows()).toHaveLength(seededIds.length)
+    })
+
+    it('answers 400 for an id beyond a 32-bit integer, never a failed query', async () => {
+      const res = await deletePhoto('2147483648').expect(400)
+      expect(res.body).toEqual({
+        statusCode: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'Validation failed (32-bit integer is expected)',
+      })
     })
 
     it('answers 400 for an id that is not a number', async () => {

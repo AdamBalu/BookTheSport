@@ -19,6 +19,7 @@ export const DEFAULT_DOCUMENT_STORE_DIR = './.data/documents'
 const DEFAULT_MAP_TILE_URL_TEMPLATE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const DEV_MAP_TILE_USER_AGENT = 'BookTheSport-dev/0.1 (development; low volume)'
 /** http(s), with the `{z}`, `{x}` and `{y}` placeholders. */
+const HTTPS_URL = /^https:\/\//
 const MAP_TILE_URL_TEMPLATE = /^https?:\/\/(?=\S*\{z\})(?=\S*\{x\})(?=\S*\{y\})\S+$/
 
 /** keycloak/realm-export.json's dev secret of `bookthesport-api-admin`. */
@@ -117,7 +118,11 @@ export const ConfigSchema = Joi.object({
     }),
   // ADR-0029 draft: the static map image of a centre's public page is rendered from these tiles when its location is
   // saved; viewers never contact the tile server. The OSM tile policy requires an identifying User-Agent.
-  MAP_TILE_URL_TEMPLATE: Joi.string().pattern(MAP_TILE_URL_TEMPLATE).default(DEFAULT_MAP_TILE_URL_TEMPLATE),
+  // Stage and production fetch tiles over https only.
+  MAP_TILE_URL_TEMPLATE: Joi.string()
+    .pattern(MAP_TILE_URL_TEMPLATE)
+    .default(DEFAULT_MAP_TILE_URL_TEMPLATE)
+    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.string().pattern(HTTPS_URL, 'https URL') }),
   // Stage and production must name theirs, with a contact; dev and test fall back to the project's identity.
   MAP_TILE_USER_AGENT: Joi.string()
     .trim()

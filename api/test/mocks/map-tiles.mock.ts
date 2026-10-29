@@ -8,6 +8,7 @@ const USER_AGENT = 'BookTheSport-test/1.0 (+mailto:test@bookthesport.invalid)'
 /** Longer than MAP_TILE_TIMEOUT_MS (500). */
 const SLOW_MS = 2_000
 const TILE = 256
+const SVG_TILE = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(TILE)}" height="${String(TILE)}"/>`
 
 interface TileRequest {
   z: number
@@ -23,11 +24,14 @@ class MapTilesFake {
   down = false
   /** Every tile answers after the client's timeout. */
   slow = false
+  /** Every tile answers an SVG: not a raster tile. */
+  svg = false
 
   reset(): void {
     this.requests = []
     this.down = false
     this.slow = false
+    this.svg = false
   }
 }
 
@@ -47,6 +51,7 @@ export const mapTilesHandlers = [
     if (userAgent !== USER_AGENT) return new HttpResponse(null, { status: HttpStatus.FORBIDDEN })
     if (mapTilesFake.slow) await delay(SLOW_MS)
     if (mapTilesFake.down) return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
+    if (mapTilesFake.svg) return new HttpResponse(SVG_TILE, { headers: { 'Content-Type': 'image/png' } })
     return new HttpResponse(new Uint8Array(await tile()), { headers: { 'Content-Type': 'image/png' } })
   }),
 ]

@@ -9,7 +9,7 @@ import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { FILES_TAG } from '../../src/files/config'
 import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { DETAILS_PATH, SITE_TAG } from '../../src/site/config'
+import { DETAILS_PATH, PHOTO_ORDER_PATH, SITE_TAG } from '../../src/site/config'
 import { createTestApp } from '../create-app'
 import { mapTilesFake } from '../mocks/map-tiles.mock'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -247,30 +247,92 @@ describe('SiteDetailsController', () => {
       expect(await inCentre(CENTRE_IDS.jih, (tx) => tx.document.count({ where: { id: secondMapId } }))).toBe(0)
     })
 
-    it('the tile server down: the details save, the map stays as it was, a warning is logged (Review Focus 4)', async () => {
+    it('the tile server down: the details save, a moved point drops its old map, the next save retries (Review Focus 4)', async () => {
+      await put(seeded).expect(200)
+      const oldMapId = defined((await jihSite()).mapDocumentId)
       const warn = jest.spyOn(app.get(CustomLogger), 'warn')
       mapTilesFake.down = true
       const res = await put({ ...seeded, ...NEW_POINT }).expect(200)
+      // No map rather than a map of the old place.
       expect(res.body).toEqual(expectedDetails({ ...NEW_POINT, mapImage: null }))
       expect(await jihSite()).toMatchObject({ ...NEW_POINT, mapDocumentId: null })
+      expect(await inCentre(CENTRE_IDS.jih, (tx) => tx.document.count({ where: { id: oldMapId } }))).toBe(0)
       expect(warn).toHaveBeenCalledWith({
-        message: 'The static map could not be rendered; the details are saved with the previous map.',
+        message: 'The static map could not be rendered; the details are saved without a new map.',
         code: 'MAP_RENDER_FAILED',
         error: 'Request failed with status code 500',
       })
+
+      mapTilesFake.reset()
+      const retried = await put({ ...seeded, ...NEW_POINT }).expect(200)
+      expect(retried.body).toEqual(expectedDetails({ ...NEW_POINT }))
+      expect(mapTilesFake.requests).toHaveLength(6)
     })
 
-    it('the tile server slow: the save is not held up past the timeout and keeps the previous map', async () => {
+    it('the tile server down with the point unchanged: the existing map stays and nothing is fetched', async () => {
       const first = await put(seeded).expect(200)
+      mapTilesFake.reset()
+      mapTilesFake.down = true
+      const res = await put({ ...seeded, tagline: 'Jiný slogan' }).expect(200)
+      expect(res.body).toEqual(expectedDetails({ tagline: 'Jiný slogan', mapImage: first.body.mapImage }))
+      expect(mapTilesFake.requests).toEqual([])
+    })
+
+    it('the tile server slow: the save is not held up past the timeout and shows no map of the old place', async () => {
+      await put(seeded).expect(200)
       const warn = jest.spyOn(app.get(CustomLogger), 'warn')
       mapTilesFake.slow = true
       const started = Date.now()
       const res = await put({ ...seeded, ...NEW_POINT }).expect(200)
       expect(Date.now() - started).toBeLessThan(1_500)
-      expect(res.body).toEqual(expectedDetails({ ...NEW_POINT, mapImage: first.body.mapImage }))
+      expect(res.body).toEqual(expectedDetails({ ...NEW_POINT, mapImage: null }))
       expect(warn).toHaveBeenCalledWith(
         expect.objectContaining({ code: 'MAP_RENDER_FAILED', error: 'timeout of 500ms exceeded' }),
       )
+    })
+
+    it('a tile that is not a raster image (an SVG or an HTML error page) is refused: no map', async () => {
+      const warn = jest.spyOn(app.get(CustomLogger), 'warn')
+      mapTilesFake.svg = true
+      const res = await put(seeded).expect(200)
+      expect(res.body).toEqual(expectedDetails({ mapImage: null }))
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'MAP_RENDER_FAILED', error: 'A map tile is not a raster image (svg).' }),
+      )
+    })
+
+    it('a terms text that differs only in Unicode normalisation (NFD vs NFC) keeps the version', async () => {
+      const res = await put({ ...seeded, termsText: JIH_TERMS.normalize('NFD') }).expect(200)
+      expect(JIH_TERMS.normalize('NFD')).not.toBe(JIH_TERMS)
+      expect(res.body).toEqual(expectedDetails({}))
+      expect(await jihSite()).toMatchObject({ termsText: JIH_TERMS, termsVersion: 1 })
+    })
+
+    it('folds line breaks and tabs of single-line fields into spaces', async () => {
+      const res = await put({ ...seeded, tagline: 'Squash\r\na\tbadminton  \n  v Brně', addressCity: 'Brno\n' }).expect(
+        200,
+      )
+      expect(res.body).toEqual(expectedDetails({ tagline: 'Squash a badminton v Brně' }))
+    })
+
+    it('answers 400 for control characters, NUL included, in any text field', async () => {
+      const res = await put({
+        ...seeded,
+        tagline: 'Squash\u0000',
+        addressNote: 'parkování\u001B[31m',
+        termsText: `${JIH_TERMS}\u0007`,
+        rulesText: 'Pravidla\u007F',
+      }).expect(400)
+      expect(res.body).toEqual({
+        ...BAD_REQUEST,
+        details: [
+          'tagline must not contain control characters.',
+          'addressNote must not contain control characters.',
+          'termsText must not contain control characters.',
+          'rulesText must not contain control characters.',
+        ],
+      })
+      expect(await auditEntries()).toEqual([])
     })
 
     it('accepts three texts at their 50 000-character limit (about 300 kB of Czech UTF-8, over the 100 kB default)', async () => {
@@ -290,6 +352,15 @@ describe('SiteDetailsController', () => {
         ...BAD_REQUEST,
         details: ['termsText must be string or null, string must have at most 50000 characters.'],
       })
+    })
+
+    it('keeps the 100 kB default for every other route: a 200 kB body elsewhere answers 413', async () => {
+      const res = await api()
+        .put(centreUrl('jih', `/${SITE_TAG}/${PHOTO_ORDER_PATH}`))
+        .set(getAuthHeader('test-centre-admin'))
+        .send({ photoIds: [], padding: 'x'.repeat(200_000) })
+        .expect(413)
+      expect(res.body).toEqual({ statusCode: 413, code: 'VALIDATION_FAILED', message: 'request entity too large' })
     })
 
     it('answers 400 for an empty body, listing every field', async () => {

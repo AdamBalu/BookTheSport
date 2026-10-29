@@ -81,7 +81,8 @@ export class SiteDetailsService {
   /**
    * `PUT /site/details` (`@ManualTenantTransaction()`): a new map point renders the static map first, outside any
    * transaction (ADR-0021 draft); then one step saves the details, links the new map Document and audits the change. A
-   * tile failure only leaves the map as it was (Review Focus 4). A replaced map's file is removed after the commit.
+   * tile failure never blocks the save (Review Focus 4): the point is saved without a map, and the next save of the same
+   * point renders it again. A replaced map's file is removed after the commit.
    */
   async update(dto: UpdateSiteDetailsDto): Promise<SiteDetailsDto> {
     const centre = this.scope.centre()
@@ -96,15 +97,17 @@ export class SiteDetailsService {
         select: { latitude: true, longitude: true, mapDocumentId: true },
       }),
     )
-    const needsMap = point !== null && (current.mapDocumentId === null || !samePoint(point, current))
-    const map = needsMap ? await this.tryRenderMap(point) : null
+    const pointChanged = point !== null && !samePoint(point, current)
+    const map =
+      point !== null && (pointChanged || current.mapDocumentId === null) ? await this.tryRenderMap(point) : null
+    // A moved point whose map could not be rendered shows no map rather than the old place; the next save retries.
+    const keepOldMap = point !== null && !pointChanged
 
     const removedFiles: string[] = []
     const save = async (tx: TenantTx, newMapDocumentId: string | null): Promise<void> => {
       const siteId = await lockCentreSite(tx, centreId)
       const site = await tx.centreSite.findUniqueOrThrow({ where: { centreId } })
-      // No point, no map; a point whose map could not be rendered keeps the map it had.
-      const mapDocumentId = point === null ? null : (newMapDocumentId ?? site.mapDocumentId)
+      const mapDocumentId = newMapDocumentId ?? (keepOldMap ? site.mapDocumentId : null)
       const data = this.mapper.patchSiteDetailsFromDto(dto, site, {
         contactPhoneE164: phone,
         mapDocumentId,
@@ -143,13 +146,13 @@ export class SiteDetailsService {
     return this.mapper.mapSiteDetailsToDto(site)
   }
 
-  /** null when the tile server fails or is slow: the save goes on without a new map, and the failure is logged. */
+  /** null when the tile server fails, is slow or answers no raster: the save goes on without a new map (logged). */
   private async tryRenderMap(point: MapPoint): Promise<Buffer | null> {
     try {
       return await this.mapTiles.renderStaticMap(point.latitude, point.longitude)
     } catch (err) {
       this.logger.warn({
-        message: 'The static map could not be rendered; the details are saved with the previous map.',
+        message: 'The static map could not be rendered; the details are saved without a new map.',
         code: 'MAP_RENDER_FAILED',
         error: describeError(err),
       })
