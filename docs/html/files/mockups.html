@@ -2292,17 +2292,17 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           <div class="row between"><span class="muted">Současný zůstatek</span><span class="lbl tnum">1 240 Kč</span></div>
           <div class="stack">
             <p class="lbl">Částka</p>
-            <div class="chips wrap"><button class="chip pill tnum">500 Kč</button><button class="chip pill tnum">1 000 Kč</button><button class="chip pill tnum on">2 000 Kč</button><button class="chip pill tnum">5 000 Kč</button><button class="chip pill">Jiná částka</button></div>
+            <div class="chips wrap" data-topup="1240"><button class="chip pill tnum">500 Kč</button><button class="chip pill tnum">1 000 Kč</button><button class="chip pill tnum on">2 000 Kč</button><button class="chip pill tnum">5 000 Kč</button><button class="chip pill">Jiná částka</button></div>
           </div>
           <div class="card flat stack" style="gap:6px">
             
-            <div class="row between"><span class="muted">Nový zůstatek</span><span class="t-card tnum">3 240 Kč</span></div>
+            <div class="row between"><span class="muted">Nový zůstatek</span><span class="t-card tnum" data-topup-new>3 240 Kč</span></div>
           </div>
           <div class="grid2" data-select-group="single">
             <div class="card tap selectable sel"><div class="row"><span class="ti"><svg><use href="#i-cash"/></svg></span><p class="lbl">Hotově</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
             <div class="card tap selectable"><div class="row"><span class="ti"><svg><use href="#i-card"/></svg></span><p class="lbl">Terminál</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
           </div>
-          <div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Dobito">Dobít 2 000 Kč</button></div>
+          <div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Dobito" data-topup-btn>Dobít 2 000 Kč</button></div>
         </div>
       </div>
     </div>
@@ -3819,6 +3819,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
   document.addEventListener('click',function(ev){var b=ev.target.closest('[data-expand]');if(!b)return;var panel=b.nextElementSibling;if(!panel||!panel.classList.contains('expand'))return;var open=panel.hasAttribute('hidden');
     if(open){panel.removeAttribute('hidden');b.setAttribute('aria-expanded','true');b.querySelector('.lt').textContent='Skrýt';[].forEach.call(panel.querySelectorAll('.hrow,.lbl'),function(r,i){r.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:470,delay:Math.min(i,8)*45,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
     else{panel.setAttribute('hidden','');b.setAttribute('aria-expanded','false');b.querySelector('.lt').textContent='Celý týden'}});
+  document.addEventListener('click',function(ev){var c=ev.target.closest('[data-topup] .chip');if(!c)return;var box=c.closest('[data-topup]'),amt=parseInt(c.textContent.replace(/[^0-9]/g,''),10);if(!amt)return;var base=+box.getAttribute('data-topup'),scope=box.closest('.dialog')||document;var nb=scope.querySelector('[data-topup-new]');if(nb)glide(nb,base+amt);var b=scope.querySelector('[data-topup-btn]');if(b)b.textContent='Dobít '+amt.toLocaleString('cs-CZ')+' Kč'});
   var cal=document.getElementById('rcal');
   if(cal){
     var courts=['Kurt 1','Kurt 2','Kurt 3','Kurt 4','Kurt 5','Kurt 6'],html='<span class="ch"></span>';
