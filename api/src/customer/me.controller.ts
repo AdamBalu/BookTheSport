@@ -34,6 +34,7 @@ export class MeController {
   /** Also syncs the identity (design §6, R4): the account mirror, the profile e-mail, the staff sign-in. */
   @Get()
   @ApiOkResponse({ type: MeDto })
+  @ApiForbiddenResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   get(@User() user: AuthenticatedUser): Promise<MeDto> {
     return this.me.get(user)
@@ -60,6 +61,7 @@ export class MeController {
   @Put(MARKETING_CONSENT_PATH)
   @HttpCode(204)
   @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ErrorDto })
   @ApiNotFoundResponse({ type: ErrorDto })
   setMarketingConsent(@User() user: AuthenticatedUser, @Body() body: MarketingConsentReqDto): Promise<void> {
     return this.me.setMarketingConsent(user, body.granted)

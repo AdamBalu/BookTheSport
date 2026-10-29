@@ -8,6 +8,7 @@ import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { LanguageEnum } from '../centre/centre-context.enum'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
+import { uniqueViolationFields } from '../common/exceptions/unique-violation'
 import { normalizeEmail, UserAccountService } from '../identity/user-account.service'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
@@ -32,6 +33,12 @@ const PROFILE_INCLUDE = {
 
 const profileExists = () =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.PROFILE_EXISTS, 'You already have a profile at this centre.')
+const emailHeldElsewhere = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.ACCOUNT_CONFLICT,
+    'Another account already has a profile with this e-mail address at this centre.',
+  )
 const profileNotFound = () =>
   new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.PROFILE_NOT_FOUND, 'You have no profile at this centre yet.')
 
@@ -191,14 +198,14 @@ export class MeService {
     const email = normalizeEmail(user.email)
     if (!user.emailVerified || !email) return null
     return this.txHost.tx.customerProfile.findFirst({
-      where: { userAccountId: null, emailNormalized: email },
+      where: { centreId: this.centre().id, userAccountId: null, emailNormalized: email },
       select: { id: true, phoneE164: true },
     })
   }
 
   private async findUnclaimedByPhone(phoneE164: string): Promise<boolean> {
     const match = await this.txHost.tx.customerProfile.findFirst({
-      where: { userAccountId: null, phoneE164 },
+      where: { centreId: this.centre().id, userAccountId: null, phoneE164 },
       select: { id: true },
     })
     return match !== null
@@ -207,13 +214,7 @@ export class MeService {
   /** The e-mail is held by a profile another account claimed (its sign-in e-mail has since changed). */
   private async assertEmailFree(emailNormalized: string): Promise<void> {
     const holder = await this.txHost.tx.customerProfile.findFirst({ where: { emailNormalized }, select: { id: true } })
-    if (holder) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.ACCOUNT_CONFLICT,
-        'Another account already has a profile with this e-mail address at this centre.',
-      )
-    }
+    if (holder) throw emailHeldElsewhere()
   }
 
   private async createOwnProfile(
@@ -246,8 +247,9 @@ export class MeService {
       })
       return profile.id
     } catch (err: unknown) {
-      // Review Focus 2: a concurrent onboarding of the same account won the (centre, account) unique.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw profileExists()
+      // A concurrent request won a unique: the e-mail one (another account) or (centre, account) (Review Focus 2).
+      const fields = uniqueViolationFields(err)
+      if (fields) throw fields.includes('email_normalized') ? emailHeldElsewhere() : profileExists()
       throw err
     }
   }
@@ -281,7 +283,8 @@ export class MeService {
       select: { activatedAt: true, lastSignInAt: true },
     })
     const activate = member.activatedAt === null
-    const signedIn = authTime !== null && authTime.getTime() !== member.lastSignInAt?.getTime()
+    // Only forward: an older token (another device, a replayed session) never moves the last sign-in back.
+    const signedIn = authTime !== null && (member.lastSignInAt === null || authTime > member.lastSignInAt)
     if (!activate && !signedIn) return
     await this.txHost.tx.staffMember.update({
       where: { id: staffMemberId },

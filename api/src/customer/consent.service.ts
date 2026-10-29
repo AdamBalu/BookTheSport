@@ -10,23 +10,24 @@ import { ExtendedPrismaClient } from '../prisma/prisma.client'
 export class ConsentService {
   constructor(private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>) {}
 
-  /** Onboarding: terms and privacy granted under the centre's terms version, marketing only when given. */
+  /**
+   * Onboarding: terms and privacy granted under the centre's terms version; marketing granted when given, and recorded
+   * as withdrawn when declined over a granted one (a claimed desk profile may carry the desk's consent).
+   */
   async recordSignUp(
     profile: { centreId: string; customerProfileId: string },
     termsVersion: number,
     marketing: boolean,
   ): Promise<void> {
-    const kinds = [ConsentKind.terms, ConsentKind.privacy, ...(marketing ? [ConsentKind.marketing] : [])]
+    const withdraw = !marketing && (await this.isMarketingGranted(profile.customerProfileId))
+    const records: { kind: ConsentKind; granted: boolean }[] = [
+      { kind: ConsentKind.terms, granted: true },
+      { kind: ConsentKind.privacy, granted: true },
+      ...(marketing || withdraw ? [{ kind: ConsentKind.marketing, granted: marketing }] : []),
+    ]
     const givenAt = new Date()
     await this.txHost.tx.consentRecord.createMany({
-      data: kinds.map((kind) => ({
-        ...profile,
-        kind,
-        granted: true,
-        source: ConsentSource.sign_up,
-        termsVersion,
-        givenAt,
-      })),
+      data: records.map((record) => ({ ...profile, ...record, source: ConsentSource.sign_up, termsVersion, givenAt })),
     })
   }
 

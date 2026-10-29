@@ -27,6 +27,8 @@ interface TokenOptions {
   emailVerified?: boolean
   /** Replaces the identity's e-mail claim as sent (e.g. mixed case, or '' for none). */
   email?: string
+  /** `auth_time` in seconds; null omits the claim, like a Keycloak password grant. Defaults to now. */
+  authTime?: number | null
 }
 
 /** A Bearer header for a realm test user, shaped like a Keycloak access token from the bts flows. */
@@ -46,7 +48,7 @@ export function getAuthHeader(identity: TestUsername, options: TokenOptions = {}
     family_name: identity,
     realm_access: { roles },
     amr: twoFactor ? ['pwd', 'otp'] : ['pwd'],
-    auth_time: Math.floor(Date.now() / 1_000),
+    ...(options.authTime === null ? {} : { auth_time: options.authTime ?? Math.floor(Date.now() / 1_000) }),
     groups: [],
     picture: 'image',
   }

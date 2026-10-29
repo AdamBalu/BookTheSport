@@ -4,6 +4,7 @@ import request from 'supertest'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
 import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from '../../src/customer/config'
+import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
@@ -169,6 +170,71 @@ describe('MeController', () => {
       })
     })
 
+    it('moves lastSignInAt only forward, and leaves it alone without auth_time (password grant)', async () => {
+      const where = { userAccountId: (await accountOf('test-reception')).id }
+      const lastSignIn = async () => (await db.staffMember.findFirstOrThrow({ where })).lastSignInAt
+      const now = Math.floor(Date.now() / 1_000)
+      await api()
+        .get(jih(ME_PATH))
+        .set(getAuthHeader('test-reception', { authTime: now }))
+        .expect(200)
+      expect(await lastSignIn()).toEqual(new Date(now * 1_000))
+      await api()
+        .get(jih(ME_PATH))
+        .set(getAuthHeader('test-reception', { authTime: now - 3_600 }))
+        .expect(200)
+      expect(await lastSignIn()).toEqual(new Date(now * 1_000))
+      await api()
+        .get(jih(ME_PATH))
+        .set(getAuthHeader('test-reception', { authTime: null }))
+        .expect(200)
+      expect(await lastSignIn()).toEqual(new Date(now * 1_000))
+    })
+
+    describe('profile e-mail sync', () => {
+      const profileEmail = async () =>
+        (await db.customerProfile.findUniqueOrThrow({ where: { id: JIH_CUSTOMER_PROFILE } })).emailNormalized
+
+      afterEach(async () => {
+        await seedIdentities(db)
+      })
+
+      it('follows a new verified sign-in e-mail', async () => {
+        const res = await api()
+          .get(jih(ME_PATH))
+          .set(getAuthHeader('test-customer', { email: 'Jana.New@Example.com' }))
+        expect(res.status).toBe(200)
+        expect(res.body.profile.email).toBe('jana.new@example.com')
+        expect(await profileEmail()).toBe('jana.new@example.com')
+      })
+
+      it('never syncs an unverified e-mail', async () => {
+        await api()
+          .get(jih(ME_PATH))
+          .set(getAuthHeader('test-customer', { email: 'unverified@example.com', emailVerified: false }))
+          .expect(200)
+        expect(await profileEmail()).toBe(TEST_IDENTITIES['test-customer'].email)
+      })
+
+      it('skips and logs an e-mail another profile at this centre has', async () => {
+        await db.customerProfile.create({
+          data: { centreId: CENTRE_IDS.jih, emailNormalized: 'desk-only@example.com', language: 'cs' },
+        })
+        const warn = jest.spyOn(app.get(CustomLogger), 'warn')
+        const res = await api()
+          .get(jih(ME_PATH))
+          .set(getAuthHeader('test-customer', { email: 'desk-only@example.com' }))
+        expect(res.status).toBe(200)
+        expect(res.body.profile.email).toBe(TEST_IDENTITIES['test-customer'].email)
+        expect(warn).toHaveBeenCalledWith({
+          message: 'Profile e-mail not synced: another profile at this centre has it.',
+          code: 'PROFILE_EMAIL_CONFLICT',
+          customerProfileId: JIH_CUSTOMER_PROFILE,
+        })
+        warn.mockRestore()
+      })
+    })
+
     it('refuses to sync a token without an e-mail', async () => {
       const res = await api()
         .get(jih(ME_PATH))
@@ -295,6 +361,17 @@ describe('MeController', () => {
     })
 
     it('claims the desk profile by a verified, mixed-case e-mail, keeping the desk names (Review Focus 3)', async () => {
+      // The desk recorded a marketing consent; the customer declines it at onboarding.
+      await db.consentRecord.create({
+        data: {
+          centreId: CENTRE_IDS.jih,
+          customerProfileId: CLAIM_PROFILE,
+          kind: 'marketing',
+          granted: true,
+          source: 'desk',
+          givenAt: new Date('2026-10-01T10:00:00Z'),
+        },
+      })
       const res = await api()
         .post(jih(PROFILE))
         .set(getAuthHeader('test-claimer', { email: ' Test-Claimer@Example.COM ' }))
@@ -318,8 +395,10 @@ describe('MeController', () => {
         account.id,
       )
       expect(await consentsOf(CLAIM_PROFILE)).toEqual([
+        { kind: 'marketing', granted: true, source: 'desk', termsVersion: null },
         { kind: 'terms', granted: true, source: 'sign_up', termsVersion: 1 },
         { kind: 'privacy', granted: true, source: 'sign_up', termsVersion: 1 },
+        { kind: 'marketing', granted: false, source: 'sign_up', termsVersion: 1 },
       ])
     })
 

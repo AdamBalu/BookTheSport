@@ -2,10 +2,10 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { Prisma } from '../../generated/prisma'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
+import { uniqueViolationFields } from '../common/exceptions/unique-violation'
 import { normalizeEmail } from '../identity/user-account.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore } from '../tenancy/centre-context.store'
@@ -72,7 +72,7 @@ export class WalkInService {
       return this.mapper.mapWalkInToDto({ ...profile, phoneE164 }, person)
     } catch (err: unknown) {
       // A concurrent request created a profile with the same e-mail first.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw emailTaken()
+      if (uniqueViolationFields(err)?.includes('email_normalized')) throw emailTaken()
       throw err
     }
   }

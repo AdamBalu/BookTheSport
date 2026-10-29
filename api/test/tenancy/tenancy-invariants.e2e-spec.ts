@@ -296,6 +296,27 @@ describe('Tenancy invariants', () => {
       ).rejects.toThrow(/permission denied/)
     })
 
+    it('app_sync_user_account writes nothing for an unchanged identity, and updates a changed one', async () => {
+      const sync = (last: string) =>
+        asApp(
+          null,
+          (tx) => tx.$queryRaw<{ id: string }[]>`
+          SELECT app_sync_user_account('invariants-no-op', 'no-op@example.com', 'Jan', ${last})::text AS id`,
+        )
+      const updatedAt = async () => {
+        const [row] = await db.$queryRaw<{ updatedAt: Date; xmin: string }[]>`
+          SELECT updated_at AS "updatedAt", xmin::text AS xmin FROM identity_user_account
+          WHERE keycloak_subject = 'invariants-no-op'`
+        return row
+      }
+      const created = await sync('Novák')
+      const before = await updatedAt()
+      expect(await sync('Novák')).toEqual(created) // same id from the fallback SELECT
+      expect(await updatedAt()).toEqual(before) // same updated_at and same row version: no write at all
+      expect(await sync('Nováček')).toEqual(created)
+      expect((await updatedAt())?.xmin).not.toBe(before?.xmin)
+    })
+
     it('app_sync_user_account normalises the e-mail and rejects one held by another subject', async () => {
       const rows = await asApp(null, async (tx) => {
         const [synced] = await tx.$queryRaw<{ id: string }[]>`
