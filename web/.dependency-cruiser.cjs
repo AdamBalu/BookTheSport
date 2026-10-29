@@ -48,6 +48,13 @@ module.exports = {
       from: {},
       to: { path: '(^|/)\\.\\./(api|web|mobile|e2e)/' },
     },
+    {
+      name: 'components-not-to-features',
+      comment: 'Shared components are feature-agnostic: src/components never imports a feature folder.',
+      severity: 'error',
+      from: { path: '^src/components/' },
+      to: { path: '^src/features/' },
+    },
     // Architectural boundaries go here, one named rule per boundary (CLAUDE.md "Static analysis doctrine" 7):
     // {
     //   name: 'features-not-to-each-other',

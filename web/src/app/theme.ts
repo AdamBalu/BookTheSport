@@ -1,18 +1,229 @@
-// src/app/theme.ts — the bridge; extend HERE when a value is missing, never inline in a component
-import { createTheme } from '@mui/material/styles'
+import { createTheme, type CSSObject, type CSSProperties, type Theme } from '@mui/material/styles'
 
-import { tokens } from './tokens'
+import { type CentreBrand, deriveBrand } from './brand'
+import { motion, ms, pressable } from './motion'
+import { mockupTokens, tokens } from './tokens'
 
-export const theme = createTheme({
-  cssVariables: true, // required — emits the palette as --mui-* custom properties
-  palette: {
-    primary: { main: tokens.primary },
-    success: { main: tokens.success },
-    warning: { main: tokens.warning },
-    error: { main: tokens.error },
-    background: { default: tokens.bg, paper: tokens.paper },
-    divider: tokens.divider,
-  },
-  shape: { borderRadius: tokens.radius },
-  spacing: 8, // theme.spacing(n) everywhere — no raw px in components
+type Shadows = { card: string; popover: string }
+type TypeScale = { size: number; weight: number; lineHeight: number; letterSpacing?: string }
+
+/* eslint-disable @typescript-eslint/consistent-type-definitions -- MUI theme augmentation merges only through interfaces */
+declare module '@mui/material/styles' {
+  interface CssThemeVariables {
+    enabled: true
+  }
+  interface Palette {
+    accentTint: string
+    accentStrong: string
+    successTint: string
+    scrim: string
+    shadow: Shadows
+  }
+  interface PaletteOptions {
+    accentTint?: string
+    accentStrong?: string
+    successTint?: string
+    scrim?: string
+    shadow?: Shadows
+  }
+  interface TypographyVariants {
+    figure: CSSProperties
+    groupLabel: CSSProperties
+    weekday: CSSProperties
+    legend: CSSProperties
+  }
+  interface TypographyVariantsOptions {
+    figure?: CSSProperties
+    groupLabel?: CSSProperties
+    weekday?: CSSProperties
+    legend?: CSSProperties
+  }
+}
+
+declare module '@mui/material/Typography' {
+  interface TypographyPropsVariantOverrides {
+    figure: true
+    groupLabel: true
+    weekday: true
+    legend: true
+  }
+}
+/* eslint-enable @typescript-eslint/consistent-type-definitions */
+
+const SPACING_UNIT = 2
+
+export const layout = {
+  gap: tokens.space.gap / SPACING_UNIT,
+  section: tokens.space.section / SPACING_UNIT,
+  card: tokens.space.cardPadding / SPACING_UNIT,
+  chipY: tokens.space.gap / SPACING_UNIT,
+  chipX: (tokens.space.cardPadding * 0.8) / SPACING_UNIT,
+} as const
+
+export const px = (value: number) => `${value.toString()}px`
+
+const scale = ({ size, weight, lineHeight, letterSpacing }: TypeScale): CSSProperties => ({
+  fontSize: px(size),
+  fontWeight: weight,
+  lineHeight,
+  ...(letterSpacing ? { letterSpacing } : {}),
 })
+
+const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
+  const color = tokens.color[mode]
+  const accent = deriveBrand(brand?.accent ?? tokens.color.light.accent)[mode]
+  return {
+    palette: {
+      primary: { main: accent.accent, contrastText: accent.onAccent, dark: accent.accentStrong },
+      success: { main: color.success },
+      warning: { main: color.warning },
+      error: { main: color.danger },
+      background: { default: color.canvas, paper: color.surface },
+      text: { primary: color.text, secondary: color.textMuted },
+      divider: color.border,
+      accentTint: accent.accentTint,
+      accentStrong: accent.accentStrong,
+      successTint: color.successTint,
+      scrim: mockupTokens.color[mode].scrim,
+      shadow: {
+        card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,
+        popover: `${mockupTokens.shadow.popover}, ${mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark}`,
+      },
+    },
+  }
+}
+
+const focusRing = (theme: Theme): CSSObject => ({
+  '&.Mui-focusVisible, &:focus-visible': {
+    outline: `${px(mockupTokens.space.focusRing)} solid ${theme.vars.palette.primary.main}`,
+    outlineOffset: px(mockupTokens.space.focusRing),
+  },
+})
+
+export const createAppTheme = (brand?: CentreBrand | null): Theme =>
+  createTheme({
+    cssVariables: { colorSchemeSelector: 'class' },
+    colorSchemes: { light: scheme('light', brand ?? null), dark: scheme('dark', brand ?? null) },
+    spacing: SPACING_UNIT,
+    shape: { borderRadius: tokens.space.radius },
+    // @fontsource-variable registers the family as "Manrope Variable"; the §7 stack follows it.
+    typography: {
+      fontFamily: `'Manrope Variable', ${tokens.font.family}`,
+      h1: scale(tokens.type.pageTitle),
+      h2: scale(tokens.type.cardTitle),
+      body1: scale(tokens.type.body),
+      button: { ...scale(tokens.type.button), textTransform: 'none' },
+      subtitle1: scale(tokens.type.label),
+      caption: scale(tokens.type.caption),
+      figure: { ...scale(tokens.type.figure), fontVariantNumeric: 'tabular-nums' },
+      groupLabel: scale(mockupTokens.type.groupLabel),
+      weekday: scale(mockupTokens.type.weekday),
+      legend: scale(mockupTokens.type.legend),
+    },
+    transitions: { easing: { easeOut: motion.ease, easeInOut: motion.ease } },
+    components: {
+      MuiButtonBase: { defaultProps: { disableRipple: true } },
+      MuiCssBaseline: {
+        styleOverrides: (theme: Theme) => ({
+          body: {
+            backgroundColor: theme.vars.palette.background.default,
+            color: theme.vars.palette.text.primary,
+            WebkitFontSmoothing: 'antialiased',
+          },
+        }),
+      },
+      MuiTypography: {
+        defaultProps: {
+          variantMapping: { figure: 'p', groupLabel: 'p', weekday: 'span', legend: 'span', subtitle1: 'p' },
+        },
+        styleOverrides: { caption: ({ theme }) => ({ color: theme.vars.palette.text.secondary }) },
+      },
+      MuiButton: {
+        defaultProps: { disableElevation: true, variant: 'contained' },
+        styleOverrides: {
+          root: ({ theme }) => ({
+            minHeight: px(tokens.space.minTarget),
+            height: px(tokens.space.buttonHeight),
+            paddingInline: theme.spacing(11),
+            borderRadius: theme.shape.borderRadius,
+            gap: theme.spacing(4),
+            whiteSpace: 'nowrap',
+            ...pressable(),
+            ...focusRing(theme),
+          }),
+          sizeSmall: ({ theme }) => ({
+            height: px(tokens.space.minTarget),
+            paddingInline: theme.spacing(8),
+            borderRadius: px(mockupTokens.space.controlRadius),
+            ...scale(tokens.type.label),
+          }),
+          text: ({ theme }) => ({ '&:hover': { backgroundColor: theme.vars.palette.accentTint } }),
+        },
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            width: px(tokens.space.minTarget),
+            height: px(tokens.space.minTarget),
+            borderRadius: px(mockupTokens.space.controlRadius),
+            color: theme.vars.palette.text.primary,
+            '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+            ...pressable(),
+            ...focusRing(theme),
+          }),
+        },
+      },
+      MuiInputBase: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            height: px(tokens.space.buttonHeight),
+            borderRadius: theme.shape.borderRadius,
+            backgroundColor: theme.vars.palette.background.paper,
+            boxShadow: theme.vars.palette.shadow.card,
+            paddingInline: theme.spacing(layout.card),
+            transition: `box-shadow ${ms(motion.state)} ${motion.ease}`,
+            '&.Mui-focused': {
+              boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.primary.main}`,
+            },
+          }),
+          input: { padding: 0 },
+        },
+      },
+      MuiCard: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            border: 'none',
+            boxShadow: theme.vars.palette.shadow.card,
+            padding: theme.spacing(layout.card),
+          }),
+        },
+      },
+      MuiPopover: {
+        styleOverrides: {
+          paper: ({ theme }) => ({
+            borderRadius: theme.shape.borderRadius,
+            boxShadow: theme.vars.palette.shadow.popover,
+            backgroundImage: 'none',
+          }),
+        },
+      },
+      MuiBackdrop: {
+        styleOverrides: {
+          root: ({ theme }) => ({ '&:not(.MuiBackdrop-invisible)': { backgroundColor: theme.vars.palette.scrim } }),
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: ({ theme }) => ({
+            backgroundColor: theme.vars.palette.text.primary,
+            color: theme.vars.palette.background.default,
+            borderRadius: px(mockupTokens.space.tooltipRadius),
+            padding: theme.spacing(3, 4.5),
+            ...scale(mockupTokens.type.tooltip),
+          }),
+        },
+      },
+    },
+  })
+
+export const theme = createAppTheme()

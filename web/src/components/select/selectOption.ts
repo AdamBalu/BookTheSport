@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react'
+
+export type AppSelectOption<V extends string = string> = {
+  value: V
+  label: string
+  disabledReason?: string
+  icon?: ReactNode
+  adornment?: ReactNode
+  tooltip?: string
+}
+
+export const SEARCH_THRESHOLD = 10
+
+export const optionId = (listboxId: string, index: number) => `${listboxId}-option-${index.toString()}`
+
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase()
+
+export const filterOptions = <V extends string>(options: readonly AppSelectOption<V>[], query: string) => {
+  const needle = fold(query.trim())
+  return needle ? options.filter((option) => fold(option.label).includes(needle)) : options
+}
+
+export const startsWith = (option: AppSelectOption, prefix: string) => fold(option.label).startsWith(fold(prefix))

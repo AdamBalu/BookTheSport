@@ -1,0 +1,106 @@
+import { useTranslation } from 'react-i18next'
+import { Tooltip } from '@mui/material'
+
+import { CheckIcon } from 'src/components/icons/icons'
+import { useSettled } from 'src/components/motion/useSettled'
+
+import { Empty, Option, OptionLabel, PopoverList, Reason, SheetList } from './AppSelect.styles'
+import { type AppSelectOption, optionId } from './selectOption'
+
+import type { KeyboardEvent } from 'react'
+
+type SelectListboxProps<V extends string> = {
+  id: string
+  label: string
+  options: readonly AppSelectOption<V>[]
+  selected: V | null
+  activeIndex: number
+  sheet: boolean
+  focusable: boolean
+  onPick: (option: AppSelectOption<V>) => void
+  onHover: (index: number) => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+const focusOnMount = (node: HTMLElement | null) => {
+  node?.focus()
+}
+
+export const SelectListbox = <V extends string>({
+  id,
+  label,
+  options,
+  selected,
+  activeIndex,
+  sheet,
+  focusable,
+  onPick,
+  onHover,
+  onKeyDown,
+}: SelectListboxProps<V>) => {
+  const { t } = useTranslation()
+  const settled = useSettled()
+
+  if (options.length === 0) return <Empty role="status">{t('components.select.noResults')}</Empty>
+
+  const items = options.map((option, index) => {
+    const row = (
+      <Option
+        key={option.value}
+        id={optionId(id, index)}
+        role="option"
+        aria-selected={option.value === selected}
+        aria-disabled={option.disabledReason ? true : undefined}
+        data-active={index === activeIndex}
+        onClick={() => {
+          if (!option.disabledReason) onPick(option)
+        }}
+        onMouseMove={() => {
+          onHover(index)
+        }}
+      >
+        {option.icon && <span className="lead">{option.icon}</span>}
+        <OptionLabel>
+          {option.label}
+          {option.disabledReason && (
+            <>
+              {' '}
+              <Reason>· {option.disabledReason}</Reason>
+            </>
+          )}
+        </OptionLabel>
+        {option.adornment}
+        <CheckIcon className="check" />
+      </Option>
+    )
+    return option.tooltip ? (
+      <Tooltip key={option.value} title={option.tooltip} placement="right" disableInteractive>
+        {row}
+      </Tooltip>
+    ) : (
+      row
+    )
+  })
+
+  const listProps = {
+    id,
+    role: 'listbox',
+    'aria-label': label,
+    ...(focusable
+      ? {
+          ref: focusOnMount,
+          tabIndex: 0,
+          onKeyDown,
+          'aria-activedescendant': options[activeIndex] ? optionId(id, activeIndex) : undefined,
+        }
+      : {}),
+  }
+
+  return sheet ? (
+    <SheetList settled={settled} {...listProps}>
+      {items}
+    </SheetList>
+  ) : (
+    <PopoverList {...listProps}>{items}</PopoverList>
+  )
+}

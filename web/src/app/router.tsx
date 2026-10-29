@@ -6,7 +6,7 @@ import { DemoView } from 'src/features/demo/DemoView'
 
 import { AppLayout } from './AppLayout'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
-import { DEMO_ROUTE } from './routes'
+import { DEMO_ROUTE, DEV_COMPONENTS_ROUTE } from './routes'
 
 export const router = createBrowserRouter([
   {
@@ -25,4 +25,16 @@ export const router = createBrowserRouter([
       },
     ],
   },
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: DEV_COMPONENTS_ROUTE,
+          errorElement: <RouteErrorBoundary />,
+          lazy: async () => {
+            const { ComponentShowcase } = await import('src/features/dev-showcase/ComponentShowcase')
+            return { Component: ComponentShowcase }
+          },
+        },
+      ]
+    : []),
 ])

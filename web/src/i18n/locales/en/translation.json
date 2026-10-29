@@ -10,6 +10,7 @@
     "loading": "Loading",
     "action": {
       "cancel": "Cancel",
+      "close": "Close",
       "reload": "Reload",
       "save": "Save",
       "toggleNavigation": "Toggle navigation"
@@ -18,6 +19,85 @@
       "forbidden": "You do not have access to this page.",
       "save": "Saving failed. Try again.",
       "unexpected": "Something went wrong."
+    }
+  },
+  "errors": {
+    "NOT_FOUND": "We could not find what you were looking for.",
+    "CENTRE_NOT_FOUND": "This centre does not exist.",
+    "CONFLICT": "Someone else changed this in the meantime. Reload and try again.",
+    "VALIDATION_FAILED": "Some values are not valid.",
+    "UNAUTHORIZED": "Please sign in.",
+    "FORBIDDEN": "You do not have access to this.",
+    "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
+    "INTERNAL": "Something went wrong."
+  },
+  "components": {
+    "select": {
+      "trigger": "{{label}}: {{value}}",
+      "search": "Search",
+      "noResults": "Nothing found",
+      "confirm": "Confirm {{label}}"
+    },
+    "date": {
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "free": "Free",
+      "soldOut": "Full",
+      "dayFree": "{{day}}, free",
+      "daySoldOut": "{{day}}, full",
+      "show": "Show {{date}}",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "apply": "Apply"
+    }
+  },
+  "devShowcase": {
+    "title": "Shared components",
+    "scheme": {
+      "label": "Colour scheme",
+      "system": "Device",
+      "light": "Fresh snow",
+      "dark": "Winter night"
+    },
+    "languages": {
+      "cs": "Čeština",
+      "en": "English"
+    },
+    "language": "Language",
+    "dropdown": {
+      "title": "Dropdown — open",
+      "activity": "Sport",
+      "courtSlot": "Saturday 1 Nov · 15:00–16:00 · Tennis",
+      "courtLabel": "Court",
+      "courtHeading": "Courts free at this time",
+      "courtSheetTitle": "Choose a court",
+      "courtSheetSubtitle": "Saturday 1 Nov · 15:00–16:00 · same price",
+      "customer": "Customer",
+      "customerSheetTitle": "Choose a customer",
+      "outOfSeason": "out of season"
+    },
+    "datePicker": {
+      "title": "Date pickers",
+      "trigger": "Other date",
+      "sheetTitle": "Choose a day",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "staticData": "Availability here is static showcase data; no api is called."
+    },
+    "sport": {
+      "squash": "Squash",
+      "badminton": "Badminton",
+      "padel": "Padel",
+      "tennis": "Tennis",
+      "beachVolleyball": "Beach volleyball"
+    },
+    "court": {
+      "name": "Court {{number}}",
+      "carpet": "Carpet",
+      "indoor": "Indoor",
+      "hard": "Hard court",
+      "clay": "Clay",
+      "outdoor": "Outdoor court"
     }
   },
   "demo": {

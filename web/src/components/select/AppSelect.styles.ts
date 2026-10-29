@@ -1,0 +1,116 @@
+import { styled } from '@mui/material/styles'
+
+import { staggerChildren, trackHover } from 'src/app/motion'
+import { layout, px } from 'src/app/theme'
+import { mockupTokens, tokens } from 'src/app/tokens'
+
+const { space } = mockupTokens
+
+export const PopoverBody = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(1),
+  padding: theme.spacing(3),
+  minWidth: space.popoverMinWidth,
+}))
+
+export const PopoverList = styled('ul')(({ theme }) => ({
+  listStyle: 'none',
+  margin: 0,
+  padding: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(1),
+  outline: 'none',
+}))
+
+export const SheetList = styled('ul', { shouldForwardProp: (prop) => prop !== 'settled' })<{ settled: boolean }>(
+  ({ theme, settled }) => ({
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+    flex: '0 1 auto',
+    minHeight: 0,
+    overflowY: 'auto',
+    backgroundColor: theme.vars.palette.background.paper,
+    borderRadius: theme.shape.borderRadius,
+    boxShadow: theme.vars.palette.shadow.card,
+    outline: 'none',
+    '& > li': {
+      minHeight: space.listItemHeight,
+      padding: theme.spacing(7, layout.card),
+      gap: theme.spacing(6),
+      borderRadius: 0,
+    },
+    '& > li + li': { borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}` },
+    '& > li:first-of-type': { borderTopLeftRadius: tokens.space.radius, borderTopRightRadius: tokens.space.radius },
+    '& > li:last-of-type': {
+      borderBottomLeftRadius: tokens.space.radius,
+      borderBottomRightRadius: tokens.space.radius,
+    },
+    ...(settled ? {} : staggerChildren()),
+  }),
+)
+
+export const Option = styled('li')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(0, 6),
+  borderRadius: space.optionRadius,
+  cursor: 'pointer',
+  fontSize: px(tokens.type.label.size),
+  ...trackHover('background-color'),
+  '& .lead': { display: 'inline-flex', color: theme.vars.palette.text.secondary },
+  '& .check': { color: theme.vars.palette.primary.main, visibility: 'hidden', flex: '0 0 auto' },
+  '&:hover, &[data-active="true"]': { backgroundColor: theme.vars.palette.accentTint },
+  '&[aria-selected="true"]': {
+    fontWeight: tokens.type.label.weight,
+    color: theme.vars.palette.accentStrong,
+    backgroundColor: theme.vars.palette.accentTint,
+    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
+    '& .check': { visibility: 'visible' },
+  },
+  '&[aria-disabled="true"]': {
+    opacity: space.disabledOpacity,
+    cursor: 'default',
+    '&:hover': { backgroundColor: 'transparent' },
+  },
+}))
+
+export const OptionLabel = styled('span')({ flex: '1 1 auto', minWidth: 0 })
+
+export const Reason = styled('span')(({ theme }) => ({
+  ...theme.typography.caption,
+  color: theme.vars.palette.text.secondary,
+}))
+
+export const Heading = styled('p')(({ theme }) => ({
+  ...theme.typography.groupLabel,
+  color: theme.vars.palette.text.secondary,
+  margin: 0,
+  padding: theme.spacing(4, 6, 2),
+}))
+
+export const SearchBox = styled('div')(({ theme }) => ({
+  position: 'sticky',
+  top: 0,
+  zIndex: 1,
+  backgroundColor: theme.vars.palette.background.paper,
+  '& .MuiInputBase-root': {
+    width: '100%',
+    gap: theme.spacing(layout.gap / 2 + 1),
+    backgroundColor: theme.vars.palette.background.default,
+    boxShadow: 'none',
+    color: theme.vars.palette.text.primary,
+  },
+  '& .MuiInputBase-root.Mui-focused': { backgroundColor: theme.vars.palette.background.paper },
+  '& .MuiInputBase-root > svg': { color: theme.vars.palette.text.secondary },
+}))
+
+export const Empty = styled('p')(({ theme }) => ({
+  ...theme.typography.caption,
+  margin: 0,
+  padding: theme.spacing(6),
+}))

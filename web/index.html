@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>BookTheSport</title>
+    <!-- Boot shell: the base canvas before the bundle paints (docs/design-language.md §2); the theme takes over on render. -->
+    <style>
+      html { background: #f7f9fb; color: #14202b; }
+      @media (prefers-color-scheme: dark) { html { background: #0e141a; color: #e8eef3; } }
+    </style>
     <script src="/env.js"></script>
   </head>
   <body>

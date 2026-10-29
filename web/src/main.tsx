@@ -5,6 +5,8 @@ import * as Sentry from '@sentry/react'
 import { App } from 'src/app/App'
 import { env } from 'src/config/env'
 
+import '@fontsource-variable/manrope'
+
 if (env.SENTRY_DSN) {
   Sentry.init({
     dsn: env.SENTRY_DSN,

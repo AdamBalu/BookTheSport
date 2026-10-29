@@ -1,15 +1,20 @@
 import { initReactI18next } from 'react-i18next'
-import i18n from 'i18next'
+import { createInstance, type i18n as I18n } from 'i18next'
 
-import translation from './locales/en/translation.json'
+import cs from './locales/cs/translation.json'
+import en from './locales/en/translation.json'
 
-const UI_LANGUAGE = 'en' // per project — CLAUDE.md
+export type Language = 'cs' | 'en'
 
-void i18n.use(initReactI18next).init({
-  lng: UI_LANGUAGE,
-  resources: { [UI_LANGUAGE]: { translation } },
-  interpolation: { escapeValue: false },
-  initAsync: false, // bundled resources: initialise synchronously, before the first render
-})
+export const initI18n = (language: Language): I18n => {
+  const instance = createInstance()
+  void instance.use(initReactI18next).init({
+    lng: language,
+    resources: { cs: { translation: cs }, en: { translation: en } },
+    interpolation: { escapeValue: false },
+    initAsync: false,
+  })
+  return instance
+}
 
-export { i18n }
+export const i18n = initI18n('en')
