@@ -2051,7 +2051,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-8, AUTH-5, CAL-3, PRC-4, BKG-5</span>
       <h3>New booking from an empty slot</h3>
-      <p>Clicking "+" on an empty slot opens this dialog with court and start time pre-filled. Length buttons glide the price. The price uses the lowest price across the customer's groups and says which group won (PRC-4). Second state: walk-in with only name and phone creates a claimable profile (AUTH-5); "Zaplatit později" is offered only where the admin allows pay later for the activity, group or customer (BKG-5). "Zaplatit teď" opens Přijmout platbu right after creating.</p>
+      <p>Clicking "+" on an empty slot opens this dialog with court and start time pre-filled. Length buttons glide the price. The price uses the lowest price across the customer's groups and says which group won (PRC-4). Second state: walk-in with only name and phone creates a claimable profile (AUTH-5); "Zaplatit později" is offered only where the admin allows pay later for the activity, group or customer (BKG-5). "Zaplatit teď" opens Přijmout platbu right after creating. Third state: typing in the customer field opens a ranked dropdown over the dialog — at most 6 rows (exact phone or card match first, then customers with a booking today, then recent visitors), a count with "Zobrazit všech 37" to the filtered customer list, and "Nový zákazník" for someone not yet in the system. Arrows move, Enter picks.</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -2074,7 +2074,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               <div class="field">
                 <label>Délka</label>
-                <div class="seg full"><button data-glide="185">30 min</button><button data-glide="185">30 min</button><button class="on" data-glide="370">60 min</button><button data-glide="555">90 min</button><button data-glide="740">120 min</button></div>
+                <div class="seg full"><button data-glide="185">30 min</button><button class="on" data-glide="370">60 min</button><button data-glide="555">90 min</button><button data-glide="740">120 min</button></div>
               </div>
               <div class="field">
                 <label for="rc-nb-cust">Zákazník</label>
@@ -2108,7 +2108,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <span class="ti muted"><svg><use href="#i-court"/></svg></span>
             <div class="grow"><p class="lbl">Squash · Kurt 3</p><p class="cap tnum">Čt 30. 10. · od 17:00</p></div>
           </div>
-          <div class="seg full"><button data-glide="220">30 min</button><button data-glide="220">30 min</button><button class="on" data-glide="440">60 min</button><button data-glide="660">90 min</button><button data-glide="880">120 min</button></div>
+          <div class="seg full"><button data-glide="220">30 min</button><button class="on" data-glide="440">60 min</button><button data-glide="660">90 min</button><button data-glide="880">120 min</button></div>
           <div class="grid2">
             <div class="field"><label for="rc-wi-name">Jméno</label><input id="rc-wi-name" class="input" value="Martin Šťastný"></div>
             <div class="field"><label for="rc-wi-phone">Telefon</label><input id="rc-wi-phone" class="input focus tnum" value="+420 608 22"></div>
@@ -2120,6 +2120,33 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="card flat row" aria-disabled="true"><span class="ti muted"><svg><use href="#i-lock"/></svg></span><div><p class="lbl muted">Zaplatit později</p><p class="cap">Pro walk-in nepovoleno</p></div></div>
           </div>
           <div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Vytvořeno">Vytvořit rezervaci</button></div>
+        </div>
+      </div>
+    
+      <div class="scrim" style="border-radius:20px;width:600px;max-width:100%;align-items:flex-start">
+        <div class="dialog">
+          <div class="row"><p class="t-card grow">Nová rezervace</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+          <div class="card flat row"><span class="ti muted"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Squash · Kurt 3</p><p class="cap tnum">Čt 30. 10. · 17:00–18:00</p></div></div>
+          <div class="field">
+            <label for="rc-nb-cust2">Zákazník</label>
+            <div class="search-anchor" style="max-width:none;flex:none">
+              <div class="input-wrap"><span class="ti"><svg><use href="#i-search"/></svg></span><input id="rc-nb-cust2" class="input with-icon focus" value="nov" aria-expanded="true"></div>
+              <div class="pop search-pop" role="listbox" aria-label="Nalezení zákazníci">
+                <div class="list" style="box-shadow:none">
+                    <div class="item tap rc-active" role="option" aria-selected="true"><span class="avatar">JN</span><div class="grow"><p class="lbl">Jana <span class="rc-hl">Nov</span>áková</p><p class="cap tnum">+420 604 123 456</p></div><span class="badge b-paid">Dnes 18:00</span></div>
+                    <div class="item tap" role="option"><span class="avatar">PN</span><div class="grow"><p class="lbl">Petr <span class="rc-hl">Nov</span>ák</p><p class="cap tnum">+420 777 908 112</p></div><span class="badge b-paid">Člen</span></div>
+                    <div class="item tap" role="option"><span class="avatar">KN</span><div class="grow"><p class="lbl">Kateřina <span class="rc-hl">Nov</span>áková</p><p class="cap tnum">+420 731 555 210</p></div><span class="badge b-benefit">MultiSport</span></div>
+                    <div class="item tap" role="option"><span class="avatar">TN</span><div class="grow"><p class="lbl">Tereza <span class="rc-hl">Nov</span>áčková</p><p class="cap tnum">+420 602 314 870</p></div><span class="badge b-noshow">Blokace</span></div>
+                    <div class="item tap" role="option"><span class="avatar">MN</span><div class="grow"><p class="lbl">Martin <span class="rc-hl">Nov</span>otný</p><p class="cap tnum">+420 721 640 115</p></div></div>
+                    <div class="item tap" role="option"><span class="avatar">EN</span><div class="grow"><p class="lbl">Eva <span class="rc-hl">Nov</span>á</p><p class="cap tnum">+420 605 118 902</p></div><span class="badge b-student">Student</span></div>
+                </div>
+                <div class="search-foot row between cap"><span class="tnum">6 z 37 · upřesněte jménem nebo telefonem</span><button class="btn link" style="height:32px;font-size:13px">Zobrazit všech 37</button></div>
+                <div class="divider"></div>
+                <div class="opt" style="color:var(--primary);font-weight:600"><span class="ti" style="color:var(--primary)"><svg><use href="#i-plus"/></svg></span><span class="grow">Nový zákazník</span><span class="cap">jméno + telefon</span></div>
+              </div>
+            </div>
+          </div>
+          <div style="height:470px"></div>
         </div>
       </div>
     </div>

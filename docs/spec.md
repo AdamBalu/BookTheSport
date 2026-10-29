@@ -240,6 +240,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 ### 4.7 Customer search and customer card (CUS)
 
 - **CUS-1 (P1)** **One search box finds anyone instantly (owner)** by part of a name (ignoring diacritics and case), phone, e-mail, membership number or a scanned QR code. Results appear while typing, within 300 ms at the 95th percentile for a centre with 50,000 customers **(call)**.
+- **CUS-6 (P1)** **Many matches stay short (owner).** Every customer search and picker shows at most a handful of ranked results (exact phone or card match first, then customers with a booking today, then recent visitors), the total count with a prompt to refine, a link to the full filtered list, and, in pickers, "Nový zákazník" for someone not yet in the system. Results float over the page as a dropdown and never push content down.
 - **CUS-2 (P1)** The **customer card** shows, on one screen: contact details, customer groups with valid-until dates, student status, credit balance, passes with what is left, membership, today's and upcoming bookings, unpaid items, no-show and late-cancellation count, a booking block if any, and staff notes (family members join in P4).
 - **CUS-3 (P1)** Every action reception needs starts from the card: book, take payment, top up credit, sell a pass or voucher, mark student status, check in.
 - **CUS-4 (P1)** Staff can merge duplicate customer profiles.
