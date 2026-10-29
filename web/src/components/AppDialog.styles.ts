@@ -1,7 +1,8 @@
-import { Button } from '@mui/material'
+import { Button, Dialog } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
+import { mockupTokens } from 'src/app/tokens'
 
 // Mockup .dialog: the title row, the content and the actions 20 px apart (the paper itself is themed).
 export const Surface = styled('form')(({ theme }) => ({
@@ -31,3 +32,5 @@ export const SecondaryButton = styled(Button)(({ theme }) => ({
   color: theme.vars.palette.text.primary,
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
 }))
+
+export const WideDialog = styled(Dialog)({ '& .MuiDialog-paper': { maxWidth: mockupTokens.editor.textDialogWidth } })

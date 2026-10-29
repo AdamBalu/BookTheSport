@@ -24,13 +24,6 @@ export const Columns = styled('div')(({ theme }) => ({
   },
 }))
 
-export const Column = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-  minWidth: 0,
-}))
-
 export const IdentityCard = styled(Card)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',

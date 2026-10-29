@@ -328,5 +328,72 @@
     "empty": "Centrum tento text zatím nezveřejnilo. Zeptejte se prosím na recepci.",
     "back": "Zpět",
     "backToHome": "Zpět na stránku centra"
+  },
+  "siteDetails": {
+    "title": "Veřejné údaje centra",
+    "subtitle": "Zobrazují se na veřejné stránce centra",
+    "back": "Zpět na vzhled",
+    "save": "Uložit změny",
+    "saved": "Uloženo",
+    "loadError": "Údaje centra se nepodařilo načíst",
+    "about": {
+      "title": "O centru",
+      "tagline": "Krátký popis",
+      "description": "Text o centru"
+    },
+    "address": {
+      "title": "Adresa a mapa",
+      "street": "Ulice a číslo",
+      "postalCode": "PSČ",
+      "city": "Město",
+      "note": "Poznámka"
+    },
+    "location": {
+      "latitude": "Zeměpisná šířka",
+      "longitude": "Zeměpisná délka",
+      "invalid": "Zadejte číslo, například 49,1712.",
+      "mapAlt": "Mapa s polohou centra",
+      "mapPlaceholder": "Mapa",
+      "mapCaption": "© OpenStreetMap contributors · obrázek mapy se vytvoří při uložení"
+    },
+    "contacts": {
+      "title": "Kontakty",
+      "phone": "Telefon",
+      "email": "E-mail"
+    },
+    "photos": {
+      "title": "Fotky",
+      "count": "{{count}} z {{limit}}",
+      "add": "Přidat fotku",
+      "uploading": "Nahráváme fotku",
+      "added": "Fotka je přidaná",
+      "removed": "Fotka je odebraná",
+      "photo": "Fotka {{position}} z {{count}}",
+      "remove": "Odebrat fotku {{position}}",
+      "picked": "Fotka {{position}} je vybraná. Vyberte místo, kam ji přesunout.",
+      "moved": "Fotka je teď na místě {{position}}.",
+      "hint": "JPG, PNG nebo WebP, alespoň 800 px. Pořadí změníte přetažením, nebo klepnutím na fotku a pak na její nové místo. Údaje o poloze z fotek mažeme.",
+      "limitReached": "Centrum má {{limit}} fotek, víc jich mít nemůže. Novou přidáte, až některou odeberete.",
+      "error": {
+        "FILE_TYPE_NOT_ALLOWED": "Nahrajte fotku jako JPG, PNG nebo WebP.",
+        "FILE_TOO_LARGE": "Fotka je příliš velká, může mít nejvýš 10 MB.",
+        "IMAGE_TOO_SMALL": "Fotka je příliš malá, musí mít alespoň 800 px na delší straně."
+      }
+    },
+    "texts": {
+      "title": "Texty",
+      "termsText": "Obchodní podmínky a storno pravidla",
+      "rulesText": "Provozní řád",
+      "privacyText": "Ochrana osobních údajů",
+      "empty": "Zatím nevyplněno",
+      "filled": "Vyplněno",
+      "version": "Verze {{version}}",
+      "versionEdited": "Verze {{version}} · upraveno {{date}}",
+      "text": "Text",
+      "save": "Uložit text",
+      "saved": "Text je uložený",
+      "savedVersion": "Uloženo jako verze {{version}}",
+      "versionNote": "Uložením vznikne verze {{version}}. Zákazníci, kteří souhlasili s dřívější verzí, mají u souhlasu uloženou svou verzi."
+    }
   }
 }

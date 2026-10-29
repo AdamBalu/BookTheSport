@@ -324,5 +324,72 @@
     "empty": "The centre has not published this text yet. Please ask at the reception.",
     "back": "Back",
     "backToHome": "Back to the centre page"
+  },
+  "siteDetails": {
+    "title": "Public centre details",
+    "subtitle": "Shown on the centre's public page",
+    "back": "Back to the look",
+    "save": "Save changes",
+    "saved": "Saved",
+    "loadError": "The centre details could not be loaded",
+    "about": {
+      "title": "About the centre",
+      "tagline": "Tagline",
+      "description": "About the centre text"
+    },
+    "address": {
+      "title": "Address and map",
+      "street": "Street and number",
+      "postalCode": "Postcode",
+      "city": "Town",
+      "note": "Note"
+    },
+    "location": {
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "invalid": "Enter a number, for example 49.1712.",
+      "mapAlt": "Map with the centre's location",
+      "mapPlaceholder": "Map",
+      "mapCaption": "© OpenStreetMap contributors · the map image is drawn when you save"
+    },
+    "contacts": {
+      "title": "Contacts",
+      "phone": "Phone",
+      "email": "E-mail"
+    },
+    "photos": {
+      "title": "Photos",
+      "count": "{{count}} of {{limit}}",
+      "add": "Add a photo",
+      "uploading": "Uploading the photo",
+      "added": "The photo is added",
+      "removed": "The photo is removed",
+      "photo": "Photo {{position}} of {{count}}",
+      "remove": "Remove photo {{position}}",
+      "picked": "Photo {{position}} is picked. Choose the place to move it to.",
+      "moved": "The photo is now in place {{position}}.",
+      "hint": "JPG, PNG or WebP, at least 800 px. Drag photos to change the order, or tap a photo and then its new place. We remove location data from photos.",
+      "limitReached": "The centre has {{limit}} photos, it cannot have more. Remove one to add a new one.",
+      "error": {
+        "FILE_TYPE_NOT_ALLOWED": "Upload the photo as JPG, PNG or WebP.",
+        "FILE_TOO_LARGE": "The photo is too large, it can be at most 10 MB.",
+        "IMAGE_TOO_SMALL": "The photo is too small, it needs at least 800 px on its longer side."
+      }
+    },
+    "texts": {
+      "title": "Texts",
+      "termsText": "Terms and cancellation rules",
+      "rulesText": "House rules",
+      "privacyText": "Privacy notice",
+      "empty": "Not filled in yet",
+      "filled": "Filled in",
+      "version": "Version {{version}}",
+      "versionEdited": "Version {{version}} · edited {{date}}",
+      "text": "Text",
+      "save": "Save text",
+      "saved": "The text is saved",
+      "savedVersion": "Saved as version {{version}}",
+      "versionNote": "Saving creates version {{version}}. Customers who agreed to an earlier version keep that version on their consent."
+    }
   }
 }

@@ -9,6 +9,7 @@ import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
+import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
 
@@ -17,6 +18,7 @@ import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
+  ADMIN_LOOK_DETAILS_ROUTE,
   ADMIN_LOOK_ROUTE,
   ADMIN_STAFF_ROUTE,
   DEV_COMPONENTS_ROUTE,
@@ -88,6 +90,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <LookView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_LOOK_DETAILS_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <SiteDetailsView />
               </RequireStaff>
             ),
           },

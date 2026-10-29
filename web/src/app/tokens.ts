@@ -153,4 +153,16 @@ export const mockupTokens = {
     disabledOpacity: 0.45,
     pastOpacity: 0.4,
   },
+  // The admin editors' sizes (screen-admin-centre-details); outside `space`, which the Keycloak theme gets too.
+  editor: {
+    textareaHeight: 132,
+    textareaTallHeight: 260,
+    postalCodeWidth: 132,
+    mapPlaceholderHeight: 140,
+    textDialogWidth: 600,
+    photoInset: 6,
+    photoOrderInset: 8,
+  },
+  // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
+  stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
 } as const

@@ -24,6 +24,7 @@ declare module '@mui/material/styles' {
     dangerTint: string
     successSoft: string
     scrim: string
+    stripe: string
     shadow: Shadows
   }
   interface PaletteOptions {
@@ -35,6 +36,7 @@ declare module '@mui/material/styles' {
     dangerTint?: string
     successSoft?: string
     scrim?: string
+    stripe?: string
     shadow?: Shadows
   }
   interface TypographyVariants {
@@ -102,6 +104,7 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       dangerTint: mockupTokens.color[mode].dangerTint,
       successSoft: mockupTokens.color[mode].successSoft,
       scrim: mockupTokens.color[mode].scrim,
+      stripe: mockupTokens.stripe[mode],
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,
         popover: `${mockupTokens.shadow.popover}, ${mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark}`,

@@ -1,8 +1,10 @@
-import { InputBase } from '@mui/material'
+import { InputBase, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { px } from 'src/app/theme'
+import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+
+const { space } = mockupTokens
 
 export const Field = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -19,19 +21,44 @@ export const Label = styled('label')(({ theme }) => ({
 }))
 
 // onSurface: an input on a white card or dialog takes the canvas fill so its edge reads (mockup .card .input).
+// A multiline input is the mockup .ad-text (132 px, the dialog's .tall 260 px); a leading icon sits muted (.input-wrap).
 export const Input = styled(InputBase, { shouldForwardProp: (prop) => prop !== 'onSurface' })<{ onSurface: boolean }>(
   ({ theme, onSurface }) => ({
     ...(onSurface && { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' }),
     '&.Mui-focused': {
       backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.accentInk}`,
+      boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
     },
-    '&.Mui-error': { boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.error.main}` },
+    '&.Mui-error': { boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.error.main}` },
+    '&.MuiInputBase-adornedStart': { gap: theme.spacing(layout.gap / 2) },
+    '& > svg': { flexShrink: 0, color: theme.vars.palette.text.secondary },
+    '&.MuiInputBase-multiline': {
+      height: 'auto',
+      minHeight: px(mockupTokens.editor.textareaHeight),
+      alignItems: 'flex-start',
+      padding: theme.spacing(7, layout.card),
+      lineHeight: tokens.type.body.lineHeight,
+    },
+    '&.MuiInputBase-multiline[data-size="tall"]': { minHeight: px(mockupTokens.editor.textareaTallHeight) },
   }),
 )
+
+export const Footer = styled('div')(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'flex-start',
+  gap: theme.spacing(layout.gap),
+}))
 
 export const ErrorText = styled('span')(({ theme }) => ({
   ...theme.typography.caption,
   fontWeight: tokens.type.label.weight,
   color: theme.vars.palette.error.main,
 }))
+
+// Mockup .ad-count: the character count at the field's end, in tabular figures.
+export const Count = styled(Typography)({
+  marginLeft: 'auto',
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+})

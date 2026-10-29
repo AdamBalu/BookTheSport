@@ -8,13 +8,14 @@ import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
 import { EditIcon, LogoutIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { SectionColumn } from 'src/components/SectionColumn'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { initials } from 'src/utils/initials'
 import { formatPhone } from 'src/utils/phone'
 
 import { ProfileEditDialog } from './ProfileEditDialog'
 import { ProfileSettings } from './ProfileSettings'
-import { Column, Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
+import { Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
 import { useMeRefresh } from './useMeRefresh'
 
 const MARKETING_LABEL_ID = 'profile-marketing-label'
@@ -43,7 +44,7 @@ export const ProfileView = () => {
         <Typography variant="h1">{t('account.profile.title')}</Typography>
       </TitleBar>
       <Columns>
-        <Column>
+        <SectionColumn>
           <IdentityCard>
             <Avatar aria-hidden>{initials(profile.firstName, profile.lastName)}</Avatar>
             <Grow>
@@ -62,8 +63,8 @@ export const ProfileView = () => {
             </IconButton>
           </IdentityCard>
           <ProfileSettings />
-        </Column>
-        <Column>
+        </SectionColumn>
+        <SectionColumn>
           <Group>
             <Typography variant="subtitle1" component="h2">
               {t('account.profile.notifications')}
@@ -92,7 +93,7 @@ export const ProfileView = () => {
               </ListRowButton>
             </ListSurface>
           </Group>
-        </Column>
+        </SectionColumn>
       </Columns>
       <ProfileEditDialog
         profile={profile}
