@@ -14,8 +14,12 @@ import { UploadedImageFile } from '../../documents/image-upload'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
+import { lockCentreSite } from '../site-lock'
 import { LookCheckDto, LookColoursDto, SiteLookDto, UpdateSiteLookDto } from './site-look.dto'
 import { SiteLookMapper } from './site-look.mapper'
+
+/** Uploaded logos waiting for a publish (each publish deletes them all): a bound on unused storage per centre. */
+const UNPUBLISHED_LOGO_LIMIT = 10
 
 const WITH_LOGO = { logoDocument: { select: IMAGE_DOCUMENT_SELECT } } as const
 
@@ -56,8 +60,10 @@ export class SiteLookService {
   /**
    * Publish (`@ManualTenantTransaction()`): rule R1 blocks an unreadable colour (400 BRAND_COLOUR_UNREADABLE, `details`
    * = the failing fields). The new logo must be a `centre_logo` Document of this centre; RLS hides other centres'
-   * rows, and a replaced logo's row is deleted with the change, so neither is found (Review Focus 2). The change, its
-   * audit entry and the replaced logo's row are one transaction; the replaced file goes after the commit.
+   * rows, and every other logo Document (the replaced one and any unpublished upload) is deleted with the change, so
+   * none of them is found later (Review Focus 2). Publishes serialise on the centre_site row lock, so two concurrent
+   * ones never both delete the same replaced logo. The change, its audit entry and the deletions are one transaction;
+   * the files go after the commit.
    */
   async update(dto: UpdateSiteLookDto): Promise<SiteLookDto> {
     const check = this.mapper.mapLookCheckToDto(dto.accent, dto.secondary)
@@ -75,6 +81,7 @@ export class SiteLookService {
     if (!actor) throw new Error('Publishing the look needs a staff actor (Access.staff).')
 
     const { site, replacedKeys } = await this.tenantDb.run(centre.id, async (tx) => {
+      await lockCentreSite(tx, centre.id)
       const before = await tx.centreSite.findUniqueOrThrow({ where: { centreId: centre.id } })
       const logoChanged = dto.logoDocumentId !== before.logoDocumentId
       if (logoChanged && dto.logoDocumentId !== null) {
@@ -106,21 +113,42 @@ export class SiteLookService {
         },
         newValues: data,
       })
-      const keys =
-        logoChanged && before.logoDocumentId ? [await this.documents.deleteDocument(tx, before.logoDocumentId)] : []
+      // The replaced logo and every unpublished upload: nothing links them any more (design §3).
+      const unlinked = await tx.document.findMany({
+        where: { kind: DocumentKind.centre_logo, ...(dto.logoDocumentId ? { id: { not: dto.logoDocumentId } } : {}) },
+        select: { id: true },
+      })
+      const keys: string[] = []
+      for (const { id } of unlinked) keys.push(await this.documents.deleteDocument(tx, id))
       return { site: updated, replacedKeys: keys }
     })
     await this.documents.removeFiles(replacedKeys)
     return this.mapper.mapSiteLookToDto(site)
   }
 
-  /** `@ManualTenantTransaction()`: the image is re-encoded outside any transaction; it goes live on publish. */
+  /**
+   * `@ManualTenantTransaction()`: the image is re-encoded outside any transaction; it goes live on publish. At most
+   * `UNPUBLISHED_LOGO_LIMIT` uploads wait for a publish: the check runs under the centre_site lock in the same step as
+   * the insert, so parallel uploads cannot pass it together (and a refused upload's file is removed again).
+   */
   async uploadLogo(file: UploadedImageFile | undefined): Promise<UploadedImageDto> {
     if (!file) throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.VALIDATION_FAILED, 'A file is required.')
-    const { documentId, url, width, height } = await this.documents.storeImage({
-      centreId: this.centre().id,
-      kind: DocumentKind.centre_logo,
-      bytes: file.buffer,
+    const centreId = this.centre().id
+    const input = { centreId, kind: DocumentKind.centre_logo, bytes: file.buffer }
+    const { documentId, url, width, height } = await this.documents.storeImage(input, async (tx, image) => {
+      await lockCentreSite(tx, centreId)
+      const site = await tx.centreSite.findUniqueOrThrow({ where: { centreId }, select: { logoDocumentId: true } })
+      const published = site.logoDocumentId ? [site.logoDocumentId] : []
+      const waiting = await tx.document.count({
+        where: { kind: DocumentKind.centre_logo, id: { notIn: [...published, image.documentId] } },
+      })
+      if (waiting >= UNPUBLISHED_LOGO_LIMIT) {
+        throw new AppException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCodeEnum.LOGO_UPLOAD_LIMIT_REACHED,
+          'Too many logos are waiting to be published.',
+        )
+      }
     })
     return { documentId, url, width, height }
   }

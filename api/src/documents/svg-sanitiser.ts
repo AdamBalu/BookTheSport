@@ -13,7 +13,8 @@ import { SaxesParser, SaxesTagNS } from 'saxes'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const XLINK_NS = 'http://www.w3.org/1999/xlink'
 /** Foreign elements are dropped with their subtree (editor metadata: Inkscape, Illustrator, RDF), except these. */
-const REFUSED_NAMESPACES = new Set(['http://www.w3.org/2001/XInclude', 'http://www.w3.org/1999/xhtml'])
+const XINCLUDE_NS = 'http://www.w3.org/2001/XInclude'
+const REFUSED_NAMESPACES = new Set([XINCLUDE_NS, 'http://www.w3.org/1999/xhtml'])
 
 /** Bounds on the rebuilt document; together with the render timeout they bound librsvg's CPU and memory. */
 const MAX_ELEMENTS = 5_000
@@ -136,19 +137,48 @@ interface SvgNode {
   useTarget?: string
 }
 
-class SvgRefused extends Error {}
+/**
+ * Why a well-formed SVG is outside the allowlist, as `details` of 400 SVG_NOT_SUPPORTED: the editor can say what to do
+ * ("convert text to outlines", "upload a PNG").
+ */
+export type SvgRefusalReason =
+  'text' | 'filter' | 'image' | 'external_reference' | 'too_complex' | 'unsupported_content'
 
-const refuse = (reason: string): never => {
-  throw new SvgRefused(reason)
+/** An SVG that parsed but is outside the allowlist or its bounds. */
+export class SvgNotSupported extends Error {
+  constructor(readonly reason: SvgRefusalReason) {
+    super(`The SVG is not supported (${reason}).`)
+  }
+}
+
+/** Not well-formed, not UTF-8, or not an SVG document at all: IMAGE_UNREADABLE. */
+class SvgMalformed extends Error {}
+
+const refuse = (reason: SvgRefusalReason): never => {
+  throw new SvgNotSupported(reason)
+}
+const malformed = (): never => {
+  throw new SvgMalformed()
+}
+
+const TEXT_ELEMENTS = new Set(['text', 'tspan', 'textPath'])
+const IMAGE_ELEMENTS = new Set(['image', 'feImage', 'foreignObject'])
+
+/** The refusal category of an element outside the allowlist. */
+const reasonForElement = (name: string): SvgRefusalReason => {
+  if (TEXT_ELEMENTS.has(name)) return 'text'
+  if (IMAGE_ELEMENTS.has(name)) return 'image'
+  if (name === 'filter' || name.startsWith('fe')) return 'filter'
+  return 'unsupported_content'
 }
 
 /** A value that may be CSS or a presentation attribute: only local `url(#id)` references, only allowed functions. */
 function assertSafeValue(value: string): void {
-  if (CSS_FORBIDDEN.test(value)) refuse('CSS escape or at-rule')
+  if (CSS_FORBIDDEN.test(value)) refuse('external_reference')
   for (const [, name = ''] of value.matchAll(FUNCTION_CALL)) {
-    if (!ALLOWED_FUNCTIONS.has(name.toLowerCase())) refuse(`function ${name}()`)
+    if (!ALLOWED_FUNCTIONS.has(name.toLowerCase())) refuse('unsupported_content')
   }
-  if (ANY_URL.test(value.replace(LOCAL_URL, ''))) refuse('non-local url()')
+  if (ANY_URL.test(value.replace(LOCAL_URL, ''))) refuse('external_reference')
 }
 
 function keptAttributes(tag: SaxesTagNS): [string, string][] {
@@ -157,7 +187,7 @@ function keptAttributes(tag: SaxesTagNS): [string, string][] {
     const { uri, local, value } = attribute
     const isHref = local === 'href' && (uri === '' || uri === XLINK_NS)
     if (isHref) {
-      if (!LOCAL_HREF.test(value.trim())) refuse('non-local href')
+      if (!LOCAL_HREF.test(value.trim())) refuse('external_reference')
       if (HREF_ELEMENTS.has(tag.local)) kept.push(['href', value.trim()])
       continue
     }
@@ -178,27 +208,27 @@ function parse(text: string): SvgNode {
   let elements = 0
   let uses = 0
 
-  parser.on('doctype', () => refuse('DTD'))
+  parser.on('doctype', () => refuse('external_reference')) // a DTD declares entities, external ones included
   parser.on('opentag', (tag) => {
     elements += 1
-    if (elements > MAX_ELEMENTS) refuse('too many elements')
-    if (stack.length + dropping >= MAX_DEPTH) refuse('nested too deep')
+    if (elements > MAX_ELEMENTS) refuse('too_complex')
+    if (stack.length + dropping >= MAX_DEPTH) refuse('too_complex')
     if (dropping > 0) {
       dropping += 1
       return
     }
-    if (REFUSED_NAMESPACES.has(tag.uri)) refuse(`element ${tag.name}`)
+    if (REFUSED_NAMESPACES.has(tag.uri)) refuse(tag.uri === XINCLUDE_NS ? 'external_reference' : 'image')
     if (tag.uri !== SVG_NS || DROPPED_ELEMENTS.has(tag.local)) {
-      if (!root) refuse('not an SVG document')
+      if (!root) malformed()
       dropping = 1
       return
     }
-    if (!KEPT_ELEMENTS.has(tag.local)) refuse(`element ${tag.local}`)
-    if (!root && tag.local !== 'svg') refuse('not an SVG document')
+    if (!KEPT_ELEMENTS.has(tag.local)) refuse(reasonForElement(tag.local))
+    if (!root && tag.local !== 'svg') malformed()
     const node: SvgNode = { name: tag.local, attributes: keptAttributes(tag), children: [], text: '' }
     if (tag.local === 'use') {
       uses += 1
-      if (uses > MAX_USES) refuse('too many <use> elements')
+      if (uses > MAX_USES) refuse('too_complex')
       node.useTarget = node.attributes.find(([name]) => name === 'href')?.[1].slice(1)
     }
     const parent = stack.at(-1)
@@ -218,7 +248,7 @@ function parse(text: string): SvgNode {
   parser.on('cdata', onText)
   parser.write(text).close()
 
-  if (!root) return refuse('no root element')
+  if (!root) return malformed()
   return root
 }
 
@@ -236,13 +266,13 @@ function assertBoundedInstancing(root: SvgNode): void {
   }
   index(root)
   const sizeOf = (node: SvgNode): number => {
-    if (node.name === 'use') refuse('a <use> target holds a <use>')
+    if (node.name === 'use') refuse('too_complex')
     return 1 + node.children.reduce((sum, child) => sum + sizeOf(child), 0)
   }
   for (const use of uses) {
     const target = use.useTarget ? byId.get(use.useTarget) : undefined
     if (target) total += sizeOf(target)
-    if (total > MAX_RENDERED_ELEMENTS) refuse('too many rendered elements')
+    if (total > MAX_RENDERED_ELEMENTS) refuse('too_complex')
   }
 }
 
@@ -259,8 +289,8 @@ function serialise(node: SvgNode, isRoot = false): string {
 }
 
 /**
- * The rebuilt, allowlisted SVG as UTF-8, or null when the upload is refused (not well-formed XML, not UTF-8, or
- * anything outside the allowlist or its bounds).
+ * The rebuilt, allowlisted SVG as UTF-8; null when the upload cannot be read (not well-formed XML, not UTF-8, not an
+ * SVG document). Throws `SvgNotSupported` with its reason for a readable SVG outside the allowlist or its bounds.
  */
 export function sanitiseSvg(bytes: Buffer): Buffer | null {
   try {
@@ -269,8 +299,9 @@ export function sanitiseSvg(bytes: Buffer): Buffer | null {
     for (const style of findStyles(root)) assertSafeValue(style.text)
     assertBoundedInstancing(root)
     return Buffer.from(serialise(root, true), 'utf8')
-  } catch {
-    // SvgRefused, a parse error (saxes), or invalid UTF-8: all the same to the uploader.
+  } catch (err) {
+    if (err instanceof SvgNotSupported) throw err
+    // SvgMalformed, a parse error (saxes), or invalid UTF-8.
     return null
   }
 }

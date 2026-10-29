@@ -144,6 +144,23 @@ describe('SiteLookController', () => {
         secondary: '#1D4ED8',
         onSecondary: '#FFFFFF',
       })
+      // Dark: the yellow stays yellow, fill and strong text both capped below white (W1 runtime finding).
+      expect(res.body.palette.dark).toEqual({
+        accent: '#FAD400',
+        onAccent: '#201B08',
+        accentTint: '#404022',
+        accentStrong: '#FFE477',
+        accentInk: '#FAD400',
+        secondary: '#1D4ED8',
+        onSecondary: '#FFFFFF',
+      })
+    })
+
+    it('gives a grey a neutral ink, never a tint from its noisy hue angle', async () => {
+      const res = await check({ accent: '#A0A0A0', secondary: '#F2C14E' }).expect(200)
+      const ink = String(res.body.accent.onColour)
+      expect(ink.slice(1, 3)).toBe(ink.slice(3, 5))
+      expect(ink.slice(3, 5)).toBe(ink.slice(5, 7))
     })
 
     it('accepts #FFFF66: dark ink reaches far over 4.5:1', async () => {
@@ -329,6 +346,49 @@ describe('SiteLookController', () => {
       ])
     })
 
+    const uploadLogo = async (): Promise<string> => {
+      const res = await api().post(jih(UPLOADS)).set(admin()).attach('file', svgLogo(), 'logo.svg').expect(201)
+      return String(res.body.documentId)
+    }
+    const logoDocumentIds = () =>
+      inCentre(db, CENTRE_IDS.jih, (tx) =>
+        tx.document.findMany({
+          where: { centreId: CENTRE_IDS.jih, kind: 'centre_logo' },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        }),
+      )
+
+    it('deletes every unpublished upload with the publish: only the live logo is left', async () => {
+      const [first, second] = [await uploadLogo(), await uploadLogo()]
+      await publish({ ...SEED_LOOK, logoDocumentId: first }).expect(200)
+      expect(await logoDocumentIds()).toEqual([{ id: first }])
+      await api()
+        .get(jih(`/${FILES_TAG}/${second}`))
+        .expect(404)
+      const late = await publish({ ...SEED_LOOK, logoDocumentId: second }).expect(400)
+      expect(late.body.code).toBe('INVALID_LOGO')
+    })
+
+    it('serialises concurrent publishes that replace the same logo: both succeed, nothing is orphaned', async () => {
+      const [first, second] = [await uploadLogo(), await uploadLogo()]
+      const results = await Promise.all([
+        publish({ ...SEED_LOOK, logoDocumentId: first }),
+        publish({ ...SEED_LOOK, logoDocumentId: first, fontPair: 'outfit_inter' }),
+      ])
+      expect(results.map((res) => res.status)).toEqual([200, 200])
+      expect(await logoDocumentIds()).toEqual([{ id: first }])
+      await api()
+        .get(jih(`/${FILES_TAG}/${first}`))
+        .expect(200)
+      await api()
+        .get(jih(`/${FILES_TAG}/${second}`))
+        .expect(404)
+      await api()
+        .get(jih(`/${FILES_TAG}/${LOGO_ID}`))
+        .expect(404)
+    })
+
     it('removes the logo with null: the initials show again', async () => {
       const res = await publish({ ...SEED_LOOK, logoDocumentId: null }).expect(200)
       expect(res.body.logo).toBeNull()
@@ -402,6 +462,23 @@ describe('SiteLookController', () => {
     it('refuses a file over 2 MB with 413 FILE_TOO_LARGE', async () => {
       const res = await upload(Buffer.alloc(2 * 1024 * 1024 + 1), 'logo.png').expect(413)
       expect(res.body).toEqual({ statusCode: 413, code: 'FILE_TOO_LARGE', message: 'The file is too large.' })
+    })
+
+    it('keeps at most 10 uploads waiting for a publish (LOGO_UPLOAD_LIMIT_REACHED); a publish frees them', async () => {
+      try {
+        await api().put(jih(LOOK)).set(admin()).send(SEED_LOOK).expect(200) // clears earlier uploads
+        for (let n = 0; n < 10; n += 1) await upload(svgLogo()).expect(201)
+        const over = await upload(svgLogo()).expect(400)
+        expect(over.body).toEqual({
+          statusCode: 400,
+          code: 'LOGO_UPLOAD_LIMIT_REACHED',
+          message: 'Too many logos are waiting to be published.',
+        })
+        await api().put(jih(LOOK)).set(admin()).send(SEED_LOOK).expect(200)
+        await upload(svgLogo()).expect(201)
+      } finally {
+        await seedSite(db)
+      }
     })
 
     it('answers 400 without a file', async () => {

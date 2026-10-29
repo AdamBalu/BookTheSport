@@ -35,6 +35,10 @@ export enum ErrorCodeEnum {
   PHOTO_LIMIT_REACHED = 'PHOTO_LIMIT_REACHED',
   PHOTO_ORDER_MISMATCH = 'PHOTO_ORDER_MISMATCH',
   MAP_LOCATION_INCOMPLETE = 'MAP_LOCATION_INCOMPLETE',
+  // centre-look review: a readable SVG outside the allowlist; `details` = [SvgRefusalReason].
+  SVG_NOT_SUPPORTED = 'SVG_NOT_SUPPORTED',
+  // centre-look review: too many unpublished logo uploads at one centre.
+  LOGO_UPLOAD_LIMIT_REACHED = 'LOGO_UPLOAD_LIMIT_REACHED',
 }
 
 export class ErrorDto {

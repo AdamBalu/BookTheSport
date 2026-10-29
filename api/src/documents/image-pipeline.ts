@@ -5,7 +5,7 @@ import { DocumentKind } from '../../generated/prisma'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { rasteriseSvg } from './svg-rasteriser'
-import { sanitiseSvg } from './svg-sanitiser'
+import { sanitiseSvg, SvgNotSupported } from './svg-sanitiser'
 
 /** The Document kinds that are images re-encoded by this pipeline. */
 export type ImageDocumentKind = Extract<DocumentKind, 'centre_logo' | 'centre_photo' | 'centre_map'>
@@ -124,7 +124,13 @@ export class ImagePipeline {
 
   /** Refused when outside the allowlist, when the render fails, or when it runs out of time. */
   private async rasteriseSvg(bytes: Buffer, maxSide: number): Promise<Buffer> {
-    const svg = sanitiseSvg(bytes)
+    let svg: Buffer | null
+    try {
+      svg = sanitiseSvg(bytes)
+    } catch (err) {
+      if (!(err instanceof SvgNotSupported)) throw err
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.SVG_NOT_SUPPORTED, err.message, [err.reason])
+    }
     if (!svg) throw imageUnreadable()
     try {
       return await rasteriseSvg(svg, maxSide, MAX_INPUT_PIXELS)

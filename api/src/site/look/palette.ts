@@ -12,6 +12,8 @@ const LIGHTNESS_STEP = 0.005
 const MAX_STEPS = Math.ceil(1 / LIGHTNESS_STEP)
 /** The dark step never lightens past this (OKLCH L), unless the accent itself is lighter: a yellow stays yellow. */
 const DARK_FILL_MAX_LIGHTNESS = 0.85
+/** The dark `accentStrong` step stops here unless the fill is lighter: active navigation keeps its hue, never white. */
+const DARK_STRONG_MAX_LIGHTNESS = 0.92
 
 type Scheme = 'light' | 'dark'
 
@@ -60,8 +62,14 @@ const lightStrongStep = stepFrom(BASE_DESIGN.light.accent, BASE_DESIGN.light.acc
 const darkStrongStep = stepFrom(BASE_DESIGN.dark.accent, BASE_DESIGN.dark.accentStrong)
 const BASE_INK = toOklch(BASE_DESIGN.dark.onAccent)
 
-/** The hue ink: the lightness and chroma of the base dark `onAccent`, at the colour's own hue. */
-const hueInk = (hex: string): string => fromOklch({ ...BASE_INK, h: toOklch(hex).h })
+/** Below this OKLCH chroma a colour is grey: its hue angle is noise, so its ink is a neutral grey too. */
+const ACHROMATIC_CHROMA = 0.01
+
+/** The hue ink: the lightness and chroma of the base dark `onAccent`, at the colour's own hue (neutral for a grey). */
+const hueInk = (hex: string): string => {
+  const { c, h } = toOklch(hex)
+  return fromOklch({ ...BASE_INK, c: c < ACHROMATIC_CHROMA ? 0 : BASE_INK.c, h })
+}
 
 interface OnColour {
   onColour: string
@@ -116,6 +124,12 @@ const inkOn = (hex: string, scheme: Scheme): string => {
   )
 }
 
+/** The dark strong step, capped like the dark fill so a light accent's strong text keeps its colour. */
+const darkStrongOf = (fill: Oklch): Oklch => {
+  const stepped = darkStrongStep(fill)
+  return { ...stepped, l: Math.min(stepped.l, Math.max(fill.l, DARK_STRONG_MAX_LIGHTNESS)) }
+}
+
 /** Active navigation text on the tint. */
 const strongOn = (hex: string, tint: string, scheme: Scheme): string =>
   moveLightness(hex, scheme === 'light' ? -1 : 1, (candidate) => contrastRatio(candidate, tint) >= AA_TEXT_CONTRAST)
@@ -162,7 +176,8 @@ function deriveAccent(accent: string, scheme: Scheme): Omit<SchemePalette, 'seco
   }
   const fill = scheme === 'light' ? accent : darkAccentOf(accent)
   const tint = mix(fill, base.surface, scheme === 'light' ? LIGHT_TINT_AMOUNT : DARK_TINT_AMOUNT)
-  const strong = scheme === 'light' ? lightStrongStep(toOklch(fill)) : darkStrongStep(toOklch(fill))
+  const fillOklch = toOklch(fill)
+  const strong = scheme === 'light' ? lightStrongStep(fillOklch) : darkStrongOf(fillOklch)
   return {
     accent: fill,
     onAccent: onColourOf(fill).onColour,

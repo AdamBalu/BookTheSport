@@ -1350,7 +1350,9 @@
           "IMAGE_UNREADABLE",
           "PHOTO_LIMIT_REACHED",
           "PHOTO_ORDER_MISMATCH",
-          "MAP_LOCATION_INCOMPLETE"
+          "MAP_LOCATION_INCOMPLETE",
+          "SVG_NOT_SUPPORTED",
+          "LOGO_UPLOAD_LIMIT_REACHED"
         ]
       },
       "ErrorDto": {

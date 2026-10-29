@@ -40,7 +40,7 @@ const SEVER_LOOK = {
       accent: '#FAD400',
       onAccent: '#201B08',
       accentTint: '#404022',
-      accentStrong: '#FFFFFD',
+      accentStrong: '#FFE477',
       accentInk: '#FAD400',
       secondary: '#1D4ED8',
       onSecondary: '#FFFFFF',

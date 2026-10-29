@@ -32,6 +32,13 @@ const FILE_HEADERS = {
   'cross-origin-resource-policy': 'cross-origin',
 }
 const UNREADABLE = { status: 400, code: 'IMAGE_UNREADABLE', message: 'The image cannot be read.' }
+/** A readable SVG outside the allowlist: the reason category lets the editor say what to do. */
+const notSupported = (reason: string) => ({
+  status: 400,
+  code: 'SVG_NOT_SUPPORTED',
+  message: `The SVG is not supported (${reason}).`,
+  details: [reason],
+})
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 /** Binary bodies as Buffers (supertest only buffers text and JSON by default). */
@@ -103,9 +110,9 @@ describe('FilesController', () => {
     try {
       await promise
     } catch (err) {
-      const { code } = err as { code?: string }
+      const { code, details } = err as { code?: string; details?: string[] }
       const status = (err as { getStatus?: () => number }).getStatus?.()
-      return { status, code, message: (err as Error).message }
+      return { status, code, message: (err as Error).message, ...(details ? { details } : {}) }
     }
     throw new Error('The image was accepted.')
   }
@@ -284,14 +291,14 @@ describe('FilesController', () => {
       await expectServedPng(stored)
     })
 
-    it('Review finding 1: refuses an SVG embedding a 100-megapixel PNG without decoding it (IMAGE_UNREADABLE)', async () => {
+    it('Review finding 1: refuses an SVG embedding a 100-megapixel PNG without decoding it (SVG_NOT_SUPPORTED)', async () => {
       const bomb = await sharp({ create: { width: 10_000, height: 10_000, channels: 3, background: '#000000' } })
         .png({ compressionLevel: 9 })
         .toBuffer()
       const bytes = svg(`<image width="64" height="64" href="data:image/png;base64,${bomb.toString('base64')}"/>`)
       expect(bytes.length).toBeLessThan(2 * 1024 * 1024)
       const before = process.memoryUsage().rss
-      expect(await refusalOf(storeLogo(bytes))).toEqual(UNREADABLE)
+      expect(await refusalOf(storeLogo(bytes))).toEqual(notSupported('image'))
       expect(process.memoryUsage().rss - before).toBeLessThan(64 * 1024 * 1024)
     })
 
@@ -302,8 +309,12 @@ describe('FilesController', () => {
     const nested = (depth: number) => `${'<g>'.repeat(depth)}${SQUARE}${'</g>'.repeat(depth)}`
     const svgElement = svg(SQUARE).toString().split('\n')[1] ?? ''
 
+    it('refuses an SVG with a DOCTYPE (it declares entities): SVG_NOT_SUPPORTED external_reference', async () => {
+      const text = `<?xml version="1.0"?>\n<!DOCTYPE svg [<!ENTITY lol "lol">]>\n${svgElement}`
+      expect(await refusalOf(storeLogo(Buffer.from(text)))).toEqual(notSupported('external_reference'))
+    })
+
     it.each([
-      ['a DOCTYPE', `<?xml version="1.0"?>\n<!DOCTYPE svg [<!ENTITY lol "lol">]>\n${svgElement}`],
       ['an entity declaration', `<!ENTITY xxe SYSTEM "file:///etc/passwd">\n${svgElement}`],
       ['an undefined entity', svg(`${SQUARE}<rect width="&w;" height="8"/>`).toString()],
       ['malformed XML', svg('<rect width="8" height="8">').toString()],
@@ -322,40 +333,66 @@ describe('FilesController', () => {
     })
 
     it.each([
-      ['filter primitives (review finding 2)', FILTER_HEAVY],
-      ['an feImage', '<filter id="f"><feImage href="#x"/></filter>'],
-      ['a CSS blur() filter', '<rect width="8" height="8" style="filter: blur(30px)"/>'],
-      ['an embedded raster', '<image width="8" height="8" href="data:image/png;base64,iVBORw0KGgo="/>'],
-      ['an external image href', '<image href="https://evil.example/x.png" width="8" height="8"/>'],
+      ['filter primitives (review finding 2)', FILTER_HEAVY, 'filter'],
+      ['an feImage', '<filter id="f"><feImage href="#x"/></filter>', 'filter'],
+      ['a CSS blur() filter', '<rect width="8" height="8" style="filter: blur(30px)"/>', 'unsupported_content'],
+      ['an embedded raster', '<image width="8" height="8" href="data:image/png;base64,iVBORw0KGgo="/>', 'image'],
+      ['an external image href', '<image href="https://evil.example/x.png" width="8" height="8"/>', 'image'],
       [
         'a foreignObject',
         '<foreignObject width="8" height="8"><div xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>',
+        'image',
       ],
-      ['text (convert it to outlines)', '<text x="0" y="20">Jih</text>'],
-      ['a pattern', '<pattern id="p" width="1" height="1"><rect width="1" height="1"/></pattern>'],
-      ['a marker', '<marker id="k"><rect width="1" height="1"/></marker>'],
-      ['an animation', '<rect width="8" height="8"><animate attributeName="x" to="9"/></rect>'],
-      ['a link', '<a href="#x"><rect width="8" height="8"/></a>'],
-      ['a file reference', '<use xlink:href="file:///etc/passwd#x"/>'],
-      ['an external gradient', '<linearGradient id="g" href="https://evil.example/x.svg#g"/>'],
-      ['an XInclude', '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="https://evil.example/x.svg"/>'],
-      ['a CSS url()', '<rect width="8" height="8" style="fill: url(https://evil.example/x.svg#p)"/>'],
-      ['a presentation attribute url()', '<rect width="8" height="8" fill="url(https://evil.example/x.svg#p)"/>'],
-      ['a CSS @import', '<style>@import "https://evil.example/x.css";</style>'],
-      ['a CSS-escaped @import', '<style>@\\69mport "https://evil.example/x.css";</style>'],
-      ['an entity-encoded @import', '<style>@&#105;mport url(https://evil.example/x.css);</style>'],
-      ['an entity-encoded url()', '<style>rect{fill:ur&#108;(file:///C:/Windows/win.ini#x)}</style>'],
-      ['an entity-encoded href', '<use href="&#104;ttps://evil.example/x.svg#x"/>'],
-      ['a CSS var()', '<rect width="8" height="8" style="fill: var(--x)"/>'],
+      ['text (convert it to outlines)', '<text x="0" y="20">Jih</text>', 'text'],
+      [
+        'a pattern',
+        '<pattern id="p" width="1" height="1"><rect width="1" height="1"/></pattern>',
+        'unsupported_content',
+      ],
+      ['a marker', '<marker id="k"><rect width="1" height="1"/></marker>', 'unsupported_content'],
+      ['an animation', '<rect width="8" height="8"><animate attributeName="x" to="9"/></rect>', 'unsupported_content'],
+      ['a link', '<a href="#x"><rect width="8" height="8"/></a>', 'unsupported_content'],
+      ['a file reference', '<use xlink:href="file:///etc/passwd#x"/>', 'external_reference'],
+      ['an external gradient', '<linearGradient id="g" href="https://evil.example/x.svg#g"/>', 'external_reference'],
+      [
+        'an XInclude',
+        '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="https://evil.example/x.svg"/>',
+        'external_reference',
+      ],
+      [
+        'a CSS url()',
+        '<rect width="8" height="8" style="fill: url(https://evil.example/x.svg#p)"/>',
+        'external_reference',
+      ],
+      [
+        'a presentation attribute url()',
+        '<rect width="8" height="8" fill="url(https://evil.example/x.svg#p)"/>',
+        'external_reference',
+      ],
+      ['a CSS @import', '<style>@import "https://evil.example/x.css";</style>', 'external_reference'],
+      ['a CSS-escaped @import', '<style>@\\69mport "https://evil.example/x.css";</style>', 'external_reference'],
+      [
+        'an entity-encoded @import',
+        '<style>@&#105;mport url(https://evil.example/x.css);</style>',
+        'external_reference',
+      ],
+      [
+        'an entity-encoded url()',
+        '<style>rect{fill:ur&#108;(file:///C:/Windows/win.ini#x)}</style>',
+        'external_reference',
+      ],
+      ['an entity-encoded href', '<use href="&#104;ttps://evil.example/x.svg#x"/>', 'external_reference'],
+      ['a CSS var()', '<rect width="8" height="8" style="fill: var(--x)"/>', 'unsupported_content'],
       [
         'a <use> of a <use>',
         '<g id="a"><rect width="1" height="1"/></g><g id="b"><use href="#a"/></g><use href="#b"/>',
+        'too_complex',
       ],
-      ['51 <use> elements', `<rect id="r" width="1" height="1"/>${'<use href="#r"/>'.repeat(51)}`],
-      ['5,001 elements', elements(4_999)],
-      ['33 levels of nesting', nested(31)],
-    ])('refuses an SVG with %s: IMAGE_UNREADABLE', async (_case, body) => {
-      expect(await refusalOf(storeLogo(svg(`${SQUARE}${body}`)))).toEqual(UNREADABLE)
+      ['51 <use> elements', `<rect id="r" width="1" height="1"/>${'<use href="#r"/>'.repeat(51)}`, 'too_complex'],
+      ['5,001 elements', elements(4_999), 'too_complex'],
+      ['33 levels of nesting', nested(31), 'too_complex'],
+    ])('refuses an SVG with %s: SVG_NOT_SUPPORTED', async (_case, body, reason) => {
+      expect(await refusalOf(storeLogo(svg(`${SQUARE}${body}`)))).toEqual(notSupported(reason))
     })
 
     it('accepts the bounds themselves: 50 <use> elements, 5,000 elements, 32 levels', async () => {
@@ -385,15 +422,15 @@ describe('FilesController', () => {
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
       const origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`
       try {
-        for (const body of [
-          `<style>rect{fill:ur&#108;(${origin}/style-url.svg#g)}</style>`,
-          `<style>@&#105;mport "${origin}/import.css";</style>`,
-          `<rect width="64" height="64" style="fill:ur&#108;(${origin}/attr-url.svg#g)"/>`,
-          `<rect width="64" height="64" fill="&#117;rl(${origin}/fill-url.svg#g)"/>`,
-          `<use href="&#104;${origin.slice(1)}/use.svg#g"/>`,
-          `<image width="8" height="8" href="${origin}/image.png"/>`,
-        ]) {
-          expect(await refusalOf(storeLogo(svg(`${SQUARE}${body}`)))).toEqual(UNREADABLE)
+        for (const [body, reason] of [
+          [`<style>rect{fill:ur&#108;(${origin}/style-url.svg#g)}</style>`, 'external_reference'],
+          [`<style>@&#105;mport "${origin}/import.css";</style>`, 'external_reference'],
+          [`<rect width="64" height="64" style="fill:ur&#108;(${origin}/attr-url.svg#g)"/>`, 'external_reference'],
+          [`<rect width="64" height="64" fill="&#117;rl(${origin}/fill-url.svg#g)"/>`, 'external_reference'],
+          [`<use href="&#104;${origin.slice(1)}/use.svg#g"/>`, 'external_reference'],
+          [`<image width="8" height="8" href="${origin}/image.png"/>`, 'image'],
+        ] as const) {
+          expect(await refusalOf(storeLogo(svg(`${SQUARE}${body}`)))).toEqual(notSupported(reason))
         }
         // A stylesheet processing instruction is dropped with the rest of the original markup: rendered, never fetched.
         const pi = Buffer.from(`<?xml-stylesheet type="text/css" href="${origin}/pi.css"?>\n${svgElement}`)
