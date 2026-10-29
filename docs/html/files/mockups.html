@@ -115,6 +115,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .btn.secondary:hover{background:var(--primary-tint)}
 .btn.text{background:transparent;color:var(--primary);padding:0 12px}
 .btn.text:hover{background:var(--primary-tint)}
+.btn.link{background:transparent;color:var(--primary);padding:0;height:44px;font-size:15px;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.btn.link:hover{background:transparent;text-decoration:underline}
+.btn.link:active{transform:none;opacity:.7}
 .btn.danger{background:var(--paper);color:var(--danger);box-shadow:var(--shadow-card)}
 .btn.sm{height:44px;font-size:15px;padding:0 16px;border-radius:14px}
 .btn.block{width:100%}
@@ -922,7 +925,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
           <div class="card stack">
             <div class="row between"><div class="row"><span class="ti muted"><svg><use href="#i-clock"/></svg></span><p class="lbl">Dnes 7:00–22:00</p></div><span class="badge b-checked">Otevřeno</span></div>
-            <button class="btn text sm" style="align-self:flex-start;margin-left:-16px">Celý týden<span class="ti" style="width:16px;height:16px"><svg><use href="#i-chev-d"/></svg></span></button>
+            <button class="btn link" style="align-self:flex-start">Celý týden<span class="ti" style="width:16px;height:16px"><svg><use href="#i-chev-d"/></svg></span></button>
           </div>
           <div class="card stack">
             <div class="cu-stripe" style="height:120px"><span class="ti"><svg><use href="#i-home"/></svg></span>Mapa</div>
@@ -962,7 +965,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="grid3" style="gap:var(--section);align-items:start">
               <div class="card stack">
                 <div class="row between"><div class="row"><span class="ti muted"><svg><use href="#i-clock"/></svg></span><p class="lbl">Dnes 7:00–22:00</p></div><span class="badge b-checked">Otevřeno</span></div>
-                <button class="btn text sm" style="align-self:flex-start;margin-left:-16px">Celý týden<span class="ti" style="width:16px;height:16px"><svg><use href="#i-chev-d"/></svg></span></button>
+                <button class="btn link" style="align-self:flex-start">Celý týden<span class="ti" style="width:16px;height:16px"><svg><use href="#i-chev-d"/></svg></span></button>
               </div>
               <div class="card stack">
                 <div class="cu-stripe" style="height:120px"><span class="ti"><svg><use href="#i-home"/></svg></span>Mapa</div>
