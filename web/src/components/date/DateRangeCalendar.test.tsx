@@ -35,12 +35,12 @@ describe('DateRangeCalendar', () => {
     renderWithProviders(<Harness onApply={onApply} />)
 
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
-    await user.click(screen.getByRole('gridcell', { name: 'November 3' }))
-    expect(screen.getByRole('textbox', { name: 'Valid from' })).toHaveValue('11/3/2026')
+    await user.click(screen.getByRole('gridcell', { name: '3 November' }))
+    expect(screen.getByRole('textbox', { name: 'Valid from' })).toHaveValue('03/11/2026')
     expect(screen.getByRole('textbox', { name: 'Valid to' })).toHaveValue('')
 
-    await user.click(screen.getByRole('gridcell', { name: 'November 9' }))
-    expect(screen.getByRole('textbox', { name: 'Valid to' })).toHaveValue('11/9/2026')
+    await user.click(screen.getByRole('gridcell', { name: '9 November' }))
+    expect(screen.getByRole('textbox', { name: 'Valid to' })).toHaveValue('09/11/2026')
     expect(screen.getByText('7 days')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Apply' }))
@@ -51,15 +51,15 @@ describe('DateRangeCalendar', () => {
     const user = userEvent.setup()
     renderWithProviders(<Harness onApply={vi.fn()} />)
 
-    await user.click(screen.getByRole('gridcell', { name: 'November 10' }))
-    await user.click(screen.getByRole('gridcell', { name: 'November 4' }))
-    expect(screen.getByRole('textbox', { name: 'Valid from' })).toHaveValue('11/4/2026')
+    await user.click(screen.getByRole('gridcell', { name: '10 November' }))
+    await user.click(screen.getByRole('gridcell', { name: '4 November' }))
+    expect(screen.getByRole('textbox', { name: 'Valid from' })).toHaveValue('04/11/2026')
     expect(screen.getByRole('textbox', { name: 'Valid to' })).toHaveValue('')
 
-    await user.click(screen.getByRole('gridcell', { name: 'November 4' }))
+    await user.click(screen.getByRole('gridcell', { name: '4 November' }))
     expect(screen.getByText('1 day')).toBeInTheDocument()
-    await user.click(screen.getByRole('gridcell', { name: 'November 20' }))
-    expect(screen.getByRole('textbox', { name: 'Valid from' })).toHaveValue('11/20/2026')
+    await user.click(screen.getByRole('gridcell', { name: '20 November' }))
+    expect(screen.getByRole('textbox', { name: 'Valid from' })).toHaveValue('20/11/2026')
   })
 
   it('opens on the month of the start', () => {

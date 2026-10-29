@@ -56,10 +56,10 @@ describe('AvailabilityDatePicker', () => {
       renderPicker()
       await openPicker()
 
-      expect(screen.getByRole('gridcell', { name: 'October 30, free' })).toBeEnabled()
-      expect(screen.getByRole('gridcell', { name: 'October 31, full' })).toBeEnabled()
-      expect(screen.getByRole('gridcell', { name: 'October 20' })).toBeDisabled()
-      expect(screen.getByRole('gridcell', { name: 'October 29' })).toHaveAttribute('aria-current', 'date')
+      expect(screen.getByRole('gridcell', { name: '30 October, free' })).toBeEnabled()
+      expect(screen.getByRole('gridcell', { name: '31 October, full' })).toBeEnabled()
+      expect(screen.getByRole('gridcell', { name: '20 October' })).toBeDisabled()
+      expect(screen.getByRole('gridcell', { name: '29 October' })).toHaveAttribute('aria-current', 'date')
       expect(screen.getByText('Free')).toBeInTheDocument()
       expect(screen.getByText('Full')).toBeInTheDocument()
     })
@@ -69,7 +69,7 @@ describe('AvailabilityDatePicker', () => {
       renderPicker({ onChange })
       const user = await openPicker()
 
-      await user.click(screen.getByRole('gridcell', { name: 'October 30, free' }))
+      await user.click(screen.getByRole('gridcell', { name: '30 October, free' }))
 
       expect(pickedDay(onChange)).toBe('2026-10-30')
       expect(screen.queryByRole('grid')).not.toBeInTheDocument()
@@ -86,6 +86,15 @@ describe('AvailabilityDatePicker', () => {
       expect(pickedDay(onMonthChange)).toBe('2026-11-01')
     })
 
+    it('uses European conventions in English: Monday-first weeks', async () => {
+      renderPicker()
+      await openPicker()
+
+      const weekdays = screen.getAllByRole('columnheader').map((header) => header.textContent)
+      expect(weekdays[0]).toBe('Mon')
+      expect(weekdays[6]).toBe('Sun')
+    })
+
     it('cannot go back before the current month but can go forward', async () => {
       renderPicker()
       await openPicker()
@@ -95,8 +104,8 @@ describe('AvailabilityDatePicker', () => {
     })
 
     it.each([
-      ['2026-10-24T22:30:00Z', 'October 25'],
-      ['2026-03-28T23:30:00Z', 'March 29'],
+      ['2026-10-24T22:30:00Z', '25 October'],
+      ['2026-03-28T23:30:00Z', '29 March'],
     ])('keeps today right across the DST change at %s', async (now, today) => {
       vi.setSystemTime(new Date(now))
       renderPicker()
@@ -110,8 +119,8 @@ describe('AvailabilityDatePicker', () => {
       renderPicker()
       await openPicker()
 
-      expect(screen.getByRole('gridcell', { name: 'October 30, free' })).toHaveAttribute('aria-current', 'date')
-      expect(screen.getByRole('gridcell', { name: 'October 29' })).toBeDisabled()
+      expect(screen.getByRole('gridcell', { name: '30 October, free' })).toHaveAttribute('aria-current', 'date')
+      expect(screen.getByRole('gridcell', { name: '29 October' })).toBeDisabled()
     })
   })
 
@@ -126,7 +135,7 @@ describe('AvailabilityDatePicker', () => {
       const user = await openPicker()
 
       const sheet = screen.getByRole('dialog', { name: 'Choose a day' })
-      await user.click(within(sheet).getByRole('gridcell', { name: 'October 30, free' }))
+      await user.click(within(sheet).getByRole('gridcell', { name: '30 October, free' }))
       expect(onChange).not.toHaveBeenCalled()
       await user.click(within(sheet).getByRole('button', { name: /^Show Friday/ }))
 

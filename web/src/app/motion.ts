@@ -35,15 +35,16 @@ export const enterAnimation = (distance: number, delay = 0): CSSObject => ({
 })
 
 // Children rise one after another; from the cap on they enter together with the last staggered one.
+// :nth-of-type, not :nth-child, which emotion warns about; staggered children share one tag.
 export const staggerChildren = (): CSSObject => {
   const steps = Array.from({ length: motion.staggerCap }, (_, index) => index)
   return Object.fromEntries([
     ...steps.map((index) => [
-      `& > :nth-child(${(index + 1).toString()})`,
+      `& > :nth-of-type(${(index + 1).toString()})`,
       enterAnimation(motion.rise, index * motion.stagger),
     ]),
     [
-      `& > :nth-child(n + ${(motion.staggerCap + 1).toString()})`,
+      `& > :nth-of-type(n + ${(motion.staggerCap + 1).toString()})`,
       enterAnimation(motion.rise, (motion.staggerCap - 1) * motion.stagger),
     ],
   ]) as CSSObject

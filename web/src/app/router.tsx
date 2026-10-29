@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router'
 
 import { ProtectedRoute } from 'src/auth/ProtectedRoute'
 import { Role } from 'src/auth/role.enum'
+import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { DemoView } from 'src/features/demo/DemoView'
 
 import { AppLayout } from './AppLayout'
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
         {
           path: DEV_COMPONENTS_ROUTE,
           errorElement: <RouteErrorBoundary />,
+          hydrateFallbackElement: <FullPageSpinner />,
           lazy: async () => {
             const { ComponentShowcase } = await import('src/features/dev-showcase/ComponentShowcase')
             return { Component: ComponentShowcase }

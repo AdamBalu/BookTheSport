@@ -11,10 +11,7 @@ import { CalendarHeader } from './CalendarHeader'
 import { DAYS_PER_WEEK } from './calendarLayout'
 import { formatWeekday } from './dateFormat'
 import { type DayDecoration, DayDecorationContext } from './dayDecoration'
-
-import type { Dayjs } from './dayjs'
-
-import './dayjs'
+import { dateLocale, type Dayjs } from './dayjs'
 
 const { space } = mockupTokens
 const Calendar = styled(DateCalendar)(({ theme }) => ({
@@ -54,7 +51,7 @@ type AppDateCalendarProps = {
 export const AppDateCalendar = ({ onChange, decorate, onMonthChange, ...props }: AppDateCalendarProps) => {
   const { i18n } = useTranslation()
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={i18n.language}>
+    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={dateLocale(i18n.language)}>
       <DayDecorationContext value={decorate}>
         <Calendar
           {...props}
