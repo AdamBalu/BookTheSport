@@ -160,6 +160,13 @@ These are expensive to add later and apply to every feature.
   - Changing how customers join a group, or its validity, applies to new members by default; applying it to existing members is an explicit choice, shown with its impact first ("affects 612 customers, 41 lose the group earlier").
   - Anything in use (a group, a price list, a product) cannot be deleted, only archived: nothing new is created under it and what exists runs its course.
   - Every change is audited with who, when, and the old and new values (ADM-5).
+- **XC-27 (P0 design, P3 tooling) Built for migrating centres in (owner: "extremely important").** Centres arrive with years of data in other systems (CLUBSPIRE and others), and a centre cannot switch without its customers, credit, passes and bookings. The data model is designed for import from the start and the import tooling is ready before the first centre goes live:
+  - **Traceable, re-runnable imports.** Every imported record is linked to its source system and external id within an import batch, so an import can be re-run without duplicates (upsert by external id) and every row can be traced back.
+  - **History without weakening live rules.** Past bookings, opening credit balances, passes with remaining uses, memberships and group memberships with expiry are importable as they were; imported history is marked as such, so live rules (no overlaps, current prices) are not loosened for new data.
+  - **People without passwords.** Passwords cannot be migrated; imported customers are profiles without a login, claimed by signing up with the same verified e-mail or phone (AUTH-5). Phones and e-mails are normalised for de-duplication.
+  - **Continuity.** Invoice and receipt number series can continue from the old system's last number; imported consents keep their source and date.
+  - **Staging, then commit.** Data is loaded into staging, validated, shown as a dry-run report (counts, conflicts, rows that cannot be mapped), and committed per centre; it reuses the single-centre export and restore of XC-6.
+  - **One canonical import format plus adapters.** We publish our own import templates (CSV/JSON per entity); each source system gets an adapter to that format, the first built from the first real export a centre provides.
 - **XC-24 (P0)** Visual checks of the base design on phone, tablet and desktop, with at least two different centre brandings (§4.1).
 
 ## 4. Functional requirements
@@ -333,7 +340,7 @@ A benefit card provider pays the centre per visit. The partner contract is betwe
 - **PLT-1 (P0)** The platform admin creates a centre: name, address, domain, first centre admin, currency, language, timezone. A new centre on the existing base design is ready to configure within about an hour.
 - **PLT-2 (P1)** Suspend and reactivate a centre.
 - **PLT-3 (P1)** Export and restore a single centre's data (XC-6).
-- **PLT-4 (P9)** An onboarding wizard for centres, imports from old systems (CSV), and billing for the service itself.
+- **PLT-4 (P9)** An onboarding wizard for centres and billing for the service itself. Imports from old systems are no longer here: they are needed before the first centre goes live (XC-27).
 
 ## 5. Non-functional requirements
 
@@ -390,13 +397,13 @@ Every phase ends usable, tested, and security-reviewed where money or personal d
 | P0 | Repos, CI, local stack, api and web skeletons, centres (tenants) with row-level security, sign-in and roles, the base design with centre branding | Yes |
 | P1 | Core booking: activities, resources, opening hours, price lists, availability, booking and cancelling, pay-later rules, customer accounts, the reception calendar, customer search and card, QR check-in, MultiSport and student status, e-mails | Yes |
 | P2 | Money: online payments (one gateway first), desk payments, refunds, credit and deposits (ledger), cancellation fees charged, receipts and invoices, daily payments summary | Yes |
-| P3 | Passes (multi-service, time-limited), memberships, vouchers and discount codes | Yes |
+| P3 | Passes (multi-service, time-limited), memberships, vouchers and discount codes; data import tooling with the canonical import format and a dry-run report (XC-27) | Yes |
 | P4 | Camps first (owner: the strongest edge after version 1 — centres run them on e-mailed Word forms today), with family members; then lessons, courses and coaches, capacities, substitutes and waitlists, recurring bookings, kids' clubs and camps, combined resources, SMS | — |
 | P5 | Reception: the till, the warehouse, daily closing, accounting exports (Pohoda, Money S3), eKasa (Slovakia), Slovak language | — |
 | P6 | Access with hardware: turnstiles, card readers and controllers through the local box; court lighting | — |
 | P7 | The mobile app (Expo) and the installable web app, in the centre's look | — |
 | P8 | Reports for owners (occupancy, revenue, passes sold), chains of centres, company accounts and benefit cards for companies, leagues and tournaments, loyalty | — |
-| P9 | Moving centres in: imports, onboarding wizard, billing for the service; direct MultiSport and ISIC integrations | — |
+| P9 | Onboarding wizard, billing for the service; more import adapters; direct MultiSport and ISIC integrations | — |
 
 Alongside P1, the owner talks to about ten centre managers about what they use, what they pay, what annoys them and what would make them switch. Their answers can reorder P4–P9.
 
@@ -481,4 +488,5 @@ Collected from the tags above and the session; mirrored in `.wiki/open-questions
 7. [OPEN QUESTION: Centrum Viktoria's padel page shows two price tables; are they summer and winter seasons?]
 8. [OPEN QUESTION: Centrum Viktoria accepts "student confirmations" as payment units (two per hour on some sports). What are they, and do other centres use similar schemes? Modelled as a benefit card provider until known (BEN-1).]
 9. [OPEN QUESTION: VAT: are typical centres VAT payers, and which rates apply to court hire versus passes and vouchers? Needs an accountant's answer before P2.]
+11. [OPEN QUESTION: What can centres export from their current systems (CLUBSPIRE and others), and in which formats? The first adapter is built from the first real export a centre provides (XC-27).]
 10. [OPEN QUESTION: The GDPR processing contract template between the operator and each centre; needs legal input before the first paying centre.]
