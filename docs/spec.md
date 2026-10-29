@@ -236,7 +236,8 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 
 ### 4.9 Payments (PAY)
 
-- **PAY-1 (P2)** **Online payments through one gateway first**, behind a provider-neutral payment layer so a second gateway can be added. Money goes to the centre's own merchant account, never through the operator. [OPEN QUESTION: which gateway first. Recommendation (call): Stripe with Connect, because each centre gets its own connected account with its own payouts, it has full test mode, cards plus Apple Pay and Google Pay, and CZK and EUR; Comgate or GoPay second for Czech bank buttons. To be locked by software-architect in an ADR.]
+- **PAY-1 (P2)** **Online payments through one gateway first**, behind a provider-neutral payment layer so a second gateway can be added. Money goes to the centre's own merchant account, never through the operator. [OPEN QUESTION: which gateway first. Recommendation (call): Comgate, because Czech centres already use it (Sprint Brno does), so a centre keeps its own contract; its fees are lower on small CZK payments; and it offers bank buttons, cards, Google Pay and Apple Pay. Stripe with Connect second. To confirm with Comgate: current fees, test mode, and approval of recurring payments. To be locked by software-architect in an ADR.]
+- **PAY-6 (P2)** **Google Pay and Apple Pay are offered at checkout (owner)**, alongside cards and, where the gateway supports them, Czech bank buttons.
 - **PAY-2 (P2)** Reception records payments the system cannot take: cash and the bank's standalone card terminal. Each is a ledger entry with the staff member and time.
 - **PAY-3 (P2)** Refunds (XC-11): to the original payment method through the gateway, or to credit.
 - **PAY-4 (P2)** Every payment produces a **receipt** (PDF and e-mail) with the centre's company details. A customer can request an **invoice** with company name and VAT ID. Numbering runs per centre, in a series set by the centre. Czechia has no EET (since 2023); Slovak eKasa for desk sales is P5.
@@ -443,7 +444,7 @@ Version 1 is phases P0 to P3 complete, which includes MultiSport (BEN-1 to BEN-5
 
 Collected from the tags above and the session; mirrored in `.wiki/open-questions.md`.
 
-1. [OPEN QUESTION: Which payment gateway first? Recommendation Stripe with Connect; confirm with the first centres' expectations and fees.]
+1. [OPEN QUESTION: Which payment gateway first? Recommendation Comgate, Stripe with Connect second; confirm current Comgate fees, test mode and recurring-payment approval.]
 2. [OPEN QUESTION: Keycloak tenant model; recommendation one realm.]
 3. [OPEN QUESTION: Custom-domain TLS and address-to-centre mapping.]
 4. [OPEN QUESTION: Hosting and secret store per environment.]
