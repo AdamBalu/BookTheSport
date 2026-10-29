@@ -1,0 +1,132 @@
+# Platform foundation Implementation Plan
+
+**Status:** LOCKED (2026-10-29)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Every request is resolved to a centre and runs under forced row-level security, and the web app boots in that centre's design with the shared base components every later card uses.
+
+**Architecture:** The api resolves the centre from the request address (dev path prefix `/c/<slug>`, subdomain, custom domain). A global interceptor opens one transaction per centre-scoped request that runs as the non-owner role `bts_app` with `app.centre_id` set. The web loads `/api/centre-context.js` before its bundle and builds the MUI theme (`cssVariables`) from it synchronously, so no wrong design ever paints.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 (PGlite 0.5 / PG 18 in e2e), `@nestjs/throttler`, React 19, Vite 8, MUI 9, `@mui/x-date-pickers` (MIT), dayjs, i18next.
+
+**Spec:** [`docs/superpowers/specs/2026-10-29-platform-foundation-design.md`](../specs/2026-10-29-platform-foundation-design.md) (architect design, binding: file lists, contract, SQL), card [`.wiki/features/platform-foundation.md`](../../../.wiki/features/platform-foundation.md), `docs/spec.md` §3, §5, §6, `docs/erd.md` (approved).
+
+## Global Constraints
+
+- Effective fidelity: **strict**. Canonical visual: `docs/html/files/mockups.html#screen-component-dropdown`, `#screen-component-date-picker`; tokens from `docs/design-language.md` §7 verbatim.
+- ADR-0004: every tenant table gets `SELECT app_enable_tenant_rls('<table>')` in its creating migration, `@@unique([centreId, id])`, composite FKs `(centre_id, x_id) → (centre_id, id)`.
+- No raw `#hex`/px in components; all user-visible copy through `t('key')`; touch targets ≥ 44 px.
+- `npm run verify` green in every touched workspace; no new suppressions, no raised jscpd threshold, no widened ignore without a same-line reason (CLAUDE.md "Static analysis doctrine").
+- `docs/erd.md`: only line 4 changes (`Last updated: <date> — platform-foundation: Centre, CentreSite (brand colours) implemented`), same commit as the schema; never line 3.
+- Conventional Commits (`feat(api): …`, `feat(web): …`); never `--no-verify`.
+- Real-runtime evidence per task (CLAUDE.md QA doctrine pt 5): psql transcript (T1), exact curl + response (T2), agent-browser through real Keycloak login (T4; T3 on the dev showcase).
+- Out of scope (moved by the design, §a): XC-7 constraint and its seeds, ledger core, AuditLogEntry, NotificationOutbox, per-centre secrets, per-record 404 helper, demo-module removal.
+
+## Review Focus
+
+1. **Host header spoofing** — `jih.bookthesport.test.evil.com`, `a.b.bookthesport.test`, uppercase hosts, a trailing dot: only a single label under a configured base domain resolves; everything else is `CENTRE_NOT_FOUND`. Test owner: T2 (`centre-context.e2e-spec.ts`, add the trailing-dot case `jih.bookthesport.test.`).
+2. **Owner credentials in the runtime** — if `DATABASE_URL` points at the owner by mistake, RLS must still apply because every transaction does `SET LOCAL ROLE bts_app`. Test owner: T2 (`tenant-transaction.e2e-spec.ts`: inside a request, `select current_user` = `bts_app`).
+3. **Centre name or colours as an injection vector** — a name with `</script>` or U+2028 inside the boot script; a colour like `red;}body{…`. Test owner: T2 (`.js` body contains no raw `</script`, ` ` escaped), T1 (CHECK rejects a non-`#RRGGBB` colour).
+4. **Suspended centre** — `status = suspended` still resolves (context answers 200 with `status: 'suspended'`) so the web can show it; it is not a 404. Test owner: T2 (seed a suspended row in the test, assert 200 + status).
+5. **Language and colour-scheme switch after boot** — a stored language override wins over the centre default; dark mode via system preference uses the dark scheme with the brand. Test owner: T4 (language precedence test), T3 (theme dark-scheme brand test).
+
+---
+
+### Task 1 (api-dev): database roles, tenancy schema, PGlite harness, seed
+
+**Files:** exactly the T1 list in the design §(d) — `docker-compose.yml`, `docker/postgres/init/01-roles.sql`, `keycloak/realm-export.json`, `api/prisma/schema.prisma`, `api/prisma/migrations/<ts>_tenancy_foundation/migration.sql`, `api/prisma.config.ts`, `api/.example.env`, `api/test/pglite-db.ts`, `api/prisma/seed/centres.seed.ts`, `api/prisma/seed/index.ts`, `api/package.json`, `api/knip.json`, `api/.dependency-cruiser.cjs`, `api/tsconfig*.json`, `api/test/tenancy/tenancy-invariants.e2e-spec.ts`, `docs/erd.md`.
+
+**Interfaces:**
+- Produces: Prisma models `Centre`, `CentreSite`; enums `CentreStatus`, `Currency`, `Language` (design §c verbatim); SQL `app_current_centre_id()`, `app_enable_tenant_rls(regclass)`; roles `bts_app`, `bts_platform`; `seedCentres(client: PrismaClient): Promise<void>` with fixed ids `a1b2c3d4-0000-4000-8000-00000000000{1,2,3}` for `jih`, `sever`, `skript`.
+
+- [ ] **Step 1: Write the failing test** `test/tenancy/tenancy-invariants.e2e-spec.ts` with the six assertions of design §d T1 (RLS + FORCE + `tenant_isolation` on every `centre_id` table; unique `(centre_id, id)`; composite FKs; `bts_app` cannot write `centre`; `btree_gist` installed; RLS behaviour 0 / 1 / WITH CHECK failure under `SET LOCAL ROLE bts_app`). Add: inserting `centre_site` with `accent_color = 'red'` fails the CHECK.
+- [ ] **Step 2: Run** `npm run test:e2e -- tenancy-invariants` → FAIL (tables absent).
+- [ ] **Step 3: Schema + migration** per design §c (generate with `npx prisma migrate dev --create-only --name tenancy_foundation`, append the hand-SQL block); roles init script; PGlite harness with `btree_gist` and the two NOLOGIN roles; `MIGRATION_DATABASE_URL` in `prisma.config.ts`.
+- [ ] **Step 4: Seed** `seedCentres` (upsert by fixed id, tenant rows inside `set_config('app.centre_id', …, true)`, refuses `ENV=production`); `npm run seed` script; knip/depcruise/tsconfig entries.
+- [ ] **Step 5: Run** `npm run verify` in `api/` → green; `npx prisma migrate dev --create-only --name drift_check` reports no changes (delete the empty folder if created).
+- [ ] **Step 6: Real runtime** — `docker compose down -v && docker compose up -d`, `npm run migrations:run`, `npm run seed` twice (same counts), then the psql transcript from design §d T1 as `bts_app`.
+- [ ] **Step 7: Update** `docs/erd.md` line 4 and append notes to `## Implementation notes (running)` below.
+- [ ] **Step 8: Commit** `feat(api): add tenancy roles, rls helpers and centre schema`
+
+### Task 2 (api-dev): tenancy pipeline, centre context, cross-cutting
+
+Depends on Task 1.
+
+**Files:** exactly the T2 list in the design §(d) (`api/src/app.setup.ts`, `api/src/tenancy/*`, `api/src/centre/*`, `api/src/throttling/*`, `api/src/common/{dto/error.dto.ts,exceptions/app.exception.ts,filters/all-exceptions.filter.ts}`, `api/src/auth/auth.module.ts`, `api/src/health/health.controller.ts`, `api/src/logging/logging.interceptor.ts`, `api/src/main.ts`, `api/src/config/{schema.ts,app-config.service.ts}`, `api/src/app.module.ts`, `api/src/openapi.ts`, `api/.dependency-cruiser.cjs`, `api/.example.env`, `api/test/config/.env.test`, `api/test/create-app.ts`, `api/openapi.json`, tests listed there), plus every `HOSTNAME` reference in `api/`, `Dockerfile`s and `.github/workflows/`.
+
+**Interfaces:**
+- Consumes: Task 1 models, roles, `seedCentres`.
+- Produces:
+  - `GET /centre-context` → `CentreContextDto { id, slug, name, status: 'active'|'suspended', currency: 'CZK'|'EUR', defaultLanguage: 'cs'|'en', timezone, brand: CentreBrandDto | null }`, `CentreBrandDto { accent, secondary, tertiary: string | null }`.
+  - `GET /centre-context.js` → `window.__CENTRE_CONTEXT__=<escaped json|null>;`.
+  - `ErrorDto { statusCode, code: ErrorCode, message, details?: string[] }`, `ErrorCode = NOT_FOUND | CENTRE_NOT_FOUND | CONFLICT | VALIDATION_FAILED | UNAUTHORIZED | FORBIDDEN | RATE_LIMITED | INTERNAL`.
+  - `@CentreScope('required'|'optional'|'none')` (default required); `TenantDb.run<T>(centreId: string, fn: (tx) => Promise<T>): Promise<T>`; CLS key `centre: { id, slug, timezone, currency }`.
+  - Guard order `CentreGuard → CentreThrottlerGuard → JwtAuthGuard → RolesGuard`; env `HOST`, `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_CLIENT_PER_MINUTE` (600), `RATE_LIMIT_CENTRE_PER_MINUTE` (6000), `LOG_BODY_ENABLED`.
+
+- [ ] **Step 1: Write the failing tests** listed in design §d T2 (`centre-context`, `tenant-transaction`, `rate-limit`, `logging-pii`, updated `demo`), plus the Review Focus cases 1–4: trailing-dot host → 404; `current_user` inside a request = `bts_app`; `.js` body has no raw `</script` and escapes U+2028; a suspended centre answers 200 with `status: 'suspended'`.
+- [ ] **Step 2: Run** `npm run test:e2e` → new tests FAIL.
+- [ ] **Step 3: Implement** the tenancy module, centre context, error envelope, throttling, logging changes, config (`HOST` rename, Joi rules: prefix and body logging forbidden in production), `configureApp` shared by `main.ts` and `createTestApp`. If `@Get('centre-context.js')` misroutes under path-to-regexp v8, use `/centre-context/boot.js` and note it below.
+- [ ] **Step 4: Regenerate** `npm run openapi:dump`; commit `api/openapi.json`.
+- [ ] **Step 5: Run** `npm run verify` in `api/` → green.
+- [ ] **Step 6: Real runtime** — `HOST=0.0.0.0 npm run start:dev` is no longer needed (`HOST` in `.env`); run the curl list from design §d T2 (jih via prefix, sever via Host, custom domain, 404, skript `.js`, demo items with and without a `test-products-admin` token, 601 requests → 429) and quote one REQUEST_START log line.
+- [ ] **Step 7: Append** notes to `## Implementation notes (running)`.
+- [ ] **Step 8: Commit** `feat(api): resolve the centre per request and run it under rls`
+
+### Task 3 (web-dev): base design system and shared components
+
+No dependency; runs in parallel with Tasks 1–2. Effective fidelity: strict.
+
+**Files:** exactly the T3 list in the design §(d) (`web/src/app/{tokens,theme,brand,motion}.ts`, `web/src/components/{motion,surface,select,date}/*`, `web/src/components/FullPageSpinner.tsx`, `web/src/i18n/*`, `web/src/features/dev-showcase/ComponentShowcase.tsx`, `web/src/routes.ts`, `web/src/router.tsx`, `web/index.html`, `web/src/main.tsx`, `web/eslint.config.mjs`, `web/.dependency-cruiser.cjs`, `web/package.json`), tests beside each component.
+
+**Interfaces:**
+- Produces: `createAppTheme(brand?: CentreBrand | null): Theme`; `deriveBrand(accent: string): BrandPalette` (base accent `#0F7C6E` → token values verbatim); `<Enter>`, `<StaggerGroup>`; `<ResponsiveSurface>`; `<AppSelect options={{value, label, disabledReason?, adornment?, tooltip?}[]} …>`; `<AvailabilityDatePicker availability={Record<isoDate, 'free'|'soldOut'>} timezone onMonthChange …>`; `<DateRangeCalendar value={[start,end]} onChange …>`; `<FullPageSpinner>`; `initI18n(language: 'cs'|'en'): i18n`.
+
+- [ ] **Step 1: Write the failing tests** from design §d T3 (keyboard navigation, disabled reason, popover vs sheet via mocked media query, availability dots and past/today, range selection, reduced motion, branded theme resolves `--mui-palette-primary-main`) plus Review Focus 5: the dark scheme with a brand keeps the brand accent's dark step.
+- [ ] **Step 2: Run** `npm run test` → FAIL.
+- [ ] **Step 3: Implement** tokens (verbatim §7), theme, brand derivation, motion, surfaces, components, i18n, the DEV-only `/dev/components` showcase, the `dangerouslySetInnerHTML` lint ban and the `components-not-to-features` depcruise rule.
+- [ ] **Step 4: Run** `npm run verify` in `web/` → green.
+- [ ] **Step 5: Real runtime** — agent-browser on `http://localhost:5173/dev/components` at desktop and 375 px: screenshot every open state, keyboard-only pass, computed touch targets ≥ 44 px; the 8-item fidelity checklist against both anchors in the report. State that availability is static showcase data.
+- [ ] **Step 6: Append** notes to `## Implementation notes (running)`.
+- [ ] **Step 7: Commit** `feat(web): add the base theme, motion and shared pickers`
+
+### Task 4 (web-dev): centre bootstrap
+
+Depends on Task 2 (`api/openapi.json`) and Task 3 (theme).
+
+**Files:** exactly the T4 list in the design §(d) (`web/index.html`, `web/public/env.js`, `web/src/config/env.ts`, `web/vite.config.ts`, `web/src/centre/{centreContext.ts,CentreNotFoundView.tsx}`, `web/src/main.tsx`, `web/src/app/{providers.tsx,AppLayout.tsx}`, `web/src/test/{setup.ts,fixtures/centre-context.ts}`, generated `web/src/api/**`).
+
+**Interfaces:**
+- Consumes: `CentreContextDto` zod schema from Orval; `createAppTheme`, `initI18n`.
+- Produces: `readCentreContext(): { kind: 'ok', centre: CentreContextDto } | { kind: 'notFound' } | { kind: 'invalid' }`.
+
+- [ ] **Step 1: Write the failing tests** — valid / null / invalid context; language precedence (stored override > centre default); a `<script>` name renders as text; jih and sever themes differ.
+- [ ] **Step 2: Run** `npm run test` → FAIL.
+- [ ] **Step 3: Implement** the boot order env → centre context → i18n → theme → render, the `/api` proxy keeping the Host header, `allowedHosts: ['.localhost']`.
+- [ ] **Step 4: Run** `npm run verify` in `web/` → green.
+- [ ] **Step 5: Real runtime** — the five agent-browser checks in design §d T4 (jih accent `#0F7C6E` with `centre-context.js` before the bundle; sever `#1D4ED8` and English; skript literal title, no dialog; real Keycloak login as `test-products-admin` returns to `jih.localhost` and `/demo` loads; bare localhost shows CentreNotFound).
+- [ ] **Step 6: Append** notes to `## Implementation notes (running)`.
+- [ ] **Step 7: Commit** `feat(web): boot in the resolved centre's design`
+
+### Task 5 (quality-engineer): phase-end verification
+
+Depends on Tasks 1–4.
+
+- [ ] **Step 1:** Stack up per `.wiki/dev-environment.md` (fresh `docker compose down -v && up -d`, migrations, seed, api, web).
+- [ ] **Step 2:** Verify XC-2, XC-3 (centre level), XC-4, XC-5, XC-19, XC-24, ARC-2, ARC-4, ARC-6, NFR-7, NFR-11 on the real stack as `test-products-admin` and as a guest.
+- [ ] **Step 3:** Commit `e2e/web/specs/platform-foundation.spec.ts`: two brandings at phone, tablet and desktop sizes; escaping; login on a centre subdomain; dropdown and date-picker open states.
+- [ ] **Step 4:** Report per spec ID with evidence; regressions go back to the owning task.
+
+## Implementation notes (running)
+
+_Implementers append Design decisions / Deviations / Tradeoffs / Open questions here as they work._
+
+### Design decisions
+
+- ADR drafts 0009–0014 are in the design doc §(e); landed by `/wiki-sync` at the end of the card.
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions
