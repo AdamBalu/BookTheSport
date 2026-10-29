@@ -26,11 +26,11 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:5173/*", "http://localhost:4173/*", "http://localhost:8081/*"],
+      "redirectUris": ["http://localhost:5173/*", "http://localhost:4173/*", "http://localhost:8081/*", "http://jih.localhost:5173/*", "http://jih.localhost:4173/*", "http://sever.localhost:5173/*", "http://sever.localhost:4173/*", "http://skript.localhost:5173/*", "http://skript.localhost:4173/*"],
       "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*"
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*##http://jih.localhost:5173/*##http://jih.localhost:4173/*##http://sever.localhost:5173/*##http://sever.localhost:4173/*##http://skript.localhost:5173/*##http://skript.localhost:4173/*"
       },
       "protocolMappers": [
         {

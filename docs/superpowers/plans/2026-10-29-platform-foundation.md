@@ -124,9 +124,22 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 ### Design decisions
 
 - ADR drafts 0009–0014 are in the design doc §(e); landed by `/wiki-sync` at the end of the card.
+- T1: Centre and CentreSite are not in `SOFT_DELETE_MODELS` — ERD Choice 7 limits soft delete to CustomerNote, OpeningException and BookingWatch; configuration is archived, never soft-deleted.
+- T1: the seed upserts CentreSite by its unique `centreId` (sites get generated uuid7 ids); only the centres have fixed ids. `CENTRE_IDS` is exported from `prisma/seed/centres.seed.ts` for tests and T2's `test/utils/centre.utils.ts`.
+- T1: the `skript` centre's secondary colour is `#14202B` (the design gave only its accent `#6D28D9`); its timezone is the default `Europe/Prague`, no custom domain.
 
 ### Deviations
 
+- T1: `seedCentres(client: ExtendedPrismaClient)` instead of `PrismaClient` — the app and the PGlite harness both hand out the soft-delete-extended client, which is not assignable to the bare generated type.
+- T1: `depcruise` now also cruises `prisma/seed` (`depcruise src test prisma/seed`), so the `^prisma/seed/index\.ts$` orphan exception is load-bearing; knip needs only the `project` glob — the `seed` package script already makes `prisma/seed/index.ts` an entry (an explicit `entry` pattern was reported as a redundant config hint).
+- T1: the realm also lists the six `<slug>.localhost:{5173,4173}` URIs under `post.logout.redirect.uris`, so logout returns to the centre host (design named redirectUris only).
+- T1: `npm run test:e2e -- tenancy-invariants` (plan Step 2) does not filter: the script's trailing `--setupFiles=dotenv/config` swallows the positional arg. Use `npm run test:e2e -- --testPathPatterns tenancy-invariants` or call jest directly.
+
 ### Tradeoffs
 
+- T1: the seed's printed `centre_site` count is taken per seeded centre inside `set_config` with an explicit `centreId` filter — correct whether the owner is a superuser (bypasses RLS, dev) or a plain owner (FORCE RLS applies).
+- T1: RLS behaviour is asserted through `SET LOCAL ROLE bts_app` under the PGlite superuser; the same transcript was run on real PostgreSQL 17 as the `bts_app` login (task report).
+
 ### Open questions
+
+- T1: `.wiki/dev-environment.md` still documents the database as user `bookthesport` only; it needs the `bts_app` / `bts_platform` roles, `MIGRATION_DATABASE_URL`, `npm run seed`, and the one-off `docker compose down -v` (for `/wiki-sync`).

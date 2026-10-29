@@ -29,6 +29,7 @@ module.exports = {
           '^src/main\\.ts$',
           '^src/cron/',
           '^prisma\\.config\\.ts$',
+          '^prisma/seed/index\\.ts$',
           '^codegen/',
           '\\.e2e-spec\\.ts$',
           '^test/config/',

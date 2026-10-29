@@ -19,12 +19,13 @@
     "ts:check": "tsc --p ./tsconfig.test.json",
     "knip": "knip --treat-config-hints-as-errors",
     "jscpd": "jscpd",
-    "depcruise": "depcruise src test --config .dependency-cruiser.cjs",
+    "depcruise": "depcruise src test prisma/seed --config .dependency-cruiser.cjs",
     "verify": "npm run ts:check && npm run lint:check && npm run knip && npm run jscpd && npm run depcruise && npm run test:e2e",
     "test:e2e": "cross-env DOTENV_CONFIG_PATH=./test/config/.env.test node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/config/jest-e2e.json --runInBand --setupFiles=dotenv/config",
     "migrations-generate": "prisma migrate dev --create-only --name $npm_config_name",
     "migrations:run": "prisma migrate deploy",
     "migrations:show": "prisma migrate status",
+    "seed": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/index.ts",
     "openapi:dump": "cross-env DOTENV_CONFIG_PATH=./test/config/.env.test ts-node -P tsconfig.test.json -r dotenv/config scripts/openapi-dump.ts"
   },
   "dependencies": {

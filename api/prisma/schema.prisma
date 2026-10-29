@@ -43,3 +43,62 @@ model DemoItem {
 
   @@map("demo_item")
 }
+
+enum CentreStatus {
+  active
+  suspended
+
+  @@map("centre_status")
+}
+
+enum Currency {
+  CZK
+  EUR
+
+  @@map("currency")
+}
+
+enum Language {
+  cs
+  en
+
+  @@map("language")
+}
+
+/// Platform-level tenant root (XC-1, XC-4): no RLS, the runtime role bts_app reads it only (ADR-0010).
+model Centre {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  slug            String       @unique
+  customDomain    String?      @unique @map("custom_domain")
+  name            String
+  status          CentreStatus @default(active)
+  currency        Currency
+  defaultLanguage Language     @map("default_language")
+  timezone        String       @default("Europe/Prague")
+  site            CentreSite?
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@map("centre")
+}
+
+/// Tenant-scoped (ADR-0004): forced RLS via app_enable_tenant_rls, colours CHECK-constrained to #RRGGBB (XC-19).
+model CentreSite {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  centreId       String  @unique @map("centre_id") @db.Uuid
+  accentColor    String  @map("accent_color")
+  secondaryColor String  @map("secondary_color")
+  tertiaryColor  String? @map("tertiary_color")
+  centre         Centre  @relation(fields: [centreId], references: [id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy arrives with centre-look's write path
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@map("centre_site")
+}
