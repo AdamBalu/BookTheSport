@@ -4,6 +4,7 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiOkResponse,
   ApiPayloadTooLargeResponse,
   ApiTags,
@@ -13,7 +14,7 @@ import { DocumentKind } from '../../../generated/prisma'
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
-import { UploadedImageDto } from '../../documents/image.dto'
+import { SvgRefusalDto, UploadedImageDto } from '../../documents/image.dto'
 import { IMAGE_UPLOAD_BODY, ImageUploadInterceptor, UploadedImageFile } from '../../documents/image-upload'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
 import { LOGO_UPLOADS_PATH, LOOK_CHECK_PATH, LOOK_PATH, SITE_TAG } from '../config'
@@ -46,8 +47,12 @@ export class SiteLookController {
     return this.looks.update(body)
   }
 
-  /** The upload is stored but not live until a publish links it. Re-encoded outside any transaction (design §3). */
+  /**
+   * The upload is stored but not live until a publish links it. Re-encoded outside any transaction (design §3). A 400
+   * SVG_NOT_SUPPORTED carries one `SvgRefusalReason` in `details`.
+   */
   @ManualTenantTransaction()
+  @ApiExtraModels(SvgRefusalDto)
   @Post(LOGO_UPLOADS_PATH)
   @UseInterceptors(ImageUploadInterceptor(DocumentKind.centre_logo))
   @ApiConsumes('multipart/form-data')

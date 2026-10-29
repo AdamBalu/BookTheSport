@@ -50,6 +50,7 @@ describe('SiteController', () => {
           accent: '#0F7C6E',
           secondary: '#F2C14E',
           fontPair: 'manrope',
+          logoDocumentId: SITE_DOCUMENT_IDS.jihLogo,
           logo: { url: browserFileUrl(SITE_DOCUMENT_IDS.jihLogo), width: 1024, height: 1024 },
           check: look.body,
         },

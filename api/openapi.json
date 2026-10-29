@@ -1835,6 +1835,11 @@
               }
             ]
           },
+          "logoDocumentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "logo": {
             "nullable": true,
             "type": "object",
@@ -1852,6 +1857,7 @@
           "accent",
           "secondary",
           "fontPair",
+          "logoDocumentId",
           "logo",
           "check"
         ]
@@ -2047,6 +2053,32 @@
           "secondary",
           "fontPair",
           "logoDocumentId"
+        ]
+      },
+      "SvgRefusalReason": {
+        "type": "string",
+        "enum": [
+          "text",
+          "filter",
+          "image",
+          "external_reference",
+          "too_complex",
+          "unsupported_content"
+        ]
+      },
+      "SvgRefusalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SvgRefusalReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "UploadedImageDto": {

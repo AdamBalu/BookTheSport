@@ -37,6 +37,7 @@ export class SiteLookMapper {
       accent: site.accentColor,
       secondary: site.secondaryColor,
       fontPair: fontPairOf(site.fontPairKey),
+      logoDocumentId: site.logoDocument?.id ?? null,
       logo: site.logoDocument ? this.images.mapDocumentToImageDto(site.logoDocument) : null,
       check: this.mapLookCheckToDto(site.accentColor, site.secondaryColor),
     }

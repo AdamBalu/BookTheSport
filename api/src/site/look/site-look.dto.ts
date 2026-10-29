@@ -129,6 +129,10 @@ export class SiteLookDto {
   @ApiProperty({ enum: FontPairEnum, enumName: 'FontPair' })
   fontPair: FontPairEnum
 
+  /** The published logo's Document id: what `PUT /site/look` sends back as `logoDocumentId` to keep it. */
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  logoDocumentId: string | null
+
   @ApiProperty({ type: ImageDto, nullable: true })
   logo: ImageDto | null
 

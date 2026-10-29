@@ -141,8 +141,16 @@ interface SvgNode {
  * Why a well-formed SVG is outside the allowlist, as `details` of 400 SVG_NOT_SUPPORTED: the editor can say what to do
  * ("convert text to outlines", "upload a PNG").
  */
-export type SvgRefusalReason =
-  'text' | 'filter' | 'image' | 'external_reference' | 'too_complex' | 'unsupported_content'
+export const SVG_REFUSAL_REASONS = [
+  'text',
+  'filter',
+  'image',
+  'external_reference',
+  'too_complex',
+  'unsupported_content',
+] as const
+
+export type SvgRefusalReason = (typeof SVG_REFUSAL_REASONS)[number]
 
 /** An SVG that parsed but is outside the allowlist or its bounds. */
 export class SvgNotSupported extends Error {

@@ -8,7 +8,9 @@ import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedSite, SITE_DOCUMENT_IDS } from '../../prisma/seed/site.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { DocumentService } from '../../src/documents/document.service'
+import { SVG_REFUSAL_REASONS } from '../../src/documents/svg-sanitiser'
 import { FILES_TAG } from '../../src/files/config'
+import { createBffDocument } from '../../src/openapi'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { LOGO_UPLOADS_PATH, LOOK_CHECK_PATH, LOOK_PATH, SITE_TAG } from '../../src/site/config'
 import { BASE_DESIGN } from '../../src/site/look/base-design'
@@ -278,6 +280,7 @@ describe('SiteLookController', () => {
         accent: '#DD5652',
         secondary: '#F2C14E',
         fontPair: 'outfit_inter',
+        logoDocumentId: LOGO_ID,
         logo: JIH_LOGO,
         check: preview.body,
       })
@@ -303,8 +306,7 @@ describe('SiteLookController', () => {
 
     it('writes no audit entry when nothing changed', async () => {
       const res = await publish(SEED_LOOK).expect(200)
-      const { logoDocumentId: _id, ...look } = SEED_LOOK
-      expect(res.body).toEqual({ ...look, logo: JIH_LOGO, check: BASE_CHECK })
+      expect(res.body).toEqual({ ...SEED_LOOK, logo: JIH_LOGO, check: BASE_CHECK })
       expect(await auditEntries()).toEqual([])
     })
 
@@ -391,7 +393,10 @@ describe('SiteLookController', () => {
 
     it('removes the logo with null: the initials show again', async () => {
       const res = await publish({ ...SEED_LOOK, logoDocumentId: null }).expect(200)
-      expect(res.body.logo).toBeNull()
+      expect({ logoDocumentId: res.body.logoDocumentId, logo: res.body.logo }).toEqual({
+        logoDocumentId: null,
+        logo: null,
+      })
       expect(await site()).toMatchObject({ logoDocumentId: null })
       await api()
         .get(jih(`/${FILES_TAG}/${LOGO_ID}`))
@@ -484,6 +489,16 @@ describe('SiteLookController', () => {
     it('answers 400 without a file', async () => {
       const res = await api().post(jih(UPLOADS)).set(admin()).expect(400)
       expect(res.body).toEqual({ statusCode: 400, code: 'VALIDATION_FAILED', message: 'A file is required.' })
+    })
+  })
+
+  describe('OpenAPI contract', () => {
+    it('publishes the SVG refusal reasons as the named enum SvgRefusalReason, from the sanitiser list', () => {
+      const document = createBffDocument(app)
+      expect(document.components?.schemas?.SvgRefusalReason).toEqual({
+        type: 'string',
+        enum: [...SVG_REFUSAL_REASONS],
+      })
     })
   })
 
