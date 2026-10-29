@@ -3,6 +3,7 @@
   "displayName": "BookTheSport (local dev)",
   "loginTheme": "bookthesport",
   "enabled": true,
+  "adminPermissionsEnabled": true,
   "sslRequired": "none",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
@@ -52,6 +53,7 @@
   "roles": {
     "realm": [
       {
+        "id": "370b06ec-361d-41ad-8a5a-dec813d8714e",
         "name": "staff",
         "description": "Signs in with two factors (centre staff and platform admins). Centre roles and grants live in the api database (ADR-0003)."
       },
@@ -69,6 +71,7 @@
   },
   "clients": [
     {
+      "id": "2acc0c5b-f025-4d5e-8b2f-cb5abb0fd9da",
       "clientId": "bookthesport-web",
       "name": "BookTheSport web (local dev)",
       "enabled": true,
@@ -87,14 +90,16 @@
         "http://sever.localhost:5173/*",
         "http://sever.localhost:4173/*",
         "http://skript.localhost:5173/*",
-        "http://skript.localhost:4173/*"
+        "http://skript.localhost:4173/*",
+        "http://platform.localhost:5173/*",
+        "http://platform.localhost:4173/*"
       ],
       "webOrigins": [
         "+"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*##http://jih.localhost:5173/*##http://jih.localhost:4173/*##http://sever.localhost:5173/*##http://sever.localhost:4173/*##http://skript.localhost:5173/*##http://skript.localhost:4173/*"
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*##http://jih.localhost:5173/*##http://jih.localhost:4173/*##http://sever.localhost:5173/*##http://sever.localhost:4173/*##http://skript.localhost:5173/*##http://skript.localhost:4173/*##http://platform.localhost:5173/*##http://platform.localhost:4173/*"
       },
       "protocolMappers": [
         {
@@ -186,6 +191,301 @@
       "redirectUris": [],
       "webOrigins": [],
       "attributes": {}
+    },
+    {
+      "clientId": "admin-permissions",
+      "enabled": true,
+      "authorizationServicesEnabled": true,
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": true,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "UNANIMOUS",
+        "resources": [
+          {
+            "name": "Roles",
+            "type": "Roles",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "map-role-composite"
+              },
+              {
+                "name": "map-role-client-scope"
+              },
+              {
+                "name": "map-role"
+              }
+            ]
+          },
+          {
+            "name": "Groups",
+            "type": "Groups",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "manage-members"
+              },
+              {
+                "name": "view"
+              },
+              {
+                "name": "manage-membership"
+              },
+              {
+                "name": "view-members"
+              },
+              {
+                "name": "manage"
+              },
+              {
+                "name": "impersonate-members"
+              }
+            ]
+          },
+          {
+            "name": "Users",
+            "type": "Users",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "manage-group-membership"
+              },
+              {
+                "name": "view"
+              },
+              {
+                "name": "impersonate"
+              },
+              {
+                "name": "map-roles"
+              },
+              {
+                "name": "reset-password"
+              },
+              {
+                "name": "manage"
+              }
+            ]
+          },
+          {
+            "name": "Clients",
+            "type": "Clients",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "view"
+              },
+              {
+                "name": "map-roles-client-scope"
+              },
+              {
+                "name": "map-roles"
+              },
+              {
+                "name": "manage"
+              },
+              {
+                "name": "map-roles-composite"
+              }
+            ]
+          },
+          {
+            "name": "370b06ec-361d-41ad-8a5a-dec813d8714e",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "map-role-composite"
+              },
+              {
+                "name": "map-role-client-scope"
+              },
+              {
+                "name": "map-role"
+              }
+            ]
+          },
+          {
+            "name": "2acc0c5b-f025-4d5e-8b2f-cb5abb0fd9da",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "view"
+              },
+              {
+                "name": "map-roles-client-scope"
+              },
+              {
+                "name": "map-roles"
+              },
+              {
+                "name": "manage"
+              },
+              {
+                "name": "map-roles-composite"
+              }
+            ]
+          },
+          {
+            "name": "00000000-0000-4000-8000-000000000301",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "manage-group-membership"
+              },
+              {
+                "name": "view"
+              },
+              {
+                "name": "impersonate"
+              },
+              {
+                "name": "map-roles"
+              },
+              {
+                "name": "reset-password"
+              },
+              {
+                "name": "manage"
+              }
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "name": "bookthesport-api-admin",
+            "description": "The api service account (ADR-0032).",
+            "type": "client",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "clients": "[\"bookthesport-api-admin\"]"
+            }
+          },
+          {
+            "name": "not bookthesport-api-admin",
+            "description": "Denies the api service account (ADR-0032).",
+            "type": "client",
+            "logic": "NEGATIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "clients": "[\"bookthesport-api-admin\"]"
+            }
+          },
+          {
+            "name": "api-admin: users",
+            "description": "View, manage and map roles of users; which roles is limited by the Roles permission.",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "defaultResourceType": "Users",
+              "resources": "[\"Users\"]",
+              "scopes": "[\"manage\",\"map-roles\",\"view\"]",
+              "applyPolicies": "[\"bookthesport-api-admin\"]"
+            }
+          },
+          {
+            "name": "api-admin: map role staff",
+            "description": "The only realm role the api may grant (ADR-0017).",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "defaultResourceType": "Roles",
+              "resources": "[\"370b06ec-361d-41ad-8a5a-dec813d8714e\"]",
+              "scopes": "[\"map-role\"]",
+              "applyPolicies": "[\"bookthesport-api-admin\"]"
+            }
+          },
+          {
+            "name": "api-admin: client bookthesport-web",
+            "description": "The api appends per-centre redirect URIs to the web client (ADR-0032).",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "defaultResourceType": "Clients",
+              "resources": "[\"2acc0c5b-f025-4d5e-8b2f-cb5abb0fd9da\"]",
+              "scopes": "[\"manage\",\"view\"]",
+              "applyPolicies": "[\"bookthesport-api-admin\"]"
+            }
+          },
+          {
+            "name": "api-admin: never platform admins",
+            "description": "Per-user deny: list every platform admin here (FGAP v2 cannot select users by role).",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "defaultResourceType": "Users",
+              "resources": "[\"00000000-0000-4000-8000-000000000301\"]",
+              "scopes": "[\"reset-password\",\"manage\",\"manage-group-membership\",\"map-roles\",\"impersonate\"]",
+              "applyPolicies": "[\"not bookthesport-api-admin\"]"
+            }
+          }
+        ],
+        "scopes": [
+          {
+            "name": "manage-group-membership"
+          },
+          {
+            "name": "map-roles-client-scope"
+          },
+          {
+            "name": "map-role"
+          },
+          {
+            "name": "view-members"
+          },
+          {
+            "name": "reset-password"
+          },
+          {
+            "name": "manage"
+          },
+          {
+            "name": "impersonate-members"
+          },
+          {
+            "name": "manage-members"
+          },
+          {
+            "name": "view"
+          },
+          {
+            "name": "manage-membership"
+          },
+          {
+            "name": "impersonate"
+          },
+          {
+            "name": "map-role-composite"
+          },
+          {
+            "name": "map-roles"
+          },
+          {
+            "name": "map-role-client-scope"
+          },
+          {
+            "name": "map-roles-composite"
+          }
+        ]
+      }
     }
   ],
   "authenticationFlows": [
@@ -1008,9 +1308,8 @@
       ],
       "clientRoles": {
         "realm-management": [
-          "view-users",
           "query-users",
-          "manage-users"
+          "query-clients"
         ]
       }
     }
