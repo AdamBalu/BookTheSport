@@ -514,6 +514,27 @@
         ]
       }
     },
+    "/site": {
+      "get": {
+        "operationId": "Site_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteAdminDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
     "/site/look/check": {
       "post": {
         "operationId": "SiteLook_check",
@@ -1698,25 +1719,6 @@
           "email"
         ]
       },
-      "LookColoursDto": {
-        "type": "object",
-        "properties": {
-          "accent": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$",
-            "example": "#0F7C6E"
-          },
-          "secondary": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$",
-            "example": "#F2C14E"
-          }
-        },
-        "required": [
-          "accent",
-          "secondary"
-        ]
-      },
       "ColourSuggestionDto": {
         "type": "object",
         "properties": {
@@ -1803,39 +1805,6 @@
           "palette"
         ]
       },
-      "UpdateSiteLookDto": {
-        "type": "object",
-        "properties": {
-          "accent": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$",
-            "example": "#0F7C6E"
-          },
-          "secondary": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$",
-            "example": "#F2C14E"
-          },
-          "fontPair": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FontPair"
-              }
-            ]
-          },
-          "logoDocumentId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          }
-        },
-        "required": [
-          "accent",
-          "secondary",
-          "fontPair",
-          "logoDocumentId"
-        ]
-      },
       "SiteLookDto": {
         "type": "object",
         "properties": {
@@ -1873,118 +1842,6 @@
           "fontPair",
           "logo",
           "check"
-        ]
-      },
-      "UploadedImageDto": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "width": {
-            "type": "number"
-          },
-          "height": {
-            "type": "number"
-          },
-          "documentId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "url",
-          "width",
-          "height",
-          "documentId"
-        ]
-      },
-      "UpdateSiteDetailsDto": {
-        "type": "object",
-        "properties": {
-          "tagline": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 120
-          },
-          "description": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 600
-          },
-          "addressStreet": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 120
-          },
-          "addressPostalCode": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 12
-          },
-          "addressCity": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 80
-          },
-          "addressNote": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 120
-          },
-          "latitude": {
-            "type": "number",
-            "nullable": true,
-            "minimum": -90,
-            "maximum": 90
-          },
-          "longitude": {
-            "type": "number",
-            "nullable": true,
-            "minimum": -180,
-            "maximum": 180
-          },
-          "contactPhone": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 32
-          },
-          "contactEmail": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 254,
-            "format": "email"
-          },
-          "termsText": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 50000
-          },
-          "rulesText": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 50000
-          },
-          "privacyText": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 50000
-          }
-        },
-        "required": [
-          "tagline",
-          "description",
-          "addressStreet",
-          "addressPostalCode",
-          "addressCity",
-          "addressNote",
-          "latitude",
-          "longitude",
-          "contactPhone",
-          "contactEmail",
-          "termsText",
-          "rulesText",
-          "privacyText"
         ]
       },
       "SiteDetailsDto": {
@@ -2104,6 +1961,192 @@
           "height",
           "id",
           "sortOrder"
+        ]
+      },
+      "SiteAdminDto": {
+        "type": "object",
+        "properties": {
+          "look": {
+            "$ref": "#/components/schemas/SiteLookDto"
+          },
+          "details": {
+            "$ref": "#/components/schemas/SiteDetailsDto"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CentrePhotoDto"
+            }
+          }
+        },
+        "required": [
+          "look",
+          "details",
+          "photos"
+        ]
+      },
+      "LookColoursDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#0F7C6E"
+          },
+          "secondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#F2C14E"
+          }
+        },
+        "required": [
+          "accent",
+          "secondary"
+        ]
+      },
+      "UpdateSiteLookDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#0F7C6E"
+          },
+          "secondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$",
+            "example": "#F2C14E"
+          },
+          "fontPair": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FontPair"
+              }
+            ]
+          },
+          "logoDocumentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "accent",
+          "secondary",
+          "fontPair",
+          "logoDocumentId"
+        ]
+      },
+      "UploadedImageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height",
+          "documentId"
+        ]
+      },
+      "UpdateSiteDetailsDto": {
+        "type": "object",
+        "properties": {
+          "tagline": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 600
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "addressPostalCode": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 12
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "addressNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254,
+            "format": "email"
+          },
+          "termsText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50000
+          },
+          "rulesText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50000
+          },
+          "privacyText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50000
+          }
+        },
+        "required": [
+          "tagline",
+          "description",
+          "addressStreet",
+          "addressPostalCode",
+          "addressCity",
+          "addressNote",
+          "latitude",
+          "longitude",
+          "contactPhone",
+          "contactEmail",
+          "termsText",
+          "rulesText",
+          "privacyText"
         ]
       },
       "UpdatePhotoOrderDto": {

@@ -9,9 +9,6 @@ const PROXY_ADDRESS = '(loopback|linklocal|uniquelocal|[0-9a-fA-F:.]+(/[0-9]{1,3
 /** Express `trust proxy` addresses: IPs, CIDRs or the named subnets, comma separated. Never a bare `true`. */
 const PROXY_ADDRESS_LIST = new RegExp(String.raw`^${PROXY_ADDRESS}(\s*,\s*${PROXY_ADDRESS})*$`)
 
-/** POSIX `/…` or a Windows drive path `C:\…` / `C:/…`. */
-const ABSOLUTE_PATH = /^(\/|[A-Za-z]:[\\/])/
-
 /** Dev and test (gitignored `.data/`); the seed writes its images there too. */
 export const DEFAULT_DOCUMENT_STORE_DIR = './.data/documents'
 
@@ -104,15 +101,14 @@ export const ConfigSchema = Joi.object({
   // from the resolved centre and these, never from request headers. No port = the scheme's default.
   PUBLIC_WEB_SCHEME: Joi.string().valid('http', 'https').default('https'),
   PUBLIC_WEB_PORT: Joi.number().integer().min(1).max(65_535).optional(),
-  // ADR-0025 draft: the filesystem driver of the document store keeps the files under this directory. Stage and
-  // production must name an absolute one (the image's volume, api/Dockerfile), never a path relative to the working
-  // directory; the object-storage driver comes with hosting (XC-18).
+  // ADR-0025 draft: the filesystem driver of the document store keeps the files under this directory (relative to the
+  // working directory). Stage and production must name theirs; the object-storage driver comes with hosting (XC-18).
   DOCUMENT_STORE_DIR: Joi.string()
     .trim()
     .min(1)
     .when('ENV', {
       is: Joi.valid('stage', 'production'),
-      then: Joi.string().trim().pattern(ABSOLUTE_PATH, 'absolute path').required(),
+      then: Joi.required(),
       otherwise: Joi.optional().default(DEFAULT_DOCUMENT_STORE_DIR),
     }),
   // ADR-0029 draft: the static map image of a centre's public page is rendered from these tiles when its location is

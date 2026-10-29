@@ -5,12 +5,11 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
-  Req,
   Res,
   StreamableFile,
 } from '@nestjs/common'
 import { ApiNotFoundResponse, ApiOkResponse, ApiParam, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger'
-import { Request, Response } from 'express'
+import { Response } from 'express'
 
 import { Public } from '../auth/authentication/public.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
@@ -53,20 +52,13 @@ export class FilesController {
   @ApiTooManyRequestsResponse({ type: ErrorDto })
   async get(
     @Param(DOCUMENT_PARAM, new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND })) documentId: string,
-    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<StreamableFile | undefined> {
+  ): Promise<StreamableFile> {
     const centre = this.centres.get()
     if (!centre) throw new Error('Files need a resolved centre (CentreScope required).')
     const file = await this.documents.openPublic(centre.id, documentId)
     if (!file) throw new NotFoundException(NOT_FOUND_MESSAGE)
     res.set({ ...FILE_HEADERS, ETag: `"${file.sha256}"` })
-    // A revalidation with the current ETag (`If-None-Match`, evaluated by Express against the header just set): 304.
-    if (req.fresh) {
-      file.stream.destroy()
-      res.status(HttpStatus.NOT_MODIFIED)
-      return undefined
-    }
     return new StreamableFile(file.stream, { type: file.contentType, length: file.byteSize })
   }
 }

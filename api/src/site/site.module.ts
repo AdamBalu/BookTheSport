@@ -18,6 +18,8 @@ import { SitePhotosService } from './photos/site-photos.service'
 import { PublicSiteController } from './public/public-site.controller'
 import { PublicSiteMapper } from './public/public-site.mapper'
 import { PublicSiteService } from './public/public-site.service'
+import { SiteController } from './site.controller'
+import { SiteService } from './site.service'
 import { SiteScope } from './site-scope'
 
 /**
@@ -26,8 +28,9 @@ import { SiteScope } from './site-scope'
  */
 @Module({
   imports: [AuditModule, AuthModule, DocumentsModule, LoggingModule, MapTilesModule, TenancyModule],
-  controllers: [SiteLookController, SiteDetailsController, SitePhotosController, PublicSiteController],
+  controllers: [SiteController, SiteLookController, SiteDetailsController, SitePhotosController, PublicSiteController],
   providers: [
+    SiteService,
     SiteLookService,
     SiteLookMapper,
     SiteScope,

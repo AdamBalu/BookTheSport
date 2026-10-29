@@ -4,8 +4,6 @@ import sharp, { Metadata } from 'sharp'
 import { DocumentKind } from '../../generated/prisma'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
-import { rasteriseSvg } from './svg-rasteriser'
-import { sanitiseSvg } from './svg-sanitiser'
 
 /** The Document kinds that are images re-encoded by this pipeline. */
 export type ImageDocumentKind = Extract<DocumentKind, 'centre_logo' | 'centre_photo' | 'centre_map'>
@@ -51,6 +49,8 @@ export const maxUploadBytes = (kind: ImageDocumentKind): number => RULES[kind].m
 
 /** Review Focus 1: a decompression bomb is refused before it is decoded. */
 const MAX_INPUT_PIXELS = 50_000_000
+/** sharp rasterises SVG at 72 dpi unless told otherwise. */
+const SVG_BASE_DENSITY = 72
 const PHOTO_WEBP_QUALITY = 80
 
 const CONTENT_TYPES: Record<OutputFormat, ProcessedImage['contentType']> = {
@@ -64,9 +64,16 @@ const RIFF = Buffer.from('RIFF', 'ascii')
 const WEBP = Buffer.from('WEBP', 'ascii')
 const UTF8_BOM = '﻿'
 
-/** Markup first, with an `<svg` element somewhere: anything else is not an SVG upload (the parser decides the rest). */
+/** Markup first, with an `<svg` element somewhere: anything else is not an SVG upload (its DTD is refused below). */
 const MARKUP_START = /^\s*</
 const SVG_ELEMENT = /<svg[\s>]/
+/** DTDs bring entities (billion laughs, external entities): refused outright. */
+const SVG_DTD = /<!(DOCTYPE|ENTITY)/i
+const SVG_HREF = /\b(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+const SVG_CSS_URL = /url\(\s*(['"]?)([^'")]*)\1\s*\)/gi
+const SVG_CSS_IMPORT = /@import/i
+/** A same-document reference or an embedded raster image; never another SVG, never a URL. */
+const SAFE_REFERENCE = /^(#|data:image\/(png|jpeg|webp|gif)[;,])/i
 
 const fileTypeNotAllowed = () =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.FILE_TYPE_NOT_ALLOWED, 'This file type is not allowed.')
@@ -81,11 +88,21 @@ function detectFormat(bytes: Buffer): InputFormat | null {
   return MARKUP_START.test(text.startsWith(UTF8_BOM) ? text.slice(1) : text) && SVG_ELEMENT.test(text) ? 'svg' : null
 }
 
+/** Only self-contained SVG is rasterised: no DTD, no reference that could load anything (design §3). */
+function assertSelfContainedSvg(bytes: Buffer): void {
+  const text = bytes.toString('utf8')
+  if (SVG_DTD.test(text) || SVG_CSS_IMPORT.test(text)) throw imageUnreadable()
+  const references = [
+    ...Array.from(text.matchAll(SVG_HREF), (m) => m[1] ?? m[2] ?? ''),
+    ...Array.from(text.matchAll(SVG_CSS_URL), (m) => m[2] ?? ''),
+  ]
+  if (references.some((ref) => !SAFE_REFERENCE.test(ref.trim()))) throw imageUnreadable()
+}
+
 /**
  * Every uploaded image is decoded and re-encoded here (ADR-0025 draft): the type comes from the bytes, never from the
- * declared mime type; EXIF orientation is applied and all metadata (GPS, camera, comments) is dropped. SVG is parsed,
- * rebuilt from an allowlist and rasterised in a child process with a time limit (`svg-sanitiser`, `svg-rasteriser`);
- * the original markup is never kept or rendered.
+ * declared mime type; SVG is rasterised (its scripts never run, the original is not kept); EXIF orientation is applied
+ * and all metadata (GPS, camera, comments) is dropped.
  */
 @Injectable()
 export class ImagePipeline {
@@ -96,15 +113,17 @@ export class ImagePipeline {
     }
     const format = detectFormat(bytes)
     if (!format || !rule.inputs.includes(format)) throw fileTypeNotAllowed()
+    if (format === 'svg') assertSelfContainedSvg(bytes)
 
-    // From here on an SVG is the PNG its render produced, already at the output size.
-    const source = format === 'svg' ? await this.rasteriseSvg(bytes, rule.maxSide) : bytes
-    const { width, height } = await this.readSize(source, format === 'svg' ? 'png' : format)
-    if (format !== 'svg' && Math.max(width, height) < rule.minLongSide) {
+    const { width, height } = await this.readSize(bytes, format)
+    const longSide = Math.max(width, height)
+    if (format !== 'svg' && longSide < rule.minLongSide) {
       throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.IMAGE_TOO_SMALL, 'The image is too small.')
     }
+    // SVG: rasterised straight at the output size, so a tiny viewBox stays sharp.
+    const density = format === 'svg' ? (SVG_BASE_DENSITY * rule.maxSide) / longSide : undefined
     try {
-      const image = sharp(source, { limitInputPixels: MAX_INPUT_PIXELS })
+      const image = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, ...(density ? { density } : {}) })
         .rotate()
         .resize({ width: rule.maxSide, height: rule.maxSide, fit: 'inside', withoutEnlargement: true })
       const encoded =
@@ -122,27 +141,18 @@ export class ImagePipeline {
     }
   }
 
-  /** Refused when outside the allowlist, when the render fails, or when it runs out of time. */
-  private async rasteriseSvg(bytes: Buffer, maxSide: number): Promise<Buffer> {
-    const svg = sanitiseSvg(bytes)
-    if (!svg) throw imageUnreadable()
-    try {
-      return await rasteriseSvg(svg, maxSide, MAX_INPUT_PIXELS)
-    } catch {
-      throw imageUnreadable()
-    }
-  }
-
   /** The decoder must agree with the magic bytes, and a raster must stay under the pixel limit before decoding. */
   private async readSize(bytes: Buffer, format: InputFormat): Promise<{ width: number; height: number }> {
     let metadata: Metadata
     try {
-      metadata = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata()
+      // An SVG's declared size is only its 72 dpi size: it is rasterised at the output size, never at that one.
+      metadata = await sharp(bytes, { limitInputPixels: format === 'svg' ? false : MAX_INPUT_PIXELS }).metadata()
     } catch {
       throw imageUnreadable()
     }
     const { width, height } = metadata
-    if (metadata.format !== format || !width || !height || width * height > MAX_INPUT_PIXELS) throw imageUnreadable()
+    if (metadata.format !== format || !width || !height) throw imageUnreadable()
+    if (format !== 'svg' && width * height > MAX_INPUT_PIXELS) throw imageUnreadable()
     return { width, height }
   }
 }

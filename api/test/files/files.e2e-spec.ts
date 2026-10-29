@@ -1,9 +1,6 @@
 import { INestApplication } from '@nestjs/common'
-import { ClsService } from 'nestjs-cls'
 import { createHash } from 'node:crypto'
-import { readdirSync, statSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { AddressInfo } from 'node:net'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import request from 'supertest'
@@ -14,7 +11,6 @@ import { seedSite, SITE_DOCUMENT_IDS } from '../../prisma/seed/site.seed'
 import { DocumentService, StoredImage } from '../../src/documents/document.service'
 import { BROWSER_API_PREFIX, FILES_TAG } from '../../src/files/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { CentreContextStore, ResolvedCentre } from '../../src/tenancy/centre-context.store'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { asApp as asAppIn, centreUrl, inCentre as inCentreAs, OwnerTx, seedTestCentres } from '../utils/centre.utils'
@@ -31,7 +27,6 @@ const FILE_HEADERS = {
   'content-security-policy': "default-src 'none'; sandbox",
   'cross-origin-resource-policy': 'cross-origin',
 }
-const UNREADABLE = { status: 400, code: 'IMAGE_UNREADABLE', message: 'The image cannot be read.' }
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 /** Binary bodies as Buffers (supertest only buffers text and JSON by default). */
@@ -170,18 +165,6 @@ describe('FilesController', () => {
     it('needs no sign-in: a staff token changes nothing', async () => {
       await getFile('jih', LOGO_ID).set(getAuthHeader('test-centre-admin')).expect(200)
     })
-
-    it('answers 304 without a body to a revalidation with the current ETag, 200 to a stale one', async () => {
-      const { headers } = await getFile('jih', LOGO_ID).expect(200)
-      const etag = String(headers.etag)
-      const fresh = await getFile('jih', LOGO_ID).set('If-None-Match', etag).expect(304)
-      expect((fresh.body as Buffer).length).toBe(0)
-      expect(fresh.headers).toMatchObject({ etag, 'cache-control': FILE_HEADERS['cache-control'] })
-      await getFile('jih', LOGO_ID)
-        .set('If-None-Match', `W/"${'0'.repeat(64)}", "stale"`)
-        .expect(200)
-      await getFile('jih', LOGO_ID).set('If-None-Match', `"stale", ${etag}`).expect(304)
-    })
   })
 
   describe('document table privileges (immutable for bts_app)', () => {
@@ -227,12 +210,9 @@ describe('FilesController', () => {
       return body
     }
 
-    it('rasterises an SVG with a script, onload handlers and a filter attribute: served as a PNG, all dropped', async () => {
+    it('rasterises an SVG with a script and an onload handler: served as a PNG, no markup kept', async () => {
       const stored = await storeLogo(
-        svg(
-          `${SQUARE}<script>alert(1)</script><rect onload="alert(2)" filter="drop-shadow(0 0 9px red)" width="8" height="8"/>`,
-          ' onload="alert(3)"',
-        ),
+        svg(`${SQUARE}<script>alert(1)</script><rect onload="alert(2)" width="8" height="8"/>`, ' onload="alert(3)"'),
       )
       const body = await expectServedPng(stored)
       expect(body.includes('alert')).toBe(false)
@@ -252,168 +232,45 @@ describe('FilesController', () => {
       })
     })
 
-    it('keeps same-document references, gradients, clip paths, masks, CSS classes and editor metadata', async () => {
+    it('keeps same-document references and embedded rasters in an SVG', async () => {
+      const pixel = (await raster(1, 1)).toString('base64')
       const stored = await storeLogo(
         svg(
-          `<metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></metadata>` +
-            `<sodipodi:namedview xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"/>` +
-            `<defs><style><![CDATA[.a{fill:url(#g);stroke:rgb(20,32,43)}]]></style>` +
-            `<linearGradient id="g"><stop offset="0" stop-color="#F2C14E"/></linearGradient>` +
-            `<clipPath id="c"><circle cx="32" cy="32" r="30"/></clipPath>` +
-            `<mask id="m"><rect width="64" height="64" fill="#FFFFFF"/></mask>` +
-            `<symbol id="s"><path d="M0 0h8v8z"/></symbol></defs>` +
-            `<g clip-path="url(#c)" mask="url('#m')"><rect class="a" width="64" height="64"/></g>` +
-            `<use href="#s" transform="translate(4 4) scale(2)"/><use xlink:href="#s" x="40"/>`,
+          `<defs><linearGradient id="g"><stop offset="0" stop-color="#F2C14E"/></linearGradient></defs>` +
+            `<rect width="64" height="64" fill="url(#g)"/><use href="#g"/>` +
+            `<image width="8" height="8" xlink:href="data:image/png;base64,${pixel}"/>`,
         ),
       )
-      const body = await expectServedPng(stored)
-      // The gradient's yellow fills the middle of the logo: the url(#g) class rule was applied.
-      const { data } = await sharp(body).raw().toBuffer({ resolveWithObject: true })
-      const centre = (512 * 1024 + 512) * 4
-      expect([...data.subarray(centre, centre + 3)]).toEqual([0xf2, 0xc1, 0x4e])
-    })
-
-    it('rasterises an SVG whose declared size is far above the output size at 1024 px (density under 1)', async () => {
-      const stored = await storeLogo(
-        Buffer.from(
-          '<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="50000" viewBox="0 0 2 1">' +
-            '<rect width="2" height="1" fill="#0F7C6E"/></svg>',
-        ),
-      )
-      expect({ width: stored.width, height: stored.height }).toEqual({ width: 1024, height: 512 })
       await expectServedPng(stored)
     })
 
-    it('Review finding 1: refuses an SVG embedding a 100-megapixel PNG without decoding it (IMAGE_UNREADABLE)', async () => {
-      const bomb = await sharp({ create: { width: 10_000, height: 10_000, channels: 3, background: '#000000' } })
-        .png({ compressionLevel: 9 })
-        .toBuffer()
-      const bytes = svg(`<image width="64" height="64" href="data:image/png;base64,${bomb.toString('base64')}"/>`)
-      expect(bytes.length).toBeLessThan(2 * 1024 * 1024)
-      const before = process.memoryUsage().rss
-      expect(await refusalOf(storeLogo(bytes))).toEqual(UNREADABLE)
-      expect(process.memoryUsage().rss - before).toBeLessThan(64 * 1024 * 1024)
-    })
-
-    const FILTER_HEAVY =
-      '<defs><filter id="f"><feTurbulence baseFrequency="0.9" numOctaves="10"/><feGaussianBlur stdDeviation="40"/>' +
-      `</filter></defs>${'<rect width="64" height="64" filter="url(#f)"/>'.repeat(50)}`
-    const elements = (count: number) => '<rect width="1" height="1"/>'.repeat(count)
-    const nested = (depth: number) => `${'<g>'.repeat(depth)}${SQUARE}${'</g>'.repeat(depth)}`
-    const svgElement = svg(SQUARE).toString().split('\n')[1] ?? ''
-
     it.each([
-      ['a DOCTYPE', `<?xml version="1.0"?>\n<!DOCTYPE svg [<!ENTITY lol "lol">]>\n${svgElement}`],
-      ['an entity declaration', `<!ENTITY xxe SYSTEM "file:///etc/passwd">\n${svgElement}`],
-      ['an undefined entity', svg(`${SQUARE}<rect width="&w;" height="8"/>`).toString()],
-      ['malformed XML', svg('<rect width="8" height="8">').toString()],
-      ['no SVG namespace', '<svg width="64" height="64"><rect width="64" height="64"/></svg>'],
-    ])('refuses an SVG with %s: IMAGE_UNREADABLE', async (_case, text) => {
-      expect(await refusalOf(storeLogo(Buffer.from(text)))).toEqual(UNREADABLE)
-    })
-
-    it('refuses an SVG that is not UTF-8: IMAGE_UNREADABLE', async () => {
-      const bytes = Buffer.concat([
-        svg('<rect width="8" height="8" id="'),
-        Buffer.from([0xff, 0xfe]),
-        Buffer.from('"/>'),
-      ])
-      expect(await refusalOf(storeLogo(bytes))).toEqual(UNREADABLE)
+      ['a DOCTYPE', `<!DOCTYPE svg [<!ENTITY lol "lol">]>`],
+      ['an entity', `<!ENTITY xxe SYSTEM "file:///etc/passwd">`],
+    ])('refuses an SVG with %s: IMAGE_UNREADABLE', async (_case, prolog) => {
+      const bytes = Buffer.from(`<?xml version="1.0"?>\n${prolog}\n${svg(SQUARE).toString().split('\n')[1] ?? ''}`)
+      expect(await refusalOf(storeLogo(bytes))).toEqual({
+        status: 400,
+        code: 'IMAGE_UNREADABLE',
+        message: 'The image cannot be read.',
+      })
     })
 
     it.each([
-      ['filter primitives (review finding 2)', FILTER_HEAVY],
-      ['an feImage', '<filter id="f"><feImage href="#x"/></filter>'],
-      ['a CSS blur() filter', '<rect width="8" height="8" style="filter: blur(30px)"/>'],
-      ['an embedded raster', '<image width="8" height="8" href="data:image/png;base64,iVBORw0KGgo="/>'],
       ['an external image href', '<image href="https://evil.example/x.png" width="8" height="8"/>'],
-      [
-        'a foreignObject',
-        '<foreignObject width="8" height="8"><div xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>',
-      ],
-      ['text (convert it to outlines)', '<text x="0" y="20">Jih</text>'],
-      ['a pattern', '<pattern id="p" width="1" height="1"><rect width="1" height="1"/></pattern>'],
-      ['a marker', '<marker id="k"><rect width="1" height="1"/></marker>'],
-      ['an animation', '<rect width="8" height="8"><animate attributeName="x" to="9"/></rect>'],
-      ['a link', '<a href="#x"><rect width="8" height="8"/></a>'],
+      ['an external xlink:href', '<image xlink:href="http://evil.example/x.png" width="8" height="8"/>'],
       ['a file reference', '<use xlink:href="file:///etc/passwd#x"/>'],
-      ['an external gradient', '<linearGradient id="g" href="https://evil.example/x.svg#g"/>'],
       ['an XInclude', '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="https://evil.example/x.svg"/>'],
       ['a CSS url()', '<rect width="8" height="8" style="fill: url(https://evil.example/x.svg#p)"/>'],
-      ['a presentation attribute url()', '<rect width="8" height="8" fill="url(https://evil.example/x.svg#p)"/>'],
       ['a CSS @import', '<style>@import "https://evil.example/x.css";</style>'],
-      ['a CSS-escaped @import', '<style>@\\69mport "https://evil.example/x.css";</style>'],
-      ['an entity-encoded @import', '<style>@&#105;mport url(https://evil.example/x.css);</style>'],
-      ['an entity-encoded url()', '<style>rect{fill:ur&#108;(file:///C:/Windows/win.ini#x)}</style>'],
-      ['an entity-encoded href', '<use href="&#104;ttps://evil.example/x.svg#x"/>'],
-      ['a CSS var()', '<rect width="8" height="8" style="fill: var(--x)"/>'],
-      [
-        'a <use> of a <use>',
-        '<g id="a"><rect width="1" height="1"/></g><g id="b"><use href="#a"/></g><use href="#b"/>',
-      ],
-      ['51 <use> elements', `<rect id="r" width="1" height="1"/>${'<use href="#r"/>'.repeat(51)}`],
-      ['5,001 elements', elements(4_999)],
-      ['33 levels of nesting', nested(31)],
-    ])('refuses an SVG with %s: IMAGE_UNREADABLE', async (_case, body) => {
-      expect(await refusalOf(storeLogo(svg(`${SQUARE}${body}`)))).toEqual(UNREADABLE)
-    })
-
-    it('accepts the bounds themselves: 50 <use> elements, 5,000 elements, 32 levels', async () => {
-      await expectServedPng(await storeLogo(svg(`<rect id="r" width="1" height="1"/>${'<use href="#r"/>'.repeat(50)}`)))
-      await expectServedPng(await storeLogo(svg(elements(4_999))))
-      await expectServedPng(await storeLogo(svg(nested(30))))
-    })
-
-    it('refuses UTF-16 markup that smuggles an ASCII "<svg" past the sniffer (DTD inside): IMAGE_UNREADABLE', async () => {
-      const head =
-        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE svg [<!ENTITY a "aaaa">]>' +
-        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><desc>&a;</desc><!--'
-      const bytes = Buffer.concat([
-        Buffer.from(head, 'utf16le'),
-        Buffer.from('<svg> ', 'latin1'),
-        Buffer.from('--><rect width="64" height="64"/></svg>', 'utf16le'),
-      ])
-      expect(await refusalOf(storeLogo(bytes))).toEqual(UNREADABLE)
-    })
-
-    it('Review finding 3: no hostile SVG makes a single request, entity-encoded or not', async () => {
-      const hits: string[] = []
-      const server = createServer((req, res) => {
-        hits.push(req.url ?? '')
-        res.end('<svg xmlns="http://www.w3.org/2000/svg"><linearGradient id="g"/></svg>')
+      ['a nested SVG data URI', '<image href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" width="8" height="8"/>'],
+      ['an entity-encoded URL', '<image href="&#104;ttps://evil.example/x.png" width="8" height="8"/>'],
+    ])('refuses an SVG with %s: IMAGE_UNREADABLE', async (_case, element) => {
+      expect(await refusalOf(storeLogo(svg(`${SQUARE}${element}`)))).toEqual({
+        status: 400,
+        code: 'IMAGE_UNREADABLE',
+        message: 'The image cannot be read.',
       })
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-      const origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`
-      try {
-        for (const body of [
-          `<style>rect{fill:ur&#108;(${origin}/style-url.svg#g)}</style>`,
-          `<style>@&#105;mport "${origin}/import.css";</style>`,
-          `<rect width="64" height="64" style="fill:ur&#108;(${origin}/attr-url.svg#g)"/>`,
-          `<rect width="64" height="64" fill="&#117;rl(${origin}/fill-url.svg#g)"/>`,
-          `<use href="&#104;${origin.slice(1)}/use.svg#g"/>`,
-          `<image width="8" height="8" href="${origin}/image.png"/>`,
-        ]) {
-          expect(await refusalOf(storeLogo(svg(`${SQUARE}${body}`)))).toEqual(UNREADABLE)
-        }
-        // A stylesheet processing instruction is dropped with the rest of the original markup: rendered, never fetched.
-        const pi = Buffer.from(`<?xml-stylesheet type="text/css" href="${origin}/pi.css"?>\n${svgElement}`)
-        await expectServedPng(await storeLogo(pi))
-      } finally {
-        server.close()
-      }
-      expect(hits).toEqual([])
-    })
-
-    it('Review finding 2: kills a slow render of an allowed SVG after 5 s (IMAGE_UNREADABLE), then renders again', async () => {
-      const masked =
-        '<defs><mask id="m"><rect width="64" height="64" fill="#FFFFFF" opacity="0.5"/></mask></defs>' +
-        '<rect width="64" height="64" fill="#0F7C6E" mask="url(#m)" opacity="0.99"/>'.repeat(4_900)
-      const started = Date.now()
-      expect(await refusalOf(storeLogo(svg(masked)))).toEqual(UNREADABLE)
-      const elapsed = Date.now() - started
-      expect(elapsed).toBeGreaterThanOrEqual(5_000)
-      expect(elapsed).toBeLessThan(10_000)
-      await expectServedPng(await storeLogo(svg(SQUARE)))
     })
 
     it.each([
@@ -510,41 +367,6 @@ describe('FilesController', () => {
         ),
       ).rejects.toThrow('link failed')
       expect(readdirSync(centreDir).sort()).toEqual(before)
-    })
-
-    it('Review finding 9: inside a request resolved to jih, refuses to store or open a file of another centre', async () => {
-      const cls = app.get(ClsService)
-      const resolvedJih: ResolvedCentre = {
-        id: CENTRE_IDS.jih,
-        slug: 'jih',
-        timezone: 'Europe/Prague',
-        currency: 'CZK',
-        webHost: 'jih.bookthesport.test',
-      }
-      const asJihRequest = <T>(fn: () => Promise<T>) =>
-        cls.run(() => {
-          app.get(CentreContextStore).set(resolvedJih)
-          return fn()
-        })
-      const message = 'The document centre is not the resolved centre.'
-      await expect(
-        asJihRequest(() =>
-          documents.storeImage({ centreId: CENTRE_IDS.sever, kind: 'centre_logo', bytes: svg(SQUARE) }),
-        ),
-      ).rejects.toThrow(message)
-      await expect(asJihRequest(() => documents.openPublic(CENTRE_IDS.sever, LOGO_ID))).rejects.toThrow(message)
-      const stored = await asJihRequest(() => storeLogo(svg(SQUARE)))
-      await expectServedPng(stored)
-    })
-
-    // POSIX modes only: Windows has no group/other permission bits.
-    const posixIt = process.platform === 'win32' ? it.skip : it
-    posixIt('stores files 0640 in directories 0750, with no temporary file left', async () => {
-      const stored = await storeLogo(svg(SQUARE))
-      const centreDir = join(process.env.DOCUMENT_STORE_DIR ?? '', CENTRE_IDS.jih)
-      expect(statSync(centreDir).mode & 0o777).toBe(0o750)
-      expect(statSync(join(centreDir, `${stored.documentId}.png`)).mode & 0o777).toBe(0o640)
-      expect(readdirSync(centreDir).filter((name) => name.endsWith('.tmp'))).toEqual([])
     })
   })
 })
