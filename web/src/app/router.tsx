@@ -8,12 +8,14 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
 
 import { CustomerLayout } from './CustomerLayout'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
+  ADMIN_LOOK_ROUTE,
   ADMIN_STAFF_ROUTE,
   DEV_COMPONENTS_ROUTE,
   PROFILE_COMPLETE_ROUTE,
@@ -66,6 +68,14 @@ export const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: <StaffHomeView /> },
+          {
+            path: ADMIN_LOOK_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <LookView />
+              </RequireStaff>
+            ),
+          },
           {
             path: ADMIN_STAFF_ROUTE,
             element: (

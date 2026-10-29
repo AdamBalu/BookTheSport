@@ -6,12 +6,13 @@ import { useStaffGetAll } from 'src/api/endpoints/staff/staff'
 import { useMe } from 'src/auth/useMe'
 import { Grid2 } from 'src/components/Grid2'
 import { AlertIcon, MailIcon, SettingsIcon, UsersIcon } from 'src/components/icons/icons'
+import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 
 import { StaffDialog } from './StaffDialog'
 import { StaffTable } from './StaffTable'
 import { StaffTableSkeleton } from './StaffTableSkeleton'
-import { Header, RoleCard, TitleBlock } from './StaffView.styles'
+import { RoleCard } from './StaffView.styles'
 
 import type { StaffMemberDto } from 'src/api/model'
 
@@ -32,7 +33,7 @@ export const StaffView = () => {
 
   return (
     <>
-      <Header>
+      <PageHeader>
         <TitleBlock>
           <Typography variant="h1">{t('staff.title')}</Typography>
           {staff.isSuccess && (
@@ -52,7 +53,7 @@ export const StaffView = () => {
         >
           {t('staff.invite')}
         </Button>
-      </Header>
+      </PageHeader>
       {staff.isPending && <StaffTableSkeleton />}
       {staff.isError && (
         <StateView

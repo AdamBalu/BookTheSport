@@ -5,8 +5,10 @@ import { initials } from 'src/utils/initials'
 
 import { Logo, LogoImage, Mark } from './CentreLogo.styles'
 
+type CentreLogoProps = { className?: string; withName?: boolean }
+
 // The mockup's .logo: the centre's uploaded logo, or its initials on its accent, then its name (as text, XC-19).
-export const CentreLogo = ({ className }: { className?: string }) => {
+export const CentreLogo = ({ className, withName = true }: CentreLogoProps) => {
   const centre = useCentre()
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const stored = centre.look?.logo ?? null
@@ -27,7 +29,7 @@ export const CentreLogo = ({ className }: { className?: string }) => {
       ) : (
         <Mark aria-hidden>{initials(centre.name)}</Mark>
       )}
-      {centre.name}
+      {withName && centre.name}
     </Logo>
   )
 }

@@ -57,7 +57,7 @@ export const Option = styled('li')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   minHeight: tokens.space.minTarget,
-  padding: theme.spacing(0, 6),
+  padding: theme.spacing(2, 6),
   borderRadius: space.optionRadius,
   cursor: 'pointer',
   fontSize: px(tokens.type.label.size),
@@ -80,6 +80,14 @@ export const Option = styled('li')(({ theme }) => ({
 }))
 
 export const OptionLabel = styled('span')({ flex: '1 1 auto', minWidth: 0 })
+
+// A caption line under the label (mockup .item .cap), e.g. the font pairs' character.
+export const OptionCaption = styled('span')(({ theme }) => ({
+  display: 'block',
+  ...theme.typography.caption,
+  color: theme.vars.palette.text.secondary,
+  fontWeight: 'normal',
+}))
 
 export const Reason = styled('span')(({ theme }) => ({
   ...theme.typography.caption,

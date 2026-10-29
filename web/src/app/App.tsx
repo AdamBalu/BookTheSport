@@ -1,14 +1,24 @@
+import { useState } from 'react'
 import { RouterProvider } from 'react-router/dom'
 
 import { AppProviders } from './providers'
 import { router } from './router'
+import { createAppTheme } from './theme'
 
 import type { Theme } from '@mui/material/styles'
 import type { i18n as I18n } from 'i18next'
-import type { CentreContextDto } from 'src/api/model'
+import type { CentreContextDto, CentreLookDto } from 'src/api/model'
 
-export const App = (props: { theme: Theme; i18n: I18n; centre: CentreContextDto }) => (
-  <AppProviders {...props}>
-    <RouterProvider router={router} />
-  </AppProviders>
-)
+type AppProps = { theme: Theme; i18n: I18n; centre: CentreContextDto }
+
+export const App = ({ theme, i18n, centre }: AppProps) => {
+  const [shell, setShell] = useState({ theme, centre })
+  const applyLook = (look: CentreLookDto) => {
+    setShell((current) => ({ centre: { ...current.centre, look }, theme: createAppTheme(look) }))
+  }
+  return (
+    <AppProviders theme={shell.theme} i18n={i18n} centre={shell.centre} applyLook={applyLook}>
+      <RouterProvider router={router} />
+    </AppProviders>
+  )
+}

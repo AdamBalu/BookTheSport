@@ -61,10 +61,26 @@ export const tokens = {
 // Values the canonical mockup (docs/html/files/mockups.html :root and component CSS) uses beyond §7.
 export const mockupTokens = {
   color: {
-    light: { accentStrong: '#0B5E54', warningTint: '#FBF3E4', successSoft: '#E8F5EE', scrim: 'rgba(20,32,43,.32)' },
-    dark: { accentStrong: '#7FD6C8', warningTint: '#33291A', successSoft: '#14302A', scrim: 'rgba(0,0,0,.5)' },
+    light: {
+      accentStrong: '#0B5E54',
+      warningTint: '#FBF3E4',
+      dangerTint: '#FBECEA',
+      successSoft: '#E8F5EE',
+      scrim: 'rgba(20,32,43,.32)',
+    },
+    dark: {
+      accentStrong: '#7FD6C8',
+      warningTint: '#33291A',
+      dangerTint: '#3A1F1F',
+      successSoft: '#14302A',
+      scrim: 'rgba(0,0,0,.5)',
+    },
   },
-  shadow: { popover: '0 18px 40px -18px rgba(20,32,43,.45)' },
+  shadow: {
+    popover: '0 18px 40px -18px rgba(20,32,43,.45)',
+    phone: '0 20px 50px -30px rgba(20,32,43,.35)',
+    swatch: 'inset 0 0 0 1px rgba(0,0,0,.08)',
+  },
   type: {
     groupLabel: { size: 12, weight: 700, lineHeight: 1.4 },
     weekday: { size: 11, weight: 700, lineHeight: 1.4 },
@@ -72,6 +88,7 @@ export const mockupTokens = {
     tooltip: { size: 12, weight: 600, lineHeight: 1.4 },
     segment: { size: 14, weight: 600, lineHeight: 1.4 },
     tabLabel: { size: 11, weight: 600, lineHeight: 1.3 },
+    chipDay: { size: 17, weight: 700, lineHeight: 1.2 },
   },
   space: {
     controlRadius: 14,
@@ -96,6 +113,14 @@ export const mockupTokens = {
     icon: 20,
     stateBadge: 64,
     stateMaxWidthPhone: 320,
+    previewColumn: 548,
+    previewPhoneMaxWidth: 264,
+    previewPhoneRadius: 30,
+    previewStatusBar: 34,
+    dateChipWidth: 68,
+    uploadBorder: 1.5,
+    suggestionSwatch: 28,
+    suggestionSwatchRadius: 9,
     stateMaxWidth: 420,
     chevron: 18,
     attributeIcon: 16,
