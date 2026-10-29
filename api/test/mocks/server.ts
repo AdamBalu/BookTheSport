@@ -1,9 +1,12 @@
 import { http, passthrough } from 'msw'
 import { setupServer } from 'msw/node'
 
+import { keycloakAdminHandlers } from './keycloak-admin.mock'
+
 const passThroughHandler = http.all('http://127.0.0.1*/:path*', passthrough)
 
 export const server = setupServer(
   // ...every xxxHandlers array (one test/mocks/<name>.mock.ts per integrated service)
+  ...keycloakAdminHandlers,
   passThroughHandler, // ALWAYS last
 )

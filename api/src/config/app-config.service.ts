@@ -32,6 +32,21 @@ export interface JwksConfigData {
   jwksUri: string
 }
 
+export interface HttpConfigData {
+  timeout: number
+  maxRedirects: number
+}
+
+export interface KeycloakAdminConfigData {
+  /** Without a trailing slash, e.g. `http://localhost:8180`. */
+  baseUrl: string
+  realm: string
+  clientId: string
+  clientSecret: string
+  webClientId: string
+  invitationLifespanHours: number
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -90,5 +105,23 @@ export class AppConfigService {
       bodyEnabled: this.configService.getOrThrow<boolean>('LOG_BODY_ENABLED'),
     }
   }
-  // + externalApi (external-api profile), http (outbound HTTP) and one getter per integrated external service
+
+  get http(): HttpConfigData {
+    return {
+      timeout: this.configService.getOrThrow<number>('HTTP_TIMEOUT'),
+      maxRedirects: this.configService.getOrThrow<number>('HTTP_MAX_REDIRECTS'),
+    }
+  }
+
+  get keycloakAdmin(): KeycloakAdminConfigData {
+    return {
+      baseUrl: this.configService.getOrThrow<string>('KEYCLOAK_BASE_URL').replace(/\/+$/, ''),
+      realm: this.configService.getOrThrow<string>('KEYCLOAK_REALM'),
+      clientId: this.configService.getOrThrow<string>('KEYCLOAK_ADMIN_CLIENT_ID'),
+      clientSecret: this.configService.getOrThrow<string>('KEYCLOAK_ADMIN_CLIENT_SECRET'),
+      webClientId: this.configService.getOrThrow<string>('KEYCLOAK_WEB_CLIENT_ID'),
+      invitationLifespanHours: this.configService.getOrThrow<number>('INVITATION_LIFESPAN_HOURS'),
+    }
+  }
+  // + externalApi (external-api profile) and one getter per further integrated external service
 }

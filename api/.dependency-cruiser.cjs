@@ -64,6 +64,22 @@ module.exports = {
         pathNot: '^src/(tenancy|throttling|prisma|auth|config|logging|common|utils|health|api|apis)/',
       },
     },
+    {
+      name: 'keycloak-admin-only-from-staff',
+      comment:
+        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3).',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/(staff|apis/keycloak-admin)/' },
+      to: { path: '^src/apis/keycloak-admin/' },
+    },
+    {
+      name: 'customer-staff-isolated',
+      comment:
+        'accounts-sign-in design §10: the customer and staff modules never import each other; both may use src/identity/.',
+      severity: 'error',
+      from: { path: '^src/(customer|staff)/' },
+      to: { path: '^src/(customer|staff)/', pathNot: '^src/$1/' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },

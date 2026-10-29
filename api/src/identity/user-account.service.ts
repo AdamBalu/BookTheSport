@@ -23,6 +23,14 @@ function rawQuerySqlState(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
+/** What `app_sync_user_account` mirrors: the Keycloak user id (token `sub`), its e-mail and name. */
+interface AccountIdentity {
+  subject: string
+  email: string
+  firstName: string | null
+  lastName: string | null
+}
+
 /** The platform-level identity mirror (ADR-0018 draft): written only through `app_sync_user_account`. */
 @Injectable()
 export class UserAccountService {
@@ -30,16 +38,28 @@ export class UserAccountService {
    * Upserts the UserAccount of the token's subject (e-mail and name mirrored) and returns its id. A token without an
    * e-mail is refused; an e-mail another subject holds answers 409 ACCOUNT_CONFLICT.
    */
-  async sync(tx: Tx, token: AuthenticatedUser): Promise<string> {
+  sync(tx: Tx, token: AuthenticatedUser): Promise<string> {
     const email = normalizeEmail(token.email)
     if (!email) {
       throw new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.EMAIL_NOT_VERIFIED, 'The sign-in carries no e-mail.')
     }
-    const firstName = token.firstname || null
-    const lastName = token.lastname || null
+    return this.syncIdentity(tx, {
+      subject: token.id,
+      email,
+      firstName: token.firstname || null,
+      lastName: token.lastname || null,
+    })
+  }
+
+  /**
+   * The same upsert from identity data that is not a token: the Keycloak user a staff invitation found or created
+   * (design §6 `POST /staff` step 3). The e-mail must be non-empty; the function stores it normalised.
+   */
+  async syncIdentity(tx: Tx, identity: AccountIdentity): Promise<string> {
+    const { subject, email, firstName, lastName } = identity
     try {
       const [row] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT app_sync_user_account(${token.id}, ${email}, ${firstName}, ${lastName})::text AS id`
+        SELECT app_sync_user_account(${subject}, ${email}, ${firstName}, ${lastName})::text AS id`
       if (!row) throw new Error('app_sync_user_account returned no row.')
       return row.id
     } catch (err: unknown) {

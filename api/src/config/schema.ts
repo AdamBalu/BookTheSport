@@ -60,6 +60,17 @@ export const ConfigSchema = Joi.object({
 
   DATABASE_URL: Joi.string().required(),
   // Optional patterns add theirs when adopted: SECONDARY_DATABASE_URL (SECONDARY client),
-  // X_BACKEND_SECRET (external-api profile), HTTP_TIMEOUT + HTTP_MAX_REDIRECTS (outbound HTTP).
-  // + one URL/token/credential block per external service, all required()
+  // X_BACKEND_SECRET (external-api profile).
+  // Outbound HTTP (src/apis/): per-request timeout in ms; redirects are never followed by default.
+  HTTP_TIMEOUT: Joi.number().integer().positive().default(5_000),
+  HTTP_MAX_REDIRECTS: Joi.number().integer().min(0).default(0),
+
+  // Keycloak admin REST API (ADR-0017 draft): staff invitations through the service-account client.
+  KEYCLOAK_BASE_URL: Joi.string().uri().required(),
+  KEYCLOAK_REALM: Joi.string().required(),
+  KEYCLOAK_ADMIN_CLIENT_ID: Joi.string().required(),
+  KEYCLOAK_ADMIN_CLIENT_SECRET: Joi.string().required(),
+  // The client the invitation e-mail's link signs in to.
+  KEYCLOAK_WEB_CLIENT_ID: Joi.string().required(),
+  INVITATION_LIFESPAN_HOURS: Joi.number().integer().positive().default(72),
 })

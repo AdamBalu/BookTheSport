@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common'
+
+import { KeycloakAdminModule } from '../apis/keycloak-admin/keycloak-admin.module'
+import { AuthModule } from '../auth/auth.module'
+import { IdentityModule } from '../identity/identity.module'
+import { LoggingModule } from '../logging/logging.module'
+import { TenancyModule } from '../tenancy/tenancy.module'
+import { StaffController } from './staff.controller'
+import { StaffMapper } from './staff.mapper'
+import { StaffService } from './staff.service'
+
+/** ADM-2 staff management (design §6); `StaffService.invite` is reused by the platform module (PLT-1). */
+@Module({
+  imports: [AuthModule, IdentityModule, KeycloakAdminModule, LoggingModule, TenancyModule],
+  controllers: [StaffController],
+  providers: [StaffService, StaffMapper],
+})
+export class StaffModule {}

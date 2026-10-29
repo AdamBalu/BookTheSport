@@ -13,6 +13,7 @@ import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PRISMA_CLIENT } from './prisma/prisma.client'
 import { PrismaModule } from './prisma/prisma.module'
+import { StaffModule } from './staff/staff.module'
 import { TenancyModule } from './tenancy/tenancy.module'
 
 @Module({
@@ -40,6 +41,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     CentreModule,
     CustomerModule,
     HealthModule,
+    StaffModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })
