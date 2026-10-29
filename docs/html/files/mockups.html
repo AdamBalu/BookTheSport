@@ -137,8 +137,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .chip.on small,.chip.full.on small,.chip.full.on b{color:var(--on-primary)}
 .watch{display:flex;gap:12px;align-items:flex-start}
 .seg{display:inline-flex;background:var(--paper);box-shadow:var(--shadow-card);border-radius:var(--radius);padding:4px;gap:4px}
-.seg button,.seg a{border:none;background:transparent;height:40px;padding:0 16px;border-radius:12px;font-size:14px;font-weight:600;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:background-color var(--state) var(--ease),color var(--state) var(--ease)}
+.seg button,.seg a{white-space:nowrap;border:none;background:transparent;height:40px;padding:0 16px;border-radius:12px;font-size:14px;font-weight:600;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:background-color var(--state) var(--ease),color var(--state) var(--ease)}
 .seg .on{background:var(--primary-tint);color:var(--primary-strong)}
+.field .seg button,.field .seg a{padding:0 11px}
 .seg.full{display:flex}.seg.full>*{flex:1;justify-content:center}
 
 /* dropdown trigger */
@@ -2535,7 +2536,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               <div class="card stack">
                 <p class="t-card">Délka a horizont rezervace</p>
                 <div class="grid4">
-                  <div class="field"><label>Délka slotu</label><div class="seg full"><button>15</button><button>30</button><button class="on">60</button></div></div>
+                  <div class="field"><label>Délka slotu</label><div class="input-wrap ad-sel"><input class="input" value="60 min" readonly aria-label="Délka slotu"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
                   <div class="field"><label>Nejkratší rezervace</label><div class="input-wrap ad-sel"><input class="input" value="60 min" readonly aria-label="Nejkratší rezervace"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
                   <div class="field"><label>Nejdelší rezervace</label><div class="input-wrap ad-sel"><input class="input" value="180 min" readonly aria-label="Nejdelší rezervace"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
                   <div class="field"><label>Rezervovat dopředu</label><div class="input-wrap ad-sel"><input class="input" value="14 dní" readonly aria-label="Rezervovat dopředu"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
@@ -2734,7 +2735,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                   <div class="field"><label>Název</label><input class="input" value="Zima 2026/27" aria-label="Název ceníku"></div>
                   <div class="field"><label>Platí od</label><input class="input" value="1. 9. 2026" aria-label="Platí od"></div>
                   <div class="field"><label>Platí do</label><input class="input" value="31. 5. 2027" aria-label="Platí do"></div>
-                  <div class="field"><label>Sazba DPH</label><div class="seg full"><button class="on">12 %</button><button>21 %</button></div></div>
+                  <div class="field"><label>Sazba DPH</label><div class="input-wrap ad-sel"><input class="input" value="12 %" readonly aria-label="Sazba DPH"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
                 </div>
                 <div class="row"><span class="lbl grow">Cena se zadává</span><div class="seg"><button class="on">za hodinu</button><button>za slot</button></div></div>
               </div>
@@ -3005,7 +3006,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="row"><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat službu</button><span class="grow"></span><p class="cap">1 vstup = nejkratší rezervace sportu; delší rezervace čerpá víc vstupů</p></div>
               </div>
               <div class="grid2">
-                <div class="field"><label>Platnost od koupě</label><div class="seg full"><button>Bez omezení</button><button>3 měs.</button><button class="on">6 měs.</button><button>12 měs.</button></div></div>
+                <div class="field"><label>Platnost od koupě</label><div class="input-wrap ad-sel"><input class="input" value="6 měsíců" readonly aria-label="Platnost od koupě"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div><p class="cap">Bez omezení · 1, 3, 6, 12 měsíců · do data · vlastní</p></div>
                 <div class="field"><label>Cena</label><input class="input tnum" value="3 200 Kč" aria-label="Cena"></div>
               </div>
               <div class="list">
