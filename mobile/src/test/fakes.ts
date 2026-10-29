@@ -79,14 +79,6 @@ export const mockNetInfo = {
   useNetInfo: () => useSyncExternalStore(subscribe, () => netState),
 }
 
-/** Flips the fake connectivity and notifies every NetInfo listener. */
-export const setOnline = (online: boolean) => {
-  netState = { isConnected: online, isInternetReachable: online }
-  netListeners.forEach((listener) => {
-    listener(netState)
-  })
-}
-
 /** Between tests (after RNTL's unmount): back to online without notifying, so no update lands outside act(). */
 export const resetFakes = () => {
   secureItems.clear()

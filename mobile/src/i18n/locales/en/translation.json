@@ -1,9 +1,6 @@
 {
   "app": {
-    "title": "BookTheSport",
-    "nav": {
-      "demo": "Demo items"
-    }
+    "title": "BookTheSport"
   },
   "auth": {
     "login": {
@@ -16,38 +13,18 @@
   "common": {
     "loading": "Loading",
     "action": {
-      "cancel": "Cancel",
       "dismiss": "Dismiss",
-      "reload": "Reload",
-      "save": "Save"
+      "reload": "Reload"
     },
     "error": {
-      "forbidden": "You do not have access to this page.",
-      "save": "Saving failed. Try again.",
       "unexpected": "Something went wrong."
     }
   },
   "offline": {
-    "pending_one": "{{count}} change waiting to sync",
-    "pending_other": "{{count}} changes waiting to sync",
-    "queued": "Saved offline. It will sync when you are back online.",
     "rejected": "A change made offline was rejected by the server and was not saved.",
     "gaveUp": "A change made offline could not be synced and was set aside."
   },
-  "demo": {
-    "list": {
-      "title": "Items",
-      "empty": "No items yet.",
-      "new": "New item",
-      "createdAt": "Created {{date}}"
-    },
-    "form": {
-      "title": "New item",
-      "name": "Name",
-      "created": "Item created."
-    }
-  },
-  "validation": {
-    "required": "This field is required."
+  "home": {
+    "signedIn": "You are signed in."
   }
 }

@@ -10,7 +10,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 export type OutboxEntry = {
   id: string // uuid, generated at enqueue
-  kind: string // registered handler key, e.g. 'demo.create'
+  kind: string // registered handler key, e.g. 'booking.create'
   payload: unknown // zod-validated by the handler on replay
   createdAt: string // ISO — device time, sent as clientCreatedAt for server-side ordering
   attempts: number

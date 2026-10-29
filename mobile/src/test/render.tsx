@@ -5,7 +5,6 @@ import { render } from '@testing-library/react-native'
 
 import { PaperIcon } from 'src/app/PaperIcon'
 import { theme } from 'src/app/theme'
-import { Role } from 'src/auth/role.enum'
 import { AuthContext } from 'src/auth/useAuth'
 import { bindAuth } from 'src/common/http'
 import { useSnackbarStore } from 'src/common/snackbar.store'
@@ -21,7 +20,7 @@ const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top:
 // The single test entry point; no suite builds its own provider tree. Seeds the auth context and binds its token
 // into the shared http instance — without it no request carries the Authorization header and every scenario
 // handler answers 401. QueryClient: retry off, no persistence.
-export const renderWithProviders = (ui: ReactElement, { roles = [Role.TechAdmin] }: { roles?: Role[] } = {}) => {
+export const renderWithProviders = (ui: ReactElement, { roles = [] }: { roles?: string[] } = {}) => {
   const auth = mockAuth(roles)
   bindAuth({ getAccessToken: () => Promise.resolve(auth.accessToken), refresh: () => Promise.resolve(undefined) })
   useSnackbarStore.getState().hide()

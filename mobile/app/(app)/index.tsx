@@ -1,7 +1,5 @@
-import { Redirect } from 'expo-router'
+import { HomeView } from 'src/features/home/HomeView'
 
-import { DEMO_ROUTE } from 'src/app/routes'
-
-const IndexRoute = () => <Redirect href={DEMO_ROUTE} />
+const IndexRoute = () => <HomeView />
 
 export default IndexRoute

@@ -1,4 +1,4 @@
-import NetInfo, { type NetInfoState, useNetInfo } from '@react-native-community/netinfo'
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo'
 import { onlineManager } from '@tanstack/react-query'
 
 // isInternetReachable is null while unknown — treat unknown as reachable, a definite false as offline.
@@ -13,5 +13,3 @@ export const bindOnlineManager = () => {
     }),
   )
 }
-
-export const useIsOnline = () => isOnline(useNetInfo())
