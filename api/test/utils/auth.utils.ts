@@ -25,11 +25,14 @@ interface TokenOptions {
   twoFactor?: boolean
   /** Defaults to true (Keycloak's verifyEmail normally blocks unverified sign-ins). */
   emailVerified?: boolean
+  /** Replaces the identity's e-mail claim as sent (e.g. mixed case, or '' for none). */
+  email?: string
 }
 
 /** A Bearer header for a realm test user, shaped like a Keycloak access token from the bts flows. */
 export function getAuthHeader(identity: TestUsername, options: TokenOptions = {}) {
-  const { subject, email } = TEST_IDENTITIES[identity]
+  const { subject } = TEST_IDENTITIES[identity]
+  const email = options.email ?? TEST_IDENTITIES[identity].email
   const roles = REALM_ROLES[identity]
   const twoFactor = options.twoFactor ?? roles.includes('staff')
   const payload = {

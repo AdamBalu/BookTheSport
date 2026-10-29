@@ -1,0 +1,67 @@
+import { Body, Controller, Get, HttpCode, Patch, Post, Put } from '@nestjs/common'
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger'
+
+import { AuthenticatedUser } from '../auth/authentication/jwt.types'
+import { User } from '../auth/authentication/user.decorator'
+import { Access } from '../auth/authorization/access.decorator'
+import { ErrorDto } from '../common/dto/error.dto'
+import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from './config'
+import {
+  CreateMyProfileDto,
+  MarketingConsentReqDto,
+  MeDto,
+  MyProfileCreatedDto,
+  MyProfileDto,
+  UpdateMyProfileDto,
+} from './me.dto'
+import { MeService } from './me.service'
+
+@Access.signedIn()
+@ApiTags(ME_TAG)
+@Controller(ME_TAG)
+export class MeController {
+  constructor(private readonly me: MeService) {}
+
+  /** Also syncs the identity (design §6, R4): the account mirror, the profile e-mail, the staff sign-in. */
+  @Get()
+  @ApiOkResponse({ type: MeDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  get(@User() user: AuthenticatedUser): Promise<MeDto> {
+    return this.me.get(user)
+  }
+
+  @Post(PROFILE_PATH)
+  @HttpCode(201)
+  @ApiCreatedResponse({ type: MyProfileCreatedDto })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiForbiddenResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  createProfile(@User() user: AuthenticatedUser, @Body() body: CreateMyProfileDto): Promise<MyProfileCreatedDto> {
+    return this.me.createProfile(user, body)
+  }
+
+  @Patch(PROFILE_PATH)
+  @ApiOkResponse({ type: MyProfileDto })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  updateProfile(@User() user: AuthenticatedUser, @Body() body: UpdateMyProfileDto): Promise<MyProfileDto> {
+    return this.me.updateProfile(user, body)
+  }
+
+  @Put(MARKETING_CONSENT_PATH)
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorDto })
+  setMarketingConsent(@User() user: AuthenticatedUser, @Body() body: MarketingConsentReqDto): Promise<void> {
+    return this.me.setMarketingConsent(user, body.granted)
+  }
+}

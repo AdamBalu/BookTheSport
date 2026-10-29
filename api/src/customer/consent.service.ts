@@ -1,0 +1,56 @@
+import { Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { ConsentKind, ConsentSource } from '../../generated/prisma'
+import { ExtendedPrismaClient } from '../prisma/prisma.client'
+
+/** The append-only consent log (GDPR-3, ERD Choice 17): records are added, never changed. */
+@Injectable()
+export class ConsentService {
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>) {}
+
+  /** Onboarding: terms and privacy granted under the centre's terms version, marketing only when given. */
+  async recordSignUp(
+    profile: { centreId: string; customerProfileId: string },
+    termsVersion: number,
+    marketing: boolean,
+  ): Promise<void> {
+    const kinds = [ConsentKind.terms, ConsentKind.privacy, ...(marketing ? [ConsentKind.marketing] : [])]
+    const givenAt = new Date()
+    await this.txHost.tx.consentRecord.createMany({
+      data: kinds.map((kind) => ({
+        ...profile,
+        kind,
+        granted: true,
+        source: ConsentSource.sign_up,
+        termsVersion,
+        givenAt,
+      })),
+    })
+  }
+
+  /** The current marketing consent: the latest record, false when there is none. */
+  async isMarketingGranted(customerProfileId: string): Promise<boolean> {
+    const latest = await this.txHost.tx.consentRecord.findFirst({
+      where: { customerProfileId, kind: ConsentKind.marketing },
+      orderBy: [{ givenAt: 'desc' }, { id: 'desc' }],
+      select: { granted: true },
+    })
+    return latest?.granted ?? false
+  }
+
+  /** Appends a marketing record from the account settings only when the value changes. */
+  async setMarketing(profile: { centreId: string; customerProfileId: string }, granted: boolean): Promise<void> {
+    if ((await this.isMarketingGranted(profile.customerProfileId)) === granted) return
+    await this.txHost.tx.consentRecord.create({
+      data: {
+        ...profile,
+        kind: ConsentKind.marketing,
+        granted,
+        source: ConsentSource.account_settings,
+        givenAt: new Date(),
+      },
+    })
+  }
+}

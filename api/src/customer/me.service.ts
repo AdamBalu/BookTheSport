@@ -1,0 +1,295 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { ConsentKind, Language, PersonRelation, Prisma } from '../../generated/prisma'
+import { AuthenticatedUser } from '../auth/authentication/jwt.types'
+import { ActorContextStore } from '../auth/authorization/actor-context.store'
+import { LanguageEnum } from '../centre/centre-context.enum'
+import { ErrorCodeEnum } from '../common/dto/error.dto'
+import { AppException } from '../common/exceptions/app.exception'
+import { normalizeEmail, UserAccountService } from '../identity/user-account.service'
+import { CustomLogger } from '../logging/logger.service'
+import { ExtendedPrismaClient } from '../prisma/prisma.client'
+import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
+import { ConsentService } from './consent.service'
+import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyProfileDto } from './me.dto'
+import { MeMapper, ProfileWithSelf } from './me.mapper'
+import { normalizePhone, phoneRegionFor } from './phone'
+
+const LANGUAGES: Record<LanguageEnum, Language> = { [LanguageEnum.CS]: Language.cs, [LanguageEnum.EN]: Language.en }
+
+/** The `self` person and the latest marketing consent: what `MyProfileDto` shows. */
+const PROFILE_INCLUDE = {
+  people: { where: { relation: PersonRelation.self }, select: { firstName: true, lastName: true }, take: 1 },
+  consents: {
+    where: { kind: ConsentKind.marketing },
+    orderBy: [{ givenAt: 'desc' }, { id: 'desc' }],
+    select: { granted: true },
+    take: 1,
+  },
+} satisfies Prisma.CustomerProfileInclude
+
+const profileExists = () =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.PROFILE_EXISTS, 'You already have a profile at this centre.')
+const profileNotFound = () =>
+  new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.PROFILE_NOT_FOUND, 'You have no profile at this centre yet.')
+
+/**
+ * The caller's identity and profile at the request's centre (design §2, §6). Every query runs in the request's tenant
+ * transaction, so row level security keeps it to this centre.
+ */
+@Injectable()
+export class MeService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly actors: ActorContextStore,
+    private readonly centres: CentreContextStore,
+    private readonly accounts: UserAccountService,
+    private readonly consents: ConsentService,
+    private readonly mapper: MeMapper,
+    private readonly logger: CustomLogger,
+  ) {}
+
+  /** Idempotent identity sync (R4): the account mirror, the linked profile's e-mail and the staff sign-in. */
+  @Transactional()
+  async get(user: AuthenticatedUser): Promise<MeDto> {
+    const actor = this.actors.get()
+    const accountId = await this.accounts.sync(this.txHost.tx, user)
+    const account = await this.txHost.tx.userAccount.findUniqueOrThrow({ where: { id: accountId } })
+    const profile = await this.findOwnProfile(accountId)
+    if (profile) await this.syncProfileEmail(profile, user, accountId)
+    if (actor.staff && actor.twoFactor)
+      await this.recordStaffSignIn(actor.staff.staffMemberId, user.authTime, accountId)
+    const claimableProfile = !profile && (await this.findClaimable(user)) !== null
+    const current = profile ? await this.findOwnProfile(accountId) : null
+    return this.mapper.mapMeToDto(account, current, { actor, claimableProfile })
+  }
+
+  /**
+   * Onboarding at this centre (AUTH-1, GDPR-3): claims the desk profile with the verified e-mail (ADR-0008) or creates
+   * one with its `self` person; either way appends the sign-up consents.
+   */
+  @Transactional()
+  async createProfile(user: AuthenticatedUser, body: CreateMyProfileDto): Promise<MyProfileCreatedDto> {
+    const email = normalizeEmail(user.email)
+    if (!user.emailVerified || !email) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        ErrorCodeEnum.EMAIL_NOT_VERIFIED,
+        'Verify your e-mail address first.',
+      )
+    }
+    const accountId = await this.accounts.sync(this.txHost.tx, user)
+    if (await this.findOwnProfile(accountId)) throw profileExists()
+    const centre = this.centre()
+    const phone =
+      body.phone === null
+        ? null
+        : { phoneE164: normalizePhone(body.phone, phoneRegionFor(centre)), phoneRaw: body.phone }
+    const { termsVersion } = await this.txHost.tx.centreSite.findUniqueOrThrow({
+      where: { centreId: centre.id },
+      select: { termsVersion: true },
+    })
+
+    const claimable = await this.findClaimable(user)
+    let profileId: string
+    let deskProfileHint = false
+    if (claimable) {
+      // Only an unclaimed row: a concurrent claim of the same profile finds nothing left to update.
+      const { count } = await this.txHost.tx.customerProfile.updateMany({
+        where: { id: claimable.id, userAccountId: null },
+        data: {
+          userAccountId: accountId,
+          language: LANGUAGES[body.language],
+          updatedBy: accountId,
+          ...(claimable.phoneE164 === null && phone ? phone : {}),
+        },
+      })
+      if (count !== 1) throw profileExists()
+      profileId = claimable.id
+    } else {
+      await this.assertEmailFree(email)
+      deskProfileHint = phone !== null && (await this.findUnclaimedByPhone(phone.phoneE164))
+      profileId = await this.createOwnProfile(centre, accountId, email, phone, body)
+    }
+    await this.consents.recordSignUp(
+      { centreId: centre.id, customerProfileId: profileId },
+      termsVersion,
+      body.marketingConsent,
+    )
+    const profile = await this.txHost.tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      include: PROFILE_INCLUDE,
+    })
+    return this.mapper.mapProfileCreatedToDto(profile, { claimed: claimable !== null, deskProfileHint })
+  }
+
+  /** Names go to the `self` person; the e-mail is not editable here (it follows the sign-in). */
+  @Transactional()
+  async updateProfile(user: AuthenticatedUser, body: UpdateMyProfileDto): Promise<MyProfileDto> {
+    const { profile, accountId } = await this.requireOwnProfile(user)
+    const centre = this.centre()
+    const phone =
+      body.phone === undefined
+        ? {}
+        : body.phone === null
+          ? { phoneE164: null, phoneRaw: null }
+          : { phoneE164: normalizePhone(body.phone, phoneRegionFor(centre)), phoneRaw: body.phone }
+    await this.txHost.tx.customerProfile.update({
+      where: { id: profile.id },
+      data: {
+        ...phone,
+        ...(body.language === undefined ? {} : { language: LANGUAGES[body.language] }),
+        updatedBy: accountId,
+      },
+    })
+    if (body.firstName !== undefined || body.lastName !== undefined) {
+      await this.txHost.tx.person.updateMany({
+        where: { customerProfileId: profile.id, relation: PersonRelation.self },
+        data: {
+          ...(body.firstName === undefined ? {} : { firstName: body.firstName }),
+          ...(body.lastName === undefined ? {} : { lastName: body.lastName }),
+          updatedBy: accountId,
+        },
+      })
+    }
+    const updated = await this.txHost.tx.customerProfile.findUniqueOrThrow({
+      where: { id: profile.id },
+      include: PROFILE_INCLUDE,
+    })
+    return this.mapper.mapProfileToDto(updated)
+  }
+
+  async setMarketingConsent(user: AuthenticatedUser, granted: boolean): Promise<void> {
+    const { profile } = await this.requireOwnProfile(user)
+    await this.consents.setMarketing({ centreId: profile.centreId, customerProfileId: profile.id }, granted)
+  }
+
+  private centre(): ResolvedCentre {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A /me route ran without a resolved centre.')
+    return centre
+  }
+
+  private findOwnProfile(userAccountId: string): Promise<ProfileWithSelf | null> {
+    return this.txHost.tx.customerProfile.findFirst({ where: { userAccountId }, include: PROFILE_INCLUDE })
+  }
+
+  private async requireOwnProfile(user: AuthenticatedUser): Promise<{ profile: ProfileWithSelf; accountId: string }> {
+    const account = await this.txHost.tx.userAccount.findUnique({
+      where: { keycloakSubject: user.id },
+      select: { id: true },
+    })
+    const profile = account ? await this.findOwnProfile(account.id) : null
+    if (!account || !profile) throw profileNotFound()
+    return { profile, accountId: account.id }
+  }
+
+  /** ADR-0008: only the verified token e-mail claims, matched against `emailNormalized` — never the account mirror. */
+  private async findClaimable(user: AuthenticatedUser): Promise<{ id: string; phoneE164: string | null } | null> {
+    const email = normalizeEmail(user.email)
+    if (!user.emailVerified || !email) return null
+    return this.txHost.tx.customerProfile.findFirst({
+      where: { userAccountId: null, emailNormalized: email },
+      select: { id: true, phoneE164: true },
+    })
+  }
+
+  private async findUnclaimedByPhone(phoneE164: string): Promise<boolean> {
+    const match = await this.txHost.tx.customerProfile.findFirst({
+      where: { userAccountId: null, phoneE164 },
+      select: { id: true },
+    })
+    return match !== null
+  }
+
+  /** The e-mail is held by a profile another account claimed (its sign-in e-mail has since changed). */
+  private async assertEmailFree(emailNormalized: string): Promise<void> {
+    const holder = await this.txHost.tx.customerProfile.findFirst({ where: { emailNormalized }, select: { id: true } })
+    if (holder) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.ACCOUNT_CONFLICT,
+        'Another account already has a profile with this e-mail address at this centre.',
+      )
+    }
+  }
+
+  private async createOwnProfile(
+    centre: ResolvedCentre,
+    accountId: string,
+    emailNormalized: string,
+    phone: { phoneE164: string; phoneRaw: string } | null,
+    body: CreateMyProfileDto,
+  ): Promise<string> {
+    try {
+      const profile = await this.txHost.tx.customerProfile.create({
+        data: {
+          centreId: centre.id,
+          userAccountId: accountId,
+          emailNormalized,
+          ...(phone ?? {}),
+          language: LANGUAGES[body.language],
+          updatedBy: accountId,
+        },
+        select: { id: true },
+      })
+      await this.txHost.tx.person.create({
+        data: {
+          centreId: centre.id,
+          customerProfileId: profile.id,
+          firstName: body.firstName,
+          lastName: body.lastName,
+          updatedBy: accountId,
+        },
+      })
+      return profile.id
+    } catch (err: unknown) {
+      // Review Focus 2: a concurrent onboarding of the same account won the (centre, account) unique.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw profileExists()
+      throw err
+    }
+  }
+
+  /** Keeps the linked profile's e-mail on the verified sign-in e-mail; a clash with another profile is logged, not fatal. */
+  private async syncProfileEmail(profile: ProfileWithSelf, user: AuthenticatedUser, accountId: string): Promise<void> {
+    const email = normalizeEmail(user.email)
+    if (!user.emailVerified || !email || profile.emailNormalized === email) return
+    const clash = await this.txHost.tx.customerProfile.findFirst({
+      where: { emailNormalized: email, id: { not: profile.id } },
+      select: { id: true },
+    })
+    if (clash) {
+      this.logger.warn({
+        message: 'Profile e-mail not synced: another profile at this centre has it.',
+        code: 'PROFILE_EMAIL_CONFLICT',
+        customerProfileId: profile.id,
+      })
+      return
+    }
+    await this.txHost.tx.customerProfile.update({
+      where: { id: profile.id },
+      data: { emailNormalized: email, updatedBy: accountId },
+    })
+  }
+
+  /** "Aktivní" = signed in here with 2FA (ERD Choice 23); password grants carry no `auth_time`, so none is recorded. */
+  private async recordStaffSignIn(staffMemberId: string, authTime: Date | null, accountId: string): Promise<void> {
+    const member = await this.txHost.tx.staffMember.findUniqueOrThrow({
+      where: { id: staffMemberId },
+      select: { activatedAt: true, lastSignInAt: true },
+    })
+    const activate = member.activatedAt === null
+    const signedIn = authTime !== null && authTime.getTime() !== member.lastSignInAt?.getTime()
+    if (!activate && !signedIn) return
+    await this.txHost.tx.staffMember.update({
+      where: { id: staffMemberId },
+      data: {
+        ...(activate ? { activatedAt: new Date() } : {}),
+        ...(signedIn ? { lastSignInAt: authTime } : {}),
+        updatedBy: accountId,
+      },
+    })
+  }
+}

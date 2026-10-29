@@ -1,0 +1,125 @@
+import { INestApplication } from '@nestjs/common'
+import request from 'supertest'
+
+import { TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
+import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { CUSTOMERS_TAG, WALK_IN_PATH } from '../../src/customer/config'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { getAuthHeader } from '../utils/auth.utils'
+import { centreUrl } from '../utils/centre.utils'
+import { expectStaffProtected } from '../utils/security.utils'
+import { createCustomerTestApp } from './customer-app'
+
+const WALK_IN = `/${CUSTOMERS_TAG}/${WALK_IN_PATH}`
+
+describe('WalkInController', () => {
+  let app: INestApplication
+  let db: ExtendedPrismaClient
+
+  beforeAll(async () => {
+    ;({ app, db } = await createCustomerTestApp())
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  const api = () => request(app.getHttpServer())
+  const jih = centreUrl('jih', WALK_IN)
+
+  describe(`[POST] ${WALK_IN}`, () => {
+    it('has the staff security matrix (customer and platform admin 404, no 2FA 403)', async () => {
+      await expectStaffProtected(app, 'post', jih, { minRole: StaffRoleEnum.RECEPTION })
+    })
+
+    it('answers reception of another centre like a route that does not exist', async () => {
+      const res = await api()
+        .post(centreUrl('sever', WALK_IN))
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Eva', lastName: 'Malá', phone: '905 111 222' })
+      expect(res.status).toBe(404)
+      expect(res.body.code).toBe('NOT_FOUND')
+    })
+
+    it('creates a desk profile without account or e-mail, attributed to the reception account', async () => {
+      const res = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Eva', lastName: 'Malá', phone: '777 999 888' })
+      expect(res.status).toBe(201)
+      expect(res.body).toEqual({
+        id: expect.any(String),
+        customerNumber: expect.stringMatching(/^\d{6,}$/),
+        firstName: 'Eva',
+        lastName: 'Malá',
+        phone: '+420777999888',
+        email: null,
+      })
+      const reception = await db.userAccount.findUniqueOrThrow({
+        where: { keycloakSubject: TEST_IDENTITIES['test-reception'].subject },
+      })
+      const profile = await db.customerProfile.findUniqueOrThrow({
+        where: { id: res.body.id },
+        include: { people: true },
+      })
+      expect(profile).toEqual(
+        expect.objectContaining({
+          userAccountId: null,
+          phoneRaw: '777 999 888',
+          language: 'cs',
+          updatedBy: reception.id,
+          people: [expect.objectContaining({ relation: 'self', firstName: 'Eva', lastName: 'Malá' })],
+        }),
+      )
+    })
+
+    it('lets a centre admin create one with a normalised e-mail', async () => {
+      const res = await api()
+        .post(jih)
+        .set(getAuthHeader('test-centre-admin'))
+        .send({ firstName: 'Ota', lastName: 'Veselý', phone: '+421 905 333 444', email: 'Ota.Vesely@Example.com' })
+      expect(res.status).toBe(201)
+      expect(res.body).toEqual(expect.objectContaining({ phone: '+421905333444', email: 'ota.vesely@example.com' }))
+    })
+
+    it('answers 409 EMAIL_TAKEN for an e-mail a profile here already has, in any case', async () => {
+      const res = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Klára', lastName: 'Dvořáková', phone: '603 000 000', email: 'TEST-CLAIMER@example.com' })
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({
+        statusCode: 409,
+        code: 'EMAIL_TAKEN',
+        message: 'A customer with this e-mail already exists here.',
+      })
+    })
+
+    it('answers 400 INVALID_PHONE', async () => {
+      const res = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Eva', lastName: 'Malá', phone: '12' })
+      expect(res.status).toBe(400)
+      expect(res.body.code).toBe('INVALID_PHONE')
+    })
+
+    it('rejects an empty body and unknown properties with every validation message', async () => {
+      const empty = await api().post(jih).set(getAuthHeader('test-reception')).send({})
+      expect(empty.status).toBe(400)
+      expect(empty.body.details).toEqual([
+        'phone must be longer than or equal to 1 characters',
+        'phone must be a string',
+        'firstName must be longer than or equal to 1 characters',
+        'firstName must be a string',
+        'lastName must be longer than or equal to 1 characters',
+        'lastName must be a string',
+      ])
+      const extra = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Eva', lastName: 'Malá', phone: '777 999 000', email: 'not-an-email', userAccountId: 'x' })
+      expect(extra.body.details).toEqual(['property userAccountId should not exist', 'email must be an email'])
+    })
+  })
+})

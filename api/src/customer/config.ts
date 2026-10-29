@@ -1,0 +1,5 @@
+export const ME_TAG = 'me'
+export const PROFILE_PATH = 'profile'
+export const MARKETING_CONSENT_PATH = 'consents/marketing'
+export const CUSTOMERS_TAG = 'customers'
+export const WALK_IN_PATH = 'walk-in'

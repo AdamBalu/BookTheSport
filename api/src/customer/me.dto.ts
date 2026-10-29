@@ -1,0 +1,151 @@
+import { ApiProperty } from '@nestjs/swagger'
+import { IsBoolean, IsEnum, IsIn, IsString, Length } from 'class-validator'
+
+import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
+import { LanguageEnum } from '../centre/centre-context.enum'
+import { IsStringOrNull } from '../common/validation/is-string-or-null.decorator'
+import { NotRequired } from '../common/validation/not-required.decorator'
+import { CustomerNameReqDto, NAME_MAX, NAME_MIN, PHONE_MAX } from './customer.dto'
+
+export class MeAccountDto {
+  @ApiProperty()
+  id: string
+
+  @ApiProperty()
+  email: string
+
+  @ApiProperty()
+  emailVerified: boolean
+
+  @ApiProperty({ type: String, nullable: true })
+  firstName: string | null
+
+  @ApiProperty({ type: String, nullable: true })
+  lastName: string | null
+}
+
+export class MyProfileDto {
+  @ApiProperty()
+  id: string
+
+  @ApiProperty()
+  customerNumber: string
+
+  @ApiProperty()
+  firstName: string
+
+  @ApiProperty()
+  lastName: string
+
+  @ApiProperty({ type: String, nullable: true })
+  email: string | null
+
+  /** E.164. */
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null
+
+  @ApiProperty({ enum: LanguageEnum, enumName: 'Language' })
+  language: LanguageEnum
+
+  @ApiProperty()
+  marketingConsent: boolean
+}
+
+export class MyProfileCreatedDto extends MyProfileDto {
+  /** A desk profile with the verified e-mail was linked (ADR-0008). */
+  @ApiProperty()
+  claimed: boolean
+
+  /** An unclaimed desk profile has the same phone: reception can link it (CUS-4); nothing was linked. */
+  @ApiProperty()
+  deskProfileHint: boolean
+}
+
+export class MeStaffDto {
+  @ApiProperty()
+  staffMemberId: string
+
+  @ApiProperty({ enum: StaffRoleEnum, enumName: 'StaffRole' })
+  role: StaffRoleEnum
+
+  /** Effective grant: always true for a centre admin. */
+  @ApiProperty()
+  canRefund: boolean
+
+  /** Effective grant: always true for a centre admin. */
+  @ApiProperty()
+  canExport: boolean
+}
+
+export class MeDto {
+  @ApiProperty({ type: MeAccountDto })
+  account: MeAccountDto
+
+  /** Null until onboarding at this centre (`POST /me/profile`). */
+  @ApiProperty({ type: MyProfileDto, nullable: true })
+  profile: MyProfileDto | null
+
+  /** No profile yet, and an unclaimed desk profile at this centre has the verified token e-mail. */
+  @ApiProperty()
+  claimableProfile: boolean
+
+  @ApiProperty({ type: MeStaffDto, nullable: true })
+  staff: MeStaffDto | null
+
+  @ApiProperty()
+  platformAdmin: boolean
+
+  @ApiProperty()
+  twoFactor: boolean
+}
+
+export class CreateMyProfileDto extends CustomerNameReqDto {
+  /** As entered; normalised to E.164 with the centre's default region. */
+  @ApiProperty({ type: String, nullable: true, maxLength: PHONE_MAX })
+  @IsStringOrNull({ maxLength: PHONE_MAX })
+  phone: string | null
+
+  @ApiProperty({ enum: LanguageEnum, enumName: 'Language' })
+  @IsEnum(LanguageEnum)
+  language: LanguageEnum
+
+  /** Terms and privacy (GDPR-3): required. */
+  @ApiProperty({ enum: [true] })
+  @IsIn([true])
+  acceptTerms: true
+
+  @ApiProperty()
+  @IsBoolean()
+  marketingConsent: boolean
+}
+
+export class UpdateMyProfileDto {
+  @ApiProperty({ required: false, minLength: NAME_MIN, maxLength: NAME_MAX })
+  @NotRequired()
+  @IsString()
+  @Length(NAME_MIN, NAME_MAX)
+  firstName?: string
+
+  @ApiProperty({ required: false, minLength: NAME_MIN, maxLength: NAME_MAX })
+  @NotRequired()
+  @IsString()
+  @Length(NAME_MIN, NAME_MAX)
+  lastName?: string
+
+  /** Null removes the phone. */
+  @ApiProperty({ type: String, required: false, nullable: true, maxLength: PHONE_MAX })
+  @NotRequired()
+  @IsStringOrNull({ maxLength: PHONE_MAX })
+  phone?: string | null
+
+  @ApiProperty({ enum: LanguageEnum, enumName: 'Language', required: false })
+  @NotRequired()
+  @IsEnum(LanguageEnum)
+  language?: LanguageEnum
+}
+
+export class MarketingConsentReqDto {
+  @ApiProperty()
+  @IsBoolean()
+  granted: boolean
+}
