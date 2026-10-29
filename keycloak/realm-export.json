@@ -3,16 +3,50 @@
   "displayName": "BookTheSport (local dev)",
   "enabled": true,
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "resetPasswordAllowed": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(8) and notUsername",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "cs",
+    "en"
+  ],
+  "defaultLocale": "cs",
   "accessTokenLifespan": 1800,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyCodeReusable": true,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@bookthesport.test",
+    "fromDisplayName": "BookTheSport"
+  },
+  "browserFlow": "bts browser",
+  "directGrantFlow": "bts direct grant",
   "roles": {
     "realm": [
-      { "name": "USER", "description": "Placeholder role (scaffold) - mirrors api Role.User" },
-      { "name": "TECH_ADMIN", "description": "Placeholder role (scaffold) - mirrors api Role.TechAdmin" },
-      { "name": "PRODUCTS_ADMIN", "description": "Placeholder role (scaffold) - mirrors api Role.ProductsAdmin" }
+      {
+        "name": "staff",
+        "description": "Signs in with two factors (centre staff and platform admins). Centre roles and grants live in the api database (ADR-0003)."
+      },
+      {
+        "name": "platform_admin",
+        "description": "Platform administrator (XC-20); also holds staff."
+      },
+      {
+        "name": "PRODUCTS_ADMIN",
+        "description": "Temporary scaffold role for the api demo module and test-products-admin; removed with the demo (accounts-sign-in Task 3)."
+      }
     ]
   },
   "clients": [
@@ -26,8 +60,20 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:5173/*", "http://localhost:4173/*", "http://localhost:8081/*", "http://jih.localhost:5173/*", "http://jih.localhost:4173/*", "http://sever.localhost:5173/*", "http://sever.localhost:4173/*", "http://skript.localhost:5173/*", "http://skript.localhost:4173/*"],
-      "webOrigins": ["+"],
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:4173/*",
+        "http://localhost:8081/*",
+        "http://jih.localhost:5173/*",
+        "http://jih.localhost:4173/*",
+        "http://sever.localhost:5173/*",
+        "http://sever.localhost:4173/*",
+        "http://skript.localhost:5173/*",
+        "http://skript.localhost:4173/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*##http://jih.localhost:5173/*##http://jih.localhost:4173/*##http://sever.localhost:5173/*##http://sever.localhost:4173/*##http://skript.localhost:5173/*##http://skript.localhost:4173/*"
@@ -44,6 +90,18 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "false"
+          }
         }
       ]
     },
@@ -57,8 +115,13 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["bookthesport://*", "http://localhost:8081/*"],
-      "webOrigins": ["+"],
+      "redirectUris": [
+        "bookthesport://*",
+        "http://localhost:8081/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "bookthesport://*##http://localhost:8081/*"
@@ -75,30 +138,389 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "bookthesport-api-admin",
+      "name": "BookTheSport api - Keycloak admin (local dev)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "bookthesport-api-admin-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {}
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "bts browser",
+      "description": "Browser login: password for everyone, then OTP for the realm role staff (AUTH-4, XC-15, ADR-0017)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 1,
+          "autheticatorFlow": true,
+          "flowAlias": "bts browser forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts browser forms",
+      "description": "Username and password, then the second factor for staff",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorConfig": "bts browser password amr",
+          "authenticator": "auth-username-password-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 1,
+          "autheticatorFlow": true,
+          "flowAlias": "bts browser staff otp",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts browser staff otp",
+      "description": "OTP, only for the realm role staff",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorConfig": "bts browser staff role",
+          "authenticator": "conditional-user-role",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorConfig": "bts browser otp amr",
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 1,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts direct grant",
+      "description": "Password grant (dev and e2e only): password, then OTP for the realm role staff",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "direct-grant-validate-username",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorConfig": "bts direct grant password amr",
+          "authenticator": "direct-grant-validate-password",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "autheticatorFlow": true,
+          "flowAlias": "bts direct grant staff otp",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts direct grant staff otp",
+      "description": "OTP, only for the realm role staff",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorConfig": "bts direct grant staff role",
+          "authenticator": "conditional-user-role",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorConfig": "bts direct grant otp amr",
+          "authenticator": "direct-grant-validate-otp",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 21,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
         }
       ]
     }
   ],
-  "users": [
+  "authenticatorConfig": [
     {
-      "username": "test-user",
-      "enabled": true,
-      "email": "test-user@example.com",
-      "emailVerified": true,
-      "firstName": "Test",
-      "lastName": "User",
-      "credentials": [{ "type": "password", "value": "test-user", "temporary": false }],
-      "realmRoles": ["default-roles-bookthesport", "USER"]
+      "alias": "bts browser otp amr",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "36000"
+      }
     },
     {
-      "username": "test-tech-admin",
+      "alias": "bts browser password amr",
+      "config": {
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "36000"
+      }
+    },
+    {
+      "alias": "bts browser staff role",
+      "config": {
+        "condUserRole": "staff",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "bts direct grant otp amr",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "36000"
+      }
+    },
+    {
+      "alias": "bts direct grant password amr",
+      "config": {
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "36000"
+      }
+    },
+    {
+      "alias": "bts direct grant staff role",
+      "config": {
+        "condUserRole": "staff",
+        "negate": "false"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "username": "test-customer",
       "enabled": true,
-      "email": "test-tech-admin@example.com",
+      "email": "test-customer@example.com",
       "emailVerified": true,
       "firstName": "Test",
-      "lastName": "TechAdmin",
-      "credentials": [{ "type": "password", "value": "test-tech-admin", "temporary": false }],
-      "realmRoles": ["default-roles-bookthesport", "TECH_ADMIN"]
+      "lastName": "Customer",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"UiT18eNV+ec3biOVPIbOWhRnVl+o+yN7mBr5MaRVyip25lxWWxKdYV933M75yVOqJBAJ7w5TtSanC+hkJJqmaw==\", \"salt\": \"PQOsPRIdpg1sePP47PGWpQ==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "username": "test-claimer",
+      "enabled": true,
+      "email": "test-claimer@example.com",
+      "emailVerified": true,
+      "firstName": "Klára",
+      "lastName": "Dvořáková",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"sm7DUuOQyzDHOSl8zyASvX674vX2nFNdSfiHvRfaFgmmlzS2RDj0G7nho8VMELFiEX2CWWlgGihFjWxdxGM0Vw==\", \"salt\": \"eYx60nu3LBqvGeD2v3bOGw==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "username": "test-reception",
+      "enabled": true,
+      "email": "test-reception@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Reception",
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"WqqiZrh5obbtMGujAFIgHikH/anBCMVGEwYLnBT5jDbU+xkSfyPHBh3zJAc0wazljN5GbOIyEgtD+gYzOQ6lDQ==\", \"salt\": \"4/0AZoZzlHeHuwOric0Rpg==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        },
+        {
+          "type": "otp",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"bts-dev-totp-test-reception\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000202",
+      "username": "test-reception-refund",
+      "enabled": true,
+      "email": "test-reception-refund@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "ReceptionRefund",
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"2PN8ScJOPXJaQSKgFkCzNw2qten9CuxMU4ZisfD5kS36vcnIkljobJSe9n9VS9BRjTJzoW5CwvxFStBqtW5ZIA==\", \"salt\": \"vhgqkzelU+Jy9Y7SjNzR/A==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        },
+        {
+          "type": "otp",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"bts-dev-totp-test-reception-refund\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000203",
+      "username": "test-centre-admin",
+      "enabled": true,
+      "email": "test-centre-admin@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "CentreAdmin",
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"BW9dt8RLYS4+k0DgGOaVxNL+Tq+5gCKnhU7LicLgTTX4wX17BTSZQeC32OHglpwkpRlEEptChGeSQvQHe3T8Eg==\", \"salt\": \"aWtj8c73Pofv5RVyOCZUAg==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        },
+        {
+          "type": "otp",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"bts-dev-totp-test-centre-admin\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000204",
+      "username": "test-invited-reception",
+      "enabled": true,
+      "email": "test-invited-reception@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "InvitedReception",
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "staff"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "username": "test-platform-admin",
+      "enabled": true,
+      "email": "test-platform-admin@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "PlatformAdmin",
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "staff",
+        "platform_admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"0M29yYUuJEgDsBOjtirIaoQjISBaEFlvq9vPbGt31ZyptDLB4PaqBsbXH9DbRgQtBQKbCn+mgErsxsj2mkZLKg==\", \"salt\": \"SwA79KqlLmn+zUqoy9A02Q==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        },
+        {
+          "type": "otp",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"bts-dev-totp-test-platform-admin\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
     },
     {
       "username": "test-products-admin",
@@ -107,8 +529,33 @@
       "emailVerified": true,
       "firstName": "Test",
       "lastName": "ProductsAdmin",
-      "credentials": [{ "type": "password", "value": "test-products-admin", "temporary": false }],
-      "realmRoles": ["default-roles-bookthesport", "PRODUCTS_ADMIN"]
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"eEWu0GtOCsAoLMS4FK5FVftjxU9TSGZanGeEtyOXyX6oPDaJ2RcT9HDf+NcmYuTX28nn4vVjAxbRIjCDTyvacg==\", \"salt\": \"vMbXNLk9AaHc4LR07fOMNg==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ],
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "PRODUCTS_ADMIN"
+      ]
+    },
+    {
+      "username": "service-account-bookthesport-api-admin",
+      "enabled": true,
+      "serviceAccountClientId": "bookthesport-api-admin",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users"
+        ]
+      }
     }
   ]
 }

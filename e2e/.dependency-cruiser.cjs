@@ -17,9 +17,12 @@ module.exports = {
     },
     {
       name: 'no-orphans',
-      comment: 'Every module is imported by something. Specs are the entries.',
+      comment: 'Every module is imported by something. Specs and the npm-script CLIs in scripts/ are the entries.',
       severity: 'error',
-      from: { orphan: true, pathNot: ['(^|/)\\.[^/]+\\.(js|cjs|mjs|ts|json)$', '\\.d\\.ts$', '\\.spec\\.ts$'] },
+      from: {
+        orphan: true,
+        pathNot: ['(^|/)\\.[^/]+\\.(js|cjs|mjs|ts|json)$', '\\.d\\.ts$', '\\.spec\\.ts$', '^scripts/'],
+      },
       to: {},
     },
     {

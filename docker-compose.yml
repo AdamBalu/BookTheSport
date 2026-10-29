@@ -1,6 +1,7 @@
-# Local dev stack for BookTheSport: PostgreSQL (api database) + Keycloak (OIDC, realm "bookthesport").
+# Local dev stack for BookTheSport: PostgreSQL (api database) + Keycloak (OIDC, realm "bookthesport") + Mailpit (dev SMTP).
 # `docker compose up -d` in the repo root. Dev-only credentials (placeholders, never used outside this stack).
-# Ports: PostgreSQL 5432, Keycloak 8180 (management/health 9180). The api itself runs on the host (port 8080).
+# Ports: PostgreSQL 5432, Keycloak 8180 (management/health 9180), Mailpit SMTP 1025 + UI/API 8025.
+# The api itself runs on the host (port 8080).
 name: bookthesport
 
 services:
@@ -24,8 +25,9 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
-    # start-dev: embedded dev database, HTTP only. --import-realm loads ./keycloak/realm-export.json
-    # on first start (an existing realm is not overwritten — `docker compose down -v` to re-import).
+    # start-dev: embedded dev database inside the container (no volume), HTTP only. --import-realm loads
+    # ./keycloak/realm-export.json on start. Re-import after a realm change without touching PostgreSQL:
+    # `docker compose up -d --force-recreate keycloak`.
     command: ['start-dev', '--import-realm']
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -50,6 +52,15 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
+    depends_on:
+      - mailpit
+
+  mailpit:
+    # Catches every e-mail Keycloak sends (verify e-mail, reset password, staff invitation). UI and REST API on 8025.
+    image: axllent/mailpit:v1.27
+    ports:
+      - '1025:1025'
+      - '8025:8025'
 
 volumes:
   postgres-data:

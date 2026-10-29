@@ -10,8 +10,9 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["playwright.config.ts", "web/**/*.ts"]
+  "include": ["playwright.config.ts", "web/**/*.ts", "support/**/*.ts", "scripts/**/*.ts"]
 }
