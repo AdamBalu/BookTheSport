@@ -1,0 +1,183 @@
+# Accounts and sign-in Implementation Plan
+
+**Status:** LOCKED (2026-10-29)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Customers sign up once and get a profile per centre; staff sign in with two factors and are authorised per centre from the api database; the placeholder roles and the demo module are gone.
+
+**Architecture:** Keycloak owns the login (password, verified e-mail, OTP for the realm role `staff`, a FreeMarker theme in the base design). The api mirrors the identity into `UserAccount` through a SECURITY DEFINER function, creates the per-centre `CustomerProfile` with consents in an in-app onboarding step, and authorises every route through one global `AccessGuard` that reads `StaffMember` per request (deny by default, foreign centre → 404, no OTP → 403). Staff are invited through the Keycloak admin API outside the request transaction.
+
+**Tech Stack:** Keycloak 26.4 (custom flows, `oidc-amr-mapper`, FreeMarker theme), Mailpit, NestJS 11 + Prisma 7, `libphonenumber-js`, React 19 + MUI 9 + react-oidc-context, Playwright.
+
+**Spec:** [`docs/superpowers/specs/2026-10-29-accounts-sign-in-design.md`](../specs/2026-10-29-accounts-sign-in-design.md) (binding: scope, identity model, contract §6, schema §7, web §8, tasks §9, ADR drafts §10), card [`.wiki/features/accounts-sign-in.md`](../../../.wiki/features/accounts-sign-in.md), `docs/spec.md` §2, §4.2, `docs/erd.md` (approved).
+
+## Global Constraints
+
+- Effective fidelity: **strict**. Canonical visual: `docs/html/files/mockups.html#screen-sign-in`, `#screen-account-profile`, `#screen-admin-staff`. The only approved deviations are design §5 (no centre branding on Keycloak pages; phone and consents move to in-app onboarding; return-target card later) and §8 (appearance remembered on the device; profile sections owned by other cards omitted) — each recorded below under Implementation notes.
+- ADR-0003, ADR-0008 (claim only by verified e-mail; phone match = hint only), ADR-0009, ADR-0010, ADR-0014 apply. New tenant tables follow the "Tenant tables in migrations" pattern.
+- Schema changes update `docs/erd.md` in the same commit (design §7 delta, Design choices 21–23), never line 3.
+- Test users: password = username; staff OTP raw secret `bts-dev-totp-<username>`; codes from `npm run -s totp -- <user>` in `e2e/`. `realmReusableOtpCode=true` is dev only.
+- No raw `#hex`/px in components; all copy through `t()` in cs + en; touch targets ≥ 44 px; `npm run verify` green per touched workspace; no suppressions to get green.
+- Dev servers are started bounded (`timeout N …`); agents cannot stop processes. Ports 8080/8090/8092/5173/4173 may be held by strays — use free ports and `API_PROXY_TARGET` / `E2E_HOST_RESOLVER_RULES` as in `.wiki/dev-environment.md`.
+- Conventional Commits, stage only your own paths (agents share one index — use `git commit -- <paths>`), never `--no-verify`, never push (the orchestrator pushes).
+
+## Review Focus
+
+1. **Stale staff session after deactivation** — a deactivated member with a still-valid token must get 404 on the next request. Test owner: T3 (`access.e2e-spec.ts`: deactivate row, same token → 404).
+2. **Token without `email_verified` hitting onboarding twice / race** — two concurrent `POST /me/profile` for the same account at one centre must yield one profile and a 409 PROFILE_EXISTS, never two. Test owner: T4 (`me.e2e-spec.ts`: second call → 409; unique `(centre_id, user_account_id)` holds).
+3. **E-mail case and whitespace** — `Klara@Example.com ` at sign-up must still claim the desk profile `klara@example.com` and must not create a duplicate UserAccount. Test owner: T4 (claim with mixed-case token e-mail).
+4. **Invite of an e-mail that is already a customer at this centre** — the existing Keycloak user is reused, gets `staff`, and keeps their customer profile. Test owner: T5 (`staff.e2e-spec.ts` existing-customer case).
+5. **Open redirect after sign-in** — `state.returnTo` of `//evil.test` or `https://evil.test` lands on `/`. Test owner: T7 (`oidc.test.ts`).
+
+---
+
+### Task 1 (api-dev): Keycloak realm and dev stack
+
+**Files:** design §9 T1 — `keycloak/realm-export.json`, `docker-compose.yml` (Mailpit), `e2e/support/totp.ts`, `e2e/scripts/totp.ts`, `e2e/package.json` (`totp` script), `e2e/knip.json`.
+
+**Interfaces:**
+- Produces: realm roles `staff`, `platform_admin`; flows `bts browser`, `bts direct grant`; `amr` claim in access tokens (`otp` after OTP); confidential client `bookthesport-api-admin` (dev secret `bookthesport-api-admin-dev-secret`); users with fixed ids per design §4 table; `totp(secret: string, now?: Date): string` in `e2e/support/totp.ts`; Mailpit SMTP `mailpit:1025`, UI `localhost:8025`.
+
+- [ ] **Step 1: Probe** in the running Keycloak (admin console / REST): `amr` contents after browser login, SSO-cookie re-login and password grant with `totp`; whether `prompt=create` opens registration; whether the service account can grant realm role `staff`. Record results under Implementation notes; switch to the LoA/`acr` fallback (design §4) if `amr` lacks `otp`.
+- [ ] **Step 2: Write** `e2e/support/totp.ts` with a test vector check (RFC 6238 SHA1 vector `12345678901234567890` at T=59 → `287082` for 6 digits) in a node script run by `npm run -s totp -- --self-test`.
+- [ ] **Step 3: Realm export** per design §4/§6 (build flows in the console, export, paste — design R2); compose Mailpit; `docker compose up -d --force-recreate keycloak`.
+- [ ] **Step 4: Verify** — password grant test-reception without `totp` → `invalid_grant`; with `totp` → token with `amr` ⊇ `otp`; test-customer → token without OTP; client_credentials token for `bookthesport-api-admin` lists users by e-mail; Mailpit UI on 8025. `npm run verify` in `e2e/` green.
+- [ ] **Step 5: Append notes, commit** `feat(keycloak): staff 2fa flows, test identities and mailpit`.
+
+### Task 2 (api-dev): schema, migrations, seed, ERD
+
+**Files:** design §9 T2 — `api/prisma/schema.prisma`, migrations `…_identity_accounts`, `…_drop_demo_item`, `api/prisma/seed/identities.seed.ts`, `api/prisma/seed/index.ts`, `api/test/tenancy/tenancy-invariants.e2e-spec.ts`, `docs/erd.md`.
+
+**Interfaces:**
+- Produces: models `UserAccount`, `StaffMember`, `CustomerProfile`, `Person`, `ConsentRecord`, `CentreSite.termsVersion`; enums `StaffRole`, `PersonRelation`, `ConsentKind`, `ConsentSource` (design §7 verbatim); SQL `app_sync_user_account(subject text, email text, first text, last text) RETURNS uuid`; sequence `customer_number_seq` from 100001; `TEST_IDENTITIES: Record<TestUsername, { subject: string; email: string }>` exported from the seed.
+
+- [ ] **Step 1: Extend the invariants spec** (new tables RLS-shaped; function SECURITY DEFINER with fixed search_path, EXECUTE only for bts_app/bts_platform; bts_app has no write on `identity_user_account`, no UPDATE/DELETE on `customer_consent`) → run, FAIL.
+- [ ] **Step 2: Schema + migrations** per design §7 (generated + hand-SQL block); drift check empty.
+- [ ] **Step 3: Seed** per design §7 (fixed subjects matching T1 ids; test-claimer desk profile reset each run) → run twice, identical counts.
+- [ ] **Step 4: `npm run verify`** green. Keep the `DemoItem` model and its `demo_item` allowlist entry; migration B and the model removal belong to Task 3.
+- [ ] **Step 5: Real PostgreSQL** psql transcript as bts_app (INSERT into `identity_user_account` denied; `SELECT app_sync_user_account(…)` ok; UPDATE `customer_consent` denied) + seed counts.
+- [ ] **Step 6: ERD** delta + Design choices 21–23, line 4 `Last updated: <date> — accounts-sign-in`. Append notes, commit `feat(api): identity and customer profile schema`.
+
+### Task 3 (api-dev): authz core, demo removal
+
+Depends on Task 2 (and Task 1 for runtime checks).
+
+**Files:** design §9 T3, plus migration `…_drop_demo_item` and removal of the `DemoItem` model (moved from Task 2).
+
+**Interfaces:**
+- Produces: `Access.signedIn()`, `Access.staff(minRole: StaffRoleEnum)`; `AccessGuard` (4th global guard); `StaffAccessReader.findActive(tx, subject: string): Promise<{ staffMemberId: string; role: StaffRoleEnum; canRefund: boolean; canExport: boolean } | null>`; `ActorContextStore.get(): { subject; email; emailVerified; twoFactor; platformAdmin; staff: {…} | null }`; `ErrorCode` additions (design §6 list); test utils `getAuthHeader(identity: TestUsername, opts?: { twoFactor?: boolean; emailVerified?: boolean })`, `expectStaffProtected(app, method, url, { minRole })`.
+
+- [ ] **Step 1: Write failing specs** `test/auth/access.e2e-spec.ts` (matrix: 401 no/garbage token; 404 customer, platform admin, foreign-centre staff, deactivated member incl. Review Focus 1; 403 TWO_FACTOR_REQUIRED without `otp`; 403 FORBIDDEN reception on admin probe) and `test/auth/route-access-inventory.e2e-spec.ts` (every route has `@Public` or `Access.*`).
+- [ ] **Step 2: Implement** guard, decorators, reader, CLS store, JWT fields; delete roles/demo (api `src/demo`, `test/demo`, model, migration B); remove the `demo_item` allowlist entry from the invariants spec.
+- [ ] **Step 3: `npm run verify`** green; `openapi.json` regenerated (demo paths gone, new ErrorCode values).
+- [ ] **Step 4: Runtime** — `curl -H 'Host: jih.localhost' :<port>/health` 200; `/me` without token 401 (route lands in T4; until then any `Access.signedIn` probe is test-only, state it).
+- [ ] **Step 5: Append notes, commit** `feat(api): declarative access guard and staff authorisation`.
+
+### Task 4 (api-dev): identity and customer module
+
+Depends on Task 3. Parallel with Task 5.
+
+**Files:** design §9 T4.
+
+**Interfaces:**
+- Produces: routes and DTOs of design §6 rows `GET /me`, `POST /me/profile`, `PATCH /me/profile`, `PUT /me/consents/marketing`, `POST /customers/walk-in`; `UserAccountService.sync(tx, token: AuthenticatedUser): Promise<string>` (account id) in `src/identity/`; `normalizePhone(raw: string, region: 'CZ' | 'SK'): string` and `phoneRegionFor(centre): 'CZ' | 'SK'` in `src/customer/phone.ts`.
+
+- [ ] **Step 1: Failing specs** `test/customer/me.e2e-spec.ts` and `walk-in.e2e-spec.ts` per design §9 T4 accept list, plus Review Focus 2 (second POST → 409 PROFILE_EXISTS) and 3 (mixed-case token e-mail claims `klara@example.com`-style desk profile, one UserAccount).
+- [ ] **Step 2: Implement**; add `libphonenumber-js`.
+- [ ] **Step 3: `npm run verify`** green; `openapi.json` regenerated.
+- [ ] **Step 4: Runtime** — the curl list of design §9 T4 with real Keycloak tokens (TOTP for test-reception).
+- [ ] **Step 5: Append notes, commit** `feat(api): me, onboarding with consents and walk-in profiles`.
+
+### Task 5 (api-dev): staff module and Keycloak admin
+
+Depends on Task 3. Parallel with Task 4.
+
+**Files:** design §9 T5.
+
+**Interfaces:**
+- Produces: routes `GET/POST /staff`, `PATCH /staff/{staffMemberId}`, `POST /staff/{staffMemberId}/invitation` (design §6); `@ManualTenantTransaction()`; `StaffService.invite(centreId: string, input: InviteStaffInput): Promise<StaffMemberDto>` (reused by PLT-1); `KeycloakAdminService` methods `findUserByEmail`, `createUser`, `getUser`, `hasOtpCredential`, `grantStaffRole`, `sendSetupEmail`.
+
+- [ ] **Step 1: Failing spec** `test/staff/staff.e2e-spec.ts` per design §9 T5 accept list incl. Review Focus 4 (existing customer invited keeps profile) and a probe that no request transaction is open during Keycloak calls.
+- [ ] **Step 2: Implement** module, client (MSW mock asserts client_credentials body + Bearer), config keys, depcruise rules.
+- [ ] **Step 3: `npm run verify`** green; `openapi.json` regenerated (coordinate with T4: whoever commits second regenerates on top).
+- [ ] **Step 4: Runtime** — as test-centre-admin with TOTP: invite `qa-invite-<ts>@example.com` (Mailpit shows the mail, Keycloak user has `staff`), PATCH refund, GET list; test-reception GET /staff → 403.
+- [ ] **Step 5: Append notes, commit** `feat(api): staff invitations with enforced two-factor sign-in`.
+
+### Task 6 (web-dev): Keycloak login theme
+
+Depends on Task 1.
+
+**Files:** design §9 T6.
+
+**Interfaces:**
+- Produces: theme `bookthesport` (login pages of design §5), `npm run keycloak-theme` in `web/` regenerating `keycloak/themes/bookthesport/login/resources/css/tokens.css` and fonts from `web/src/app/tokens.ts`; stable `data-testid="totp-secret"` on the OTP setup manual key.
+
+- [ ] **Step 1: Failing test** `web/src/app/keycloakThemeAssets.test.ts`: committed `tokens.css` equals generator output.
+- [ ] **Step 2: Implement** generator, templates, messages cs/en, compose mount, realm `loginTheme`.
+- [ ] **Step 3: `npm run verify`** green in `web/`.
+- [ ] **Step 4: Runtime** — browser pane or Playwright through jih: sign in, sign up (`prompt=create`), reset password (Mailpit), OTP for test-reception, OTP setup for test-invited-reception; screenshots at 390 and 1280; 8-item checklist vs screen-sign-in with the §5 deviations.
+- [ ] **Step 5: Append notes, commit** `feat(keycloak): sign-in pages in the base design`.
+
+### Task 7 (web-dev): auth flow, shells, account
+
+Depends on Task 4 (regenerated client) and Task 6.
+
+**Files:** design §9 T7.
+
+**Interfaces:**
+- Consumes: generated `/me` hooks and DTOs.
+- Produces: `useMe()`, `useAuthActions(): { signIn(returnTo?: string); signUp(returnTo?: string); signOut() }`, `<RequireSignIn>`, `<RequireProfile>`, `<RequireStaff minRole>`, `CustomerLayout`, `StaffLayout`, routes `PROFILE_ROUTE`, `PROFILE_COMPLETE_ROUTE`, `ADMIN_STAFF_ROUTE`.
+
+- [ ] **Step 1: Failing component tests** — guards never navigate during render; onboarding requires terms; language switch persists (`bts-language` + PATCH); error-code copy; Review Focus 5 in `oidc.test.ts` (`//evil.test`, `https://evil.test` → `/`).
+- [ ] **Step 2: Implement**; remove `features/demo`, `ProtectedRoute`, `role.enum`, `useRoles`; depcruise rules.
+- [ ] **Step 3: `npm run verify`** green, no "update during render" warning.
+- [ ] **Step 4: Runtime** — the agent-browser/Playwright pass of design §9 T7 (profile at jih vs sever, English persists after reload, new sign-up via Mailpit → onboarding → profile, test-claimer sees "claimed").
+- [ ] **Step 5: Append notes, commit** `feat(web): sign-in, onboarding and the account profile`.
+
+### Task 10 (mobile-dev): remove the mobile demo
+
+Depends on Task 3 (`openapi.json` without demo). Runs alongside Tasks 4–5.
+
+**Files:** design §9 T10.
+
+- [ ] **Step 1:** remove the demo feature, placeholder role code, their tests and mocks; `npm run generate-api`.
+- [ ] **Step 2:** `npm run verify` in `mobile/` green; RN-Web smoke boot (bounded `timeout`).
+- [ ] **Step 3: Commit** `refactor(mobile): drop the scaffold demo feature`.
+
+### Task 8 (web-dev): staff screen
+
+Depends on Tasks 5 and 7.
+
+**Files:** design §9 T8.
+
+- [ ] **Step 1: Failing component tests** — table states (active, pending 2FA, deactivated), dialog invite/edit, admin row shows "Vše" with disabled switches, row menu actions.
+- [ ] **Step 2: Implement.**
+- [ ] **Step 3: `npm run verify`** green.
+- [ ] **Step 4: Runtime** — as test-centre-admin with TOTP through real login: list, invite (Mailpit), edit role, refund on, deactivate, reactivate; reception sees ForbiddenView; test-reception at sever sees NotFound; 8-item checklist vs both screen-admin-staff states.
+- [ ] **Step 5: Append notes, commit** `feat(web): staff management`.
+
+### Task 9 (quality-engineer): phase-end verification
+
+Depends on all tasks.
+
+- [ ] **Step 1:** fresh stack (compose, migrations, seed, api, web) per `.wiki/dev-environment.md`.
+- [ ] **Step 2:** verify AUTH-1, AUTH-2, AUTH-4, AUTH-5, ADM-2, XC-3, XC-15, GDPR-3, NFR-7, §2.2 on the real stack with real identities.
+- [ ] **Step 3:** commit `e2e/web/specs/accounts-sign-in.spec.ts`, `e2e/web/specs/staff.spec.ts`, `e2e/web/support/mailpit.ts`; update `platform-foundation.spec.ts` (test-products-admin `/demo` → test-customer `/profile`).
+- [ ] **Step 4:** report per ID; regressions go back to the owning task.
+
+## Implementation notes (running)
+
+_Implementers append Design decisions / Deviations / Tradeoffs / Open questions here as they work._
+
+### Design decisions
+
+- ADR drafts 0016–0021 are in the design doc §10; landed by `/wiki-sync` at the end of the card.
+- Strict-fidelity deviations approved by team-lead from design §5/§8: Keycloak pages carry no centre branding (Keycloak cannot see the centre host; centre-look owns it); phone and the consent cards live in in-app onboarding, not the Keycloak register page; the "return to your slot" card waits for customer-booking; appearance is remembered on the device; profile sections owned by STU/NOT/GDPR cards are omitted, not stubbed.
+- The `DemoItem` model and its drop migration move from Task 2 to Task 3 so every commit builds.
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions
