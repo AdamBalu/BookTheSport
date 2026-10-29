@@ -1,0 +1,977 @@
+# Data model — BookTheSport
+
+Approved: 2026-10-29 (initial data model, /generate-erd)
+Last updated: 2026-10-29 — initial data model
+
+Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
+(`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
+is present on every model and omitted from every entity below by convention.
+
+Diagram conventions: the model is split into six self-contained diagrams, one per module group. A foreign key that points into another diagram appears only as an attribute; the one exception is diagram 6 (Import), which draws its links to `CustomerProfile` and `Document` so the import flow reads in one picture. **Every tenant-scoped entity carries `centreId FK` → `Centre`** (many-to-one, through a composite tenant key; see Choice 10). Those many-to-one lines to `Centre` are drawn only in diagram 1. Money is `int …Minor` (minor units, NFR-9). Instants are `timestamptz`; `date` and `time` columns are in the centre's local time (NFR-8). VAT rates are `int …Bp` (basis points, so 2100 = 21 %).
+
+### 1. Centres, identity, customers, audit, notifications
+
+```mermaid
+erDiagram
+  Centre ||--|| CentreSite : "is presented by"
+  Centre ||--|| CentreSettings : "is configured by"
+  Centre ||--o| CentreCompany : "invoices as"
+  Centre ||--o{ CentrePhoto : shows
+  Centre ||--o{ StaffMember : employs
+  Centre ||--o{ CustomerProfile : keeps
+  Centre ||--o{ SupportGrant : grants
+  UserAccount ||--o{ StaffMember : "works as"
+  UserAccount |o--o{ CustomerProfile : "signs in to"
+  UserAccount ||--o{ SupportGrant : receives
+  StaffMember ||--o{ SupportGrant : issues
+  CustomerProfile ||--|{ Person : "holds people"
+  CustomerProfile |o--o{ CustomerProfile : "merged into"
+  CustomerProfile ||--o{ CustomerNote : has
+  StaffMember ||--o{ CustomerNote : writes
+  StaffMember |o--o{ CustomerProfile : blocks
+  CustomerProfile ||--o{ PersonalDataAccess : "is subject of"
+  UserAccount ||--o{ PersonalDataAccess : performs
+  SupportGrant |o--o{ PersonalDataAccess : authorises
+  UserAccount |o--o{ AuditLogEntry : performs
+  CustomerProfile ||--o{ NotificationOutbox : receives
+
+  Centre {
+    uuid id PK
+    string slug UK "subdomain"
+    string customDomain UK "nullable"
+    CentreStatus status
+    Currency currency "immutable after creation"
+    Language defaultLanguage
+    string timezone "IANA, default Europe/Prague"
+  }
+  CentreSite {
+    uuid id PK
+    uuid centreId FK, UK
+    uuid logoDocumentId FK
+    string accentColor
+    string secondaryColor
+    string tertiaryColor "nullable"
+    string fontPairKey "curated list in code"
+    int termsVersion
+  }
+  CentrePhoto {
+    int id PK
+    uuid centreId FK
+    uuid documentId FK
+    int sortOrder
+  }
+  CentreSettings {
+    uuid id PK
+    uuid centreId FK, UK
+    int holdMinutes "default 15"
+    CheckInMode checkInMode
+    bool selfCheckInEnabled
+    int lateCancelLimitCount
+    int lateCancelPeriodDays
+    int lateCancelDepositMinor
+    int reminderLeadHours "default 24"
+    RefundTarget defaultRefundTarget
+    int creditExpiryMonths "nullable"
+    bool creditPayoutAllowed
+    int anonymiseAfterMonths "default 36"
+  }
+  CentreCompany {
+    uuid id PK
+    uuid centreId FK, UK
+    string legalName
+    string ico
+    string dic "nullable"
+    bool vatPayer
+  }
+  SupportGrant {
+    uuid id PK
+    uuid centreId FK
+    uuid grantedByStaffId FK
+    uuid granteeAccountId FK
+    timestamptz validUntil
+    timestamptz revokedAt
+  }
+  UserAccount {
+    uuid id PK
+    string keycloakSubject UK
+    string email UK "citext"
+  }
+  StaffMember {
+    uuid id PK
+    uuid centreId FK
+    uuid userAccountId FK "UK with centreId"
+    StaffRole role
+    bool canRefund
+    bool canExport
+    timestamptz deactivatedAt
+  }
+  CustomerProfile {
+    uuid id PK
+    uuid centreId FK
+    uuid userAccountId FK "nullable = walk-in; UK with centreId"
+    uuid mergedIntoId FK "nullable"
+    string customerNumber UK "per centre"
+    string emailNormalized UK "lower-cased and trimmed, per centre, partial, nullable"
+    string phoneE164 "libphonenumber, centre default region, indexed, not unique"
+    string phoneRaw "as entered or imported"
+    Language language
+    BookingPickMode preferredPickMode
+    bool trustedPayLater
+    timestamptz bookingLimitLiftedAt
+    uuid blockedByStaffId FK "nullable"
+    timestamptz blockedAt "manual block, nullable"
+    string blockReason
+    timestamptz lastActivityAt "from source last visit on import"
+    timestamptz anonymisedAt
+  }
+  Person {
+    uuid id PK
+    uuid centreId FK
+    uuid customerProfileId FK
+    PersonRelation relation "v1 only self"
+    string firstName
+    string lastName
+    date dateOfBirth "nullable"
+  }
+  CustomerNote {
+    uuid id PK
+    uuid centreId FK
+    uuid customerProfileId FK
+    uuid authorStaffId FK
+  }
+  PersonalDataAccess {
+    bigint id PK
+    uuid centreId FK
+    uuid actorAccountId FK
+    uuid customerProfileId FK
+    uuid documentId FK "nullable"
+    uuid supportGrantId FK "nullable"
+    DataAccessKind kind
+  }
+  AuditLogEntry {
+    bigint id PK
+    uuid centreId FK "nullable = platform action"
+    uuid actorAccountId FK
+    ActorKind actorKind
+    string entityType
+    string entityId
+    jsonb oldValues
+    jsonb newValues
+  }
+  NotificationOutbox {
+    uuid id PK
+    uuid centreId FK
+    uuid recipientProfileId FK
+    NotificationKind kind
+    Language language
+    string dedupeKey UK
+    OutboxStatus status
+    jsonb payload "ids only, no PII"
+    timestamptz sendAfter
+  }
+```
+
+### 2. Catalogue and pricing
+
+```mermaid
+erDiagram
+  Activity ||--o{ ResourceActivity : "is served by"
+  Resource ||--o{ ResourceActivity : serves
+  Resource |o--o{ OpeningHours : "has own hours"
+  Resource |o--o{ OpeningException : "is closed by"
+  Activity ||--o{ AddOn : offers
+  Activity ||--o{ PriceList : "is priced by"
+  PriceList |o--o| PriceList : supersedes
+  PriceList ||--|{ PriceRow : "has rows"
+  PriceRow ||--o{ PriceCell : "has cells"
+  CustomerGroup ||--o{ PriceCell : "is column of"
+  PriceList ||--o{ Surcharge : adds
+  CustomerGroup ||--o{ CustomerGroupMembership : "has members"
+  Activity |o--o{ DiscountRule : scopes
+
+  Activity {
+    uuid id PK
+    uuid centreId FK
+    uuid cancellationPolicyId FK
+    int slotMinutes "15, 30 or 60"
+    int minMinutes
+    int maxMinutes
+    int[] offeredMinutes
+    int horizonDays
+    BookingPickMode defaultPickMode
+    bool calendarModeEnabled
+    bool timeSlotsModeEnabled
+    PaymentMethod[] paymentMethods
+    bool payLaterAllowed
+    bool bookable "false = desk-only service, e.g. sauna"
+    timestamptz archivedAt
+  }
+  Resource {
+    uuid id PK
+    uuid centreId FK
+    CourtSurface surface
+    bool indoor
+    bool floodlights
+    int seasonStartMmdd "nullable = all year"
+    int seasonEndMmdd
+    timestamptz archivedAt
+  }
+  ResourceActivity {
+    int id PK
+    uuid centreId FK
+    uuid resourceId FK
+    uuid activityId FK "UK with resourceId"
+  }
+  OpeningHours {
+    int id PK
+    uuid centreId FK
+    uuid resourceId FK "nullable = whole centre"
+    int weekday "1-7"
+    time opensAt
+    time closesAt
+    date validFrom
+  }
+  OpeningException {
+    uuid id PK
+    uuid centreId FK
+    uuid resourceId FK "nullable = whole centre"
+    OpeningExceptionKind kind
+    date dateFrom
+    date dateTo
+    time fromTime "nullable"
+    time toTime "nullable"
+    string reason
+  }
+  AddOn {
+    uuid id PK
+    uuid centreId FK
+    uuid activityId FK
+    int priceMinor
+    ChargeUnit unit
+    int vatRateBp
+    timestamptz archivedAt
+  }
+  CustomerGroup {
+    uuid id PK
+    uuid centreId FK
+    CustomerGroupKind kind "one default per centre"
+    int defaultValidityMonths "nullable = permanent"
+    bool payLaterAllowed
+    timestamptz archivedAt
+  }
+  CustomerGroupMembership {
+    int id PK
+    uuid centreId FK
+    uuid groupId FK
+    uuid customerProfileId FK
+    uuid verifiedByStaffId FK "nullable"
+    uuid membershipId FK "nullable"
+    GroupMembershipSource source
+    StudentCardType cardType "nullable"
+    date validFrom
+    date validUntil "nullable = permanent"
+    timestamptz revokedAt
+  }
+  PriceList {
+    uuid id PK
+    uuid centreId FK
+    uuid activityId FK
+    uuid supersedesId FK "nullable"
+    PriceListStatus status
+    date validFrom
+    date validTo "nullable"
+    PriceUnit unit
+    int vatRateBp
+    CourtSurface surfaceFilter "nullable"
+    bool indoorFilter "nullable"
+  }
+  PriceRow {
+    int id PK
+    uuid centreId FK
+    uuid priceListId FK
+    int[] weekdays
+    bool publicHoliday
+    time startsAt
+    time endsAt
+  }
+  PriceCell {
+    int id PK
+    uuid centreId FK
+    int priceRowId FK
+    uuid groupId FK "UK with priceRowId"
+    int amountMinor
+  }
+  Surcharge {
+    int id PK
+    uuid centreId FK
+    uuid priceListId FK
+    int amountMinor
+    ChargeUnit unit
+    int[] weekdays
+    time fromTime
+    time toTime
+    bool appliesIndoor "nullable = any"
+    bool appliesFloodlit "nullable = any"
+    CourtSurface appliesSurface "nullable = any"
+  }
+  DiscountRule {
+    uuid id PK
+    uuid centreId FK
+    uuid activityId FK "nullable = all"
+    DiscountKind kind
+    int value "bp or minor"
+    bool stackable
+    jsonb conditions
+    date validFrom
+    date validTo
+    timestamptz archivedAt
+  }
+```
+
+### 3. Booking, check-in, benefit cards
+
+```mermaid
+erDiagram
+  CancellationPolicy ||--|{ CancellationTier : "has tiers"
+  CancellationPolicy |o--o| CancellationPolicy : supersedes
+  CancellationPolicy ||--o{ Booking : governs
+  Booking ||--|{ BookingParticipant : "is attended by"
+  Booking ||--o{ BookingEvent : "has history"
+  Booking |o--o{ Attendance : records
+  Booking ||--o{ BenefitCardUse : "is paid with"
+  BenefitProvider ||--o{ BenefitCoverage : covers
+  BenefitProvider ||--o{ BenefitCardUse : "is used in"
+
+  CancellationPolicy {
+    uuid id PK
+    uuid centreId FK
+    uuid supersedesId FK "nullable"
+    RefundTarget refundTarget
+    timestamptz archivedAt
+  }
+  CancellationTier {
+    int id PK
+    uuid centreId FK
+    uuid policyId FK
+    int beforeStart
+    TimeUnit beforeStartUnit
+    FeeKind feeKind
+    int feeValue "bp or minor"
+    bool noShow
+  }
+  Booking {
+    uuid id PK
+    uuid centreId FK
+    uuid resourceId FK
+    uuid activityId FK
+    uuid orderId FK
+    uuid bookerProfileId FK "booker and payer"
+    uuid cancellationPolicyId FK
+    uuid createdByStaffId FK "nullable"
+    BookingStatus status
+    BookingSource source
+    BookingOrigin origin "imported_history is immutable and outside XC-7"
+    timestamptz startsAt
+    timestamptz endsAt
+    timestamptz holdExpiresAt
+    bool payLater
+    string qrToken UK
+    jsonb pricingTrace
+    int version
+  }
+  BookingParticipant {
+    int id PK
+    uuid centreId FK
+    uuid bookingId FK
+    uuid personId FK "UK with bookingId"
+  }
+  BookingEvent {
+    bigint id PK
+    uuid centreId FK
+    uuid bookingId FK
+    uuid actorAccountId FK "nullable"
+    BookingEventKind kind
+    BookingStatus fromStatus
+    BookingStatus toStatus
+    ActorKind actorKind
+    jsonb details
+  }
+  BookingWatch {
+    uuid id PK
+    uuid centreId FK
+    uuid customerProfileId FK
+    uuid activityId FK
+    date day "UK with profile and activity"
+    time fromTime "nullable"
+    time toTime "nullable"
+    timestamptz notifiedAt
+  }
+  Attendance {
+    uuid id PK
+    uuid centreId FK
+    uuid personId FK
+    uuid bookingId FK "nullable, P4 camp session"
+    uuid staffId FK "nullable"
+    date day "UK with person and booking"
+    CheckInMethod method
+    timestamptz checkedInAt
+  }
+  BenefitProvider {
+    uuid id PK
+    uuid centreId FK
+    bool enabled
+    timestamptz archivedAt
+  }
+  BenefitCoverage {
+    int id PK
+    uuid centreId FK
+    uuid providerId FK
+    uuid activityId FK
+    date validFrom "UK with provider and activity"
+    int minutesPerCard
+  }
+  BenefitCardUse {
+    int id PK
+    uuid centreId FK
+    uuid bookingId FK
+    uuid providerId FK "UK with bookingId"
+    uuid confirmedByStaffId FK "nullable"
+    int cardsDeclared
+    int cardsUsed "null until check-in"
+    int coveredMinutes
+    timestamptz confirmedAt
+  }
+```
+
+### 4. Sales, ledger, payments, billing, documents
+
+```mermaid
+erDiagram
+  Order ||--|{ OrderLine : contains
+  Order ||--|{ OrderDuePart : "is due in"
+  Order ||--|| LedgerAccount : "is tracked in"
+  LedgerTransaction ||--|{ LedgerEntry : "balances"
+  LedgerAccount ||--o{ LedgerEntry : "is posted by"
+  OrderDuePart |o--o{ LedgerEntry : "is settled by"
+  Order ||--o{ Payment : "is paid by"
+  OrderDuePart |o--o{ Payment : targets
+  PaymentGatewayAccount |o--o{ Payment : processes
+  Payment |o--o| LedgerTransaction : posts
+  Payment |o--o{ PaymentGatewayEvent : "is notified by"
+  Order ||--o{ Refund : "is refunded by"
+  Payment |o--o{ Refund : "returns via"
+  Refund |o--o| LedgerTransaction : posts
+  NumberSeries ||--o{ BillingDocument : numbers
+  Order ||--o{ BillingDocument : "is documented by"
+  Payment |o--o{ BillingDocument : "is receipted by"
+  Refund |o--o{ BillingDocument : "is credited by"
+  Document |o--o| BillingDocument : renders
+
+  Order {
+    uuid id PK
+    uuid centreId FK
+    uuid customerProfileId FK "payer"
+    uuid createdByStaffId FK "nullable"
+    OrderStatus status
+    Currency currency
+  }
+  OrderLine {
+    int id PK
+    uuid centreId FK
+    uuid orderId FK
+    uuid bookingId FK "nullable"
+    uuid addOnId FK "nullable"
+    uuid productId FK "nullable"
+    uuid priceListId FK "nullable"
+    int priceRowId FK "nullable"
+    uuid customerGroupId FK "nullable"
+    uuid discountRuleId FK "nullable"
+    OrderLineKind kind "imported = source amount, label and VAT as-is"
+    int quantity
+    int unitPriceMinor
+    int amountMinor
+    int vatRateBp
+  }
+  OrderDuePart {
+    int id PK
+    uuid centreId FK
+    uuid orderId FK
+    int seq "UK with orderId"
+    int amountMinor
+    timestamptz dueAt
+  }
+  LedgerAccount {
+    uuid id PK
+    uuid centreId FK
+    LedgerAccountKind kind
+    uuid customerProfileId FK "nullable"
+    uuid orderId FK "nullable, UK"
+    uuid giftVoucherId FK "nullable, UK"
+    uuid passId FK "nullable, UK"
+    uuid benefitProviderId FK "nullable"
+    Currency currency
+    int version
+  }
+  LedgerTransaction {
+    uuid id PK
+    uuid centreId FK
+    uuid actorAccountId FK "nullable"
+    LedgerTransactionKind kind
+    ActorKind actorKind
+    Currency currency
+    timestamptz occurredAt
+  }
+  LedgerEntry {
+    bigint id PK
+    uuid centreId FK
+    uuid transactionId FK
+    uuid accountId FK
+    int orderDuePartId FK "nullable"
+    bigint amountMinor "signed, debit positive"
+  }
+  Payment {
+    uuid id PK
+    uuid centreId FK
+    uuid orderId FK
+    int orderDuePartId FK
+    uuid gatewayAccountId FK "nullable"
+    uuid ledgerTransactionId FK, UK "null until paid"
+    uuid recordedByStaffId FK "nullable"
+    Tender tender
+    PaymentProvider provider "nullable"
+    string providerTransactionId "UK with provider"
+    PaymentStatus status
+    int amountMinor
+    Currency currency
+    timestamptz paidAt
+  }
+  PaymentGatewayAccount {
+    uuid id PK
+    uuid centreId FK
+    PaymentProvider provider
+    string merchantId
+    bytes secretCiphertext
+    string keyRef
+    bool testMode
+    timestamptz archivedAt
+  }
+  PaymentGatewayEvent {
+    bigint id PK
+    uuid centreId FK
+    uuid paymentId FK "nullable"
+    PaymentProvider provider
+    string providerEventKey "UK with provider"
+    string sourceIp
+    timestamptz processedAt
+  }
+  Refund {
+    uuid id PK
+    uuid centreId FK
+    uuid orderId FK
+    uuid paymentId FK "nullable = to credit"
+    uuid ledgerTransactionId FK, UK
+    uuid staffId FK
+    RefundTarget target
+    RefundStatus status
+    int amountMinor
+    string reason
+    string providerRefundId "nullable, UK"
+  }
+  NumberSeries {
+    uuid id PK
+    uuid centreId FK
+    BillingDocumentKind kind "UK with centreId"
+    string pattern "e.g. JIH-{YYYY}-{NNNNNN}, continues the source series"
+    int year "continues the source series"
+    int startNumber "numbering continues after migration"
+    int nextNumber "starts at startNumber, only goes up"
+  }
+  BillingDocument {
+    uuid id PK
+    uuid centreId FK
+    uuid numberSeriesId FK "nullable = imported"
+    uuid orderId FK "nullable = imported"
+    uuid paymentId FK "nullable"
+    uuid refundId FK "nullable"
+    uuid documentId FK "nullable, source PDF when imported"
+    string number "UK with centreId, source number as-is when imported"
+    BillingDocumentKind kind
+    int totalMinor
+    Currency currency
+    jsonb vatBreakdown
+    timestamptz issuedAt
+  }
+  Document {
+    uuid id PK
+    uuid centreId FK
+    uuid subjectProfileId FK "nullable"
+    DocumentKind kind
+    DocumentSensitivity sensitivity
+    string storageKey UK
+    string encryptionKeyRef "nullable"
+    date retainUntil "nullable"
+  }
+```
+
+### 5. Products: passes, memberships, vouchers, discount codes
+
+```mermaid
+erDiagram
+  Product ||--o{ ProductPassItem : includes
+  Product ||--o{ Pass : "is sold as"
+  Pass ||--|{ PassAllowance : grants
+  PassAllowance ||--o{ PassUse : "is drawn by"
+  Product ||--o{ Membership : "is sold as"
+  Membership |o--o{ Pass : "issues free hours as"
+  Product ||--o{ GiftVoucher : "is sold as"
+  DiscountCode ||--o{ DiscountCodeRedemption : "is redeemed by"
+
+  Product {
+    uuid id PK
+    uuid centreId FK
+    uuid grantsGroupId FK "membership only"
+    uuid freeTimeActivityId FK "membership only"
+    ProductKind kind
+    ProductStatus status
+    int priceMinor
+    int vatRateBp
+    int validityDays "nullable = unlimited"
+    int periodMonths "membership"
+    int horizonDays "membership, nullable"
+    int freeMinutesPerPeriod "membership, nullable"
+    int voucherValueMinor "gift voucher"
+    bool soldOnline
+    bool soldAtDesk
+  }
+  ProductPassItem {
+    int id PK
+    uuid centreId FK
+    uuid productId FK
+    uuid activityId FK "UK with productId"
+    int uses
+    int minutesPerUse
+  }
+  Pass {
+    uuid id PK
+    uuid centreId FK
+    uuid productId FK
+    uuid holderProfileId FK
+    int orderLineId FK "nullable when issued by membership or imported"
+    uuid membershipId FK "nullable"
+    date validFrom
+    date validUntil "nullable"
+  }
+  PassAllowance {
+    int id PK
+    uuid centreId FK
+    uuid passId FK
+    uuid activityId FK "UK with passId"
+    int usesGranted "imported = source total, or remaining when unknown"
+    int minutesPerUse
+    int valuePerUseMinor "copied at sale, source value or 0 when imported"
+    int version
+  }
+  PassUse {
+    bigint id PK
+    uuid centreId FK
+    int allowanceId FK
+    uuid bookingId FK "nullable"
+    uuid actorAccountId FK "nullable"
+    PassUseKind kind
+    int delta "minus n use, plus n return"
+    ActorKind actorKind
+  }
+  Membership {
+    uuid id PK
+    uuid centreId FK
+    uuid productId FK
+    uuid customerProfileId FK
+    int orderLineId FK "nullable = imported"
+    date startsOn
+    date endsOn
+    int horizonDays "copied"
+    int freeMinutesPerPeriod "copied"
+    timestamptz reminderSentAt
+  }
+  GiftVoucher {
+    uuid id PK
+    uuid centreId FK
+    uuid productId FK
+    int orderLineId FK "nullable = imported"
+    uuid purchaserProfileId FK "nullable = imported"
+    uuid documentId FK "PDF, nullable = imported"
+    string codeHash UK "sha256, imported legacy codes too"
+    string codeLast4
+    int faceValueMinor
+    Currency currency
+    date validUntil
+  }
+  DiscountCode {
+    uuid id PK
+    uuid centreId FK
+    uuid discountRuleId FK
+    string code "UK per centre, citext"
+    date validFrom
+    date validTo
+    int maxUses
+    int maxUsesPerCustomer "nullable"
+    int version
+    timestamptz archivedAt
+  }
+  DiscountCodeRedemption {
+    int id PK
+    uuid centreId FK
+    uuid discountCodeId FK
+    uuid orderId FK "UK with discountCodeId"
+    uuid customerProfileId FK
+  }
+  CodeAttempt {
+    bigint id PK
+    uuid centreId FK
+    uuid customerProfileId FK "nullable"
+    string ipHash
+    CodeAttemptKind kind
+    bool succeeded
+  }
+```
+
+### 6. Import
+
+```mermaid
+erDiagram
+  ImportSource ||--o{ ImportBatch : "is run as"
+  ImportSource ||--o{ ExternalRef : "identifies"
+  ImportBatch ||--o{ ExternalRef : "created or updated"
+  ImportBatch |o--o{ ConsentRecord : "imported"
+  ImportBatch |o--o| Document : "reports in"
+  CustomerProfile ||--o{ ConsentRecord : "gives"
+
+  ImportSource {
+    uuid id PK
+    uuid centreId FK
+    ImportSystem system
+    string label "e.g. CLUBSPIRE export 2027"
+    timestamptz archivedAt
+  }
+  ImportBatch {
+    uuid id PK
+    uuid centreId FK
+    uuid sourceId FK
+    uuid startedByAccountId FK
+    uuid reportDocumentId FK "nullable"
+    ImportBatchStatus status
+    bool dryRun
+    timestamptz cutoverAt "history boundary"
+    jsonb counts "per entity type: created, updated, skipped, failed"
+    timestamptz finishedAt
+  }
+  ExternalRef {
+    bigint id PK
+    uuid centreId FK
+    uuid sourceId FK
+    uuid lastBatchId FK
+    ImportEntityType entityType
+    string externalId "UK with sourceId and entityType"
+    string entityId "our PK as text, indexed with entityType"
+    string checksum "hash of source row, skips unchanged on re-run"
+  }
+  ConsentRecord {
+    bigint id PK
+    uuid centreId FK
+    uuid customerProfileId FK
+    uuid importBatchId FK "nullable"
+    ConsentKind kind
+    bool granted
+    ConsentSource source
+    int termsVersion "nullable"
+    timestamptz givenAt "original date, also for imports"
+  }
+```
+
+## Entities
+
+Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **platform-level**.
+
+| Entity | Table | Purpose | Spec refs |
+|---|---|---|---|
+| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8 |
+| CentreSite | `centre_site` | 1:1 with the centre: the look (logo, 2–3 colours, font pair key from the curated in-code list; contrast checked on write) and the public details (address, map point, contact, terms and rules text, terms version). | TEN-2, TEN-3, TEN-6, ADM-3 |
+| CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
+| CentreSettings | `centre_settings` | 1:1 with the centre: the current rules (hold time, check-in mode and self check-in, late-cancel limit N/period/deposit, reminder lead, default refund target, credit expiry and payout, anonymisation period). Changes are audited with old and new values and never versioned, because no customer holds anything under these values. | BKG-4, BKG-7, CHK-0, CRD-5, GDPR-2, NOT-1 |
+| CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
+| SupportGrant | `centre_support_grant` | A time-limited grant from the centre admin to one platform admin to see customer data. Every use is logged in PersonalDataAccess. | XC-20 |
+| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail). It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, GDPR-4 |
+| StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
+| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). A merge points the duplicate at the survivor. GDPR deletion anonymises the profile in place. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-14, CUS-1, CUS-4, GDPR-1–4, PLT-4 |
+| Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
+| CustomerNote | `customer_note` | Staff notes on the customer card. Soft-deleted. | CUS-2 |
+| PersonalDataAccess | `audit_personal_data_access` | Append-only log of every staff view, hover, export, document download and support access of personal data. | XC-16, CUS-5, XC-20, XC-25 (document access) |
+| AuditLogEntry | `audit_log_entry` | Append-only log of staff and platform actions on bookings, money, customers and settings, with old and new values. A null `centre_id` means a platform action (seen by platform admins only). | ADM-5, XC-26, XC-11 |
+| NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key makes sending exactly-once per event (for example one closure e-mail per booking). The payload holds ids only. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
+| Activity | `catalogue_activity` | A bookable sport or desk-only service. Holds granularity, offered lengths, horizon, pick modes, the payment methods it offers, pay-later, and its cancellation policy. Archived, never deleted when in use. | RES-1, RES-4, BKG-3, BKG-5, BKG-14, PAS-1 |
+| Resource | `catalogue_resource` | A court or lane, with attributes (surface enum, indoor, floodlights) and a yearly season as MMDD (month-day) bounds. | RES-1, RES-3, RES-8 |
+| ResourceActivity | `catalogue_resource_activity` | Join table: which activities a resource serves (a multi-purpose court serves several). | RES-1 |
+| OpeningHours | `catalogue_opening_hours` | Weekly hours per weekday, for the whole centre or for one resource. A day can have several ranges. Effective from a date. | RES-2, XC-26 |
+| OpeningException | `catalogue_opening_exception` | Public holidays (which also drive the price-grid holiday row), closed days, changed hours, and resource closures with a reason. Closures never cancel bookings; the affected bookings are found by an overlap query. Soft-deleted. | RES-2, RES-7, PRC-2 |
+| AddOn | `catalogue_add_on` | An optional extra per activity, priced per booking or per hour. No stock. | RES-5 |
+| CustomerGroup | `pricing_customer_group` | A centre-defined price column (default, student, member, custom), with the default validity for new members and a pay-later flag. One default group per centre (partial unique). | PRC-3, BKG-5, XC-26 |
+| CustomerGroupMembership | `pricing_group_membership` | A profile's membership of a group, with its own validFrom/validUntil copied when it is granted. Source: manual, desk-verified (student, with card type and the verifying staff member), customer-claimed (unverified, flagged at check-in), or membership. | PRC-3, PRC-4, STU-1, STU-2, MEM-1, CHK-0, XC-26 |
+| PriceList | `pricing_price_list` | A price grid for one activity over a date range. Holds VAT, the unit (per hour or per slot), an optional resource-attribute filter, and its status. Immutable once published: an edit creates a superseding list. Published lists for the same activity and filter cannot overlap (exclusion constraint outside the schema). | PRC-1, PRC-2, PRC-8, RES-8, XC-26 |
+| PriceRow | `pricing_price_row` | One grid row: a day set (weekdays and/or public holidays) × a time band. Any number of rows per list. | PRC-2, PRC-5, PRC-10 |
+| PriceCell | `pricing_price_cell` | The price for a row × a group. A missing cell means the group has no own price there. | PRC-2, PRC-4 |
+| Surcharge | `pricing_surcharge` | A conditional add-on to the price (time window, weekdays, resource attributes), versioned with its list. | PRC-6 |
+| DiscountRule | `pricing_discount_rule` | A discount evaluated by the pricing engine beside the grid: percent or amount, a stackable flag, and typed jsonb conditions. Version 1 uses it behind discount codes. P4 sibling and repeat-week rules are more rows. | XC-25, VOU-2, PRC-7 |
+| CancellationPolicy | `booking_cancellation_policy` | A set of tiers plus the refund target. Immutable once referenced by a booking: an edit creates a superseding version, and the booking keeps the version it was made under. | BKG-6, XC-25, XC-26 |
+| CancellationTier | `booking_cancellation_tier` | A fee tier: before-start amount in any unit (minutes, hours, days), percent or fixed fee, and a no-show flag. | BKG-6, BKG-9, XC-25 |
+| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, PLT-4 |
+| BookingParticipant | `booking_participant` | Join table of who attends: a booking × a person. Version 1 has one row (the booker's self person). | XC-25 |
+| BookingEvent | `booking_event` | Append-only history of status changes, moves, fee waivers and no-show marks, with who and when. Late-cancel and no-show counts for BKG-7 are queried from it. | BKG-10, BKG-7, BKG-8, BKG-9 |
+| BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day (optionally part of it). Expires when the day passes. | BKG-16 |
+| Attendance | `checkin_attendance` | Who came, per person per day, written by check-in (desk scan, manual, or self check-in). `bookingId` is nullable, ready for camp sessions. | CHK-0–3, XC-25 |
+| BenefitProvider | `benefit_provider` | A centre-enabled benefit-card scheme (MultiSport, student confirmations). | BEN-1 |
+| BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity, effective from a date. | BEN-1, XC-26 |
+| BenefitCardUse | `benefit_card_use` | Cards declared at booking and cards confirmed used at check-in, for one booking and provider. Drives the remainder payable and the monthly report (a query). | BEN-2–5 |
+| Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
+| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move or fee adds lines. | PRC-5–8, BKG-8, BKG-13, RES-5, PLT-4 |
+| OrderDuePart | `sales_order_due_part` | An instalment of an order: amount and due time. Version 1 has one part, except for fees, which add a part. Outstanding = amount − ledger entries allocated to it. An outstanding part past its due time is the BKG-13 receivable (debt). | XC-25, BKG-5, BKG-13 |
+| LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off). An optimistic `version` serialises postings; a customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
+| LedgerTransaction | `ledger_transaction` | One atomic posting (kind, actor, time), written in the same DB transaction as its cause. Its entries sum to zero. At cutover one `opening_balance` transaction per account (remaining customer credit, remaining voucher value, amount owed on an imported debt order) is posted against the centre's `migration_equity` account. | XC-10, XC-11, CRD-2, CRD-5, PLT-4 |
+| LedgerEntry | `ledger_entry` | An append-only signed amount on one account, optionally allocated to a due part. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
+| Payment | `payment` | Outside money in: gateway (Comgate, then Stripe), cash or card terminal (with the staff member). Targets a due part. Unique per (provider, providerTransactionId). The daily summary is a query over this table. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13 |
+| PaymentGatewayAccount | `payment_gateway_account` | The centre's merchant connection, with the secret stored as ciphertext plus a key reference. Replaceable: the old row is archived. | PAY-1, ADM-4, XC-18 |
+| PaymentGatewayEvent | `payment_gateway_event` | Every received notification, unique per (provider, event key). For Comgate the key is the transId plus status. Processed exactly once, after the status-API confirmation. Received on the centre's own address, so the tenant is known. | XC-9 |
+| Refund | `payment_refund` | Money back to the original method (through the gateway) or to credit. Records the amount, the reason, and the staff member holding the Refund permission. | PAY-3, XC-11, BKG-6, RES-7 |
+| NumberSeries | `billing_number_series` | The centre's number pattern per document kind. The number is taken by an atomic UPDATE … RETURNING. `startNumber`, `pattern` and `year` continue the source series after migration; `nextNumber` starts at `startNumber` and a trigger only lets it go up. | PAY-4, ADM-4, PLT-4 |
+| BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number, buyer details (company and DIČ for invoices), VAT breakdown, and a rendered PDF Document. An imported document has no number series or order, keeps its source number as-is (still unique per centre) and the source PDF when supplied, retained for the accounting period. Kept through GDPR anonymisation (the name is anonymised). | PAY-4, GDPR-1, TEN-5, PLT-4 |
+| Document | `document` | A stored file: kind, sensitivity class, optional encryption key reference, retention date, checksum. Access to non-public files is logged. | XC-25, PAY-4, VOU-1, TEN-6, GDPR-1 |
+| Product | `product` | A sellable product: pass, membership or gift voucher, with kind-specific columns guarded by CHECK constraints. Edits affect future sales only. Archived when sold. | PAS-1, MEM-1, VOU-1, XC-26 |
+| ProductPassItem | `product_pass_item` | The services in a pass product: activity × uses × minutes per use. | PAS-1, PAS-2 |
+| Pass | `product_pass` | A sold (or membership-issued) pass with its own validity copied at sale. | PAS-1–3, MEM-1, XC-26 |
+| PassAllowance | `product_pass_allowance` | Per-activity uses granted and value per use, copied from the product at sale (`valuePerUseMinor` pins the `pass_settlement` amount; source value or 0 when imported). An imported pass grants the source total, or the remaining uses when the total is unknown. Remaining = granted + Σ PassUse.delta. | PAS-2, PAS-3, XC-10, PLT-4 |
+| PassUse | `product_pass_use` | Append-only usage ledger with a `kind`: −n uses for a booking (ceil(length / minutesPerUse)), +n on cancellation, adjustments, and one `opening_balance` use for uses already spent in the source system. | PAS-2, XC-10, PLT-4 |
+| Membership | `product_membership` | A sold membership period. It grants a CustomerGroupMembership (source membership, until endsOn), copies the horizon and free time, and issues free hours as a Pass per period. Manual renewal with a reminder. | MEM-1, MEM-2, PRC-3 |
+| GiftVoucher | `product_gift_voucher` | A gift voucher with its face value. Its balance is its ledger account, so partial redemption keeps the rest. The code is stored hashed; the printable PDF is a Document. | VOU-1, VOU-3, XC-10 |
+| DiscountCode | `product_discount_code` | A code (unique per centre, case-insensitive) pointing at a DiscountRule, with validity, a use limit and an optimistic `version`. | VOU-2, VOU-3 |
+| DiscountCodeRedemption | `product_discount_code_redemption` | One use of a code on an order. Uses = count of rows. | VOU-2 |
+| CodeAttempt | `product_code_attempt` | Voucher and code redemption attempts per profile and per IP hash, used to block guessing for a time. Pruned after the window. | VOU-3 |
+| ImportSource | `import_source` | A system a centre's data comes from (CLUBSPIRE, another vendor, CSV). One centre can have several. Tenant-scoped. | PLT-4, XC-6 |
+| ImportBatch | `import_batch` | One staging → validate → dry-run → commit run. Holds status, cutover instant, per-type counts and the report Document. Tenant-scoped. | PLT-4, XC-6 |
+| ExternalRef | `import_external_ref` | Generic mapping from an external id to our row. Unique per (source, entity type, external id), so re-runs upsert. Several external ids can map to one row (merged duplicates). Every imported row is traceable. Tenant-scoped. | PLT-4, CUS-4 |
+| ConsentRecord | `customer_consent` | Append-only log of terms, privacy and marketing consents: granted or withdrawn, source (including imported, with the original date), terms version. The current consent is the latest record. Tenant-scoped. | GDPR-3, XC-17 |
+
+## Enums
+
+- `CentreStatus`: `active`, `suspended`
+- `Currency`: `CZK`, `EUR`
+- `Language`: `cs`, `en`
+- `StaffRole`: `reception`, `centre_admin`
+- `PersonRelation`: `self`, `child`, `partner`, `other`
+- `ActorKind`: `customer`, `staff`, `platform_admin`, `system`, `import`
+- `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`
+- `NotificationKind`: `booking_confirmed`, `booking_reminder`, `booking_cancelled`, `booking_moved`, `booking_expired`, `resource_closure`, `watch_slot_free`, `payment_receipt`, `refund_issued`, `credit_expiry_warning`, `student_status_expiry`, `membership_expiry`
+- `OutboxStatus`: `pending`, `sent`, `failed`
+- `BookingPickMode`: `calendar`, `time_slots`
+- `PaymentMethod`: `gateway`, `credit`, `pass`, `voucher`, `benefit_card`
+- `CourtSurface`: `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other`
+- `OpeningExceptionKind`: `public_holiday`, `closed_day`, `changed_hours`, `resource_closure`
+- `ChargeUnit`: `per_booking`, `per_hour`
+- `PriceUnit`: `per_hour`, `per_slot`
+- `PriceListStatus`: `draft`, `published`, `archived`
+- `CustomerGroupKind`: `default`, `student`, `member`, `custom`
+- `GroupMembershipSource`: `manual`, `desk_verified`, `customer_claimed`, `membership`, `imported`
+- `StudentCardType`: `isic`, `school_card`, `other`
+- `DiscountKind`: `percent`, `amount`
+- `CheckInMode`: `when_needed`, `off`, `everyone`
+- `RefundTarget`: `credit`, `original_method`
+- `TimeUnit`: `minutes`, `hours`, `days`
+- `FeeKind`: `percent`, `fixed`
+- `BookingStatus`: `held`, `confirmed_unpaid`, `confirmed_paid`, `checked_in`, `completed`, `cancelled`, `no_show`, `expired`
+- `BookingSource`: `online`, `desk`
+- `BookingOrigin`: `native`, `imported`, `imported_history`
+- `BookingEventKind`: `created`, `status_changed`, `moved`, `fee_waived`, `limit_lifted`
+- `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`
+- `OrderStatus`: `open`, `settled`, `cancelled`
+- `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`
+- `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `migration_equity`
+- `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`
+- `Tender`: `gateway`, `cash`, `card_terminal`
+- `PaymentProvider`: `comgate`, `stripe`
+- `PaymentStatus`: `created`, `pending`, `paid`, `cancelled`, `failed`
+- `RefundStatus`: `pending`, `succeeded`, `failed`
+- `BillingDocumentKind`: `receipt`, `invoice`, `credit_note`
+- `DocumentKind`: `centre_logo`, `centre_photo`, `receipt_pdf`, `invoice_pdf`, `credit_note_pdf`, `voucher_pdf`, `data_export`, `import_report`
+- `DocumentSensitivity`: `public`, `internal`, `personal`, `special_category`
+- `ProductKind`: `pass`, `membership`, `gift_voucher`
+- `ProductStatus`: `draft`, `active`, `archived`
+- `CodeAttemptKind`: `gift_voucher`, `discount_code`
+- `PassUseKind`: `booking`, `return`, `adjustment`, `opening_balance`
+- `ConsentKind`: `terms`, `privacy`, `marketing`
+- `ConsentSource`: `sign_up`, `account_settings`, `desk`, `imported`
+- `ImportSystem`: `clubspire`, `csv`, `other`
+- `ImportBatchStatus`: `staged`, `validated`, `dry_run_reported`, `committing`, `committed`, `failed`, `reverted`
+- `ImportEntityType`: `activity`, `resource`, `price_list`, `customer_group`, `customer_profile`, `person`, `group_membership`, `product`, `pass`, `membership`, `gift_voucher`, `booking`, `order`, `ledger_account`, `billing_document`
+
+## Design choices
+
+1. **Names live on Person, not on CustomerProfile.** Taken: every profile has one `self` Person now. Alternative: put the name on the profile and add Person in P4. Why: XC-25 requires that attendees slot in later without restructuring bookings, attendance or search.
+2. **Staff centre membership, role and the Refund/Export grants live in the api DB (`identity_staff_member`).** Keycloak keeps only identity, 2FA and the realm roles `staff` and `platform_admin`. Alternative: centre roles as token claims, per the §6 recommendation. Why: revocation takes effect at once, one person can hold different roles per centre, and no Keycloak admin-API sync is needed. This settles part of the open Keycloak tenant-model question.
+3. **A double-entry ledger** (accounts per customer credit, order, voucher, pass and provider, plus centre system accounts). Alternative: a single-entry wallet ledger with separate voucher and receivable tables. Why: combined payments (MultiSport + credit + card), receivables, refunds and fee waivers all reconcile, and every balance is a sum.
+4. **Every sale is an Order** with immutable lines (the PRC-7 snapshot) and due parts settled through the ledger, including credit top-ups and fees. Alternative: payments attached directly to bookings, with a jsonb price snapshot. Why: one checkout and settlement path, and instalments come for free (XC-25).
+5. **The BKG-13 debt is "an outstanding due part past its due time"**: a fee adds a line plus a due part due now, and a pay-later part falls due at the booking's end. Alternative: a separate Debt/Receivable entity. Why: no second source of truth for what is owed.
+6. **XC-26 pattern:** (a) what a customer holds copies its terms (pass allowances, membership horizon, group validUntil) or references an immutable version (cancellation policy, price list); (b) price lists and cancellation policies are immutable once used, and an edit creates a superseding row from an effective date; (c) in-use configuration gets `archivedAt` and FK `Restrict`, never a delete; (d) live centre settings are plain current values with old and new values audited. Alternative: generic valid_from/valid_to temporal versioning on every config table. Why: smaller, and it covers every case the spec names.
+7. **Delete semantics:** configuration is archived (not in `SOFT_DELETE_MODELS`, so FK reads keep resolving). `SOFT_DELETE_MODELS` is limited to CustomerNote, OpeningException and BookingWatch. Customer deletion anonymises CustomerProfile and Person in place and keeps orders and billing documents. UserAccount is hard-deleted. Ledger, history and log tables are append-only. Alternative: soft-delete everything. Why: soft-deleted configuration would vanish from bookings that still reference it.
+8. **One `Product` table with a `kind`** (pass, membership, gift voucher) and CHECK-guarded kind columns. Pass services are Activities, with sauna as a non-bookable activity. Alternative: three product tables plus a separate Service entity. Why: one catalogue, one sale flow, fewer joins. The cost is nullable columns.
+9. **Membership free hours are issued as a Pass per period.** Alternative: a separate free-time allowance ledger. Why: one usage mechanism for "uses left".
+10. **Composite tenant foreign keys** `(centre_id, x_id) → (centre_id, id)` for every tenant-to-tenant reference. Alternative: plain FKs plus RLS. Why: Postgres FK checks bypass RLS, so a plain FK can silently link rows across centres. Consequence: optional composite FKs cannot use `SetNull`, so they use `Restrict`.
+11. **Benefit providers are per-centre rows**, not a platform catalogue. Alternative: a platform catalogue (MultiSport defined once) with per-centre enablement. Why: centre-specific schemes ("student confirmations") use the same table, and reports are per centre anyway.
+12. **Code storage:** gift-voucher codes are stored only as a sha256 hash (the PDF Document holds the code). Discount codes are stored in plain text (citext, unique per centre). The booking QR is an opaque random token, globally unique. Alternative: store voucher codes in plain text. Why: a leaked DB must not leak spendable money.
+13. **External ids live in one generic `ExternalRef` table**, not in `external_id` columns. Alternative: an `externalSource` + `externalId` column pair on every importable table. Why: one upsert path, several source systems per centre, it works for the integer-key child tables too, and duplicates merge by mapping several external ids to one row. The cost is that `entityId` has no foreign key, so the importer checks it.
+14. **Money and use balances arrive as one opening entry per account at cutover.** Alternative: replay the full source ledger history. Why: the source history cannot be checked against our posting rules, and one entry is enough to keep every balance a sum of entries (XC-10). The source statement is still kept, read-only, in the batch's report Document; customers see one "Převedený zůstatek" line in their wallet.
+15. **Past imported bookings are stored in `booking` with `origin = imported_history`**, outside the double-booking constraint and never changeable by the app; imported future bookings stay fully under the constraint. Alternative: a separate archive table for historical bookings. Why: the customer card, the late-cancel and no-show counts (BKG-7) and the GDPR export see one history, while live bookings keep full XC-7 protection.
+16. **A walk-in or imported profile is claimed automatically only by sign-up with the same verified e-mail; a phone-number match only offers the claim, and reception confirms it at the desk.** This departs from the spec wording. Alternative: automatic claim by phone (the AUTH-5 call). Why: phone numbers are unverified in version 1 (SMS is P4), so automatic phone claim would let anyone take over an imported profile with its credit and passes.
+17. **Consents become an append-only `ConsentRecord` log**, replacing `CustomerProfile.termsVersionAccepted` and `marketingConsentAt`. Alternative: keep those columns and add a source column. Why: consent must be provable: what, when, how and from which system, including the date it was originally given in the source.
+18. **Imported activities, resources and price lists land as `draft` / archived configuration for the admin to review.** Alternative: import price lists as published. Why: history never depends on them (imported orders keep the source price as-is), source price models rarely fit our grid exactly, and a wrong live price is worse than a short review step.
+19. **A failed or bad import is undone by restoring the centre's export snapshot (XC-6, PLT-3), taken just before commit.** Alternative: undo row by row from `ExternalRef`. Why: the restore is already tested per centre, and it also reverts side effects such as merges and number-series changes.
+
+20. **A manual staff block lives on CustomerProfile** (`blockedAt`, `blockReason`, `blockedByStaffId`), so it is per centre. A blocked customer cannot book or buy online at that centre; reception can still serve them at the desk; credit, passes and history stay; block and unblock are audited. A platform-wide disable of a sign-in is a Keycloak user disable and needs no table. Alternative: block on UserAccount (platform-wide). Why: one centre's problem customer is not every centre's, and walk-in profiles have no account to block.
+
+## Notes for implementation
+
+- **RLS:** every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` with one policy, `centre_id = current_setting('app.centre_id')::uuid`, for both USING and WITH CHECK. The api connects as a non-owner role. Cross-centre jobs loop per centre and run `SET LOCAL app.centre_id` each time. Only the platform module uses a BYPASSRLS role, for `centre`, `identity_user_account`, per-centre export/restore and import staging. `@@unique([centreId, id])` on every tenant model backs the composite FKs. All of this is in the first migrations (ARC-5).
+- **XC-7:** hand-SQL `btree_gist` + `EXCLUDE USING gist (resource_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status NOT IN ('cancelled','expired') AND origin <> 'imported_history' AND deleted_at IS NULL)`.
+  - Insert and move paths first expire stale holds in the same transaction.
+  - A constraint violation (23P01) answers 409.
+  - A second exclusion constraint stops published PriceLists for the same activity and filter from overlapping on `daterange`.
+- **Other hand-SQL:**
+  - Partial uniques: one default group per centre; one `self` Person per profile; `emailNormalized` unique per centre; one active gateway account per provider; one ledger account per owner.
+  - CHECK constraints: Product kind columns; ledger account owner per kind; `cardsUsed <= cardsDeclared`; every window has start before end.
+  - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up.
+  - Search: `pg_trgm` + `unaccent` indexes on Person names, plus `phoneE164`, `emailNormalized` and customer number (CUS-1).
+- **Ledger:** a deferred trigger checks that every transaction's entries sum to zero. Postings bump `ledger_account.version` with an optimistic check (P2025 → 409), and the same check enforces "credit never below 0" and the BKG-7 deposit. Every balance (credit, order outstanding, due part, voucher, pass uses) is a view or query, never a column. PassAllowance and DiscountCode use the same optimistic `version`.
+- **XC-25 and XC-26 mechanics:**
+  - XC-25: the booker is on Booking and attendees go through BookingParticipant → Person; attendance is per person per day; orders can have N due parts; cancellation tiers take any unit; DiscountRule results are snapshotted as `discount` lines; Documents carry sensitivity, encryption, retention and logged access. P4 adds rows and enum values, not columns.
+  - XC-26: editing a used PriceList or CancellationPolicy inserts a superseding row with its children and closes the old one. Group validity changes apply to new members unless the admin explicitly applies them to existing members, after seeing the impact count. Every config write is audited with old and new values.
+- **Money, time, exactly-once:**
+  - Amounts are minor-unit `Int` (LedgerEntry `BigInt`), and transactional rows carry a currency equal to the centre's.
+  - Instants are `Timestamptz`; `date`/`time` config is read in `centre.timezone`.
+  - Gateway events are deduplicated by `(provider, provider_event_key)` and payments by `(provider, provider_transaction_id)`.
+  - Numbers come from an atomic `UPDATE … RETURNING`.
+  - The outbox `dedupe_key` makes e-mails idempotent.
+- **Import, staging then commit:**
+  - Raw source files load into `import_staging.*` tables (a separate schema outside the ERD, every row tagged with `centre_id` and `batch_id`).
+  - Normalisation (`phoneE164`, `emailNormalized`, status mapping, unit conversion) and validation run there, with duplicate detection on normalised contacts.
+  - A dry run then writes the report Document: counts per type; conflicts such as overlapping future bookings, unknown statuses and duplicate e-mails; balances to be opened. Nothing touches live tables.
+  - Commit first takes a per-centre XC-6 export snapshot, then writes as the `import` actor with `SET LOCAL app.centre_id`, in dependency order:
+    1. config (activities, resources, groups, products; price lists as drafts)
+    2. profiles, persons, consents
+    3. group memberships
+    4. passes, memberships, vouchers
+    5. orders and bookings (past → `imported_history`, future → `imported`)
+    6. opening-balance ledger transactions and opening pass uses
+    7. billing documents, then the number-series start numbers.
+  - A small centre commits in one transaction. A large one commits in resumable chunks per entity type; each chunk is idempotent through the `ExternalRef` upsert (checksum skips unchanged rows) and records progress in `ImportBatch.counts`. A failed batch is undone by restoring the snapshot.
+- **Imported identity and GDPR:**
+  - Passwords are never imported. Imported profiles have `userAccountId = null` and are claimed by sign-up with the same verified e-mail (Keycloak `email_verified`). A phone match is only offered, and reception confirms it (Choice 16).
+  - Imported consents keep their source and original date.
+  - Imported data follows the same retention: `lastActivityAt` comes from the source, accounting documents get their legal `retainUntil`, and the staging rows and the import report are deleted after commit plus a short window.
+  - Staff accounts are not imported. Staff are invited fresh with 2FA (AUTH-4).

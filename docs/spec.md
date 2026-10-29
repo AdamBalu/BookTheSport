@@ -163,7 +163,7 @@ These are expensive to add later and apply to every feature.
 - **XC-27 (P0 design, P3 tooling) Built for migrating centres in (owner: "extremely important").** Centres arrive with years of data in other systems (CLUBSPIRE and others), and a centre cannot switch without its customers, credit, passes and bookings. The data model is designed for import from the start and the import tooling is ready before the first centre goes live:
   - **Traceable, re-runnable imports.** Every imported record is linked to its source system and external id within an import batch, so an import can be re-run without duplicates (upsert by external id) and every row can be traced back.
   - **History without weakening live rules.** Past bookings, opening credit balances, passes with remaining uses, memberships and group memberships with expiry are importable as they were; imported history is marked as such, so live rules (no overlaps, current prices) are not loosened for new data.
-  - **People without passwords.** Passwords cannot be migrated; imported customers are profiles without a login, claimed by signing up with the same verified e-mail or phone (AUTH-5). Phones and e-mails are normalised for de-duplication.
+  - **People without passwords.** Passwords cannot be migrated; imported customers are profiles without a login, claimed automatically by signing up with the same verified e-mail; a phone match is only offered and confirmed by reception (AUTH-5). Phones and e-mails are normalised for de-duplication.
   - **Continuity.** Invoice and receipt number series can continue from the old system's last number; imported consents keep their source and date.
   - **Staging, then commit.** Data is loaded into staging, validated, shown as a dry-run report (counts, conflicts, rows that cannot be mapped), and committed per centre; it reuses the single-centre export and restore of XC-6.
   - **One canonical import format plus adapters.** We publish our own import templates (CSV/JSON per entity); each source system gets an adapter to that format, the first built from the first real export a centre provides.
@@ -186,7 +186,7 @@ These are expensive to add later and apply to every feature.
 - **AUTH-2 (P1)** A customer account holds name, e-mail and phone. Date of birth and address are asked only when a feature needs them, such as an invoice or a kids' camp.
 - **AUTH-3 (P4, with camps; owner)** A customer can add **family members** (children or a partner) without their own login, and book, pay and check in on their behalf. Not in version 1: for court booking it adds little; it earns its place with camps and kids' clubs. Version 1 is built ready for it (XC-25).
 - **AUTH-4 (P0)** Staff accounts are created by the centre admin (or by the platform admin for the first admin) and always use two-factor sign-in.
-- **AUTH-5 (P1)** Reception can create a customer profile at the desk with just a name and a phone number, for walk-ins. The customer can later claim it by signing up with the same phone number or e-mail **(call)**.
+- **AUTH-5 (P1)** Reception can create a customer profile at the desk with just a name and a phone number, for walk-ins. The customer can later claim it: automatically by signing up with the same verified e-mail; a matching phone number only offers the claim, which reception confirms at the desk, because phone numbers are not verified before SMS (P4) **(call)**.
 - **AUTH-6 (P1)** Signing in with Google or Apple is a later option; not required for version 1 **(call)**.
 
 ### 4.3 Resources and opening hours (RES)
@@ -257,6 +257,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 - **CUS-2 (P1)** The **customer card** shows, on one screen: contact details, customer groups with valid-until dates, student status, credit balance, passes with what is left, membership, today's and upcoming bookings, unpaid items, no-show and late-cancellation count, a booking block if any, and staff notes (family members join in P4).
 - **CUS-3 (P1)** Every action reception needs starts from the card: book, take payment, top up credit, sell a pass or voucher, mark student status, check in.
 - **CUS-4 (P1)** Staff can merge duplicate customer profiles.
+- **CUS-7 (P1) Staff can block a customer at their centre (owner).** A blocked customer cannot book or buy online at that centre; reception can still serve them at the desk; credit, passes and history stay. The block carries a reason, shows on the customer card, and block and unblock are audited. It does not affect the person at other centres.
 - **CUS-5 (P1)** Opening the card is a logged view of personal data (XC-16).
 
 ### 4.8 Check-in (CHK)
