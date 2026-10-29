@@ -9,7 +9,7 @@
 :root{
   --font:'Manrope',system-ui,sans-serif;
   --radius:16px;--radius-container:24px;--pad:16px;--gap:10px;--section:20px;--btn-h:52px;--min-target:44px;
-  --ease:cubic-bezier(.22,1,.36,1);--enter:470ms;--stagger:45ms;--rise:6px;--state:300ms;--press:140ms;--exit:160ms;
+  --ease:cubic-bezier(.22,1,.36,1);--enter:470ms;--stagger:45ms;--rise:6px;--state:300ms;--track-in:60ms;--track-out:120ms;--press:140ms;--exit:160ms;
 }
 :root,[data-theme="light"]{
   --bg:#F7F9FB;--paper:#FFFFFF;--text:#14202B;--text-secondary:#5B6B7A;--divider:#E3E8ED;
@@ -220,9 +220,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .tline .free{display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary);overflow:hidden}
 .tline .z{border:none;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--primary);position:relative;transition:background-color var(--state) var(--ease)}
 .tline .z+.z::before{content:"";position:absolute;left:0;top:30%;bottom:30%;border-left:1px solid var(--divider)}
-.tline .z::after{content:"";position:absolute;inset:6px 4px;border-radius:8px;background:transparent;transition:background-color var(--state) var(--ease)}
-.tline .z .ti{position:relative;z-index:1;width:16px;height:16px;opacity:0;transform:scale(.6);transition:opacity var(--state) var(--ease),transform var(--state) var(--ease)}
-.tline .z:hover::after{background:var(--primary-tint)}
+.tline .z::after{content:"";position:absolute;inset:6px 4px;border-radius:8px;background:transparent;transition:background-color var(--track-out) linear}
+.tline .z .ti{position:relative;z-index:1;width:16px;height:16px;opacity:0;transform:scale(.6);transition:opacity var(--track-out) linear,transform var(--track-out) linear}
+.tline .z:hover .ti{transition-duration:var(--track-in)}
+.tline .z:hover::after{background:var(--primary-tint);transition-duration:var(--track-in)}
 .tline .z:hover .ti{opacity:1;transform:none}
 .tline .z.sel{color:var(--on-primary)}
 .tline .z.sel::after{background:var(--primary)}

@@ -110,6 +110,7 @@ Layout uses the full width available, then gives components air through `gap` an
 | `state-duration` | 300 ms for colour and background changes |
 | `press` | scale to 0.985 over 140 ms |
 | `hover` | soft tint (`accent-tint`); no lift, no outline |
+| `track-in` / `track-out` | 60 ms / 120 ms, linear: hover in dense grids the pointer sweeps across (calendars, timelines, tables). Owner: a slower fade-out made the highlight trail behind the cursor |
 
 ### 5.2 Signature interactions (owner)
 
@@ -124,6 +125,7 @@ Layout uses the full width available, then gives components air through `gap` an
 - A loading indicator appears only if loading takes longer than 300 ms, then stays at least 400 ms. That prevents the flicker the owner disliked.
 - Leaving elements fade out in 160 ms; nothing slides away.
 - Interaction is never blocked by animation: a tap during an animation acts immediately.
+- Hover feedback must keep up with the pointer. Single cards and buttons use `state-duration`; anything the pointer sweeps across (calendar slots, timeline cells, table rows) uses `track-in`/`track-out`, so no trail of fading highlights is left behind.
 - `prefers-reduced-motion`: rises and scales are dropped; opacity and colour changes stay, at half duration.
 
 ## 6. Components (call, following the above)
@@ -161,6 +163,6 @@ The values above as one object, for seeding `web/src/app/tokens.ts`, `mobile/src
     "figure": { "size": 34, "weight": 700, "lineHeight": 1.1 }
   },
   "space": { "radius": 16, "radiusContainer": 24, "cardPadding": 16, "gap": 10, "section": 20, "buttonHeight": 52, "minTarget": 44 },
-  "motion": { "ease": "cubic-bezier(.22,1,.36,1)", "enter": 470, "stagger": 45, "rise": 6, "state": 300, "pressScale": 0.985, "press": 140, "exit": 160, "loaderDelay": 300, "loaderMin": 400 }
+  "motion": { "ease": "cubic-bezier(.22,1,.36,1)", "enter": 470, "stagger": 45, "rise": 6, "state": 300, "trackIn": 60, "trackOut": 120, "pressScale": 0.985, "press": 140, "exit": 160, "loaderDelay": 300, "loaderMin": 400 }
 }
 ```
