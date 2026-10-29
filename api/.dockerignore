@@ -1,0 +1,8 @@
+# Only what the Dockerfile copies explicitly; never the host's dependencies, build output, env files or stored files.
+node_modules
+dist
+generated
+.data
+.env
+*.log
+test
