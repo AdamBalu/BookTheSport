@@ -247,6 +247,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .tchip:active{transform:scale(.985)}
 .tchip.sel,.tchip.sel:hover{background:var(--primary);color:var(--on-primary)}
 .slots .none{font-size:13px;color:var(--text-secondary)}
+.slots .tgrid.fixed{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tchip.off{background:transparent;box-shadow:inset 0 0 0 1px var(--divider);color:var(--text-secondary);opacity:.45;cursor:default;display:flex;align-items:center;justify-content:center;font-weight:500}
+.tchip.off:hover{background:transparent}
 /* reception calendar */
 .cal{display:grid;position:relative;background:var(--paper);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:visible}
 .cal .ch{position:sticky;top:0;font-size:13px;font-weight:700;padding:12px 8px;text-align:center;border-bottom:1px solid var(--divider);background:var(--paper);border-radius:var(--radius) var(--radius) 0 0}
@@ -580,7 +583,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-14, BKG-1, PRC-2</span>
       <h3>Booking — time slots mode</h3>
-      <p>Lists start times, not courts: one chip per time at which some court is free for the whole chosen length, in a single grid with no prices: price rules can vary by time, day, season and customer group, so the price is shown only for the selected slot, in the summary. A busy day shows a few chips and a free day a calm grid (first phone: today, nearly sold out; second phone: a month out, almost all free). The system assigns a court; "změnit kurt" in the summary lets the customer pick another free court at that time. Changing the length re-computes which start times qualify. Past times are not offered. Desktop: the same chip grid with the summary card on the right.</p>
+      <p>Lists start times, not courts: one chip per start time in a fixed grid (four per row, so every row covers the same two hours on every day): times with a court free for the whole chosen length are white chips, taken times stay in place as faint outlines so the grid never reshuffles, and today starts at the row containing now. No prices on chips: price rules can vary by time, day, season and customer group, so the price is shown only for the selected slot, in the summary. A busy day shows a few chips and a free day a calm grid (first phone: today, nearly sold out; second phone: a month out, almost all free). The system assigns a court; "změnit kurt" in the summary lets the customer pick another free court at that time. Changing the length re-computes which start times qualify. Past times are not offered. Desktop: the same chip grid with the summary card on the right.</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -3451,9 +3454,11 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
   }
   document.querySelectorAll('[data-slots]').forEach(function(el){
     var d=JSON.parse(el.getAttribute('data-slots')),h='',f=function(i){var x=d.from+i/2;return Math.floor(x)+':'+(x%1?'30':'00')};
-    var list=d.starts.filter(function(i){return d.now==null||d.from+i/2>=d.now});
-    if(list.length){h+='<div class="tgrid" role="listbox" aria-label="Začátek hry">';list.forEach(function(i){h+='<button class="tchip'+(i===d.sel?' sel':'')+'" role="option" aria-selected="'+(i===d.sel)+'">'+f(i)+'</button>'});h+='</div>'}
-    else h+='<p class="none">Tento den už nic volného</p>';
+    var last=d.last!=null?d.last:28,first=d.now!=null?Math.floor(Math.ceil((d.now-d.from)*2)/4)*4:0,free=0;
+    h+='<div class="tgrid fixed" role="listbox" aria-label="Začátek hry">';
+    for(var i=first;i<=last;i++){var ok=d.starts.indexOf(i)>-1&&(d.now==null||d.from+i/2>=d.now);if(ok)free++;
+      h+=ok?'<button class="tchip'+(i===d.sel?' sel':'')+'" role="option" aria-selected="'+(i===d.sel)+'">'+f(i)+'</button>':'<span class="tchip off" aria-hidden="true">'+f(i)+'</span>'}
+    h+='</div>';if(!free)h+='<p class="none">Tento den už nic volného</p>';
     el.innerHTML=h;
   });
   document.addEventListener('click',function(ev){var c=ev.target.closest('.tchip');if(!c)return;c.closest('.slots').querySelectorAll('.tchip').forEach(function(x){x.classList.remove('sel');x.setAttribute('aria-selected','false')});c.classList.add('sel');c.setAttribute('aria-selected','true')});
