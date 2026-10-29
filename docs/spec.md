@@ -248,6 +248,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 
 ### 4.8 Check-in (CHK)
 
+- **CHK-0 (P1)** **Check-in is a per-centre setting (owner: confirming every customer is work for nothing).** Default **only when needed**: reception confirms only bookings that need a desk action (unpaid, MultiSport cards to verify, an unverified or expired student claim); every other booking completes by itself when it ends. **Off**: nothing is confirmed and no-shows are marked by hand. **Everyone**: attendance for every booking (centres wanting statistics or preparing for turnstiles, P6). Optional **self check-in**: a tablet at the entrance where customers scan their own booking QR code, with no reception work. A verified student never shows a card again until the status expires (STU-1).
 - **CHK-1 (P1)** Each booking has a QR code, shown in the customer's account and in the confirmation e-mail.
 - **CHK-2 (P1)** Reception scans the code with the tablet's or phone's camera in the browser. One action checks the customer in and shows whether anything is unpaid or needs verifying, such as a student card or a benefit card.
 - **CHK-3 (P1)** Check-in also works from the customer card or the calendar without a code.
