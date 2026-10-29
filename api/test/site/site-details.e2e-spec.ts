@@ -418,6 +418,14 @@ describe('SiteDetailsController', () => {
       })
     })
 
+    it('answers 400 for an e-mail that would inject recipients into a mailto: link', async () => {
+      const res = await put({ ...seeded, contactEmail: 'x?bcc=someone&subject=Hi@evil.cz' }).expect(400)
+      expect(res.body).toEqual({
+        ...BAD_REQUEST,
+        details: ['contactEmail may use only letters, digits, dots, hyphens, underscores and plus signs before the @.'],
+      })
+    })
+
     it('answers 400 MAP_LOCATION_INCOMPLETE for a latitude without a longitude', async () => {
       const res = await put({ ...seeded, longitude: null }).expect(400)
       expect(res.body).toEqual({

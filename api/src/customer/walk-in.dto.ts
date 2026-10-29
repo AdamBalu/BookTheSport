@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsEmail, IsString, Length } from 'class-validator'
 
+import { IsPlainEmail } from '../common/validation/is-plain-email.decorator'
 import { NotRequired } from '../common/validation/not-required.decorator'
 import { CustomerNameReqDto, PHONE_MAX } from './customer.dto'
 
@@ -18,6 +19,7 @@ export class CreateWalkInDto extends CustomerNameReqDto {
   @ApiProperty({ required: false, maxLength: EMAIL_MAX })
   @NotRequired()
   @IsEmail()
+  @IsPlainEmail()
   @Length(1, EMAIL_MAX)
   email?: string
 }

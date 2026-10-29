@@ -15,6 +15,7 @@ import {
 
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
 import { PaginatedQuery } from '../common/dto/paginator.dto'
+import { IsPlainEmail } from '../common/validation/is-plain-email.decorator'
 import { NotRequired } from '../common/validation/not-required.decorator'
 
 const NAME_MIN = 1
@@ -87,6 +88,7 @@ export class InviteStaffDto {
 
   @ApiProperty({ maxLength: EMAIL_MAX })
   @IsEmail()
+  @IsPlainEmail()
   @MaxLength(EMAIL_MAX)
   email: string
 

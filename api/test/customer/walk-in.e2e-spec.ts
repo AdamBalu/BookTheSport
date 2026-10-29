@@ -120,6 +120,14 @@ describe('WalkInController', () => {
         .set(getAuthHeader('test-reception'))
         .send({ firstName: 'Eva', lastName: 'Malá', phone: '777 999 000', email: 'not-an-email', userAccountId: 'x' })
       expect(extra.body.details).toEqual(['property userAccountId should not exist', 'email must be an email'])
+      const mailto = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Eva', lastName: 'Malá', phone: '777 999 000', email: 'x?bcc=someone&subject=Hi@evil.cz' })
+        .expect(400)
+      expect(mailto.body.details).toEqual([
+        'email may use only letters, digits, dots, hyphens, underscores and plus signs before the @.',
+      ])
     })
   })
 })

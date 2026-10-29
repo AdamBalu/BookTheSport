@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { IsEmail, ValidateIf } from 'class-validator'
 
 import { IsNumberOrNull } from '../../common/validation/is-number-or-null.decorator'
+import { IsPlainEmail } from '../../common/validation/is-plain-email.decorator'
 import { IsStringOrNull } from '../../common/validation/is-string-or-null.decorator'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 import { PHONE_MAX } from '../../customer/customer.dto'
@@ -74,6 +75,7 @@ export class UpdateSiteDetailsDto {
   // null and '' (saved as null) skip the e-mail check; anything else, a missing field included, is validated.
   @ValidateIf((_dto, value) => value !== null && !(typeof value === 'string' && value.trim() === ''))
   @IsEmail()
+  @IsPlainEmail()
   contactEmail: string | null
 
   /** A change of the normalised text (line endings, trailing spaces) increments `termsVersion`. */

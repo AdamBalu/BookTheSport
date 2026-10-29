@@ -438,6 +438,18 @@ describe('StaffController', () => {
       expect((await db.staffMember.findUniqueOrThrow({ where: { id: res.body.id } })).invitationSentAt).toBeNull()
     })
 
+    it('rejects an e-mail that would inject recipients into a mailto: link', async () => {
+      const res = await api()
+        .post(jih(STAFF))
+        .set(admin())
+        .send({ ...invitation, email: 'x?bcc=someone&subject=Hi@evil.cz' })
+      expect(res.status).toBe(400)
+      expect(res.body.details).toEqual([
+        'email may use only letters, digits, dots, hyphens, underscores and plus signs before the @.',
+      ])
+      expect(keycloakAdminFake.calls).toEqual([])
+    })
+
     it('rejects an empty body', async () => {
       const res = await api().post(jih(STAFF)).set(admin()).send({})
       expect(res.status).toBe(400)
