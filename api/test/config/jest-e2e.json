@@ -1,0 +1,12 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "moduleDirectories": ["<rootDir>/../", "node_modules"],
+  "rootDir": "../",
+  "testEnvironment": "node",
+  "testRegex": ".e2e-spec.ts$",
+  "maxWorkers": "10%",
+  "testTimeout": 30000,
+  "setupFilesAfterEnv": ["<rootDir>/config/msw.setup.ts"],
+  "transform": { "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.test.json" }] },
+  "reporters": ["default", "jest-summary-reporter"]
+}

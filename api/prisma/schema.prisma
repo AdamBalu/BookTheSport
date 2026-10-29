@@ -1,0 +1,45 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["relationJoins", "strictUndefinedChecks"]
+  // driverAdapters preview feature omitted: GA as of the installed major (Prisma 7) —
+  // "Preview feature driverAdapters is deprecated. The functionality can be used
+  // without specifying it as a preview feature."
+  // relationJoins (preview, 7.9): verified via query-log experiment that this makes
+  // `include`/nested `select` relation loading emit a single SQL statement with
+  // LEFT JOIN LATERAL by default, instead of the 2-query (main + batched IN-clause)
+  // loading Prisma otherwise uses. Per-query escape hatch: `relationLoadStrategy:
+  // 'query'` on findMany/findFirst/findUnique/etc. See docs/references for details.
+  // strictUndefinedChecks (preview, 7.9): verified via query-log experiment that an
+  // explicit `undefined` in a query's `where`/`data` (e.g. a route param that
+  // resolved to nothing) now throws `PrismaClientValidationError` instead of the
+  // community footgun where the key is silently stripped — e.g.
+  // `deleteMany({ where: { id: undefined } })` deleting every row. Use `Prisma.skip`
+  // (exported once this flag is on) or a conditional spread to intentionally omit a
+  // filter. `nativeDistinct` was also measured (query-log experiment) but produced
+  // no observable SQL change on this driver-adapter/query-compiler setup — the
+  // compiler already emits `DISTINCT ON` for `distinct` when `orderBy` covers the
+  // distinct fields — so it was left disabled; see the marketplace stack reference
+  // for the measured `orderBy` caveat.
+}
+
+datasource db {
+  provider = "postgresql"
+  // no `url` here: Prisma 7 removed `datasource.url` from schema.prisma (P1012).
+  // The CLI (migrate/generate) reads the connection string from prisma.config.ts
+  // (datasource.url, sourced from DATABASE_URL). PrismaClient itself now connects
+  // only via a driver adapter — see src/prisma/prisma.client.ts.
+}
+
+/// agent-stack:sample-module (deletable)
+model DemoItem {
+  id   Int    @id @default(autoincrement())
+  name String
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@map("demo_item")
+}

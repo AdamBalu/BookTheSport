@@ -1,0 +1,114 @@
+{
+  "realm": "bookthesport",
+  "displayName": "BookTheSport (local dev)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      { "name": "USER", "description": "Placeholder role (scaffold) - mirrors api Role.User" },
+      { "name": "TECH_ADMIN", "description": "Placeholder role (scaffold) - mirrors api Role.TechAdmin" },
+      { "name": "PRODUCTS_ADMIN", "description": "Placeholder role (scaffold) - mirrors api Role.ProductsAdmin" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "bookthesport-web",
+      "name": "BookTheSport web (local dev)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*", "http://localhost:4173/*", "http://localhost:8081/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "bookthesport-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "bookthesport-mobile",
+      "name": "BookTheSport mobile (local dev)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["bookthesport://*", "http://localhost:8081/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "bookthesport://*##http://localhost:8081/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "bookthesport-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "test-user",
+      "enabled": true,
+      "email": "test-user@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "test-user", "temporary": false }],
+      "realmRoles": ["default-roles-bookthesport", "USER"]
+    },
+    {
+      "username": "test-tech-admin",
+      "enabled": true,
+      "email": "test-tech-admin@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "TechAdmin",
+      "credentials": [{ "type": "password", "value": "test-tech-admin", "temporary": false }],
+      "realmRoles": ["default-roles-bookthesport", "TECH_ADMIN"]
+    },
+    {
+      "username": "test-products-admin",
+      "enabled": true,
+      "email": "test-products-admin@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "ProductsAdmin",
+      "credentials": [{ "type": "password", "value": "test-products-admin", "temporary": false }],
+      "realmRoles": ["default-roles-bookthesport", "PRODUCTS_ADMIN"]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+# Local dev stack for BookTheSport: PostgreSQL (api database) + Keycloak (OIDC, realm "bookthesport").
+# `docker compose up -d` in the repo root. Dev-only credentials (placeholders, never used outside this stack).
+# Ports: PostgreSQL 5432, Keycloak 8180 (management/health 9180). The api itself runs on the host (port 8080).
+name: bookthesport
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bookthesport
+      POSTGRES_PASSWORD: bookthesport
+      POSTGRES_DB: bookthesport
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bookthesport -d bookthesport']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    # start-dev: embedded dev database, HTTP only. --import-realm loads ./keycloak/realm-export.json
+    # on first start (an existing realm is not overwritten — `docker compose down -v` to re-import).
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: 'true'
+      KC_HTTP_PORT: '8080'
+      # Tokens carry iss=http://localhost:8180/realms/bookthesport, the ISSUER the api validates.
+      KC_HOSTNAME: http://localhost:8180
+    ports:
+      - '8180:8080'
+      - '9180:9000'
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    healthcheck:
+      # The image ships no curl/wget; probe the management port's readiness endpoint over bash's /dev/tcp.
+      test:
+        [
+          'CMD-SHELL',
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  postgres-data:

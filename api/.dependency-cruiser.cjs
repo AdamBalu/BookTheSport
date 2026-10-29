@@ -1,0 +1,76 @@
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: 'not-to-unresolvable',
+      comment: 'Every import must resolve. An unresolvable edge hides the cycles and boundary violations behind it.',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+    {
+      name: 'no-circular',
+      comment: 'No dependency cycles.',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: 'no-orphans',
+      comment:
+        'Every module is imported by something. Entries, config files, type declarations, test config and specs are the exceptions. No nested quantifiers in these patterns: dependency-cruiser rejects what safe-regex flags as unsafe.',
+      severity: 'error',
+      from: {
+        orphan: true,
+        pathNot: [
+          '(^|/)\\.[^/]+\\.(js|cjs|mjs|ts|cts|mts|json)$',
+          '\\.d\\.ts$',
+          '(^|/)tsconfig[^/]*\\.json$',
+          '^src/main\\.ts$',
+          '^src/cron/',
+          '^prisma\\.config\\.ts$',
+          '^codegen/',
+          '\\.e2e-spec\\.ts$',
+          '^test/config/',
+        ],
+      },
+      to: {},
+    },
+    {
+      name: 'not-to-spec',
+      comment: 'Production code never imports test code.',
+      severity: 'error',
+      from: { path: '^src/' },
+      to: { path: ['\\.(spec|e2e-spec|test)\\.ts$', '^test/'] },
+    },
+    {
+      name: 'no-cross-workspace-source-imports',
+      comment:
+        'Workspaces talk over HTTP and the generated client only. Never a relative import into a sibling workspace.',
+      severity: 'error',
+      from: {},
+      to: { path: '(^|/)\\.\\./(api|web|mobile|e2e)/' },
+    },
+    // Architectural boundaries go here, one named rule per boundary (CLAUDE.md "Static analysis doctrine" 7):
+    // {
+    //   name: 'core-not-to-terminal',
+    //   comment: 'ADR-0007: the domain core never depends on terminal-specific code.',
+    //   severity: 'error',
+    //   from: { path: '^src/core/' },
+    //   to: { path: '^src/terminals/' },
+    // },
+  ],
+  options: {
+    doNotFollow: { path: ['node_modules'] },
+    exclude: { path: ['node_modules', '^generated/', '^src/api/', '^dist/', '^coverage/'] },
+    tsConfig: { fileName: 'tsconfig.json' },
+    tsPreCompilationDeps: true,
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default', 'types'],
+      mainFields: ['main', 'types', 'typings'],
+      extensions: ['.ts', '.js', '.mjs', '.cjs', '.json'],
+    },
+    reporterOptions: { text: { highlightFocused: true } },
+  },
+}

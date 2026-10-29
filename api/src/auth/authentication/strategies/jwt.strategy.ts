@@ -1,0 +1,30 @@
+import { UnauthorizedException } from '@nestjs/common'
+import { PassportStrategy } from '@nestjs/passport'
+import { Strategy } from 'passport-jwt'
+
+import { AuthenticatedUser, OidcTokenPayload } from '../jwt.types'
+
+export const RS256 = 'RS256'
+
+export abstract class JwtStrategy extends PassportStrategy(Strategy) {
+  public validate(payload: OidcTokenPayload): AuthenticatedUser {
+    return {
+      id: payload.sub,
+      username: payload.preferred_username,
+      name: payload.name,
+      roles: payload.realm_access?.roles ?? [],
+      email: payload.email,
+      firstname: payload.given_name,
+      lastname: payload.family_name,
+      groups: payload.groups,
+      image: payload.picture,
+    }
+  }
+
+  protected checkAudience(audience: string, payload: OidcTokenPayload): void {
+    const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud]
+    if (!audiences.includes(audience)) {
+      throw new UnauthorizedException('Invalid audience.')
+    }
+  }
+}

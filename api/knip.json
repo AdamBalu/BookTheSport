@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.ts", "test/**/*.e2e-spec.ts"],
+  "project": ["src/**/*.ts", "test/**/*.ts", "prisma/**/*.prisma"],
+  "jest": { "config": ["test/config/jest-e2e.json"] }
+}
