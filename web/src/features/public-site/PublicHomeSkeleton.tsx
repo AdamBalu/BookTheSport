@@ -3,7 +3,8 @@ import { Skeleton } from '@mui/material'
 
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-import { Busy, Details, Hero, HeroText, Identity, PhotoStrip, PlaceCard } from './PublicHomeView.styles'
+import { PhotoBox } from './HeroPhotos.styles'
+import { Busy, Details, Hero, HeroText, Identity, PlaceCard } from './PublicHomeView.styles'
 
 const { space } = mockupTokens
 const CONTACT_ROWS = 2
@@ -14,9 +15,9 @@ export const PublicHomeSkeleton = () => {
   return (
     <Busy role="status" aria-busy="true" aria-label={t('common.loading')}>
       <Hero as="div">
-        <PhotoStrip as="div">
+        <PhotoBox>
           <Skeleton variant="rectangular" width="100%" height="100%" />
-        </PhotoStrip>
+        </PhotoBox>
         <HeroText>
           <Identity>
             <Skeleton variant="rounded" width={space.heroLogo} height={space.heroLogo} />

@@ -315,7 +315,9 @@
     "navigate": "Navigovat",
     "contacts": "Kontakt",
     "texts": "Dokumenty centra",
-    "place": "Adresa"
+    "place": "Adresa",
+    "previousPhoto": "Předchozí fotografie",
+    "nextPhoto": "Další fotografie"
   },
   "centreText": {
     "title": {

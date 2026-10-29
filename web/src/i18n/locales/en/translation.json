@@ -311,7 +311,9 @@
     "navigate": "Directions",
     "contacts": "Contact",
     "texts": "Centre documents",
-    "place": "Address"
+    "place": "Address",
+    "previousPhoto": "Previous photo",
+    "nextPhoto": "Next photo"
   },
   "centreText": {
     "title": {

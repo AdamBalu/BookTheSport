@@ -72,29 +72,9 @@ export const HeroLogoImage = styled('img')({
   objectFit: 'contain',
 })
 
-// The approved photo box: the centre's photos side by side, one per view, snapping as they scroll.
-export const PhotoStrip = styled('div')(({ theme }) => ({
-  gridArea: 'photos',
-  display: 'flex',
-  height: space.heroPhotoPhone,
-  borderRadius: tokens.space.radius,
-  overflowX: 'auto',
-  scrollSnapType: 'x mandatory',
-  scrollbarWidth: 'thin',
-  ...focusRing(theme),
-  [theme.breakpoints.up('md')]: { height: space.heroPhotoDesktop },
-}))
-
-export const Photo = styled('img')({
-  flex: '0 0 100%',
-  width: '100%',
-  height: '100%',
-  objectFit: 'cover',
-  scrollSnapAlign: 'start',
-})
-
 // Phone: the cards under each other; desktop (mockup .grid3): side by side.
-const DETAIL_COLUMNS = 3
+// Address and contacts side by side until the opening-hours card joins them (mockup .grid3).
+const DETAIL_COLUMNS = 2
 const columns = (count: number) => `repeat(${String(count)}, minmax(0, 1fr))`
 
 export const Details = styled('div')(({ theme }) => ({

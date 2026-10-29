@@ -230,6 +230,7 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - W5 (strict): photo reordering also works without dragging (WCAG 2.2 SC 2.5.7): tap a photo (pressed state, accent ring), then the photo whose place it takes; Esc cancels; a polite status says where it went. The hint copy says so ("…přetažením, nebo klepnutím na fotku a pak na její nové místo"). Dragging is HTML5 drag and drop on the tiles; a file dropped on "Přidat fotku" uploads.
 - W5 (strict): the "Texty" rows for house rules and privacy show "Vyplněno" / "Zatím nevyplněno" instead of the mockup's "Upraveno 12. 10. 2026": the api keeps an edit date for the terms only (`termsUpdatedAt`).
 - W5: the text dialog's "Zrušit" is the shared `AppDialog` secondary button (the mockup draws a text button), as in every other dialog of the app.
+- W3 owner review (desktop): the details row is two columns (address card, contacts) until the opening-hours card exists, instead of the mockup's three with an empty one; the photo box shows one photo at a time without a native scrollbar, with previous/next buttons (44 px, disabled at the ends) and dots when there is more than one photo (approved strip, design §1).
 
 ### Tradeoffs
 

@@ -116,13 +116,16 @@ describe('PublicHomeView', () => {
     expect(link.getAttribute('href')).not.toMatch(/[?&=]/u)
   })
 
-  it('lets the keyboard reach the photo strip only when it scrolls', async () => {
+  it('offers the keyboard and the arrows only when there is more than one photo', async () => {
     const { unmount } = renderHome(jihPublicSite)
 
     expect(await screen.findByRole('region', { name: 'Photos of the centre' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: 'Previous photo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next photo' })).toBeEnabled()
     unmount()
 
     renderHome({ ...jihPublicSite, photos: jihPublicSite.photos.slice(0, 1) })
     expect(await screen.findByRole('region', { name: 'Photos of the centre' })).not.toHaveAttribute('tabindex')
+    expect(screen.queryByRole('button', { name: 'Next photo' })).not.toBeInTheDocument()
   })
 })
