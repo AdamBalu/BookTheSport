@@ -132,6 +132,9 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - T1 review follow-up: hardening goes into the new hand-SQL-only migration `20261029162315_tenancy_hardening` (the applied `tenancy_foundation` is never edited): both helpers `SET search_path = pg_catalog, public`, `REVOKE EXECUTE ON FUNCTION app_enable_tenant_rls(regclass) FROM PUBLIC`, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`.
 - T1 review follow-up: the invariants spec now also asserts, from the catalog, exactly one PERMISSIVE / ALL / `{public}` policy per tenant table whose qual and with_check equal centre_site's; a positional `centre_id → centre_id` pair in every tenant-to-tenant FK; an FK `(centre_id) → centre(id)` on every tenant table; non-partial `(centre_id, id)` indexes; no bts_app writes on platform tables except an explicit allowlist (`demo_item`, sample module); bts_app SELECT on every public table but `_prisma_migrations`; `security_invoker=true` on every public view. Tenant tables are relkind `r`/`p` only.
 - T1 review follow-up: the seed runs only with `ENV` in `development`, `test`, `local` (allowlist, so an unset or mistyped ENV refuses); `prisma/seed/index.ts` fails with exit code 1 and names a missing `MIGRATION_DATABASE_URL`.
+- T2: centre-context enums are `CentreStatusEnum`/`CurrencyEnum`/`LanguageEnum` (`src/centre/centre-context.enum.ts`) published under the OpenAPI names `CentreStatus`/`Currency`/`Language`; `ErrorCodeEnum` is published as `ErrorCode`. `CurrencyEnum` values stay upper case (ISO 4217, contract `'CZK'|'EUR'`), the one exception to lower-case enum values.
+- T2: the `.js` body is built by `CentreContextMapper.mapCentreContextToScript`; the ETag comes from Express (weak, automatic for string bodies), so a matching `If-None-Match` answers 304.
+- T2: the per-request tenant transaction is only opened when a centre resolved; `@CentreScope('optional')` without a centre and `'none'` run without a transaction.
 
 ### Deviations
 
@@ -139,12 +142,28 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - T1: `depcruise` now also cruises `prisma/seed` (`depcruise src test prisma/seed`), so the `^prisma/seed/index\.ts$` orphan exception is load-bearing; knip needs only the `project` glob — the `seed` package script already makes `prisma/seed/index.ts` an entry (an explicit `entry` pattern was reported as a redundant config hint).
 - T1: the realm also lists the six `<slug>.localhost:{5173,4173}` URIs under `post.logout.redirect.uris`, so logout returns to the centre host (design named redirectUris only).
 - T1: `npm run test:e2e -- tenancy-invariants` (plan Step 2) does not filter: the script's trailing `--setupFiles=dotenv/config` swallows the positional arg. Use `npm run test:e2e -- --testPathPatterns tenancy-invariants` or call jest directly.
+- T2: the boot script stays at `GET /centre-context.js`: path-to-regexp v8 routes the dot literally (e2e + real runtime), so the `/centre-context/boot.js` fallback was not needed.
+- T2: `CentreResolver` resolves a host under a base domain only as a slug, never as a custom domain (`a.b.<base>` is CENTRE_NOT_FOUND without a custom-domain lookup); a host failing the slug/domain format never reaches the database. Results, misses included, are cached 60 s in a map bounded to 1000 entries (cleared when full) so arbitrary Host headers cannot grow it.
+- T2: `TenantDb.run` refuses to nest inside an active transaction (throws) rather than join it: joining would switch `app.centre_id` half-way through the outer transaction. Services' `@Transactional()` still joins the request transaction as before.
+- T2: CLS store is the injectable `CentreContextStore` (get/set over the typed `centre` key) instead of a bare key constant, so guards, the throttler factory, the interceptor and logging share one typed accessor.
+- T2: the throttlers use their own `getTracker` per limiter and a route-independent `generateKey` (`<limiter>:<tracker>`); the library default keys per handler, which would have made the limit per route, not per centre. The `centre` limiter is skipped when no centre resolved (bare-host `.js`); the `client` limiter then keys `none:<ip>`.
+- T2: rate-limit skip for health is `CentreThrottlerGuard.shouldSkip` on `@CentreScope('none')` instead of `@SkipThrottle()` — with named throttlers a bare `@SkipThrottle()` skips only the `default` throttler, i.e. nothing.
+- T2: `LoggingInterceptor` also redacts `x-forwarded-for`, `x-real-ip`, `forwarded` and `referer` (client IPs and query strings are personal data, NFR-11); Sentry `beforeSend` additionally strips the query from `request.url` and drops `request.cookies`.
+- T2: unlisted 4xx statuses (400, 413, 415, …) map to `VALIDATION_FAILED`; a `BadRequestException` business-rule violation therefore also answers VALIDATION_FAILED until its card adds a specific code via `AppException`. Validation messages move from `message` to `details`; `message` becomes "The request is invalid.".
+- T2: `createTestApp(options?)` takes `{ rateLimits?, imports? }`; `imports` lets a spec mount a probe controller inside the real pipeline (`test/tenancy/tenant-transaction.e2e-spec.ts`).
+- T2: real-runtime evidence ran on `PORT=8090`: port 8080 was held by a `node dist/main` (PID 36648) child of older `nest start --watch` processes not started by this task; it was left running.
+- T2: the per-request transaction runs with `defaultTxOptions { timeout: 10_000, maxWait: 2_000 }` globally, per design §d, overriding the reference's "raise per call, never globally" rule (ADR-0010 / design risk 3).
 
 ### Tradeoffs
 
 - T1: the seed's printed `centre_site` count is taken per seeded centre inside `set_config` with an explicit `centreId` filter — correct whether the owner is a superuser (bypasses RLS, dev) or a plain owner (FORCE RLS applies).
 - T1: RLS behaviour is asserted through `SET LOCAL ROLE bts_app` under the PGlite superuser; the same transcript was run on real PostgreSQL 17 as the `bts_app` login (task report).
+- T2: route `params` stay in REQUEST_START/END logs (resource ids are needed for debugging); a route must therefore never carry personal data in a path parameter. Query values and the URL are gone (route template + `queryKeys` only).
+- T2: unknown centres are answered by `CentreGuard` before the throttler, so 404 floods are not rate limited per centre (there is no centre to key on); the bounded resolver cache keeps them off the database.
+- T2: "LoggingInterceptor is outermost" is asserted behaviourally (REQUEST_START is logged before `TenantDb.run` is called, `logging-pii.e2e-spec.ts`), since Nest does not expose the global interceptor order; it holds because `LoggingModule` is imported before `TenancyModule`.
 
 ### Open questions
 
 - T1: `.wiki/dev-environment.md` still documents the database as user `bookthesport` only; it needs the `bts_app` / `bts_platform` roles, `MIGRATION_DATABASE_URL`, `npm run seed`, and the one-off `docker compose down -v` (for `/wiki-sync`).
+- T2: `main.ts` still calls `app.enableCors()` (allow-all origins, bearer auth only). ADR-0009 makes the api same-origin; removing CORS waits for T4's Vite `/api` proxy so the web keeps working in between. Owner: T4 / platform-foundation close.
+- T2: `.wiki/dev-environment.md` still says `HOSTNAME=0.0.0.0 npm run start:dev`; with ADR-0013 it is plain `npm run start:dev` (`HOST` in `.env`), plus the new env keys `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_*` (for `/wiki-sync`).

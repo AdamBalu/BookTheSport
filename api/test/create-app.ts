@@ -1,9 +1,13 @@
-import { INestApplication, Inject, Module, OnApplicationShutdown, ValidationPipe } from '@nestjs/common'
+import { INestApplication, Inject, Module, OnApplicationShutdown, Type } from '@nestjs/common'
+import { NestExpressApplication } from '@nestjs/platform-express'
 import { Test } from '@nestjs/testing'
 import { PGlite } from '@electric-sql/pglite'
 
 import { AppModule } from '../src/app.module'
+import { configureApp } from '../src/app.setup'
+import { RateLimitConfigData } from '../src/config/app-config.service'
 import { PRISMA_CLIENT } from '../src/prisma/prisma.client'
+import { RATE_LIMIT_OPTIONS } from '../src/throttling/throttling.module'
 import { createPgliteClient } from './pglite-db'
 
 const PGLITE_HANDLES = Symbol('PGLITE_HANDLES')
@@ -31,16 +35,24 @@ function createPgliteCleanupModule(instances: PGlite[]) {
   return PgliteCleanupModule
 }
 
-export async function createTestApp(): Promise<INestApplication> {
+interface TestAppOptions {
+  /** Replaces the env rate limits (test/config/.env.test sets them out of reach). */
+  rateLimits?: RateLimitConfigData
+  /** Extra modules, e.g. a spec-local probe controller that runs inside the real request pipeline. */
+  imports?: Type[]
+}
+
+export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
   const { client, pglite } = await createPgliteClient()
-  const moduleFixture = await Test.createTestingModule({
-    imports: [AppModule, createPgliteCleanupModule([pglite])],
+  let builder = Test.createTestingModule({
+    imports: [AppModule, createPgliteCleanupModule([pglite]), ...(options.imports ?? [])],
   })
     .overrideProvider(PRISMA_CLIENT)
     .useValue(client)
-    .compile()
-  const app = moduleFixture.createNestApplication()
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+  if (options.rateLimits) builder = builder.overrideProvider(RATE_LIMIT_OPTIONS).useValue(options.rateLimits)
+  const moduleFixture = await builder.compile()
+  const app = moduleFixture.createNestApplication<NestExpressApplication>()
+  configureApp(app) // the same HTTP setup as main.ts: trust proxy, /c/<slug> prefix, ValidationPipe
   await app.init()
   return app
 }

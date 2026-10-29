@@ -1,6 +1,47 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/centre-context": {
+      "get": {
+        "operationId": "CentreContext_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CentreContextDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-context"
+        ]
+      }
+    },
     "/demo/items": {
       "get": {
         "operationId": "Demo_getAll",
@@ -307,6 +348,146 @@
       }
     },
     "schemas": {
+      "CentreStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "suspended"
+        ]
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "CZK",
+          "EUR"
+        ]
+      },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "cs",
+          "en"
+        ]
+      },
+      "CentreBrandDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "secondary": {
+            "type": "string"
+          },
+          "tertiary": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "accent",
+          "secondary",
+          "tertiary"
+        ]
+      },
+      "CentreContextDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreStatus"
+              }
+            ]
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "defaultLanguage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "brand": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreBrandDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "status",
+          "currency",
+          "defaultLanguage",
+          "timezone",
+          "brand"
+        ]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "NOT_FOUND",
+          "CENTRE_NOT_FOUND",
+          "CONFLICT",
+          "VALIDATION_FAILED",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ]
+      },
+      "ErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "statusCode",
+          "code",
+          "message"
+        ]
+      },
       "DemoItemDto": {
         "type": "object",
         "properties": {

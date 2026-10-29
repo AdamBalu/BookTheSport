@@ -52,14 +52,18 @@ module.exports = {
       from: {},
       to: { path: '(^|/)\\.\\./(api|web|mobile|e2e)/' },
     },
-    // Architectural boundaries go here, one named rule per boundary (CLAUDE.md "Static analysis doctrine" 7):
-    // {
-    //   name: 'core-not-to-terminal',
-    //   comment: 'ADR-0007: the domain core never depends on terminal-specific code.',
-    //   severity: 'error',
-    //   from: { path: '^src/core/' },
-    //   to: { path: '^src/terminals/' },
-    // },
+    // Architectural boundaries, one named rule per boundary (CLAUDE.md "Static analysis doctrine" 7):
+    {
+      name: 'core-not-to-domain',
+      comment:
+        'platform-foundation design: the cross-cutting core (tenancy, throttling, prisma, auth, config, logging, common, utils) never depends on a domain module; domain modules depend on the core.',
+      severity: 'error',
+      from: { path: '^src/(tenancy|throttling|prisma|auth|config|logging|common|utils)/' },
+      to: {
+        path: '^src/',
+        pathNot: '^src/(tenancy|throttling|prisma|auth|config|logging|common|utils|health|api|apis)/',
+      },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },

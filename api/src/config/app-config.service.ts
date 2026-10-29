@@ -5,8 +5,19 @@ type JwtStrategyType = 'PUBLIC_KEY' | 'JWKS'
 
 export interface SystemConfigData {
   port: number
-  hostname: string
+  host: string
   env: string
+}
+
+export interface TenancyConfigData {
+  centreBaseDomains: string[]
+  pathPrefixEnabled: boolean
+  trustProxy: boolean
+}
+
+export interface RateLimitConfigData {
+  clientPerMinute: number
+  centrePerMinute: number
 }
 
 export interface OAuthConfigData {
@@ -31,8 +42,23 @@ export class AppConfigService {
   get system(): SystemConfigData {
     return {
       port: this.configService.getOrThrow<number>('PORT'),
-      hostname: this.configService.getOrThrow<string>('HOSTNAME'),
+      host: this.configService.getOrThrow<string>('HOST'),
       env: this.configService.getOrThrow<string>('ENV'),
+    }
+  }
+
+  get tenancy(): TenancyConfigData {
+    return {
+      centreBaseDomains: this.configService.getOrThrow<string>('CENTRE_BASE_DOMAINS').split(','),
+      pathPrefixEnabled: this.configService.getOrThrow<boolean>('CENTRE_PATH_PREFIX_ENABLED'),
+      trustProxy: this.configService.getOrThrow<boolean>('TRUST_PROXY'),
+    }
+  }
+
+  get rateLimit(): RateLimitConfigData {
+    return {
+      clientPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CLIENT_PER_MINUTE'),
+      centrePerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CENTRE_PER_MINUTE'),
     }
   }
 

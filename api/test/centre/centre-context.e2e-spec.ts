@@ -1,0 +1,175 @@
+import { INestApplication } from '@nestjs/common'
+import request from 'supertest'
+
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre/config'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { createTestApp } from '../create-app'
+import { centreUrl, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
+
+const CONTEXT_PATH = `/${CENTRE_CONTEXT_TAG}`
+const SCRIPT_PATH = `/${CENTRE_CONTEXT_SCRIPT_PATH}`
+const SCRIPT_PREFIX = 'window.__CENTRE_CONTEXT__='
+
+const JIH = {
+  id: CENTRE_IDS.jih,
+  slug: 'jih',
+  name: 'Sportcentrum Jih',
+  status: 'active',
+  currency: 'CZK',
+  defaultLanguage: 'cs',
+  timezone: 'Europe/Prague',
+  brand: { accent: '#0F7C6E', secondary: '#14202B', tertiary: null },
+}
+
+const SEVER = {
+  id: CENTRE_IDS.sever,
+  slug: 'sever',
+  name: 'Sportcentrum Sever',
+  status: 'active',
+  currency: 'EUR',
+  defaultLanguage: 'en',
+  timezone: 'Europe/Bratislava',
+  brand: { accent: '#1D4ED8', secondary: '#0E141A', tertiary: null },
+}
+
+const SKRIPT = {
+  id: CENTRE_IDS.skript,
+  slug: 'skript',
+  name: 'Sportcentrum <script>alert(1)</script>',
+  status: 'active',
+  currency: 'CZK',
+  defaultLanguage: 'cs',
+  timezone: 'Europe/Prague',
+  brand: { accent: '#6D28D9', secondary: '#14202B', tertiary: null },
+}
+
+const CENTRE_NOT_FOUND = { statusCode: 404, code: 'CENTRE_NOT_FOUND', message: 'No centre is served at this address.' }
+
+describe('CentreContextController', () => {
+  let app: INestApplication
+  let db: ExtendedPrismaClient
+
+  beforeAll(async () => {
+    app = await createTestApp()
+    db = await seedTestCentres(app)
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  const api = () => request(app.getHttpServer())
+
+  describe('[GET] /centre-context', () => {
+    it('resolves the centre from the /c/<slug> path prefix', async () => {
+      const res = await api().get(centreUrl('jih', CONTEXT_PATH))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(JIH)
+    })
+
+    it('resolves a single label under the base domain', async () => {
+      const res = await api().get(CONTEXT_PATH).set('Host', `sever.${TEST_BASE_DOMAIN}`)
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(SEVER)
+    })
+
+    it('resolves the custom domain', async () => {
+      const res = await api().get(CONTEXT_PATH).set('Host', 'sportcentrum-jih.test')
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(JIH)
+    })
+
+    it('resolves an upper-case host', async () => {
+      const res = await api().get(CONTEXT_PATH).set('Host', `JIH.${TEST_BASE_DOMAIN.toUpperCase()}:8080`)
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(JIH)
+    })
+
+    it('answers the name raw: escaping is the client renderer’s job (XC-19)', async () => {
+      const res = await api().get(centreUrl('skript', CONTEXT_PATH))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(SKRIPT)
+    })
+
+    it.each([
+      ['an unknown prefix slug', centreUrl('nope', CONTEXT_PATH), undefined],
+      ['an invalid prefix slug', centreUrl('-jih', CONTEXT_PATH), undefined],
+      ['the bare base domain', CONTEXT_PATH, TEST_BASE_DOMAIN],
+      ['two labels under the base domain', CONTEXT_PATH, `a.b.${TEST_BASE_DOMAIN}`],
+      ['the base domain inside a foreign domain', CONTEXT_PATH, `jih.${TEST_BASE_DOMAIN}.evil.com`],
+      ['a trailing dot', CONTEXT_PATH, `jih.${TEST_BASE_DOMAIN}.`],
+      ['localhost', CONTEXT_PATH, 'localhost'],
+    ])('answers 404 CENTRE_NOT_FOUND for %s', async (_case, url, host) => {
+      const req = api().get(url)
+      const res = await (host ? req.set('Host', host) : req)
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual(CENTRE_NOT_FOUND)
+    })
+
+    it('is public: a garbage bearer token is ignored', async () => {
+      const res = await api().get(centreUrl('jih', CONTEXT_PATH)).set({ Authorization: 'Bearer garbage' })
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(JIH)
+    })
+
+    it('still resolves a suspended centre, so the web can say so (not a 404)', async () => {
+      const suspended = await db.centre.create({
+        data: { slug: 'zavreno', name: 'Zavřeno', status: 'suspended', currency: 'EUR', defaultLanguage: 'en' },
+      })
+      const res = await api().get(centreUrl('zavreno', CONTEXT_PATH))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({
+        id: suspended.id,
+        slug: 'zavreno',
+        name: 'Zavřeno',
+        status: 'suspended',
+        currency: 'EUR',
+        defaultLanguage: 'en',
+        timezone: 'Europe/Prague',
+        brand: null,
+      })
+    })
+  })
+
+  describe('[GET] /centre-context.js', () => {
+    it('serves the escaped boot script with no-cache, an ETag and nosniff', async () => {
+      const res = await api().get(centreUrl('skript', SCRIPT_PATH))
+      expect(res.status).toBe(200)
+      expect(res.headers['content-type']).toBe('application/javascript; charset=utf-8')
+      expect(res.headers['cache-control']).toBe('no-cache')
+      expect(res.headers['x-content-type-options']).toBe('nosniff')
+      expect(res.headers.etag).toEqual(expect.any(String))
+      expect(res.text).toBe(
+        `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
+          '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
+          '"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
+          '"brand":{"accent":"#6D28D9","secondary":"#14202B","tertiary":null}};',
+      )
+      expect(res.text).not.toContain('</script')
+      expect(JSON.parse(res.text.slice(SCRIPT_PREFIX.length, -1))).toEqual(SKRIPT)
+    })
+
+    it('escapes &, > and the JavaScript line terminators U+2028 / U+2029', async () => {
+      await db.centre.create({
+        data: { slug: 'radky', name: 'A&B\u2028C\u2029D>', currency: 'CZK', defaultLanguage: 'cs' },
+      })
+      const res = await api().get(centreUrl('radky', SCRIPT_PATH))
+      expect(res.status).toBe(200)
+      expect(res.text).toContain('"name":"A\\u0026B\\u2028C\\u2029D\\u003e"')
+      expect(res.text).not.toMatch(/[<>&\u2028\u2029]/)
+    })
+
+    it('answers 304 to a matching If-None-Match', async () => {
+      const first = await api().get(centreUrl('jih', SCRIPT_PATH))
+      const res = await api().get(centreUrl('jih', SCRIPT_PATH)).set('If-None-Match', String(first.headers.etag))
+      expect(res.status).toBe(304)
+    })
+
+    it('serves null when no centre resolves (the web shows CentreNotFound)', async () => {
+      const res = await api().get(SCRIPT_PATH).set('Host', TEST_BASE_DOMAIN)
+      expect(res.status).toBe(200)
+      expect(res.text).toBe(`${SCRIPT_PREFIX}null;`)
+    })
+  })
+})

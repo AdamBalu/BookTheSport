@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ClsModule } from 'nestjs-cls'
 
 import { AuthModule } from './auth/auth.module'
+import { CentreModule } from './centre/centre.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
 import { DemoModule } from './demo/demo.module'
@@ -12,6 +13,7 @@ import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PRISMA_CLIENT } from './prisma/prisma.client'
 import { PrismaModule } from './prisma/prisma.module'
+import { TenancyModule } from './tenancy/tenancy.module'
 
 @Module({
   imports: [
@@ -23,14 +25,19 @@ import { PrismaModule } from './prisma/prisma.module'
           imports: [PrismaModule],
           adapter: new TransactionalAdapterPrisma({
             prismaInjectionToken: PRISMA_CLIENT,
+            // ADR-0010: the per-request tenant transaction wraps whole handlers (design risk 3).
+            defaultTxOptions: { timeout: 10_000, maxWait: 2_000 },
           }),
         }),
       ],
     }),
     PrismaModule,
     AppConfigModule,
+    // LoggingModule before TenancyModule: the request log interceptor stays outside the tenant transaction.
     LoggingModule,
+    TenancyModule,
     AuthModule,
+    CentreModule,
     DemoModule,
     HealthModule,
   ],

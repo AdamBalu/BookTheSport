@@ -5,9 +5,22 @@ import { Observable, tap } from 'rxjs'
 
 import { AppConfigService } from '../config/app-config.service'
 import { HEALTH_PATH } from '../health/health.controller'
+import { CentreContextStore } from '../tenancy/centre-context.store'
 import { CustomLogger } from './logger.service'
 
-const SENSITIVE_HEADERS = new Set(['authorization', 'cookie', 'set-cookie', 'x-backend-secret', 'x-api-key', 'api-key'])
+// NFR-11: secrets, and personal data a header can carry (client IPs; a referer with its query string).
+const SENSITIVE_HEADERS = new Set([
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'x-backend-secret',
+  'x-api-key',
+  'api-key',
+  'x-forwarded-for',
+  'x-real-ip',
+  'forwarded',
+  'referer',
+])
 
 const scrubHeaders = (headers: Request['headers']): Record<string, unknown> =>
   Object.fromEntries(
@@ -19,6 +32,7 @@ export class LoggingInterceptor implements NestInterceptor {
   constructor(
     private readonly logger: CustomLogger,
     private readonly appConfigService: AppConfigService,
+    private readonly centreStore: CentreContextStore,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -31,9 +45,11 @@ export class LoggingInterceptor implements NestInterceptor {
       requestId: randomUUID(),
       resolver: `${context.getClass().name}#${context.getHandler().name}`,
       method: request.method,
-      url: request.originalUrl,
+      // NFR-11: the route template and the query keys, never the URL or query values (they carry personal data).
+      route: (request.route as { path?: string } | undefined)?.path,
       params: request.params,
-      query: request.query,
+      queryKeys: Object.keys(request.query),
+      centreId: this.centreStore.get()?.id,
     }
     this.logger.log({
       message: 'Request started',
