@@ -425,7 +425,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 /* reception fragment additions */
 .search-anchor{position:relative;flex:1 1 640px;max-width:640px;min-width:0}
 .search-pop{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:50;padding:6px}
+.search-pop .list{display:flex;flex-direction:column;gap:2px;overflow:visible;background:transparent}
 .search-pop .list .item{border-radius:12px}
+.search-pop .list .item+.item{border-top:none}
 .search-foot{padding:10px 12px 6px}
 .rc-hl{color:var(--primary-strong);background:var(--primary-tint);border-radius:4px;padding:0 1px}
 .list .item.rc-active{background:var(--primary-tint);box-shadow:inset 0 0 0 1.5px var(--primary)}
