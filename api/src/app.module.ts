@@ -8,7 +8,6 @@ import { AuthModule } from './auth/auth.module'
 import { CentreModule } from './centre/centre.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
-import { DemoModule } from './demo/demo.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PRISMA_CLIENT } from './prisma/prisma.client'
@@ -38,7 +37,6 @@ import { TenancyModule } from './tenancy/tenancy.module'
     TenancyModule,
     AuthModule,
     CentreModule,
-    DemoModule,
     HealthModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],

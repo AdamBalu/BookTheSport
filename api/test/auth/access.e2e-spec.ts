@@ -1,0 +1,239 @@
+import { Controller, Get, INestApplication, Module } from '@nestjs/common'
+import request from 'supertest'
+
+import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
+import { AuthModule } from '../../src/auth/auth.module'
+import { Access } from '../../src/auth/authorization/access.decorator'
+import { ActorContext, ActorContextStore } from '../../src/auth/authorization/actor-context.store'
+import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { createTestApp } from '../create-app'
+import { getAuthHeader } from '../utils/auth.utils'
+import { centreUrl, seedTestCentres } from '../utils/centre.utils'
+import { expectSignedIn, expectStaffProtected } from '../utils/security.utils'
+
+const PROBE = 'access-probe'
+const UNDECLARED = 'access-undeclared'
+const SIGNED_IN_PATH = `/${PROBE}/signed-in`
+const RECEPTION_PATH = `/${PROBE}/reception`
+const ADMIN_PATH = `/${PROBE}/admin`
+const UNDECLARED_PATH = `/${UNDECLARED}`
+
+/** Spec-local: class-level `Access.staff(centre_admin)` with per-method overrides, answering the actor context. */
+@Access.staff(StaffRoleEnum.CENTRE_ADMIN)
+@Controller(PROBE)
+class AccessProbeController {
+  constructor(private readonly actors: ActorContextStore) {}
+
+  @Access.signedIn()
+  @Get('signed-in')
+  signedIn(): ActorContext {
+    return this.actors.get()
+  }
+
+  @Access.staff(StaffRoleEnum.RECEPTION)
+  @Get('reception')
+  reception(): ActorContext {
+    return this.actors.get()
+  }
+
+  @Get('admin')
+  admin(): ActorContext {
+    return this.actors.get()
+  }
+}
+
+/** Spec-local: neither `@Public()` nor `Access.*`. */
+@Controller(UNDECLARED)
+class UndeclaredProbeController {
+  @Get()
+  get(): string {
+    return 'reached'
+  }
+}
+
+@Module({ imports: [AuthModule], controllers: [AccessProbeController, UndeclaredProbeController] })
+class AccessProbeModule {}
+
+const staffOf = (staffMemberId: string, role: StaffRoleEnum, canRefund = false, canExport = false) => ({
+  staffMemberId,
+  role,
+  canRefund,
+  canExport,
+})
+
+describe('AccessGuard', () => {
+  let app: INestApplication
+  let db: ExtendedPrismaClient
+  let staffIds: Record<'test-reception' | 'test-reception-refund' | 'test-centre-admin', string>
+
+  beforeAll(async () => {
+    app = await createTestApp({ imports: [AccessProbeModule] })
+    db = await seedTestCentres(app)
+    await seedIdentities(db)
+    const rows = await db.$queryRaw<{ email: string; id: string }[]>`
+      SELECT a.email, s.id::text FROM identity_staff_member s JOIN identity_user_account a ON a.id = s.user_account_id`
+    const idOf = (identity: keyof typeof staffIds) =>
+      rows.find((r) => r.email === TEST_IDENTITIES[identity].email)?.id ?? ''
+    staffIds = {
+      'test-reception': idOf('test-reception'),
+      'test-reception-refund': idOf('test-reception-refund'),
+      'test-centre-admin': idOf('test-centre-admin'),
+    }
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  const api = () => request(app.getHttpServer())
+  const jih = (path: string) => centreUrl('jih', path)
+
+  describe('deny by default', () => {
+    it('answers 401 without a token before it looks at the access rule', async () => {
+      await expectSignedIn(app, 'get', jih(UNDECLARED_PATH))
+    })
+
+    it('answers 403 FORBIDDEN on a route with neither @Public() nor Access.*', async () => {
+      const res = await api().get(jih(UNDECLARED_PATH)).set(getAuthHeader('test-centre-admin'))
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ statusCode: 403, code: 'FORBIDDEN', message: 'The route declares no access rule.' })
+    })
+  })
+
+  describe(`[GET] ${SIGNED_IN_PATH} (Access.signedIn)`, () => {
+    it('is protected by a token', async () => {
+      await expectSignedIn(app, 'get', jih(SIGNED_IN_PATH))
+    })
+
+    it('lets a customer in, with no staff membership', async () => {
+      const res = await api().get(jih(SIGNED_IN_PATH)).set(getAuthHeader('test-customer'))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({
+        subject: TEST_IDENTITIES['test-customer'].subject,
+        email: TEST_IDENTITIES['test-customer'].email,
+        emailVerified: true,
+        twoFactor: false,
+        platformAdmin: false,
+        staff: null,
+      })
+    })
+
+    it('carries an unverified e-mail through to the handler', async () => {
+      const res = await api()
+        .get(jih(SIGNED_IN_PATH))
+        .set(getAuthHeader('test-claimer', { emailVerified: false }))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(expect.objectContaining({ emailVerified: false, staff: null }))
+    })
+
+    it('carries the membership of staff signed in at their centre', async () => {
+      const res = await api().get(jih(SIGNED_IN_PATH)).set(getAuthHeader('test-reception-refund'))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({
+        subject: TEST_IDENTITIES['test-reception-refund'].subject,
+        email: TEST_IDENTITIES['test-reception-refund'].email,
+        emailVerified: true,
+        twoFactor: true,
+        platformAdmin: false,
+        staff: staffOf(staffIds['test-reception-refund'], StaffRoleEnum.RECEPTION, true, true),
+      })
+    })
+
+    it('has no membership for the same staff at another centre', async () => {
+      const res = await api().get(centreUrl('sever', SIGNED_IN_PATH)).set(getAuthHeader('test-reception'))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(expect.objectContaining({ twoFactor: true, staff: null }))
+    })
+
+    it('marks a platform admin only after two factors (XC-20)', async () => {
+      const withOtp = await api().get(jih(SIGNED_IN_PATH)).set(getAuthHeader('test-platform-admin'))
+      expect(withOtp.body).toEqual(expect.objectContaining({ twoFactor: true, platformAdmin: true, staff: null }))
+      const withoutOtp = await api()
+        .get(jih(SIGNED_IN_PATH))
+        .set(getAuthHeader('test-platform-admin', { twoFactor: false }))
+      expect(withoutOtp.body).toEqual(expect.objectContaining({ twoFactor: false, platformAdmin: false }))
+    })
+  })
+
+  describe(`[GET] ${RECEPTION_PATH} (Access.staff(reception), method override)`, () => {
+    it('has the full staff security matrix', async () => {
+      await expectStaffProtected(app, 'get', jih(RECEPTION_PATH), { minRole: StaffRoleEnum.RECEPTION })
+    })
+
+    it('answers 403 TWO_FACTOR_REQUIRED to staff without otp in amr (XC-15)', async () => {
+      const res = await api()
+        .get(jih(RECEPTION_PATH))
+        .set(getAuthHeader('test-reception', { twoFactor: false }))
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({
+        statusCode: 403,
+        code: 'TWO_FACTOR_REQUIRED',
+        message: 'Staff routes require a sign-in with two factors.',
+      })
+    })
+
+    it('lets reception and a centre admin in (centre_admin includes reception)', async () => {
+      const reception = await api().get(jih(RECEPTION_PATH)).set(getAuthHeader('test-reception'))
+      expect(reception.status).toBe(200)
+      expect(reception.body.staff).toEqual(staffOf(staffIds['test-reception'], StaffRoleEnum.RECEPTION))
+      const admin = await api().get(jih(RECEPTION_PATH)).set(getAuthHeader('test-centre-admin'))
+      expect(admin.status).toBe(200)
+      expect(admin.body.staff).toEqual(staffOf(staffIds['test-centre-admin'], StaffRoleEnum.CENTRE_ADMIN))
+    })
+
+    it('answers staff of another centre exactly like a route that does not exist (XC-3)', async () => {
+      const foreign = await api().get(centreUrl('sever', RECEPTION_PATH)).set(getAuthHeader('test-reception'))
+      const missing = await api()
+        .get(centreUrl('sever', `/${PROBE}/no-such-route`))
+        .set(getAuthHeader('test-reception'))
+      expect(foreign.status).toBe(404)
+      expect(foreign.body).toEqual({
+        statusCode: 404,
+        code: 'NOT_FOUND',
+        message: `Cannot GET ${centreUrl('sever', RECEPTION_PATH)}`,
+      })
+      expect(missing.body).toEqual({
+        statusCode: 404,
+        code: 'NOT_FOUND',
+        message: `Cannot GET ${centreUrl('sever', `/${PROBE}/no-such-route`)}`,
+      })
+    })
+
+    it('revokes at once: a deactivated member with a still-valid token gets 404 on the next request', async () => {
+      const token = getAuthHeader('test-reception-refund')
+      await api().get(jih(RECEPTION_PATH)).set(token).expect(200)
+      await db.staffMember.update({
+        where: { id: staffIds['test-reception-refund'] },
+        data: { deactivatedAt: new Date() },
+      })
+      try {
+        const res = await api().get(jih(RECEPTION_PATH)).set(token)
+        expect(res.status).toBe(404)
+        expect(res.body.code).toBe('NOT_FOUND')
+        const signedIn = await api().get(jih(SIGNED_IN_PATH)).set(token)
+        expect(signedIn.body.staff).toBeNull()
+      } finally {
+        await db.staffMember.update({ where: { id: staffIds['test-reception-refund'] }, data: { deactivatedAt: null } })
+      }
+    })
+  })
+
+  describe(`[GET] ${ADMIN_PATH} (Access.staff(centre_admin), class level)`, () => {
+    it('has the full staff security matrix, reception included', async () => {
+      await expectStaffProtected(app, 'get', jih(ADMIN_PATH), { minRole: StaffRoleEnum.CENTRE_ADMIN })
+    })
+
+    it('answers 403 FORBIDDEN to reception with two factors', async () => {
+      const res = await api().get(jih(ADMIN_PATH)).set(getAuthHeader('test-reception-refund'))
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ statusCode: 403, code: 'FORBIDDEN', message: 'Your role does not allow this.' })
+    })
+
+    it('lets the centre admin in', async () => {
+      const res = await api().get(jih(ADMIN_PATH)).set(getAuthHeader('test-centre-admin'))
+      expect(res.status).toBe(200)
+      expect(res.body.staff).toEqual(staffOf(staffIds['test-centre-admin'], StaffRoleEnum.CENTRE_ADMIN))
+    })
+  })
+})

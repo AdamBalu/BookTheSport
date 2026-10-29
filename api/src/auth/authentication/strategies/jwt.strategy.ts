@@ -18,6 +18,9 @@ export abstract class JwtStrategy extends PassportStrategy(Strategy) {
       lastname: payload.family_name,
       groups: payload.groups,
       image: payload.picture,
+      emailVerified: payload.email_verified,
+      amr: Array.isArray(payload.amr) ? payload.amr : [],
+      authTime: typeof payload.auth_time === 'number' ? new Date(payload.auth_time * 1_000) : null,
     }
   }
 

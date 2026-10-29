@@ -31,19 +31,6 @@ datasource db {
   // only via a driver adapter — see src/prisma/prisma.client.ts.
 }
 
-/// agent-stack:sample-module (deletable)
-model DemoItem {
-  id   Int    @id @default(autoincrement())
-  name String
-
-  // audit block — copy verbatim into every model (Prisma has no model inheritance)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
-
-  @@map("demo_item")
-}
-
 enum CentreStatus {
   active
   suspended

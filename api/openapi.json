@@ -42,126 +42,6 @@
         ]
       }
     },
-    "/demo/items": {
-      "get": {
-        "operationId": "Demo_getAll",
-        "parameters": [
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 100,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageNumber",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 0,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetManyAndCount"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "demo: items"
-        ]
-      },
-      "post": {
-        "operationId": "Demo_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DemoItemPostReqDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DemoItemDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "demo: items"
-        ]
-      }
-    },
-    "/demo/items/{id}": {
-      "get": {
-        "operationId": "Demo_get",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DemoItemDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "demo: items"
-        ]
-      },
-      "delete": {
-        "operationId": "Demo_delete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "demo: items"
-        ]
-      }
-    },
     "/health": {
       "get": {
         "operationId": "Health_check",
@@ -459,7 +339,19 @@
           "UNAUTHORIZED",
           "FORBIDDEN",
           "RATE_LIMITED",
-          "INTERNAL"
+          "INTERNAL",
+          "EMAIL_NOT_VERIFIED",
+          "PROFILE_EXISTS",
+          "PROFILE_NOT_FOUND",
+          "INVALID_PHONE",
+          "EMAIL_TAKEN",
+          "ACCOUNT_CONFLICT",
+          "TWO_FACTOR_REQUIRED",
+          "STAFF_EXISTS",
+          "LAST_CENTRE_ADMIN",
+          "OWN_ACCESS_CHANGE",
+          "STAFF_ALREADY_ACTIVE",
+          "IDENTITY_UNAVAILABLE"
         ]
       },
       "ErrorDto": {
@@ -489,72 +381,6 @@
           "statusCode",
           "code",
           "message"
-        ]
-      },
-      "DemoItemDto": {
-        "type": "object",
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "createdAt",
-          "updatedAt",
-          "id",
-          "name"
-        ]
-      },
-      "GetManyAndCount": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DemoItemDto"
-            }
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "pageNumber": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "data",
-          "pageSize",
-          "pageNumber",
-          "pageCount",
-          "total"
-        ]
-      },
-      "DemoItemPostReqDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
         ]
       }
     }

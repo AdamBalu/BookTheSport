@@ -13,7 +13,9 @@ import { JwtAuthGuard } from './authentication/jwt-auth.guard'
 import { JwtJwksStrategy } from './authentication/strategies/jwt.jwks.strategy'
 import { JwtKeyStrategy } from './authentication/strategies/jwt.key.strategy'
 import { JwtStrategy } from './authentication/strategies/jwt.strategy'
-import { RolesGuard } from './authorization/roles.guard'
+import { AccessGuard } from './authorization/access.guard'
+import { ActorContextStore } from './authorization/actor-context.store'
+import { StaffAccessReader } from './authorization/staff-access.reader'
 
 @Module({
   imports: [PassportModule, LoggingModule, AppConfigModule, TenancyModule, ThrottlingModule],
@@ -26,11 +28,15 @@ import { RolesGuard } from './authorization/roles.guard'
           : moduleRef.create<JwtKeyStrategy>(JwtKeyStrategy),
       inject: [AppConfigService, ModuleRef],
     },
-    // The one ordered global guard list (design §b): unknown centre 404 → rate limit 429 → 401 → 403.
+    StaffAccessReader,
+    ActorContextStore,
+    // The one ordered global guard list (design §b, ADR-0016 draft): unknown centre 404 → rate limit 429 → 401 →
+    // access (deny by default; not staff here 404, no 2FA 403, role too low 403).
     { provide: APP_GUARD, useClass: CentreGuard },
     { provide: APP_GUARD, useClass: CentreThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: AccessGuard },
   ],
+  exports: [ActorContextStore, StaffAccessReader],
 })
 export class AuthModule {}

@@ -10,9 +10,7 @@ type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
 const SEVER_SITE_ID = 'a1b2c3d4-0000-4000-8000-000000000999'
 const RLS_VIOLATION = /row-level security policy/
 /** Platform tables bts_app may write. Each entry carries its reason. */
-const PLATFORM_WRITE_ALLOWLIST = [
-  'demo_item', // agent-stack sample module, written by the demo routes until accounts-sign-in removes it (ADR-0001)
-]
+const PLATFORM_WRITE_ALLOWLIST: string[] = []
 
 /**
  * ADR-0004 / ADR-0010, enforced from the catalog: every future tenant table is covered without editing this spec.

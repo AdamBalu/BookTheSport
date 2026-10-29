@@ -1,7 +1,8 @@
 import { Prisma } from '../../generated/prisma'
 
 /** Models that are soft-deleted. Reads are filtered to active rows; use softDelete() instead of delete. */
-const SOFT_DELETE_MODELS: readonly string[] = ['DemoItem']
+// None yet: ERD Choice 7 limits it to CustomerNote, OpeningException and BookingWatch, which arrive with their cards.
+const SOFT_DELETE_MODELS: readonly string[] = []
 
 /** The only part of a read's args this extension touches. */
 interface WhereArgs {

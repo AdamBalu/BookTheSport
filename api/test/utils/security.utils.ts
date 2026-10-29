@@ -1,16 +1,42 @@
 import { INestApplication } from '@nestjs/common'
-import { JwtService } from '@nestjs/jwt'
 import request from 'supertest'
 
-import { Role } from '../../src/auth/authorization/role.enum'
+import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { getAuthHeader } from './auth.utils'
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
-/** The mandatory security triple for a role-protected route: 401 without a token, 401 with a garbage token, 403 with an insufficient role. */
-export async function expectRoleProtected(app: INestApplication, method: Method, url: string, insufficientRole: Role) {
+/** 401 without a token and with a garbage token: the floor for every `Access.*` route. */
+export async function expectSignedIn(app: INestApplication, method: Method, url: string) {
   const server = app.getHttpServer()
   await request(server)[method](url).expect(401)
   await request(server)[method](url).set({ Authorization: 'Bearer garbage' }).expect(401)
-  await request(server)[method](url).set(getAuthHeader(new JwtService(), insufficientRole)).expect(403)
+}
+
+/**
+ * The security matrix of an `Access.staff(minRole)` route at a jih url (seeded identities): 401 / 401, 404 for a
+ * customer and for a platform admin (no membership here, XC-3 / XC-20), 403 TWO_FACTOR_REQUIRED for staff without
+ * `otp`, and 403 FORBIDDEN for reception on a centre_admin route. Foreign-centre staff (404) need a second centre's
+ * url: assert that in the spec.
+ */
+export async function expectStaffProtected(
+  app: INestApplication,
+  method: Method,
+  url: string,
+  { minRole }: { minRole: StaffRoleEnum },
+) {
+  const server = app.getHttpServer()
+  await expectSignedIn(app, method, url)
+  for (const identity of ['test-customer', 'test-platform-admin'] as const) {
+    const res = await request(server)[method](url).set(getAuthHeader(identity))
+    expect({ identity, status: res.status, code: res.body.code }).toEqual({ identity, status: 404, code: 'NOT_FOUND' })
+  }
+  const noOtp = await request(server)
+    [method](url)
+    .set(getAuthHeader('test-centre-admin', { twoFactor: false }))
+  expect({ status: noOtp.status, code: noOtp.body.code }).toEqual({ status: 403, code: 'TWO_FACTOR_REQUIRED' })
+  if (minRole === StaffRoleEnum.CENTRE_ADMIN) {
+    const reception = await request(server)[method](url).set(getAuthHeader('test-reception'))
+    expect({ status: reception.status, code: reception.body.code }).toEqual({ status: 403, code: 'FORBIDDEN' })
+  }
 }

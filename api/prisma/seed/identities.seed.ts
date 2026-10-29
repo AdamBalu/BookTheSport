@@ -4,7 +4,7 @@ import { CENTRE_IDS } from './centres.seed'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
 
-type TestUsername =
+export type TestUsername =
   | 'test-customer'
   | 'test-claimer'
   | 'test-reception'

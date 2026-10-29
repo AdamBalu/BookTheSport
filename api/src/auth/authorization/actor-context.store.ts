@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common'
+import { ClsService, ClsStore } from 'nestjs-cls'
+
+import { StaffAccess } from './staff-access.reader'
+
+/** Who is calling, as `AccessGuard` established it for this request. */
+export interface ActorContext {
+  /** The token `sub` (Keycloak user id). */
+  subject: string
+  email: string
+  emailVerified: boolean
+  /** The token's `amr` contains `otp`. */
+  twoFactor: boolean
+  /** Realm role `platform_admin` and signed in with 2FA (XC-20). */
+  platformAdmin: boolean
+  /** The active membership at the resolved centre, or null (customer, platform admin, no centre). */
+  staff: StaffAccess | null
+}
+
+interface ActorClsStore extends ClsStore {
+  actor?: ActorContext
+}
+
+/** The typed CLS key `actor`: set by `AccessGuard` on every `Access.*` route, read by the handlers behind it. */
+@Injectable()
+export class ActorContextStore {
+  constructor(private readonly cls: ClsService<ActorClsStore>) {}
+
+  get(): ActorContext {
+    const actor = this.cls.isActive() ? this.cls.get('actor') : undefined
+    if (!actor) throw new Error('The actor context is read outside a route guarded by Access.*.')
+    return actor
+  }
+
+  set(actor: ActorContext): void {
+    this.cls.set('actor', actor)
+  }
+}
