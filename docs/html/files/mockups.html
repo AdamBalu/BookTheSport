@@ -262,6 +262,48 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .tline .lab:has(.attrs){overflow:visible}
 .tline.has-attrs{--lab:150px}
 .tline.has-attrs.desk-tl{--lab:150px}
+/* toggles on surfaces: canvas background so they read on white */
+.card .seg,.dialog .seg,.sheet .seg,.dock .seg,.hovercard .seg{background:var(--bg);box-shadow:none}
+/* white controls on white surfaces: canvas fill so their edge always reads */
+.card .btn.secondary,.dialog .btn.secondary,.sheet .btn.secondary,.dock .btn.secondary,.hovercard .btn.secondary,.pop .btn.secondary,.list .btn.secondary,.card .btn.danger,.dialog .btn.danger,.sheet .btn.danger,.dock .btn.danger,.hovercard .btn.danger,.pop .btn.danger,.list .btn.danger,.card .input,.dialog .input,.sheet .input,.dock .input,.hovercard .input,.pop .input,.list .input,.card .select-btn,.dialog .select-btn,.sheet .select-btn,.dock .select-btn,.hovercard .select-btn,.pop .select-btn,.list .select-btn,.card .chip:not(.on),.dialog .chip:not(.on),.sheet .chip:not(.on),.dock .chip:not(.on),.hovercard .chip:not(.on),.pop .chip:not(.on),.list .chip:not(.on){background:var(--bg);box-shadow:none}
+.card .btn.secondary:hover,.dialog .btn.secondary:hover,.sheet .btn.secondary:hover,.dock .btn.secondary:hover,.hovercard .btn.secondary:hover,.pop .btn.secondary:hover,.list .btn.secondary:hover,.card .select-btn:hover,.dialog .select-btn:hover,.sheet .select-btn:hover,.dock .select-btn:hover,.hovercard .select-btn:hover,.pop .select-btn:hover,.list .select-btn:hover,.card .chip:not(.on):hover,.dialog .chip:not(.on):hover,.sheet .chip:not(.on):hover,.dock .chip:not(.on):hover,.hovercard .chip:not(.on):hover,.pop .chip:not(.on):hover,.list .chip:not(.on):hover{background:var(--primary-tint)}
+.card .input:focus,.dialog .input:focus,.sheet .input:focus,.dock .input:focus,.hovercard .input:focus,.pop .input:focus,.list .input:focus,.card .input.focus,.dialog .input.focus,.sheet .input.focus,.dock .input.focus,.hovercard .input.focus,.pop .input.focus,.list .input.focus{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary)}
+.card.flat .btn.secondary,.card.flat .btn.danger,.card.flat .select-btn,.card.flat .chip:not(.on),.card.flat .input,.card.flat .seg{background:var(--paper);box-shadow:var(--shadow-card)}
+.card.flat .btn.secondary:hover,.card.flat .select-btn:hover,.card.flat .chip:not(.on):hover{background:var(--primary-tint)}
+/* dropdown popover */
+.pop{background:var(--paper);border-radius:16px;box-shadow:0 18px 40px -18px rgba(20,32,43,.45),var(--shadow-card);padding:6px;display:flex;flex-direction:column;gap:2px;min-width:260px}
+.pop .pop-h{font-size:12px;font-weight:700;color:var(--text-secondary);padding:8px 12px 4px}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;font-size:15px;transition:background-color var(--track-out) linear}
+.opt:hover{background:var(--primary-tint);transition-duration:var(--track-in)}
+.opt .ti{color:var(--text-secondary)}
+.opt .grow{min-width:0}
+.opt .ok{color:var(--primary);visibility:hidden}
+.opt.sel{font-weight:600;color:var(--primary-strong)}
+.opt.sel .ok{visibility:visible}
+.opt.dis{opacity:.45;cursor:default}
+.opt.dis:hover{background:transparent}
+.anchor{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+/* month calendar */
+.mcal-wrap{background:var(--paper);border-radius:16px;box-shadow:0 18px 40px -18px rgba(20,32,43,.45),var(--shadow-card);padding:14px;width:340px;max-width:100%}
+.sheet .mcal-wrap{box-shadow:none;padding:0;width:100%}
+.mcal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mcal .wd{font-size:11px;font-weight:700;color:var(--text-secondary);text-align:center;padding:4px 0}
+.mcal .d{height:44px;border:none;background:transparent;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);cursor:pointer;transition:background-color var(--track-out) linear}
+.mcal .d:hover{background:var(--primary-tint);transition-duration:var(--track-in)}
+.mcal .d i{width:5px;height:5px;border-radius:3px;background:transparent}
+.mcal .d.free i{background:var(--primary)}
+.mcal .d.full i{background:var(--divider)}
+.mcal .d.full{color:var(--text-secondary)}
+.mcal .d.past{color:var(--text-secondary);opacity:.4;cursor:default}
+.mcal .d.past:hover{background:transparent}
+.mcal .d.today{box-shadow:inset 0 0 0 1.5px var(--text)}
+.mcal .d.sel{background:var(--primary);color:var(--on-primary)}
+.mcal .d.sel i{background:var(--on-primary)}
+.mcal .d.out{visibility:hidden}
+.mcal .d.rs,.mcal .d.re{background:var(--primary);color:var(--on-primary)}
+.mcal .d.in{background:var(--primary-tint);border-radius:0;color:var(--primary-strong)}
+.mcal .d.rs{border-radius:12px 0 0 12px}.mcal .d.re{border-radius:0 12px 12px 0}
 /* reception calendar */
 .cal{display:grid;position:relative;background:var(--paper);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:visible}
 .cal .ch{position:sticky;top:0;font-size:13px;font-weight:700;padding:12px 8px;text-align:center;border-bottom:1px solid var(--divider);background:var(--paper);border-radius:var(--radius) var(--radius) 0 0}
@@ -3547,6 +3589,85 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 
 </section>
 
+
+<section class="group" id="group-components">
+  <h2>Shared components — open states</h2>
+  <p class="cap">States the screens above only show closed: dropdowns open and date pickers. On desktop they open as popovers under their trigger; on a phone as a bottom sheet. Implementation note (spec §6): MUI Select / Autocomplete themed with these tokens; dates on MUI's free DateCalendar. The range picker below is built on the free calendar, because MUI's DateRangePicker is a paid Pro component.</p>
+
+  <section class="screen" id="screen-component-dropdown">
+    <header class="screen-h">
+      <span class="refs">BKG-18, RES-8, BKG-14</span>
+      <h3>Dropdown — open</h3>
+      <p>Left: the activity dropdown open on desktop (current choice checked, an out-of-season activity disabled with the reason). Middle: "změnit kurt" on desktop — only the courts free for the chosen time, each with its attribute icons and tooltips. Right: the same court choice as a bottom sheet on a phone. Keyboard: arrows move, Enter picks, Esc closes; long lists (customers, staff) add a search field on top.</p>
+    </header>
+    <div class="stage">
+      <div class="anchor">
+        <button class="select-btn" aria-expanded="true"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
+        <div class="pop" role="listbox" aria-label="Sport">
+          <div class="opt sel" role="option" aria-selected="true"><span class="ti"><svg><use href="#i-court"/></svg></span><span class="grow">Squash</span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt" role="option"><span class="ti"><svg><use href="#i-court"/></svg></span><span class="grow">Badminton</span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt" role="option"><span class="ti"><svg><use href="#i-court"/></svg></span><span class="grow">Padel</span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt" role="option"><span class="ti"><svg><use href="#i-court"/></svg></span><span class="grow">Tenis</span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt dis" role="option" aria-disabled="true"><span class="ti"><svg><use href="#i-sun"/></svg></span><span class="grow">Beach volejbal <span class="cap">· mimo sezónu</span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+        </div>
+      </div>
+      <div class="anchor">
+        <p class="cap">Sobota 1. 11. · 15:00–16:00 · Tenis</p>
+        <div class="pop" role="listbox" aria-label="Kurt" style="min-width:320px">
+          <p class="pop-h">Volné kurty v tento čas</p>
+          <div class="opt sel" role="option" aria-selected="true"><span class="grow">Kurt 3</span><span class="attrs"><span class="attr" tabindex="0" data-tip="Koberec" aria-label="Koberec"><svg><use href="#i-carpet"/></svg></span><span class="attr" tabindex="0" data-tip="Hala" aria-label="Hala"><svg><use href="#i-indoor"/></svg></span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt" role="option"><span class="grow">Kurt 4</span><span class="attrs"><span class="attr" tabindex="0" data-tip="Beton" aria-label="Beton"><svg><use href="#i-hard"/></svg></span><span class="attr" tabindex="0" data-tip="Hala" aria-label="Hala"><svg><use href="#i-indoor"/></svg></span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+          <div class="opt" role="option"><span class="grow">Kurt 1</span><span class="attrs"><span class="attr" tabindex="0" data-tip="Antuka" aria-label="Antuka"><svg><use href="#i-clay"/></svg></span><span class="attr" tabindex="0" data-tip="Venkovní kurt" aria-label="Venkovní kurt"><svg><use href="#i-sun"/></svg></span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+        </div>
+      </div>
+      <div class="phone" style="min-height:560px">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content" style="justify-content:flex-end;padding:0;background:var(--scrim)">
+          <div class="sheet">
+            <div class="grabber"></div>
+            <div class="row between"><p class="t-card">Vyberte kurt</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+            <p class="cap">Sobota 1. 11. · 15:00–16:00 · stejná cena</p>
+            <div class="list">
+              <div class="item opt sel" role="option" aria-selected="true"><span class="grow">Kurt 3</span><span class="attrs"><span class="attr" tabindex="0" data-tip="Koberec" aria-label="Koberec"><svg><use href="#i-carpet"/></svg></span><span class="attr" tabindex="0" data-tip="Hala" aria-label="Hala"><svg><use href="#i-indoor"/></svg></span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+              <div class="item opt" role="option"><span class="grow">Kurt 4</span><span class="attrs"><span class="attr" tabindex="0" data-tip="Beton" aria-label="Beton"><svg><use href="#i-hard"/></svg></span><span class="attr" tabindex="0" data-tip="Hala" aria-label="Hala"><svg><use href="#i-indoor"/></svg></span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+              <div class="item opt" role="option"><span class="grow">Kurt 1</span><span class="attrs"><span class="attr" tabindex="0" data-tip="Antuka" aria-label="Antuka"><svg><use href="#i-clay"/></svg></span><span class="attr" tabindex="0" data-tip="Venkovní kurt" aria-label="Venkovní kurt"><svg><use href="#i-sun"/></svg></span></span><span class="ti ok"><svg><use href="#i-check"/></svg></span></div>
+            </div>
+            <button class="btn block">Potvrdit Kurt 3</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-component-date-picker">
+    <header class="screen-h">
+      <span class="refs">BKG-1, BKG-15, PRC-1, RES-2</span>
+      <h3>Date pickers</h3>
+      <p>Customer (left, desktop popover; middle, phone sheet): opened from a calendar button at the end of the date chips for dates further out. Each day carries an availability dot (accent = something free, grey = sold out); past days are faded and today is outlined. Admin (right): a date range for price-list validity and closures, built on the free calendar: first click sets the start, second the end, the days between are tinted.</p>
+    </header>
+    <div class="stage">
+      <div class="anchor">
+        <button class="select-btn" aria-expanded="true"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Jiné datum<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
+        <div class="mcal-wrap"><div class="mcal-h"><button class="icon-btn" aria-label="Předchozí měsíc"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="lbl">Listopad 2026</p><button class="icon-btn" aria-label="Další měsíc"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button></div><div class="mcal"><span class="wd">Po</span><span class="wd">Út</span><span class="wd">St</span><span class="wd">Čt</span><span class="wd">Pá</span><span class="wd">So</span><span class="wd">Ne</span><span class="d out"></span><span class="d out"></span><span class="d out"></span><span class="d out"></span><span class="d out"></span><span class="d out"></span><button class="d  full" aria-label="1. listopadu">1<i></i></button><button class="d  free" aria-label="2. listopadu">2<i></i></button><button class="d  full" aria-label="3. listopadu">3<i></i></button><button class="d  full" aria-label="4. listopadu">4<i></i></button><button class="d  full" aria-label="5. listopadu">5<i></i></button><button class="d  free" aria-label="6. listopadu">6<i></i></button><button class="d  full" aria-label="7. listopadu">7<i></i></button><button class="d  free" aria-label="8. listopadu">8<i></i></button><button class="d  free" aria-label="9. listopadu">9<i></i></button><button class="d  full" aria-label="10. listopadu">10<i></i></button><button class="d sel free" aria-label="11. listopadu">11<i></i></button><button class="d  free" aria-label="12. listopadu">12<i></i></button><button class="d  free" aria-label="13. listopadu">13<i></i></button><button class="d  free" aria-label="14. listopadu">14<i></i></button><button class="d  free" aria-label="15. listopadu">15<i></i></button><button class="d  free" aria-label="16. listopadu">16<i></i></button><button class="d  free" aria-label="17. listopadu">17<i></i></button><button class="d  free" aria-label="18. listopadu">18<i></i></button><button class="d  free" aria-label="19. listopadu">19<i></i></button><button class="d  free" aria-label="20. listopadu">20<i></i></button><button class="d  free" aria-label="21. listopadu">21<i></i></button><button class="d  free" aria-label="22. listopadu">22<i></i></button><button class="d  free" aria-label="23. listopadu">23<i></i></button><button class="d  free" aria-label="24. listopadu">24<i></i></button><button class="d  free" aria-label="25. listopadu">25<i></i></button><button class="d  free" aria-label="26. listopadu">26<i></i></button><button class="d  free" aria-label="27. listopadu">27<i></i></button><button class="d  free" aria-label="28. listopadu">28<i></i></button><button class="d  free" aria-label="29. listopadu">29<i></i></button><button class="d  free" aria-label="30. listopadu">30<i></i></button></div><div class="legend" style="margin-top:10px"><span><i style="width:6px;height:6px;border-radius:3px;background:var(--primary)"></i>Volno</span><span><i style="width:6px;height:6px;border-radius:3px;background:var(--divider)"></i>Plno</span></div></div>
+      </div>
+      <div class="phone" style="min-height:640px">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content" style="justify-content:flex-end;padding:0;background:var(--scrim)">
+          <div class="sheet">
+            <div class="grabber"></div>
+            <div class="row between"><p class="t-card">Vyberte den</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+            <div class="mcal-wrap"><div class="mcal-h"><button class="icon-btn" aria-label="Předchozí měsíc"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="lbl">Říjen 2026</p><button class="icon-btn" aria-label="Další měsíc"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button></div><div class="mcal"><span class="wd">Po</span><span class="wd">Út</span><span class="wd">St</span><span class="wd">Čt</span><span class="wd">Pá</span><span class="wd">So</span><span class="wd">Ne</span><span class="d out"></span><span class="d out"></span><span class="d out"></span><button class="d past" aria-label="1. října">1<i></i></button><button class="d past" aria-label="2. října">2<i></i></button><button class="d past" aria-label="3. října">3<i></i></button><button class="d past" aria-label="4. října">4<i></i></button><button class="d past" aria-label="5. října">5<i></i></button><button class="d past" aria-label="6. října">6<i></i></button><button class="d past" aria-label="7. října">7<i></i></button><button class="d past" aria-label="8. října">8<i></i></button><button class="d past" aria-label="9. října">9<i></i></button><button class="d past" aria-label="10. října">10<i></i></button><button class="d past" aria-label="11. října">11<i></i></button><button class="d past" aria-label="12. října">12<i></i></button><button class="d past" aria-label="13. října">13<i></i></button><button class="d past" aria-label="14. října">14<i></i></button><button class="d past" aria-label="15. října">15<i></i></button><button class="d past" aria-label="16. října">16<i></i></button><button class="d past" aria-label="17. října">17<i></i></button><button class="d past" aria-label="18. října">18<i></i></button><button class="d past" aria-label="19. října">19<i></i></button><button class="d past" aria-label="20. října">20<i></i></button><button class="d past" aria-label="21. října">21<i></i></button><button class="d past" aria-label="22. října">22<i></i></button><button class="d past" aria-label="23. října">23<i></i></button><button class="d past" aria-label="24. října">24<i></i></button><button class="d past" aria-label="25. října">25<i></i></button><button class="d past" aria-label="26. října">26<i></i></button><button class="d past" aria-label="27. října">27<i></i></button><button class="d past" aria-label="28. října">28<i></i></button><button class="d past" aria-label="29. října">29<i></i></button><button class="d today free" aria-label="30. října">30<i></i></button><button class="d full" aria-label="31. října">31<i></i></button></div></div>
+            <button class="btn block">Zobrazit čtvrtek 30. 10.</button>
+          </div>
+        </div>
+      </div>
+      <div class="anchor">
+        <div class="row" style="gap:8px"><div class="field"><label>Platí od</label><input class="input focus" value="3. 11. 2026" style="width:150px"></div><div class="field"><label>Platí do</label><input class="input" value="9. 11. 2026" style="width:150px"></div></div>
+        <div class="mcal-wrap"><div class="mcal-h"><button class="icon-btn" aria-label="Předchozí měsíc"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="lbl">Listopad 2026</p><button class="icon-btn" aria-label="Další měsíc"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button></div><div class="mcal"><span class="wd">Po</span><span class="wd">Út</span><span class="wd">St</span><span class="wd">Čt</span><span class="wd">Pá</span><span class="wd">So</span><span class="wd">Ne</span><span class="d out"></span><span class="d out"></span><span class="d out"></span><span class="d out"></span><span class="d out"></span><span class="d out"></span><button class="d " aria-label="1. listopadu">1</button><button class="d " aria-label="2. listopadu">2</button><button class="d rs" aria-label="3. listopadu">3</button><button class="d in" aria-label="4. listopadu">4</button><button class="d in" aria-label="5. listopadu">5</button><button class="d in" aria-label="6. listopadu">6</button><button class="d in" aria-label="7. listopadu">7</button><button class="d in" aria-label="8. listopadu">8</button><button class="d re" aria-label="9. listopadu">9</button><button class="d " aria-label="10. listopadu">10</button><button class="d " aria-label="11. listopadu">11</button><button class="d " aria-label="12. listopadu">12</button><button class="d " aria-label="13. listopadu">13</button><button class="d " aria-label="14. listopadu">14</button><button class="d " aria-label="15. listopadu">15</button><button class="d " aria-label="16. listopadu">16</button><button class="d " aria-label="17. listopadu">17</button><button class="d " aria-label="18. listopadu">18</button><button class="d " aria-label="19. listopadu">19</button><button class="d " aria-label="20. listopadu">20</button><button class="d " aria-label="21. listopadu">21</button><button class="d " aria-label="22. listopadu">22</button><button class="d " aria-label="23. listopadu">23</button><button class="d " aria-label="24. listopadu">24</button><button class="d " aria-label="25. listopadu">25</button><button class="d " aria-label="26. listopadu">26</button><button class="d " aria-label="27. listopadu">27</button><button class="d " aria-label="28. listopadu">28</button><button class="d " aria-label="29. listopadu">29</button><button class="d " aria-label="30. listopadu">30</button></div><div class="row between" style="margin-top:12px"><span class="cap">7 dní</span><button class="btn sm">Použít</button></div></div>
+      </div>
+    </div>
+  </section>
+</section>
 </main>
 </div>
 

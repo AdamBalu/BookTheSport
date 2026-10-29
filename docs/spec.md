@@ -358,6 +358,8 @@ Binding architectural rules from the handoff:
 - **ARC-4** The centre's look is applied before the first paint (TEN-4). With a single-page web app this means the centre's design values are delivered with the initial HTML for the requested address. The mechanism is software-architect's decision.
 - **ARC-5** Tenancy enforcement with row-level security (XC-2) and the no-overlap exclusion constraint (XC-7) are part of the first migrations.
 
+- **ARC-6** Dropdowns and date pickers have designed open states (mockups: screen-component-dropdown, screen-component-date-picker): popovers on desktop, bottom sheets on phones, full keyboard support. Dates use MUI's free DateCalendar; the admin date range is built on it, because MUI's DateRangePicker is a paid Pro component (MUI X Pro licence) and must not be adopted without an ADR. The customer date picker shows per-day availability (free / sold out).
+
 Open architecture decisions, for software-architect's stack-lock follow-ups:
 
 - [OPEN QUESTION: Keycloak tenant model. Recommendation (call): one realm for all centres; staff carry their centre memberships and roles as token claims; customers are one identity across centres with a profile per centre.]
