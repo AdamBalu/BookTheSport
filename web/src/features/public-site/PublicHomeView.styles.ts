@@ -130,6 +130,9 @@ export const MapImage = styled('img')({
 export const Attribution = styled('a')(({ theme }) => ({
   ...theme.typography.legend,
   alignSelf: 'flex-end',
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: tokens.space.minTarget,
   color: theme.vars.palette.text.secondary,
   ...focusRing(theme),
 }))

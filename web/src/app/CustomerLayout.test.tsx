@@ -1,13 +1,13 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { jihCentre } from 'src/test/fixtures/centre-context'
-import { customerMe, customerProfile, meHandler } from 'src/test/mocks/me.mock'
+import { customerMe, customerProfile, meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { CustomerLayout } from './CustomerLayout'
-import { START_ROUTE } from './routes'
+import { PROFILE_ROUTE, STAFF_HOME_ROUTE, START_ROUTE } from './routes'
 
 const scriptName = 'Sportcentrum <script>alert(1)</script>'
 
@@ -43,17 +43,46 @@ describe('CustomerLayout', () => {
   it('gives a guest the sign-in instead of the account and the tab bar, and a signed-in user the reverse', async () => {
     const { auth, unmount } = renderWithProviders(<CustomerLayout />, { signedIn: false })
 
-    // The top bar is the desktop's; at jsdom's width it is hidden, its sign-in still renders.
-    const signIn = screen.getByRole('button', { name: 'Sign in', hidden: true })
+    // jsdom renders the phone layout: the desktop top bar (with its nav and sign-in) is hidden, not absent.
+    const navigations = screen.getAllByRole('navigation', { name: 'Main navigation', hidden: true })
+    expect(navigations).toHaveLength(1)
+    expect(navigations[0]?.closest('header')).not.toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Account', hidden: true })).not.toBeInTheDocument()
-    await userEvent.setup().click(signIn)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in', hidden: true }))
     expect(auth.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ state: { returnTo: START_ROUTE } }))
     unmount()
 
     renderWithProviders(<CustomerLayout />)
     expect(await screen.findByRole('link', { name: 'Account', hidden: true })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+    const tabBar = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(tabBar.closest('header')).toBeNull()
+    expect(within(tabBar).getByRole('link', { name: 'Profile' })).toHaveAttribute('href', PROFILE_ROUTE)
     expect(screen.queryByRole('button', { name: 'Sign in', hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('gives staff the way back to the staff shell and never the customer onboarding', async () => {
+    server.use(meHandler(() => staffMe('reception')))
+    renderWithProviders(<CustomerLayout />)
+
+    const tabBar = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(await within(tabBar).findByRole('link', { name: 'Admin' })).toHaveAttribute('href', STAFF_HOME_ROUTE)
+    expect(within(tabBar).queryByRole('link', { name: 'Profile' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Admin', hidden: true })).toHaveLength(2)
+  })
+
+  it('keeps the profile for staff who are customers here as well, and no admin link for a customer', async () => {
+    server.use(meHandler(() => ({ ...staffMe('centre_admin'), profile: customerProfile })))
+    const { unmount } = renderWithProviders(<CustomerLayout />)
+
+    const tabBar = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(await within(tabBar).findByRole('link', { name: 'Správa' })).toBeInTheDocument()
+    expect(within(tabBar).getByRole('link', { name: 'Profil' })).toBeInTheDocument()
+    unmount()
+
+    server.use(meHandler(() => customerMe))
+    renderWithProviders(<CustomerLayout />)
+    expect(await screen.findByRole('link', { name: 'Účet', hidden: true })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Správa', hidden: true })).not.toBeInTheDocument()
   })
 })

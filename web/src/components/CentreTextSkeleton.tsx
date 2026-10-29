@@ -9,7 +9,7 @@ const LINES = 4
 export const CentreTextSkeleton = () => {
   const { t } = useTranslation()
   return (
-    <TextCard aria-busy="true" aria-label={t('common.loading')}>
+    <TextCard role="status" aria-busy="true" aria-label={t('common.loading')}>
       {Array.from({ length: LINES }, (_, line) => (
         <Skeleton key={line} variant="text" />
       ))}

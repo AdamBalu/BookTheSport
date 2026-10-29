@@ -4,6 +4,7 @@ import { Button, Typography } from '@mui/material'
 import { MailIcon, PhoneIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { addressLines } from 'src/utils/address'
+import { mailtoHref, telHref } from 'src/utils/contactLinks'
 import { OSM_COPYRIGHT_URL, routeUrl } from 'src/utils/mapLinks'
 import { formatPhone } from 'src/utils/phone'
 
@@ -62,13 +63,13 @@ export const PublicHomeDetails = ({ site }: { site: PublicSiteDto }) => {
       {hasContacts && (
         <ListSurface as="section" aria-label={t('publicHome.contacts')}>
           {contactPhone && (
-            <ContactLink href={`tel:${contactPhone}`}>
+            <ContactLink href={telHref(contactPhone)}>
               <PhoneIcon />
               {formatPhone(contactPhone)}
             </ContactLink>
           )}
           {contactEmail && (
-            <ContactLink href={`mailto:${contactEmail}`}>
+            <ContactLink href={mailtoHref(contactEmail)}>
               <MailIcon />
               {contactEmail}
             </ContactLink>

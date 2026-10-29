@@ -66,6 +66,7 @@ export const jihLook: SiteLookDto = {
   secondary: '#F2C14E',
   fontPair: 'manrope',
   logo: jihCentre.look?.logo ?? null,
+  logoDocumentId: 'd0c00000-0000-4000-8000-000000000001',
   check: lookCheck({ accent: '#0F7C6E', secondary: '#F2C14E' }),
 }
 
@@ -99,6 +100,7 @@ export const publishLookHandler = (onBody: (body: UpdateSiteLookDto) => void) =>
       secondary: body.secondary,
       fontPair: body.fontPair,
       logo: jihLook.logo,
+      logoDocumentId: jihLook.logoDocumentId,
       check: lookCheck(body),
     })
   })

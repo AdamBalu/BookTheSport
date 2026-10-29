@@ -17,7 +17,12 @@ export const PublicHomeHero = ({ site }: { site: PublicSiteDto }) => {
   return (
     <Hero>
       {photos.length > 0 && (
-        <PhotoStrip role="region" aria-label={t('publicHome.photos')}>
+        <PhotoStrip
+          role="region"
+          aria-label={t('publicHome.photos')}
+          // More than one photo scrolls sideways; focus lets the keyboard scroll it.
+          tabIndex={photos.length > 1 ? 0 : undefined}
+        >
           {photos.map((photo, index) => (
             <Photo
               key={photo.url}

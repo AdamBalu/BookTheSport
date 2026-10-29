@@ -107,4 +107,22 @@ describe('PublicHomeView', () => {
 
     expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument()
   })
+
+  it('builds the e-mail link without letting the stored address add mail headers', async () => {
+    renderHome({ ...jihPublicSite, contactEmail: 'x?bcc=someone&subject=Hi@evil.cz' })
+
+    const link = await screen.findByRole('link', { name: 'x?bcc=someone&subject=Hi@evil.cz' })
+    expect(link).toHaveAttribute('href', 'mailto:x%3Fbcc%3Dsomeone%26subject%3DHi@evil.cz')
+    expect(link.getAttribute('href')).not.toMatch(/[?&=]/u)
+  })
+
+  it('lets the keyboard reach the photo strip only when it scrolls', async () => {
+    const { unmount } = renderHome(jihPublicSite)
+
+    expect(await screen.findByRole('region', { name: 'Photos of the centre' })).toHaveAttribute('tabindex', '0')
+    unmount()
+
+    renderHome({ ...jihPublicSite, photos: jihPublicSite.photos.slice(0, 1) })
+    expect(await screen.findByRole('region', { name: 'Photos of the centre' })).not.toHaveAttribute('tabindex')
+  })
 })

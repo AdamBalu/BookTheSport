@@ -12,7 +12,7 @@ const CONTACT_ROWS = 2
 export const PublicHomeSkeleton = () => {
   const { t } = useTranslation()
   return (
-    <Busy aria-busy="true" aria-label={t('common.loading')}>
+    <Busy role="status" aria-busy="true" aria-label={t('common.loading')}>
       <Hero as="div">
         <PhotoStrip as="div">
           <Skeleton variant="rectangular" width="100%" height="100%" />

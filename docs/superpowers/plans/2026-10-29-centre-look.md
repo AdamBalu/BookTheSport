@@ -205,6 +205,7 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - W3: `components/CentreText` splits on blank lines and renders each paragraph as text with `white-space: pre-line`; null → the empty note (`InfoNote tone=muted`). `components/TermsVersion`: "Verze N · platí od D" with the date on the centre's time zone calendar; version only when `updatedAt` is null. Onboarding's info card moved to the shared `components/InfoNote` (tone accent).
 - W3: onboarding: a "Zobrazit podmínky" text button under the terms consent card opens `TermsDialog` (read-only; `GET /site/public` fetched when it opens); the consent stays as it was.
 - W3: new `mockupTokens` (hero logo 56, hero photo 150 / 240, map image 120, reading column 720, hero-logo type 20/700) also regenerate the committed `keycloak/.../css/tokens.css` (`npm run keycloak-theme`; the web test enforces it).
+- W3 review: centre e-mail and phone links go through `utils/contactLinks` (`mailto:` + percent-encoded local part and domain, `tel:` keeps only `+` and digits), so a stored `x?bcc=…&subject=…@evil.cz` cannot add mail headers (M1). Staff in the customer shell (signed in at `/`) get a "Správa" link to `/admin` in the top bar and the tab bar, and "Profil" only when they have a customer profile at the centre, so the shell never sends staff into customer onboarding (M2). The photo strip is focusable (`tabIndex=0`) when it holds more than one photo (M3); the OSM attribution link is a 44 px target; the loading skeletons are `role=status` with `aria-busy`.
 
 ### Deviations
 
