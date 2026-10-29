@@ -147,6 +147,13 @@ These are expensive to add later and apply to every feature.
 - **XC-21 (P0)** An integration test exists for every booking and money rule.
 - **XC-22 (P0)** A test environment receives every release before production, and a release can be rolled back quickly.
 - **XC-23 (P2)** A security review happens before the first centre takes real money through the system.
+- **XC-25 (P0–P3) Ready for camps without a rewrite (owner).** Camps and kids' clubs are not in version 1, but version 1 is designed so they slot in later without changing existing tables or flows:
+  - **People are separate from accounts.** A booking records who booked and paid and, separately, who attends; in version 1 they are the same person. A later camp sign-up adds participants (children) to an account without restructuring.
+  - **Orders can be paid in instalments.** An order holds one or more due parts (version 1: one part; camps: a deposit now and the balance by a date), each settled through the ledger.
+  - **Cancellation rules are tiers by time before start in any unit.** Courts use hours (BKG-6); camps will use days and fixed amounts such as a non-refundable deposit.
+  - **Discount rules sit beside the price grid.** Rules such as sibling or repeat-week discounts, with a no-stacking option, are evaluated by the same pricing engine (PRC-7 snapshot).
+  - **Documents carry a sensitivity class.** The document store used for invoices and receipts supports per-document sensitivity, encryption, access logging and retention, ready for health and insurance documents.
+  - **Attendance is per person per day.** Check-in (CHK) writes an attendance record that can later hold several participants and several days.
 - **XC-24 (P0)** Visual checks of the base design on phone, tablet and desktop, with at least two different centre brandings (§4.1).
 
 ## 4. Functional requirements
@@ -164,7 +171,7 @@ These are expensive to add later and apply to every feature.
 
 - **AUTH-1 (P1)** A customer signs up with e-mail and password, verifies the e-mail, and can reset the password. Their sign-in works at every centre, while each centre holds its own customer profile and data **(call)**.
 - **AUTH-2 (P1)** A customer account holds name, e-mail and phone. Date of birth and address are asked only when a feature needs them, such as an invoice or a kids' camp.
-- **AUTH-3 (P1)** A customer can add **family members** (children or a partner) without their own login, and book, pay and check in on their behalf.
+- **AUTH-3 (P4, with camps; owner)** A customer can add **family members** (children or a partner) without their own login, and book, pay and check in on their behalf. Not in version 1: for court booking it adds little; it earns its place with camps and kids' clubs. Version 1 is built ready for it (XC-25).
 - **AUTH-4 (P0)** Staff accounts are created by the centre admin (or by the platform admin for the first admin) and always use two-factor sign-in.
 - **AUTH-5 (P1)** Reception can create a customer profile at the desk with just a name and a phone number, for walk-ins. The customer can later claim it by signing up with the same phone number or e-mail **(call)**.
 - **AUTH-6 (P1)** Signing in with Google or Apple is a later option; not required for version 1 **(call)**.
@@ -233,7 +240,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 ### 4.7 Customer search and customer card (CUS)
 
 - **CUS-1 (P1)** **One search box finds anyone instantly (owner)** by part of a name (ignoring diacritics and case), phone, e-mail, membership number or a scanned QR code. Results appear while typing, within 300 ms at the 95th percentile for a centre with 50,000 customers **(call)**.
-- **CUS-2 (P1)** The **customer card** shows, on one screen: contact details, customer groups with valid-until dates, student status, credit balance, passes with what is left, membership, today's and upcoming bookings, unpaid items, no-show and late-cancellation count, a booking block if any, family members, and staff notes.
+- **CUS-2 (P1)** The **customer card** shows, on one screen: contact details, customer groups with valid-until dates, student status, credit balance, passes with what is left, membership, today's and upcoming bookings, unpaid items, no-show and late-cancellation count, a booking block if any, and staff notes (family members join in P4).
 - **CUS-3 (P1)** Every action reception needs starts from the card: book, take payment, top up credit, sell a pass or voucher, mark student status, check in.
 - **CUS-4 (P1)** Staff can merge duplicate customer profiles.
 - **CUS-5 (P1)** Opening the card is a logged view of personal data (XC-16).
@@ -267,7 +274,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 
 - **PAS-1 (P3)** A **pass** is a product a centre defines: one or more services with a number of uses each (such as 5× squash plus 1× sauna plus 2× tennis), optional time-limited validity, and a price.
 - **PAS-2 (P3)** Passes are sold online and at the desk, and are used as a payment method when booking. A pass covers whole uses of the matching service; a longer booking draws more uses **(call)**.
-- **PAS-3 (P3)** The holder and their family members can use a pass **(call)**. Remaining uses and validity show on the customer card and in the account.
+- **PAS-3 (P3)** The holder can use a pass; family members can use it once they exist (P4) **(call)**. Remaining uses and validity show on the customer card and in the account.
 - **MEM-1 (P3)** A **membership** is a period product (monthly or yearly) that grants a customer group, and with it member prices. It can also grant booking further ahead, or a number of free hours per period.
 - **MEM-2 (P3)** Membership renewal in version 1 is manual, with an e-mail reminder before expiry. Automatic renewal with a stored card follows later **(call)**.
 - **VOU-1 (P3)** **Gift vouchers** with a value are sold online and at the desk, delivered as a printable PDF, and redeemed as payment. A partly used voucher keeps its remaining value **(call)**.
@@ -373,10 +380,10 @@ Every phase ends usable, tested, and security-reviewed where money or personal d
 | Phase | What | In version 1 |
 |---|---|---|
 | P0 | Repos, CI, local stack, api and web skeletons, centres (tenants) with row-level security, sign-in and roles, the base design with centre branding | Yes |
-| P1 | Core booking: activities, resources, opening hours, price lists, availability, booking and cancelling, pay-later rules, customer accounts with family members, the reception calendar, customer search and card, QR check-in, MultiSport and student status, e-mails | Yes |
+| P1 | Core booking: activities, resources, opening hours, price lists, availability, booking and cancelling, pay-later rules, customer accounts, the reception calendar, customer search and card, QR check-in, MultiSport and student status, e-mails | Yes |
 | P2 | Money: online payments (one gateway first), desk payments, refunds, credit and deposits (ledger), cancellation fees charged, receipts and invoices, daily payments summary | Yes |
 | P3 | Passes (multi-service, time-limited), memberships, vouchers and discount codes | Yes |
-| P4 | Lessons, courses and coaches, capacities, substitutes and waitlists, recurring bookings, kids' clubs and camps, combined resources, SMS | — |
+| P4 | Camps first (owner: the strongest edge after version 1 — centres run them on e-mailed Word forms today), with family members; then lessons, courses and coaches, capacities, substitutes and waitlists, recurring bookings, kids' clubs and camps, combined resources, SMS | — |
 | P5 | Reception: the till, the warehouse, daily closing, accounting exports (Pohoda, Money S3), eKasa (Slovakia), Slovak language | — |
 | P6 | Access with hardware: turnstiles, card readers and controllers through the local box; court lighting | — |
 | P7 | The mobile app (Expo) and the installable web app, in the centre's look | — |
@@ -403,7 +410,7 @@ The CLUBSPIRE comparison from the handoff, from public sources collected 2026-10
 | Memberships | Period products granting member prices | Customer, owner | Confirmed | P3 | Yes |
 | Vouchers | Gift vouchers and discount codes | Customer, reception | Confirmed | P3 | Yes |
 | Benefit cards (MultiSport) | Cards as payment, recorded at check-in | Customer, reception | To verify | P1 | Yes |
-| Family accounts | Book and pay for family members | Customer | To verify | P1 | Yes |
+| Family accounts | Book and pay for family members | Customer | To verify | P4 | — |
 | Customer app in the centre's look | Per-centre branding | Customer | Confirmed | P0 web / P7 app | Web yes, app no |
 | E-mail notifications | Confirmations and reminders | Customer | To verify | P1 | Yes |
 | Invoices and receipts | Per payment, per centre series | Customer, owner | To verify | P2 | Yes |
