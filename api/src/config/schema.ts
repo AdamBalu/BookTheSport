@@ -1,24 +1,36 @@
 import Joi from 'joi'
 
+const DOMAIN_LABEL = '[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+const DOMAIN_NAME = String.raw`${DOMAIN_LABEL}(\.${DOMAIN_LABEL})*`
+/** A comma list of lower-case domain names, checked label by label. */
+const DOMAIN_NAME_LIST = new RegExp(`^${DOMAIN_NAME}(,${DOMAIN_NAME})*$`)
+
+const PROXY_ADDRESS = '(loopback|linklocal|uniquelocal|[0-9a-fA-F:.]+(/[0-9]{1,3})?)'
+/** Express `trust proxy` addresses: IPs, CIDRs or the named subnets, comma separated. Never a bare `true`. */
+const PROXY_ADDRESS_LIST = new RegExp(String.raw`^${PROXY_ADDRESS}(\s*,\s*${PROXY_ADDRESS})*$`)
+
 export const ConfigSchema = Joi.object({
   PORT: Joi.number().default(8080),
   // ADR-0013: HOST, not HOSTNAME — shells export HOSTNAME and it would override .env.
   HOST: Joi.string().default('0.0.0.0'),
-  ENV: Joi.string().default('development'),
+  ENV: Joi.string().valid('development', 'test', 'local', 'stage', 'production').default('development'),
 
   // ADR-0009: the centre is resolved from the request address.
-  CENTRE_BASE_DOMAINS: Joi.string()
-    .lowercase()
-    .pattern(/^[a-z0-9.-]+(,[a-z0-9.-]+)*$/)
-    .required(),
+  CENTRE_BASE_DOMAINS: Joi.string().lowercase().pattern(DOMAIN_NAME_LIST).required(),
   CENTRE_PATH_PREFIX_ENABLED: Joi.boolean()
     .default(false)
     .when('ENV', { is: 'production', then: Joi.valid(false) }),
-  TRUST_PROXY: Joi.boolean().default(false),
+  // A hop count (the ingress in front of the api) or the proxy addresses; 0 trusts no X-Forwarded-* header.
+  // The ingress must overwrite X-Forwarded-Host / X-Forwarded-For, never append to client-supplied values.
+  TRUST_PROXY: Joi.alternatives()
+    .try(Joi.number().integer().min(0), Joi.string().pattern(PROXY_ADDRESS_LIST))
+    .default(0),
 
   // ADR-0012: per-centre rate limits (XC-5).
   RATE_LIMIT_CLIENT_PER_MINUTE: Joi.number().integer().positive().default(600),
   RATE_LIMIT_CENTRE_PER_MINUTE: Joi.number().integer().positive().default(6000),
+  // Addresses that resolve to no centre, per client IP (keeps Host-header probing off the database).
+  RATE_LIMIT_MISS_PER_MINUTE: Joi.number().integer().positive().default(60),
 
   JWT_STRATEGY: Joi.string().valid('JWKS', 'PUBLIC_KEY').default('JWKS'),
   ISSUER: Joi.alternatives().conditional('JWT_STRATEGY', {

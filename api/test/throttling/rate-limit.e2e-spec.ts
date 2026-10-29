@@ -8,6 +8,7 @@ import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
 const CONTEXT_PATH = `/${CENTRE_CONTEXT_TAG}`
 const LIMIT = 3
+const UNLIMITED = 100_000
 const RATE_LIMITED = { statusCode: 429, code: 'RATE_LIMITED', message: 'Too many requests.' }
 
 describe('CentreThrottlerGuard', () => {
@@ -18,8 +19,8 @@ describe('CentreThrottlerGuard', () => {
   }
 
   describe.each([
-    ['client (centre + IP)', { clientPerMinute: LIMIT, centrePerMinute: 100_000 }],
-    ['centre', { clientPerMinute: 100_000, centrePerMinute: LIMIT }],
+    ['client (centre + IP)', { clientPerMinute: LIMIT, centrePerMinute: UNLIMITED, missPerMinute: UNLIMITED }],
+    ['centre', { clientPerMinute: UNLIMITED, centrePerMinute: LIMIT, missPerMinute: UNLIMITED }],
   ])('the %s limiter', (_name, rateLimits) => {
     let app: INestApplication
 
@@ -45,6 +46,34 @@ describe('CentreThrottlerGuard', () => {
       for (let i = 0; i < LIMIT * 2; i++) {
         await request(app.getHttpServer()).get(HEALTH_PATH).expect(200)
       }
+    })
+  })
+
+  describe('the miss limiter (addresses that resolve to no centre)', () => {
+    let app: INestApplication
+
+    beforeAll(async () => {
+      app = await createTestApp({
+        rateLimits: { clientPerMinute: UNLIMITED, centrePerMinute: UNLIMITED, missPerMinute: LIMIT },
+      })
+      await seedTestCentres(app)
+    })
+
+    afterAll(async () => {
+      await app.close()
+    })
+
+    it('answers 429 RATE_LIMITED to a client that keeps probing unknown centres; known centres still answer', async () => {
+      for (let i = 0; i < LIMIT; i++) {
+        await request(app.getHttpServer())
+          .get(centreUrl(`nope-${String(i)}`, CONTEXT_PATH))
+          .expect(404)
+      }
+      const res = await request(app.getHttpServer()).get(centreUrl('nope-again', CONTEXT_PATH))
+      expect(res.status).toBe(429)
+      expect(res.body).toEqual(RATE_LIMITED)
+
+      await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(200)
     })
   })
 })

@@ -1,36 +1,21 @@
 import { Module } from '@nestjs/common'
 import { ThrottlerModule, ThrottlerModuleOptions } from '@nestjs/throttler'
 
-import { AppConfigModule } from '../config/app-config.module'
-import { AppConfigService, RateLimitConfigData } from '../config/app-config.service'
+import { RateLimitConfigData } from '../config/app-config.service'
 import { CentreContextStore } from '../tenancy/centre-context.store'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { RATE_LIMIT_OPTIONS, RATE_LIMIT_WINDOW_MS, RateLimitOptionsModule } from './rate-limit.options'
 
-/** Overridable in e2e (`createTestApp({ rateLimits })`). */
-export const RATE_LIMIT_OPTIONS = Symbol('RATE_LIMIT_OPTIONS')
-
-const MINUTE_MS = 60_000
 const NO_CENTRE = 'none'
-
-@Module({
-  imports: [AppConfigModule],
-  providers: [
-    {
-      provide: RATE_LIMIT_OPTIONS,
-      useFactory: (config: AppConfigService): RateLimitConfigData => config.rateLimit,
-      inject: [AppConfigService],
-    },
-  ],
-  exports: [RATE_LIMIT_OPTIONS],
-})
-class RateLimitOptionsModule {}
 
 /**
  * ADR-0012 (XC-5): two limiters, keyed across every route — `client` per centre and client IP, `centre` per centre in
- * total (skipped when no centre resolved). In-memory storage while the api runs as one replica.
+ * total (skipped when no centre resolved). In-memory storage while the api runs as one replica. `CentreGuard` uses the
+ * same storage for its per-IP `miss` limiter.
  */
 @Module({
   imports: [
+    RateLimitOptionsModule,
     ThrottlerModule.forRootAsync({
       imports: [RateLimitOptionsModule, TenancyModule],
       inject: [RATE_LIMIT_OPTIONS, CentreContextStore],
@@ -38,13 +23,14 @@ class RateLimitOptionsModule {}
         throttlers: [
           {
             name: 'client',
-            ttl: MINUTE_MS,
+            ttl: RATE_LIMIT_WINDOW_MS,
             limit: limits.clientPerMinute,
+            // `req.ip` honours X-Forwarded-For only as far as TRUST_PROXY trusts it.
             getTracker: (req: { ip?: string }) => `${store.get()?.id ?? NO_CENTRE}:${req.ip ?? ''}`,
           },
           {
             name: 'centre',
-            ttl: MINUTE_MS,
+            ttl: RATE_LIMIT_WINDOW_MS,
             limit: limits.centrePerMinute,
             skipIf: () => !store.get(),
             getTracker: () => store.get()?.id ?? NO_CENTRE,
@@ -56,6 +42,6 @@ class RateLimitOptionsModule {}
       }),
     }),
   ],
-  exports: [ThrottlerModule],
+  exports: [ThrottlerModule, RateLimitOptionsModule],
 })
 export class ThrottlingModule {}

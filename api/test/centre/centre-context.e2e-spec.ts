@@ -4,6 +4,7 @@ import request from 'supertest'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
 
@@ -80,6 +81,37 @@ describe('CentreContextController', () => {
       expect(res.body).toEqual(JIH)
     })
 
+    it('strips the prefix in front of a query string', async () => {
+      const context = await api().get(`${centreUrl('jih', CONTEXT_PATH)}?x=1`)
+      expect(context.status).toBe(200)
+      expect(context.body).toEqual(JIH)
+    })
+
+    it('answers with Vary: Host, X-Forwarded-Host and Cache-Control: private, no-cache', async () => {
+      const res = await api().get(centreUrl('jih', CONTEXT_PATH))
+      expect(res.headers.vary).toBe('Host, X-Forwarded-Host')
+      expect(res.headers['cache-control']).toBe('private, no-cache')
+    })
+
+    it('ignores X-Forwarded-Host without TRUST_PROXY', async () => {
+      const res = await api().get(CONTEXT_PATH).set('X-Forwarded-Host', `sever.${TEST_BASE_DOMAIN}`)
+      expect(res.status).toBe(404)
+      expect(res.body).toEqual(CENTRE_NOT_FOUND)
+    })
+
+    it('caches a miss until the resolver is invalidated for that slug', async () => {
+      await api().get(centreUrl('nova', CONTEXT_PATH)).expect(404)
+      const created = await db.centre.create({
+        data: { slug: 'nova', name: 'Nova', currency: 'CZK', defaultLanguage: 'cs' },
+      })
+      await api().get(centreUrl('nova', CONTEXT_PATH)).expect(404)
+
+      app.get(CentreResolver).invalidate('nova')
+      const res = await api().get(centreUrl('nova', CONTEXT_PATH))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(expect.objectContaining({ id: created.id, slug: 'nova' }))
+    })
+
     it('resolves an upper-case host', async () => {
       const res = await api().get(CONTEXT_PATH).set('Host', `JIH.${TEST_BASE_DOMAIN.toUpperCase()}:8080`)
       expect(res.status).toBe(200)
@@ -137,7 +169,8 @@ describe('CentreContextController', () => {
       const res = await api().get(centreUrl('skript', SCRIPT_PATH))
       expect(res.status).toBe(200)
       expect(res.headers['content-type']).toBe('application/javascript; charset=utf-8')
-      expect(res.headers['cache-control']).toBe('no-cache')
+      expect(res.headers['cache-control']).toBe('private, no-cache')
+      expect(res.headers.vary).toBe('Host, X-Forwarded-Host')
       expect(res.headers['x-content-type-options']).toBe('nosniff')
       expect(res.headers.etag).toEqual(expect.any(String))
       expect(res.text).toBe(

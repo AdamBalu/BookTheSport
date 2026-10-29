@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module'
 import { configureApp } from '../src/app.setup'
 import { RateLimitConfigData } from '../src/config/app-config.service'
 import { PRISMA_CLIENT } from '../src/prisma/prisma.client'
-import { RATE_LIMIT_OPTIONS } from '../src/throttling/throttling.module'
+import { RATE_LIMIT_OPTIONS } from '../src/throttling/rate-limit.options'
 import { createPgliteClient } from './pglite-db'
 
 const PGLITE_HANDLES = Symbol('PGLITE_HANDLES')

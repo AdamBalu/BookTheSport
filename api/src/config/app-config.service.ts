@@ -12,12 +12,14 @@ export interface SystemConfigData {
 export interface TenancyConfigData {
   centreBaseDomains: string[]
   pathPrefixEnabled: boolean
-  trustProxy: boolean
+  /** Passed as-is to Express `trust proxy`: a hop count or proxy addresses. */
+  trustProxy: number | string
 }
 
 export interface RateLimitConfigData {
   clientPerMinute: number
   centrePerMinute: number
+  missPerMinute: number
 }
 
 export interface OAuthConfigData {
@@ -51,7 +53,7 @@ export class AppConfigService {
     return {
       centreBaseDomains: this.configService.getOrThrow<string>('CENTRE_BASE_DOMAINS').split(','),
       pathPrefixEnabled: this.configService.getOrThrow<boolean>('CENTRE_PATH_PREFIX_ENABLED'),
-      trustProxy: this.configService.getOrThrow<boolean>('TRUST_PROXY'),
+      trustProxy: this.configService.getOrThrow<number | string>('TRUST_PROXY'),
     }
   }
 
@@ -59,6 +61,7 @@ export class AppConfigService {
     return {
       clientPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CLIENT_PER_MINUTE'),
       centrePerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CENTRE_PER_MINUTE'),
+      missPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_MISS_PER_MINUTE'),
     }
   }
 

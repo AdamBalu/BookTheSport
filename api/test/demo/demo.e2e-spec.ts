@@ -106,6 +106,15 @@ describe('DemoController', () => {
       })
     })
 
+    it('answers 413 VALIDATION_FAILED to a body over the size limit', async () => {
+      const res = await api()
+        .post(ITEMS_URL)
+        .set(ADMIN)
+        .send({ name: 'x'.repeat(200_000) })
+      expect(res.status).toBe(413)
+      expect(res.body).toEqual({ statusCode: 413, code: 'VALIDATION_FAILED', message: 'request entity too large' })
+    })
+
     it('duplicate active name → 409 (P2002)', async () => {
       await create('Dup').expect(201)
       const res = await create('Dup')

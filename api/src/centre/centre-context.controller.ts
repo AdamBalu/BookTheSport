@@ -14,6 +14,10 @@ import { CentreContextDto } from './centre-context.dto'
 import { CentreContextService } from './centre-context.service'
 import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from './config'
 
+/** The answer depends on the address it was requested on; shared caches must not serve it across centres. */
+const CENTRE_CONTEXT_VARY = 'Host, X-Forwarded-Host'
+const CENTRE_CONTEXT_CACHE_CONTROL = 'private, no-cache'
+
 /** Public: guests see centre pages, and the context carries no personal data (design §b). */
 @Public()
 @ApiTags(CENTRE_CONTEXT_TAG)
@@ -22,6 +26,8 @@ export class CentreContextController {
   constructor(private readonly centreContext: CentreContextService) {}
 
   @Get(CENTRE_CONTEXT_TAG)
+  @Header('Vary', CENTRE_CONTEXT_VARY)
+  @Header('Cache-Control', CENTRE_CONTEXT_CACHE_CONTROL)
   @ApiOkResponse({ type: CentreContextDto })
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiTooManyRequestsResponse({ type: ErrorDto })
@@ -34,7 +40,8 @@ export class CentreContextController {
   @Get(CENTRE_CONTEXT_SCRIPT_PATH)
   @ApiExcludeEndpoint()
   @Header('Content-Type', 'application/javascript; charset=utf-8')
-  @Header('Cache-Control', 'no-cache')
+  @Header('Vary', CENTRE_CONTEXT_VARY)
+  @Header('Cache-Control', CENTRE_CONTEXT_CACHE_CONTROL)
   @Header('X-Content-Type-Options', 'nosniff')
   getScript(): Promise<string> {
     return this.centreContext.getScript()

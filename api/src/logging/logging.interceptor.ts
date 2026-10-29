@@ -3,6 +3,7 @@ import { Request } from 'express'
 import { randomUUID } from 'node:crypto'
 import { Observable, tap } from 'rxjs'
 
+import { describeError } from '../common/exceptions/error-description'
 import { AppConfigService } from '../config/app-config.service'
 import { HEALTH_PATH } from '../health/health.controller'
 import { CentreContextStore } from '../tenancy/centre-context.store'
@@ -66,7 +67,7 @@ export class LoggingInterceptor implements NestInterceptor {
         },
         error: (error: unknown) => {
           this.logger.warn({
-            message: error instanceof Error ? error.message : String(error),
+            message: describeError(error),
             code: 'RESPONSE_ERROR',
             ...record,
             duration: Date.now() - started,

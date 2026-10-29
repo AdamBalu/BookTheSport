@@ -12,18 +12,30 @@ import { getPathPrefixSlug } from './centre-path-prefix.middleware'
 const SLUG_FORMAT = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
 const DOMAIN_FORMAT = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/
 const CACHE_TTL_MS = 60_000
-/** Unknown hosts are cached too; the bound keeps attacker-chosen Host headers from growing the map without limit. */
-const CACHE_MAX_ENTRIES = 1_000
+/** Misses are keyed by attacker-chosen Host headers: their own bounded LRU, which never evicts a known centre. */
+const MISS_CACHE_MAX_ENTRIES = 1_000
 
 type CentreLookup = { slug: string } | { customDomain: string }
 
+interface CacheEntry<T> {
+  value: T
+  expiresAt: number
+}
+
+const cacheKey = (lookup: CentreLookup): string =>
+  'slug' in lookup ? `slug:${lookup.slug}` : `domain:${lookup.customDomain}`
+
 /**
  * XC-4 / ADR-0009, in order: the `/c/<slug>` path prefix (when enabled), a single label under one of
- * `CENTRE_BASE_DOMAINS`, the centre's custom domain. Results (also misses) are cached for 60 s.
+ * `CENTRE_BASE_DOMAINS` (the longest matching base domain wins), the centre's custom domain. Hits and misses are
+ * cached for 60 s in separate maps.
  */
 @Injectable()
 export class CentreResolver {
-  private readonly cache = new Map<string, { centre: ResolvedCentre | null; expiresAt: number }>()
+  /** Bounded by the number of centres. */
+  private readonly hits = new Map<string, CacheEntry<ResolvedCentre>>()
+  /** Insertion order = recency (a hit is re-inserted); the oldest entry goes first when full. */
+  private readonly misses = new Map<string, CacheEntry<null>>()
 
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
@@ -33,17 +45,51 @@ export class CentreResolver {
   async resolve(req: Request): Promise<ResolvedCentre | null> {
     const lookup = this.toLookup(req)
     if (!lookup) return null
-    const key = 'slug' in lookup ? `slug:${lookup.slug}` : `domain:${lookup.customDomain}`
-    const cached = this.cache.get(key)
-    if (cached && cached.expiresAt > Date.now()) return cached.centre
+    const key = cacheKey(lookup)
+    const now = Date.now()
+
+    const hit = this.hits.get(key)
+    if (hit && hit.expiresAt > now) return hit.value
+    const miss = this.misses.get(key)
+    if (miss && miss.expiresAt > now) {
+      this.misses.delete(key)
+      this.misses.set(key, miss)
+      return null
+    }
 
     const centre = await this.txHost.tx.centre.findFirst({
       where: { ...lookup, deletedAt: null },
       select: { id: true, slug: true, timezone: true, currency: true },
     })
-    if (this.cache.size >= CACHE_MAX_ENTRIES) this.cache.clear()
-    this.cache.set(key, { centre, expiresAt: Date.now() + CACHE_TTL_MS })
+    const expiresAt = now + CACHE_TTL_MS
+    this.hits.delete(key)
+    this.misses.delete(key)
+    if (centre) {
+      this.hits.set(key, { value: centre, expiresAt })
+    } else {
+      this.evictMisses(now)
+      this.misses.set(key, { value: null, expiresAt })
+    }
     return centre
+  }
+
+  /** Drops the cached answer for a slug or a domain, e.g. after a centre or its custom domain changed. */
+  invalidate(slugOrDomain: string): void {
+    for (const key of [`slug:${slugOrDomain}`, `domain:${slugOrDomain}`]) {
+      this.hits.delete(key)
+      this.misses.delete(key)
+    }
+  }
+
+  private evictMisses(now: number): void {
+    for (const [key, entry] of this.misses) {
+      if (entry.expiresAt <= now) this.misses.delete(key)
+    }
+    while (this.misses.size >= MISS_CACHE_MAX_ENTRIES) {
+      const oldest = this.misses.keys().next()
+      if (oldest.done) break
+      this.misses.delete(oldest.value)
+    }
   }
 
   private toLookup(req: Request): CentreLookup | null {
@@ -54,7 +100,12 @@ export class CentreResolver {
     // Express 5 answers undefined for a request without a Host header, despite its typings.
     const host = (req.hostname as string | undefined)?.toLowerCase()
     if (!host) return null
-    const baseDomain = this.config.tenancy.centreBaseDomains.find((domain) => host.endsWith(`.${domain}`))
+    const baseDomain = this.config.tenancy.centreBaseDomains
+      .filter((domain) => host.endsWith(`.${domain}`))
+      .reduce<string | undefined>(
+        (longest, domain) => (domain.length > (longest?.length ?? -1) ? domain : longest),
+        undefined,
+      )
     if (baseDomain) {
       // Only a single label under a base domain is a centre: `a.b.<base>` is not, and never a custom domain either.
       const label = host.slice(0, -baseDomain.length - 1)
