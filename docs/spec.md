@@ -197,6 +197,10 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 ### 4.5 Booking (BKG)
 
 - **BKG-1 (P1)** Public availability view per activity and day: resources against time, free slots highlighted, price per slot for the signed-in customer's groups (or the default price for guests). It works one-handed on a phone.
+- **BKG-14 (P1)** **Two ways to pick a slot (owner), switchable by the customer (call):**
+  - **Calendar mode:** the grid of resources against time (BKG-1), for customers who want a specific court.
+  - **Time slots mode:** a list of available start times and lengths for the chosen day and activity, for customers who just want to play at a time. The system assigns a free resource; the customer can change it before paying.
+  - The centre admin sets the default mode per activity and can turn either mode off. The customer switches with one tap, and their choice is remembered on that device and, when signed in, in their account. Staff screens always use the calendar (CAL-1).
 - **BKG-2 (P1)** A customer books one or more consecutive slots on one resource, picks add-ons, sees the final price and pays. **Payment is required by default (owner).**
 - **BKG-3 (P1)** **Payment methods at checkout:** card or wallet through the gateway, credit, a pass, a voucher, or benefit cards (§4.12). They can be combined, such as part MultiSport and part credit. The admin chooses which methods each activity offers.
 - **BKG-4 (P1)** While the customer pays, the slot is held. A held booking that is not paid within a time limit (default 15 minutes, configurable) expires and the slot is freed (XC-12).
