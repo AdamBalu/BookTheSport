@@ -220,10 +220,14 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .tline .free{display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary);overflow:hidden}
 .tline .z{border:none;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--primary);position:relative;transition:background-color var(--state) var(--ease)}
 .tline .z+.z::before{content:"";position:absolute;left:0;top:30%;bottom:30%;border-left:1px solid var(--divider)}
-.tline .z::after{content:"";position:absolute;inset:3px 2px;border-radius:9px;background:transparent;transition:background-color var(--track-out) linear}
+.tline .z::after{content:"";position:absolute;inset:1.5px 0;border-radius:0;background:transparent;transition:background-color var(--track-out) linear}
 .tline .z .ti{position:relative;z-index:1;width:16px;height:16px;opacity:0;transform:scale(.6);transition:opacity var(--track-out) linear,transform var(--track-out) linear}
 .tline .z:hover .ti{transition-duration:var(--track-in)}
+.tline .z:first-child::after{left:1.5px;border-radius:8.5px 0 0 8.5px}
+.tline .z:last-child::after{right:1.5px;border-radius:0 8.5px 8.5px 0}
+.tline .z:only-child::after{border-radius:8.5px}
 .tline .z:hover::after{background:var(--primary-tint);transition-duration:var(--track-in)}
+.tline .z.sel::after,.tline .z.sel:hover::after{background:transparent}
 .tline .z:hover .ti{opacity:1;transform:none}
 .tline .z.sel{background:var(--primary);color:var(--on-primary)}
 .tline .z.sel .ti{opacity:1;transform:none}
