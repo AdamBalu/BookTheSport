@@ -1,6 +1,6 @@
 <#import "template.ftl" as layout>
 <#import "bts-fields.ftl" as fields>
-<@layout.registrationLayout displayMessage=messagesPerField.exists('global') header="plain"; section>
+<@layout.registrationLayout displayMessage=messagesPerField.exists('global') header="plain" backUrl=url.loginUrl; section>
     <#if section = "header">
         ${msg("btsCreateAccount")}
     <#elseif section = "subtitle">

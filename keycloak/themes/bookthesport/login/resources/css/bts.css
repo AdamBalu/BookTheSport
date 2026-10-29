@@ -179,7 +179,7 @@ input {
     display: flex;
     align-items: center;
     gap: var(--bts-gap);
-    padding: 10px 24px;
+    padding: var(--bts-gap) 24px;
     background: var(--bts-surface);
     box-shadow: 0 var(--bts-hairline) 0 var(--bts-border);
   }
@@ -219,6 +219,7 @@ input {
 
   /* Controls on a white card take the canvas fill so their edge reads (mockup: .card .input). */
   .bts-card .bts-input,
+  .bts-card .bts-account,
   .bts-card .bts-btn-secondary,
   .bts-card .bts-secret {
     background: var(--bts-canvas);
@@ -311,7 +312,7 @@ input {
 }
 
 .bts-input.bts-with-icon {
-  padding-left: 46px;
+  padding-left: calc(var(--bts-card-padding) + var(--bts-icon) + var(--bts-gap));
 }
 
 .bts-input:focus,
@@ -326,6 +327,23 @@ input {
 
 .bts-input:disabled {
   opacity: var(--bts-disabled-opacity);
+}
+
+.bts-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bts-gap);
+  min-height: var(--bts-button-height);
+  padding: 0 var(--bts-card-padding);
+  border-radius: var(--bts-radius);
+  background: var(--bts-surface);
+  box-shadow: var(--bts-shadow-card);
+}
+
+.bts-account-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .bts-error {
@@ -528,7 +546,7 @@ input {
 .bts-check {
   width: 26px;
   height: 26px;
-  border-radius: 13px;
+  border-radius: 50%;
   border: var(--bts-ring) solid var(--bts-border);
   display: flex;
   align-items: center;
@@ -586,7 +604,7 @@ input {
 .bts-step-no {
   width: 26px;
   height: 26px;
-  border-radius: 13px;
+  border-radius: 50%;
   background: var(--bts-accent-tint);
   color: var(--bts-accent-strong);
   font-size: var(--bts-caption-size);

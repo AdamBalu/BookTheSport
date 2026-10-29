@@ -1,9 +1,12 @@
 <#-- Page frame of every login page (design §5, screen-sign-in). header="centered": logo, title and caption centred
      (sign-in); header="plain": title and caption left, the wordmark in the phone app bar (sign-up). hideWarnings drops
-     the required-action warning on pages whose caption already says what to do. -->
-<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false header="centered" hideWarnings=false>
+     the required-action warning on pages whose caption already says what to do. backUrl is the app-bar back target;
+     without one the back button is not rendered. A "title" section gives a plain-text <title> where the header is HTML. -->
+<#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false header="centered" hideWarnings=false backUrl="">
 <#assign titleHtml><#nested "header"></#assign>
 <#assign subtitleHtml><#nested "subtitle"></#assign>
+<#assign documentTitle><#nested "title"></#assign>
+<#if !documentTitle?markup_string?trim?has_content><#assign documentTitle = titleHtml></#if>
 <#assign hasSubtitle = subtitleHtml?markup_string?trim?has_content>
 <!DOCTYPE html>
 <html lang="${lang}">
@@ -15,7 +18,7 @@
         </#list>
     </#if>
     <meta name="robots" content="noindex, nofollow">
-    <title>${titleHtml?markup_string?trim?no_esc} · ${msg("btsBrand")}</title>
+    <title>${documentTitle?markup_string?trim?no_esc} · ${msg("btsBrand")}</title>
     <#list properties.styles?split(' ') as style>
         <link href="${url.resourcesPath}/${style}" rel="stylesheet"/>
     </#list>
@@ -35,9 +38,11 @@
     </header>
     <main class="bts-main">
         <div class="bts-appbar">
-            <button type="button" class="bts-icon-btn" aria-label="${msg("btsBack")}" onclick="history.back()">
-                <svg class="bts-icon" aria-hidden="true"><use href="#i-chev-l"/></svg>
-            </button>
+            <#if backUrl?has_content>
+                <a class="bts-icon-btn" href="${backUrl}" aria-label="${msg("btsBack")}">
+                    <svg class="bts-icon" aria-hidden="true"><use href="#i-chev-l"/></svg>
+                </a>
+            </#if>
             <#if header = "plain">
                 <span class="bts-logo"><i aria-hidden="true">${msg("btsBrandInitials")}</i>${msg("btsBrand")}</span>
             </#if>

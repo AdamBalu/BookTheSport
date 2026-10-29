@@ -1,6 +1,6 @@
 <#import "template.ftl" as layout>
 <#import "bts-fields.ftl" as fields>
-<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=true; section>
+<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=true backUrl=(client.baseUrl)!''; section>
     <#if section = "header">
         ${msg("btsSignInTitle")}
     <#elseif section = "form">
@@ -8,7 +8,15 @@
             <div class="bts-stack">
                 <#if !usernameHidden??>
                     <@fields.input name="username" label=msg("email") value=(login.username!'') icon="mail" inputmode="email"
-                        autocomplete="username" autofocus=true markedBy=['username','password']/>
+                        autocomplete="username" autofocus=true markedBy=['username','password'] describedBy="input-error-password"/>
+                <#else>
+                    <div class="bts-field">
+                        <span class="bts-label">${msg("email")}</span>
+                        <div class="bts-account">
+                            <span class="bts-account-name">${auth.attemptedUsername}</span>
+                            <a class="bts-link" href="${url.loginRestartFlowUrl}">${msg("btsChangeAccount")}</a>
+                        </div>
+                    </div>
                 </#if>
                 <@fields.input name="password" label=msg("password") type="password" icon="lock" autocomplete="current-password"
                     errorFields=['username','password']/>

@@ -2,6 +2,8 @@
 <@layout.registrationLayout displayMessage=false; section>
     <#if section = "header">
         <#if messageHeader??>${kcSanitize(msg("${messageHeader}"))?no_esc}<#else>${kcSanitize(message.summary)?no_esc}</#if>
+    <#elseif section = "title">
+        <#if messageHeader??>${msg("${messageHeader}")}<#else>${message.summary}</#if>
     <#elseif section = "form">
         <div class="bts-stack">
             <#if requiredActions??>

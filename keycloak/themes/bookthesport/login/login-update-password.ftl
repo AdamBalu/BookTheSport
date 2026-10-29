@@ -12,6 +12,8 @@
                     autofocus=true hint=msg("btsPasswordHint") errorFields=['password']/>
                 <@fields.input name="password-confirm" label=msg("passwordConfirm") type="password" autocomplete="new-password"
                     errorFields=['password-confirm']/>
+                <#-- A new password ends every other session, an attacker's included. -->
+                <input type="hidden" name="logout-sessions" value="on"/>
             </div>
             <div class="bts-stack">
                 <button class="bts-btn bts-btn-block" name="login" type="submit">${msg("btsSavePassword")}</button>

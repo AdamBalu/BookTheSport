@@ -1,6 +1,6 @@
 <#import "template.ftl" as layout>
 <#import "bts-fields.ftl" as fields>
-<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username'); section>
+<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username') backUrl=url.loginUrl; section>
     <#if section = "header">
         ${msg("btsResetTitle")}
     <#elseif section = "subtitle">
