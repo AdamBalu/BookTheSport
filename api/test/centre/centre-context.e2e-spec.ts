@@ -93,6 +93,13 @@ describe('CentreContextController', () => {
       expect(res.headers['cache-control']).toBe('private, no-cache')
     })
 
+    it('allows no cross-origin use: the web reaches the api same-origin through /api (ADR-0009)', async () => {
+      const res = await api()
+        .options(centreUrl('jih', CONTEXT_PATH))
+        .set({ Origin: 'http://evil.test', 'Access-Control-Request-Method': 'GET' })
+      expect(res.headers['access-control-allow-origin']).toBeUndefined()
+    })
+
     it('ignores X-Forwarded-Host without TRUST_PROXY', async () => {
       const res = await api().get(CONTEXT_PATH).set('X-Forwarded-Host', `sever.${TEST_BASE_DOMAIN}`)
       expect(res.status).toBe(404)

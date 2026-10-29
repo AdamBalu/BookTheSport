@@ -373,14 +373,17 @@
         "type": "object",
         "properties": {
           "accent": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
           },
           "secondary": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
           },
           "tertiary": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "pattern": "^#[0-9A-F]{6}$"
           }
         },
         "required": [

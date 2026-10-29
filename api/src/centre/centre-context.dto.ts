@@ -2,15 +2,18 @@ import { ApiProperty } from '@nestjs/swagger'
 
 import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from './centre-context.enum'
 
-/** Brand colours as `#RRGGBB` (CHECK-constrained, XC-19). */
+/** `#RRGGBB`, upper case: the `centre_site_colours_hex` CHECK, published so generated clients validate it (XC-19). */
+const BRAND_COLOUR_PATTERN = '^#[0-9A-F]{6}$'
+
+/** Brand colours. A response DTO carries Swagger decorators only; the database CHECK enforces the format. */
 export class CentreBrandDto {
-  @ApiProperty()
+  @ApiProperty({ pattern: BRAND_COLOUR_PATTERN })
   accent: string
 
-  @ApiProperty()
+  @ApiProperty({ pattern: BRAND_COLOUR_PATTERN })
   secondary: string
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({ type: String, nullable: true, pattern: BRAND_COLOUR_PATTERN })
   tertiary: string | null
 }
 

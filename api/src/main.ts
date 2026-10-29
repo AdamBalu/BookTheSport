@@ -74,7 +74,6 @@ async function bootstrap() {
 
   enableSentry(app)
 
-  app.enableCors()
   configureApp(app)
 
   enableBffSwagger(app)

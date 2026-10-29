@@ -182,6 +182,7 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - T4: beyond the design's file list (web/ only): `src/centre/{boot.ts,useCentre.ts,BootFallbackView.tsx}`, `src/i18n/language.ts`, `src/app/{App.tsx,IndexRedirect.tsx}`, `src/components/ErrorView.tsx` (optional `message`), `src/test/render.tsx` (optional `centre`, jih by default). `app.title` is gone from the translations: the app bar shows the centre name.
 - T4: the index route redirect now keeps `?code&state`: the OIDC callback lands on `/`, and the old `<Navigate to="/demo">` dropped the query before `AuthProvider` read it, so a real login looped back to Keycloak (seen in the runtime check). `IndexRedirect` forwards search and hash.
 - T4: the real-runtime check ran on `jih|sever|skript.localhost:4173` (also in the realm's redirect URIs) with the api on `PORT=8092`: 5173 was still held by the bounded T3 server and 8080/8090 by stray api processes. agent-browser hung after the login redirect (daemon unresponsive on every command), so checks ran in the built-in browser pane.
+- T2 (T4 review follow-up): `app.enableCors()` is gone from `main.ts` — the web reaches the api same-origin through `/api` (Vite proxy in dev, the ingress in prod, ADR-0009), so a cross-origin preflight gets no `Access-Control-Allow-Origin` (e2e in `centre-context.e2e-spec.ts`). `CentreBrandDto` colours publish `pattern: '^#[0-9A-F]{6}$'` in OpenAPI so the generated zod schema validates them; no `@Matches` on the response DTO (Swagger decorators only on response DTOs; the `centre_site_colours_hex` CHECK enforces the format).
 
 ### Tradeoffs
 
@@ -197,7 +198,7 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 ### Open questions
 
 - T1: `.wiki/dev-environment.md` still documents the database as user `bookthesport` only; it needs the `bts_app` / `bts_platform` roles, `MIGRATION_DATABASE_URL`, `npm run seed`, and the one-off `docker compose down -v` (for `/wiki-sync`).
-- T2: `main.ts` still calls `app.enableCors()` (allow-all origins, bearer auth only). ADR-0009 makes the api same-origin; removing CORS waits for T4's Vite `/api` proxy so the web keeps working in between. Owner: T4 / platform-foundation close.
+- T2: `main.ts` still calls `app.enableCors()` (allow-all origins, bearer auth only). ADR-0009 makes the api same-origin; removing CORS waits for T4's Vite `/api` proxy so the web keeps working in between. Owner: T4 / platform-foundation close. **Resolved (T4 review):** `app.enableCors()` removed.
 - T2: `.wiki/dev-environment.md` still says `HOSTNAME=0.0.0.0 npm run start:dev`; with ADR-0013 it is plain `npm run start:dev` (`HOST` in `.env`), plus the new env keys `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_*` (for `/wiki-sync`).
 - T3: the mockup's activity / court popovers have no `min-width` beyond 260 px except the court one (320 px inline); the shared component sizes to content (≥ 260 px). If 320 px is meant as a rule for attribute lists, the consuming card decides.
 - T2 review LOW 8 (for Task 4): an undefined `window.__CENTRE_CONTEXT__` (the boot script failed to load) is a load error (ErrorView), never "no centre"; only an explicit `null` means CentreNotFound.
