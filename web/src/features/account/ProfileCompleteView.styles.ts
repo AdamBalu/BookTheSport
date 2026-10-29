@@ -1,10 +1,7 @@
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
-import { tokens } from 'src/app/tokens'
-
-const COLUMN_WIDTH = 440
-const APP_BAR_HEIGHT = 48
+import { mockupTokens, tokens } from 'src/app/tokens'
 
 // The sign-up composition of screen-sign-in; on wider screens the same column centred (mockup .cd-auth width).
 export const Column = styled('form')(({ theme }) => ({
@@ -12,7 +9,7 @@ export const Column = styled('form')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(layout.section),
   width: '100%',
-  maxWidth: COLUMN_WIDTH,
+  maxWidth: mockupTokens.space.authColumnWidth,
   margin: '0 auto',
 }))
 
@@ -20,7 +17,7 @@ export const Column = styled('form')(({ theme }) => ({
 export const AppBar = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
-  minHeight: APP_BAR_HEIGHT,
+  minHeight: mockupTokens.space.appBarHeight,
   [theme.breakpoints.up('md')]: { display: 'none' },
 }))
 

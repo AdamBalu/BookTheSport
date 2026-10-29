@@ -38,9 +38,15 @@ describe('IndexRedirect', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_ROUTE)
   })
 
-  it('sends staff of this centre to the staff administration', async () => {
-    renderAt(staffMe('reception'))
+  it('sends a centre admin to the staff administration', async () => {
+    renderAt(staffMe('centre_admin'))
 
     expect(await screen.findByRole('status')).toHaveTextContent(ADMIN_STAFF_ROUTE)
+  })
+
+  it('sends reception to the profile until a reception screen exists', async () => {
+    renderAt(staffMe('reception'))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_ROUTE)
   })
 })

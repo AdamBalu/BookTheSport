@@ -86,4 +86,5 @@ export const marketingHandler = (onBody: (body: unknown) => void) =>
   })
 
 export const createProfileFailsHandler = (code: ErrorCode) => http.post(PROFILE_URL, () => errorResponse(400, code))
+export const marketingFailsHandler = http.put(MARKETING_URL, () => errorResponse(500, 'INTERNAL'))
 export const updateProfileFailsHandler = (code: ErrorCode) => http.patch(PROFILE_URL, () => errorResponse(400, code))

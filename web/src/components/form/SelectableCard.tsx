@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { type Control, Controller, type FieldPath, type FieldValues } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -17,13 +18,13 @@ type SelectableCardProps<T extends FieldValues> = {
 // A boolean form field drawn as a selectable card (consents); its error is an i18n key shown under the card.
 export const SelectableCard = <T extends FieldValues>({ control, name, children }: SelectableCardProps<T>) => {
   const { t } = useTranslation()
+  const errorId = useId()
   return (
     <Controller
       name={name}
       control={control}
       render={({ field, fieldState }) => {
         const error = fieldState.error?.message
-        const errorId = `${name}-error`
         return (
           <>
             <Card invalid={error !== undefined}>

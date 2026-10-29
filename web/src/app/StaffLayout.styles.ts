@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles'
 import { navItem } from 'src/app/navItem'
 import { focusRing, layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+import { CentreLogo } from 'src/components/CentreLogo'
 
 const { space } = mockupTokens
 
@@ -33,8 +34,11 @@ export const Sidebar = styled('aside')(({ theme }) => ({
     alignItems: 'stretch',
     padding: theme.spacing(layout.section, 7),
     boxShadow: `${String(space.hairline)}px 0 0 ${theme.vars.palette.divider}`,
-    '& > span:first-of-type': { margin: theme.spacing(0, 3, 9) },
   },
+}))
+
+export const SidebarLogo = styled(CentreLogo)(({ theme }) => ({
+  [theme.breakpoints.up('md')]: { margin: theme.spacing(0, 3, 9) },
 }))
 
 export const SideNavLink = styled(NavLink)(({ theme }) => ({

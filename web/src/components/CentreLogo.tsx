@@ -27,10 +27,10 @@ const Mark = styled('span')(({ theme }) => ({
 }))
 
 // The mockup's .logo: the centre's initials on its accent, then its name (rendered as text, XC-19).
-export const CentreLogo = () => {
+export const CentreLogo = ({ className }: { className?: string }) => {
   const centre = useCentre()
   return (
-    <Logo>
+    <Logo className={className}>
       <Mark aria-hidden>{initials(centre.name)}</Mark>
       {centre.name}
     </Logo>

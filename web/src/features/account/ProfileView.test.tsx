@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 import {
   customerMe,
   customerProfile,
+  marketingFailsHandler,
   marketingHandler,
   meHandler,
   updateProfileFailsHandler,
@@ -33,7 +34,7 @@ describe('ProfileView', () => {
 
     expect(await screen.findByText('Jana Nováková')).toBeInTheDocument()
     expect(screen.getByText('test-customer@example.com · +420 604 123 456')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'English' })).toBeChecked()
     expect(screen.getByRole('switch', { name: 'News and offers from the centre' })).not.toBeChecked()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
@@ -47,7 +48,7 @@ describe('ProfileView', () => {
     )
     const { user } = renderProfile()
 
-    await user.click(await screen.findByRole('button', { name: 'Čeština' }))
+    await user.click(await screen.findByRole('radio', { name: 'Čeština' }))
 
     expect(await screen.findByRole('heading', { name: 'Profil' })).toBeInTheDocument()
     expect(window.localStorage.getItem('bts-language')).toBe('cs')
@@ -73,12 +74,37 @@ describe('ProfileView', () => {
     })
   })
 
-  it('signs out', async () => {
-    const { user, auth } = renderProfile()
+  it('signs out and clears the cached data first', async () => {
+    const { user, auth, queryClient } = renderProfile()
+    await screen.findByText('Jana Nováková')
 
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
     expect(auth.signoutRedirect).toHaveBeenCalledOnce()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it('moves the appearance with the arrow keys, one tab stop for the group', async () => {
+    const { user } = renderProfile()
+    const system = await screen.findByRole('radio', { name: 'System' })
+    expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('tabindex', '-1')
+
+    system.focus()
+    await user.keyboard('{ArrowRight}')
+
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Light' })).toHaveFocus()
+  })
+
+  it('flips the marketing switch at once and keeps it when the api fails', async () => {
+    server.use(marketingFailsHandler)
+    const { user } = renderProfile()
+    const marketing = await screen.findByRole('switch', { name: 'News and offers from the centre' })
+
+    await user.click(marketing)
+
+    expect(await screen.findByText('Something went wrong.')).toBeInTheDocument()
+    expect(marketing).not.toBeChecked()
   })
 
   describe('edit dialog', () => {
@@ -124,8 +150,8 @@ describe('ProfileView', () => {
 
       await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-      expect(await screen.findByText('The phone number is not valid.')).toBeInTheDocument()
-      expect(screen.getByRole('dialog', { name: 'Edit details' })).toBeInTheDocument()
+      expect(await within(dialog).findByText('The phone number is not valid.')).toBeInTheDocument()
+      expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveAttribute('aria-invalid', 'true')
     })
   })
 })

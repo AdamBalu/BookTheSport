@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles'
 import { navItem } from 'src/app/navItem'
 import { focusRing, layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { CentreLogo } from 'src/components/CentreLogo'
 
 const { space, type } = mockupTokens
 
@@ -24,9 +25,10 @@ export const TopBar = styled('header')(({ theme }) => ({
     padding: theme.spacing(layout.gap, 12),
     backgroundColor: theme.vars.palette.background.paper,
     boxShadow: `0 ${String(space.hairline)}px 0 ${theme.vars.palette.divider}`,
-    '& > span:first-of-type': { marginRight: theme.spacing(9) },
   },
 }))
+
+export const TopBarLogo = styled(CentreLogo)(({ theme }) => ({ marginRight: theme.spacing(9) }))
 
 export const TopNav = styled('nav')(({ theme }) => ({ display: 'flex', gap: theme.spacing(2), flex: 1 }))
 

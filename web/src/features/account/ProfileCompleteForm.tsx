@@ -15,7 +15,7 @@ import { SelectableCard } from 'src/components/form/SelectableCard'
 import { Grid2 } from 'src/components/Grid2'
 import { InfoIcon } from 'src/components/icons/icons'
 import { currentLanguage } from 'src/i18n/language'
-import { errorMessageKey } from 'src/utils/apiError'
+import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { phoneOrNull, profileCompleteSchema, type ProfileCompleteValues } from './account.schema'
 import { AppBar, Column, Heading, Note, Stack } from './ProfileCompleteView.styles'
@@ -29,7 +29,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { enqueueSnackbar } = useSnackbar()
-  const { control, handleSubmit } = useForm<ProfileCompleteValues>({
+  const { control, handleSubmit, setError } = useForm<ProfileCompleteValues>({
     resolver: zodResolver(profileCompleteSchema),
     defaultValues: {
       firstName: me.account.firstName ?? '',
@@ -64,7 +64,18 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
           void navigate(PROFILE_ROUTE, { replace: true })
           void queryClient.invalidateQueries({ queryKey: getMeGetQueryKey() })
         },
-        onError: (error) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
+        onError: (error) => {
+          const code = apiErrorCode(error)
+          if (code === 'INVALID_PHONE') {
+            setError('phone', { message: 'errors.INVALID_PHONE' }, { shouldFocus: true })
+          } else if (code === 'PROFILE_EXISTS') {
+            // Created meanwhile (another tab, a double submit): the profile is there, so open it.
+            void queryClient.invalidateQueries({ queryKey: getMeGetQueryKey() })
+            void navigate(PROFILE_ROUTE, { replace: true })
+          } else {
+            enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
+          }
+        },
       },
     )
   })
@@ -114,7 +125,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
       </Stack>
       <Stack>
         <SelectableCard control={control} name="acceptTerms">
-          <Trans i18nKey="account.complete.terms" values={{ centre: centre.name }} components={{ b: <b /> }} />
+          <Trans i18nKey="account.complete.terms" components={{ b: <b />, centre: <span>{centre.name}</span> }} />
         </SelectableCard>
         <SelectableCard control={control} name="marketingConsent">
           {t('account.complete.marketing')}

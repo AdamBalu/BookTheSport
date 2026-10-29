@@ -14,6 +14,11 @@
       "title": "Přihlaste se dvěma kroky",
       "body": "Personál pracuje jen po přihlášení heslem a kódem z ověřovací aplikace.",
       "action": "Přihlásit se znovu"
+    },
+    "signInFailed": {
+      "title": "Přihlášení se nedokončilo",
+      "body": "Přihlášení vypršelo nebo bylo zrušeno. Zkuste to prosím znovu.",
+      "action": "Přihlásit se znovu"
     }
   },
   "account": {
@@ -26,7 +31,7 @@
       "title": "Dokončení registrace",
       "subtitle": "Ještě pár údajů pro profil v centru {{centre}}.",
       "claimable": "Na recepci už váš profil s tímto e-mailem mají. Po dokončení ho propojíme s vaším účtem.",
-      "terms": "Souhlasím s <b>obchodními podmínkami</b> a beru na vědomí <b>zásady ochrany osobních údajů</b> centra {{centre}}.",
+      "terms": "Souhlasím s <b>obchodními podmínkami</b> a beru na vědomí <b>zásady ochrany osobních údajů</b> centra <centre/>.",
       "marketing": "Chci dostávat novinky a nabídky e-mailem. Nepovinné, odhlásíte se kdykoli.",
       "termsRequired": "Bez souhlasu s podmínkami profil nezaložíme.",
       "submit": "Dokončit registraci",

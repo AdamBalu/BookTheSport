@@ -11,6 +11,7 @@ type CardProps = { invalid?: boolean; flat?: boolean }
 // flat: the canvas-filled card of a dialog (mockup .card.flat).
 export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'invalid' && prop !== 'flat' })<CardProps>(
   ({ theme, invalid = false, flat = false }) => ({
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(5),

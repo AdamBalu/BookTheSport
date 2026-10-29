@@ -34,6 +34,8 @@ export const ProfileView = () => {
   const changeMarketing = (granted: boolean) => {
     setMarketing.mutate({ data: { granted } }, refresh)
   }
+  // The switch shows the new value at once and falls back to the profile's value if the request fails.
+  const marketing = setMarketing.isPending ? setMarketing.variables.data.granted : profile.marketingConsent
 
   return (
     <>
@@ -70,8 +72,7 @@ export const ProfileView = () => {
               <ListRow>
                 <Grow id={MARKETING_LABEL_ID}>{t('account.profile.marketing')}</Grow>
                 <ToggleSwitch
-                  checked={profile.marketingConsent}
-                  disabled={setMarketing.isPending}
+                  checked={marketing}
                   slotProps={{ input: { 'aria-labelledby': MARKETING_LABEL_ID } }}
                   onChange={(_, granted) => {
                     changeMarketing(granted)

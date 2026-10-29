@@ -25,6 +25,7 @@ describe('flagTwoFactorRequired', () => {
 
   it('ignores every other failure', () => {
     flagTwoFactorRequired(apiError(403, 'FORBIDDEN'))
+    flagTwoFactorRequired(apiError(401, 'TWO_FACTOR_REQUIRED'))
     flagTwoFactorRequired(new Error('network'))
 
     expect(useTwoFactorStore.getState().required).toBe(false)

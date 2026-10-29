@@ -3,12 +3,21 @@ import { Outlet } from 'react-router'
 
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
-import { CentreLogo } from 'src/components/CentreLogo'
 import { UserIcon } from 'src/components/icons/icons'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
 
-import { AccountLink, Main, Shell, TabBar, TabLink, TopBar, TopNav, TopNavLink } from './CustomerLayout.styles'
+import {
+  AccountLink,
+  Main,
+  Shell,
+  TabBar,
+  TabLink,
+  TopBar,
+  TopBarLogo,
+  TopNav,
+  TopNavLink,
+} from './CustomerLayout.styles'
 import { PROFILE_ROUTE } from './routes'
 
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
@@ -19,7 +28,7 @@ export const CustomerLayout = () => {
   return (
     <Shell>
       <TopBar>
-        <CentreLogo />
+        <TopBarLogo />
         <TopNav aria-label={t('nav.label')}>
           <TopNavLink to={PROFILE_ROUTE}>
             <UserIcon />

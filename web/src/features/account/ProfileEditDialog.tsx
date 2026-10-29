@@ -7,6 +7,7 @@ import { useMeUpdateProfile } from 'src/api/endpoints/me/me'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
+import { apiErrorCode } from 'src/utils/apiError'
 
 import { phoneOrNull, profileEditSchema, type ProfileEditValues } from './account.schema'
 import { useMeRefresh } from './useMeRefresh'
@@ -21,7 +22,7 @@ export const ProfileEditDialog = ({ profile, open, onClose }: ProfileEditDialogP
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useMeRefresh()
   const defaults = { firstName: profile.firstName, lastName: profile.lastName, phone: profile.phone ?? '' }
-  const { control, handleSubmit, reset } = useForm<ProfileEditValues>({
+  const { control, handleSubmit, reset, setError } = useForm<ProfileEditValues>({
     resolver: zodResolver(profileEditSchema),
     values: defaults,
   })
@@ -41,7 +42,13 @@ export const ProfileEditDialog = ({ profile, open, onClose }: ProfileEditDialogP
           enqueueSnackbar(t('account.edit.saved'), { variant: 'success' })
           onClose()
         },
-        onError: refresh.onError,
+        onError: (error) => {
+          if (apiErrorCode(error) === 'INVALID_PHONE') {
+            setError('phone', { message: 'errors.INVALID_PHONE' }, { shouldFocus: true })
+          } else {
+            refresh.onError(error)
+          }
+        },
       },
     )
   })

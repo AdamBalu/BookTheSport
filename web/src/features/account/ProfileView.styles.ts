@@ -2,12 +2,15 @@ import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
-import { tokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
+import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
 
 // Phone: the app bar row with the page title (mockup .appbar); desktop: the title above the columns.
-const APP_BAR_HEIGHT = 48
-
-export const TitleBar = styled('div')({ display: 'flex', alignItems: 'center', minHeight: APP_BAR_HEIGHT })
+export const TitleBar = styled('div')({
+  display: 'flex',
+  alignItems: 'center',
+  minHeight: mockupTokens.space.appBarHeight,
+})
 
 // Mockup .cd-half: one column on the phone, two from the desktop breakpoint.
 export const Columns = styled('div')(({ theme }) => ({
@@ -53,8 +56,8 @@ export const SettingsCard = styled('div')(({ theme }) => ({
     borderRadius: tokens.space.radius,
     backgroundColor: theme.vars.palette.background.paper,
     boxShadow: theme.vars.palette.shadow.card,
-    '& .MuiToggleButtonGroup-root': { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
-    '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': {
+    [`& .${SEGMENTED_TRACK_CLASS}`]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
+    [`& .${SEGMENTED_TRACK_CLASS} [aria-checked="true"]`]: {
       backgroundColor: theme.vars.palette.background.paper,
       boxShadow: theme.vars.palette.shadow.card,
     },

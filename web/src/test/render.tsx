@@ -19,14 +19,17 @@ export const renderWithProviders = (
   ui: ReactElement,
   {
     signedIn = true,
+    authError,
+    redirectFails = false,
     route = '/',
     centre = jihCentre,
-  }: { signedIn?: boolean; route?: string; centre?: CentreContextDto } = {},
+  }: { signedIn?: boolean; authError?: Error; redirectFails?: boolean; route?: string; centre?: CentreContextDto } = {},
 ) => {
-  const auth = mockAuth(signedIn)
+  const auth = mockAuth(signedIn, authError, redirectFails)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return {
     auth,
+    queryClient,
     ...render(
       <AxiosAuthBinder>
         <QueryClientProvider client={queryClient}>

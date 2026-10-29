@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PROFILE_COMPLETE_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
+import { jihCentre } from 'src/test/fixtures/centre-context'
 import { createProfileFailsHandler, createProfileHandler, meHandler, newcomerMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -112,6 +113,27 @@ describe('ProfileCompleteView', () => {
     await user.click(await finish())
 
     expect(await screen.findByText('The phone number is not valid.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByText('Profile page')).not.toBeInTheDocument()
+  })
+
+  it('opens the profile when it was created meanwhile', async () => {
+    server.use(createProfileFailsHandler('PROFILE_EXISTS'))
+    const user = renderOnboarding()
+    await user.click(await screen.findByRole('checkbox', { name: /terms and conditions/ }))
+
+    await user.click(await finish())
+
+    expect(await screen.findByText('Profile page')).toBeInTheDocument()
+  })
+
+  it('renders a centre name with markup as text in the consent (XC-19)', async () => {
+    server.use(meHandler(() => newcomerMe))
+    const { container } = renderWithProviders(<ProfileCompleteView />, {
+      centre: { ...jihCentre, name: '<b>x</b> Centrum' },
+    })
+
+    expect(await screen.findByRole('checkbox', { name: /of <b>x<\/b> Centrum\./ })).toBeInTheDocument()
+    expect([...container.querySelectorAll('b')].map((element) => element.textContent)).not.toContain('x')
   })
 })

@@ -14,6 +14,11 @@
       "title": "Sign in with two steps",
       "body": "Staff work only after signing in with a password and a code from the authenticator app.",
       "action": "Sign in again"
+    },
+    "signInFailed": {
+      "title": "Signing in did not finish",
+      "body": "The sign-in expired or was cancelled. Please try again.",
+      "action": "Sign in again"
     }
   },
   "account": {
@@ -26,7 +31,7 @@
       "title": "Finish signing up",
       "subtitle": "A few more details for your profile at {{centre}}.",
       "claimable": "Reception already has your profile with this e-mail. When you finish, we link it to your account.",
-      "terms": "I agree to the <b>terms and conditions</b> and acknowledge the <b>privacy policy</b> of {{centre}}.",
+      "terms": "I agree to the <b>terms and conditions</b> and acknowledge the <b>privacy policy</b> of <centre/>.",
       "marketing": "Send me news and offers by e-mail. Optional, unsubscribe at any time.",
       "termsRequired": "We cannot create the profile without your agreement to the terms.",
       "submit": "Finish signing up",

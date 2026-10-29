@@ -39,6 +39,7 @@ export const ProfileSettings = () => {
             { value: 'en', label: t('languages.en') },
           ]}
           onChange={changeLanguage}
+          disabled={updateProfile.isPending}
         />
       </Group>
       <Group>

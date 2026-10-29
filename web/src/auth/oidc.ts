@@ -1,6 +1,7 @@
 import { env } from 'src/config/env'
 
 import { safeReturnTo } from './returnTo'
+import { useTwoFactorStore } from './twoFactor.store'
 
 import type { AuthProviderProps } from 'react-oidc-context'
 
@@ -18,6 +19,7 @@ export const oidcConfig: AuthProviderProps = {
   client_id: env.OIDC_CLIENT_ID,
   redirect_uri: window.location.origin,
   onSigninCallback: (user) => {
+    useTwoFactorStore.getState().reset()
     navigateAfterSignIn(safeReturnTo(user?.state))
   },
 }

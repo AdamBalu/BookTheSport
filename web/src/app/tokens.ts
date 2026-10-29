@@ -114,6 +114,8 @@ export const mockupTokens = {
     switchHeight: 28,
     switchKnob: 22,
     badgeHeight: 24,
+    appBarHeight: 48,
+    authColumnWidth: 440,
     check: 26,
     checkRadius: 8,
     checkIcon: 14,

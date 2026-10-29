@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { screen, waitFor } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
 
 import { customerMe, meHandler, newcomerMe, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -29,6 +30,35 @@ describe('RequireSignIn', () => {
     expect(auth.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ state: { returnTo: '/profile?x=1' } }))
     expect(screen.queryByText('Inside')).not.toBeInTheDocument()
     expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it('shows a retry instead of redirecting again when the sign-in callback failed', async () => {
+    const { auth } = renderWithProviders(
+      <RequireSignIn>
+        <Secret />
+      </RequireSignIn>,
+      {
+        signedIn: false,
+        authError: new Error('No matching state found in storage'),
+        route: '/?error=access_denied&state=x',
+      },
+    )
+
+    expect(screen.getByRole('heading', { name: 'Signing in did not finish' })).toBeInTheDocument()
+    expect(auth.signinRedirect).not.toHaveBeenCalled()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in again' }))
+    expect(auth.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ state: { returnTo: '/' } }))
+  })
+
+  it('shows the retry when the sign-in page cannot be reached', async () => {
+    renderWithProviders(
+      <RequireSignIn>
+        <Secret />
+      </RequireSignIn>,
+      { signedIn: false, redirectFails: true },
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Signing in did not finish' })).toBeInTheDocument()
   })
 
   it('renders the page for a signed-in user', () => {
