@@ -1,0 +1,40 @@
+import { defineConfig, devices } from '@playwright/test'
+
+// Runs against the real local stack (CLAUDE.md "QA / E2E verification doctrine"): docker compose (PostgreSQL +
+// Keycloak realm), migrated and seeded api, and the web dev server whose /api proxy points at that api. Nothing is
+// started or mocked here. The centre hosts <slug>.localhost:<port> must be in the realm's redirect URIs (5173, 4173).
+//
+// E2E_WEB_PORT             web dev server port (default 5173)
+// E2E_BROWSER_CHANNEL      optional installed browser instead of the bundled Chromium (e.g. "chrome")
+// E2E_HOST_RESOLVER_RULES  optional Chromium --host-resolver-rules, e.g. "MAP *localhost 127.0.0.1" when another
+//                          process holds the same port on ::1
+const hostResolverRules = process.env.E2E_HOST_RESOLVER_RULES
+const channel = process.env.E2E_BROWSER_CHANNEL
+
+export default defineConfig({
+  testDir: './web/specs',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  // The api rate-limits per centre and client IP; keep the local run gentle.
+  workers: 2,
+  reporter: [['list']],
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  use: {
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    locale: 'cs-CZ',
+    timezoneId: 'Europe/Prague',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(channel ? { channel } : {}),
+        launchOptions: hostResolverRules ? { args: [`--host-resolver-rules=${hostResolverRules}`] } : {},
+      },
+    },
+  ],
+})
