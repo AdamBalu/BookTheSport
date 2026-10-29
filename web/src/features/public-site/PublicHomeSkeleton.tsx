@@ -1,0 +1,42 @@
+import { useTranslation } from 'react-i18next'
+import { Skeleton } from '@mui/material'
+
+import { mockupTokens, tokens } from 'src/app/tokens'
+
+import { Busy, Details, Hero, HeroText, Identity, PhotoStrip, PlaceCard } from './PublicHomeView.styles'
+
+const { space } = mockupTokens
+const CONTACT_ROWS = 2
+
+// The page's shape while the details load: photo box, logo and name, description, the address card and contacts.
+export const PublicHomeSkeleton = () => {
+  const { t } = useTranslation()
+  return (
+    <Busy aria-busy="true" aria-label={t('common.loading')}>
+      <Hero as="div">
+        <PhotoStrip as="div">
+          <Skeleton variant="rectangular" width="100%" height="100%" />
+        </PhotoStrip>
+        <HeroText>
+          <Identity>
+            <Skeleton variant="rounded" width={space.heroLogo} height={space.heroLogo} />
+            <Skeleton variant="text" width="50%" height={tokens.type.pageTitle.size * 2} />
+          </Identity>
+          <Skeleton variant="text" />
+          <Skeleton variant="text" width="70%" />
+        </HeroText>
+      </Hero>
+      <Details>
+        <PlaceCard>
+          <Skeleton variant="rounded" height={space.mapImageHeight} />
+          <Skeleton variant="text" width="40%" />
+        </PlaceCard>
+        <PlaceCard>
+          {Array.from({ length: CONTACT_ROWS }, (_, row) => (
+            <Skeleton key={row} variant="text" />
+          ))}
+        </PlaceCard>
+      </Details>
+    </Busy>
+  )
+}

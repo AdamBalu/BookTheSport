@@ -22,7 +22,9 @@
       "title": "Přihlášení se nedokončilo",
       "body": "Přihlášení vypršelo nebo bylo zrušeno. Zkuste to prosím znovu.",
       "action": "Přihlásit se znovu"
-    }
+    },
+    "signIn": "Přihlásit se",
+    "signInUnavailable": "Přihlášení teď není dostupné. Zkuste to prosím znovu za chvíli."
   },
   "account": {
     "field": {
@@ -40,7 +42,8 @@
       "submit": "Dokončit registraci",
       "created": "Profil je připravený.",
       "claimed": "Propojili jsme váš profil z recepce s vaším účtem.",
-      "deskHint": "Na recepci evidují profil se stejným telefonem. Požádejte recepci, ať ho s vaším účtem propojí."
+      "deskHint": "Na recepci evidují profil se stejným telefonem. Požádejte recepci, ať ho s vaším účtem propojí.",
+      "showTerms": "Zobrazit podmínky"
     },
     "profile": {
       "title": "Profil",
@@ -302,5 +305,27 @@
       "continue": "Pokračovat",
       "note": "Náhled používá stejné komponenty jako stránky zákazníka. Vzhled je na stránce hned od prvního vykreslení."
     }
+  },
+  "publicHome": {
+    "photos": "Fotografie centra",
+    "photo": "Fotografie centra {{index}} z {{count}}",
+    "map": "Mapa s polohou centra",
+    "mapAttribution": "© OpenStreetMap contributors",
+    "navigate": "Navigovat",
+    "contacts": "Kontakt",
+    "texts": "Dokumenty centra",
+    "place": "Adresa"
+  },
+  "centreText": {
+    "title": {
+      "terms": "Obchodní podmínky a storno pravidla",
+      "rules": "Provozní řád",
+      "privacy": "Ochrana osobních údajů"
+    },
+    "version": "Verze {{version}}",
+    "versionSince": "Verze {{version}} · platí od {{date}}",
+    "empty": "Centrum tento text zatím nezveřejnilo. Zeptejte se prosím na recepci.",
+    "back": "Zpět",
+    "backToHome": "Zpět na stránku centra"
   }
 }

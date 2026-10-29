@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
+import { useAuth } from 'react-oidc-context'
 import { Outlet } from 'react-router'
 
+import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
 import { UserIcon } from 'src/components/icons/icons'
@@ -21,8 +23,11 @@ import {
 import { PROFILE_ROUTE } from './routes'
 
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
+// A guest (the public pages, screen-public-home) gets "Přihlásit se" in the top bar and no tab bar.
 export const CustomerLayout = () => {
   const { t } = useTranslation()
+  const auth = useAuth()
+  const guest = !auth.isLoading && !auth.isAuthenticated
   const profile = useMe().data?.profile ?? null
   useApplyProfileLanguage(profile?.language)
   return (
@@ -40,16 +45,19 @@ export const CustomerLayout = () => {
             <Avatar aria-hidden>{initials(profile.firstName, profile.lastName)}</Avatar>
           </AccountLink>
         )}
+        {guest && <SignInButton />}
       </TopBar>
       <Main>
         <Outlet />
       </Main>
-      <TabBar aria-label={t('nav.label')}>
-        <TabLink to={PROFILE_ROUTE}>
-          <UserIcon />
-          {t('nav.profile')}
-        </TabLink>
-      </TabBar>
+      {auth.isAuthenticated && (
+        <TabBar aria-label={t('nav.label')}>
+          <TabLink to={PROFILE_ROUTE}>
+            <UserIcon />
+            {t('nav.profile')}
+          </TabLink>
+        </TabBar>
+      )}
     </Shell>
   )
 }

@@ -4,11 +4,12 @@ import { Button } from '@mui/material'
 import { AlertIcon } from './icons/icons'
 import { StateView } from './StateView'
 
-// Full-page error view with a reload action; rendered by the error boundaries, never a white screen.
-export const ErrorView = ({ title }: { title?: string }) => {
+// Error view with a reload action; full page from the error boundaries (never a white screen), inline in a shell.
+export const ErrorView = ({ title, inline = false }: { title?: string; inline?: boolean }) => {
   const { t } = useTranslation()
   return (
     <StateView
+      inline={inline}
       tone="warning"
       icon={<AlertIcon />}
       title={title ?? t('common.error.unexpected')}

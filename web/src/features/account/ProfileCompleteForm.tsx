@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -14,11 +15,14 @@ import { FormTextField } from 'src/components/form/FormTextField'
 import { SelectableCard } from 'src/components/form/SelectableCard'
 import { Grid2 } from 'src/components/Grid2'
 import { InfoIcon } from 'src/components/icons/icons'
+import { InfoNote } from 'src/components/InfoNote'
+import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { currentLanguage } from 'src/i18n/language'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { phoneOrNull, profileCompleteSchema, type ProfileCompleteValues } from './account.schema'
-import { AppBar, Column, Heading, Note, Stack } from './ProfileCompleteView.styles'
+import { Column, Heading, ShowTerms, Stack } from './ProfileCompleteView.styles'
+import { TermsDialog } from './TermsDialog'
 
 import type { MeDto } from 'src/api/model'
 
@@ -40,6 +44,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
     },
   })
   const createProfile = useMeCreateProfile()
+  const [termsOpen, setTermsOpen] = useState(false)
 
   const onSubmit = handleSubmit((values) => {
     createProfile.mutate(
@@ -82,9 +87,9 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
 
   return (
     <Column noValidate onSubmit={(event) => void onSubmit(event)}>
-      <AppBar>
+      <PhoneAppBar>
         <CentreLogo />
-      </AppBar>
+      </PhoneAppBar>
       <Heading>
         <Typography variant="h1">{t('account.complete.title')}</Typography>
         <Typography variant="caption" component="p">
@@ -92,12 +97,12 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
         </Typography>
       </Heading>
       {me.claimableProfile && (
-        <Note>
+        <InfoNote tone="accent">
           <InfoIcon />
           <Typography variant="caption" color="textPrimary">
             {t('account.complete.claimable')}
           </Typography>
-        </Note>
+        </InfoNote>
       )}
       <Stack>
         <Grid2>
@@ -127,6 +132,15 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
         <SelectableCard control={control} name="acceptTerms">
           <Trans i18nKey="account.complete.terms" components={{ b: <b />, centre: <span>{centre.name}</span> }} />
         </SelectableCard>
+        <ShowTerms
+          variant="text"
+          size="small"
+          onClick={() => {
+            setTermsOpen(true)
+          }}
+        >
+          {t('account.complete.showTerms')}
+        </ShowTerms>
         <SelectableCard control={control} name="marketingConsent">
           {t('account.complete.marketing')}
         </SelectableCard>
@@ -134,6 +148,13 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
       <Button type="submit" fullWidth loading={createProfile.isPending}>
         {t('account.complete.submit')}
       </Button>
+      {termsOpen && (
+        <TermsDialog
+          onClose={() => {
+            setTermsOpen(false)
+          }}
+        />
+      )}
     </Column>
   )
 }

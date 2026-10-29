@@ -22,7 +22,9 @@
       "title": "Signing in did not finish",
       "body": "The sign-in expired or was cancelled. Please try again.",
       "action": "Sign in again"
-    }
+    },
+    "signIn": "Sign in",
+    "signInUnavailable": "Signing in is not available right now. Please try again shortly."
   },
   "account": {
     "field": {
@@ -40,7 +42,8 @@
       "submit": "Finish signing up",
       "created": "Your profile is ready.",
       "claimed": "We linked your profile from reception to your account.",
-      "deskHint": "Reception has a profile with the same phone number. Ask reception to link it to your account."
+      "deskHint": "Reception has a profile with the same phone number. Ask reception to link it to your account.",
+      "showTerms": "Show the terms"
     },
     "profile": {
       "title": "Profile",
@@ -298,5 +301,27 @@
       "continue": "Continue",
       "note": "The preview uses the same components as the customer pages. The look is on the page from the first paint."
     }
+  },
+  "publicHome": {
+    "photos": "Photos of the centre",
+    "photo": "Photo of the centre {{index}} of {{count}}",
+    "map": "Map with the centre location",
+    "mapAttribution": "© OpenStreetMap contributors",
+    "navigate": "Directions",
+    "contacts": "Contact",
+    "texts": "Centre documents",
+    "place": "Address"
+  },
+  "centreText": {
+    "title": {
+      "terms": "Terms and cancellation policy",
+      "rules": "Operating rules",
+      "privacy": "Privacy notice"
+    },
+    "version": "Version {{version}}",
+    "versionSince": "Version {{version}} · valid from {{date}}",
+    "empty": "The centre has not published this text yet. Please ask at the reception.",
+    "back": "Back",
+    "backToHome": "Back to the centre page"
   }
 }

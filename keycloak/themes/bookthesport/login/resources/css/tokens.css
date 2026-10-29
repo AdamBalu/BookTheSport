@@ -168,6 +168,11 @@
   --bts-badge-height: 24px;
   --bts-app-bar-height: 48px;
   --bts-auth-column-width: 440px;
+  --bts-hero-logo: 56px;
+  --bts-hero-photo-phone: 150px;
+  --bts-hero-photo-desktop: 240px;
+  --bts-map-image-height: 120px;
+  --bts-reading-column-width: 720px;
   --bts-check: 26px;
   --bts-check-radius: 8px;
   --bts-check-icon: 14px;
@@ -213,6 +218,9 @@
   --bts-tab-label-size: 11px;
   --bts-tab-label-weight: 600;
   --bts-tab-label-line-height: 1.3;
+  --bts-hero-logo-size: 20px;
+  --bts-hero-logo-weight: 700;
+  --bts-hero-logo-line-height: 1;
   --bts-chip-day-size: 17px;
   --bts-chip-day-weight: 700;
   --bts-chip-day-line-height: 1.2;

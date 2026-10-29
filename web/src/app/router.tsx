@@ -8,19 +8,25 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
 
 import { CustomerLayout } from './CustomerLayout'
+import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
   ADMIN_LOOK_ROUTE,
   ADMIN_STAFF_ROUTE,
   DEV_COMPONENTS_ROUTE,
+  PRIVACY_ROUTE,
   PROFILE_COMPLETE_ROUTE,
   PROFILE_ROUTE,
+  RULES_ROUTE,
   STAFF_HOME_ROUTE,
+  START_ROUTE,
+  TERMS_ROUTE,
 } from './routes'
 import { StaffHomeView } from './StaffHomeView'
 import { StaffLayout } from './StaffLayout'
@@ -32,12 +38,21 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorBoundary />,
     children: [
       {
-        index: true,
+        path: START_ROUTE,
         element: (
           <RequireSignIn>
             <IndexRedirect />
           </RequireSignIn>
         ),
+      },
+      {
+        element: <CustomerLayout />,
+        children: [
+          { index: true, element: <HomeRoute /> },
+          { path: TERMS_ROUTE, element: <CentreTextView text="terms" /> },
+          { path: RULES_ROUTE, element: <CentreTextView text="rules" /> },
+          { path: PRIVACY_ROUTE, element: <CentreTextView text="privacy" /> },
+        ],
       },
       {
         element: (

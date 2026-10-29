@@ -1,0 +1,110 @@
+import { screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { START_ROUTE } from 'src/app/routes'
+import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
+import {
+  jihPublicSite,
+  publicSiteFailsHandler,
+  publicSiteHandler,
+  severPublicSite,
+  skriptPublicSite,
+} from 'src/test/mocks/publicSite.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { PublicHomeView } from './PublicHomeView'
+
+import type { PublicSiteDto } from 'src/api/model'
+
+const renderHome = (site: PublicSiteDto, options: Parameters<typeof renderWithProviders>[1] = {}) => {
+  const authorization: (string | null)[] = []
+  server.use(
+    publicSiteHandler(site, (request) => {
+      authorization.push(request.headers.get('Authorization'))
+    }),
+  )
+  return { authorization, ...renderWithProviders(<PublicHomeView />, { signedIn: false, ...options }) }
+}
+
+describe('PublicHomeView', () => {
+  it('shows the seeded centre: photos, identity, the map with its attribution, directions, contacts and texts', async () => {
+    const { authorization } = renderHome(jihPublicSite)
+
+    expect(await screen.findByRole('heading', { level: 1, name: jihCentre.name })).toBeInTheDocument()
+    expect(screen.getByText('Squash, badminton, padel a tenis v Brně-Jihu')).toBeInTheDocument()
+    expect(screen.getByText(/Osm kurtů pod jednou střechou/)).toBeInTheDocument()
+    const photos = within(screen.getByRole('region', { name: 'Photos of the centre' })).getAllByRole('img')
+    expect(photos).toHaveLength(3)
+    expect(photos[0]).toHaveAccessibleName('Photo of the centre 1 of 3')
+    expect(screen.getByRole('img', { name: 'Map with the centre location' })).toHaveAttribute(
+      'src',
+      jihPublicSite.mapImage?.url,
+    )
+    expect(screen.getByRole('link', { name: '© OpenStreetMap contributors' })).toHaveAttribute(
+      'href',
+      'https://www.openstreetmap.org/copyright',
+    )
+    expect(screen.getByText('Jižní 1234/5')).toBeInTheDocument()
+    expect(screen.getByText('639 00 Brno · parkování zdarma')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Directions' })).toHaveAttribute(
+      'href',
+      'https://mapy.com/fnc/v1/route?end=16.6036,49.1659',
+    )
+    expect(screen.getByRole('link', { name: '+420 500 100 200' })).toHaveAttribute('href', 'tel:+420500100200')
+    expect(screen.getByRole('link', { name: 'recepce@sportcentrum-jih.cz' })).toHaveAttribute(
+      'href',
+      'mailto:recepce@sportcentrum-jih.cz',
+    )
+    const texts = within(screen.getByRole('navigation', { name: 'Centre documents' }))
+    expect(texts.getByRole('link', { name: 'Terms and cancellation policy' })).toHaveAttribute('href', '/terms')
+    expect(texts.getByRole('link', { name: 'Operating rules' })).toHaveAttribute('href', '/rules')
+    expect(texts.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute('href', '/privacy')
+    expect(authorization).toEqual([null])
+  })
+
+  it('shows only what a sparse centre has: no photos, map, directions, e-mail or texts (design §1)', async () => {
+    renderHome(severPublicSite, { centre: severCentre })
+
+    expect(await screen.findByText('Severná 8')).toBeInTheDocument()
+    expect(screen.getByText('811 01 Bratislava')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '+421 220 900 100' })).toHaveAttribute('href', 'tel:+421220900100')
+    expect(screen.getAllByText('SS')).not.toHaveLength(0)
+    expect(screen.queryByRole('region', { name: 'Photos of the centre' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Map with the centre location' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Directions' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /@/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Centre documents' })).not.toBeInTheDocument()
+  })
+
+  it('renders a tagline with markup as literal text (XC-19)', async () => {
+    const { container } = renderHome(skriptPublicSite)
+
+    expect(await screen.findByText('</script><img src=x onerror=alert(1)>')).toBeInTheDocument()
+    expect(container.querySelector('img[src="x"]')).toBeNull()
+    expect(container.querySelector('script')).toBeNull()
+  })
+
+  it('offers a guest the sign-in, which returns to the start page', async () => {
+    const { auth } = renderHome(jihPublicSite)
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign in' }))
+
+    expect(auth.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ state: { returnTo: START_ROUTE } }))
+  })
+
+  it('has no sign-in for a signed-in user, whose token rides along', async () => {
+    const { authorization } = renderHome(jihPublicSite, { signedIn: true })
+
+    expect(await screen.findByRole('heading', { level: 1, name: jihCentre.name })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(authorization).toEqual(['Bearer test-access-token'])
+  })
+
+  it('tells when the details cannot be loaded', async () => {
+    server.use(publicSiteFailsHandler)
+    renderWithProviders(<PublicHomeView />, { signedIn: false })
+
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument()
+  })
+})

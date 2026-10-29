@@ -1,5 +1,7 @@
+import { START_ROUTE } from 'src/app/routes'
+
 import { oidcConfig, setSignInNavigator } from './oidc'
-import { returnPath } from './returnTo'
+import { isSignInCallback, returnPath } from './returnTo'
 import { useTwoFactorStore } from './twoFactor.store'
 
 import type { User } from 'oidc-client-ts'
@@ -25,7 +27,7 @@ describe('oidcConfig.onSigninCallback', () => {
     '/\n/evil.test',
     '/ /evil.test',
   ])('lands on the start page instead of the foreign target %s (Review Focus 5)', (returnTo) => {
-    expect(signInWith({ returnTo })).toHaveBeenCalledWith('/')
+    expect(signInWith({ returnTo })).toHaveBeenCalledWith(START_ROUTE)
   })
 
   it('clears a previous two-factor demand', () => {
@@ -37,8 +39,8 @@ describe('oidcConfig.onSigninCallback', () => {
   })
 
   it('lands on the start page without a return target', () => {
-    expect(signInWith(undefined)).toHaveBeenCalledWith('/')
-    expect(signInWith({ returnTo: 42 })).toHaveBeenCalledWith('/')
+    expect(signInWith(undefined)).toHaveBeenCalledWith(START_ROUTE)
+    expect(signInWith({ returnTo: 42 })).toHaveBeenCalledWith(START_ROUTE)
   })
 })
 
@@ -46,5 +48,19 @@ describe('returnPath', () => {
   it('drops the parameters of a sign-in callback and keeps the rest', () => {
     expect(returnPath('/profile', '?code=a&state=b&session_state=c&iss=d&tab=2')).toBe('/profile?tab=2')
     expect(returnPath('/', '?error=access_denied&error_description=x&state=y')).toBe('/')
+  })
+})
+
+describe('isSignInCallback', () => {
+  it('recognises a code or an error answer with its state, in the query or the fragment', () => {
+    expect(isSignInCallback('?code=a&state=b', '')).toBe(true)
+    expect(isSignInCallback('?error=access_denied&state=b', '')).toBe(true)
+    expect(isSignInCallback('', '#code=a&state=b')).toBe(true)
+  })
+
+  it('leaves an ordinary visit alone', () => {
+    expect(isSignInCallback('', '')).toBe(false)
+    expect(isSignInCallback('?code=a', '')).toBe(false)
+    expect(isSignInCallback('?state=b&tab=1', '#top')).toBe(false)
   })
 })

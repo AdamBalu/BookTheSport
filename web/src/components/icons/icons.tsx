@@ -82,6 +82,10 @@ export const MailIcon = createOutlineIcon(
   </>,
   'MailIcon',
 )
+export const PhoneIcon = createOutlineIcon(
+  <path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z" />,
+  'PhoneIcon',
+)
 export const DotsIcon = createOutlineIcon(
   <>
     <circle cx="5" cy="12" r="1" />

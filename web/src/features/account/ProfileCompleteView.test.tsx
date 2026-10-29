@@ -1,10 +1,11 @@
 import { Route, Routes } from 'react-router'
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PROFILE_COMPLETE_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
 import { jihCentre } from 'src/test/fixtures/centre-context'
 import { createProfileFailsHandler, createProfileHandler, meHandler, newcomerMe } from 'src/test/mocks/me.mock'
+import { jihPublicSite, publicSiteHandler } from 'src/test/mocks/publicSite.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -135,5 +136,21 @@ describe('ProfileCompleteView', () => {
 
     expect(await screen.findByRole('checkbox', { name: /of <b>x<\/b> Centrum\./ })).toBeInTheDocument()
     expect([...container.querySelectorAll('b')].map((element) => element.textContent)).not.toContain('x')
+  })
+
+  it('shows the centre terms in a dialog from the consent card, without ticking the consent', async () => {
+    server.use(publicSiteHandler(jihPublicSite))
+    const user = renderOnboarding()
+
+    await user.click(await screen.findByRole('button', { name: 'Show the terms' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Terms and cancellation policy' })
+    expect(await within(dialog).findByText(/^1\. Rezervace/)).toBeInTheDocument()
+    expect(within(dialog).getByText('Version 3 · valid from 01/11/2026')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(screen.getByRole('checkbox', { name: /terms and conditions/ })).not.toBeChecked()
   })
 })
