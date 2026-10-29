@@ -1,0 +1,78 @@
+#!/bin/sh
+#
+# Static-analysis gate: typecheck + lint before every commit.
+#
+# Installed into a project by /setup-project (agent-stack plugin) and
+# activated by scripts/enable-git-hooks.mjs, which sets:
+#     git config core.hooksPath .githooks
+#
+# For every workspace that owns a staged file: `npm run ts:check` on the
+# whole workspace (types do not compose per file), then ESLint over the
+# staged files of that workspace only. Whole-workspace lint, knip, jscpd
+# and dependency-cruiser run in `npm run verify` and in CI.
+#
+# A workspace directory without package.json is not a workspace yet and is
+# skipped. A package.json without the two scripts is a hard failure: every
+# workspace carries the gate (CLAUDE.md "Static analysis doctrine").
+
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+status=0
+
+for ws in api web mobile e2e; do
+  ws_files=$(printf '%s\n' "$staged" | grep "^$ws/" || true)
+  [ -z "$ws_files" ] && continue
+  [ -f "$ws/package.json" ] || continue
+
+  if ! grep -q '"ts:check"' "$ws/package.json" || ! grep -q '"lint:check"' "$ws/package.json"; then
+    cat >&2 <<EOF
+
+  pre-commit: workspace $ws has staged changes but no ts:check/lint:check script.
+  Add the static-analysis scripts (CLAUDE.md "Static analysis doctrine").
+
+EOF
+    status=1
+    continue
+  fi
+
+  if [ ! -d "$ws/node_modules" ]; then
+    printf '\n  pre-commit: %s has no node_modules. Run npm install in %s first; never --no-verify.\n\n' "$ws" "$ws" >&2
+    status=1
+    continue
+  fi
+
+  printf 'pre-commit: %s ts:check\n' "$ws"
+  if ! (cd "$ws" && npm run --silent ts:check); then
+    printf '\n  pre-commit: %s ts:check failed. Fix the errors above; never --no-verify.\n\n' "$ws" >&2
+    status=1
+    continue
+  fi
+
+  lint_files=$(printf '%s\n' "$ws_files" | grep -E '\.(ts|tsx|js|mjs|cjs)$' | sed "s|^$ws/||" || true)
+  [ -z "$lint_files" ] && continue
+
+  if [ ! -f "$ws/node_modules/.bin/eslint" ]; then
+    printf '\n  pre-commit: %s has no node_modules/.bin/eslint. Run npm install in %s first; never --no-verify.\n\n' "$ws" "$ws" >&2
+    status=1
+    continue
+  fi
+
+  printf 'pre-commit: %s eslint (staged files)\n' "$ws"
+  # Unquoted on purpose: one argument per staged file. Paths with spaces are
+  # not supported inside workspaces (they break npm scripts too). `set -f`
+  # turns off pathname expansion, so a route file such as app/[id].tsx is
+  # passed as written, never glob-matched against other files.
+  # shellcheck disable=SC2086
+  if ! (cd "$ws" && set -f && node_modules/.bin/eslint --no-warn-ignored $lint_files); then
+    printf '\n  pre-commit: %s lint failed. Fix the findings above; never --no-verify.\n\n' "$ws" >&2
+    status=1
+  fi
+done
+
+exit $status

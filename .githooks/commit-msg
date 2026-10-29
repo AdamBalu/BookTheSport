@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# Conventional Commits gate.
+#
+# Installed into a project by /setup-project (agent-stack plugin) and
+# activated by scripts/enable-git-hooks.mjs, which sets:
+#     git config core.hooksPath .githooks
+#
+# Checks the message HEADER only. Body and footers are not inspected.
+
+set -u
+
+msg_file="$1"
+
+# First line that is neither a comment nor blank. Strip CR for CRLF checkouts.
+header=$(sed -e 's/\r$//' "$msg_file" | grep -v '^#' | grep -v '^[[:space:]]*$' | head -n 1)
+
+# Git-generated and rebase-helper headers are exempt.
+case "$header" in
+  "Merge "*|"Revert "*|"fixup!"*|"squash!"*|"amend!"*) exit 0 ;;
+esac
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+
+reason=''
+if ! printf '%s\n' "$header" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: .+"; then
+  reason='header does not match the Conventional Commits format'
+elif printf '%s\n' "$header" | grep -Eq '\.$'; then
+  reason='subject must not end with a period'
+fi
+
+[ -z "$reason" ] && exit 0
+
+cat >&2 <<EOF
+
+  Commit rejected: $reason
+
+    header:  $header
+
+    format:  <type>[(scope)][!]: <subject>
+    types:   feat fix docs style refactor perf test build ci chore revert
+    rules:   lowercase type, lowercase scope, non-empty subject,
+             no trailing period; "!" before the colon marks a breaking change
+
+    examples:
+      feat: add user export
+      fix(api): reject empty payload
+      feat(web)!: drop legacy router
+
+EOF
+exit 1

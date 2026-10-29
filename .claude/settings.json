@@ -1,0 +1,11 @@
+{
+  "extraKnownMarketplaces": {
+    "ai-marketplace": {
+      "source": { "source": "github", "repo": "AdamBalu/ai-marketplace" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "agent-stack@ai-marketplace": true
+  }
+}

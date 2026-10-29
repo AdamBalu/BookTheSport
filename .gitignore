@@ -1,0 +1,32 @@
+# Dependencies and build output (every workspace)
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local env files — committed templates are .example.env and api/test/config/.env.test
+.env
+.env.local
+.env.*.local
+
+# Generated Prisma client (api/generated/, produced by `prisma generate` on postinstall)
+api/generated/
+
+# Logs
+*.log
+npm-debug.log*
+logs/
+
+# Read-only legacy clone (CLAUDE.md "Legacy reference doctrine")
+.legacy/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code per-user settings
+.claude/settings.local.json
