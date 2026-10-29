@@ -1529,7 +1529,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="row"><button class="icon-btn" aria-label="Předchozí den"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="t-card">Čtvrtek 30. října</p><button class="icon-btn" aria-label="Další den"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button><button class="btn text sm">Dnes</button></div>
             <span class="grow"></span>
             <button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
-            <div class="seg"><button class="on">Den</button><button>Týden</button></div>
+            <div class="seg"><a class="on" href="#screen-reception-calendar">Den</a><a href="#screen-reception-week">Týden</a></div>
           </div>
           <div class="legend"><span><i style="background:var(--primary-tint)"></i>Zaplaceno</span><span><i style="background:var(--warning-tint)"></i>Nezaplaceno</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary)"></i>MultiSport</span><span><i style="background:var(--success-soft)"></i>Přišel</span><span><i style="background:var(--danger-tint)"></i>Nedostavil se</span><span><i style="background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--divider)"></i>Zavřeno</span></div>
           <div class="cal" id="rcal" style="grid-template-columns:64px repeat(6,minmax(0,1fr));grid-template-rows:auto repeat(30,28px)"></div>
@@ -1559,7 +1559,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="row"><button class="icon-btn" aria-label="Předchozí den"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="t-card">Pátek 31. října</p><button class="icon-btn" aria-label="Další den"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button><button class="btn text sm">Dnes</button></div>
             <span class="grow"></span>
             <button class="select-btn" aria-haspopup="listbox"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
-            <div class="seg"><button class="on">Den</button><button>Týden</button></div>
+            <div class="seg"><a class="on" href="#screen-reception-calendar">Den</a><a href="#screen-reception-week">Týden</a></div>
           </div>
           <div class="cal" id="rcal-full" style="grid-template-columns:64px repeat(6,minmax(0,1fr));grid-template-rows:auto repeat(30,28px)"></div>
         </div>
@@ -1628,7 +1628,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="row"><button class="icon-btn" aria-label="Předchozí den"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="t-card">Čtvrtek 30. října</p><button class="icon-btn" aria-label="Další den"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button><button class="btn text sm">Dnes</button></div>
             <span class="grow"></span>
             <button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
-            <div class="seg"><button class="on">Den</button><button>Týden</button></div>
+            <div class="seg"><a class="on" href="#screen-reception-calendar">Den</a><a href="#screen-reception-week">Týden</a></div>
           </div>
           <div class="card flat empty"><span class="ti muted"><svg><use href="#i-calendar"/></svg></span><p class="cap">Kalendář dne pod výsledky hledání (screen-reception-calendar)</p></div>
         </div>
@@ -2085,7 +2085,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">CAL-5</span>
       <h3>Reception calendar — week view for one court</h3>
-      <p>One resource, seven days against time, same status colours and hover card as the day view (Wednesday 17:00 shown pinned). Court chips switch the resource; Den/Týden switches back to all courts. Today's column is tinted.</p>
+      <p>One court across a week (Po 27. 10.–Ne 2. 11.) over the whole opening day, 7:00–22:00, in the same compact half-hour rows as the day view. The court is picked in the dropdown; today's column is tinted and carries the now line; weekend mornings before 8:00 are closed. Den/Týden switches between this and the day view.</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -2107,38 +2107,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="row"><button class="icon-btn" aria-label="Předchozí týden"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="t-card tnum">27. 10. – 2. 11. 2026</p><button class="icon-btn" aria-label="Další týden"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button><button class="btn text sm">Tento týden</button></div>
             <span class="grow"></span>
             <button class="select-btn" aria-haspopup="listbox"><span class="ti"><svg><use href="#i-court"/></svg></span>Kurt 2<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
-            <div class="seg"><button>Den</button><button class="on">Týden</button></div>
+            <div class="seg"><a href="#screen-reception-calendar">Den</a><a class="on" href="#screen-reception-week">Týden</a></div>
           </div>
           <div class="legend"><span><i style="background:var(--primary-tint)"></i>Zaplaceno</span><span><i style="background:var(--warning-tint)"></i>Nezaplaceno</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary)"></i>MultiSport</span><span><i style="background:var(--success-soft)"></i>Přišel</span><span><i style="background:var(--danger-tint)"></i>Nedostavil se</span><span><i style="background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--divider)"></i>Zavřeno</span></div>
-          <div class="cal" style="grid-template-columns:64px repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(10,44px)">
-            <span class="ch"></span><span class="ch">Po 27. 10.</span><span class="ch">Út 28. 10.</span><span class="ch">St 29. 10.</span><span class="ch rc-today">Čt 30. 10.</span><span class="ch">Pá 31. 10.</span><span class="ch">So 1. 11.</span><span class="ch">Ne 2. 11.</span>
-<span class="tl" style="grid-row:2;grid-column:1">16:00</span><span class="slot" style="grid-row:2;grid-column:2"></span><span class="slot" style="grid-row:2;grid-column:3"></span><span class="slot" style="grid-row:2;grid-column:4"></span><span class="slot" style="grid-row:2;grid-column:5"></span><span class="slot" style="grid-row:2;grid-column:6"></span><span class="slot" style="grid-row:2;grid-column:7"></span><span class="slot" style="grid-row:2;grid-column:8"></span>
-<span class="tl" style="grid-row:3;grid-column:1;border-top-style:dashed;color:transparent">16:30</span><span class="slot half" style="grid-row:3;grid-column:2"></span><span class="slot half" style="grid-row:3;grid-column:3"></span><span class="slot half" style="grid-row:3;grid-column:4"></span><span class="slot half" style="grid-row:3;grid-column:5"></span><span class="slot half" style="grid-row:3;grid-column:6"></span><span class="slot half" style="grid-row:3;grid-column:7"></span><span class="slot half" style="grid-row:3;grid-column:8"></span>
-<span class="tl" style="grid-row:4;grid-column:1">17:00</span><span class="slot" style="grid-row:4;grid-column:2"></span><span class="slot" style="grid-row:4;grid-column:3"></span><span class="slot" style="grid-row:4;grid-column:4"></span><span class="slot" style="grid-row:4;grid-column:5"></span><span class="slot" style="grid-row:4;grid-column:6"></span><span class="slot" style="grid-row:4;grid-column:7"></span><span class="slot" style="grid-row:4;grid-column:8"></span>
-<span class="tl" style="grid-row:5;grid-column:1;border-top-style:dashed;color:transparent">17:30</span><span class="slot half" style="grid-row:5;grid-column:2"></span><span class="slot half" style="grid-row:5;grid-column:3"></span><span class="slot half" style="grid-row:5;grid-column:4"></span><span class="slot half" style="grid-row:5;grid-column:5"></span><span class="slot half" style="grid-row:5;grid-column:6"></span><span class="slot half" style="grid-row:5;grid-column:7"></span><span class="slot half" style="grid-row:5;grid-column:8"></span>
-<span class="tl" style="grid-row:6;grid-column:1">18:00</span><span class="slot" style="grid-row:6;grid-column:2"></span><span class="slot" style="grid-row:6;grid-column:3"></span><span class="slot" style="grid-row:6;grid-column:4"></span><span class="slot" style="grid-row:6;grid-column:5"></span><span class="slot" style="grid-row:6;grid-column:6"></span><span class="slot" style="grid-row:6;grid-column:7"></span><span class="slot" style="grid-row:6;grid-column:8"></span>
-<span class="tl" style="grid-row:7;grid-column:1;border-top-style:dashed;color:transparent">18:30</span><span class="slot half" style="grid-row:7;grid-column:2"></span><span class="slot half" style="grid-row:7;grid-column:3"></span><span class="slot half" style="grid-row:7;grid-column:4"></span><span class="slot half" style="grid-row:7;grid-column:5"></span><span class="slot half" style="grid-row:7;grid-column:6"></span><span class="slot half" style="grid-row:7;grid-column:7"></span><span class="slot half" style="grid-row:7;grid-column:8"></span>
-<span class="tl" style="grid-row:8;grid-column:1">19:00</span><span class="slot" style="grid-row:8;grid-column:2"></span><span class="slot" style="grid-row:8;grid-column:3"></span><span class="slot" style="grid-row:8;grid-column:4"></span><span class="slot" style="grid-row:8;grid-column:5"></span><span class="slot" style="grid-row:8;grid-column:6"></span><span class="slot" style="grid-row:8;grid-column:7"></span><span class="slot" style="grid-row:8;grid-column:8"></span>
-<span class="tl" style="grid-row:9;grid-column:1;border-top-style:dashed;color:transparent">19:30</span><span class="slot half" style="grid-row:9;grid-column:2"></span><span class="slot half" style="grid-row:9;grid-column:3"></span><span class="slot half" style="grid-row:9;grid-column:4"></span><span class="slot half" style="grid-row:9;grid-column:5"></span><span class="slot half" style="grid-row:9;grid-column:6"></span><span class="slot half" style="grid-row:9;grid-column:7"></span><span class="slot half" style="grid-row:9;grid-column:8"></span>
-<span class="tl" style="grid-row:10;grid-column:1">20:00</span><span class="slot" style="grid-row:10;grid-column:2"></span><span class="slot" style="grid-row:10;grid-column:3"></span><span class="slot" style="grid-row:10;grid-column:4"></span><span class="slot" style="grid-row:10;grid-column:5"></span><span class="slot" style="grid-row:10;grid-column:6"></span><span class="slot" style="grid-row:10;grid-column:7"></span><span class="slot" style="grid-row:10;grid-column:8"></span>
-<span class="tl" style="grid-row:11;grid-column:1;border-top-style:dashed;color:transparent">20:30</span><span class="slot half" style="grid-row:11;grid-column:2"></span><span class="slot half" style="grid-row:11;grid-column:3"></span><span class="slot half" style="grid-row:11;grid-column:4"></span><span class="slot half" style="grid-row:11;grid-column:5"></span><span class="slot half" style="grid-row:11;grid-column:6"></span><span class="slot half" style="grid-row:11;grid-column:7"></span><span class="slot half" style="grid-row:11;grid-column:8"></span>
-            <div class="bk checked" style="grid-column:2;grid-row:2 / span 2"><b>Tomáš Dvořák</b><span>16:00–17:00</span></div>
-            <div class="bk noshow" style="grid-column:2;grid-row:6 / span 2"><b>Martin Král</b><span>18:00–19:00</span></div>
-            <div class="bk checked" style="grid-column:3;grid-row:4 / span 3"><b>Eva Horáková</b><span>17:00–18:30</span></div>
-            <div class="bk checked" style="grid-column:3;grid-row:8 / span 2"><b>Liga VŠ</b><span>19:00–20:00</span></div>
-            <div class="bk closed" style="grid-column:4;grid-row:2 / span 2"><b>Údržba</b><span>16:00–17:00</span></div>
-            <div class="bk checked pin" style="grid-column:4;grid-row:4 / span 2"><b>Petr Malý</b><span>17:00–18:00</span>
-              <div class="hovercard"><div class="row"><span class="avatar">PM</span><div class="grow"><p class="lbl">Petr Malý</p><p class="cap tnum">+420 605 778 210</p></div></div><div class="row wrap"><span class="badge b-paid">Člen do 31. 12. 2026</span><span class="badge b-checked">Přišel 16:54</span></div><div class="divider"></div><div class="row between"><span class="muted">Rezervace</span><span class="tnum">St 17:00–18:00 · Kurt 2</span></div><div class="row between"><span class="muted">Zaplaceno</span><span>kartou online</span></div><div class="row between"><span class="muted">Kredit</span><span class="tnum">0 Kč</span></div><div class="row"><button class="btn secondary sm grow">Otevřít</button></div></div>
-            </div>
-            <div class="bk benefit" style="grid-column:4;grid-row:7 / span 2"><b>Adéla Říhová</b><span>18:30–19:30</span></div>
-            <div class="bk paid" style="grid-column:5;grid-row:2 / span 2"><b>Lucie Marková</b><span>16:00–17:00</span></div>
-            <div class="bk paid" style="grid-column:5;grid-row:6 / span 2"><b>Jana Nováková</b><span>18:00–19:00</span></div>
-            <div class="bk unpaid" style="grid-column:5;grid-row:9 / span 3"><b>Ondřej Beneš</b><span>19:30–21:00</span></div>
-            <div class="bk paid" style="grid-column:6;grid-row:4 / span 2"><b>Karel Svoboda</b><span>17:00–18:00</span></div>
-            <div class="bk unpaid" style="grid-column:6;grid-row:8 / span 2"><b>Filip Novotný</b><span>19:00–20:00</span></div>
-            <div class="bk paid" style="grid-column:7;grid-row:2 / span 4"><b>Turnaj mládeže</b><span>16:00–18:00</span></div>
-            <div class="bk benefit" style="grid-column:8;grid-row:6 / span 2"><b>Kateřina Nováková</b><span>18:00–19:00</span></div>
-          </div>
+          <div class="cal" id="rcal-week" style="grid-template-columns:64px repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(30,28px)"></div>
         </div>
       </div>
     </div>
@@ -3447,6 +3419,21 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       var lbl=f(s1)+'–'+f(e1)+(k==='benefit'?' · MultiSport':k==='unpaid'?' · nezaplaceno':' · zaplaceno');
       h2+='<div class="bk '+k+(len===1?' short':'')+'" style="grid-column:'+(c4+1)+';grid-row:'+(r3+2)+' / span '+len+'" title="'+nm+' · '+lbl+'"><b>'+nm+'</b><span>'+lbl+'</span></div>';r3+=len}}
     calF.innerHTML=h2;
+  }
+  var calW=document.getElementById('rcal-week');
+  if(calW){
+    var days=['Po 27.','Út 28.','St 29.','Čt 30.','Pá 31.','So 1.','Ne 2.'],today=3,nm2=['Tomáš Dvořák','Lucie Marková','Ondřej Beneš','Karel Svoboda','Eva Horáková','Filip Novotný','Adéla Říhová','Petr Malý','Jana Nováková','Jiří Pokorný','Hana Veselá','Marek Horák','Liga VŠ','Firma Alfa','Zuzana Krejčí','Jakub Kučera'];
+    var kd=['paid','paid','benefit','paid','unpaid','paid'],sd=11;function rr(){sd=(sd*1103515245+12345)>>>0;return sd/4294967296}
+    var hw='<span class="ch"></span>';days.forEach(function(d,i){hw+='<span class="ch'+(i===today?' rc-today':'')+'">'+d+'</span>'});
+    for(var a=0;a<30;a++){hw+='<span class="tl" style="grid-row:'+(a+2)+';grid-column:1;'+(a%2?'border-top-style:dashed;color:transparent':'')+'">'+(7+Math.floor(a/2))+':'+(a%2?'30':'00')+'</span>';for(var b2=0;b2<7;b2++)hw+='<span class="slot'+(a%2?' half':'')+'" style="grid-row:'+(a+2)+';grid-column:'+(b2+2)+'"></span>'}
+    for(var dI=0;dI<7;dI++){var r4=0;if(dI>=5){hw+='<div class="bk closed" style="grid-column:'+(dI+2)+';grid-row:2 / span 2"><b>Zavřeno</b></div>';r4=2}
+      var busy=dI<=today?.92:(dI<5?.7:.55);
+      while(r4<30){var L=rr()<.2?1:(rr()<.75?2:3);if(r4+L>30)L=30-r4;
+        if(rr()<busy){var nn=nm2[Math.floor(rr()*nm2.length)],kk=dI<today?(rr()<.85?'checked':'noshow'):kd[Math.floor(rr()*kd.length)],s2=7+r4/2,e2=s2+L/2,fm=function(x){return Math.floor(x)+':'+(x%1?'30':'00')};
+          hw+='<div class="bk '+kk+(L===1?' short':'')+'" style="grid-column:'+(dI+2)+';grid-row:'+(r4+2)+' / span '+L+'" title="'+nn+' · '+fm(s2)+'–'+fm(e2)+'"><b>'+nn+'</b><span>'+fm(s2)+'–'+fm(e2)+'</span></div>'}
+        r4+=L}}
+    hw+='<div class="cal-now" style="grid-column:'+(today+2)+';grid-row:'+(17+2)+';margin-top:calc(0.33 * 28px)"></div>';
+    calW.innerHTML=hw;
   }
   var cal=document.getElementById('rcal');
   if(cal){
