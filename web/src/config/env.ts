@@ -2,7 +2,8 @@
 import { z } from 'zod'
 
 const EnvSchema = z.object({
-  API_URL: z.url(),
+  // An absolute URL, or a same-origin path such as /api (ADR-0009).
+  API_URL: z.union([z.url(), z.string().regex(/^\/(?!\/)/)]),
   OIDC_AUTHORITY: z.url(),
   OIDC_CLIENT_ID: z.string().min(1),
   SENTRY_DSN: z.url().optional(),

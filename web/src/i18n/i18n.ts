@@ -16,5 +16,3 @@ export const initI18n = (language: Language): I18n => {
   })
   return instance
 }
-
-export const i18n = initI18n('en')

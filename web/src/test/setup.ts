@@ -1,7 +1,11 @@
+import { initI18n } from 'src/i18n/i18n'
+
 import { server } from './server'
 
 import '@testing-library/jest-dom/vitest'
-import 'src/i18n/i18n'
+
+// The global react-i18next instance for suites that render without a provider; English matches their copy.
+initI18n('en')
 
 // API_URL is the literal the scenario handlers in mocks/ match.
 Object.assign(window, {

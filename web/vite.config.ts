@@ -1,13 +1,32 @@
+import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: { tsconfigPaths: true },
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: './src/test/setup.ts',
-    restoreMocks: true,
-  },
+const DEFAULT_API_PROXY_TARGET = 'http://localhost:8080'
+
+export default defineConfig(({ mode }) => {
+  const { VITE_API_PROXY_TARGET } = loadEnv(mode, '.', 'VITE_')
+  // Same origin for every centre host (ADR-0009): the api resolves the centre from the Host header, so keep it.
+  const server = {
+    allowedHosts: ['.localhost'],
+    proxy: {
+      '/api': {
+        target: VITE_API_PROXY_TARGET ?? DEFAULT_API_PROXY_TARGET,
+        changeOrigin: false,
+        rewrite: (path: string) => path.replace(/^\/api/, ''),
+      },
+    },
+  }
+  return {
+    plugins: [react()],
+    resolve: { tsconfigPaths: true },
+    server,
+    preview: server,
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      setupFiles: './src/test/setup.ts',
+      restoreMocks: true,
+    },
+  }
 })

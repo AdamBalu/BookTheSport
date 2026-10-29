@@ -1,10 +1,16 @@
 {
   "app": {
-    "title": "BookTheSport",
     "nav": {
       "label": "Hlavní navigace",
       "demo": "Ukázkové položky"
     }
+  },
+  "centre": {
+    "notFound": {
+      "title": "Centrum nenalezeno",
+      "body": "Na této adrese žádné sportovní centrum není. Zkontrolujte odkaz, který jste použili."
+    },
+    "loadError": "Centrum se nepodařilo načíst. Zkontrolujte připojení a načtěte stránku znovu."
   },
   "common": {
     "loading": "Načítání",

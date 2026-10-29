@@ -1,10 +1,16 @@
 {
   "app": {
-    "title": "BookTheSport",
     "nav": {
       "label": "Main navigation",
       "demo": "Demo items"
     }
+  },
+  "centre": {
+    "notFound": {
+      "title": "Centre not found",
+      "body": "No sports centre lives at this address. Check the link you used."
+    },
+    "loadError": "The centre could not be loaded. Check your connection and reload the page."
   },
   "common": {
     "loading": "Loading",

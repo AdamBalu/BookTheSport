@@ -7,19 +7,35 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { AxiosAuthBinder } from 'src/auth/AxiosAuthBinder'
 import { oidcConfig } from 'src/auth/oidc'
+import { CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
-import { i18n } from 'src/i18n/i18n'
 
-import { theme } from './theme'
-
+import type { Theme } from '@mui/material/styles'
+import type { i18n as I18n } from 'i18next'
 import type { ReactNode } from 'react'
+import type { CentreContextDto } from 'src/api/model'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
 })
 
+type BootInstances = { theme: Theme; i18n: I18n }
+
+// The shell without auth or data: enough to show a full-page view when no centre resolved.
+export const ShellProviders = ({ theme, i18n, children }: BootInstances & { children: ReactNode }) => (
+  <ThemeProvider theme={theme}>
+    <CssBaseline />
+    <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+  </ThemeProvider>
+)
+
 // Provider order (outermost first) is part of the convention.
-export const AppProviders = ({ children }: { children: ReactNode }) => (
+export const AppProviders = ({
+  theme,
+  i18n,
+  centre,
+  children,
+}: BootInstances & { centre: CentreContextDto; children: ReactNode }) => (
   <AuthProvider {...oidcConfig}>
     <AxiosAuthBinder>
       <QueryClientProvider client={queryClient}>
@@ -27,7 +43,9 @@ export const AppProviders = ({ children }: { children: ReactNode }) => (
           <CssBaseline />
           <SnackbarProvider>
             <I18nextProvider i18n={i18n}>
-              <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
+              <CurrentCentreContext value={centre}>
+                <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
+              </CurrentCentreContext>
             </I18nextProvider>
           </SnackbarProvider>
         </ThemeProvider>

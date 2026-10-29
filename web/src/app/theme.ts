@@ -224,5 +224,3 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
       },
     },
   })
-
-export const theme = createAppTheme()

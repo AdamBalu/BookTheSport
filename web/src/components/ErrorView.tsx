@@ -4,12 +4,12 @@ import { Button, Typography } from '@mui/material'
 import { FullPageCenter } from './FullPageCenter'
 
 // Full-page error view with a reload action; rendered by the error boundaries, never a white screen.
-export const ErrorView = () => {
+export const ErrorView = ({ message }: { message?: string }) => {
   const { t } = useTranslation()
   return (
     <FullPageCenter>
       <Typography component="h1" variant="h5">
-        {t('common.error.unexpected')}
+        {message ?? t('common.error.unexpected')}
       </Typography>
       <Button
         variant="contained"

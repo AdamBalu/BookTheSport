@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 
 import { App } from 'src/app/App'
+import { ShellProviders } from 'src/app/providers'
+import { boot } from 'src/centre/boot'
+import { BootFallbackView } from 'src/centre/BootFallbackView'
 import { env } from 'src/config/env'
 
 import '@fontsource-variable/manrope'
@@ -19,8 +22,18 @@ if (env.SENTRY_DSN) {
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')
 
+const { context, language, i18n, theme } = boot()
+document.documentElement.lang = language
+if (context.kind === 'ok') document.title = context.centre.name
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {context.kind === 'ok' ? (
+      <App theme={theme} i18n={i18n} centre={context.centre} />
+    ) : (
+      <ShellProviders theme={theme} i18n={i18n}>
+        <BootFallbackView kind={context.kind} />
+      </ShellProviders>
+    )}
   </StrictMode>,
 )
