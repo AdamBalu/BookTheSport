@@ -246,7 +246,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .cal .slot:hover::after{content:"+";position:absolute;inset:3px;border-radius:10px;background:var(--primary-tint);color:var(--primary);display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
 .bk{margin:2px 3px;border-radius:10px;padding:4px 10px;font-size:12px;line-height:1.25;overflow:visible;position:relative;cursor:pointer;z-index:2;transition:transform var(--press) ease,box-shadow var(--state) var(--ease)}
 .bk b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bk span{color:inherit;opacity:1}
+.bk>span{color:inherit;opacity:1}
 .bk.paid{background:var(--primary-tint);color:var(--primary-strong)}
 .bk.unpaid{background:var(--warning-tint);color:var(--warning)}
 .bk.unpaid b{color:var(--text)}
@@ -257,7 +257,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .bk.noshow{background:var(--danger-tint);color:var(--danger)}
 .bk.closed{background:repeating-linear-gradient(135deg,var(--stripe) 0 6px,transparent 6px 12px);color:var(--text-secondary)}
 .bk:active{transform:scale(.985)}
-.bk:hover,.bk.pin{z-index:30}
+.bk:hover{z-index:30}
+.bk.pin{z-index:40}
+.hovercard .avatar{flex:0 0 auto}
 .hovercard{position:absolute;left:calc(100% + 8px);top:0;width:290px;background:var(--paper);color:var(--text);border-radius:var(--radius);padding:16px;box-shadow:0 18px 40px -18px rgba(20,32,43,.45),var(--shadow-card);z-index:20;opacity:0;transform:translateY(var(--rise));pointer-events:none;transition:opacity var(--state) var(--ease),transform var(--enter) var(--ease);display:flex;flex-direction:column;gap:10px;font-size:13px}
 .bk:hover .hovercard,.bk.pin .hovercard{opacity:1;transform:translateY(0)}
 .hovercard .row{gap:8px}
@@ -265,8 +267,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:14px;height:14px;border-radius:5px;display:inline-block}
 
-.bk span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bk.short span{display:none}
+.bk>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk.short>span{display:none}
 .cal-now{height:0;border-top:2px solid var(--text);position:relative;z-index:6;pointer-events:none;align-self:start}
 .cal-now::before{content:"";position:absolute;left:-5px;top:-5px;width:8px;height:8px;border-radius:4px;background:var(--text)}
 /* misc */
@@ -482,6 +484,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       
       <div class="variants">
         <p class="cap">Same calendar on other days (state variants for developers; not separate screens):</p>
+        <div class="card stack" style="padding:20px"><div class="row between wrap"><div><p class="lbl">Pá 31. října · plně obsazeno</p><p class="cap">the grid itself when nothing is free; in the product a sold-out day leads with the card from screen-booking-full-day above this grid</p></div></div><div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[]}"></div></div></div>
         <div class="card stack" style="padding:20px"><div class="row between wrap"><div><p class="lbl">Út 4. listopadu · za týden</p><p class="cap">zhruba polovina volná</p></div></div><div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[[1,0,6],[1,14,4],[1,26,4],[2,2,8],[2,20,2],[3,0,12],[3,24,6],[4,6,6],[4,18,4],[5,0,4],[5,10,10],[6,4,10],[6,28,2]]}"></div></div></div>
         <div class="card stack" style="padding:20px"><div class="row between wrap"><div><p class="lbl">St 26. listopadu · za měsíc</p><p class="cap">skoro vše volné</p></div></div><div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;busy&quot;:[[1,22,2],[2,20,4],[3,24,2],[4,0,2],[5,18,3],[6,26,2]]}"></div></div></div>
       </div>
@@ -1530,6 +1533,35 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
           <div class="legend"><span><i style="background:var(--primary-tint)"></i>Zaplaceno</span><span><i style="background:var(--warning-tint)"></i>Nezaplaceno</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary)"></i>MultiSport</span><span><i style="background:var(--success-soft)"></i>Přišel</span><span><i style="background:var(--danger-tint)"></i>Nedostavil se</span><span><i style="background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1px var(--divider)"></i>Zavřeno</span></div>
           <div class="cal" id="rcal" style="grid-template-columns:64px repeat(6,minmax(0,1fr));grid-template-rows:auto repeat(30,28px)"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-reception-calendar-full">
+    <header class="screen-h">
+      <span class="refs">CAL-1, CAL-2, BKG-17</span>
+      <h3>Reception calendar — fully booked day</h3>
+      <p>The same day view on a day with every court booked from 7:00 to 22:00, to check density. Half-hour blocks show only the name; longer blocks add time and payment. Hovering any block shows the full card (CAL-2).</p>
+    </header>
+    <div class="stage">
+      <div class="desktop">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a class="on" href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-reception-customer-card"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="who"><span class="avatar">PK</span><div><p class="lbl" style="font-size:14px">Petra K.</p><p class="cap">Recepce</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row wrap">
+            <div class="row"><button class="icon-btn" aria-label="Předchozí den"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="t-card">Pátek 31. října</p><button class="icon-btn" aria-label="Další den"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button><button class="btn text sm">Dnes</button></div>
+            <span class="grow"></span>
+            <button class="select-btn" aria-haspopup="listbox"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
+            <div class="seg"><button class="on">Den</button><button>Týden</button></div>
+          </div>
+          <div class="cal" id="rcal-full" style="grid-template-columns:64px repeat(6,minmax(0,1fr));grid-template-rows:auto repeat(30,28px)"></div>
         </div>
       </div>
     </div>
@@ -3403,6 +3435,19 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     if(wrap.hasAttribute('data-tline-scroll')){setTimeout(function(){var nw=el.querySelector('.now');if(nw)wrap.scrollLeft=Math.max(0,nw.offsetLeft-64-44)},60)}
   });
   document.addEventListener('click',function(ev){var f=ev.target.closest('.tline .z');if(!f)return;f.classList.toggle('sel');f.querySelector('use').setAttribute('href',f.classList.contains('sel')?'#i-check':'#i-plus')});
+  var calF=document.getElementById('rcal-full');
+  if(calF){
+    var names=['Tomáš Dvořák','Lucie Marková','Ondřej Beneš','Karel Svoboda','Martin Král','Eva Horáková','Filip Novotný','Adéla Říhová','Petr Malý','Jana Nováková','Jiří Pokorný','Hana Veselá','Lukáš Černý','Roman Kříž','Marek Horák','Veronika Malá','Ivana Šimková','David Fiala','Pavla Urbanová','Josef Kolář','Aleš Bartoš','Liga VŠ','Kurz — děti','Firma Alfa','Zuzana Krejčí','Michal Procházka','Tereza Pospíšilová','Jakub Kučera'];
+    var kinds=['paid','paid','paid','benefit','unpaid','paid','benefit','paid'],seed=7;
+    function rnd(){seed=(seed*1103515245+12345)>>>0;return seed/4294967296}
+    var h2='<span class="ch"></span>';for(var c2=1;c2<=6;c2++)h2+='<span class="ch">Kurt '+c2+'</span>';
+    for(var r2=0;r2<30;r2++){var hh2=7+Math.floor(r2/2);h2+='<span class="tl" style="grid-row:'+(r2+2)+';grid-column:1;'+(r2%2?'border-top-style:dashed;color:transparent':'')+'">'+hh2+':'+(r2%2?'30':'00')+'</span>';for(var c3=0;c3<6;c3++)h2+='<span class="slot'+(r2%2?' half':'')+'" style="grid-row:'+(r2+2)+';grid-column:'+(c3+2)+'"></span>'}
+    for(var c4=1;c4<=6;c4++){var r3=0;while(r3<30){var len=rnd()<.2?1:(rnd()<.7?2:3);if(r3+len>30)len=30-r3;var nm=names[Math.floor(rnd()*names.length)],k=kinds[Math.floor(rnd()*kinds.length)];
+      var s1=7+r3/2,e1=s1+len/2,f=function(x){return Math.floor(x)+':'+(x%1?'30':'00')};
+      var lbl=f(s1)+'–'+f(e1)+(k==='benefit'?' · MultiSport':k==='unpaid'?' · nezaplaceno':' · zaplaceno');
+      h2+='<div class="bk '+k+(len===1?' short':'')+'" style="grid-column:'+(c4+1)+';grid-row:'+(r3+2)+' / span '+len+'" title="'+nm+' · '+lbl+'"><b>'+nm+'</b><span>'+lbl+'</span></div>';r3+=len}}
+    calF.innerHTML=h2;
+  }
   var cal=document.getElementById('rcal');
   if(cal){
     var courts=['Kurt 1','Kurt 2','Kurt 3','Kurt 4','Kurt 5','Kurt 6'],html='<span class="ch"></span>';
