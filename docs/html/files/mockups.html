@@ -1162,7 +1162,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="card selectable sel"><span class="ti"><svg><use href="#i-tag"/></svg></span><div class="grow"><p class="lbl">MultiSport</p><p class="cap">1 karta pokryje 30 min</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
             <div class="card stack">
               <p class="lbl">Kolik karet přinesete?</p>
-              <div class="seg full" role="group" aria-label="Počet karet"><button class="on" data-glide="185">1 karta</button><button data-glide="0">2 karty</button></div>
+              <div class="row" style="gap:12px"><button class="btn secondary sm" aria-label="Méně karet" style="width:44px;padding:0">−</button><p class="t-card tnum" style="min-width:76px;text-align:center">2 karty</p><button class="btn secondary sm" aria-label="Více karet" style="width:44px;padding:0">+</button></div>
               <p class="cap">Karty a doklady ukážete na recepci. Když jich přinesete méně, rozdíl doplatíte na místě.</p>
             </div>
           </div>
@@ -2420,7 +2420,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <h1 class="t-page">Platby dne</h1>
             <div class="row"><button class="icon-btn" aria-label="Předchozí den"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button><p class="t-card">Čtvrtek 30. října</p><button class="icon-btn" aria-label="Další den"><span class="ti"><svg><use href="#i-chev-r"/></svg></span></button></div>
             <span class="grow"></span>
-            <div class="chips"><button class="chip pill on">Všichni</button><button class="chip pill">Petra K.</button><button class="chip pill">Martin S.</button><button class="chip pill">Online</button></div>
+            <button class="select-btn" aria-haspopup="listbox" aria-label="Personál"><span class="ti"><svg><use href="#i-users"/></svg></span>Všichni<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
             <button class="btn secondary sm"><span class="ti"><svg><use href="#i-download"/></svg></span>Export CSV</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap)" data-enter>
@@ -2722,7 +2722,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
           <button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
           <div class="row wrap">
-            <div class="seg"><button class="on">Zima 2026/27</button><button>Léto 2027</button></div>
+            <button class="select-btn" aria-haspopup="listbox" aria-label="Ceník (období)"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Zima 2026/27<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
             <span class="badge b-unpaid">Koncept · neuložené změny</span>
             <span class="grow"></span>
             <button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Nový ceník</button>
@@ -3100,7 +3100,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           <div class="stack">
             <div class="row wrap">
               <p class="t-card grow">Měsíční přehled návštěv</p>
-              <div class="chips"><button class="chip pill">Srpen</button><button class="chip pill">Září</button><button class="chip pill on">Říjen</button></div>
+              <button class="select-btn" aria-haspopup="listbox" aria-label="Měsíc"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Říjen<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
               <button class="btn secondary sm" data-confirm="Staženo"><span class="ti"><svg><use href="#i-download"/></svg></span>Stáhnout CSV</button>
             </div>
             <table class="table">
@@ -3451,7 +3451,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
           <div class="row wrap">
             <div class="input-wrap grow" style="max-width:480px"><span class="ti"><svg><use href="#i-search"/></svg></span><input class="input with-icon" placeholder="Jméno, telefon, e-mail, číslo karty…" aria-label="Hledat zákazníka"></div>
-            <div class="chips"><button class="chip pill on">Všichni</button><button class="chip pill">Studenti</button><button class="chip pill">Členové</button><button class="chip pill">VŠ liga</button><button class="chip pill">S dluhem</button></div>
+            <button class="select-btn" aria-haspopup="listbox" aria-label="Skupina zákazníků"><span class="ti"><svg><use href="#i-users"/></svg></span>Všichni<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
           </div>
           <div class="ad-banner">
             <span class="ti"><svg><use href="#i-users"/></svg></span>
