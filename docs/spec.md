@@ -175,7 +175,7 @@ These are expensive to add later and apply to every feature.
 - **RES-2 (P1)** Opening hours per weekday, per resource or for the whole centre, with exceptions: public holidays, closed days, changed hours, and temporary closure of one resource (repair, tournament) with a reason.
 - **RES-7 (P1)** **Closing a court over existing bookings (call).** The bookings are not cancelled automatically. They are flagged on the reception calendar and the affected customers are e-mailed; reception moves each booking to another court or time, or cancels it with a full refund and no fee.
 - **RES-3 (P1)** Seasonal availability: a resource is bookable only within its season, such as outdoor beach courts from 1 May to 30 September.
-- **RES-4 (P1)** Booking granularity per activity: slot length (15, 30 or 60 minutes), minimum and maximum booking length, and how far ahead customers may book. Staff are not limited by the booking horizon.
+- **RES-4 (P1)** Booking granularity per activity: slot length (15, 30 or 60 minutes), minimum and maximum booking length (a game can be as short as 30 minutes, owner), the lengths offered to customers (e.g. 30, 60, 90, 120 min), and how far ahead customers may book. Staff are not limited by the booking horizon.
 - **RES-5 (P1)** Optional add-ons per activity, such as racket hire, balls or floodlights, with a price, chosen during booking or added at the desk. No stock is kept (the warehouse is P5).
 - **RES-6 (P4)** Resources that combine or split, such as one hall that is also two courts, where booking the hall blocks both courts.
 
