@@ -1,13 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { Typography, useColorScheme } from '@mui/material'
 
-import { useMeUpdateProfile } from 'src/api/endpoints/me/me'
 import { MoonIcon, SunIcon } from 'src/components/icons/icons'
 import { SegmentedControl } from 'src/components/SegmentedControl'
-import { applyLanguage, currentLanguage } from 'src/i18n/language'
 
 import { Group, SettingsCard } from './ProfileView.styles'
-import { useMeRefresh } from './useMeRefresh'
+import { useLanguageSetting } from './useLanguageSetting'
 
 import type { Language } from 'src/i18n/i18n'
 
@@ -15,15 +13,9 @@ type Appearance = 'system' | 'light' | 'dark'
 
 // Jazyk applies at once and is stored in the profile; Vzhled is remembered on this device (design §8, Q7).
 export const ProfileSettings = () => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { mode, setMode } = useColorScheme()
-  const refresh = useMeRefresh()
-  const updateProfile = useMeUpdateProfile()
-
-  const changeLanguage = (language: Language) => {
-    applyLanguage(i18n, language)
-    updateProfile.mutate({ data: { language } }, refresh)
-  }
+  const language = useLanguageSetting()
 
   return (
     <SettingsCard>
@@ -33,13 +25,12 @@ export const ProfileSettings = () => {
         </Typography>
         <SegmentedControl<Language>
           label={t('account.profile.language')}
-          value={currentLanguage(i18n)}
+          value={language.value}
           options={[
             { value: 'cs', label: t('languages.cs') },
             { value: 'en', label: t('languages.en') },
           ]}
-          onChange={changeLanguage}
-          disabled={updateProfile.isPending}
+          onChange={language.change}
         />
       </Group>
       <Group>

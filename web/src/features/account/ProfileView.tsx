@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton, Typography } from '@mui/material'
 
-import { useMeSetMarketingConsent } from 'src/api/endpoints/me/me'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
@@ -16,27 +15,20 @@ import { formatPhone } from 'src/utils/phone'
 import { ProfileEditDialog } from './ProfileEditDialog'
 import { ProfileSettings } from './ProfileSettings'
 import { Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
-import { useMeRefresh } from './useMeRefresh'
+import { useMarketingSetting } from './useMarketingSetting'
 
 const MARKETING_LABEL_ID = 'profile-marketing-label'
 
 // screen-account-profile, the sections this card owns: identity, language, appearance, marketing, sign-out.
 export const ProfileView = () => {
   const { t } = useTranslation()
-  const refresh = useMeRefresh()
   const { signOut } = useAuthActions()
   const profile = useMe().data?.profile
   const [editOpen, setEditOpen] = useState(false)
-  const setMarketing = useMeSetMarketingConsent()
+  const marketing = useMarketingSetting(profile?.marketingConsent ?? false)
 
   if (!profile) return null
   const contact = [profile.email, profile.phone && formatPhone(profile.phone)].filter(Boolean).join(' · ')
-
-  const changeMarketing = (granted: boolean) => {
-    setMarketing.mutate({ data: { granted } }, refresh)
-  }
-  // The switch shows the new value at once and falls back to the profile's value if the request fails.
-  const marketing = setMarketing.isPending ? setMarketing.variables.data.granted : profile.marketingConsent
 
   return (
     <>
@@ -73,10 +65,10 @@ export const ProfileView = () => {
               <ListRow>
                 <Grow id={MARKETING_LABEL_ID}>{t('account.profile.marketing')}</Grow>
                 <ToggleSwitch
-                  checked={marketing}
+                  checked={marketing.value}
                   slotProps={{ input: { 'aria-labelledby': MARKETING_LABEL_ID } }}
                   onChange={(_, granted) => {
-                    changeMarketing(granted)
+                    marketing.change(granted)
                   }}
                 />
               </ListRow>

@@ -1,6 +1,9 @@
+import { Route, Routes } from 'react-router'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { getMeGetQueryKey } from 'src/api/endpoints/me/me'
+import { CustomerLayout } from 'src/app/CustomerLayout'
 import {
   customerMe,
   customerProfile,
@@ -22,11 +25,28 @@ const renderProfile = (profile: MyProfileDto = { ...customerProfile, language: '
   let me: MeDto = { ...customerMe, profile }
   server.use(meHandler(() => me))
   const user = userEvent.setup()
-  const view = renderWithProviders(<ProfileView />)
+  // Inside the customer shell, which applies the profile language whenever /me answers.
+  const view = renderWithProviders(
+    <Routes>
+      <Route element={<CustomerLayout />}>
+        <Route path="*" element={<ProfileView />} />
+      </Route>
+    </Routes>,
+  )
   const setMe = (next: MeDto) => {
     me = next
   }
-  return { user, setMe, ...view }
+  const rereadMe = () => view.queryClient.invalidateQueries({ queryKey: getMeGetQueryKey() })
+  return { user, setMe, rereadMe, ...view }
+}
+
+// A slow api: every request waits until `open`.
+const slowApi = () => {
+  let open!: () => void
+  const opened = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { hold: () => opened, open }
 }
 
 describe('ProfileView', () => {
@@ -57,6 +77,82 @@ describe('ProfileView', () => {
     await waitFor(() => {
       expect(body).toEqual({ language: 'cs' })
     })
+  })
+
+  it('follows every language tap at once while the api is slow and ends on the last choice', async () => {
+    const bodies: unknown[] = []
+    const api = slowApi()
+    server.use(updateProfileHandler((body) => bodies.push(body), api.hold))
+    const { user, rereadMe } = renderProfile()
+
+    await user.click(await screen.findByRole('radio', { name: 'Čeština' }))
+    expect(screen.getByRole('heading', { name: 'Profil' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'English' })).toBeEnabled()
+
+    // A /me re-read that still carries the old language must not take the choice back.
+    await rereadMe()
+    expect(screen.getByRole('radio', { name: 'Čeština' })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: 'English' }))
+    expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Čeština' }))
+    expect(screen.getByRole('heading', { name: 'Profil' })).toBeInTheDocument()
+    expect(bodies).toEqual([{ language: 'cs' }])
+
+    api.open()
+
+    await waitFor(() => {
+      expect(bodies).toEqual([{ language: 'cs' }, { language: 'en' }, { language: 'cs' }])
+    })
+    await rereadMe()
+    expect(screen.getByRole('radio', { name: 'Čeština' })).toBeChecked()
+    expect(window.localStorage.getItem('bts-language')).toBe('cs')
+    expect(document.documentElement.lang).toBe('cs')
+  })
+
+  it('takes the language back and says so when the api refuses it', async () => {
+    server.use(updateProfileFailsHandler('INTERNAL'))
+    const { user } = renderProfile()
+
+    await user.click(await screen.findByRole('radio', { name: 'Čeština' }))
+
+    expect(await screen.findByText('Something went wrong.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'English' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('bts-language')).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('follows every marketing tap at once while the api is slow and ends on the last one', async () => {
+    const bodies: unknown[] = []
+    const api = slowApi()
+    server.use(marketingHandler((body) => bodies.push(body), api.hold))
+    const { user, setMe, rereadMe } = renderProfile()
+    const marketing = await screen.findByRole('switch', { name: 'News and offers from the centre' })
+
+    await user.click(marketing)
+    expect(marketing).toBeChecked()
+    expect(marketing).toBeEnabled()
+
+    // A /me re-read that still carries the old consent must not flip the switch back.
+    await rereadMe()
+    expect(marketing).toBeChecked()
+
+    await user.click(marketing)
+    expect(marketing).not.toBeChecked()
+    await user.click(marketing)
+    expect(marketing).toBeChecked()
+    expect(bodies).toEqual([{ granted: true }])
+
+    setMe({ ...customerMe, profile: { ...customerProfile, language: 'en', marketingConsent: true } })
+    api.open()
+
+    await waitFor(() => {
+      expect(bodies).toEqual([{ granted: true }, { granted: false }, { granted: true }])
+    })
+    expect(marketing).toBeChecked()
+    await rereadMe()
+    expect(marketing).toBeChecked()
   })
 
   it('grants the marketing consent from the switch', async () => {

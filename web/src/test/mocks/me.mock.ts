@@ -68,20 +68,25 @@ export const createProfileHandler = (
     return HttpResponse.json<MyProfileCreatedDto>({ ...customerProfile, ...result }, { status: 201 })
   })
 
-/** PATCH /me/profile hands the body to `onBody` and answers the profile with it applied. */
-export const updateProfileHandler = (onBody: (body: Partial<MyProfileDto>) => void) =>
+/** Holds a request until the test calls `open` — a slow api, for what the screen shows meanwhile. */
+type Hold = () => Promise<void>
+
+/** PATCH /me/profile hands the body to `onBody` and answers the profile with it applied (after `hold`). */
+export const updateProfileHandler = (onBody: (body: Partial<MyProfileDto>) => void, hold?: Hold) =>
   http.patch(PROFILE_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as Partial<MyProfileDto>
     onBody(body)
+    await hold?.()
     return HttpResponse.json<MyProfileDto>({ ...customerProfile, ...body })
   })
 
-/** PUT /me/consents/marketing hands the body to `onBody`. */
-export const marketingHandler = (onBody: (body: unknown) => void) =>
+/** PUT /me/consents/marketing hands the body to `onBody` (and answers after `hold`). */
+export const marketingHandler = (onBody: (body: unknown) => void, hold?: Hold) =>
   http.put(MARKETING_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     onBody(await request.json())
+    await hold?.()
     return new HttpResponse(null, { status: 204 })
   })
 
