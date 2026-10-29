@@ -1,0 +1,633 @@
+/* BookTheSport login theme in the base design (screen-sign-in). Colours, type, radii, heights and motion come from
+   tokens.css (generated from web/src/app/tokens.ts); the px literals below are the mockup's layout-only geometry. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  font-family: var(--bts-font);
+  font-size: var(--bts-body-size);
+  font-weight: var(--bts-body-weight);
+  line-height: var(--bts-body-line-height);
+  background: var(--bts-canvas);
+  color: var(--bts-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.bts-sprite {
+  display: none;
+}
+
+.bts-icon {
+  display: block;
+  width: var(--bts-icon);
+  height: var(--bts-icon);
+  flex: 0 0 auto;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bts-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.bts-hidden {
+  display: none;
+}
+
+/* type */
+.bts-title {
+  font-size: var(--bts-page-title-size);
+  font-weight: var(--bts-page-title-weight);
+  line-height: var(--bts-page-title-line-height);
+  letter-spacing: var(--bts-page-title-letter-spacing);
+}
+
+.bts-text {
+  font-size: var(--bts-body-size);
+  line-height: var(--bts-body-line-height);
+}
+
+.bts-cap {
+  font-size: var(--bts-caption-size);
+  font-weight: var(--bts-caption-weight);
+  line-height: var(--bts-caption-line-height);
+  color: var(--bts-text-muted);
+}
+
+.bts-center {
+  text-align: center;
+}
+
+/* layout primitives */
+.bts-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bts-gap);
+}
+
+.bts-stack-tight {
+  gap: 4px;
+}
+
+.bts-head-center {
+  align-items: center;
+  text-align: center;
+}
+
+.bts-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bts-gap);
+}
+
+.bts-end {
+  align-self: flex-end;
+}
+
+.bts-center-self {
+  align-self: center;
+}
+
+.bts-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bts-section);
+}
+
+/* page frame: phone first (the mockup's .phone .content), desktop from 600 px (the mockup's cd-top / cd-body / cd-auth) */
+.bts-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bts-topbar {
+  display: none;
+}
+
+.bts-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bts-section);
+  padding: 4px var(--bts-card-padding) var(--bts-section);
+  min-width: 0;
+}
+
+.bts-appbar {
+  display: flex;
+  align-items: center;
+  gap: var(--bts-gap);
+  min-height: 48px;
+}
+
+.bts-card {
+  display: contents;
+}
+
+.bts-form-fill {
+  flex: 1;
+}
+
+/* The action stack sits at the bottom of the screen on phones, within thumb reach. */
+.bts-form-fill > :last-child {
+  margin-top: auto;
+}
+
+/* The trailing caption joins the action stack's rhythm on the phone. */
+.bts-after {
+  margin-top: calc(var(--bts-gap) - var(--bts-section));
+}
+
+.bts-after:empty {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .bts-topbar {
+    display: flex;
+    align-items: center;
+    gap: var(--bts-gap);
+    padding: 10px 24px;
+    background: var(--bts-surface);
+    box-shadow: 0 var(--bts-hairline) 0 var(--bts-border);
+  }
+
+  .bts-topbar .bts-logo {
+    min-height: var(--bts-min-target);
+  }
+
+  .bts-appbar {
+    display: none;
+  }
+
+  .bts-main {
+    flex: 0 1 auto;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 24px 36px;
+  }
+
+  .bts-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bts-section);
+    width: 440px;
+    max-width: 100%;
+    margin: 12px auto 0;
+    padding: 28px;
+    background: var(--bts-surface);
+    border-radius: var(--bts-radius);
+    box-shadow: var(--bts-shadow-card);
+  }
+
+  .bts-after {
+    margin-top: 0;
+  }
+
+  /* Controls on a white card take the canvas fill so their edge reads (mockup: .card .input). */
+  .bts-card .bts-input,
+  .bts-card .bts-btn-secondary,
+  .bts-card .bts-secret {
+    background: var(--bts-canvas);
+    box-shadow: none;
+  }
+
+  .bts-card .bts-input:focus {
+    background: var(--bts-surface);
+  }
+}
+
+/* brand */
+.bts-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--bts-gap);
+  font-size: var(--bts-body-size);
+  font-weight: var(--bts-card-title-weight);
+  white-space: nowrap;
+}
+
+.bts-logo i {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--bts-option-radius);
+  background: var(--bts-accent);
+  color: var(--bts-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  font-size: var(--bts-group-label-size);
+  font-weight: var(--bts-button-weight);
+}
+
+.bts-logo-lg {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--bts-radius);
+  background: var(--bts-accent);
+  color: var(--bts-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--bts-card-title-size);
+  font-weight: var(--bts-button-weight);
+  flex: 0 0 auto;
+}
+
+/* fields */
+.bts-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bts-label {
+  font-size: var(--bts-caption-size);
+  font-weight: var(--bts-label-weight);
+  line-height: var(--bts-caption-line-height);
+  color: var(--bts-text-muted);
+}
+
+.bts-input-wrap {
+  position: relative;
+}
+
+.bts-input-wrap .bts-icon {
+  position: absolute;
+  left: var(--bts-card-padding);
+  top: calc((var(--bts-button-height) - var(--bts-icon)) / 2);
+  color: var(--bts-text-muted);
+  pointer-events: none;
+}
+
+.bts-input {
+  height: var(--bts-button-height);
+  width: 100%;
+  border: none;
+  border-radius: var(--bts-radius);
+  background: var(--bts-surface);
+  box-shadow: var(--bts-shadow-card);
+  padding: 0 var(--bts-card-padding);
+  font-size: var(--bts-body-size);
+  outline: none;
+  transition:
+    box-shadow var(--bts-state) var(--bts-ease),
+    background-color var(--bts-state) var(--bts-ease);
+}
+
+.bts-input.bts-with-icon {
+  padding-left: 46px;
+}
+
+.bts-input:focus,
+.bts-input:focus-visible {
+  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-accent);
+}
+
+.bts-input[aria-invalid='true'],
+.bts-card .bts-input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-danger);
+}
+
+.bts-input:disabled {
+  opacity: var(--bts-disabled-opacity);
+}
+
+.bts-error {
+  font-size: var(--bts-caption-size);
+  line-height: var(--bts-caption-line-height);
+  font-weight: var(--bts-label-weight);
+  color: var(--bts-danger);
+}
+
+/* buttons and links */
+.bts-btn {
+  height: var(--bts-button-height);
+  padding: 0 22px;
+  border: none;
+  border-radius: var(--bts-radius);
+  background: var(--bts-accent);
+  color: var(--bts-on-accent);
+  font-size: var(--bts-button-size);
+  font-weight: var(--bts-button-weight);
+  line-height: var(--bts-button-line-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color var(--bts-state) var(--bts-ease),
+    color var(--bts-state) var(--bts-ease),
+    opacity var(--bts-state) var(--bts-ease),
+    transform var(--bts-press) ease;
+}
+
+.bts-btn:active {
+  transform: scale(var(--bts-press-scale));
+}
+
+.bts-btn:disabled {
+  opacity: var(--bts-disabled-opacity);
+  cursor: default;
+  transform: none;
+}
+
+.bts-btn-block {
+  width: 100%;
+}
+
+.bts-btn-secondary {
+  background: var(--bts-surface);
+  color: var(--bts-text);
+  box-shadow: var(--bts-shadow-card);
+}
+
+.bts-btn-text {
+  background: transparent;
+  color: var(--bts-accent);
+  padding: 0 12px;
+}
+
+.bts-btn-secondary:hover,
+.bts-btn-text:hover {
+  background: var(--bts-accent-tint);
+}
+
+.bts-btn-sm {
+  height: var(--bts-min-target);
+  padding: 0 var(--bts-card-padding);
+  border-radius: var(--bts-control-radius);
+  font-size: var(--bts-label-size);
+}
+
+.bts-link {
+  color: var(--bts-accent);
+  font-weight: var(--bts-label-weight);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--bts-min-target);
+  border-radius: var(--bts-option-radius);
+}
+
+.bts-link:hover {
+  text-decoration: underline;
+}
+
+.bts-icon-btn {
+  width: var(--bts-min-target);
+  height: var(--bts-min-target);
+  border: none;
+  border-radius: var(--bts-control-radius);
+  background: transparent;
+  color: var(--bts-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--bts-state) var(--bts-ease),
+    transform var(--bts-press) ease;
+}
+
+.bts-icon-btn:hover {
+  background: var(--bts-accent-tint);
+}
+
+.bts-icon-btn:active {
+  transform: scale(var(--bts-press-scale));
+}
+
+.bts-btn:focus-visible,
+.bts-icon-btn:focus-visible,
+.bts-link:focus-visible,
+.bts-option:has(input:focus-visible) {
+  outline: var(--bts-focus-ring) solid var(--bts-accent);
+  outline-offset: var(--bts-focus-ring);
+}
+
+/* messages (mockup: the info card and .cu-alert) */
+.bts-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bts-gap);
+  padding: var(--bts-card-padding);
+  border-radius: var(--bts-radius);
+  background: var(--bts-accent-tint);
+}
+
+.bts-alert .bts-cap {
+  color: var(--bts-text);
+}
+
+.bts-alert-info .bts-icon {
+  color: var(--bts-accent-strong);
+}
+
+.bts-alert-success {
+  background: var(--bts-success-tint);
+}
+
+.bts-alert-success .bts-icon {
+  color: var(--bts-success);
+}
+
+.bts-alert-warning {
+  background: var(--bts-warning-tint);
+}
+
+.bts-alert-warning .bts-icon {
+  color: var(--bts-warning);
+}
+
+/* No danger tint in tokens.ts yet: the danger colour mixed into the surface by the design-language tint rule (§2.3). */
+.bts-alert-error {
+  background: color-mix(in srgb, var(--bts-danger) 7%, var(--bts-surface));
+}
+
+.bts-alert-error .bts-icon {
+  color: var(--bts-danger);
+}
+
+@media (prefers-color-scheme: dark) {
+  .bts-alert-error {
+    background: color-mix(in srgb, var(--bts-danger) 18%, var(--bts-surface));
+  }
+}
+
+/* selectable options (mockup: .card.tap.selectable) */
+.bts-fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.bts-fieldset legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.bts-option {
+  display: flex;
+  align-items: center;
+  gap: var(--bts-gap);
+  min-height: var(--bts-min-target);
+  padding: var(--bts-card-padding);
+  border-radius: var(--bts-radius);
+  background: var(--bts-surface);
+  box-shadow: var(--bts-shadow-card);
+  cursor: pointer;
+  transition:
+    background-color var(--bts-state) var(--bts-ease),
+    box-shadow var(--bts-state) var(--bts-ease);
+}
+
+.bts-option:hover {
+  background: var(--bts-accent-tint);
+}
+
+.bts-check {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  border: var(--bts-ring) solid var(--bts-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  transition: all var(--bts-state) var(--bts-ease);
+}
+
+.bts-check .bts-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+  color: var(--bts-on-accent);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: all var(--bts-state) var(--bts-ease);
+}
+
+.bts-option:has(input:checked) {
+  background: var(--bts-accent-tint);
+  box-shadow: inset 0 0 0 var(--bts-ring) var(--bts-accent);
+}
+
+.bts-option:has(input:checked) .bts-check {
+  background: var(--bts-accent);
+  border-color: var(--bts-accent);
+}
+
+.bts-option:has(input:checked) .bts-check .bts-icon {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* authenticator setup */
+.bts-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bts-section);
+}
+
+.bts-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.bts-step > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.bts-step-no {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--bts-accent-tint);
+  color: var(--bts-accent-strong);
+  font-size: var(--bts-caption-size);
+  font-weight: var(--bts-button-weight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.bts-qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  padding: 12px;
+  border-radius: var(--bts-radius);
+  background: var(--bts-surface);
+  box-shadow: var(--bts-shadow-card);
+}
+
+.bts-secret {
+  display: block;
+  padding: 12px var(--bts-card-padding);
+  border-radius: var(--bts-control-radius);
+  background: var(--bts-surface);
+  box-shadow: var(--bts-shadow-card);
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: var(--bts-label-size);
+  font-weight: var(--bts-label-weight);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bts-btn:active,
+  .bts-icon-btn:active {
+    transform: none;
+  }
+
+  .bts-check .bts-icon {
+    transform: none;
+  }
+}

@@ -19,5 +19,6 @@
     "noUncheckedSideEffectImports": true,
     "paths": { "src/*": ["./src/*"] }
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/app/keycloakThemeAssets.test.ts"]
 }

@@ -41,6 +41,7 @@ services:
       - '9180:9000'
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./keycloak/themes/bookthesport:/opt/keycloak/themes/bookthesport:ro
     healthcheck:
       # The image ships no curl/wget; probe the management port's readiness endpoint over bash's /dev/tcp.
       test:

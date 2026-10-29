@@ -21,7 +21,8 @@
     "verify": "npm run generate-api && npm run ts:check && npm run lint:check && npm run knip && npm run jscpd && npm run depcruise && npm run test && npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "generate-api": "orval --config orval.config.ts"
+    "generate-api": "orval --config orval.config.ts",
+    "keycloak-theme": "node scripts/keycloak-theme-assets.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -54,6 +55,7 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.0.0",
     "@testing-library/user-event": "^14.0.0",
+    "@types/node": "^24.19.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",

@@ -1,6 +1,7 @@
 {
   "realm": "bookthesport",
   "displayName": "BookTheSport (local dev)",
+  "loginTheme": "bookthesport",
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": true,
