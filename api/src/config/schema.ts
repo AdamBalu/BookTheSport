@@ -17,9 +17,10 @@ export const ConfigSchema = Joi.object({
 
   // ADR-0009: the centre is resolved from the request address.
   CENTRE_BASE_DOMAINS: Joi.string().lowercase().pattern(DOMAIN_NAME_LIST).required(),
+  // Dev and test only (ADR-0009): any other ENV, stage included, must leave it false.
   CENTRE_PATH_PREFIX_ENABLED: Joi.boolean()
     .default(false)
-    .when('ENV', { is: 'production', then: Joi.valid(false) }),
+    .when('ENV', { not: Joi.valid('development', 'test', 'local'), then: Joi.valid(false) }),
   // A hop count (the ingress in front of the api) or the proxy addresses; 0 trusts no X-Forwarded-* header.
   // The ingress must overwrite X-Forwarded-Host / X-Forwarded-For, never append to client-supplied values.
   // Required in stage and production: those always run behind an ingress, and its trust must be stated.

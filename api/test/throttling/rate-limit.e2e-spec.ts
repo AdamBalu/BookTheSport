@@ -38,6 +38,7 @@ describe('CentreThrottlerGuard', () => {
       await exhaust(app, 'jih')
       const res = await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH))
       expect(res.status).toBe(429)
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0)
       expect(res.body).toEqual(RATE_LIMITED)
 
       await exhaust(app, 'sever')
@@ -74,15 +75,18 @@ describe('CentreThrottlerGuard', () => {
       }
       const res = await request(app.getHttpServer()).get(centreUrl('nope-again', CONTEXT_PATH))
       expect(res.status).toBe(429)
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0)
       expect(res.body).toEqual(RATE_LIMITED)
 
       // The client is now blocked: an address the resolver has not cached gets 429 without a database lookup.
       const lookup = jest.spyOn(db.centre, 'findFirst')
       const unknown = await request(app.getHttpServer()).get(centreUrl('nope-more', CONTEXT_PATH))
       expect(unknown.status).toBe(429)
+      expect(Number(unknown.headers['retry-after'])).toBeGreaterThan(0)
       expect(unknown.body).toEqual(RATE_LIMITED)
       const known = await request(app.getHttpServer()).get(centreUrl('sever', CONTEXT_PATH))
       expect(known.status).toBe(429)
+      expect(Number(known.headers['retry-after'])).toBeGreaterThan(0)
       expect(lookup).not.toHaveBeenCalled()
 
       // A centre already in the resolver cache still answers.

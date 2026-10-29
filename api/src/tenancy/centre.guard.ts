@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { InjectThrottlerStorage, ThrottlerException, ThrottlerStorage } from '@nestjs/throttler'
-import { Request } from 'express'
+import { Request, Response } from 'express'
 
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -35,15 +35,17 @@ export class CentreGuard implements CanActivate {
     const scope = getCentreScope(this.reflector, context)
     if (scope === 'none') return true
 
-    const req = context.switchToHttp().getRequest<Request>()
+    const http = context.switchToHttp()
+    const req = http.getRequest<Request>()
+    const res = http.getResponse<Response>()
     const ip = req.ip ?? ''
     const centre = await this.resolver.resolve(req, () => {
-      this.rejectIfBlocked(ip)
+      this.rejectIfBlocked(ip, res)
     })
     if (centre) {
       this.store.set(centre)
     } else if (scope === 'required') {
-      await this.countMiss(ip)
+      await this.countMiss(ip, res)
       throw new AppException(
         HttpStatus.NOT_FOUND,
         ErrorCodeEnum.CENTRE_NOT_FOUND,
@@ -53,15 +55,16 @@ export class CentreGuard implements CanActivate {
     return true
   }
 
-  private rejectIfBlocked(ip: string): void {
+  private rejectIfBlocked(ip: string, res: Response): void {
     const until = this.blockedUntil.get(ip)
     if (until === undefined) return
-    if (until > Date.now()) throw new ThrottlerException(RATE_LIMITED_MESSAGE)
+    const now = Date.now()
+    if (until > now) this.reject(res, Math.ceil((until - now) / 1_000))
     this.blockedUntil.delete(ip)
   }
 
   /** Per client IP: no centre to key the regular limiters on. */
-  private async countMiss(ip: string): Promise<void> {
+  private async countMiss(ip: string, res: Response): Promise<void> {
     const { isBlocked, timeToBlockExpire } = await this.throttlerStorage.increment(
       `${MISS_LIMITER}:${ip}`,
       RATE_LIMIT_WINDOW_MS,
@@ -75,6 +78,12 @@ export class CentreGuard implements CanActivate {
       if (until <= now) this.blockedUntil.delete(blockedIp)
     }
     this.blockedUntil.set(ip, now + timeToBlockExpire * 1_000)
+    this.reject(res, timeToBlockExpire)
+  }
+
+  /** 429 with the standard `Retry-After` (seconds). */
+  private reject(res: Response, retryAfterSeconds: number): never {
+    res.setHeader('Retry-After', String(retryAfterSeconds))
     throw new ThrottlerException(RATE_LIMITED_MESSAGE)
   }
 }
