@@ -447,6 +447,16 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .scan.rc-scan::before{inset:60px 70px}
 
 
+.ad-text{min-height:132px;height:auto;padding:14px 16px;line-height:1.5;resize:vertical;cursor:text}
+.ad-text.tall{min-height:260px}
+.ad-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.ad-photo{position:relative;aspect-ratio:4/3;border-radius:var(--radius);overflow:hidden}
+.ad-photo .cu-stripe{height:100%}
+.ad-photo .icon-btn{position:absolute;top:6px;right:6px;background:var(--paper);box-shadow:var(--shadow-card)}
+.ad-photo .ord{position:absolute;left:8px;bottom:8px;background:var(--paper);border-radius:999px;padding:2px 9px;font-size:13px;font-weight:600;box-shadow:var(--shadow-card)}
+.ad-photo-add{aspect-ratio:4/3;border-radius:var(--radius);border:1.5px dashed var(--divider);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--text-secondary);cursor:pointer}
+.ad-count{align-self:flex-end}
+
 /* centre admin + platform: shared helpers (ad- prefix, foundation tokens only) */
 .ad-navcap{font-size:12px;font-weight:700;color:var(--text-secondary);padding:0 12px 4px}
 .ad-split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--section);align-items:start}
@@ -967,9 +977,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <a class="item tap" href="#screen-public-home" style="text-decoration:none;color:inherit"><span class="ti muted"><svg><use href="#i-mail"/></svg></span><span class="grow">recepce@sportcentrum-jih.cz</span></a>
           </div>
           <div class="list">
-            <a class="item tap" href="#screen-public-home" style="text-decoration:none;color:inherit"><span class="grow">Obchodní podmínky a storno pravidla</span><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-            <a class="item tap" href="#screen-public-home" style="text-decoration:none;color:inherit"><span class="grow">Provozní řád</span><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-            <a class="item tap" href="#screen-public-home" style="text-decoration:none;color:inherit"><span class="grow">Ochrana osobních údajů</span><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
+            <a class="item tap" href="#screen-public-text" style="text-decoration:none;color:inherit"><span class="grow">Obchodní podmínky a storno pravidla</span><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
+            <a class="item tap" href="#screen-public-text" style="text-decoration:none;color:inherit"><span class="grow">Provozní řád</span><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
+            <a class="item tap" href="#screen-public-text" style="text-decoration:none;color:inherit"><span class="grow">Ochrana osobních údajů</span><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
           </div>
         </div>
       </div>
@@ -1018,6 +1028,45 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
     </div>
   </section>
+
+  <section class="screen" id="screen-public-text">
+    <header class="screen-h">
+      <span class="refs">TEN-6, GDPR-3, XC-19</span>
+      <h3>Centre text page</h3>
+      <p>One layout for the terms, the operating rules and the privacy notice, opened from the public page and from the consent card at sign-up. The centre's own text, shown as plain paragraphs (never HTML). Terms show their version and date. An empty text shows a short note instead of a blank page. Desktop: a single reading column centred under the header.</p>
+    </header>
+    <div class="stage">
+      <div class="phone">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><a class="icon-btn" href="#screen-public-home" aria-label="Zpět"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></a><div class="logo"><i>SJ</i>Sportcentrum Jih</div></div>
+          <div class="stack" style="gap:4px"><h1 class="t-page">Obchodní podmínky a storno pravidla</h1><p class="cap">Verze 3 · platí od 1. 11. 2026</p></div>
+          <div class="card stack"><p class="lbl">1. Rezervace</p><p>Rezervace je platná po zaplacení. Nezaplacená rezervace se po 15 minutách uvolní.</p><p class="lbl">2. Storno</p><p>Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno poplatek podle ceníku.</p><p class="lbl">3. Platby</p><p>Platit můžete kartou, kreditem, permanentkou nebo benefitní kartou.</p></div>
+        </div>
+      </div>
+      <div class="phone">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><a class="icon-btn" href="#screen-public-home" aria-label="Zpět"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></a><div class="logo"><i>SS</i>Sportcentrum Sever</div></div>
+          <h1 class="t-page">Ochrana osobních údajů</h1>
+          <div class="card flat row" style="align-items:flex-start"><span class="ti" style="color:var(--text-secondary)"><svg><use href="#i-info"/></svg></span><p class="cap">Centrum tento text zatím nezveřejnilo. Zeptejte se prosím na recepci.</p></div>
+        </div>
+      </div>
+      <div class="desktop no-side">
+        <div class="cd-page">
+          <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
+          <div class="cd-body">
+            <div class="stack" style="max-width:720px;width:100%;margin:0 auto">
+              <a class="btn text sm" href="#screen-public-home" style="align-self:flex-start"><span class="ti"><svg><use href="#i-chev-l"/></svg></span>Zpět na stránku centra</a>
+              <div class="stack" style="gap:4px"><h1 class="t-page">Obchodní podmínky a storno pravidla</h1><p class="cap">Verze 3 · platí od 1. 11. 2026</p></div>
+              <div class="card stack"><p class="lbl">1. Rezervace</p><p>Rezervace je platná po zaplacení. Nezaplacená rezervace se po 15 minutách uvolní.</p><p class="lbl">2. Storno</p><p>Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno poplatek podle ceníku.</p><p class="lbl">3. Platby</p><p>Platit můžete kartou, kreditem, permanentkou nebo benefitní kartou.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 
 
   <section class="screen" id="screen-centre-not-found">
@@ -3263,7 +3312,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
 
               <div class="list">
-                <div class="item tap"><span class="ti"><svg><use href="#i-building"/></svg></span><div class="grow"><p class="lbl">Veřejné údaje centra</p><p class="cap">Název, adresa, mapa, kontakty, fotky, provozní řád a obchodní podmínky</p></div><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></div>
+                <a class="item tap" href="#screen-admin-centre-details" style="text-decoration:none;color:inherit"><span class="ti"><svg><use href="#i-building"/></svg></span><div class="grow"><p class="lbl">Veřejné údaje centra</p><p class="cap">Název, adresa, mapa, kontakty, fotky, provozní řád a obchodní podmínky</p></div><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
               </div>
             </div>
 
@@ -3310,6 +3359,102 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
     </div>
   </section>
+
+  <section class="screen" id="screen-admin-centre-details">
+    <header class="screen-h">
+      <span class="refs">TEN-6, ADM-3, XC-19, XC-26</span>
+      <h3>Centre public details</h3>
+      <p>Reached from "Veřejné údaje centra" on screen-admin-look. Everything a guest sees on the public page: short description, address with a map point (the map image is drawn once on save, so visitors never load third-party maps), contacts, photos and the three texts. Texts are plain text with paragraphs, never HTML. Saving changed terms creates a new terms version; customers keep the version they agreed to. Second state: editing the terms text in a dialog.</p>
+    </header>
+    <div class="stage">
+      <div class="desktop">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a class="on" href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row">
+            <a class="icon-btn" href="#screen-admin-look" aria-label="Zpět na vzhled"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></a>
+            <div class="grow"><h1 class="t-page">Veřejné údaje centra</h1><p class="cap">Zobrazují se na veřejné stránce centra</p></div>
+            <button class="btn sm" data-confirm="Uloženo">Uložit změny</button>
+          </div>
+          <div class="grid2" style="gap:var(--section);align-items:start">
+            <div class="stack-s">
+              <div class="card stack">
+                <p class="t-card">O centru</p>
+                <div class="field"><label for="cd-tag">Krátký popis</label><input id="cd-tag" class="input" value="Squash, badminton, padel a tenis v Brně-Jihu"></div>
+                <div class="field"><label for="cd-desc">Text o centru</label><textarea id="cd-desc" class="input ad-text">Osm kurtů pod jednou střechou, půjčovna vybavení a kavárna. Rezervujte si kurt online a zaplaťte rovnou v telefonu.</textarea><p class="cap ad-count tnum">118 / 600</p></div>
+              </div>
+              <div class="card stack">
+                <p class="t-card">Adresa a mapa</p>
+                <div class="field"><label for="cd-street">Ulice a číslo</label><input id="cd-street" class="input" value="Jižní 1234/5"></div>
+                <div class="row" style="gap:var(--gap)"><div style="width:132px"><div class="field"><label for="cd-zip">PSČ</label><input id="cd-zip" class="input" value="639 00"></div></div><div class="grow"><div class="field"><label for="cd-city">Město</label><input id="cd-city" class="input" value="Brno"></div></div></div>
+                <div class="field"><label for="cd-note">Poznámka</label><input id="cd-note" class="input" value="parkování zdarma"></div>
+                <div class="row" style="gap:var(--gap)"><div class="grow"><div class="field"><label for="cd-lat">Zeměpisná šířka</label><input id="cd-lat" class="input" value="49.1712"></div></div><div class="grow"><div class="field"><label for="cd-lon">Zeměpisná délka</label><input id="cd-lon" class="input" value="16.6211"></div></div></div>
+                <div class="cu-stripe" style="height:140px"><span class="ti"><svg><use href="#i-home"/></svg></span>Mapa</div>
+                <p class="cap">© OpenStreetMap contributors · obrázek mapy se vytvoří při uložení</p>
+              </div>
+              <div class="card stack">
+                <p class="t-card">Kontakty</p>
+                <div class="field"><label for="cd-phone">Telefon</label><div class="input-wrap"><span class="ti"><svg><use href="#i-phone"/></svg></span><input id="cd-phone" class="input with-icon" value="+420 500 100 200"></div></div>
+                <div class="field"><label for="cd-mail">E-mail</label><div class="input-wrap"><span class="ti"><svg><use href="#i-mail"/></svg></span><input id="cd-mail" class="input with-icon" value="recepce@sportcentrum-jih.cz"></div></div>
+              </div>
+            </div>
+            <div class="stack-s">
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Fotky</p><p class="cap tnum">3 z 12</p></div>
+                <div class="ad-photos">
+                  <div class="ad-photo"><div class="cu-stripe"><span class="ti"><svg><use href="#i-building"/></svg></span></div><span class="ord tnum">1</span><button class="icon-btn" aria-label="Odebrat fotku 1"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                  <div class="ad-photo"><div class="cu-stripe"><span class="ti"><svg><use href="#i-court"/></svg></span></div><span class="ord tnum">2</span><button class="icon-btn" aria-label="Odebrat fotku 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                  <div class="ad-photo"><div class="cu-stripe"><span class="ti"><svg><use href="#i-court"/></svg></span></div><span class="ord tnum">3</span><button class="icon-btn" aria-label="Odebrat fotku 3"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                  <div class="ad-photo-add" role="button" tabindex="0"><span class="ti"><svg><use href="#i-plus"/></svg></span><span class="lbl">Přidat fotku</span></div>
+                </div>
+                <p class="cap">JPG, PNG nebo WebP, alespoň 800 px. Pořadí změníte přetažením. Údaje o poloze z fotek mažeme.</p>
+              </div>
+              <div class="card stack">
+                <p class="t-card">Texty</p>
+                <div class="list">
+                  <div class="item tap"><div class="grow"><p class="lbl">Obchodní podmínky a storno pravidla</p><p class="cap">Verze 3 · upraveno 1. 11. 2026</p></div><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></div>
+                  <div class="item tap"><div class="grow"><p class="lbl">Provozní řád</p><p class="cap">Upraveno 12. 10. 2026</p></div><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></div>
+                  <div class="item tap"><div class="grow"><p class="lbl">Ochrana osobních údajů</p><p class="cap">Zatím nevyplněno</p></div><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scrim" style="border-radius:20px;width:640px;max-width:100%">
+        <div class="dialog" style="width:600px">
+          <div class="row"><p class="t-card grow">Obchodní podmínky a storno pravidla</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+          <div class="field"><label for="cd-terms">Text</label><textarea id="cd-terms" class="input ad-text tall focus">1. Rezervace
+Rezervace je platná po zaplacení. Nezaplacená rezervace se po 15 minutách uvolní.
+
+2. Storno
+Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno poplatek podle ceníku.</textarea><p class="cap ad-count tnum">212 / 50 000</p></div>
+          <div class="card flat row" style="align-items:flex-start"><span class="ti" style="color:var(--text-secondary)"><svg><use href="#i-info"/></svg></span><p class="cap">Uložením vznikne verze 4. Zákazníci, kteří souhlasili s dřívější verzí, mají u souhlasu uloženou svou verzi.</p></div>
+          <div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Uloženo">Uložit text</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 
   <section class="screen" id="screen-admin-company-payments">
     <header class="screen-h">
