@@ -10,6 +10,11 @@
   "verifyEmail": true,
   "resetPasswordAllowed": true,
   "bruteForceProtected": true,
+  "failureFactor": 10,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "minimumQuickLoginWaitSeconds": 60,
   "passwordPolicy": "length(8) and notUsername",
   "internationalizationEnabled": true,
   "supportedLocales": [
@@ -17,6 +22,14 @@
     "en"
   ],
   "defaultLocale": "cs",
+  "localizationTexts": {
+    "cs": {
+      "btsStaffSetupViaInvitation": "Dokončete nastavení přes odkaz z pozvánky."
+    },
+    "en": {
+      "btsStaffSetupViaInvitation": "Finish setup from your invitation link."
+    }
+  },
   "accessTokenLifespan": 1800,
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
@@ -33,6 +46,7 @@
   },
   "browserFlow": "bts browser",
   "directGrantFlow": "bts direct grant",
+  "resetCredentialsFlow": "bts reset credentials",
   "roles": {
     "realm": [
       {
@@ -41,7 +55,13 @@
       },
       {
         "name": "platform_admin",
-        "description": "Platform administrator (XC-20); also holds staff."
+        "description": "Platform administrator (XC-20). Composite of staff, so it always signs in with two factors.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "staff"
+          ]
+        }
       },
       {
         "name": "PRODUCTS_ADMIN",
@@ -239,8 +259,68 @@
           "userSetupAllowed": false
         },
         {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 1,
+          "autheticatorFlow": true,
+          "flowAlias": "bts browser staff otp configured",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 2,
+          "autheticatorFlow": true,
+          "flowAlias": "bts browser staff otp missing",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts browser staff otp configured",
+      "description": "Staff with an OTP credential: OTP required",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
           "authenticatorConfig": "bts browser otp amr",
           "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 1,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts browser staff otp missing",
+      "description": "Staff without OTP: denied; enrolment only through the invitation e-mail (execute-actions-email CONFIGURE_TOTP)",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorConfig": "bts browser otp not done",
+          "authenticator": "conditional-sub-flow-executed",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorConfig": "bts browser deny without otp",
+          "authenticator": "deny-access-authenticator",
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
           "priority": 1,
@@ -300,11 +380,104 @@
           "userSetupAllowed": false
         },
         {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 21,
+          "autheticatorFlow": true,
+          "flowAlias": "bts direct grant staff otp configured",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 22,
+          "autheticatorFlow": true,
+          "flowAlias": "bts direct grant staff otp missing",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts direct grant staff otp configured",
+      "description": "Staff with an OTP credential: OTP required",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
           "authenticatorConfig": "bts direct grant otp amr",
           "authenticator": "direct-grant-validate-otp",
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
-          "priority": 21,
+          "priority": 1,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts direct grant staff otp missing",
+      "description": "Staff without OTP: denied; enrolment only through the invitation e-mail (execute-actions-email CONFIGURE_TOTP)",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorConfig": "bts direct grant otp not done",
+          "authenticator": "conditional-sub-flow-executed",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorConfig": "bts direct grant deny without otp",
+          "authenticator": "deny-access-authenticator",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 1,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "bts reset credentials",
+      "description": "Password reset by e-mail. Never resets or re-enrols OTP: a lost authenticator needs an admin OTP reset (design Q2)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "reset-credentials-choose-user",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 0,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "reset-credential-email",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 1,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "reset-password",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 2,
           "autheticatorFlow": false,
           "userSetupAllowed": false
         }
@@ -313,10 +486,23 @@
   ],
   "authenticatorConfig": [
     {
+      "alias": "bts browser deny without otp",
+      "config": {
+        "denyErrorMessage": "btsStaffSetupViaInvitation"
+      }
+    },
+    {
       "alias": "bts browser otp amr",
       "config": {
         "default.reference.value": "otp",
         "default.reference.maxAge": "36000"
+      }
+    },
+    {
+      "alias": "bts browser otp not done",
+      "config": {
+        "flow_to_check": "bts browser staff otp configured",
+        "check_result": "not-executed"
       }
     },
     {
@@ -334,10 +520,23 @@
       }
     },
     {
+      "alias": "bts direct grant deny without otp",
+      "config": {
+        "denyErrorMessage": "btsStaffSetupViaInvitation"
+      }
+    },
+    {
       "alias": "bts direct grant otp amr",
       "config": {
         "default.reference.value": "otp",
         "default.reference.maxAge": "36000"
+      }
+    },
+    {
+      "alias": "bts direct grant otp not done",
+      "config": {
+        "flow_to_check": "bts direct grant staff otp configured",
+        "check_result": "not-executed"
       }
     },
     {
@@ -504,7 +703,6 @@
       "lastName": "PlatformAdmin",
       "realmRoles": [
         "default-roles-bookthesport",
-        "staff",
         "platform_admin"
       ],
       "credentials": [

@@ -58,9 +58,10 @@ services:
   mailpit:
     # Catches every e-mail Keycloak sends (verify e-mail, reset password, staff invitation). UI and REST API on 8025.
     image: axllent/mailpit:v1.27
+    # Loopback only: the dev inbox holds password-reset and invitation links.
     ports:
-      - '1025:1025'
-      - '8025:8025'
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
 
 volumes:
   postgres-data:
