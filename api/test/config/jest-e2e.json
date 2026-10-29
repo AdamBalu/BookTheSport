@@ -6,7 +6,7 @@
   "testRegex": ".e2e-spec.ts$",
   "maxWorkers": "10%",
   "testTimeout": 30000,
-  "setupFilesAfterEnv": ["<rootDir>/config/msw.setup.ts"],
+  "setupFilesAfterEnv": ["<rootDir>/config/msw.setup.ts", "<rootDir>/config/document-store.setup.ts"],
   "transform": { "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.test.json" }] },
   "reporters": ["default", "jest-summary-reporter"]
 }

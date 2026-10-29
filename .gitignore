@@ -13,6 +13,9 @@ coverage/
 # Generated Prisma client (api/generated/, produced by `prisma generate` on postinstall)
 api/generated/
 
+# Local data of the dev api: the document store's filesystem driver (api/.data/documents, ADR-0025 draft)
+.data/
+
 # Logs
 *.log
 npm-debug.log*

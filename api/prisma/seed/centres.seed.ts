@@ -31,7 +31,7 @@ const CENTRES: readonly CentreSeed[] = [
     defaultLanguage: Language.cs,
     timezone: 'Europe/Prague',
     customDomain: 'sportcentrum-jih.test',
-    brand: { accentColor: '#0F7C6E', secondaryColor: '#14202B', tertiaryColor: null },
+    brand: { accentColor: '#0F7C6E', secondaryColor: '#F2C14E', tertiaryColor: null },
   },
   {
     id: CENTRE_IDS.sever,
@@ -41,7 +41,7 @@ const CENTRES: readonly CentreSeed[] = [
     defaultLanguage: Language.en,
     timezone: 'Europe/Bratislava',
     customDomain: null,
-    brand: { accentColor: '#1D4ED8', secondaryColor: '#0E141A', tertiaryColor: null },
+    brand: { accentColor: '#F5D547', secondaryColor: '#1D4ED8', tertiaryColor: null },
   },
   {
     // XC-19: a centre name that must always render as text.

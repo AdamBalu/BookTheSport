@@ -1,6 +1,7 @@
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedIdentities } from './identities.seed'
+import { seedSite } from './site.seed'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
 
@@ -32,6 +33,7 @@ async function seed(): Promise<void> {
   try {
     await seedCentres(client)
     await seedIdentities(client)
+    await seedSite(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -44,6 +46,8 @@ async function seed(): Promise<void> {
       ),
       customer_person: await countPerCentre(client, (tx, centreId) => tx.person.count({ where: { centreId } })),
       customer_consent: await countPerCentre(client, (tx, centreId) => tx.consentRecord.count({ where: { centreId } })),
+      document: await countPerCentre(client, (tx, centreId) => tx.document.count({ where: { centreId } })),
+      centre_photo: await countPerCentre(client, (tx, centreId) => tx.centrePhoto.count({ where: { centreId } })),
     }
     const summary = Object.entries(counts)
       .map(([table, n]) => `${table} ${String(n)}`)

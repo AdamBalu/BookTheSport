@@ -25,6 +25,16 @@ export enum ErrorCodeEnum {
   IDENTITY_UNAVAILABLE = 'IDENTITY_UNAVAILABLE',
   // accounts-sign-in review of T5: the invited person's Keycloak account is disabled.
   STAFF_ACCOUNT_DISABLED = 'STAFF_ACCOUNT_DISABLED',
+  // centre-look (design §7): one owner adds them all, the web adds their cs + en copy.
+  BRAND_COLOUR_UNREADABLE = 'BRAND_COLOUR_UNREADABLE',
+  INVALID_LOGO = 'INVALID_LOGO',
+  FILE_TYPE_NOT_ALLOWED = 'FILE_TYPE_NOT_ALLOWED',
+  FILE_TOO_LARGE = 'FILE_TOO_LARGE',
+  IMAGE_TOO_SMALL = 'IMAGE_TOO_SMALL',
+  IMAGE_UNREADABLE = 'IMAGE_UNREADABLE',
+  PHOTO_LIMIT_REACHED = 'PHOTO_LIMIT_REACHED',
+  PHOTO_ORDER_MISMATCH = 'PHOTO_ORDER_MISMATCH',
+  MAP_LOCATION_INCOMPLETE = 'MAP_LOCATION_INCOMPLETE',
 }
 
 export class ErrorDto {

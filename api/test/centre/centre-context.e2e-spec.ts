@@ -20,7 +20,7 @@ const JIH = {
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
-  brand: { accent: '#0F7C6E', secondary: '#14202B', tertiary: null },
+  brand: { accent: '#0F7C6E', secondary: '#F2C14E', tertiary: null },
 }
 
 const SEVER = {
@@ -31,7 +31,7 @@ const SEVER = {
   currency: 'EUR',
   defaultLanguage: 'en',
   timezone: 'Europe/Bratislava',
-  brand: { accent: '#1D4ED8', secondary: '#0E141A', tertiary: null },
+  brand: { accent: '#F5D547', secondary: '#1D4ED8', tertiary: null },
 }
 
 const SKRIPT = {

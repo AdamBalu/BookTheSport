@@ -10,6 +10,8 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 
 export interface StaffAccess {
   staffMemberId: string
+  /** The member's UserAccount id: the actor of audit entries and `updatedBy` (NFR-11). */
+  userAccountId: string
   role: StaffRoleEnum
   canRefund: boolean
   canExport: boolean
@@ -27,11 +29,12 @@ export class StaffAccessReader {
   async findActive(tx: TenantTx, subject: string): Promise<StaffAccess | null> {
     const member = await tx.staffMember.findFirst({
       where: { deactivatedAt: null, deletedAt: null, userAccount: { keycloakSubject: subject } },
-      select: { id: true, role: true, canRefund: true, canExport: true },
+      select: { id: true, userAccountId: true, role: true, canRefund: true, canExport: true },
     })
     if (!member) return null
     return {
       staffMemberId: member.id,
+      userAccountId: member.userAccountId,
       role: ROLES[member.role],
       canRefund: member.canRefund,
       canExport: member.canExport,

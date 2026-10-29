@@ -67,6 +67,9 @@ model Centre {
   customerProfiles CustomerProfile[]
   people           Person[]
   consents         ConsentRecord[]
+  documents        Document[]
+  photos           CentrePhoto[]
+  auditLogEntries  AuditLogEntry[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -77,22 +80,154 @@ model Centre {
 }
 
 /// Tenant-scoped (ADR-0004): forced RLS via app_enable_tenant_rls, colours CHECK-constrained to #RRGGBB (XC-19).
+/// The look (logo, colours, font pair) and the public details (centre-look design §5); every text is plain text.
+/// fontPairKey has no CHECK: the curated list is in code and an unknown key reads as the default (ERD Choice 25).
+/// Hand-SQL CHECKs: map point ranges and both-or-neither, E.164 phone, lower-cased e-mail.
 model CentreSite {
-  id             String  @id @default(uuid(7)) @db.Uuid
-  centreId       String  @unique @map("centre_id") @db.Uuid
-  accentColor    String  @map("accent_color")
-  secondaryColor String  @map("secondary_color")
-  tertiaryColor  String? @map("tertiary_color")
-  termsVersion   Int     @default(1) @map("terms_version")
-  centre         Centre  @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  id                String    @id @default(uuid(7)) @db.Uuid
+  centreId          String    @unique @map("centre_id") @db.Uuid
+  logoDocumentId    String?   @map("logo_document_id") @db.Uuid
+  mapDocumentId     String?   @map("map_document_id") @db.Uuid
+  accentColor       String    @map("accent_color")
+  secondaryColor    String    @map("secondary_color")
+  tertiaryColor     String?   @map("tertiary_color")
+  fontPairKey       String    @default("manrope") @map("font_pair_key")
+  tagline           String?
+  description       String?
+  addressStreet     String?   @map("address_street")
+  addressPostalCode String?   @map("address_postal_code")
+  addressCity       String?   @map("address_city")
+  addressNote       String?   @map("address_note")
+  latitude          Float?
+  longitude         Float?
+  contactPhoneE164  String?   @map("contact_phone_e164")
+  contactEmail      String?   @map("contact_email")
+  termsText         String?   @map("terms_text")
+  rulesText         String?   @map("rules_text")
+  privacyText       String?   @map("privacy_text")
+  termsVersion      Int       @default(1) @map("terms_version")
+  termsUpdatedAt    DateTime? @map("terms_updated_at") @db.Timestamptz(3)
+  centre            Centre    @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  logoDocument      Document? @relation("CentreSiteLogo", fields: [centreId, logoDocumentId], references: [centreId, id], onDelete: Restrict)
+  mapDocument       Document? @relation("CentreSiteMap", fields: [centreId, mapDocumentId], references: [centreId, id], onDelete: Restrict)
 
-  // audit block — copy verbatim into every model; updatedBy arrives with centre-look's write path
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("centre_site")
+}
+
+/// Tenant-scoped (ADR-0004): one public centre photo, in order (TEN-6). Hard-deleted (ERD Choice 7: not soft-deleted).
+model CentrePhoto {
+  id         Int      @id @default(autoincrement())
+  centreId   String   @map("centre_id") @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  sortOrder  Int      @map("sort_order")
+  centre     Centre   @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  document   Document @relation(fields: [centreId, documentId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, documentId])
+  @@map("centre_photo")
+}
+
+enum DocumentKind {
+  centre_logo
+  centre_photo
+  centre_map
+  receipt_pdf
+  invoice_pdf
+  credit_note_pdf
+  voucher_pdf
+  data_export
+  import_report
+
+  @@map("document_kind")
+}
+
+enum DocumentSensitivity {
+  public
+  internal
+  personal
+  special_category
+
+  @@map("document_sensitivity")
+}
+
+/// Tenant-scoped (ADR-0004), immutable (bts_app has no UPDATE; ADR-0025 draft): a stored file. The bytes live in the
+/// document store under storageKey `<centreId>/<id>.<ext>`; images are re-encoded on upload and carry their pixel size.
+model Document {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  centreId         String              @map("centre_id") @db.Uuid
+  subjectProfileId String?             @map("subject_profile_id") @db.Uuid
+  kind             DocumentKind
+  sensitivity      DocumentSensitivity
+  storageKey       String              @unique @map("storage_key")
+  encryptionKeyRef String?             @map("encryption_key_ref")
+  retainUntil      DateTime?           @map("retain_until") @db.Date
+  contentType      String              @map("content_type")
+  byteSize         Int                 @map("byte_size")
+  sha256           String
+  imageWidth       Int?                @map("image_width")
+  imageHeight      Int?                @map("image_height")
+  centre           Centre              @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  subjectProfile   CustomerProfile?    @relation(fields: [centreId, subjectProfileId], references: [centreId, id], onDelete: Restrict)
+  logoOfSites      CentreSite[]        @relation("CentreSiteLogo")
+  mapOfSites       CentreSite[]        @relation("CentreSiteMap")
+  photos           CentrePhoto[]
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@unique([centreId, id])
-  @@map("centre_site")
+  @@map("document")
+}
+
+enum ActorKind {
+  customer
+  staff
+  platform_admin
+  system
+  import
+
+  @@map("actor_kind")
+}
+
+/// Tenant-scoped (ADR-0004), append-only (bts_app has no UPDATE/DELETE; ADR-0028 draft): who changed what, with the
+/// changed fields only. A null centreId is a platform action: invisible to bts_app, which cannot insert one (RLS).
+/// actorAccountId is a plain FK with SetNull: UserAccount is hard-deleted under GDPR (ERD Choice 7).
+model AuditLogEntry {
+  id             BigInt       @id @default(autoincrement())
+  centreId       String?      @map("centre_id") @db.Uuid
+  actorAccountId String?      @map("actor_account_id") @db.Uuid
+  actorKind      ActorKind    @map("actor_kind")
+  entityType     String       @map("entity_type")
+  entityId       String       @map("entity_id")
+  oldValues      Json?        @map("old_values")
+  newValues      Json?        @map("new_values")
+  centre         Centre?      @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  actorAccount   UserAccount? @relation(fields: [actorAccountId], references: [id], onDelete: SetNull)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@index([centreId, entityType, entityId, createdAt])
+  @@map("audit_log_entry")
 }
 
 enum StaffRole {
@@ -138,6 +273,7 @@ model UserAccount {
   lastName         String?           @map("last_name")
   staffMemberships StaffMember[]
   customerProfiles CustomerProfile[]
+  auditLogEntries  AuditLogEntry[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -189,6 +325,7 @@ model CustomerProfile {
   userAccount     UserAccount?    @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
   people          Person[]
   consents        ConsentRecord[]
+  documents       Document[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")

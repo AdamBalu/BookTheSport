@@ -1,0 +1,81 @@
+import { Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { ActorKind, Prisma } from '../../generated/prisma'
+import { ActorContextStore } from '../auth/authorization/actor-context.store'
+import { ExtendedPrismaClient } from '../prisma/prisma.client'
+import { CentreContextStore } from '../tenancy/centre-context.store'
+
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+/** The audited entities; each new one is added here with its card. */
+type AuditedEntity = 'CentreSite' | 'CentrePhoto'
+
+type AuditValues = Record<string, unknown>
+
+interface AuditChange {
+  entityType: AuditedEntity
+  entityId: string
+  /** null: the entity was created. */
+  oldValues: AuditValues | null
+  /** null: the entity was deleted. */
+  newValues: AuditValues | null
+}
+
+/** JSON-safe: dates as ISO strings, bigints as strings, `undefined` as null. */
+const toJsonValue = (value: unknown): Prisma.InputJsonValue | null => {
+  if (value === undefined || value === null) return null
+  if (value instanceof Date) return value.toISOString()
+  if (typeof value === 'bigint') return value.toString()
+  return value
+}
+
+const toJsonObject = (values: AuditValues): Record<string, Prisma.InputJsonValue | null> =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, toJsonValue(value)]))
+
+const nullable = (values: Record<string, Prisma.InputJsonValue | null> | null) => values ?? Prisma.DbNull
+
+/**
+ * XC-26 / ADR-0006 (ADR-0028 draft): one append-only `AuditLogEntry` per configuration change, written in the same
+ * transaction as the change. An update keeps only the fields whose value changed; an update that changes nothing writes
+ * no entry.
+ */
+@Injectable()
+export class AuditService {
+  constructor(
+    private readonly actors: ActorContextStore,
+    private readonly centres: CentreContextStore,
+  ) {}
+
+  async record(tx: TenantTx, change: AuditChange): Promise<void> {
+    const centre = this.centres.get()
+    const { staff } = this.actors.get()
+    // Fail closed: only staff of the resolved centre change its configuration so far.
+    if (!centre || !staff) throw new Error('An audited change needs a resolved centre and a staff actor.')
+
+    let oldValues = change.oldValues ? toJsonObject(change.oldValues) : null
+    let newValues = change.newValues ? toJsonObject(change.newValues) : null
+    if (oldValues && newValues) {
+      const before = oldValues
+      const after = newValues
+      const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+        (key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null),
+      )
+      if (changed.length === 0) return
+      oldValues = Object.fromEntries(changed.map((key) => [key, before[key] ?? null]))
+      newValues = Object.fromEntries(changed.map((key) => [key, after[key] ?? null]))
+    }
+    await tx.auditLogEntry.create({
+      data: {
+        centreId: centre.id,
+        actorAccountId: staff.userAccountId,
+        actorKind: ActorKind.staff,
+        entityType: change.entityType,
+        entityId: change.entityId,
+        oldValues: nullable(oldValues),
+        newValues: nullable(newValues),
+      },
+    })
+  }
+}

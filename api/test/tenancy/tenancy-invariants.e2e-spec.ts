@@ -2,10 +2,12 @@ import { INestApplication } from '@nestjs/common'
 
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
+import { seedSite } from '../../prisma/seed/site.seed'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
+import { asApp as asAppIn, OwnerTx } from '../utils/centre.utils'
 
-type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
+type Tx = OwnerTx
 
 const SEVER_SITE_ID = 'a1b2c3d4-0000-4000-8000-000000000999'
 const RLS_VIOLATION = /row-level security policy/
@@ -44,12 +46,7 @@ describe('Tenancy invariants', () => {
   })
 
   /** Runs `fn` as the runtime role in one transaction, optionally with a centre set — what the api does per request. */
-  const asApp = <T>(centreId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> =>
-    db.$transaction(async (tx) => {
-      await tx.$executeRaw`SET LOCAL ROLE bts_app`
-      if (centreId) await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
-      return fn(tx)
-    })
+  const asApp = <T>(centreId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> => asAppIn(db, centreId, fn)
 
   it('finds the tenant tables (the checks below are not vacuous)', () => {
     expect(tenantTables).toEqual(
@@ -516,11 +513,16 @@ describe('Tenancy invariants', () => {
         'staff', (SELECT json_agg(to_jsonb(s) - 'updated_at' ORDER BY s.id) FROM identity_staff_member s),
         'profiles', (SELECT json_agg(to_jsonb(p) - 'updated_at' ORDER BY p.id) FROM customer_profile p),
         'people', (SELECT json_agg(to_jsonb(p) - 'updated_at' ORDER BY p.id) FROM customer_person p),
-        'consents', (SELECT json_agg(to_jsonb(c) - 'updated_at' ORDER BY c.id) FROM customer_consent c)
+        'consents', (SELECT json_agg(to_jsonb(c) - 'updated_at' ORDER BY c.id) FROM customer_consent c),
+        'sites', (SELECT json_agg(to_jsonb(s) - 'updated_at' ORDER BY s.id) FROM centre_site s),
+        'documents', (SELECT json_agg(to_jsonb(d) - 'updated_at' ORDER BY d.id) FROM document d),
+        'photos', (SELECT json_agg(to_jsonb(p) - 'updated_at' ORDER BY p.id) FROM centre_photo p)
       ) AS rows`
+    await seedSite(db)
     const before = await snapshot()
     await seedCentres(db)
     await seedIdentities(db)
+    await seedSite(db)
     expect(await snapshot()).toEqual(before)
     const [counts] = await db.$queryRaw<Record<string, number>[]>`
       SELECT (SELECT count(*)::int FROM centre WHERE id = ANY(${Object.values(CENTRE_IDS)}::uuid[])) AS centres,
@@ -530,8 +532,20 @@ describe('Tenancy invariants', () => {
               WHERE a.keycloak_subject = ANY(${subjects})) AS staff,
              (SELECT count(*)::int FROM customer_profile WHERE id::text LIKE 'c2000000-%') AS profiles,
              (SELECT count(*)::int FROM customer_person WHERE customer_profile_id::text LIKE 'c2000000-%') AS people,
-             (SELECT count(*)::int FROM customer_consent WHERE customer_profile_id::text LIKE 'c2000000-%') AS consents`
-    expect(counts).toEqual({ centres: 3, sites: 3, accounts: 7, staff: 4, profiles: 4, people: 4, consents: 4 })
+             (SELECT count(*)::int FROM customer_consent WHERE customer_profile_id::text LIKE 'c2000000-%') AS consents,
+             (SELECT count(*)::int FROM document WHERE id::text LIKE 'd0c00000-%') AS documents,
+             (SELECT count(*)::int FROM centre_photo) AS photos`
+    expect(counts).toEqual({
+      centres: 3,
+      sites: 3,
+      accounts: 8,
+      staff: 5,
+      profiles: 4,
+      people: 4,
+      consents: 4,
+      documents: 4,
+      photos: 3,
+    })
   })
 
   it('the seed links each test identity by its fixed Keycloak subject and unlinks the claim fixture again', async () => {

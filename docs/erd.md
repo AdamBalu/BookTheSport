@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-29 — accounts-sign-in
+Last updated: 2026-10-29 — centre-look
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -47,12 +47,13 @@ erDiagram
   CentreSite {
     uuid id PK
     uuid centreId FK, UK
-    uuid logoDocumentId FK
+    uuid logoDocumentId FK "nullable"
+    uuid mapDocumentId FK "nullable, static map image"
     string accentColor
     string secondaryColor
-    string tertiaryColor "nullable"
-    string fontPairKey "curated list in code"
-    int termsVersion
+    string tertiaryColor "nullable, not editable in v1"
+    string fontPairKey "curated list in code, default manrope"
+    int termsVersion "bumped on every terms text change"
   }
   CentrePhoto {
     int id PK
@@ -800,7 +801,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | Entity | Table | Purpose | Spec refs |
 |---|---|---|---|
 | Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8 |
-| CentreSite | `centre_site` | 1:1 with the centre: the look (logo, 2–3 colours, font pair key from the curated in-code list; contrast checked on write) and the public details (address, map point, contact, terms and rules text, terms version). | TEN-2, TEN-3, TEN-6, ADM-3 |
+| CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current rules (hold time, check-in mode and self check-in, late-cancel limit N/period/deposit, reminder lead, default refund target, credit expiry and payout, anonymisation period). Changes are audited with old and new values and never versioned, because no customer holds anything under these values. | BKG-4, BKG-7, CHK-0, CRD-5, GDPR-2, NOT-1 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
@@ -848,7 +849,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | Refund | `payment_refund` | Money back to the original method (through the gateway) or to credit. Records the amount, the reason, and the staff member holding the Refund permission. | PAY-3, XC-11, BKG-6, RES-7 |
 | NumberSeries | `billing_number_series` | The centre's number pattern per document kind. The number is taken by an atomic UPDATE … RETURNING. `startNumber`, `pattern` and `year` continue the source series after migration; `nextNumber` starts at `startNumber` and a trigger only lets it go up. | PAY-4, ADM-4, PLT-4 |
 | BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number, buyer details (company and DIČ for invoices), VAT breakdown, and a rendered PDF Document. An imported document has no number series or order, keeps its source number as-is (still unique per centre) and the source PDF when supplied, retained for the accounting period. Kept through GDPR anonymisation (the name is anonymised). | PAY-4, GDPR-1, TEN-5, PLT-4 |
-| Document | `document` | A stored file: kind, sensitivity class, optional encryption key reference, retention date, checksum. Access to non-public files is logged. | XC-25, PAY-4, VOU-1, TEN-6, GDPR-1 |
+| Document | `document` | A stored file: kind, sensitivity class, optional encryption key reference, retention date, checksum; bytes in the document store (filesystem driver in v1); images re-encoded on upload, with pixel size; immutable. Access to non-public files is logged. | XC-25, PAY-4, VOU-1, TEN-6, GDPR-1 |
 | Product | `product` | A sellable product: pass, membership or gift voucher, with kind-specific columns guarded by CHECK constraints. Edits affect future sales only. Archived when sold. | PAS-1, MEM-1, VOU-1, XC-26 |
 | ProductPassItem | `product_pass_item` | The services in a pass product: activity × uses × minutes per use. | PAS-1, PAS-2 |
 | Pass | `product_pass` | A sold (or membership-issued) pass with its own validity copied at sale. | PAS-1–3, MEM-1, XC-26 |
@@ -904,7 +905,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `PaymentStatus`: `created`, `pending`, `paid`, `cancelled`, `failed`
 - `RefundStatus`: `pending`, `succeeded`, `failed`
 - `BillingDocumentKind`: `receipt`, `invoice`, `credit_note`
-- `DocumentKind`: `centre_logo`, `centre_photo`, `receipt_pdf`, `invoice_pdf`, `credit_note_pdf`, `voucher_pdf`, `data_export`, `import_report`
+- `DocumentKind`: `centre_logo`, `centre_photo`, `centre_map`, `receipt_pdf`, `invoice_pdf`, `credit_note_pdf`, `voucher_pdf`, `data_export`, `import_report`
 - `DocumentSensitivity`: `public`, `internal`, `personal`, `special_category`
 - `ProductKind`: `pass`, `membership`, `gift_voucher`
 - `ProductStatus`: `draft`, `active`, `archived`
@@ -943,6 +944,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 21. **UserAccount mirrors the login name** (`firstName`, `lastName`) from the token. Alternative: Keycloak admin-API enrichment at read time. Why: ADR-0010 forbids external calls inside the tenant transaction, and GDPR-4 already defines the login as e-mail + password + name.
 22. **E-mail as lower-cased `text` + CHECK instead of `citext`** (`identity_user_account.email`, `customer_profile.emailNormalized`). Same semantics; no extension or Prisma preview feature.
 23. **StaffMember's activation and last-sign-in columns** (`invitationSentAt`, `activatedAt` = first 2FA sign-in, `lastSignInAt` = token `auth_time`). Alternative: read Keycloak credentials and events. Why: no admin-API reads per list, and "Aktivní" means "has signed in with 2FA here".
+24. **The derived palette is computed on read, never stored** (centre-look). CentreSite keeps only the colours as entered; the light and dark palettes (onAccent, accentInk, accentStrong, tints) are derived from them on every read. Alternative: store the derived palette. Why: one algorithm, no stale palette when the algorithm changes, and a stored colour that no longer passes is still readable through its suggestion.
+25. **`fontPairKey` is text without a CHECK; an unknown key reads as the default** (`manrope`). Alternative: a Postgres enum or CHECK. Why: the curated list lives in code, so a pair can be removed later without a migration.
+26. **The map is a server-rendered OpenStreetMap image stored as a Document** (kind `centre_map`), never a third-party embed. Alternative: an embedded map widget. Why: viewers' IPs never reach a third party, and the image is cached like any other public file.
+27. **Document carries width, height, content type, size and sha256 columns.** Alternative: read them from the stored file. Why: images render without layout shift from the DTO alone, and the sha256 is the immutable file's ETag.
 
 ## Notes for implementation
 

@@ -146,9 +146,23 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 
 - ADR drafts 0024–0029 are in the design doc §11; landed by `/wiki-sync` at the end of the card.
 - Approved deviations listed under Global Constraints (team-lead, strict fidelity).
+- A1: `DocumentService.storeImage(input, link?)` takes an optional `link(tx, image)` that runs in the same `TenantDb.run` as the Document insert; A3 links CentrePhoto + its audit entry there, so the row, the photo and the audit are atomic. A failed step deletes the file again (tested).
+- A1: the Document id is generated in code (`randomUUID`, v4), because the storage key `<centreId>/<id>.<ext>` is written before the row (file first). A `document_storage_key_format` CHECK ties the key to its own row and centre.
+- A1: `AuditService.record(tx, change)` needs a resolved centre and a staff actor (throws otherwise), records only the changed fields, and writes **no entry for an update that changes nothing** (A2/A3: an unchanged PUT leaves 0 entries). Values are JSON-normalised (Date → ISO string). `StaffAccess` gained `userAccountId` (the actor).
+- A1: `GET /files/:documentId` answers 404 NOT_FOUND for a non-uuid id (`ParseUUIDPipe` with 404), another centre's id, an unknown id and any non-public Document, all with the same body. It is in `openapi.json` as binary `image/png` / `image/webp` (`Files_get`).
+- A1: pipeline SVG rules also refuse CSS `url(...)` / `@import` to anything but `#…`, and nested `data:image/svg+xml`; embedded `data:image/(png|jpeg|webp|gif)` is kept. Over-size bytes answer 413 FILE_TOO_LARGE from the pipeline as well, so the Multer limit in A2/A3 and the pipeline agree. `centre_map`: PNG/WebP in, at most 2 MB, WebP out.
+- A1: the seed (`prisma/seed/site.seed.ts`, run after identities) resets look, details and photos to the seed state on every run (CentrePhoto rows not in the seed are removed), writes images through `ImagePipeline` + `FilesystemDocumentStore`, rewrites its own Document rows as the owner, and leaves `mapDocumentId` null (A3 renders the map on save). Seeded ids: jih logo `d0c00000-0000-4000-8000-000000000001`, photos `…011`–`…013`.
+- A1: e2e specs get their own document store per spec file (`test/config/document-store.setup.ts`, mkdtemp). The pipeline cases call `DocumentService` from the e2e app (A1 has no upload route); A2/A3 add the HTTP-level upload cases.
 
 ### Deviations
 
+- A1: `.data/` is ignored in the root `.gitignore` (there is no `api/.gitignore`).
+- A1: hand-SQL CHECKs beyond design §8: Document storage key format, sha256 hex, positive size, image width/height both-or-neither; `centre_photo.sort_order >= 0`. `DocumentKind` lands with every ERD value (plus `centre_map`), not only the image kinds.
+- A1: seed brand values changed per design §8 (jih secondary `#F2C14E`; sever accent `#F5D547`, secondary `#1D4ED8`). `e2e/web/specs/platform-foundation.spec.ts` still expects sever `#1D4ED8` and fails against the reseeded stack until QE updates it (design §10 QE).
+
 ### Tradeoffs
+
+- A1: `sharp` 0.35.5 (exact). Installs with the win32-x64 prebuilt on dev Windows (verified: libvips 8.18.7, librsvg 2.63.2); the lockfile carries the linux-x64 and linuxmusl-x64 prebuilts for CI and the `node:24-alpine` image, not yet exercised there.
+- A1: a Document row whose file is missing from the store answers 500 (captured), not 404: it is a storage fault, not a client error.
 
 ### Open questions

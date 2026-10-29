@@ -288,6 +288,64 @@
         ]
       }
     },
+    "/files/{documentId}": {
+      "get": {
+        "operationId": "Files_get",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "files"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "Health_check",
@@ -810,7 +868,16 @@
           "OWN_ACCESS_CHANGE",
           "STAFF_ALREADY_ACTIVE",
           "IDENTITY_UNAVAILABLE",
-          "STAFF_ACCOUNT_DISABLED"
+          "STAFF_ACCOUNT_DISABLED",
+          "BRAND_COLOUR_UNREADABLE",
+          "INVALID_LOGO",
+          "FILE_TYPE_NOT_ALLOWED",
+          "FILE_TOO_LARGE",
+          "IMAGE_TOO_SMALL",
+          "IMAGE_UNREADABLE",
+          "PHOTO_LIMIT_REACHED",
+          "PHOTO_ORDER_MISMATCH",
+          "MAP_LOCATION_INCOMPLETE"
         ]
       },
       "ErrorDto": {

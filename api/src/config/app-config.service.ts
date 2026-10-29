@@ -52,6 +52,11 @@ export interface PublicWebConfigData {
   port: number | undefined
 }
 
+export interface DocumentStoreConfigData {
+  /** As configured: absolute, or relative to the working directory. */
+  dir: string
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -133,6 +138,10 @@ export class AppConfigService {
       scheme: this.configService.getOrThrow<'http' | 'https'>('PUBLIC_WEB_SCHEME'),
       port: this.configService.get<number>('PUBLIC_WEB_PORT'),
     }
+  }
+
+  get documentStore(): DocumentStoreConfigData {
+    return { dir: this.configService.getOrThrow<string>('DOCUMENT_STORE_DIR') }
   }
 
   // + externalApi (external-api profile) and one getter per further integrated external service

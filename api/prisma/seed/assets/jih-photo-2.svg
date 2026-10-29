@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Abstract gradient demo photo, generated for the BookTheSport dev seed (no third-party imagery). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B4965"/>
+      <stop offset="1" stop-color="#0F7C6E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.6" cy="0.35" r="0.6">
+      <stop offset="0" stop-color="#CAE9FF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#CAE9FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <rect width="1600" height="1000" fill="url(#glow)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="10">
+    <rect x="260" y="560" width="1080" height="360"/>
+    <line x1="800" y1="560" x2="800" y2="920"/>
+    <line x1="260" y1="740" x2="1340" y2="740"/>
+  </g>
+</svg>

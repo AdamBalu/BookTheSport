@@ -929,6 +929,33 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-000000000205",
+      "username": "test-sever-admin",
+      "enabled": true,
+      "email": "test-sever-admin@example.com",
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "SeverAdmin",
+      "realmRoles": [
+        "default-roles-bookthesport",
+        "staff"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"WVp6HhWvZy6uQVzFaAbhhzJLERR4JqfyU6wfR0BZgpY0f2r3flLEhrXXCiY4WxXF4vy2//Cz0GBosTySlJP9JQ==\", \"salt\": \"Ybd/qphUn6kCZw7+w9pTLA==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        },
+        {
+          "type": "otp",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"bts-dev-totp-test-sever-admin\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
       "id": "00000000-0000-4000-8000-000000000204",
       "username": "test-invited-reception",
       "enabled": true,

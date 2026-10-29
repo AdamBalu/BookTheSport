@@ -11,6 +11,7 @@ export type TestUsername =
   | 'test-reception-refund'
   | 'test-centre-admin'
   | 'test-invited-reception'
+  | 'test-sever-admin'
   | 'test-platform-admin'
 
 interface TestIdentity {
@@ -32,6 +33,7 @@ export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
   'test-reception-refund': identity('test-reception-refund', '202'),
   'test-centre-admin': identity('test-centre-admin', '203'),
   'test-invited-reception': identity('test-invited-reception', '204'),
+  'test-sever-admin': identity('test-sever-admin', '205'),
   'test-platform-admin': identity('test-platform-admin', '301'),
 }
 
@@ -43,6 +45,7 @@ const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName
   'test-reception-refund': { firstName: 'Test', lastName: 'ReceptionRefund' },
   'test-centre-admin': { firstName: 'Test', lastName: 'CentreAdmin' },
   'test-invited-reception': { firstName: 'Test', lastName: 'InvitedReception' },
+  'test-sever-admin': { firstName: 'Test', lastName: 'SeverAdmin' },
   'test-platform-admin': { firstName: 'Test', lastName: 'PlatformAdmin' },
 }
 
@@ -98,6 +101,19 @@ const JIH_STAFF: readonly StaffSeed[] = [
     invitationSentAt: INVITED_AT,
     activatedAt: null,
     lastSignInAt: null,
+  },
+]
+
+/** centre-look (design §8): the sever admin, for cross-centre checks and the sever look. */
+const SEVER_STAFF: readonly StaffSeed[] = [
+  {
+    username: 'test-sever-admin',
+    role: StaffRole.centre_admin,
+    canRefund: false,
+    canExport: false,
+    invitationSentAt: INVITED_AT,
+    activatedAt: ACTIVATED_AT,
+    lastSignInAt: SIGNED_IN_AT,
   },
 ]
 
@@ -202,7 +218,7 @@ async function seedProfile(tx: Tx, profile: ProfileSeed, accountIds: Record<Test
 }
 
 /**
- * Idempotent test identities (design §4/§7): one UserAccount per realm test user, the jih staff, and the customer
+ * Idempotent test identities (design §4/§7): one UserAccount per realm test user, the jih and sever staff, and the customer
  * profiles. Runs as the schema owner after seedCentres (which enforces the ENV allowlist); tenant rows are written with
  * `app.centre_id` set, because FORCE row level security applies to the owner too (ADR-0010).
  */
@@ -218,17 +234,22 @@ export async function seedIdentities(client: ExtendedPrismaClient): Promise<void
     })
     accountIds[username] = account.id
   }
-  await inCentre(client, CENTRE_IDS.jih, async (tx) => {
-    for (const { username, ...member } of JIH_STAFF) {
-      const userAccountId = accountIds[username]
-      const data = { ...member, deactivatedAt: null }
-      await tx.staffMember.upsert({
-        where: { centreId_userAccountId: { centreId: CENTRE_IDS.jih, userAccountId } },
-        create: { centreId: CENTRE_IDS.jih, userAccountId, ...data },
-        update: data,
-      })
-    }
-  })
+  for (const [centreId, staff] of [
+    [CENTRE_IDS.jih, JIH_STAFF],
+    [CENTRE_IDS.sever, SEVER_STAFF],
+  ] as const) {
+    await inCentre(client, centreId, async (tx) => {
+      for (const { username, ...member } of staff) {
+        const userAccountId = accountIds[username]
+        const data = { ...member, deactivatedAt: null }
+        await tx.staffMember.upsert({
+          where: { centreId_userAccountId: { centreId, userAccountId } },
+          create: { centreId, userAccountId, ...data },
+          update: data,
+        })
+      }
+    })
+  }
   for (const profile of PROFILES) {
     await inCentre(client, profile.centreId, (tx) => seedProfile(tx, profile, accountIds))
   }

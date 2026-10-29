@@ -105,8 +105,14 @@ class UndeclaredProbeController {
 })
 class AccessProbeModule {}
 
-const staffOf = (staffMemberId: string, role: StaffRoleEnum, canRefund = false, canExport = false) => ({
-  staffMemberId,
+interface SeededMember {
+  id: string
+  accountId: string
+}
+
+const staffOf = (member: SeededMember, role: StaffRoleEnum, canRefund = false, canExport = false) => ({
+  staffMemberId: member.id,
+  userAccountId: member.accountId,
   role,
   canRefund,
   canExport,
@@ -115,16 +121,19 @@ const staffOf = (staffMemberId: string, role: StaffRoleEnum, canRefund = false, 
 describe('AccessGuard', () => {
   let app: INestApplication
   let db: ExtendedPrismaClient
-  let staffIds: Record<'test-reception' | 'test-reception-refund' | 'test-centre-admin', string>
+  let staffIds: Record<'test-reception' | 'test-reception-refund' | 'test-centre-admin', SeededMember>
 
   beforeAll(async () => {
     app = await createTestApp({ imports: [AccessProbeModule] })
     db = await seedTestCentres(app)
     await seedIdentities(db)
-    const rows = await db.$queryRaw<{ email: string; id: string }[]>`
-      SELECT a.email, s.id::text FROM identity_staff_member s JOIN identity_user_account a ON a.id = s.user_account_id`
-    const idOf = (identity: keyof typeof staffIds) =>
-      rows.find((r) => r.email === TEST_IDENTITIES[identity].email)?.id ?? ''
+    const rows = await db.$queryRaw<{ email: string; id: string; accountId: string }[]>`
+      SELECT a.email, s.id::text, a.id::text AS "accountId"
+      FROM identity_staff_member s JOIN identity_user_account a ON a.id = s.user_account_id`
+    const idOf = (identity: keyof typeof staffIds): SeededMember => {
+      const row = rows.find((r) => r.email === TEST_IDENTITIES[identity].email)
+      return { id: row?.id ?? '', accountId: row?.accountId ?? '' }
+    }
     staffIds = {
       'test-reception': idOf('test-reception'),
       'test-reception-refund': idOf('test-reception-refund'),
@@ -254,7 +263,7 @@ describe('AccessGuard', () => {
       const token = getAuthHeader('test-reception-refund')
       await api().get(jih(RECEPTION_PATH)).set(token).expect(200)
       await db.staffMember.update({
-        where: { id: staffIds['test-reception-refund'] },
+        where: { id: staffIds['test-reception-refund'].id },
         data: { deactivatedAt: new Date() },
       })
       try {
@@ -264,7 +273,10 @@ describe('AccessGuard', () => {
         const signedIn = await api().get(jih(SIGNED_IN_PATH)).set(token)
         expect(signedIn.body.staff).toBeNull()
       } finally {
-        await db.staffMember.update({ where: { id: staffIds['test-reception-refund'] }, data: { deactivatedAt: null } })
+        await db.staffMember.update({
+          where: { id: staffIds['test-reception-refund'].id },
+          data: { deactivatedAt: null },
+        })
       }
     })
   })

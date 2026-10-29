@@ -80,6 +80,14 @@ module.exports = {
       from: { path: '^src/(customer|staff)/' },
       to: { path: '^src/(customer|staff)/', pathNot: '^src/$1/' },
     },
+    {
+      name: 'documents-store-private',
+      comment:
+        'centre-look design §9 (ADR-0025 draft): only the documents module touches the document store; everything else goes through DocumentService (the seed, outside src/, writes its images through the same driver).',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/documents/' },
+      to: { path: '^src/documents/store/' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },

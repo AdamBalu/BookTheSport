@@ -4,15 +4,19 @@ import { ClsPluginTransactional } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 import { ClsModule } from 'nestjs-cls'
 
+import { AuditModule } from './audit/audit.module'
 import { AuthModule } from './auth/auth.module'
 import { CentreModule } from './centre/centre.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
 import { CustomerModule } from './customer/customer.module'
+import { DocumentsModule } from './documents/documents.module'
+import { FilesModule } from './files/files.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PRISMA_CLIENT } from './prisma/prisma.client'
 import { PrismaModule } from './prisma/prisma.module'
+import { SiteModule } from './site/site.module'
 import { StaffModule } from './staff/staff.module'
 import { TenancyModule } from './tenancy/tenancy.module'
 
@@ -38,9 +42,13 @@ import { TenancyModule } from './tenancy/tenancy.module'
     LoggingModule,
     TenancyModule,
     AuthModule,
+    AuditModule,
     CentreModule,
     CustomerModule,
+    DocumentsModule,
+    FilesModule,
     HealthModule,
+    SiteModule,
     StaffModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
