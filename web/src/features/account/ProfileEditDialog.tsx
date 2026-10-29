@@ -2,14 +2,13 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@mui/material'
 
 import { useMeUpdateProfile } from 'src/api/endpoints/me/me'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormTextField } from 'src/components/form/FormTextField'
+import { Grid2 } from 'src/components/Grid2'
 
 import { phoneOrNull, profileEditSchema, type ProfileEditValues } from './account.schema'
-import { NameRow } from './ProfileCompleteView.styles'
 import { useMeRefresh } from './useMeRefresh'
 
 import type { MyProfileDto } from 'src/api/model'
@@ -53,21 +52,13 @@ export const ProfileEditDialog = ({ profile, open, onClose }: ProfileEditDialogP
       onClose={close}
       title={t('account.edit.title')}
       onSubmit={(event) => void onSubmit(event)}
-      actions={
-        <>
-          <Button variant="text" onClick={close}>
-            {t('common.action.cancel')}
-          </Button>
-          <Button type="submit" loading={updateProfile.isPending}>
-            {t('common.action.save')}
-          </Button>
-        </>
-      }
+      submitLabel={t('common.action.save')}
+      submitting={updateProfile.isPending}
     >
-      <NameRow>
+      <Grid2>
         <FormTextField control={control} name="firstName" label={t('account.field.firstName')} onSurface />
         <FormTextField control={control} name="lastName" label={t('account.field.lastName')} onSurface />
-      </NameRow>
+      </Grid2>
       <FormTextField
         control={control}
         name="phone"

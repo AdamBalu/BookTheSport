@@ -54,9 +54,77 @@
   },
   "staff": {
     "title": "Personál",
+    "summary_one": "{{count}} člověk · přihlášení vždy dvěma faktory",
+    "summary_few": "{{count}} lidé · přihlášení vždy dvěma faktory",
+    "summary_many": "{{count}} lidí · přihlášení vždy dvěma faktory",
+    "summary_other": "{{count}} lidí · přihlášení vždy dvěma faktory",
+    "invite": "Pozvat člena personálu",
+    "loadError": "Seznam personálu se nepodařilo načíst.",
+    "column": {
+      "name": "Jméno",
+      "role": "Role",
+      "permissions": "Oprávnění navíc",
+      "twoFactor": "Dvoufázové ověření",
+      "lastSignIn": "Poslední přihlášení",
+      "actions": "Akce"
+    },
     "role": {
       "reception": "Recepce",
       "centre_admin": "Správce centra"
+    },
+    "roleShort": {
+      "reception": "Provoz recepce",
+      "centre_admin": "Vše včetně nastavení"
+    },
+    "roleDescription": {
+      "reception": "Rezervace, check-in, zákazníci, platby na místě, dobití kreditu, studentský status a benefitní karty.",
+      "centre_admin": "Vše jako recepce a navíc nastavení, ceníky, personál, odpouštění storno poplatků, refundace a export."
+    },
+    "permission": {
+      "refund": "Refundace",
+      "refundCaption": "Vracet peníze zákazníkům",
+      "export": "Export",
+      "exportCaption": "Exportovat data zákazníků",
+      "all": "Vše",
+      "none": "—"
+    },
+    "status": {
+      "active": "Aktivní",
+      "pending": "Čeká na nastavení",
+      "deactivated": "Deaktivován"
+    },
+    "lastSignIn": {
+      "today": "Dnes {{time}}",
+      "yesterday": "Včera {{time}}",
+      "date": "{{date}} {{time}}",
+      "invited": "Pozvánka odeslána {{date}}",
+      "notInvited": "Pozvánka neodeslána",
+      "never": "—"
+    },
+    "menu": {
+      "label": "Další akce: {{name}}",
+      "edit": "Upravit",
+      "resend": "Poslat znovu pozvánku",
+      "deactivate": "Deaktivovat",
+      "reactivate": "Znovu aktivovat"
+    },
+    "dialog": {
+      "inviteTitle": "Pozvat člena personálu",
+      "editTitle": "Upravit člena personálu",
+      "name": "Jméno a příjmení",
+      "email": "E-mail",
+      "role": "Role",
+      "twoFactorNote": "Při prvním přihlášení si nastaví dvoufázové ověření.",
+      "send": "Poslat pozvánku",
+      "nameIncomplete": "Zadejte jméno i příjmení."
+    },
+    "toast": {
+      "invited": "Pozvánku jsme poslali na {{email}}.",
+      "invitedNoMail": "Člen personálu je přidaný, pozvánku se ale nepodařilo odeslat. Zkuste „Poslat znovu pozvánku“.",
+      "saved": "Změny jsou uložené.",
+      "resent": "Pozvánku jsme poslali znovu.",
+      "deactivated": "Přístup je deaktivovaný.",
+      "reactivated": "Přístup je znovu aktivní."
     }
   },
   "centre": {
@@ -105,7 +173,8 @@
     "LAST_CENTRE_ADMIN": "Centrum musí mít alespoň jednoho správce.",
     "OWN_ACCESS_CHANGE": "Vlastní roli ani přístup změnit nemůžete.",
     "STAFF_ALREADY_ACTIVE": "Tento člen personálu už má přihlášení nastavené.",
-    "IDENTITY_UNAVAILABLE": "Přihlašovací služba teď neodpovídá. Zkuste to prosím za chvíli."
+    "IDENTITY_UNAVAILABLE": "Přihlašovací služba teď neodpovídá. Zkuste to prosím za chvíli.",
+    "STAFF_ACCOUNT_DISABLED": "K tomuto e-mailu patří zablokovaný účet, pozvat ho nelze."
   },
   "components": {
     "select": {
@@ -131,6 +200,7 @@
   },
   "validation": {
     "required": "Toto pole je povinné.",
-    "tooLong": "Text je příliš dlouhý."
+    "tooLong": "Text je příliš dlouhý.",
+    "email": "Zadejte platný e-mail."
   }
 }

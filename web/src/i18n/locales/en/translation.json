@@ -54,9 +54,75 @@
   },
   "staff": {
     "title": "Staff",
+    "summary_one": "{{count}} person · sign-in always with two factors",
+    "summary_other": "{{count}} people · sign-in always with two factors",
+    "invite": "Invite a staff member",
+    "loadError": "The staff list could not be loaded.",
+    "column": {
+      "name": "Name",
+      "role": "Role",
+      "permissions": "Extra permissions",
+      "twoFactor": "Two-factor sign-in",
+      "lastSignIn": "Last sign-in",
+      "actions": "Actions"
+    },
     "role": {
       "reception": "Reception",
       "centre_admin": "Centre admin"
+    },
+    "roleShort": {
+      "reception": "Front-desk work",
+      "centre_admin": "Everything incl. settings"
+    },
+    "roleDescription": {
+      "reception": "Bookings, check-in, customers, payments on site, credit top-ups, student status and benefit cards.",
+      "centre_admin": "Everything reception does, plus settings, price lists, staff, waiving cancellation fees, refunds and export."
+    },
+    "permission": {
+      "refund": "Refunds",
+      "refundCaption": "Return money to customers",
+      "export": "Export",
+      "exportCaption": "Export customer data",
+      "all": "All",
+      "none": "—"
+    },
+    "status": {
+      "active": "Active",
+      "pending": "Waiting for setup",
+      "deactivated": "Deactivated"
+    },
+    "lastSignIn": {
+      "today": "Today {{time}}",
+      "yesterday": "Yesterday {{time}}",
+      "date": "{{date}} {{time}}",
+      "invited": "Invitation sent {{date}}",
+      "notInvited": "Invitation not sent",
+      "never": "—"
+    },
+    "menu": {
+      "label": "More actions: {{name}}",
+      "edit": "Edit",
+      "resend": "Send the invitation again",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate"
+    },
+    "dialog": {
+      "inviteTitle": "Invite a staff member",
+      "editTitle": "Edit staff member",
+      "name": "First and last name",
+      "email": "E-mail",
+      "role": "Role",
+      "twoFactorNote": "They set up two-factor sign-in when they first sign in.",
+      "send": "Send invitation",
+      "nameIncomplete": "Enter both the first and the last name."
+    },
+    "toast": {
+      "invited": "We sent the invitation to {{email}}.",
+      "invitedNoMail": "The staff member is added, but the invitation could not be sent. Try \"Send the invitation again\".",
+      "saved": "Your changes are saved.",
+      "resent": "We sent the invitation again.",
+      "deactivated": "Access is deactivated.",
+      "reactivated": "Access is active again."
     }
   },
   "centre": {
@@ -105,7 +171,8 @@
     "LAST_CENTRE_ADMIN": "The centre needs at least one admin.",
     "OWN_ACCESS_CHANGE": "You cannot change your own role or access.",
     "STAFF_ALREADY_ACTIVE": "This staff member has already set up their sign-in.",
-    "IDENTITY_UNAVAILABLE": "The sign-in service is not responding. Please try again in a moment."
+    "IDENTITY_UNAVAILABLE": "The sign-in service is not responding. Please try again in a moment.",
+    "STAFF_ACCOUNT_DISABLED": "This e-mail belongs to a disabled account and cannot be invited."
   },
   "components": {
     "select": {
@@ -129,6 +196,7 @@
   },
   "validation": {
     "required": "This field is required.",
-    "tooLong": "The text is too long."
+    "tooLong": "The text is too long.",
+    "email": "Enter a valid e-mail."
   }
 }

@@ -5,18 +5,23 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 
 const { space } = mockupTokens
 
-// Mockup .card.tap.selectable: a whole-card checkbox that settles into the accent tint with a ring when selected.
-export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'invalid' })<{ invalid: boolean }>(
-  ({ theme, invalid }) => ({
+type CardProps = { invalid?: boolean; flat?: boolean }
+
+// Mockup .card.tap.selectable: a whole card that settles into the accent tint with a ring when selected.
+// flat: the canvas-filled card of a dialog (mockup .card.flat).
+export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'invalid' && prop !== 'flat' })<CardProps>(
+  ({ theme, invalid = false, flat = false }) => ({
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(5),
     padding: theme.spacing(8),
     borderRadius: tokens.space.radius,
-    backgroundColor: theme.vars.palette.background.paper,
+    backgroundColor: flat ? theme.vars.palette.background.default : theme.vars.palette.background.paper,
     boxShadow: invalid
       ? `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.error.main}`
-      : theme.vars.palette.shadow.card,
+      : flat
+        ? 'none'
+        : theme.vars.palette.shadow.card,
     cursor: 'pointer',
     userSelect: 'none',
     transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}, box-shadow ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
@@ -40,25 +45,33 @@ export const HiddenInput = styled('input')({
   margin: 0,
 })
 
-// The square check of the consent cards (mockup .cu-consent .check).
-export const Check = styled('span')(({ theme }) => ({
-  width: space.check,
-  height: space.check,
-  flex: '0 0 auto',
-  borderRadius: space.checkRadius,
-  border: `${px(space.ring)} solid ${theme.vars.palette.divider}`,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  color: theme.vars.palette.primary.contrastText,
-  transition: `all ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
-  '& svg': { fontSize: space.checkIcon, strokeWidth: 2.5, opacity: 0, transform: 'scale(0.5)', transition: 'inherit' },
-  'input:checked + &': {
-    backgroundColor: theme.vars.palette.primary.main,
-    borderColor: theme.vars.palette.primary.main,
-  },
-  'input:checked + & svg': { opacity: 1, transform: 'none' },
-}))
+// The check: square for consents (mockup .cu-consent .check), round for a single choice (mockup .check).
+export const Check = styled('span', { shouldForwardProp: (prop) => prop !== 'round' })<{ round?: boolean }>(
+  ({ theme, round = false }) => ({
+    width: space.check,
+    height: space.check,
+    flex: '0 0 auto',
+    borderRadius: round ? '50%' : space.checkRadius,
+    border: `${px(space.ring)} solid ${theme.vars.palette.divider}`,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: theme.vars.palette.primary.contrastText,
+    transition: `all ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
+    '& svg': {
+      fontSize: space.checkIcon,
+      strokeWidth: 2.5,
+      opacity: 0,
+      transform: 'scale(0.5)',
+      transition: 'inherit',
+    },
+    'input:checked ~ &': {
+      backgroundColor: theme.vars.palette.primary.main,
+      borderColor: theme.vars.palette.primary.main,
+    },
+    'input:checked ~ & svg': { opacity: 1, transform: 'none' },
+  }),
+)
 
 export const Text = styled('span')(({ theme }) => ({
   ...theme.typography.caption,

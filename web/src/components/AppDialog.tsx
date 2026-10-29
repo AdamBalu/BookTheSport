@@ -1,44 +1,46 @@
 import { useId } from 'react'
-import { Dialog, Typography } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { useTranslation } from 'react-i18next'
+import { Button, Dialog, IconButton, Typography } from '@mui/material'
 
-import { layout } from 'src/app/theme'
+import { Actions, Header, SecondaryButton, Surface } from './AppDialog.styles'
+import { CloseIcon } from './icons/icons'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
-
-// Mockup .dialog: the title, the content and the actions 20 px apart (the paper itself is themed).
-const Surface = styled('form')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-  padding: theme.spacing(12),
-}))
-
-const Actions = styled('div')(({ theme }) => ({
-  display: 'flex',
-  justifyContent: 'flex-end',
-  gap: theme.spacing(layout.gap),
-}))
 
 type AppDialogProps = {
   open: boolean
   onClose: () => void
   title: string
   onSubmit: SubmitEventHandler<HTMLFormElement>
-  actions: ReactNode
+  submitLabel: string
+  submitting: boolean
   children: ReactNode
 }
 
-export const AppDialog = ({ open, onClose, title, onSubmit, actions, children }: AppDialogProps) => {
+// A form dialog: title with a close button, the fields, then Zrušit and the one filled action (mockup .dialog).
+export const AppDialog = ({ open, onClose, title, onSubmit, submitLabel, submitting, children }: AppDialogProps) => {
+  const { t } = useTranslation()
   const titleId = useId()
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby={titleId} fullWidth>
       <Surface noValidate onSubmit={onSubmit}>
-        <Typography id={titleId} variant="h2" component="h2">
-          {title}
-        </Typography>
+        <Header>
+          <Typography id={titleId} variant="h2" component="h2">
+            {title}
+          </Typography>
+          <IconButton aria-label={t('common.action.close')} onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
+        </Header>
         {children}
-        <Actions>{actions}</Actions>
+        <Actions>
+          <SecondaryButton size="small" onClick={onClose}>
+            {t('common.action.cancel')}
+          </SecondaryButton>
+          <Button type="submit" size="small" loading={submitting}>
+            {submitLabel}
+          </Button>
+        </Actions>
       </Surface>
     </Dialog>
   )

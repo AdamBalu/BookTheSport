@@ -60,3 +60,33 @@ export const InfoIcon = createOutlineIcon(
   </>,
   'InfoIcon',
 )
+export const UsersIcon = createOutlineIcon(
+  <>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M3 19c1.2-3 3.4-4.5 6-4.5s4.8 1.5 6 4.5" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.5.6 2.6 1.9 3.2 4.2" />
+  </>,
+  'UsersIcon',
+)
+export const SettingsIcon = createOutlineIcon(
+  <>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
+  </>,
+  'SettingsIcon',
+)
+export const MailIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M4 7l8 6 8-6" />
+  </>,
+  'MailIcon',
+)
+export const DotsIcon = createOutlineIcon(
+  <>
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </>,
+  'DotsIcon',
+)

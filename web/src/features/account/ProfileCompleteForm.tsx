@@ -12,12 +12,13 @@ import { useCentre } from 'src/centre/useCentre'
 import { CentreLogo } from 'src/components/CentreLogo'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { SelectableCard } from 'src/components/form/SelectableCard'
+import { Grid2 } from 'src/components/Grid2'
 import { InfoIcon } from 'src/components/icons/icons'
 import { currentLanguage } from 'src/i18n/language'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { phoneOrNull, profileCompleteSchema, type ProfileCompleteValues } from './account.schema'
-import { AppBar, Column, Heading, NameRow, Note, Stack } from './ProfileCompleteView.styles'
+import { AppBar, Column, Heading, Note, Stack } from './ProfileCompleteView.styles'
 
 import type { MeDto } from 'src/api/model'
 
@@ -88,7 +89,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
         </Note>
       )}
       <Stack>
-        <NameRow>
+        <Grid2>
           <FormTextField
             control={control}
             name="firstName"
@@ -101,7 +102,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
             label={t('account.field.lastName')}
             autoComplete="family-name"
           />
-        </NameRow>
+        </Grid2>
         <FormTextField
           control={control}
           name="phone"

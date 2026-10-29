@@ -36,12 +36,6 @@ export const Stack = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
 }))
 
-export const NameRow = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  gap: theme.spacing(layout.gap),
-}))
-
 // Mockup info card (.card.flat on the accent tint).
 export const Note = styled('div')(({ theme }) => ({
   display: 'flex',

@@ -66,6 +66,7 @@
   --bts-switch-width: 46px;
   --bts-switch-height: 28px;
   --bts-switch-knob: 22px;
+  --bts-badge-height: 24px;
   --bts-check: 26px;
   --bts-check-radius: 8px;
   --bts-check-icon: 14px;
@@ -137,6 +138,7 @@
   --bts-danger: #C2413A;
   --bts-accent-strong: #0B5E54;
   --bts-warning-tint: #FBF3E4;
+  --bts-success-soft: #E8F5EE;
   --bts-scrim: rgba(20,32,43,.32);
   --bts-shadow-card: 0 1px 2px rgba(20,32,43,.06);
   --bts-shadow-popover: 0 18px 40px -18px rgba(20,32,43,.45);
@@ -158,6 +160,7 @@
     --bts-danger: #F07167;
     --bts-accent-strong: #7FD6C8;
     --bts-warning-tint: #33291A;
+    --bts-success-soft: #14302A;
     --bts-scrim: rgba(0,0,0,.5);
     --bts-shadow-card: inset 0 0 0 1px rgba(255,255,255,.05);
     --bts-shadow-popover: 0 18px 40px -18px rgba(20,32,43,.45);

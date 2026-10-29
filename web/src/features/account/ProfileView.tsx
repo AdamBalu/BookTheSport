@@ -7,13 +7,14 @@ import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
 import { EditIcon, LogoutIcon } from 'src/components/icons/icons'
+import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { initials } from 'src/utils/initials'
 import { formatPhone } from 'src/utils/phone'
 
 import { ProfileEditDialog } from './ProfileEditDialog'
 import { ProfileSettings } from './ProfileSettings'
-import { Column, Columns, Group, Grow, IdentityCard, Item, ItemButton, List, TitleBar } from './ProfileView.styles'
+import { Column, Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
 import { useMeRefresh } from './useMeRefresh'
 
 const MARKETING_LABEL_ID = 'profile-marketing-label'
@@ -65,8 +66,8 @@ export const ProfileView = () => {
             <Typography variant="subtitle1" component="h2">
               {t('account.profile.notifications')}
             </Typography>
-            <List>
-              <Item>
+            <ListSurface>
+              <ListRow>
                 <Grow id={MARKETING_LABEL_ID}>{t('account.profile.marketing')}</Grow>
                 <ToggleSwitch
                   checked={profile.marketingConsent}
@@ -76,19 +77,19 @@ export const ProfileView = () => {
                     changeMarketing(granted)
                   }}
                 />
-              </Item>
-            </List>
+              </ListRow>
+            </ListSurface>
           </Group>
           <Group>
             <Typography variant="subtitle1" component="h2">
               {t('account.profile.myData')}
             </Typography>
-            <List>
-              <ItemButton onClick={() => void signOut()}>
+            <ListSurface>
+              <ListRowButton onClick={() => void signOut()}>
                 <LogoutIcon />
                 {t('account.profile.signOut')}
-              </ItemButton>
-            </List>
+              </ListRowButton>
+            </ListSurface>
           </Group>
         </Column>
       </Columns>

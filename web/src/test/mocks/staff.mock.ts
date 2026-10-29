@@ -1,0 +1,100 @@
+import { http, HttpResponse } from 'msw'
+
+import type { ErrorCode, StaffMemberDto, StaffMemberPage } from 'src/api/model'
+
+const STAFF_URL = 'http://localhost/api/staff'
+const MEMBER_URL = `${STAFF_URL}/:staffMemberId`
+const INVITATION_URL = `${MEMBER_URL}/invitation`
+
+const member = (id: string, fields: Partial<StaffMemberDto>): StaffMemberDto => ({
+  id: `d0000000-0000-4000-8000-000000000${id}`,
+  firstName: null,
+  lastName: null,
+  email: `${id}@sportcentrumjih.cz`,
+  role: 'reception',
+  canRefund: false,
+  canExport: false,
+  twoFactorActive: true,
+  lastSignInAt: null,
+  invitationSentAt: '2026-10-20T09:00:00.000Z',
+  deactivatedAt: null,
+  ...fields,
+})
+
+// Mirrors screen-admin-staff: an admin, reception with extra permissions, a pending invitee, a deactivated member.
+export const adminMember = member('203', {
+  firstName: 'Martin',
+  lastName: 'Svoboda',
+  email: 'martin@sportcentrumjih.cz',
+  role: 'centre_admin',
+  canRefund: true,
+  canExport: true,
+  lastSignInAt: '2026-10-27T15:03:00.000Z',
+})
+export const refundMember = member('202', {
+  firstName: 'Lenka',
+  lastName: 'Dvořáková',
+  email: 'lenka@sportcentrumjih.cz',
+  canRefund: true,
+  canExport: true,
+  lastSignInAt: '2026-10-26T07:55:00.000Z',
+})
+export const pendingMember = member('204', {
+  email: 'tereza@sportcentrumjih.cz',
+  twoFactorActive: false,
+  invitationSentAt: '2026-10-28T10:00:00.000Z',
+})
+const deactivatedMember = member('205', {
+  firstName: 'Jakub',
+  lastName: 'Horák',
+  email: 'jakub@sportcentrumjih.cz',
+  deactivatedAt: '2026-10-25T10:00:00.000Z',
+  lastSignInAt: '2026-10-24T16:03:00.000Z',
+})
+const staffMembers = [refundMember, adminMember, deactivatedMember, pendingMember]
+
+const isAuthorized = (request: Request) => request.headers.get('Authorization') === 'Bearer test-access-token'
+const unauthorized = () => new HttpResponse(null, { status: 401 })
+const failure = (statusCode: number, code: ErrorCode) =>
+  HttpResponse.json({ statusCode, code, message: code }, { status: statusCode })
+
+export const staffListHandler = (members: () => StaffMemberDto[] = () => staffMembers) =>
+  http.get(STAFF_URL, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const data = members()
+    return HttpResponse.json<StaffMemberPage>({ data, pageSize: 50, pageNumber: 0, pageCount: 1, total: data.length })
+  })
+
+/** POST /staff hands the body to `onBody`; `mailed: false` answers like a failed setup e-mail. */
+export const inviteHandler = (onBody: (body: unknown) => void, mailed = true) =>
+  http.post(STAFF_URL, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const body = (await request.json()) as Pick<StaffMemberDto, 'email' | 'role' | 'canRefund' | 'canExport'>
+    onBody(body)
+    return HttpResponse.json<StaffMemberDto>(
+      member('206', { ...body, twoFactorActive: false, invitationSentAt: mailed ? '2026-10-29T10:00:00.000Z' : null }),
+      { status: 201 },
+    )
+  })
+
+/** PATCH /staff/:id hands the id and body to `onPatch`. */
+export const updateHandler = (onPatch: (id: string, body: unknown) => void) =>
+  http.patch(MEMBER_URL, async ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const body: unknown = await request.json()
+    onPatch(String(params.staffMemberId), body)
+    return HttpResponse.json<StaffMemberDto>(adminMember)
+  })
+
+export const resendHandler = (onResend: (id: string) => void) =>
+  http.post(INVITATION_URL, ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onResend(String(params.staffMemberId))
+    return new HttpResponse(null, { status: 204 })
+  })
+
+export const inviteFailsHandler = (status: number, code: ErrorCode) => http.post(STAFF_URL, () => failure(status, code))
+export const updateFailsHandler = (status: number, code: ErrorCode) =>
+  http.patch(MEMBER_URL, () => failure(status, code))
+export const resendFailsHandler = (status: number, code: ErrorCode) =>
+  http.post(INVITATION_URL, () => failure(status, code))

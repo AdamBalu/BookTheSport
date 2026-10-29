@@ -1,10 +1,8 @@
-import { ButtonBase, Card } from '@mui/material'
+import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { layout, px } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
-
-const { space } = mockupTokens
+import { layout } from 'src/app/theme'
+import { tokens } from 'src/app/tokens'
 
 // Phone: the app bar row with the page title (mockup .appbar); desktop: the title above the columns.
 const APP_BAR_HEIGHT = 48
@@ -60,43 +58,5 @@ export const SettingsCard = styled('div')(({ theme }) => ({
       backgroundColor: theme.vars.palette.background.paper,
       boxShadow: theme.vars.palette.shadow.card,
     },
-  },
-}))
-
-// Mockup .list: rows on one paper surface, separated by hairlines.
-export const List = styled('div')(({ theme }) => ({
-  borderRadius: tokens.space.radius,
-  backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: theme.vars.palette.shadow.card,
-  overflow: 'hidden',
-  '& > * + *': { borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}` },
-}))
-
-const itemBase = {
-  display: 'flex',
-  alignItems: 'center',
-  minHeight: space.listItemHeight,
-  width: '100%',
-} as const
-
-export const Item = styled('div')(({ theme }) => ({
-  ...itemBase,
-  gap: theme.spacing(6),
-  padding: theme.spacing(1, 2, 1, layout.card),
-}))
-
-export const ItemButton = styled(ButtonBase)(({ theme }) => ({
-  ...itemBase,
-  justifyContent: 'flex-start',
-  gap: theme.spacing(6),
-  padding: theme.spacing(7, layout.card),
-  ...theme.typography.body1,
-  textAlign: 'left',
-  transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  '& > svg': { color: theme.vars.palette.text.secondary },
-  '&.Mui-focusVisible': {
-    outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`,
-    outlineOffset: px(-space.focusRing * 2),
   },
 }))

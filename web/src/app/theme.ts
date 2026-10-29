@@ -17,6 +17,7 @@ declare module '@mui/material/styles' {
     accentStrong: string
     successTint: string
     warningTint: string
+    successSoft: string
     scrim: string
     shadow: Shadows
   }
@@ -25,6 +26,7 @@ declare module '@mui/material/styles' {
     accentStrong?: string
     successTint?: string
     warningTint?: string
+    successSoft?: string
     scrim?: string
     shadow?: Shadows
   }
@@ -87,6 +89,7 @@ const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
       accentStrong: accent.accentStrong,
       successTint: color.successTint,
       warningTint: mockupTokens.color[mode].warningTint,
+      successSoft: mockupTokens.color[mode].successSoft,
       scrim: mockupTokens.color[mode].scrim,
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,
@@ -197,6 +200,17 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
             border: 'none',
             boxShadow: theme.vars.palette.shadow.card,
             padding: theme.spacing(layout.card),
+          }),
+        },
+      },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            minHeight: tokens.space.minTarget,
+            gap: theme.spacing(5),
+            borderRadius: mockupTokens.space.optionRadius,
+            ...scale(mockupTokens.type.segment),
+            '&:hover': { backgroundColor: theme.vars.palette.accentTint },
           }),
         },
       },
