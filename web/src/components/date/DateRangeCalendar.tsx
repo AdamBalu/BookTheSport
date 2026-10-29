@@ -16,6 +16,7 @@ type DateRangeCalendarProps = {
   onChange: (range: DateRange) => void
   startLabel: string
   endLabel: string
+  timezone?: string
   onApply?: () => void
 }
 
@@ -32,7 +33,14 @@ const position = ([start, end]: DateRange, day: Dayjs): RangePosition | undefine
   return day.isAfter(start, 'day') && day.isBefore(end, 'day') ? 'middle' : undefined
 }
 
-export const DateRangeCalendar = ({ value, onChange, startLabel, endLabel, onApply }: DateRangeCalendarProps) => {
+export const DateRangeCalendar = ({
+  value,
+  onChange,
+  startLabel,
+  endLabel,
+  timezone,
+  onApply,
+}: DateRangeCalendarProps) => {
   const { t, i18n } = useTranslation()
   const startId = useId()
   const endId = useId()
@@ -61,6 +69,7 @@ export const DateRangeCalendar = ({ value, onChange, startLabel, endLabel, onApp
         <AppDateCalendar
           value={end ?? start}
           referenceDate={start ?? undefined}
+          timezone={timezone}
           onChange={(day) => {
             onChange(nextRange(value, day))
           }}

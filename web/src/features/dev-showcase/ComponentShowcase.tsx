@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 
@@ -13,6 +12,7 @@ import { OptionAttributes } from 'src/components/select/OptionAttributes'
 import { Anchor, Page, Section, Stage, Toolbar } from './ComponentShowcase.styles'
 import { customerOptions, SHOWCASE_TIMEZONE, showcaseAvailability } from './showcase.data'
 import { CarpetIcon, ClayIcon, CourtIcon, HardIcon, IndoorIcon, SunIcon } from './showcaseIcons'
+import { useShowcaseTranslation } from './useShowcaseTranslation'
 
 type Scheme = 'system' | 'light' | 'dark'
 type Language = 'cs' | 'en'
@@ -22,7 +22,7 @@ const availability = showcaseAvailability()
 const today = dayjs().tz(SHOWCASE_TIMEZONE).startOf('day')
 
 export const ComponentShowcase = () => {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useShowcaseTranslation()
   const { mode, setMode } = useColorScheme()
   const [sport, setSport] = useState('squash')
   const [court, setCourt] = useState('court-3')
@@ -120,6 +120,7 @@ export const ComponentShowcase = () => {
         <Typography variant="caption">{t('devShowcase.datePicker.staticData')}</Typography>
         <Stage>
           <AvailabilityDatePicker
+            name={t('devShowcase.datePicker.fieldName')}
             label={day ? formatDate(day, i18n.language) : t('devShowcase.datePicker.trigger')}
             sheetTitle={t('devShowcase.datePicker.sheetTitle')}
             value={day}
@@ -132,6 +133,7 @@ export const ComponentShowcase = () => {
             onChange={setRange}
             startLabel={t('devShowcase.datePicker.validFrom')}
             endLabel={t('devShowcase.datePicker.validTo')}
+            timezone={SHOWCASE_TIMEZONE}
             onApply={() => undefined}
           />
         </Stage>

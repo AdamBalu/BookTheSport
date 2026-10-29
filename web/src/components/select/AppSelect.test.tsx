@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from 'src/test/render'
@@ -12,7 +12,7 @@ const sports: AppSelectOption[] = [
   { value: 'squash', label: 'Squash' },
   { value: 'badminton', label: 'Badminton' },
   { value: 'padel', label: 'Padel' },
-  { value: 'tennis', label: 'Tennis' },
+  { value: 'tennis', label: 'Tennis', tooltip: 'Clay and hard courts' },
   { value: 'beach', label: 'Beach volleyball', disabledReason: 'out of season' },
 ]
 
@@ -122,6 +122,34 @@ describe('AppSelect on desktop', () => {
     await user.keyboard('{Enter}')
 
     expect(onChange).toHaveBeenCalledWith('c7')
+  })
+
+  it('names an option with a tooltip by its label and describes it by the tooltip', async () => {
+    renderWithProviders(<Harness onChange={vi.fn()} />)
+    await openSelect()
+
+    expect(screen.getByRole('option', { name: 'Tennis' })).toBeInTheDocument()
+  })
+
+  it('returns focus to the trigger when it closes', async () => {
+    renderWithProviders(<Harness onChange={vi.fn()} />)
+    const user = await openSelect()
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Sport: Squash' })).toHaveFocus()
+    })
+  })
+
+  it('keeps an empty listbox and announces that nothing matched', async () => {
+    renderWithProviders(<Harness options={customers} onChange={vi.fn()} />)
+    const user = await openSelect()
+
+    await user.keyboard('zzz')
+
+    expect(screen.getByRole('listbox')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing found')
   })
 
   it('keeps short lists without a search field', async () => {

@@ -1,7 +1,7 @@
 import { createTheme, type CSSObject, type CSSProperties, type Theme } from '@mui/material/styles'
 
 import { type CentreBrand, deriveBrand } from './brand'
-import { motion, ms, pressable } from './motion'
+import { motion, pressable } from './motion'
 import { mockupTokens, tokens } from './tokens'
 
 type Shadows = { card: string; popover: string }
@@ -181,7 +181,6 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
             backgroundColor: theme.vars.palette.background.paper,
             boxShadow: theme.vars.palette.shadow.card,
             paddingInline: theme.spacing(layout.card),
-            transition: `box-shadow ${ms(motion.state)} ${motion.ease}`,
             '&.Mui-focused': {
               boxShadow: `inset 0 0 0 ${px(mockupTokens.space.ring)} ${theme.vars.palette.primary.main}`,
             },

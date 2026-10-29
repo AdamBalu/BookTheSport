@@ -1,8 +1,8 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Fade, IconButton, Modal, Popover, Typography } from '@mui/material'
+import { Fade, IconButton, Modal, Popover, Typography, useMediaQuery } from '@mui/material'
 
-import { motion } from 'src/app/motion'
+import { motion, reducedMotionQuery } from 'src/app/motion'
 import { CloseIcon } from 'src/components/icons/icons'
 
 import { Grabber, PopoverPaper, Sheet, SheetHeader } from './ResponsiveSurface.styles'
@@ -21,7 +21,13 @@ type ResponsiveSurfaceProps = {
 }
 
 // Surfaces enter through a CSS animation (reduced-motion aware); the transition only fades them out.
-const exitOnly = { enter: 0, exit: motion.exit }
+const durations = (reduced: boolean) => {
+  const scale = reduced ? 1 / 2 : 1
+  return {
+    exitOnly: { enter: 0, exit: motion.exit * scale },
+    backdrop: { enter: motion.enter * scale, exit: motion.exit * scale },
+  }
+}
 
 export const ResponsiveSurface = ({
   open,
@@ -35,6 +41,7 @@ export const ResponsiveSurface = ({
   const { t } = useTranslation()
   const titleId = useId()
   const sheet = useSheetLayout()
+  const { exitOnly, backdrop } = durations(useMediaQuery(reducedMotionQuery, { noSsr: true }))
 
   if (!sheet) {
     return (
@@ -59,10 +66,10 @@ export const ResponsiveSurface = ({
       open={open}
       onClose={onClose}
       aria-labelledby={titleId}
-      slotProps={{ backdrop: { transitionDuration: { enter: motion.enter, exit: motion.exit } } }}
+      slotProps={{ backdrop: { transitionDuration: backdrop } }}
     >
       <Fade in={open} timeout={exitOnly}>
-        <Sheet role="dialog" aria-labelledby={titleId} elevation={0}>
+        <Sheet role="dialog" aria-modal="true" aria-labelledby={titleId} elevation={0}>
           <Grabber />
           <SheetHeader>
             <Typography id={titleId} variant="h2" component="h2">

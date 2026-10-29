@@ -21,6 +21,7 @@ const pickedDay = (handler: ReturnType<typeof vi.fn<DayHandler>>) => {
 const renderPicker = (props: { onChange?: DayHandler; onMonthChange?: DayHandler } = {}) =>
   renderWithProviders(
     <AvailabilityDatePicker
+      name="Date"
       label="Other date"
       sheetTitle="Choose a day"
       value={null}
@@ -33,7 +34,7 @@ const renderPicker = (props: { onChange?: DayHandler; onMonthChange?: DayHandler
 
 const openPicker = async () => {
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Other date' }))
+  await user.click(screen.getByRole('button', { name: 'Date: Other date' }))
   return user
 }
 
@@ -83,6 +84,25 @@ describe('AvailabilityDatePicker', () => {
 
       expect(screen.getByText('November 2026')).toBeInTheDocument()
       expect(pickedDay(onMonthChange)).toBe('2026-11-01')
+    })
+
+    it('cannot go back before the current month but can go forward', async () => {
+      renderPicker()
+      await openPicker()
+
+      expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Next month' })).toBeEnabled()
+    })
+
+    it.each([
+      ['2026-10-24T22:30:00Z', 'October 25'],
+      ['2026-03-28T23:30:00Z', 'March 29'],
+    ])('keeps today right across the DST change at %s', async (now, today) => {
+      vi.setSystemTime(new Date(now))
+      renderPicker()
+      await openPicker()
+
+      expect(screen.getByRole('gridcell', { name: today })).toHaveAttribute('aria-current', 'date')
     })
 
     it("computes today in the centre's timezone", async () => {

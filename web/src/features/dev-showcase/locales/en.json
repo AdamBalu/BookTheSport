@@ -1,0 +1,52 @@
+{
+  "devShowcase": {
+    "title": "Shared components",
+    "scheme": {
+      "label": "Colour scheme",
+      "system": "Device",
+      "light": "Fresh snow",
+      "dark": "Winter night"
+    },
+    "languages": {
+      "cs": "Čeština",
+      "en": "English"
+    },
+    "language": "Language",
+    "dropdown": {
+      "title": "Dropdown — open",
+      "activity": "Sport",
+      "courtSlot": "Saturday 1 Nov · 15:00–16:00 · Tennis",
+      "courtLabel": "Court",
+      "courtHeading": "Courts free at this time",
+      "courtSheetTitle": "Choose a court",
+      "courtSheetSubtitle": "Saturday 1 Nov · 15:00–16:00 · same price",
+      "customer": "Customer",
+      "customerSheetTitle": "Choose a customer",
+      "outOfSeason": "out of season"
+    },
+    "datePicker": {
+      "title": "Date pickers",
+      "trigger": "Other date",
+      "sheetTitle": "Choose a day",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "staticData": "Availability here is static showcase data; no api is called.",
+      "fieldName": "Date"
+    },
+    "sport": {
+      "squash": "Squash",
+      "badminton": "Badminton",
+      "padel": "Padel",
+      "tennis": "Tennis",
+      "beachVolleyball": "Beach volleyball"
+    },
+    "court": {
+      "name": "Court {{number}}",
+      "carpet": "Carpet",
+      "indoor": "Indoor",
+      "hard": "Hard court",
+      "clay": "Clay",
+      "outdoor": "Outdoor court"
+    }
+  }
+}

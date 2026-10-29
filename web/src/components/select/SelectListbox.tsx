@@ -41,8 +41,6 @@ export const SelectListbox = <V extends string>({
   const { t } = useTranslation()
   const settled = useSettled()
 
-  if (options.length === 0) return <Empty role="status">{t('components.select.noResults')}</Empty>
-
   const items = options.map((option, index) => {
     const row = (
       <Option
@@ -74,7 +72,7 @@ export const SelectListbox = <V extends string>({
       </Option>
     )
     return option.tooltip ? (
-      <Tooltip key={option.value} title={option.tooltip} placement="right" disableInteractive>
+      <Tooltip key={option.value} title={option.tooltip} placement="right" disableInteractive describeChild>
         {row}
       </Tooltip>
     ) : (
@@ -96,11 +94,17 @@ export const SelectListbox = <V extends string>({
       : {}),
   }
 
-  return sheet ? (
+  const list = sheet ? (
     <SheetList settled={settled} {...listProps}>
       {items}
     </SheetList>
   ) : (
     <PopoverList {...listProps}>{items}</PopoverList>
+  )
+  return (
+    <>
+      {list}
+      {options.length === 0 && <Empty role="status">{t('components.select.noResults')}</Empty>}
+    </>
   )
 }

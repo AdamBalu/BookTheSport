@@ -15,6 +15,7 @@ import type { Availability } from './dayDecoration'
 import type { Dayjs } from './dayjs'
 
 type AvailabilityDatePickerProps = {
+  name: string
   label: string
   sheetTitle: string
   value: Dayjs | null
@@ -25,6 +26,7 @@ type AvailabilityDatePickerProps = {
 }
 
 export const AvailabilityDatePicker = ({
+  name,
   label,
   sheetTitle,
   value,
@@ -73,6 +75,7 @@ export const AvailabilityDatePicker = ({
     <>
       <SurfaceTrigger
         aria-haspopup="dialog"
+        aria-label={t('components.select.trigger', { label: name, value: label })}
         expanded={anchorEl !== null}
         icon={<CalendarIcon />}
         text={label}

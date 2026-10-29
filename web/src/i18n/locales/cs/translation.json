@@ -53,55 +53,6 @@
       "apply": "Použít"
     }
   },
-  "devShowcase": {
-    "title": "Sdílené komponenty",
-    "scheme": {
-      "label": "Barevný režim",
-      "system": "Podle zařízení",
-      "light": "Světlý",
-      "dark": "Tmavý"
-    },
-    "languages": {
-      "cs": "Čeština",
-      "en": "English"
-    },
-    "language": "Jazyk",
-    "dropdown": {
-      "title": "Rozbalovací seznam — otevřený",
-      "activity": "Sport",
-      "courtSlot": "Sobota 1. 11. · 15:00–16:00 · Tenis",
-      "courtLabel": "Kurt",
-      "courtHeading": "Volné kurty v tento čas",
-      "courtSheetTitle": "Vyberte kurt",
-      "courtSheetSubtitle": "Sobota 1. 11. · 15:00–16:00 · stejná cena",
-      "customer": "Zákazník",
-      "customerSheetTitle": "Vyberte zákazníka",
-      "outOfSeason": "mimo sezónu"
-    },
-    "datePicker": {
-      "title": "Výběr data",
-      "trigger": "Jiné datum",
-      "sheetTitle": "Vyberte den",
-      "validFrom": "Platí od",
-      "validTo": "Platí do",
-      "staticData": "Dostupnost je zde statická ukázková data; api se nevolá."
-    },
-    "sport": {
-      "squash": "Squash",
-      "badminton": "Badminton",
-      "padel": "Padel",
-      "tennis": "Tenis",
-      "beachVolleyball": "Beach volejbal"
-    },
-    "court": {
-      "name": "Kurt {{number}}",
-      "carpet": "Koberec",
-      "indoor": "Hala",
-      "hard": "Beton",
-      "clay": "Antuka",
-      "outdoor": "Venkovní kurt"
-    }
-  },
   "demo": {
     "list": {
       "title": "Ukázkové položky",

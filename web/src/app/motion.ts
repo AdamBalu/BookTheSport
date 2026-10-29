@@ -4,7 +4,7 @@ import { mockupTokens, tokens } from './tokens'
 
 const { motion: m } = tokens
 
-export const ms = (value: number) => `${value.toString()}ms`
+const ms = (value: number) => `${value.toString()}ms`
 
 export const motion = {
   ease: m.ease,
@@ -23,7 +23,8 @@ export const motion = {
   loaderMin: m.loaderMin,
 } as const
 
-const reducedMotion = '@media (prefers-reduced-motion: reduce)'
+export const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+const reducedMotion = `@media ${reducedMotionQuery}`
 
 const fade = keyframes`from { opacity: 0; }`
 const rise = (distance: number) => keyframes`from { opacity: 0; transform: translateY(${distance.toString()}px); }`
@@ -51,10 +52,17 @@ export const staggerChildren = (): CSSObject => {
 export const trackHover = (property: string): CSSObject => ({
   transition: `${property} ${ms(motion.trackOut)} linear`,
   '&:hover': { transitionDuration: ms(motion.trackIn) },
+  [reducedMotion]: {
+    transitionDuration: ms(motion.trackOut / 2),
+    '&:hover': { transitionDuration: ms(motion.trackIn / 2) },
+  },
 })
 
 export const pressable = (): CSSObject => ({
   transition: `background-color ${ms(motion.state)} ${motion.ease}, color ${ms(motion.state)} ${motion.ease}, transform ${ms(motion.press)} ease`,
   '&:active': { transform: `scale(${motion.pressScale.toString()})` },
-  [reducedMotion]: { '&:active': { transform: 'none' } },
+  [reducedMotion]: {
+    transition: `background-color ${ms(motion.state / 2)} ${motion.ease}, color ${ms(motion.state / 2)} ${motion.ease}`,
+    '&:active': { transform: 'none' },
+  },
 })
