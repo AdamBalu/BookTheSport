@@ -1,3 +1,5 @@
 // Route paths — the router, navigation and tests interpolate these, never string literals.
-export const HOME_ROUTE = '/home'
+export const PROFILE_ROUTE = '/profile'
+export const PROFILE_COMPLETE_ROUTE = '/profile/complete'
+export const ADMIN_STAFF_ROUTE = '/admin/staff'
 export const DEV_COMPONENTS_ROUTE = '/dev/components'

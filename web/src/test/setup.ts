@@ -5,7 +5,7 @@ import { server } from './server'
 import '@testing-library/jest-dom/vitest'
 
 // The global react-i18next instance for suites that render without a provider; English matches their copy.
-initI18n('en')
+const i18n = initI18n('en')
 
 // API_URL is the literal the scenario handlers in mocks/ match.
 Object.assign(window, {
@@ -47,6 +47,8 @@ beforeAll(() => {
 })
 afterEach(() => {
   server.resetHandlers()
+  window.localStorage.clear()
+  void i18n.changeLanguage('en')
 })
 afterAll(() => {
   server.close()

@@ -96,7 +96,7 @@ const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
   }
 }
 
-const focusRing = (theme: Theme): CSSObject => ({
+export const focusRing = (theme: Theme): CSSObject => ({
   '&.Mui-focusVisible, &:focus-visible': {
     outline: `${px(mockupTokens.space.focusRing)} solid ${theme.vars.palette.primary.main}`,
     outlineOffset: px(mockupTokens.space.focusRing),
@@ -205,6 +205,18 @@ export const createAppTheme = (brand?: CentreBrand | null): Theme =>
           paper: ({ theme }) => ({
             borderRadius: theme.shape.borderRadius,
             boxShadow: theme.vars.palette.shadow.popover,
+            backgroundImage: 'none',
+          }),
+        },
+      },
+      MuiDialog: {
+        defaultProps: { slotProps: { paper: { elevation: 0 } } },
+        styleOverrides: {
+          paper: ({ theme }) => ({
+            width: '100%',
+            maxWidth: mockupTokens.space.dialogWidth,
+            margin: theme.spacing(layout.card),
+            borderRadius: tokens.space.radiusContainer,
             backgroundImage: 'none',
           }),
         },

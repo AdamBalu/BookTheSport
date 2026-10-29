@@ -1,0 +1,117 @@
+import { Route, Routes } from 'react-router'
+import { screen } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { PROFILE_COMPLETE_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
+import { createProfileFailsHandler, createProfileHandler, meHandler, newcomerMe } from 'src/test/mocks/me.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { ProfileCompleteView } from './ProfileCompleteView'
+
+import type { MeDto } from 'src/api/model'
+
+const renderOnboarding = (me: MeDto = newcomerMe) => {
+  server.use(meHandler(() => me))
+  const user = userEvent.setup()
+  renderWithProviders(
+    <Routes>
+      <Route path={PROFILE_COMPLETE_ROUTE} element={<ProfileCompleteView />} />
+      <Route path={PROFILE_ROUTE} element={<p>Profile page</p>} />
+    </Routes>,
+    { route: PROFILE_COMPLETE_ROUTE },
+  )
+  return user
+}
+
+const finish = () => screen.findByRole('button', { name: 'Finish signing up' })
+
+describe('ProfileCompleteView', () => {
+  it('prefills the names from the sign-in and leaves both consents unticked', async () => {
+    renderOnboarding()
+    await finish()
+
+    expect(screen.getByRole('textbox', { name: 'First name' })).toHaveValue('Klára')
+    expect(screen.getByRole('textbox', { name: 'Last name' })).toHaveValue('Dvořáková')
+    expect(screen.getByRole('checkbox', { name: /terms and conditions/ })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /news and offers/ })).not.toBeChecked()
+  })
+
+  it('requires the terms and the names', async () => {
+    const user = renderOnboarding()
+    await user.clear(await screen.findByRole('textbox', { name: 'First name' }))
+
+    await user.click(await finish())
+
+    expect(
+      await screen.findByText('We cannot create the profile without your agreement to the terms.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('This field is required.')).toBeInTheDocument()
+  })
+
+  it('creates the profile with the terms, no marketing and the current language, then opens the profile', async () => {
+    let body: unknown
+    server.use(
+      createProfileHandler((received) => {
+        body = received
+      }),
+    )
+    const user = renderOnboarding()
+    await user.type(await screen.findByRole('textbox', { name: 'Phone' }), '604 123 456')
+    await user.click(screen.getByRole('checkbox', { name: /terms and conditions/ }))
+
+    await user.click(await finish())
+
+    expect(await screen.findByText('Profile page')).toBeInTheDocument()
+    expect(screen.getByText('Your profile is ready.')).toBeInTheDocument()
+    expect(body).toEqual({
+      firstName: 'Klára',
+      lastName: 'Dvořáková',
+      phone: '604 123 456',
+      language: 'en',
+      acceptTerms: true,
+      marketingConsent: false,
+    })
+  })
+
+  it('announces a desk profile it can claim, and confirms the claim', async () => {
+    server.use(createProfileHandler(() => undefined, { claimed: true, deskProfileHint: false }))
+    const user = renderOnboarding({ ...newcomerMe, claimableProfile: true })
+
+    expect(
+      await screen.findByText(
+        'Reception already has your profile with this e-mail. When you finish, we link it to your account.',
+      ),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /terms and conditions/ }))
+    await user.click(await finish())
+
+    expect(await screen.findByText('We linked your profile from reception to your account.')).toBeInTheDocument()
+  })
+
+  it('asks to see reception when only the phone matched a desk profile', async () => {
+    server.use(createProfileHandler(() => undefined, { claimed: false, deskProfileHint: true }))
+    const user = renderOnboarding()
+    await user.click(await screen.findByRole('checkbox', { name: /terms and conditions/ }))
+
+    await user.click(await finish())
+
+    expect(
+      await screen.findByText(
+        'Reception has a profile with the same phone number. Ask reception to link it to your account.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the error copy of the api code and stays on the form', async () => {
+    server.use(createProfileFailsHandler('INVALID_PHONE'))
+    const user = renderOnboarding()
+    await user.type(await screen.findByRole('textbox', { name: 'Phone' }), '12')
+    await user.click(screen.getByRole('checkbox', { name: /terms and conditions/ }))
+
+    await user.click(await finish())
+
+    expect(await screen.findByText('The phone number is not valid.')).toBeInTheDocument()
+    expect(screen.queryByText('Profile page')).not.toBeInTheDocument()
+  })
+})

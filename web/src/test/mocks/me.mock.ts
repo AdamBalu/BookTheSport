@@ -1,0 +1,89 @@
+import { http, HttpResponse } from 'msw'
+
+import type { ErrorCode, MeDto, MyProfileCreatedDto, MyProfileDto } from 'src/api/model'
+
+const ME_URL = 'http://localhost/api/me'
+const PROFILE_URL = `${ME_URL}/profile`
+const MARKETING_URL = `${ME_URL}/consents/marketing`
+
+// Mirrors the api seed: test-customer's profile at jih (design §4 table, seed profile c2000000-…-101).
+export const customerProfile: MyProfileDto = {
+  id: 'c2000000-0000-4000-8000-000000000101',
+  customerNumber: '100001',
+  firstName: 'Jana',
+  lastName: 'Nováková',
+  email: 'test-customer@example.com',
+  phone: '+420604123456',
+  language: 'cs',
+  marketingConsent: false,
+}
+
+export const customerMe: MeDto = {
+  account: {
+    id: 'a0000000-0000-4000-8000-000000000101',
+    email: 'test-customer@example.com',
+    emailVerified: true,
+    firstName: 'Test',
+    lastName: 'Customer',
+  },
+  profile: customerProfile,
+  claimableProfile: false,
+  staff: null,
+  platformAdmin: false,
+  twoFactor: false,
+}
+
+export const newcomerMe: MeDto = {
+  ...customerMe,
+  account: { ...customerMe.account, firstName: 'Klára', lastName: 'Dvořáková' },
+  profile: null,
+}
+
+export const staffMe = (role: 'reception' | 'centre_admin', twoFactor = true): MeDto => ({
+  ...customerMe,
+  account: { ...customerMe.account, firstName: 'Martin', lastName: 'Svoboda' },
+  profile: null,
+  staff: { staffMemberId: 'd0000000-0000-4000-8000-000000000203', role, canRefund: true, canExport: true },
+  twoFactor,
+})
+
+const isAuthorized = (request: Request) => request.headers.get('Authorization') === 'Bearer test-access-token'
+const unauthorized = () => new HttpResponse(null, { status: 401 })
+
+const errorResponse = (statusCode: number, code: ErrorCode) =>
+  HttpResponse.json({ statusCode, code, message: code }, { status: statusCode })
+
+/** GET /me answers `me` (re-read on every call, so a test may change it between requests). */
+export const meHandler = (me: () => MeDto) =>
+  http.get(ME_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(me()) : unauthorized()))
+
+/** POST /me/profile hands the body to `onBody` and answers the created profile. */
+export const createProfileHandler = (
+  onBody: (body: unknown) => void,
+  result: Pick<MyProfileCreatedDto, 'claimed' | 'deskProfileHint'> = { claimed: false, deskProfileHint: false },
+) =>
+  http.post(PROFILE_URL, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onBody(await request.json())
+    return HttpResponse.json<MyProfileCreatedDto>({ ...customerProfile, ...result }, { status: 201 })
+  })
+
+/** PATCH /me/profile hands the body to `onBody` and answers the profile with it applied. */
+export const updateProfileHandler = (onBody: (body: Partial<MyProfileDto>) => void) =>
+  http.patch(PROFILE_URL, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const body = (await request.json()) as Partial<MyProfileDto>
+    onBody(body)
+    return HttpResponse.json<MyProfileDto>({ ...customerProfile, ...body })
+  })
+
+/** PUT /me/consents/marketing hands the body to `onBody`. */
+export const marketingHandler = (onBody: (body: unknown) => void) =>
+  http.put(MARKETING_URL, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onBody(await request.json())
+    return new HttpResponse(null, { status: 204 })
+  })
+
+export const createProfileFailsHandler = (code: ErrorCode) => http.post(PROFILE_URL, () => errorResponse(400, code))
+export const updateProfileFailsHandler = (code: ErrorCode) => http.patch(PROFILE_URL, () => errorResponse(400, code))

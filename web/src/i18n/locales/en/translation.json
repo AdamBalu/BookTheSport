@@ -1,8 +1,62 @@
 {
-  "app": {
-    "nav": {
-      "label": "Main navigation",
-      "home": "Home"
+  "nav": {
+    "label": "Main navigation",
+    "profile": "Profile",
+    "staff": "Staff",
+    "account": "Account"
+  },
+  "languages": {
+    "cs": "Čeština",
+    "en": "English"
+  },
+  "auth": {
+    "twoFactor": {
+      "title": "Sign in with two steps",
+      "body": "Staff work only after signing in with a password and a code from the authenticator app.",
+      "action": "Sign in again"
+    }
+  },
+  "account": {
+    "field": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone"
+    },
+    "complete": {
+      "title": "Finish signing up",
+      "subtitle": "A few more details for your profile at {{centre}}.",
+      "claimable": "Reception already has your profile with this e-mail. When you finish, we link it to your account.",
+      "terms": "I agree to the <b>terms and conditions</b> and acknowledge the <b>privacy policy</b> of {{centre}}.",
+      "marketing": "Send me news and offers by e-mail. Optional, unsubscribe at any time.",
+      "termsRequired": "We cannot create the profile without your agreement to the terms.",
+      "submit": "Finish signing up",
+      "created": "Your profile is ready.",
+      "claimed": "We linked your profile from reception to your account.",
+      "deskHint": "Reception has a profile with the same phone number. Ask reception to link it to your account."
+    },
+    "profile": {
+      "title": "Profile",
+      "edit": "Edit details",
+      "language": "Language",
+      "appearance": "Appearance",
+      "appearanceSystem": "System",
+      "appearanceLight": "Light",
+      "appearanceDark": "Dark",
+      "notifications": "Notifications",
+      "marketing": "News and offers from the centre",
+      "myData": "My data",
+      "signOut": "Sign out"
+    },
+    "edit": {
+      "title": "Edit details",
+      "saved": "Your details are saved."
+    }
+  },
+  "staff": {
+    "title": "Staff",
+    "role": {
+      "reception": "Reception",
+      "centre_admin": "Centre admin"
     }
   },
   "centre": {
@@ -18,14 +72,17 @@
       "cancel": "Cancel",
       "close": "Close",
       "reload": "Reload",
-      "save": "Save",
-      "toggleNavigation": "Toggle navigation"
+      "save": "Save"
     },
     "error": {
       "forbidden": "You do not have access to this page.",
       "save": "Saving failed. Try again.",
       "unexpected": "Something went wrong.",
       "retryLater": "Please try again in a moment."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "body": "This page is not here. Check the address."
     }
   },
   "errors": {
@@ -36,7 +93,19 @@
     "UNAUTHORIZED": "Please sign in.",
     "FORBIDDEN": "You do not have access to this.",
     "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
-    "INTERNAL": "Something went wrong."
+    "INTERNAL": "Something went wrong.",
+    "EMAIL_NOT_VERIFIED": "Verify your e-mail first with the link we sent you.",
+    "PROFILE_EXISTS": "You already have a profile at this centre.",
+    "PROFILE_NOT_FOUND": "We could not find your profile at this centre.",
+    "INVALID_PHONE": "The phone number is not valid.",
+    "EMAIL_TAKEN": "Another customer of this centre already has this e-mail.",
+    "ACCOUNT_CONFLICT": "Another account already uses this e-mail. Please contact reception.",
+    "TWO_FACTOR_REQUIRED": "Sign in again with the code from your authenticator app.",
+    "STAFF_EXISTS": "This person is already on the staff.",
+    "LAST_CENTRE_ADMIN": "The centre needs at least one admin.",
+    "OWN_ACCESS_CHANGE": "You cannot change your own role or access.",
+    "STAFF_ALREADY_ACTIVE": "This staff member has already set up their sign-in.",
+    "IDENTITY_UNAVAILABLE": "The sign-in service is not responding. Please try again in a moment."
   },
   "components": {
     "select": {
@@ -59,6 +128,7 @@
     }
   },
   "validation": {
-    "required": "This field is required."
+    "required": "This field is required.",
+    "tooLong": "The text is too long."
   }
 }

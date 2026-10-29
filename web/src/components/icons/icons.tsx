@@ -26,3 +26,37 @@ export const AlertIcon = createOutlineIcon(
   </>,
   'AlertIcon',
 )
+export const ShieldIcon = createOutlineIcon(<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />, 'ShieldIcon')
+export const UserIcon = createOutlineIcon(
+  <>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5" />
+  </>,
+  'UserIcon',
+)
+export const EditIcon = createOutlineIcon(
+  <>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+    <path d="M13 7l4 4" />
+  </>,
+  'EditIcon',
+)
+export const LogoutIcon = createOutlineIcon(
+  <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />,
+  'LogoutIcon',
+)
+export const SunIcon = createOutlineIcon(
+  <>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+  </>,
+  'SunIcon',
+)
+export const MoonIcon = createOutlineIcon(<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />, 'MoonIcon')
+export const InfoIcon = createOutlineIcon(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 11v5M12 8h.01" />
+  </>,
+  'InfoIcon',
+)

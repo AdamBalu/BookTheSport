@@ -1,4 +1,5 @@
 import type { Language } from './i18n'
+import type { i18n as I18n } from 'i18next'
 
 const LANGUAGE_STORAGE_KEY = 'bts-language'
 
@@ -20,3 +21,20 @@ export const resolveLanguage = (centreDefault: Language | null): Language => {
   if (isLanguage(stored)) return stored
   return centreDefault ?? browserLanguage()
 }
+
+const storeLanguage = (language: Language) => {
+  try {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+  } catch {
+    // Storage is a convenience: without it the profile language still applies after the next sign-in.
+  }
+}
+
+// Switches the UI now and remembers the choice on this device for the next visit before sign-in.
+export const applyLanguage = (i18n: I18n, language: Language) => {
+  storeLanguage(language)
+  document.documentElement.lang = language
+  void i18n.changeLanguage(language)
+}
+
+export const currentLanguage = (i18n: I18n): Language => (isLanguage(i18n.language) ? i18n.language : 'cs')

@@ -3,10 +3,11 @@ import { AuthProvider } from 'react-oidc-context'
 import { SnackbarProvider } from 'notistack'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import * as Sentry from '@sentry/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { AxiosAuthBinder } from 'src/auth/AxiosAuthBinder'
 import { oidcConfig } from 'src/auth/oidc'
+import { flagTwoFactorRequired } from 'src/auth/twoFactor'
 import { CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
 
@@ -16,6 +17,9 @@ import type { ReactNode } from 'react'
 import type { CentreContextDto } from 'src/api/model'
 
 const queryClient = new QueryClient({
+  // A 403 TWO_FACTOR_REQUIRED anywhere switches the staff screens to the re-sign-in view (design §8).
+  queryCache: new QueryCache({ onError: flagTwoFactorRequired }),
+  mutationCache: new MutationCache({ onError: flagTwoFactorRequired }),
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
 })
 

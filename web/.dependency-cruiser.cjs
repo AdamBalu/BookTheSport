@@ -56,13 +56,21 @@ module.exports = {
       to: { path: '^src/features/' },
     },
     // Architectural boundaries go here, one named rule per boundary (CLAUDE.md "Static analysis doctrine" 7):
-    // {
-    //   name: 'features-not-to-each-other',
-    //   comment: 'ADR-0007: a feature folder never imports another feature folder; shared code lives in components/ or common/.',
-    //   severity: 'error',
-    //   from: { path: '^src/features/([^/]+)/' },
-    //   to: { path: '^src/features/(?!$1/)[^/]+/' },
-    // },
+    {
+      name: 'features-not-to-each-other',
+      comment:
+        'ADR-0007: a feature folder never imports another feature folder; shared code lives in components/ or common/.',
+      severity: 'error',
+      from: { path: '^src/features/([^/]+)/' },
+      to: { path: '^src/features/(?!$1/)[^/]+/' },
+    },
+    {
+      name: 'auth-not-to-features',
+      comment: 'accounts-sign-in design §8: the auth guards and hooks serve every feature and never depend on one.',
+      severity: 'error',
+      from: { path: '^src/auth/' },
+      to: { path: '^src/features/' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },
