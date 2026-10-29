@@ -1,3 +1,4 @@
+import { tokens } from 'src/app/tokens'
 import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
 
 import { boot } from './boot'
@@ -35,6 +36,6 @@ describe('boot', () => {
     const { context, theme } = bootWith(null)
 
     expect(context.kind).toBe('notFound')
-    expect(theme.colorSchemes.light?.palette.primary.main).toBe(jihCentre.brand?.accent)
+    expect(theme.colorSchemes.light?.palette.primary.main).toBe(tokens.color.light.accent)
   })
 })

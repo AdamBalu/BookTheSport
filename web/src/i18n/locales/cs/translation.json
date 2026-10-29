@@ -8,9 +8,9 @@
   "centre": {
     "notFound": {
       "title": "Centrum nenalezeno",
-      "body": "Na této adrese žádné sportovní centrum není. Zkontrolujte odkaz, který jste použili."
+      "body": "Na této adrese žádné sportovní centrum není. Zkontrolujte adresu, nebo ji najděte na webu svého centra."
     },
-    "loadError": "Centrum se nepodařilo načíst. Zkontrolujte připojení a načtěte stránku znovu."
+    "loadError": "Stránku se nepodařilo načíst"
   },
   "common": {
     "loading": "Načítání",
@@ -24,7 +24,8 @@
     "error": {
       "forbidden": "K této stránce nemáte přístup.",
       "save": "Uložení se nepovedlo. Zkuste to znovu.",
-      "unexpected": "Něco se pokazilo."
+      "unexpected": "Něco se pokazilo.",
+      "retryLater": "Zkuste to prosím znovu za chvíli."
     }
   },
   "errors": {

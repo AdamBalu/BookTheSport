@@ -1,24 +1,27 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Button } from '@mui/material'
 
-import { FullPageCenter } from './FullPageCenter'
+import { AlertIcon } from './icons/icons'
+import { StateView } from './StateView'
 
 // Full-page error view with a reload action; rendered by the error boundaries, never a white screen.
-export const ErrorView = ({ message }: { message?: string }) => {
+export const ErrorView = ({ title }: { title?: string }) => {
   const { t } = useTranslation()
   return (
-    <FullPageCenter>
-      <Typography component="h1" variant="h5">
-        {message ?? t('common.error.unexpected')}
-      </Typography>
-      <Button
-        variant="contained"
-        onClick={() => {
-          window.location.reload()
-        }}
-      >
-        {t('common.action.reload')}
-      </Button>
-    </FullPageCenter>
+    <StateView
+      tone="warning"
+      icon={<AlertIcon />}
+      title={title ?? t('common.error.unexpected')}
+      message={t('common.error.retryLater')}
+      action={
+        <Button
+          onClick={() => {
+            window.location.reload()
+          }}
+        >
+          {t('common.action.reload')}
+        </Button>
+      }
+    />
   )
 }

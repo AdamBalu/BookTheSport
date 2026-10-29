@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { Typography } from '@mui/material'
 
-import { FullPageCenter } from 'src/components/FullPageCenter'
+import { SearchIcon } from 'src/components/icons/icons'
+import { StateView } from 'src/components/StateView'
 
 export const CentreNotFoundView = () => {
   const { t } = useTranslation()
   return (
-    <FullPageCenter>
-      <Typography variant="h1">{t('centre.notFound.title')}</Typography>
-      <Typography>{t('centre.notFound.body')}</Typography>
-    </FullPageCenter>
+    <StateView
+      tone="accent"
+      icon={<SearchIcon />}
+      title={t('centre.notFound.title')}
+      message={t('centre.notFound.body')}
+    />
   )
 }

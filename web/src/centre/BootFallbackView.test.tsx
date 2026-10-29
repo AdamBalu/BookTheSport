@@ -8,7 +8,8 @@ describe('BootFallbackView', () => {
   it('tells the visitor no centre lives at this address', () => {
     renderWithProviders(<BootFallbackView kind="notFound" />)
 
-    expect(screen.getByRole('heading', { name: 'Centre not found' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Centre not found' })).toBeInTheDocument()
+    expect(screen.getByText(/No sports centre lives at this address/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument()
   })
 
@@ -17,7 +18,7 @@ describe('BootFallbackView', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'The centre could not be loaded. Check your connection and reload the page.',
+        name: 'The page could not be loaded',
       }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
@@ -26,6 +27,8 @@ describe('BootFallbackView', () => {
   it('shows the generic error for a context that breaks the contract', () => {
     renderWithProviders(<BootFallbackView kind="invalid" />)
 
-    expect(screen.getByRole('heading', { name: 'Something went wrong.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong.' })).toBeInTheDocument()
+    expect(screen.getByText('Please try again in a moment.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
   })
 })

@@ -8,9 +8,9 @@
   "centre": {
     "notFound": {
       "title": "Centre not found",
-      "body": "No sports centre lives at this address. Check the link you used."
+      "body": "No sports centre lives at this address. Check the address, or find it on your centre's website."
     },
-    "loadError": "The centre could not be loaded. Check your connection and reload the page."
+    "loadError": "The page could not be loaded"
   },
   "common": {
     "loading": "Loading",
@@ -24,7 +24,8 @@
     "error": {
       "forbidden": "You do not have access to this page.",
       "save": "Saving failed. Try again.",
-      "unexpected": "Something went wrong."
+      "unexpected": "Something went wrong.",
+      "retryLater": "Please try again in a moment."
     }
   },
   "errors": {

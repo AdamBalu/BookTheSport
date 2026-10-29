@@ -61,8 +61,8 @@ export const tokens = {
 // Values the canonical mockup (docs/html/files/mockups.html :root and component CSS) uses beyond §7.
 export const mockupTokens = {
   color: {
-    light: { accentStrong: '#0B5E54', scrim: 'rgba(20,32,43,.32)' },
-    dark: { accentStrong: '#7FD6C8', scrim: 'rgba(0,0,0,.5)' },
+    light: { accentStrong: '#0B5E54', warningTint: '#FBF3E4', scrim: 'rgba(20,32,43,.32)' },
+    dark: { accentStrong: '#7FD6C8', warningTint: '#33291A', scrim: 'rgba(0,0,0,.5)' },
   },
   shadow: { popover: '0 18px 40px -18px rgba(20,32,43,.45)' },
   type: {
@@ -92,6 +92,9 @@ export const mockupTokens = {
     dayDot: 5,
     legendDot: 6,
     icon: 20,
+    stateBadge: 64,
+    stateMaxWidthPhone: 320,
+    stateMaxWidth: 420,
     chevron: 18,
     attributeIcon: 16,
     attributeBox: 22,

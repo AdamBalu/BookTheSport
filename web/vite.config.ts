@@ -5,15 +5,16 @@ import react from '@vitejs/plugin-react'
 const DEFAULT_API_PROXY_TARGET = 'http://localhost:8080'
 
 export default defineConfig(({ mode }) => {
-  const { VITE_API_PROXY_TARGET } = loadEnv(mode, '.', 'VITE_')
+  const { API_PROXY_TARGET } = loadEnv(mode, '.', '')
   // Same origin for every centre host (ADR-0009): the api resolves the centre from the Host header, so keep it.
   const server = {
     allowedHosts: ['.localhost'],
     proxy: {
-      '/api': {
-        target: VITE_API_PROXY_TARGET ?? DEFAULT_API_PROXY_TARGET,
+      '^/api(/|$)': {
+        // An empty API_PROXY_TARGET counts as unset.
+        target: API_PROXY_TARGET === undefined || API_PROXY_TARGET === '' ? DEFAULT_API_PROXY_TARGET : API_PROXY_TARGET,
         changeOrigin: false,
-        rewrite: (path: string) => path.replace(/^\/api/, ''),
+        rewrite: (path: string) => path.replace(/^\/api(?=\/|$)/, ''),
       },
     },
   }

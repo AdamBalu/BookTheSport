@@ -16,6 +16,7 @@ declare module '@mui/material/styles' {
     accentTint: string
     accentStrong: string
     successTint: string
+    warningTint: string
     scrim: string
     shadow: Shadows
   }
@@ -23,6 +24,7 @@ declare module '@mui/material/styles' {
     accentTint?: string
     accentStrong?: string
     successTint?: string
+    warningTint?: string
     scrim?: string
     shadow?: Shadows
   }
@@ -84,6 +86,7 @@ const scheme = (mode: 'light' | 'dark', brand: CentreBrand | null) => {
       accentTint: accent.accentTint,
       accentStrong: accent.accentStrong,
       successTint: color.successTint,
+      warningTint: mockupTokens.color[mode].warningTint,
       scrim: mockupTokens.color[mode].scrim,
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,

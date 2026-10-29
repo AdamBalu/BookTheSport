@@ -19,3 +19,10 @@ export const CalendarIcon = createOutlineIcon(
   </>,
   'CalendarIcon',
 )
+export const AlertIcon = createOutlineIcon(
+  <>
+    <path d="M12 4l9 16H3z" />
+    <path d="M12 10v4M12 17h.01" />
+  </>,
+  'AlertIcon',
+)

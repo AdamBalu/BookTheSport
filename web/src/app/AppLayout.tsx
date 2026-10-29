@@ -28,7 +28,7 @@ export const AppLayout = () => {
           >
             <MenuIcon />
           </IconButton>
-          <Typography component="h1" variant="h6">
+          <Typography component="h1" variant="h2">
             {centre.name}
           </Typography>
         </Toolbar>
