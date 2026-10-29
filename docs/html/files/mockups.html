@@ -156,6 +156,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .input.with-icon{padding-left:46px}
 .input-wrap{position:relative}
 .input-wrap .ti{position:absolute;left:16px;top:16px;color:var(--text-secondary)}
+.input-wrap .unit{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none}
+.input.has-unit{padding-right:48px}
 .kbd{font-size:12px;font-weight:700;color:var(--text-secondary);background:var(--bg);border-radius:6px;padding:2px 7px}
 .toggle{width:46px;height:28px;border-radius:14px;background:var(--divider);position:relative;flex:0 0 auto;transition:background-color var(--state) var(--ease)}
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform var(--state) var(--ease)}
@@ -1486,7 +1488,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">CRD-1, CRD-2, CRD-3, CRD-4, CRD-5, CRD-6, BKG-13</span>
       <h3>Credit</h3>
-      <p>Credit at this centre only (CRD-3). The balance is the sum of the ledger (CRD-6). Top-up amounts come from the centre's settings (no top-up bonus in version 1, see CRD-4); payment goes through the gateway (Google Pay, Apple Pay, card). The segmented control switches to screen-account-passes inside the Kredit tab. Second phone: debt state — credit never goes negative; an unpaid fee pauses online booking until paid here or at the desk. Desktop: balance and top-up on the left, the ledger on the right (the debt state keeps the phone layout).</p>
+      <p>Credit at this centre only (CRD-3). The balance is the sum of the ledger (CRD-6). Top-up presets come from the centre's settings, and the customer can type any other amount within the centre's minimum and maximum (no top-up bonus in version 1, see CRD-4); payment goes through the gateway (Google Pay, Apple Pay, card). The segmented control switches to screen-account-passes inside the Kredit tab. Second phone: debt state — credit never goes negative; an unpaid fee pauses online booking until paid here or at the desk. Desktop: balance and top-up on the left, the ledger on the right (the debt state keeps the phone layout).</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -1497,13 +1499,13 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           <div class="card stack" style="gap:4px"><p class="cap">Zůstatek ve Sportcentru Jih</p><p class="t-fig">1 240 Kč</p></div>
           <div class="stack">
             <p class="lbl">Dobít</p>
-            <div class="chips">
+            <div class="chips wrap" data-topup="1240">
               <button class="chip pill tnum">500 Kč</button>
               <button class="chip pill tnum">1 000 Kč</button>
               <button class="chip pill tnum on">2 000 Kč</button>
               <button class="chip pill tnum">5 000 Kč</button>
             </div>
-            
+            <div class="field"><label for="cw-custom-1">Jiná částka</label><div class="input-wrap"><input id="cw-custom-1" class="input tnum has-unit" inputmode="numeric" placeholder="např. 750" aria-describedby="cw-custom-1-h" data-topup-custom><span class="unit">Kč</span></div><p class="cap" id="cw-custom-1-h">Od 100 do 20 000 Kč</p></div>
           </div>
           <div class="card flat row" style="align-items:flex-start"><span class="ti muted"><svg><use href="#i-info"/></svg></span><p class="cap">Kredit platí 12 měsíců od vaší poslední návštěvy. 30 dní předem vás upozorníme e-mailem.</p></div>
           <div class="stack">
@@ -1516,7 +1518,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             </div>
           </div>
           <div class="dock">
-            <div class="grow"><p class="lbl tnum">2 000 Kč</p><p class="cap tnum">nový zůstatek 3 240 Kč</p></div>
+            <div class="grow"><p class="lbl tnum" data-topup-amt>2 000 Kč</p><p class="cap tnum">nový zůstatek <span data-topup-new>3 240 Kč</span></p></div>
             <button class="btn sm">Dobít přes Google Pay</button>
           </div>
         </div>
@@ -1559,15 +1561,15 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="card stack-s">
                   <div class="stack">
                     <p class="lbl">Dobít</p>
-                    <div class="chips">
+                    <div class="chips wrap" data-topup="1240">
                       <button class="chip pill tnum">500 Kč</button>
                       <button class="chip pill tnum">1 000 Kč</button>
                       <button class="chip pill tnum on">2 000 Kč</button>
                       <button class="chip pill tnum">5 000 Kč</button>
                     </div>
-                    
+                    <div class="field"><label for="cw-custom-2">Jiná částka</label><div class="input-wrap"><input id="cw-custom-2" class="input tnum has-unit" inputmode="numeric" placeholder="např. 750" aria-describedby="cw-custom-2-h" data-topup-custom><span class="unit">Kč</span></div><p class="cap" id="cw-custom-2-h">Od 100 do 20 000 Kč</p></div>
                   </div>
-                  <div class="row between"><div><p class="lbl tnum">2 000 Kč</p><p class="cap tnum">nový zůstatek 3 240 Kč</p></div><button class="btn">Dobít přes Google Pay</button></div>
+                  <div class="row between"><div><p class="lbl tnum" data-topup-amt>2 000 Kč</p><p class="cap tnum">nový zůstatek <span data-topup-new>3 240 Kč</span></p></div><button class="btn">Dobít přes Google Pay</button></div>
                 </div>
                 <div class="card flat row" style="align-items:flex-start"><span class="ti muted"><svg><use href="#i-info"/></svg></span><p class="cap">Kredit platí 12 měsíců od vaší poslední návštěvy. 30 dní předem vás upozorníme e-mailem.</p></div>
               </div>
@@ -2301,7 +2303,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           <div class="row between"><span class="muted">Současný zůstatek</span><span class="lbl tnum">1 240 Kč</span></div>
           <div class="stack">
             <p class="lbl">Částka</p>
-            <div class="chips wrap" data-topup="1240"><button class="chip pill tnum">500 Kč</button><button class="chip pill tnum">1 000 Kč</button><button class="chip pill tnum on">2 000 Kč</button><button class="chip pill tnum">5 000 Kč</button><button class="chip pill">Jiná částka</button></div>
+            <div class="chips wrap" data-topup="1240"><button class="chip pill tnum">500 Kč</button><button class="chip pill tnum">1 000 Kč</button><button class="chip pill tnum on">2 000 Kč</button><button class="chip pill tnum">5 000 Kč</button></div>
+            <div class="field"><label for="rc-topup-custom">Jiná částka</label><div class="input-wrap"><input id="rc-topup-custom" class="input tnum has-unit" inputmode="numeric" placeholder="např. 750" aria-describedby="rc-topup-custom-h" data-topup-custom><span class="unit">Kč</span></div><p class="cap" id="rc-topup-custom-h">Od 100 do 20 000 Kč</p></div>
           </div>
           <div class="card flat stack" style="gap:6px">
             
@@ -3853,7 +3856,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
   document.addEventListener('click',function(ev){var b=ev.target.closest('[data-expand]');if(!b)return;var panel=b.nextElementSibling;if(!panel||!panel.classList.contains('expand'))return;var open=panel.hasAttribute('hidden');
     if(open){panel.removeAttribute('hidden');b.setAttribute('aria-expanded','true');b.querySelector('.lt').textContent='Skrýt';[].forEach.call(panel.querySelectorAll('.hrow,.lbl'),function(r,i){r.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:470,delay:Math.min(i,8)*45,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
     else{panel.setAttribute('hidden','');b.setAttribute('aria-expanded','false');b.querySelector('.lt').textContent='Celý týden'}});
-  document.addEventListener('click',function(ev){var c=ev.target.closest('[data-topup] .chip');if(!c)return;var box=c.closest('[data-topup]'),amt=parseInt(c.textContent.replace(/[^0-9]/g,''),10);if(!amt)return;var base=+box.getAttribute('data-topup'),scope=box.closest('.dialog')||document;var nb=scope.querySelector('[data-topup-new]');if(nb)glide(nb,base+amt);var b=scope.querySelector('[data-topup-btn]');if(b)b.textContent='Dobít '+amt.toLocaleString('cs-CZ')+' Kč'});
+  function setTopup(box,amt){var base=+box.getAttribute('data-topup'),scope=box.closest('.dialog,.phone,.desktop')||document,f=amt.toLocaleString('cs-CZ')+' Kč';var nb=scope.querySelector('[data-topup-new]');if(nb)glide(nb,base+amt);var a=scope.querySelector('[data-topup-amt]');if(a)a.textContent=f;var b=scope.querySelector('[data-topup-btn]');if(b)b.textContent='Dobít '+f}
+  document.addEventListener('click',function(ev){var c=ev.target.closest('[data-topup] .chip');if(!c)return;var box=c.closest('[data-topup]'),amt=parseInt(c.textContent.replace(/[^0-9]/g,''),10);if(!amt)return;box.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c)});var inp=box.parentNode.querySelector('[data-topup-custom]');if(inp)inp.value='';setTopup(box,amt)});
+  document.addEventListener('input',function(ev){var inp=ev.target.closest('[data-topup-custom]');if(!inp)return;var box=inp.closest('.stack,.card').querySelector('[data-topup]');if(!box)return;var amt=parseInt(inp.value.replace(/[^0-9]/g,''),10)||0;box.querySelectorAll('.chip').forEach(function(x){x.classList.remove('on')});if(amt)setTopup(box,amt)});
   var cal=document.getElementById('rcal');
   if(cal){
     var courts=['Kurt 1','Kurt 2','Kurt 3','Kurt 4','Kurt 5','Kurt 6'],html='<span class="ch"></span>';
