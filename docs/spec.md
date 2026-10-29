@@ -268,7 +268,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 - **CRD-1 (P2)** **A customer tops up credit online (owner)** through the gateway, and can top up at the desk with cash or terminal.
 - **CRD-2 (P2)** Credit pays for bookings, add-ons, passes and fees, fully or partly.
 - **CRD-3 (P2)** Credit belongs to one centre **(call)**, the centre that received the money.
-- **CRD-4 (P2)** A top-up bonus is optional per centre, such as "top up 2,000, get 2,200" **(call)**.
+- **CRD-4 (P8, with loyalty programmes)** A top-up bonus ("top up 2,000, get 2,200") is not in version 1 (owner: free credit is risky unless its customisation is solid). When added, bonus credit is a separate ledger entry with its own rules: not refundable or paid out, its own expiry, whether it is spent before or after paid credit, behaviour on partial refunds, tiers, time-limited promotions and customer groups, and its VAT treatment confirmed by an accountant.
 - **CRD-5 (P2)** Unused credit expires by a rule set by the centre, such as one year after the customer's last visit, with an e-mail warning 30 days before **(call)**. Whether unused credit can be paid out is the centre's setting.
 - **CRD-6 (P2)** The balance is always the sum of ledger entries (XC-10). The customer sees the entries in their account.
 
@@ -433,7 +433,7 @@ The CLUBSPIRE comparison from the handoff, from public sources collected 2026-10
 | Chains of centres | Several centres, shared customers | Owner | To verify | P8 | — |
 | Company accounts | Employers paying for employees | Owner | To verify | P8 | — |
 | Leagues and tournaments | Squash, padel competitions | Customer, owner | To verify | P8 | — |
-| Loyalty programmes | Rewards for regulars | Customer | To verify | P8 | — |
+| Loyalty programmes | Rewards for regulars, top-up bonuses (CRD-4) | Customer | To verify | P8 | — |
 | Staff shifts | Roles and shift planning | Owner | To verify | P8 | — |
 
 ## 9. Version 1 definition
