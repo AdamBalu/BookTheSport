@@ -423,6 +423,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 
 
 /* reception fragment additions */
+.search-anchor{position:relative;flex:1 1 640px;max-width:640px;min-width:0}
+.search-pop{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:50;padding:6px}
+.search-pop .list .item{border-radius:12px}
+.search-foot{padding:10px 12px 6px}
 .rc-hl{color:var(--primary-strong);background:var(--primary-tint);border-radius:4px;padding:0 1px}
 .list .item.rc-active{background:var(--primary-tint);box-shadow:inset 0 0 0 1.5px var(--primary)}
 .bk.rc-open{box-shadow:inset 0 0 0 2px var(--primary);z-index:30}
@@ -1836,7 +1840,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">CUS-1, NFR-1</span>
       <h3>Customer search — results while typing</h3>
-      <p>"/" focuses the search from anywhere. Matching ignores case and diacritics ("nová" also finds Novák and Nováčková) across name, phone, e-mail, membership number and a scanned QR code; results render under the input within 300 ms p95. ↑↓ moves the highlighted row, Enter opens the customer card, Esc closes. The panel is in-flow here; in the app it overlays the calendar.</p>
+      <p>"/" focuses the search from anywhere. Results open as a dropdown panel anchored under the search field and float over the calendar: nothing on the page moves, and the calendar stays in place underneath. Matching ignores case and diacritics ("nová" also finds Novák and Nováčková) across name, phone, e-mail, membership number and a scanned QR code; results appear within 300 ms p95. ↑↓ move the highlighted row, Enter opens the customer card, Esc or a click outside closes the panel.</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -1850,9 +1854,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         </aside>
         <div class="main">
           <div class="row" style="align-items:flex-start">
-            <div class="stack" style="flex:1 1 640px;max-width:640px;min-width:0">
+            <div class="search-anchor">
               <div class="input-wrap"><span class="ti"><svg><use href="#i-search"/></svg></span><input class="input with-icon focus" style="padding-right:44px" value="nová" aria-label="Hledat zákazníka"><span class="kbd" style="position:absolute;right:14px;top:15px">Esc</span></div>
-              <div class="list" data-enter>
+              <div class="pop search-pop" role="listbox" aria-label="Výsledky hledání">
+                <div class="list" style="box-shadow:none">
                 <a class="item tap rc-active" href="#screen-reception-customer-card" style="color:inherit;text-decoration:none">
                   <span class="avatar">JN</span>
                   <div class="grow"><p class="lbl">Jana <span class="rc-hl">Nová</span>ková</p><p class="cap tnum">+420 604 123 456 · jana.novakova@email.cz</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-student"/></svg></span>Student do 30. 9. 2027</span><span class="badge b-unpaid">Dluh 185 Kč</span><span class="badge b-paid">Dnes 18:00 · Kurt 2</span></div></div>
@@ -1874,9 +1879,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                   <span class="ti muted"><svg><use href="#i-chev-r"/></svg></span>
                 </a>
               </div>
-              <div class="row between cap">
+                <div class="search-foot"><div class="row between cap">
                 <span class="tnum">4 zákazníci · 38 ms</span>
                 <span class="row" style="gap:6px"><span class="kbd">↑</span><span class="kbd">↓</span>vybrat<span class="kbd" style="margin-left:8px">Enter</span>otevřít kartu<span class="kbd" style="margin-left:8px">Esc</span>zavřít</span>
+              </div></div>
               </div>
             </div>
             <span class="grow"></span>
@@ -1888,7 +1894,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
             <div class="seg"><a class="on" href="#screen-reception-calendar">Den</a><a href="#screen-reception-week">Týden</a></div>
           </div>
-          <div class="card flat empty"><span class="ti muted"><svg><use href="#i-calendar"/></svg></span><p class="cap">Kalendář dne pod výsledky hledání (screen-reception-calendar)</p></div>
+          <div class="legend"><span><i style="background:var(--paper);box-shadow:inset 0 0 0 1px var(--divider)"></i>Zaplaceno</span><span><i style="background:var(--warning-tint)"></i>Nezaplaceno <b style="font-size:10px;color:var(--warning)">Kč</b></span><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary)"></i>MultiSport <b style="font-size:10px;color:var(--primary)">MS</b></span><span><i style="background:var(--paper);box-shadow:inset 0 0 0 1px var(--divider)"></i>Přišel ✓</span><span><i style="background:var(--danger-tint)"></i>Nedostavil se</span><span><i style="background:var(--paper);box-shadow:inset 0 0 0 1px var(--divider);opacity:.45"></i>Proběhlo</span></div>
+          <div class="cal" id="rcal-search" style="grid-template-columns:64px repeat(6,minmax(0,1fr));grid-template-rows:auto repeat(30,28px)"></div>
         </div>
       </div>
     </div>
@@ -3831,6 +3838,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       else if(b.classList.contains('checked'))st='<span class="st ok" title="Přišel"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
       nm.insertAdjacentHTML('beforeend',st)})}
     var c1=document.getElementById('rcal');if(c1)mark(c1,true,false);
+    var cs=document.getElementById('rcal-search');if(cs&&c1){cs.innerHTML=c1.innerHTML;cs.querySelectorAll('.pin').forEach(function(b){b.classList.remove('pin')})}
     var c2=document.getElementById('rcal-full');if(c2)mark(c2,false,false);
     var c3=document.getElementById('rcal-week');if(c3)mark(c3,5,true);
   })();
