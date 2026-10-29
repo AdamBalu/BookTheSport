@@ -10,14 +10,14 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 
 | Feature | Release | Status | Spec refs | Owner agents |
 |---|---|---|---|---|
-| [Platform foundation](features/platform-foundation.md) | R1 (P0) | Discovery | §3, §5, §6, XC-1–XC-26 (core), NFR-1–NFR-12, ARC-1–ARC-6 | software-architect, api-dev, web-dev |
+| [Platform foundation](features/platform-foundation.md) | R1 (P0) | Done | §3, §5, §6, XC-1–XC-26 (core), NFR-1–NFR-12, ARC-1–ARC-6 | software-architect, api-dev, web-dev |
 | [Centre look](features/centre-look.md) | R1 (P0) | Discovery | §4.1, TEN-1–TEN-6 | software-architect, api-dev, web-dev |
 | [Platform administration](features/platform-administration.md) | R1 (P0) | Discovery | §4.17, PLT-1–PLT-3, XC-6, XC-20 | software-architect, api-dev, web-dev |
 | [Accounts and sign-in](features/accounts-sign-in.md) | R1 (P1) | Discovery | §4.2, AUTH-1–AUTH-6 (excl. AUTH-3) | software-architect, api-dev, web-dev |
 | [Resources and opening hours](features/resources-opening-hours.md) | R1 (P1) | Discovery | §4.3, RES-1–RES-8 (excl. RES-6) | software-architect, api-dev, web-dev |
 | [Pricing](features/pricing.md) | R1 (P1) | Discovery | §4.4, PRC-1–PRC-10 | software-architect, api-dev, web-dev |
 | [Customer booking](features/customer-booking.md) | R1 (P1) | Discovery | §4.5, BKG-1–BKG-18 (excl. BKG-12), XC-12 | software-architect, api-dev, web-dev |
-| [Customer search and customer card](features/customers.md) | R1 (P1) | Discovery | §4.7, CUS-1–CUS-6 | software-architect, api-dev, web-dev |
+| [Customer search and customer card](features/customers.md) | R1 (P1) | Discovery | §4.7, CUS-1–CUS-7 | software-architect, api-dev, web-dev |
 | [Reception calendar](features/reception-calendar.md) | R1 (P1) | Discovery | §4.6, CAL-1–CAL-7 | software-architect, api-dev, web-dev |
 | [Check-in](features/check-in.md) | R1 (P1) | Discovery | §4.8, CHK-0–CHK-3 | software-architect, api-dev, web-dev |
 | [Benefit cards](features/benefit-cards.md) | R1 (P1) | Discovery | §4.12, BEN-1–BEN-5 | software-architect, api-dev, web-dev |

@@ -9,3 +9,15 @@ Every tenant-scoped Prisma model declares `@@unique([centreId, id])`, and every 
 ## Balances are computed, never stored
 
 Credit, order outstanding, due-part outstanding, voucher remaining and pass uses left are sums over ledger entries or pass uses, read through a view or a service query. No table gets a balance column; concurrency is guarded by the optimistic `version` on the ledger account. See ADR-0005.
+
+## Tenant tables in migrations
+
+A migration that creates a tenant table also runs `SELECT app_enable_tenant_rls('<table>');` and declares `@@unique([centreId, id])` plus the FK `(centre_id) → centre(id)`. The catalog spec `api/test/tenancy/tenancy-invariants.e2e-spec.ts` fails otherwise; never edit it to let a table through. See ADR-0010.
+
+## Errors the web shows
+
+The api answers `ErrorDto` with a `code`; the web shows `t('errors.<CODE>')` and never the `message`. A new failure case adds an `ErrorCode` value and its cs + en copy. See ADR-0014.
+
+## Long work outside the request transaction
+
+A route that streams, calls an external service or runs longer than a moment uses `@CentreScope('none')` and does each database step in its own `TenantDb.run(centreId, fn)`, so it never holds the request transaction and its connection. See ADR-0010.

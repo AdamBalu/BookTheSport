@@ -2,7 +2,7 @@
 
 **Slug:** `platform-foundation`
 **Release:** R1 (P0)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 
@@ -17,6 +17,7 @@
 ## Mockup anchors
 
 - [`screen-component-dropdown`](../../docs/html/files/mockups.html#screen-component-dropdown) — shared dropdown open states (popover / bottom sheet, ARC-6)
+- [`screen-centre-not-found`](../../docs/html/files/mockups.html#screen-centre-not-found) — no centre at the address / centre failed to load (XC-4, ARC-4)
 - [`screen-component-date-picker`](../../docs/html/files/mockups.html#screen-component-date-picker) — shared date picker with per-day availability (ARC-6)
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
@@ -49,10 +50,9 @@ _Indicative, the architect's plan decides._
 
 ## Open questions
 
-- **Keycloak tenant model.**
-- **Custom-domain TLS and address-to-centre mapping**
+- **Custom-domain TLS and address-to-centre mapping** (mapping resolved by ADR-0009; TLS open)
 - **Hosting and the secret store per environment**
-- **`HOSTNAME` config variable collides with the shell.**
+- **Production `/api` routing**, **Rate-limit store and budget split** (Platform foundation section of open-questions.md)
 
 ## ADRs affecting this feature
 
@@ -62,18 +62,24 @@ _Indicative, the architect's plan decides._
 - [ADR-0005 — Money: double-entry ledger, every sale an Order](../decisions.md#adr-0005--money-double-entry-ledger-every-sale-an-order)
 - [ADR-0006 — Configuration changes never rewrite the past (XC-26 mechanics)](../decisions.md#adr-0006--configuration-changes-never-rewrite-the-past-xc-26-mechanics)
 - [ADR-0007 — Built for import from other systems (XC-27)](../decisions.md#adr-0007--built-for-import-from-other-systems-xc-27)
+- [ADR-0009 — The centre is resolved from the request address; the api is same-origin](../decisions.md#adr-0009--the-centre-is-resolved-from-the-request-address-the-api-is-same-origin)
+- [ADR-0010 — One tenant transaction per request; database roles](../decisions.md#adr-0010--one-tenant-transaction-per-request-database-roles)
+- [ADR-0011 — Centre design values before first paint (ARC-4)](../decisions.md#adr-0011--centre-design-values-before-first-paint-arc-4)
+- [ADR-0012 — Per-centre rate limits (XC-5)](../decisions.md#adr-0012--per-centre-rate-limits-xc-5)
+- [ADR-0013 — `HOSTNAME` renamed to `HOST`](../decisions.md#adr-0013--hostname-renamed-to-host)
+- [ADR-0014 — Error envelope with stable codes](../decisions.md#adr-0014--error-envelope-with-stable-codes)
 - Data model: [../../docs/erd.md](../../docs/erd.md)
 
 ## Seed data requirements
 
-- Two centres: "Sportcentrum Jih" (`jih`, CZK, cs, Europe/Prague) and "Sportcentrum Sever" (`sever`, EUR, en) — a request on `jih` for any `sever` record answers 404 and RLS returns zero rows without the app filter (XC-2, XC-3)
-- Both centres resolvable by subdomain and, in dev, by path prefix `/c/jih`, `/c/sever` (XC-4)
-- Two concurrent inserts of overlapping bookings on Squash court 1, 18:00–19:00 → exactly one succeeds; a cancelled booking in the same range does not block (XC-7)
-- Bookings 10:00–11:00 on 27. 3. 2027 (stored 09:00 UTC) and on 28. 3. 2027, the CET→CEST day (stored 08:00 UTC), both shown as 10:00 in centre time (NFR-8)
-- A ledger with three entries +1 000,00 / −250,00 / −120,00 CZK stored as minor units (100000 / −25000 / −12000), balance 630,00 (XC-10, NFR-9)
-- A centre name containing `<script>alert(1)</script>` rendered escaped (XC-19)
-- Keycloak scaffold users `test-user`, `test-tech-admin`, `test-products-admin` exist as placeholders; the real role model arrives with [[accounts-sign-in]]
+- Three centres (`api/prisma/seed/centres.seed.ts`): "Sportcentrum Jih" (`jih`, CZK, cs, Europe/Prague, custom domain `sportcentrum-jih.test`, accent #0F7C6E), "Sportcentrum Sever" (`sever`, EUR, en, accent #1D4ED8), `skript` with the name `Sportcentrum <script>alert(1)</script>` (XC-19) — a request on `jih` sees no `sever` row, and RLS returns zero rows without `app.centre_id` (XC-2)
+- Resolvable by subdomain and, in dev, by path prefix `/c/jih`, `/c/sever` (XC-4)
+- Moved: XC-7 concurrency and the DST bookings → [[customer-booking]]; the 630 CZK ledger → the first card that creates `Order`; per-record foreign 404 → [[resources-opening-hours]]
+- Keycloak scaffold users `test-user`, `test-tech-admin`, `test-products-admin` remain placeholders until [[accounts-sign-in]]
 
 ## Notes
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._
+
+- Done 2026-10-29. [plan](../../docs/superpowers/plans/2026-10-29-platform-foundation.md); design [spec](../../docs/superpowers/specs/2026-10-29-platform-foundation-design.md). Regression spec `e2e/web/specs/platform-foundation.spec.ts` (XC-4, XC-19, XC-24, ARC-4, ARC-6, NFR-7), green on the real stack.
+- Binding for every later card: new tenant tables follow the "Tenant tables in migrations" pattern; shared pickers are `AppSelect`, `AvailabilityDatePicker`, `DateRangeCalendar` (pass the centre `timezone`); the sample `demo` module and placeholder roles are removed by [[accounts-sign-in]].

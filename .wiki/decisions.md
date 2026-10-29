@@ -74,3 +74,53 @@ Architecture decision records for BookTheSport. **Append-only**: an existing ADR
 - **Status:** Accepted
 - **Decision:** A walk-in or imported profile is linked to a new account automatically only when the sign-up e-mail matches and Keycloak reports it verified. A phone-number match only offers the claim; reception confirms it at the desk. Spec AUTH-5 is updated accordingly.
 - **Why:** phone numbers are not verified before SMS (P4); automatic claim by phone would let anyone take over a profile with its credit and passes.
+
+## ADR-0009 — The centre is resolved from the request address; the api is same-origin
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** The api is served under `/api` on every centre host (ingress in production, the Vite proxy with the Host header kept in dev; no CORS). It resolves the centre, in order, from the path prefix `/c/<slug>` (only when `CENTRE_PATH_PREFIX_ENABLED`, allowed only for ENV development/test/local), a single label under the longest matching `CENTRE_BASE_DOMAINS` entry, then `centre.custom_domain`. `X-Forwarded-*` is trusted only per `TRUST_PROXY` (a hop count or proxy list, never `true`; required in stage and production), and the ingress must overwrite, not append, `X-Forwarded-Host` / `X-Forwarded-For`. Dev serves the web on `<slug>.localhost`, with explicit Keycloak redirect URIs per seeded centre.
+- **Why:** XC-4 with no centre header to forge or forget; Keycloak has no host wildcards in redirect URIs; same-origin removes CORS.
+- **Consequence:** each production centre host needs its redirect URI registered; resolutions are cached for 60 s (`CentreResolver.invalidate` exists for the platform card).
+
+## ADR-0010 — One tenant transaction per request; database roles
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** Every centre-scoped request runs in one interactive transaction opened by a global interceptor, with `SET LOCAL ROLE bts_app` and `set_config('app.centre_id', …, true)`, reads included (deviates from the reference rule "no transaction on reads"). Guards and jobs use `TenantDb.run(centreId, fn)`, which refuses to nest. `bts_app` is the runtime login (data read/write, read-only on platform tables, no CREATE on `public`); `bts_platform` has BYPASSRLS for the platform module only; migrations and the seed run as the owner via `MIGRATION_DATABASE_URL`. Every tenant table calls `app_enable_tenant_rls()` in its creating migration; `api/test/tenancy/tenancy-invariants.e2e-spec.ts` enforces RLS shape, `(centre_id, id)` uniqueness, composite FKs and platform-table grants from the catalog. Streams or long external calls must not run inside the request transaction.
+- **Why:** implements ADR-0004; the forced role per transaction keeps tests under the PGlite superuser honest and makes owner credentials in the runtime fail closed. XC-7 concurrency is provable only on real PostgreSQL (PGlite has one connection).
+
+## ADR-0011 — Centre design values before first paint (ARC-4)
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `web/index.html` loads `/api/centre-context.js` synchronously after `/env.js`; the api serialises `CentreContextDto` as escaped JSON into `window.__CENTRE_CONTEXT__` (`Cache-Control: private, no-cache`, `Vary: Host, X-Forwarded-Host`). The SPA validates it with the generated zod schema and builds the MUI theme (`cssVariables`) and i18n synchronously before the first render. `null` = no centre at this address; `undefined` = load failure; invalid = error. Brand colours are `#RRGGBB` (DB CHECK + OpenAPI pattern); the web falls back to the base design on anything else.
+- **Why:** an SPA with no server rendering; the script carries data only, so XC-19 (no centre JavaScript) holds.
+
+## ADR-0012 — Per-centre rate limits (XC-5)
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `@nestjs/throttler` with a per centre+IP limiter (600/min) and a per-centre total (6000/min), plus a per-IP limiter on unknown-centre lookups (60/min) that blocks before the database is queried. Env-configured, applied before authentication, health exempt; 429 `RATE_LIMITED` with a standard `Retry-After`. In-memory storage while the api runs as one replica; a shared store is mandatory with a second replica.
+- **Why:** the smallest correct noisy-neighbour guard within the Nest ecosystem.
+
+## ADR-0013 — `HOSTNAME` renamed to `HOST`
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** The api bind-address variable is `HOST` (deviation from the backend reference).
+- **Why:** Git Bash and Linux shells export `HOSTNAME`, which overrode `.env` and bound the api to the machine's IPv6 address.
+
+## ADR-0014 — Error envelope with stable codes
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** Every error answers `ErrorDto { statusCode, code, message, details? }` (OpenAPI-documented); `code` is a closed enum that domain cards extend; `message` is English for developers and clients translate `code` via `t('errors.<CODE>')`. Prisma and other internal errors reach logs and Sentry by name and code only; 5xx bodies are always generic, except the health route's own 503 body.
+- **Why:** NFR-7 needs error copy through `t()`; NFR-11 keeps personal data out of logs.
+
+## ADR-0015 — The `e2e/` workspace
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `e2e/` is a workspace with the same gate scripts as the others (configs derived from the frontend reference, since no e2e reference exists). Its `test` script only lists the Playwright specs, so CI needs no running stack; `test:web` runs them against the real stack. Env knobs: `E2E_WEB_PORT`, `E2E_BROWSER_CHANNEL`, `E2E_HOST_RESOLVER_RULES`. CI runs one job per tool for it.
+- **Why:** CLAUDE.md "Static analysis doctrine" pt 1 applies to `e2e/` once it has a `package.json`; real-stack runs need Keycloak and seeded data CI does not have.

@@ -56,6 +56,7 @@ _Indicative, the architect's plan decides._
 - Expiry rule "1 year after last visit": a customer with 500 CZK and last visit 11 months ago → warning e-mail due; one with last visit 13 months ago → expired via a ledger entry (CRD-5)
 - A customer with 100 CZK credit attempting to pay a 400 CZK fee from credit → only 100 drawn, 300 remains a receivable (BKG-13)
 - Desk top-up of 1 000 CZK cash by `reception` (CRD-1)
+- Jih top-up settings: presets 500 / 1 000 / 2 000 / 5 000 CZK, custom amount allowed 100–20 000 CZK → a customer tops up 750 CZK online; at Sever custom amounts are off → only presets are offered (CRD-1)
 - Seed users: `customer` (Eva), `reception`, `centre-admin`; role model from [[accounts-sign-in]]
 
 ## Notes

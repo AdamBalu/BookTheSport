@@ -63,4 +63,6 @@ _Indicative, the architect's plan decides._
 
 ## Notes
 
+- From platform-foundation: remove the sample `demo` module and the placeholder roles here; the staff guard (ADR-0003) reads `StaffMember` through `TenantDb.run` (ADR-0010). A customer's language choice should be stored (the web reads `bts-language`).
+
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

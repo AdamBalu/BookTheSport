@@ -7,3 +7,5 @@ Domain terms of BookTheSport as the spec, the code and the UI use them. Landed o
 - **Imported history** — a past booking brought in from a previous system (`origin = imported_history`): read-only and outside the double-booking check.
 - **Cutover** — the instant a centre switches from its previous system; it separates imported history from imported future bookings.
 - **Profile claim** — linking a walk-in or imported customer profile to a newly signed-up account; automatic only with a verified matching e-mail (ADR-0008).
+- **Centre context** — the centre resolved from the request address (id, slug, name, status, currency, language, timezone, brand), served as `GET /centre-context` and as the boot script `/centre-context.js` (ADR-0009, ADR-0011).
+- **Base design** — the owner's design language without any centre branding (`docs/design-language.md`); used when a centre has no brand or no centre resolves.

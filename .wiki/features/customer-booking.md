@@ -79,4 +79,6 @@ _Indicative, the architect's plan decides._
 
 ## Notes
 
+- From platform-foundation: this card lands the XC-7 exclusion constraint (`btree_gist` is already enabled), its concurrency proof on real PostgreSQL (not PGlite), the DST seed bookings, and maps 23P01 to 409.
+
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._
