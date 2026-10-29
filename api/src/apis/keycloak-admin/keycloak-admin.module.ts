@@ -19,6 +19,8 @@ import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
         baseURL: `${configService.keycloakAdmin.baseUrl}/admin/realms/${encodeURIComponent(configService.keycloakAdmin.realm)}`,
         timeout: configService.http.timeout,
         maxRedirects: configService.http.maxRedirects,
+        // Never through an HTTP(S)_PROXY from the environment: the requests carry the service-account token.
+        proxy: false,
       }),
       inject: [AppConfigService],
     }),

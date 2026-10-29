@@ -11,7 +11,7 @@ export interface KeycloakUserRepresentation {
 
 /** The fields the api reads of Keycloak's `CredentialRepresentation`. */
 export interface KeycloakCredentialRepresentation {
-  id?: string
+  id: string
   type: string
 }
 
@@ -27,6 +27,8 @@ export interface KeycloakUser {
   /** Lower-cased and trimmed; '' when Keycloak holds none. */
   email: string
   emailVerified: boolean
+  /** A disabled account cannot sign in: it is never invited. */
+  enabled: boolean
   firstName: string | null
   lastName: string | null
 }

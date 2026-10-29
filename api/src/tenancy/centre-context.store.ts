@@ -9,6 +9,12 @@ export interface ResolvedCentre {
   slug: string
   timezone: string
   currency: Currency
+  /**
+   * The centre's public web host as this request resolved it, built from validated parts only: `<slug>.<matched base
+   * domain>` or the centre's own custom domain (never the raw Host / X-Forwarded-Host, no port). In the dev/test path
+   * prefix mode it is `<slug>.<first CENTRE_BASE_DOMAINS entry>`.
+   */
+  webHost: string
 }
 
 interface TenancyClsStore extends ClsStore {

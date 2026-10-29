@@ -11,7 +11,9 @@ const TOKEN_URL = `${BASE}/realms/${REALM}/protocol/openid-connect/token`
 const ADMIN = `${BASE}/admin/realms/${REALM}`
 const CLIENT_ID = 'test-api-admin'
 const CLIENT_SECRET = 'test-api-admin-secret'
-const ACCESS_TOKEN = 'keycloak-admin-access-token'
+const WEB_CLIENT_ID = 'test-web'
+/** The web client's registered redirect URIs (PUBLIC_WEB_SCHEME / PUBLIC_WEB_PORT in .env.test). */
+const REGISTERED_REDIRECTS = ['http://jih.bookthesport.test:8443/', 'http://sever.bookthesport.test:8443/']
 
 const STAFF_ROLE = { id: 'role-staff', name: 'staff' }
 const PLATFORM_ADMIN_ROLE = { id: 'role-platform-admin', name: 'platform_admin' }
@@ -56,6 +58,13 @@ class KeycloakAdminFake {
   down = false
   /** Only `execute-actions-email` answers 500. */
   failSetupEmail = false
+  /** The next `createUser` finds the e-mail taken by a concurrent creation: the user appears, the answer is 409. */
+  raceCreate = false
+  /** Redirect URIs `execute-actions-email` accepts, like the client's registered list in Keycloak. */
+  registeredRedirects = [...REGISTERED_REDIRECTS]
+  deletedCredentials: string[] = []
+  /** Bumped by `revokeTokens()`: tokens of an earlier generation answer 401. */
+  tokenGeneration = 1
   txProbe: (() => boolean) | null = null
 
   constructor() {
@@ -69,6 +78,9 @@ class KeycloakAdminFake {
     this.tokenRequests = 0
     this.down = false
     this.failSetupEmail = false
+    this.raceCreate = false
+    this.registeredRedirects = [...REGISTERED_REDIRECTS]
+    this.deletedCredentials = []
     this.txProbe = null
     for (const [username, { subject, email }] of Object.entries(TEST_IDENTITIES) as [
       TestUsername,
@@ -90,7 +102,7 @@ class KeycloakAdminFake {
     }
   }
 
-  /** A user who registered but never verified the e-mail (T1: the invite must also force UPDATE_PASSWORD). */
+  /** By default a user who registered (password) but never verified the e-mail. */
   addUser(user: Partial<FakeUser> & { email: string }): FakeUser {
     const created: FakeUser = {
       id: randomUUID(),
@@ -103,6 +115,15 @@ class KeycloakAdminFake {
     }
     this.users.set(created.id, created)
     return created
+  }
+
+  get accessToken(): string {
+    return `keycloak-admin-access-token-${String(this.tokenGeneration)}`
+  }
+
+  /** Every issued token stops working (e.g. revoked, or the realm keys rotated). */
+  revokeTokens(): void {
+    this.tokenGeneration += 1
   }
 
   findByEmail(email: string): FakeUser | undefined {
@@ -142,7 +163,7 @@ function admin(
   return ({ request, params }: { request: Request; params: PathParams }) => {
     keycloakAdminFake.record(operation)
     if (keycloakAdminFake.down) return unavailable()
-    if (request.headers.get('Authorization') !== `Bearer ${ACCESS_TOKEN}`) {
+    if (request.headers.get('Authorization') !== `Bearer ${keycloakAdminFake.accessToken}`) {
       return new HttpResponse(null, { status: HttpStatus.UNAUTHORIZED })
     }
     return handler(request, typeof params.id === 'string' ? params.id : undefined)
@@ -165,7 +186,12 @@ export const keycloakAdminHandlers = [
       body.get('client_id') === CLIENT_ID &&
       body.get('client_secret') === CLIENT_SECRET
     if (!valid) return HttpResponse.json({ error: 'unauthorized_client' }, { status: HttpStatus.UNAUTHORIZED })
-    return HttpResponse.json({ access_token: ACCESS_TOKEN, expires_in: 300, token_type: 'Bearer', scope: 'profile' })
+    return HttpResponse.json({
+      access_token: keycloakAdminFake.accessToken,
+      expires_in: 300,
+      token_type: 'Bearer',
+      scope: 'profile',
+    })
   }),
 
   http.get(
@@ -184,6 +210,10 @@ export const keycloakAdminHandlers = [
     `${ADMIN}/users`,
     admin('createUser', async (request) => {
       const body = (await request.json()) as Partial<FakeUser> & { email: string }
+      if (keycloakAdminFake.raceCreate) {
+        keycloakAdminFake.raceCreate = false
+        keycloakAdminFake.addUser({ email: body.email.toLowerCase(), emailVerified: true, firstName: 'Raced' })
+      }
       if (keycloakAdminFake.findByEmail(body.email)) {
         return HttpResponse.json({ errorMessage: 'User exists with same email' }, { status: HttpStatus.CONFLICT })
       }
@@ -199,8 +229,24 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/users/:id/credentials`,
-    admin('getCredentialTypes', (_request, id) =>
-      userOr404(id, (user) => HttpResponse.json(user.credentials.map((type) => ({ id: `${type}-1`, type })))),
+    admin('getCredentials', (_request, id) =>
+      userOr404(id, (user) =>
+        HttpResponse.json(user.credentials.map((type) => ({ id: `${type}-${user.id}`, type, userLabel: 'x' }))),
+      ),
+    ),
+  ),
+
+  http.delete(
+    `${ADMIN}/users/:id/credentials/:credentialId`,
+    admin('deleteCredential', (request, id) =>
+      userOr404(id, (user) => {
+        const credentialId = new URL(request.url).pathname.split('/').pop() ?? ''
+        const type = user.credentials.find((candidate) => `${candidate}-${user.id}` === credentialId)
+        if (!type) return new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
+        user.credentials = user.credentials.filter((candidate) => candidate !== type)
+        keycloakAdminFake.deletedCredentials.push(type)
+        return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+      }),
     ),
   ),
 
@@ -243,6 +289,13 @@ export const keycloakAdminHandlers = [
         if (keycloakAdminFake.failSetupEmail)
           return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
         const url = new URL(request.url)
+        // Keycloak checks the link target against the client's registered redirect URIs.
+        if (
+          url.searchParams.get('client_id') !== WEB_CLIENT_ID ||
+          !keycloakAdminFake.registeredRedirects.includes(url.searchParams.get('redirect_uri') ?? '')
+        ) {
+          return HttpResponse.json({ errorMessage: 'Invalid redirect uri.' }, { status: HttpStatus.BAD_REQUEST })
+        }
         keycloakAdminFake.setupEmails.push({
           userId: user.id,
           actions: (await request.json()) as string[],

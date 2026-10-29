@@ -47,6 +47,11 @@ export interface KeycloakAdminConfigData {
   invitationLifespanHours: number
 }
 
+export interface PublicWebConfigData {
+  scheme: 'http' | 'https'
+  port: number | undefined
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -123,5 +128,12 @@ export class AppConfigService {
       invitationLifespanHours: this.configService.getOrThrow<number>('INVITATION_LIFESPAN_HOURS'),
     }
   }
+  get publicWeb(): PublicWebConfigData {
+    return {
+      scheme: this.configService.getOrThrow<'http' | 'https'>('PUBLIC_WEB_SCHEME'),
+      port: this.configService.get<number>('PUBLIC_WEB_PORT'),
+    }
+  }
+
   // + externalApi (external-api profile) and one getter per further integrated external service
 }

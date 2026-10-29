@@ -15,6 +15,13 @@ interface StaffMemberExtra {
 
 type StaffActorExtra = Pick<StaffMemberExtra, 'updatedBy'> & { now: Date }
 
+interface StaffMemberNames {
+  firstName: string | null
+  lastName: string | null
+}
+
+const HIDDEN_NAMES: StaffMemberNames = { firstName: null, lastName: null }
+
 const ROLES: Record<StaffRole, StaffRoleEnum> = {
   [StaffRole.reception]: StaffRoleEnum.RECEPTION,
   [StaffRole.centre_admin]: StaffRoleEnum.CENTRE_ADMIN,
@@ -27,12 +34,18 @@ const STAFF_ROLES: Record<StaffRoleEnum, StaffRole> = {
 
 @Injectable()
 export class StaffMapper {
-  mapStaffMemberToDto(member: StaffMemberWithAccount): StaffMemberDto {
+  /**
+   * GDPR (review of T5): the account's own name is shown once the member has signed in with 2FA at this centre;
+   * before that only the names the admin typed (`names`, in the invitation answer) or null, never the name an
+   * existing account registered.
+   */
+  mapStaffMemberToDto(member: StaffMemberWithAccount, names?: StaffMemberNames): StaffMemberDto {
     const admin = member.role === StaffRole.centre_admin
+    const shown = names ?? (member.activatedAt === null ? HIDDEN_NAMES : member.userAccount)
     return {
       id: member.id,
-      firstName: member.userAccount.firstName,
-      lastName: member.userAccount.lastName,
+      firstName: shown.firstName,
+      lastName: shown.lastName,
       email: member.userAccount.email,
       role: ROLES[member.role],
       canRefund: admin || member.canRefund,

@@ -9,6 +9,9 @@ const PROXY_ADDRESS = '(loopback|linklocal|uniquelocal|[0-9a-fA-F:.]+(/[0-9]{1,3
 /** Express `trust proxy` addresses: IPs, CIDRs or the named subnets, comma separated. Never a bare `true`. */
 const PROXY_ADDRESS_LIST = new RegExp(String.raw`^${PROXY_ADDRESS}(\s*,\s*${PROXY_ADDRESS})*$`)
 
+/** keycloak/realm-export.json's dev secret of `bookthesport-api-admin`. */
+const DEV_ADMIN_CLIENT_SECRET = 'bookthesport-api-admin-dev-secret'
+
 export const ConfigSchema = Joi.object({
   PORT: Joi.number().default(8080),
   // ADR-0013: HOST, not HOSTNAME — shells export HOSTNAME and it would override .env.
@@ -69,8 +72,15 @@ export const ConfigSchema = Joi.object({
   KEYCLOAK_BASE_URL: Joi.string().uri().required(),
   KEYCLOAK_REALM: Joi.string().required(),
   KEYCLOAK_ADMIN_CLIENT_ID: Joi.string().required(),
-  KEYCLOAK_ADMIN_CLIENT_SECRET: Joi.string().required(),
+  // The dev placeholder of keycloak/realm-export.json never reaches stage or production.
+  KEYCLOAK_ADMIN_CLIENT_SECRET: Joi.string()
+    .required()
+    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.invalid(DEV_ADMIN_CLIENT_SECRET) }),
   // The client the invitation e-mail's link signs in to.
   KEYCLOAK_WEB_CLIENT_ID: Joi.string().required(),
   INVITATION_LIFESPAN_HOURS: Joi.number().integer().positive().default(72),
+  // The centres' public web origin is <scheme>://<centre host>[:<port>]: links in e-mails (setup invitations) are built
+  // from the resolved centre and these, never from request headers. No port = the scheme's default.
+  PUBLIC_WEB_SCHEME: Joi.string().valid('http', 'https').default('https'),
+  PUBLIC_WEB_PORT: Joi.number().integer().min(1).max(65_535).optional(),
 })

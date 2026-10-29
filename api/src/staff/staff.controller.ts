@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common'
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -7,8 +7,8 @@ import {
   ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger'
-import { Request } from 'express'
 
 import { Access } from '../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
@@ -21,12 +21,6 @@ import { InviteStaffDto, StaffMemberDto, StaffQueryDto, UpdateStaffDto } from '.
 import { StaffService } from './staff.service'
 
 const STAFF_MEMBER_PATH = `:${STAFF_MEMBER_PARAM}`
-
-/**
- * The address the request came in on (a centre host: CentreGuard resolved it), with a trailing slash: the setup
- * e-mail's link returns there. Keycloak only accepts it when it is one of the web client's redirect URIs.
- */
-const centreOrigin = (req: Request): string => `${req.protocol}://${req.get('host') ?? req.hostname}/`
 
 /** ADM-2: the centre admin manages the staff of their centre (design §6). */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
@@ -49,8 +43,8 @@ export class StaffController {
   @ApiConflictResponse({ type: ErrorDto })
   @ApiServiceUnavailableResponse({ type: ErrorDto })
   @HttpCode(201)
-  create(@Body() body: InviteStaffDto, @Req() req: Request): Promise<StaffMemberDto> {
-    return this.staffService.create(body, centreOrigin(req))
+  create(@Body() body: InviteStaffDto): Promise<StaffMemberDto> {
+    return this.staffService.create(body)
   }
 
   @Patch(STAFF_MEMBER_PATH)
@@ -71,11 +65,9 @@ export class StaffController {
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @ApiServiceUnavailableResponse({ type: ErrorDto })
+  @ApiTooManyRequestsResponse({ type: ErrorDto })
   @HttpCode(204)
-  resendInvitation(
-    @Param(STAFF_MEMBER_PARAM, ParseUUIDPipe) staffMemberId: string,
-    @Req() req: Request,
-  ): Promise<void> {
-    return this.staffService.resendInvitation(staffMemberId, centreOrigin(req))
+  resendInvitation(@Param(STAFF_MEMBER_PARAM, ParseUUIDPipe) staffMemberId: string): Promise<void> {
+    return this.staffService.resendInvitation(staffMemberId)
   }
 }

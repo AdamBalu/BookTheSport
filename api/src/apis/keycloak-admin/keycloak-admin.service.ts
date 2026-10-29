@@ -1,7 +1,7 @@
 import { HttpService } from '@nestjs/axios'
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 import { AxiosRequestConfig, AxiosResponse, isAxiosError } from 'axios'
-import { catchError, firstValueFrom, from, switchMap } from 'rxjs'
+import { firstValueFrom } from 'rxjs'
 
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -21,12 +21,22 @@ import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
 /** The one realm role the api ever grants (risk R3: the client could grant any, platform_admin included). */
 const STAFF_ROLE = 'staff'
 const SECONDS_PER_HOUR = 3_600
+/** Plain number: axios statuses are numbers, not `HttpStatus` members. */
+const CONFLICT: number = HttpStatus.CONFLICT
+
+interface CallOptions {
+  /** A Keycloak 404 answers NotFoundException with this message instead of 503. */
+  notFoundMessage?: string
+  /** Statuses returned to the caller instead of answering 503. */
+  accept?: number[]
+}
 
 /**
- * The Keycloak admin REST API, hand-written (blueprint c, ADR-0017 draft): five calls do not justify generating the
- * whole admin API. Never called inside a tenant transaction (`@ManualTenantTransaction()`, ADR-0021 draft). Every
- * transport or upstream failure answers 503 IDENTITY_UNAVAILABLE; the log carries the operation and status only, never
- * the URL (it can hold an e-mail) or the request (it holds the token).
+ * The Keycloak admin REST API, hand-written (blueprint c, ADR-0017 draft): a handful of calls do not justify
+ * generating the whole admin API. Never called inside a tenant transaction (`@ManualTenantTransaction()`, ADR-0021
+ * draft). A rejected token (401) is dropped and the call retried once with a fresh one; any other transport or
+ * upstream failure answers 503 IDENTITY_UNAVAILABLE. The log carries the operation and status only, never the URL (it
+ * can hold an e-mail) or the request (it holds the token).
  */
 @Injectable()
 export class KeycloakAdminService {
@@ -49,13 +59,14 @@ export class KeycloakAdminService {
     return users.find((user) => user.email === email) ?? null
   }
 
-  /** Returns the new user's id, read from the `Location` header. */
-  async createUser(user: NewKeycloakUser): Promise<string> {
-    const res = await this.call<unknown>('createUser', {
-      method: 'post',
-      url: '/users',
-      data: this.mapper.createKeycloakUserRepresentation(user),
-    })
+  /** The new user's id, read from the `Location` header; null when the e-mail is taken meanwhile (409). */
+  async createUser(user: NewKeycloakUser): Promise<string | null> {
+    const res = await this.call<unknown>(
+      'createUser',
+      { method: 'post', url: '/users', data: this.mapper.createKeycloakUserRepresentation(user) },
+      { accept: [CONFLICT] },
+    )
+    if (res.status === CONFLICT) return null
     const location: unknown = res.headers.location
     const id = typeof location === 'string' ? location.split('/').pop() : undefined
     if (!id) throw this.unavailable('createUser', 'no Location header')
@@ -67,18 +78,25 @@ export class KeycloakAdminService {
     const { data } = await this.call<KeycloakUserRepresentation>(
       'getUser',
       { method: 'get', url: `/users/${encodeURIComponent(userId)}` },
-      'The user was not found in the identity provider.',
+      { notFoundMessage: 'The user was not found in the identity provider.' },
     )
     return this.mapper.mapKeycloakUserFromRepresentation(data)
   }
 
-  /** The credential types the user has set up, e.g. `password`, `otp`. */
-  async getCredentialTypes(userId: string): Promise<Set<string>> {
-    const { data } = await this.call<KeycloakCredentialRepresentation[]>('getCredentialTypes', {
+  /** The user's credentials (`password`, `otp`, …) with their ids. */
+  async getCredentials(userId: string): Promise<KeycloakCredentialRepresentation[]> {
+    const { data } = await this.call<KeycloakCredentialRepresentation[]>('getCredentials', {
       method: 'get',
       url: `/users/${encodeURIComponent(userId)}/credentials`,
     })
-    return new Set(data.map((credential) => credential.type))
+    return data.map(({ id, type }) => ({ id, type }))
+  }
+
+  async deleteCredential(userId: string, credentialId: string): Promise<void> {
+    await this.call<unknown>('deleteCredential', {
+      method: 'delete',
+      url: `/users/${encodeURIComponent(userId)}/credentials/${encodeURIComponent(credentialId)}`,
+    })
   }
 
   /**
@@ -105,7 +123,10 @@ export class KeycloakAdminService {
     }
   }
 
-  /** Keycloak's `execute-actions-email`: the link signs in to the web client and returns to `redirectUri`. */
+  /**
+   * Keycloak's `execute-actions-email`: the link signs in to the web client and returns to `redirectUri`, which
+   * Keycloak checks against the client's registered redirect URIs. An empty action list still sends the e-mail.
+   */
   async sendSetupEmail(userId: string, actions: KeycloakRequiredActionEnum[], redirectUri: string): Promise<void> {
     const { webClientId, invitationLifespanHours } = this.config.keycloakAdmin
     await this.call<unknown>('sendSetupEmail', {
@@ -120,17 +141,31 @@ export class KeycloakAdminService {
     })
   }
 
-  private call<T>(operation: string, request: AxiosRequestConfig, notFoundMessage?: string): Promise<AxiosResponse<T>> {
-    return firstValueFrom(
-      from(this.auth.getAccessToken()).pipe(
-        switchMap((token) => this.http.request<T>({ ...request, headers: { Authorization: `Bearer ${token}` } })),
-        catchError((err: unknown) => {
-          const status = isAxiosError(err) ? err.response?.status : undefined
-          if (notFoundMessage && status === HttpStatus.NOT_FOUND) throw new NotFoundException(notFoundMessage)
-          throw this.unavailable(operation, status === undefined ? 'no response' : `status ${String(status)}`)
-        }),
-      ),
-    )
+  private async call<T>(
+    operation: string,
+    request: AxiosRequestConfig,
+    options: CallOptions = {},
+  ): Promise<AxiosResponse<T>> {
+    for (let attempt = 1; ; attempt++) {
+      const token = await this.auth.getAccessToken().catch(() => {
+        throw this.unavailable(operation, 'no service-account token')
+      })
+      try {
+        return await firstValueFrom(this.http.request<T>({ ...request, headers: { Authorization: `Bearer ${token}` } }))
+      } catch (err: unknown) {
+        const response = isAxiosError<T>(err) ? err.response : undefined
+        const status = response?.status
+        if (status === HttpStatus.UNAUTHORIZED && attempt === 1) {
+          this.auth.invalidate()
+          continue
+        }
+        if (response && options.accept?.some((accepted) => accepted === status)) return response
+        if (options.notFoundMessage && status === HttpStatus.NOT_FOUND) {
+          throw new NotFoundException(options.notFoundMessage)
+        }
+        throw this.unavailable(operation, status === undefined ? 'no response' : `status ${String(status)}`)
+      }
+    }
   }
 
   private unavailable(operation: string, reason: string): AppException {

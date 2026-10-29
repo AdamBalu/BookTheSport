@@ -10,6 +10,11 @@ export interface Paginator<T> {
   total: number
 }
 
+/**
+ * Deviation from the reference (review of T5): the envelope class is named per resource (`StaffMemberDto` →
+ * `StaffMemberPage`). Swagger keys schemas by class name, so the reference's shared `GetManyAndCount` would make the
+ * second paginated list silently overwrite the first one in openapi.json.
+ */
 export function GetPaginatedDto<T>(ResourceClass: new () => T) {
   class GetManyAndCount implements Paginator<T> {
     @ApiProperty({ type: [ResourceClass] })
@@ -27,6 +32,7 @@ export function GetPaginatedDto<T>(ResourceClass: new () => T) {
     @ApiProperty()
     total: number
   }
+  Object.defineProperty(GetManyAndCount, 'name', { value: `${ResourceClass.name.replace(/Dto$/, '')}Page` })
   return GetManyAndCount
 }
 

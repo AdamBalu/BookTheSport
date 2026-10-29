@@ -485,7 +485,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetManyAndCount"
+                  "$ref": "#/components/schemas/StaffMemberPage"
                 }
               }
             }
@@ -633,6 +633,16 @@
             }
           },
           "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "",
             "content": {
               "application/json": {
@@ -799,7 +809,8 @@
           "LAST_CENTRE_ADMIN",
           "OWN_ACCESS_CHANGE",
           "STAFF_ALREADY_ACTIVE",
-          "IDENTITY_UNAVAILABLE"
+          "IDENTITY_UNAVAILABLE",
+          "STAFF_ACCOUNT_DISABLED"
         ]
       },
       "ErrorDto": {
@@ -1241,7 +1252,7 @@
           "deactivatedAt"
         ]
       },
-      "GetManyAndCount": {
+      "StaffMemberPage": {
         "type": "object",
         "properties": {
           "data": {

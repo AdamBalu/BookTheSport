@@ -10,10 +10,11 @@ import { StaffAccess } from '../auth/authorization/staff-access.reader'
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
+import { AppConfigService } from '../config/app-config.service'
 import { normalizeEmail, UserAccountService } from '../identity/user-account.service'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
-import { CentreContextStore } from '../tenancy/centre-context.store'
+import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
 import { InviteStaffDto, StaffMemberDto, StaffQueryDto, UpdateStaffDto } from './staff.dto'
 import { StaffMapper } from './staff.mapper'
@@ -22,7 +23,7 @@ type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx'
 
 interface InviteStaffInput {
   staff: InviteStaffDto
-  /** The centre's web origin with a trailing slash: the setup e-mail's link returns there. */
+  /** The centre's public web origin with a trailing slash: the setup e-mail's link returns there. */
   redirectUri: string
   /** The inviting user's token `sub`; their UserAccount id becomes `updatedBy`. */
   actorSubject: string
@@ -38,15 +39,20 @@ interface LockedMember {
 
 const PASSWORD_CREDENTIAL = 'password'
 const OTP_CREDENTIAL = 'otp'
+const UNTRUSTED_WHEN_UNVERIFIED = [PASSWORD_CREDENTIAL, OTP_CREDENTIAL]
+const RESEND_COOLDOWN_MS = 60_000
 
 const WITH_ACCOUNT = { userAccount: true } as const
 
-const ORDER_BY: Prisma.StaffMemberOrderByWithRelationInput[] = [
-  { userAccount: { lastName: { sort: 'asc', nulls: 'last' } } },
-  { userAccount: { firstName: { sort: 'asc', nulls: 'last' } } },
-  { userAccount: { email: 'asc' } },
-  { id: 'asc' },
-]
+/** By e-mail: names of members who have not signed in here yet are not shown, so they must not order the list. */
+const ORDER_BY: Prisma.StaffMemberOrderByWithRelationInput[] = [{ userAccount: { email: 'asc' } }, { id: 'asc' }]
+
+const accountDisabled = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.STAFF_ACCOUNT_DISABLED,
+    'The account with this e-mail address is disabled.',
+  )
 
 const staffExists = () =>
   new AppException(
@@ -65,6 +71,7 @@ export class StaffService {
     private readonly keycloak: KeycloakAdminService,
     private readonly userAccounts: UserAccountService,
     private readonly mapper: StaffMapper,
+    private readonly config: AppConfigService,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -83,14 +90,20 @@ export class StaffService {
   }
 
   /** `POST /staff` (`@ManualTenantTransaction()`): an invitation at the request's centre by its admin. */
-  create(dto: InviteStaffDto, redirectUri: string): Promise<StaffMemberDto> {
-    return this.invite(this.centreId(), { staff: dto, redirectUri, actorSubject: this.actors.get().subject })
+  create(dto: InviteStaffDto): Promise<StaffMemberDto> {
+    const centre = this.centre()
+    return this.invite(centre.id, {
+      staff: dto,
+      redirectUri: this.centreOrigin(centre),
+      actorSubject: this.actors.get().subject,
+    })
   }
 
   /**
    * Design §6: Keycloak find-or-create + role `staff`, the membership, then the setup e-mail. No transaction is open
    * during a Keycloak call: each database step is its own `TenantDb.run`. A failed e-mail still answers the member,
-   * with `invitationSentAt: null`. Reused by the platform module for a centre's first admin (PLT-1).
+   * with `invitationSentAt: null`. The answer carries the names the admin typed, never the names an existing account
+   * registered (GDPR, review of T5). Reused by the platform module for a centre's first admin (PLT-1).
    */
   async invite(centreId: string, input: InviteStaffInput): Promise<StaffMemberDto> {
     const email = normalizeEmail(input.staff.email)
@@ -100,18 +113,12 @@ export class StaffService {
     )
     if (active > 0) throw staffExists()
 
-    const found = await this.keycloak.findUserByEmail(email)
-    const user: KeycloakUser = found ?? {
-      id: await this.keycloak.createUser({ email, firstName: input.staff.firstName, lastName: input.staff.lastName }),
-      email,
-      emailVerified: false,
-      firstName: input.staff.firstName,
-      lastName: input.staff.lastName,
-    }
+    const { user, isNew } = await this.findOrCreateUser(email, input.staff)
+    if (!user.enabled) throw accountDisabled()
     await this.keycloak.grantStaffRole(user.id)
-    const credentials = found ? await this.keycloak.getCredentialTypes(user.id) : new Set<string>()
+    const credentials = isNew ? new Set<string>() : await this.trustedCredentials(user)
 
-    const memberId = await this.tenantDb.run(centreId, (tx) => this.saveMember(tx, centreId, input, user))
+    const memberId = await this.tenantDb.run(centreId, (tx) => this.saveMember(tx, centreId, input, user, isNew))
 
     const sent = await this.trySendSetupEmail(user.id, this.setupActions(user, credentials), input.redirectUri)
     return this.tenantDb.run(centreId, async (tx) => {
@@ -119,38 +126,66 @@ export class StaffService {
       const member = sent
         ? await tx.staffMember.update({ where, data: { invitationSentAt: new Date() }, include: WITH_ACCOUNT })
         : await tx.staffMember.findUniqueOrThrow({ where, include: WITH_ACCOUNT })
-      return this.mapper.mapStaffMemberToDto(member)
+      return this.mapper.mapStaffMemberToDto(member, {
+        firstName: input.staff.firstName,
+        lastName: input.staff.lastName,
+      })
     })
   }
 
-  /** `POST /staff/{id}/invitation` (`@ManualTenantTransaction()`): only for a member who never signed in with 2FA. */
-  async resendInvitation(staffMemberId: string, redirectUri: string): Promise<void> {
-    const centreId = this.centreId()
+  /**
+   * `POST /staff/{id}/invitation` (`@ManualTenantTransaction()`): only for an active member who never signed in with
+   * 2FA, at most once a minute per member. The send slot is claimed in the database first (so concurrent resends
+   * cannot both mail) and released again when Keycloak fails.
+   */
+  async resendInvitation(staffMemberId: string): Promise<void> {
+    const centre = this.centre()
+    const centreId = centre.id
     const { subject } = this.actors.get()
-    const member = await this.tenantDb.run(centreId, (tx) =>
-      tx.staffMember.findUniqueOrThrow({
+    const now = new Date()
+    const claimed = await this.tenantDb.run(centreId, async (tx) => {
+      const member = await tx.staffMember.findUniqueOrThrow({
         where: { centreId_id: { centreId, id: staffMemberId }, deactivatedAt: null, deletedAt: null },
         include: WITH_ACCOUNT,
-      }),
-    )
-    if (member.activatedAt !== null) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.STAFF_ALREADY_ACTIVE,
-        'This staff member has already signed in with two factors.',
-      )
-    }
-    const user = await this.keycloak.getUser(member.userAccount.keycloakSubject)
-    const actions = this.setupActions(user, await this.keycloak.getCredentialTypes(user.id))
-    if (actions.length === 0) return
-    await this.keycloak.sendSetupEmail(user.id, actions, redirectUri)
-    await this.tenantDb.run(centreId, async (tx) => {
-      const updatedBy = await this.accountIdOf(tx, subject)
-      await tx.staffMember.update({
-        where: { centreId_id: { centreId, id: staffMemberId } },
-        data: { invitationSentAt: new Date(), updatedBy },
       })
+      if (member.activatedAt !== null) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCodeEnum.STAFF_ALREADY_ACTIVE,
+          'This staff member has already signed in with two factors.',
+        )
+      }
+      const cooldownStart = new Date(now.getTime() - RESEND_COOLDOWN_MS)
+      const { count } = await tx.staffMember.updateMany({
+        where: {
+          id: staffMemberId,
+          OR: [{ invitationSentAt: null }, { invitationSentAt: { lte: cooldownStart } }],
+        },
+        data: { invitationSentAt: now, updatedBy: await this.accountIdOf(tx, subject) },
+      })
+      if (count === 0) {
+        throw new AppException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          ErrorCodeEnum.RATE_LIMITED,
+          'An invitation was sent to this staff member less than a minute ago.',
+        )
+      }
+      return { subject: member.userAccount.keycloakSubject, previous: member.invitationSentAt }
     })
+    try {
+      const user = await this.keycloak.getUser(claimed.subject)
+      if (!user.enabled) throw accountDisabled()
+      const actions = this.setupActions(user, await this.trustedCredentials(user))
+      await this.keycloak.sendSetupEmail(user.id, actions, this.centreOrigin(centre))
+    } catch (err: unknown) {
+      await this.tenantDb.run(centreId, (tx) =>
+        tx.staffMember.updateMany({
+          where: { id: staffMemberId, invitationSentAt: now },
+          data: { invitationSentAt: claimed.previous },
+        }),
+      )
+      throw err
+    }
   }
 
   /**
@@ -165,7 +200,7 @@ export class StaffService {
       SELECT id::text AS id, user_account_id::text AS "userAccountId", role::text AS role,
              deactivated_at IS NOT NULL AS deactivated
       FROM identity_staff_member
-      WHERE deleted_at IS NULL
+      WHERE centre_id = ${centreId}::uuid AND deleted_at IS NULL
         AND (id = ${staffMemberId}::uuid OR id = ${actor.staffMemberId}::uuid
              OR (role = 'centre_admin' AND deactivated_at IS NULL))
       ORDER BY id
@@ -180,14 +215,28 @@ export class StaffService {
     return this.mapper.mapStaffMemberToDto(updated)
   }
 
-  /** Invite step 3: the UserAccount mirror, then a new membership or the reactivated one. */
-  private async saveMember(tx: Tx, centreId: string, input: InviteStaffInput, user: KeycloakUser): Promise<string> {
-    const userAccountId = await this.userAccounts.syncIdentity(tx, {
-      subject: user.id,
-      email: user.email || normalizeEmail(input.staff.email),
-      firstName: user.firstName ?? input.staff.firstName,
-      lastName: user.lastName ?? input.staff.lastName,
-    })
+  /**
+   * Invite step 3: the UserAccount mirror, then a new membership or the reactivated one. Only a Keycloak user created
+   * by this invitation gets the typed names in the mirror; an existing account's mirror is never written with names
+   * the admin typed (it is created with the e-mail only when missing, and synced from the token on `GET /me`).
+   */
+  private async saveMember(
+    tx: Tx,
+    centreId: string,
+    input: InviteStaffInput,
+    user: KeycloakUser,
+    isNew: boolean,
+  ): Promise<string> {
+    const { firstName, lastName } = input.staff
+    const userAccountId = isNew
+      ? await this.userAccounts.syncIdentity(tx, { subject: user.id, email: user.email, firstName, lastName })
+      : ((await this.accountIdOf(tx, user.id)) ??
+        (await this.userAccounts.syncIdentity(tx, {
+          subject: user.id,
+          email: user.email,
+          firstName: null,
+          lastName: null,
+        })))
     const updatedBy = await this.accountIdOf(tx, input.actorSubject)
     const existing = await tx.staffMember.findUnique({
       where: { centreId_userAccountId: { centreId, userAccountId } },
@@ -214,15 +263,55 @@ export class StaffService {
     }
   }
 
+  /** A new user, or the existing one. A user created concurrently (Keycloak 409) is read again. */
+  private async findOrCreateUser(
+    email: string,
+    staff: InviteStaffDto,
+  ): Promise<{ user: KeycloakUser; isNew: boolean }> {
+    const found = await this.keycloak.findUserByEmail(email)
+    if (found) return { user: found, isNew: false }
+    const { firstName, lastName } = staff
+    const id = await this.keycloak.createUser({ email, firstName, lastName })
+    if (id === null) {
+      const raced = await this.keycloak.findUserByEmail(email)
+      if (!raced) {
+        throw new AppException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          ErrorCodeEnum.IDENTITY_UNAVAILABLE,
+          'Service unavailable.',
+        )
+      }
+      return { user: raced, isNew: false }
+    }
+    return { user: { id, email, emailVerified: false, enabled: true, firstName, lastName }, isNew: true }
+  }
+
   /**
-   * A user without a password sets one, and so does one whose e-mail was never verified (T1: whoever registered the
-   * unverified account knows its password); anyone without OTP configures it; an unverified e-mail is verified.
+   * The credential types the setup may rely on. An account whose e-mail was never verified may have been registered
+   * by anyone who typed that address (T1): its password and OTP are untrusted and deleted before the invitation.
+   */
+  private async trustedCredentials(user: KeycloakUser): Promise<Set<string>> {
+    const credentials = await this.keycloak.getCredentials(user.id)
+    if (user.emailVerified) return new Set(credentials.map((credential) => credential.type))
+    const kept: string[] = []
+    for (const credential of credentials) {
+      if (UNTRUSTED_WHEN_UNVERIFIED.includes(credential.type)) {
+        await this.keycloak.deleteCredential(user.id, credential.id)
+      } else {
+        kept.push(credential.type)
+      }
+    }
+    return new Set(kept)
+  }
+
+  /**
+   * Without a (trusted) password the user sets one, without OTP they configure it, an unverified e-mail is verified.
+   * An account that needs none of them still gets the (empty-action) invitation e-mail: the answer must not tell the
+   * admin that the address belongs to a fully set-up account (review of T5).
    */
   private setupActions(user: KeycloakUser, credentials: Set<string>): KeycloakRequiredActionEnum[] {
     return [
-      ...(credentials.has(PASSWORD_CREDENTIAL) && user.emailVerified
-        ? []
-        : [KeycloakRequiredActionEnum.UPDATE_PASSWORD]),
+      ...(credentials.has(PASSWORD_CREDENTIAL) ? [] : [KeycloakRequiredActionEnum.UPDATE_PASSWORD]),
       ...(credentials.has(OTP_CREDENTIAL) ? [] : [KeycloakRequiredActionEnum.CONFIGURE_TOTP]),
       ...(user.emailVerified ? [] : [KeycloakRequiredActionEnum.VERIFY_EMAIL]),
     ]
@@ -234,8 +323,6 @@ export class StaffService {
     actions: KeycloakRequiredActionEnum[],
     redirectUri: string,
   ): Promise<boolean> {
-    // Nothing to set up (an existing, verified account with OTP): no e-mail.
-    if (actions.length === 0) return false
     try {
       await this.keycloak.sendSetupEmail(userId, actions, redirectUri)
       return true
@@ -296,8 +383,21 @@ export class StaffService {
   }
 
   private centreId(): string {
+    return this.centre().id
+  }
+
+  private centre(): ResolvedCentre {
     const centre = this.centres.get()
     if (!centre) throw new Error('Staff routes run only with a resolved centre (Access.staff).')
-    return centre.id
+    return centre
+  }
+
+  /**
+   * The centre's public web origin, from the resolved centre and config only (never the raw Host or X-Forwarded-*
+   * headers): Keycloak's link returns there after the setup.
+   */
+  private centreOrigin(centre: ResolvedCentre): string {
+    const { scheme, port } = this.config.publicWeb
+    return `${scheme}://${centre.webHost}${port === undefined ? '' : `:${String(port)}`}/`
   }
 }

@@ -18,7 +18,8 @@ import { expectStaffProtected } from '../utils/security.utils'
 
 const STAFF = `/${STAFF_TAG}`
 const JIH_HOST = `jih.${TEST_BASE_DOMAIN}`
-const JIH_ORIGIN = `http://${JIH_HOST}/`
+/** PUBLIC_WEB_SCHEME and PUBLIC_WEB_PORT in test/config/.env.test. */
+const JIH_ORIGIN = `http://${JIH_HOST}:8443/`
 const UNKNOWN_ID = '00000000-0000-4000-8000-00000000dead'
 const TX_PROBE = 'keycloak-tx-probe'
 const FIXTURE_STAFF: readonly TestUsername[] = [
@@ -56,11 +57,11 @@ const invitation = {
   canExport: false,
 }
 
-/** The four seeded jih members as GET /staff answers them (ordered by last name). */
+/** The four seeded jih members as GET /staff answers them (ordered by e-mail). */
 const seededMember = (username: TestUsername, lastName: string, extra: Record<string, unknown>) => ({
   id: expect.any(String),
-  firstName: 'Test',
-  lastName,
+  firstName: 'Test' as string | null,
+  lastName: lastName as string | null,
   email: TEST_IDENTITIES[username].email,
   role: 'reception',
   canRefund: false,
@@ -72,12 +73,24 @@ const seededMember = (username: TestUsername, lastName: string, extra: Record<st
   ...extra,
 })
 
-const SEEDED = [
-  seededMember('test-centre-admin', 'CentreAdmin', { role: 'centre_admin', canRefund: true, canExport: true }),
-  seededMember('test-invited-reception', 'InvitedReception', { twoFactorActive: false, lastSignInAt: null }),
-  seededMember('test-reception', 'Reception', {}),
-  seededMember('test-reception-refund', 'ReceptionRefund', { canRefund: true, canExport: true }),
-]
+const SEEDED = {
+  centreAdmin: seededMember('test-centre-admin', 'CentreAdmin', {
+    role: 'centre_admin',
+    canRefund: true,
+    canExport: true,
+  }),
+  // Not signed in with 2FA here yet: no names shown (GDPR, review of T5).
+  invited: seededMember('test-invited-reception', 'InvitedReception', {
+    firstName: null,
+    lastName: null,
+    twoFactorActive: false,
+    lastSignInAt: null,
+  }),
+  receptionRefund: seededMember('test-reception-refund', 'ReceptionRefund', { canRefund: true, canExport: true }),
+  reception: seededMember('test-reception', 'Reception', {}),
+}
+/** `test-reception-…` sorts before `test-reception@…`. */
+const SEEDED_LIST = [SEEDED.centreAdmin, SEEDED.invited, SEEDED.receptionRefund, SEEDED.reception]
 
 describe('StaffController', () => {
   let app: INestApplication
@@ -149,7 +162,7 @@ describe('StaffController', () => {
     it('lists the members of the centre in a paginated envelope (no Keycloak subject exposed)', async () => {
       const res = await api().get(jih(STAFF)).set(admin())
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ data: SEEDED, pageSize: 50, pageNumber: 0, pageCount: 1, total: 4 })
+      expect(res.body).toEqual({ data: SEEDED_LIST, pageSize: 50, pageNumber: 0, pageCount: 1, total: 4 })
       expect(keycloakAdminFake.calls).toEqual([])
     })
 
@@ -158,7 +171,7 @@ describe('StaffController', () => {
         .get(jih(`${STAFF}?pageSize=3&pageNumber=1`))
         .set(admin())
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ data: [SEEDED[3]], pageSize: 3, pageNumber: 1, pageCount: 2, total: 4 })
+      expect(res.body).toEqual({ data: [SEEDED.reception], pageSize: 3, pageNumber: 1, pageCount: 2, total: 4 })
     })
 
     it('rejects an invalid page size and unknown query parameters', async () => {
@@ -258,12 +271,8 @@ describe('StaffController', () => {
         .set(admin())
         .send({ ...invitation, firstName: 'Jana', lastName: 'Nováková', email: 'Test-Customer@Example.com' })
       expect(res.status).toBe(201)
-      // Names mirror the Keycloak user, not the form.
-      expect(res.body).toMatchObject({
-        firstName: 'Test',
-        lastName: 'test-customer',
-        email: 'test-customer@example.com',
-      })
+      // The names the admin typed, never the ones the account registered (GDPR, review of T5).
+      expect(res.body).toMatchObject({ firstName: 'Jana', lastName: 'Nováková', email: 'test-customer@example.com' })
 
       expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('createUser')
       expect(keycloakAdminFake.users.get(TEST_IDENTITIES['test-customer'].subject)?.realmRoles).toEqual(['staff'])
@@ -272,6 +281,12 @@ describe('StaffController', () => {
       expectNoTransactionDuringKeycloakCalls()
 
       expect(await db.userAccount.count({ where: { email: 'test-customer@example.com' } })).toBe(1)
+      // The existing mirror keeps its own names: the typed ones are never written into it.
+      expect(await accountOf('test-customer')).toMatchObject({ firstName: 'Test', lastName: 'Customer' })
+      const listed = await api().get(jih(STAFF)).set(admin())
+      expect(listed.body.data).toContainEqual(
+        expect.objectContaining({ id: res.body.id, firstName: null, lastName: null, twoFactorActive: false }),
+      )
       expect(await memberOf('test-customer')).toMatchObject({ id: res.body.id, userAccountId: customer.id })
       const profiles = await db.customerProfile.findMany({
         where: { userAccountId: customer.id },
@@ -281,8 +296,13 @@ describe('StaffController', () => {
       expect(profiles).toEqual([{ centreId: CENTRE_IDS.jih }, { centreId: CENTRE_IDS.sever }])
     })
 
-    it('forces a new password on an existing account whose e-mail was never verified (T1)', async () => {
-      const user = keycloakAdminFake.addUser({ email: 'unverified@example.com', firstName: 'Un', lastName: 'Verified' })
+    it('distrusts every credential of an existing account whose e-mail was never verified (T1)', async () => {
+      const user = keycloakAdminFake.addUser({
+        email: 'unverified@example.com',
+        firstName: 'Un',
+        lastName: 'Verified',
+        credentials: ['password', 'otp'],
+      })
       const res = await api()
         .post(STAFF)
         .set('Host', JIH_HOST)
@@ -290,9 +310,71 @@ describe('StaffController', () => {
         .send({ ...invitation, email: 'unverified@example.com' })
       expect(res.status).toBe(201)
       expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('createUser')
+      expect(keycloakAdminFake.deletedCredentials).toEqual(['password', 'otp'])
+      expect(keycloakAdminFake.users.get(user.id)?.credentials).toEqual([])
       expect(keycloakAdminFake.setupEmails).toEqual([
         expect.objectContaining({ userId: user.id, actions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP', 'VERIFY_EMAIL'] }),
       ])
+      // No mirror existed: it gets the e-mail only, never the typed names.
+      expect(await db.userAccount.findUniqueOrThrow({ where: { keycloakSubject: user.id } })).toMatchObject({
+        email: 'unverified@example.com',
+        firstName: null,
+        lastName: null,
+      })
+    })
+
+    it('refuses an existing account that is disabled in Keycloak', async () => {
+      keycloakAdminFake.addUser({ email: 'disabled@example.com', emailVerified: true, enabled: false })
+      const res = await api()
+        .post(jih(STAFF))
+        .set(admin())
+        .send({ ...invitation, email: 'disabled@example.com' })
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({
+        statusCode: 409,
+        code: 'STAFF_ACCOUNT_DISABLED',
+        message: 'The account with this e-mail address is disabled.',
+      })
+      expect(keycloakAdminFake.calls.map((call) => call.operation)).toEqual(['findUserByEmail'])
+    })
+
+    it('reads the user again when it was created concurrently (Keycloak 409 on create)', async () => {
+      keycloakAdminFake.raceCreate = true
+      const res = await api().post(jih(STAFF)).set(admin()).send(invitation)
+      expect(res.status).toBe(201)
+      const user = keycloakAdminFake.findByEmail('eva.nova@example.com')
+      expect(user?.firstName).toBe('Raced')
+      expect(keycloakAdminFake.calls.map((call) => call.operation).slice(0, 3)).toEqual([
+        'findUserByEmail',
+        'createUser',
+        'findUserByEmail',
+      ])
+      expect(res.body).toMatchObject({ firstName: 'Eva', lastName: 'Nová', invitationSentAt: expect.any(String) })
+    })
+
+    it('drops a rejected service-account token and retries once with a fresh one', async () => {
+      await api().post(jih(STAFF)).set(admin()).send(invitation).expect(201)
+      const before = keycloakAdminFake.tokenRequests
+      keycloakAdminFake.revokeTokens()
+      await api()
+        .post(jih(STAFF))
+        .set(admin())
+        .send({ ...invitation, email: 'second@example.com' })
+        .expect(201)
+      expect(keycloakAdminFake.tokenRequests).toBe(before + 1)
+    })
+
+    it('links the setup e-mail to the resolved centre: a target Keycloak rejects answers invitationSentAt null', async () => {
+      keycloakAdminFake.registeredRedirects = []
+      const res = await api().post(jih(STAFF)).set(admin()).send(invitation)
+      expect(res.status).toBe(201)
+      expect(res.body.invitationSentAt).toBeNull()
+      const resend = await api()
+        .post(jih(invitationOf(res.body.id)))
+        .set(admin())
+      expect(resend.status).toBe(503)
+      expect(resend.body.code).toBe('IDENTITY_UNAVAILABLE')
+      expect((await db.staffMember.findUniqueOrThrow({ where: { id: res.body.id } })).invitationSentAt).toBeNull()
     })
 
     it('reactivates a deactivated member with the new role and permissions', async () => {
@@ -304,18 +386,19 @@ describe('StaffController', () => {
         .set(admin())
         .send({ ...invitation, email: TEST_IDENTITIES['test-reception'].email, role: 'centre_admin', canRefund: false })
       expect(res.status).toBe(201)
-      // Password, OTP and a verified e-mail already: nothing to set up, so no e-mail.
       expect(res.body).toEqual({
-        ...SEEDED[2],
+        ...SEEDED.reception,
         id: before.id,
-        // The mirror takes the Keycloak user's name.
-        lastName: 'test-reception',
+        firstName: 'Eva',
+        lastName: 'Nová',
         role: 'centre_admin',
         canRefund: true,
         canExport: true,
-        invitationSentAt: null,
+        invitationSentAt: expect.any(String),
       })
-      expect(keycloakAdminFake.setupEmails).toEqual([])
+      // Password, OTP and a verified e-mail already: the invitation still goes out (no actions), so the answer does
+      // not tell the admin that the account is fully set up.
+      expect(keycloakAdminFake.setupEmails.map((mail) => mail.actions)).toEqual([[]])
       const row = await memberOf('test-reception')
       expect(row).toMatchObject({ role: 'centre_admin', canRefund: false, canExport: false, deactivatedAt: null })
       expect(row.updatedBy).toBe((await accountOf('test-centre-admin')).id)
@@ -417,7 +500,7 @@ describe('StaffController', () => {
         .set(admin())
         .send({ canRefund: true })
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ ...SEEDED[2], id, canRefund: true })
+      expect(res.body).toEqual({ ...SEEDED.reception, id, canRefund: true })
       const row = await memberOf('test-reception')
       expect(row).toMatchObject({
         canRefund: true,
@@ -543,6 +626,36 @@ describe('StaffController', () => {
       const row = await memberOf('test-invited-reception')
       expect(row.invitationSentAt?.getTime()).toBeGreaterThan(new Date(INVITED_AT).getTime())
       expect(row.updatedBy).toBe((await accountOf('test-centre-admin')).id)
+    })
+
+    it('answers 429 RATE_LIMITED for a second resend within a minute', async () => {
+      const { id } = await memberOf('test-invited-reception')
+      await api()
+        .post(jih(invitationOf(id)))
+        .set(admin())
+        .expect(204)
+      const res = await api()
+        .post(jih(invitationOf(id)))
+        .set(admin())
+      expect(res.status).toBe(429)
+      expect(res.body).toEqual({
+        statusCode: 429,
+        code: 'RATE_LIMITED',
+        message: 'An invitation was sent to this staff member less than a minute ago.',
+      })
+      expect(keycloakAdminFake.setupEmails).toHaveLength(1)
+    })
+
+    it('answers 409 STAFF_ACCOUNT_DISABLED when the Keycloak account was disabled meanwhile', async () => {
+      const { id } = await memberOf('test-invited-reception')
+      const user = keycloakAdminFake.users.get(TEST_IDENTITIES['test-invited-reception'].subject)
+      if (user) user.enabled = false
+      const res = await api()
+        .post(jih(invitationOf(id)))
+        .set(admin())
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('STAFF_ACCOUNT_DISABLED')
+      expect((await memberOf('test-invited-reception')).invitationSentAt?.toISOString()).toBe(INVITED_AT)
     })
 
     it('answers 409 STAFF_ALREADY_ACTIVE for a member who already signed in with 2FA', async () => {

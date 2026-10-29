@@ -32,6 +32,12 @@ export abstract class AuthService {
     return this.pending
   }
 
+  /** Forgets the cached token, e.g. after the provider rejected it (revoked, or the realm keys rotated). */
+  invalidate(): void {
+    this.token = null
+    this.expiresAt = 0
+  }
+
   private async fetchToken(): Promise<string> {
     this.logger.log(`Renewing ${this.provider} access token`)
     try {
@@ -40,7 +46,7 @@ export abstract class AuthService {
       this.expiresAt = Date.now() + (data.expires_in - PROTECTION_INTERVAL) * 1_000
       return data.access_token
     } catch (err: unknown) {
-      // The error carries the request (with the client secret): log the reason only.
+      // The axios error carries the request config (with the client secret): log its message only.
       this.logger.warn({
         message: `${this.provider} unable to fetch access token`,
         code: 'OUTBOUND_TOKEN_FAILED',

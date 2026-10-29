@@ -12,12 +12,14 @@ export class KeycloakAdminMapper {
       id: user.id,
       email: (user.email ?? '').trim().toLowerCase(),
       emailVerified: user.emailVerified === true,
+      // Keycloak always sends it; a representation without it counts as disabled (fail closed).
+      enabled: user.enabled === true,
       firstName: nonEmpty(user.firstName),
       lastName: nonEmpty(user.lastName),
     }
   }
 
-  /** Enabled, e-mail not yet verified (the invitation's VERIFY_EMAIL proves it), username = e-mail (realm setting). */
+  /** Enabled, e-mail not verified until the invitee completes VERIFY_EMAIL, username = the e-mail (email-as-username realm). */
   createKeycloakUserRepresentation(user: NewKeycloakUser): Omit<KeycloakUserRepresentation, 'id'> {
     return {
       username: user.email,

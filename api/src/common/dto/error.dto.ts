@@ -23,6 +23,8 @@ export enum ErrorCodeEnum {
   OWN_ACCESS_CHANGE = 'OWN_ACCESS_CHANGE',
   STAFF_ALREADY_ACTIVE = 'STAFF_ALREADY_ACTIVE',
   IDENTITY_UNAVAILABLE = 'IDENTITY_UNAVAILABLE',
+  // accounts-sign-in review of T5: the invited person's Keycloak account is disabled.
+  STAFF_ACCOUNT_DISABLED = 'STAFF_ACCOUNT_DISABLED',
 }
 
 export class ErrorDto {

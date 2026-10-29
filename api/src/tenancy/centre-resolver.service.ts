@@ -17,6 +17,14 @@ const MISS_CACHE_MAX_ENTRIES = 1_000
 
 type CentreLookup = { slug: string } | { customDomain: string }
 
+/** A centre as cached: everything but the per-request web host. */
+type CentreRow = Omit<ResolvedCentre, 'webHost'>
+
+interface ResolvedLookup {
+  lookup: CentreLookup
+  webHost: string
+}
+
 interface CacheEntry<T> {
   value: T
   expiresAt: number
@@ -33,7 +41,7 @@ const cacheKey = (lookup: CentreLookup): string =>
 @Injectable()
 export class CentreResolver {
   /** Bounded by the number of centres. */
-  private readonly hits = new Map<string, CacheEntry<ResolvedCentre>>()
+  private readonly hits = new Map<string, CacheEntry<CentreRow>>()
   /** Insertion order = recency (a hit is re-inserted); the oldest entry goes first when full. */
   private readonly misses = new Map<string, CacheEntry<null>>()
 
@@ -44,8 +52,13 @@ export class CentreResolver {
 
   /** `beforeLookup` runs only when the answer is not cached, right before the database query; it may throw. */
   async resolve(req: Request, beforeLookup?: () => void): Promise<ResolvedCentre | null> {
-    const lookup = this.toLookup(req)
-    if (!lookup) return null
+    const resolved = this.toLookup(req)
+    if (!resolved) return null
+    const centre = await this.find(resolved.lookup, beforeLookup)
+    return centre ? { ...centre, webHost: resolved.webHost } : null
+  }
+
+  private async find(lookup: CentreLookup, beforeLookup?: () => void): Promise<CentreRow | null> {
     const key = cacheKey(lookup)
     const now = Date.now()
 
@@ -94,9 +107,14 @@ export class CentreResolver {
     }
   }
 
-  private toLookup(req: Request): CentreLookup | null {
+  private toLookup(req: Request): ResolvedLookup | null {
     const prefixSlug = getPathPrefixSlug(req)
-    if (prefixSlug !== undefined) return SLUG_FORMAT.test(prefixSlug) ? { slug: prefixSlug } : null
+    if (prefixSlug !== undefined) {
+      const [firstBaseDomain] = this.config.tenancy.centreBaseDomains
+      return SLUG_FORMAT.test(prefixSlug)
+        ? { lookup: { slug: prefixSlug }, webHost: `${prefixSlug}.${firstBaseDomain ?? ''}` }
+        : null
+    }
 
     // Express strips the port; with `trust proxy` it reads X-Forwarded-Host (TRUST_PROXY).
     // Express 5 answers undefined for a request without a Host header, despite its typings.
@@ -111,8 +129,8 @@ export class CentreResolver {
     if (baseDomain) {
       // Only a single label under a base domain is a centre: `a.b.<base>` is not, and never a custom domain either.
       const label = host.slice(0, -baseDomain.length - 1)
-      return SLUG_FORMAT.test(label) ? { slug: label } : null
+      return SLUG_FORMAT.test(label) ? { lookup: { slug: label }, webHost: `${label}.${baseDomain}` } : null
     }
-    return DOMAIN_FORMAT.test(host) ? { customDomain: host } : null
+    return DOMAIN_FORMAT.test(host) ? { lookup: { customDomain: host }, webHost: host } : null
   }
 }
