@@ -222,6 +222,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 ### 4.6 Reception calendar (CAL)
 
 - **CAL-1 (P1)** A day view of all resources against time. Colour and icon show status: unpaid, paid, benefit card, checked in, no-show, blocked by a closure.
+- **CAL-7 (P1)** **Colour means "needs attention" (owner).** Booking blocks show only the customer name; time is given by position and details are in the hover card. Paid bookings are neutral; colour and a small mark appear only where reception must act: unpaid (amber, Kč), MultiSport cards to verify (accent outline, MS), no-show (red); a check marks who came. Bookings before now are faded, so attention goes to the hours ahead. This keeps a fully booked day readable.
 - **CAL-2 (P1)** **Hovering a booking shows the customer's key details without opening it (owner):** name, phone, groups such as student until a date, what is paid and outstanding, and notes. Clicking opens the booking with all actions.
 - **CAL-3 (P1)** Creating a booking from an empty slot, and moving a booking by drag and drop or by dialog.
 - **CAL-4 (P1)** Switching days and activities is instant, and the view updates live when online bookings come in **(call)**.
