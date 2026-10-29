@@ -567,7 +567,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-14, BKG-1, PRC-2</span>
       <h3>Booking — time slots mode</h3>
-      <p>Free start times for the chosen activity, day and length, drawn nearly sold out (the usual state): only three start times remain, date chips show what is left per day and sold-out days ("plno") open screen-booking-full-day. Below the list, the nearest free times on other days and a pointer to another activity with free time today. The system auto-assigns a court, which the customer can change before paying ("změnit" opens the court picker for that start time). Changing the length re-queries the list and re-prices every card (prices follow the price-list time bands); in the mockup only the dock total glides. The chosen mode is remembered on the device and in the account. Desktop: the free times and the nearest alternatives become three-column card rows, with the length control beside the mode toggle and a summary card on the right.</p>
+      <p>Free start times for the chosen activity, day and length, drawn nearly sold out (the usual state): only three start times remain, date chips show what is left per day and sold-out days ("plno") open screen-booking-full-day. Nothing competes with the main action: pick a time, then Pokračovat. Alternatives (other days, other activities) appear only when the day is sold out (screen-booking-full-day). The system auto-assigns a court, which the customer can change before paying ("změnit" opens the court picker for that start time). Changing the length re-queries the list and re-prices every card (prices follow the price-list time bands); in the mockup only the dock total glides. The chosen mode is remembered on the device and in the account. Desktop: the free times become a three-column card row, with the length control beside the mode toggle and a summary card on the right.</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -593,15 +593,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="card tap selectable sel"><div class="grow"><p class="t-card tnum">20:30</p><p class="cap">20:30–21:30 · Kurt 2 · <span style="color:var(--primary);font-weight:600">změnit</span></p></div><p class="lbl tnum">370 Kč</p><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
           </div>
           <p class="cap">Kurt vybereme za vás · studentská cena po přihlášení</p>
-          </div>
-          <div class="stack">
-            <p class="lbl">Nejbližší volné termíny</p>
-            <div class="stack" data-enter>
-            <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit"><div class="grow"><p class="cap">Ne 2. 11.</p><p class="lbl tnum">10:00–11:00</p><p class="cap">Kurt 3</p></div><p class="lbl tnum">370 Kč</p><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-            <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit"><div class="grow"><p class="cap">Ne 2. 11.</p><p class="lbl tnum">19:00–20:00</p><p class="cap">Kurt 1</p></div><p class="lbl tnum">370 Kč</p><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-            <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit"><div class="grow"><p class="cap">Út 4. 11.</p><p class="lbl tnum">16:00–17:00</p><p class="cap">Kurt 2</p></div><p class="lbl tnum">370 Kč</p><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-            </div>
-            <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit;background:var(--primary-tint)"><span class="ti" style="color:var(--primary-strong)"><svg><use href="#i-court"/></svg></span><p class="lbl grow">Badminton má dnes 4 volné časy</p><span class="ti" style="color:var(--primary-strong)"><svg><use href="#i-arrow-r"/></svg></span></a>
           </div>
           <div class="dock">
             <div class="grow"><p class="lbl">Čt 30. 10. · 20:30</p><p class="cap">Kurt 2</p></div>
@@ -630,15 +621,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                     <div class="card tap selectable sel"><div class="grow"><p class="t-card tnum">20:30</p><p class="cap">20:30–21:30 · Kurt 2 · <span style="color:var(--primary);font-weight:600">změnit</span></p></div><p class="lbl tnum">370 Kč</p><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
                   </div>
                   <p class="cap">Kurt vybereme za vás · studentská cena po přihlášení</p>
-                </div>
-                <div class="stack">
-                  <p class="lbl">Nejbližší volné termíny</p>
-                  <div class="grid3" data-enter>
-                    <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit"><div class="grow"><p class="cap">Ne 2. 11.</p><p class="lbl tnum">10:00–11:00</p><p class="cap">Kurt 3</p></div><p class="lbl tnum">370 Kč</p><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-                    <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit"><div class="grow"><p class="cap">Ne 2. 11.</p><p class="lbl tnum">19:00–20:00</p><p class="cap">Kurt 1</p></div><p class="lbl tnum">370 Kč</p><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-                    <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit"><div class="grow"><p class="cap">Út 4. 11.</p><p class="lbl tnum">16:00–17:00</p><p class="cap">Kurt 2</p></div><p class="lbl tnum">370 Kč</p><span class="ti muted"><svg><use href="#i-chev-r"/></svg></span></a>
-                  </div>
-                  <a class="card tap row" href="#screen-booking-timeslots" style="text-decoration:none;color:inherit;background:var(--primary-tint)"><span class="ti" style="color:var(--primary-strong)"><svg><use href="#i-court"/></svg></span><p class="lbl grow">Badminton má dnes 4 volné časy</p><span class="ti" style="color:var(--primary-strong)"><svg><use href="#i-arrow-r"/></svg></span></a>
                 </div>
               </div>
               <div class="card stack cd-side" style="padding:20px">
