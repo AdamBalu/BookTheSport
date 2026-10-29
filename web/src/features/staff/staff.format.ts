@@ -1,12 +1,12 @@
 import { dateLocale } from 'src/components/date/dayjs'
 import { initials } from 'src/utils/initials'
+import { shortName } from 'src/utils/shortName'
 
 import type { TFunction } from 'i18next'
 import type { StaffMemberDto } from 'src/api/model'
 
 // Names stay hidden until the first two-factor sign-in at this centre (T5, GDPR): the e-mail stands in for them.
-export const staffName = ({ firstName, lastName, email }: StaffMemberDto) =>
-  firstName && lastName ? `${firstName} ${lastName.charAt(0)}.` : email
+export const staffName = ({ firstName, lastName, email }: StaffMemberDto) => shortName(firstName, lastName, email)
 
 export const staffInitials = ({ firstName, lastName, email }: StaffMemberDto) =>
   firstName && lastName ? initials(firstName, lastName) : email.charAt(0).toLocaleUpperCase()

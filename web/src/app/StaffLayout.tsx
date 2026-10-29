@@ -9,6 +9,7 @@ import { Avatar } from 'src/components/Avatar'
 import { LogoutIcon, UserIcon } from 'src/components/icons/icons'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
+import { shortName } from 'src/utils/shortName'
 
 import { ADMIN_STAFF_ROUTE } from './routes'
 import { Main, Shell, Sidebar, SidebarLogo, SideNavLink, Who, WhoText } from './StaffLayout.styles'
@@ -20,7 +21,6 @@ export const StaffLayout = () => {
   const me = useMe().data
   useApplyProfileLanguage(me?.profile?.language)
   const staff = me?.staff ?? null
-  const name = [me?.account.firstName, me?.account.lastName].filter(Boolean).join(' ') || me?.account.email
   return (
     <Shell>
       <Sidebar>
@@ -37,8 +37,10 @@ export const StaffLayout = () => {
           <Who>
             <Avatar aria-hidden>{initials(me.account.firstName, me.account.lastName)}</Avatar>
             <WhoText>
-              <Typography variant="subtitle1">{name}</Typography>
-              <Typography variant="caption" component="p">
+              <Typography variant="subtitle1" noWrap>
+                {shortName(me.account.firstName, me.account.lastName, me.account.email)}
+              </Typography>
+              <Typography variant="caption" component="p" noWrap>
                 {t(`staff.role.${staff.role}`)}
               </Typography>
             </WhoText>

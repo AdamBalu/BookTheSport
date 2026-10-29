@@ -55,9 +55,10 @@ export const Who = styled('div')(({ theme }) => ({
   marginLeft: 'auto',
   padding: theme.spacing(layout.gap, 4),
   [theme.breakpoints.up('md')]: { marginLeft: 0, marginTop: 'auto' },
+  '& > button': { flex: '0 0 auto' },
 }))
 
-export const WhoText = styled('div')({ flex: 1, minWidth: 0, overflowWrap: 'break-word' })
+export const WhoText = styled('div')({ flex: 1, minWidth: 0 })
 
 export const Main = styled('main')(({ theme }) => ({
   display: 'flex',

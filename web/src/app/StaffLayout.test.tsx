@@ -15,7 +15,8 @@ describe('StaffLayout', () => {
     const user = userEvent.setup()
     const { auth, queryClient } = renderWithProviders(<StaffLayout />)
 
-    expect(await screen.findByText('Martin Svoboda')).toBeInTheDocument()
+    expect(await screen.findByText('Martin S.')).toBeInTheDocument()
+    expect(screen.getByText('Centre admin')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Staff' })).toBeInTheDocument()
     await signOutAndExpectCleared(user, auth, queryClient)
   })
