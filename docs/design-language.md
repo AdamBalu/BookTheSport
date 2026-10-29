@@ -118,6 +118,21 @@ Layout uses the full width available, then gives components air through `gap` an
 2. **Confirm.** The button keeps its width: it reserves the wider of its two labels from the start, so the success state never shifts the layout (owner). The label fades out over 160 ms; the button calms into `success-tint` with accent-dark text; the new label (a check and "Booked") rises in over `enter-duration`.
 3. **Number glide.** A changing number (price, total, balance) counts to its new value over `enter-duration` with an ease-out curve, instead of jumping.
 
+### 5.3 Load-in map (owner: the first glance should feel beautiful)
+
+What enters when it first comes into view, all with `enter` 470 ms, `ease`, `rise` 6 px; staggers cap at 8 steps so nothing takes longer than about 0.8 s:
+
+| Element | How it enters |
+|---|---|
+| Lists, card grids, stat tiles, table rows, time-slot chips, legends, selectable option groups | Children rise in one after another, 45 ms apart |
+| Reception day view, fully booked day, search overlay calendar | Bookings enter column by column (one step per court) |
+| Reception week view | Bookings enter day by day |
+| Customer timeline | Runs and court labels enter row by row (one step per court) |
+| Dialogs, bottom sheets, dropdown panels, date pickers, docks | The surface itself fades in with an 8 px rise |
+| Numbers that change (price, total, balance) | Glide to the new value (signature interaction 3) |
+
+Never animated: hover, selection, anything re-rendered because the user interacted (changing length, switching a day already on screen), and content that is already visible. Elements end in their natural state, so deliberate styling such as faded past bookings is kept.
+
 ### 5.3 Rules (call)
 
 - Animate only `transform`, `opacity` and colours. Never animate layout (width, height, top, left).
