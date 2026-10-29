@@ -3710,6 +3710,11 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     var a=b.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'});
     a.onfinish=function(){b.classList.add('done');b.innerHTML='<span class="ti"><svg><use href="#i-check"/></svg></span>'+(b.getAttribute('data-confirm')||'Hotovo');b.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:470,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'})}}
 
+  function reserveConfirmWidths(){document.querySelectorAll('[data-confirm]').forEach(function(b){if(b.classList.contains('done')||b.classList.contains('block'))return;
+      b.style.minWidth='';var w1=b.getBoundingClientRect().width,orig=b.innerHTML;
+      b.innerHTML='<span class="ti"><svg><use href="#i-check"/></svg></span>'+(b.getAttribute('data-confirm')||'Hotovo');var w2=b.getBoundingClientRect().width;b.innerHTML=orig;
+      if(w1&&w2)b.style.minWidth=Math.ceil(Math.max(w1,w2))+'px'})}
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(reserveConfirmWidths);else reserveConfirmWidths();
   document.querySelectorAll('[data-qr]').forEach(function(el){var seed=0,s=el.getAttribute('data-qr');for(var i=0;i<s.length;i++)seed=(seed*31+s.charCodeAt(i))>>>0;
     function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
     var n=21,out='<svg viewBox="0 0 21 21" aria-hidden="true">';

@@ -115,7 +115,7 @@ Layout uses the full width available, then gives components air through `gap` an
 ### 5.2 Signature interactions (owner)
 
 1. **Select.** The card settles into `accent-tint` with a 1.5 px inset accent ring, and a check mark grows in from 50% to full size inside a circle that fills with the accent. All over `state-duration`.
-2. **Confirm.** The button label fades out over 160 ms; the button calms into `success-tint` with accent-dark text; the new label (a check and "Booked") rises in over `enter-duration`.
+2. **Confirm.** The button keeps its width: it reserves the wider of its two labels from the start, so the success state never shifts the layout (owner). The label fades out over 160 ms; the button calms into `success-tint` with accent-dark text; the new label (a check and "Booked") rises in over `enter-duration`.
 3. **Number glide.** A changing number (price, total, balance) counts to its new value over `enter-duration` with an ease-out curve, instead of jumping.
 
 ### 5.3 Rules (call)
