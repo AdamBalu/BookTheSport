@@ -1,0 +1,193 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { ActorKind, DataAccessKind } from '../../../generated/prisma'
+import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
+import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
+import { AvailabilityService } from '../../catalogue/availability/availability.service'
+import { AvailabilityAudienceEnum, DayClosure, InstantRange } from '../../catalogue/availability/availability.types'
+import { localPartsOf } from '../../catalogue/availability/local-time'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
+import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { effectiveStatus } from '../bookings/booking-status'
+import { attentionOf, paymentOf } from '../calendar/attention'
+import { CustomerBookingsReader } from '../customer-summary/customer-bookings.reader'
+import { moveBlockOf } from './desk-rules'
+import { ReceptionBookingDto } from './reception-booking.dto'
+import {
+  bookingTotalOf,
+  RECEPTION_BOOKING_SELECT,
+  ReceptionBookingExtra,
+  ReceptionBookingMapper,
+  ReceptionBookingRow,
+  shortStaffName,
+  STAFF_NAME_SELECT,
+} from './reception-booking.mapper'
+import { FeeViewer, FreeReason, noShowPreview, staffCancelPreview } from './staff-fee-preview'
+
+/** The court's day as `attention.ts` reads it (staff audience); null when the court resolves to nothing that day. */
+interface CourtDay {
+  open: readonly InstantRange[]
+  closures: readonly DayClosure[]
+}
+
+const overlaps = (a: InstantRange, b: InstantRange): boolean => a.startsAt < b.endsAt && a.endsAt > b.startsAt
+
+/**
+ * The booking panel (reception-calendar design §4.1, §8.3; CAL-2, BKG-8, BKG-9): one booking with its attention and
+ * flags, the money from the order lines and `SETTLEMENT`, the move, no-show and cancel previews at now (the fees the
+ * actions charge, `staff-fee-preview.ts`) and the history. Opening it is a personal-data view (XC-16, `booking_view`).
+ */
+@Injectable()
+export class ReceptionBookingsService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly actors: ActorContextStore,
+    private readonly centres: CentreContextStore,
+    private readonly availability: AvailabilityService,
+    private readonly customerBookings: CustomerBookingsReader,
+    private readonly dataAccess: PersonalDataAccessService,
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly mapper: ReceptionBookingMapper,
+  ) {}
+
+  /** `GET /reception/bookings/:bookingId`: one snapshot, then the view is logged in the same transaction. */
+  @Transactional()
+  async get(bookingId: string): Promise<ReceptionBookingDto> {
+    const tx = this.txHost.tx
+    const panel = await this.panel(tx, bookingId, new Date())
+    await this.dataAccess.recordView(tx, panel.customer.id, DataAccessKind.booking_view)
+    return panel
+  }
+
+  /**
+   * The panel of a booking at `now`, without logging the view: the desk create answers it for the data its creator has
+   * just entered (design §8.2 step 10). A soft-deleted, unknown or foreign booking is a 404 (P2025, XC-3).
+   */
+  async panel(tx: TenantTx, bookingId: string, now: Date): Promise<ReceptionBookingDto> {
+    const centre = this.centre()
+    const viewer = this.viewer()
+    const row = await tx.booking.findFirstOrThrow({
+      where: { id: bookingId, deletedAt: null },
+      select: RECEPTION_BOOKING_SELECT,
+    })
+    const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
+    const owedMinor = await this.settlement.owedPastDue(tx, row.bookerProfileId, now)
+    const day = await this.courtDayOf(tx, row, centre.timezone, now)
+    const { outstandingMinor } = paymentOf(bookingTotalOf(row.orderLines), settledMinor)
+    const attention = attentionOf(row, day, outstandingMinor, now)
+    // Both flags independently of the attention's precedence: a closure over a booking outside the hours shows both.
+    const outsideHours = attentionOf(row, day && { open: day.open, closures: [] }, 0, now) === 'outside_hours'
+    const free: FreeReason | null = attention === 'closure' || attention === 'outside_hours' ? attention : null
+    const limit = await this.customerBookings.limitOf(tx, row.bookerProfileId, now)
+    const strikes = { limitCount: limit.count, strikes: limit.strikes }
+    const fees = {
+      status: effectiveStatus(row, now),
+      origin: row.origin,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      baseMinor: bookingTotalOf(row.orderLines),
+      tiers: row.cancellationPolicy.tiers,
+      settledMinor,
+    }
+    const extra: ReceptionBookingExtra = {
+      timezone: centre.timezone,
+      settledMinor,
+      owedMinor,
+      attention,
+      closure: await this.closureOf(tx, row, day),
+      outsideHours,
+      previews: {
+        move: moveBlockOf(fees, now),
+        noShow: noShowPreview(fees, strikes, viewer, now),
+        cancel: staffCancelPreview(fees, free, strikes, viewer, now),
+      },
+      staffNames: await this.staffNamesOf(tx, row),
+      resourceNames: await this.movedFromNamesOf(tx, row),
+      now,
+    }
+    return this.mapper.mapReceptionBookingToDto(row, extra)
+  }
+
+  /** The court's open hours and closures on the booking's local date (staff audience: no horizon, nothing hidden). */
+  private async courtDayOf(
+    tx: TenantTx,
+    row: ReceptionBookingRow,
+    timezone: string,
+    now: Date,
+  ): Promise<CourtDay | null> {
+    const { date } = localPartsOf(row.startsAt, timezone)
+    const days = await this.availability.resolve(tx, {
+      from: date,
+      to: date,
+      resourceIds: [row.resource.id],
+      audience: AvailabilityAudienceEnum.STAFF,
+      now,
+    })
+    return days.find((day) => day.resourceId === row.resource.id) ?? null
+  }
+
+  /** The first closure over the booking, with its reason read from the closure row (the resolver carries ids only). */
+  private async closureOf(
+    tx: TenantTx,
+    row: ReceptionBookingRow,
+    day: CourtDay | null,
+  ): Promise<ReceptionBookingExtra['closure']> {
+    const closure = day?.closures.find((c) => overlaps(c, row))
+    if (closure === undefined) return null
+    const { reason } = await tx.resourceClosure.findUniqueOrThrow({
+      where: { id: closure.closureId },
+      select: { reason: true },
+    })
+    return { closureId: closure.closureId, reasonKind: closure.reasonKind, reason }
+  }
+
+  /** The staff of the history, named through their membership here (ADR-0023: null until activated). */
+  private async staffNamesOf(tx: TenantTx, row: ReceptionBookingRow): Promise<Map<string, string | null>> {
+    const accountIds = [
+      ...new Set(
+        row.events.flatMap((event) =>
+          event.actorKind === ActorKind.staff && event.actorAccountId !== null ? [event.actorAccountId] : [],
+        ),
+      ),
+    ]
+    if (accountIds.length === 0) return new Map()
+    const members = await tx.staffMember.findMany({
+      where: { userAccountId: { in: accountIds } },
+      select: { userAccountId: true, ...STAFF_NAME_SELECT },
+    })
+    return new Map(members.map((member) => [member.userAccountId, shortStaffName(member)]))
+  }
+
+  /** The names of the courts the booking's moves came from (`moved` details carry the id only). */
+  private async movedFromNamesOf(tx: TenantTx, row: ReceptionBookingRow): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(
+        row.events.flatMap((event) => {
+          const id = (event.details as Record<string, unknown> | null)?.fromResourceId
+          return typeof id === 'string' ? [id] : []
+        }),
+      ),
+    ]
+    if (ids.length === 0) return new Map()
+    const resources = await tx.resource.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
+    return new Map(resources.map((resource) => [resource.id, resource.name]))
+  }
+
+  /** Every reception route is staff-only (Access.staff): the centre admin waives, the Refund permission refunds. */
+  private viewer(): FeeViewer {
+    const { staff } = this.actors.get()
+    if (!staff) throw new Error('The booking panel needs a staff actor (Access.staff).')
+    const centreAdmin = staff.role === StaffRoleEnum.CENTRE_ADMIN
+    return { centreAdmin, mayRefund: centreAdmin || staff.canRefund }
+  }
+
+  private centre(): ResolvedCentre {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A reception route ran without a resolved centre.')
+    return centre
+  }
+}

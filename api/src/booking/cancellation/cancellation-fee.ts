@@ -54,8 +54,11 @@ export function feeTiersOf(tiers: readonly PolicyTier[]): FeeTier[] {
     .sort((a, b) => b.beforeStartMinutes - a.beforeStartMinutes)
 }
 
-/** A tier's fee on `baseMinor`: a percent in basis points rounded half up, or a fixed fee capped at the base. */
-function feeOf(tier: Pick<FeeTier, 'feeKind' | 'feeValue'>, baseMinor: number): number {
+/**
+ * A tier's fee on `baseMinor`: a percent in basis points rounded half up, or a fixed fee capped at the base. The no-show
+ * tier is charged the same way (reception-calendar design §2.5).
+ */
+export function feeOf(tier: Pick<FeeTier, 'feeKind' | 'feeValue'>, baseMinor: number): number {
   return tier.feeKind === 'percent' ? roundHalfUp(baseMinor * tier.feeValue, BP) : Math.min(tier.feeValue, baseMinor)
 }
 

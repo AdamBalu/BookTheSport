@@ -1,20 +1,73 @@
 import { Injectable } from '@nestjs/common'
 
-import { PersonRelation, Prisma } from '../../../generated/prisma'
+import {
+  ActorKind,
+  BookingEventKind,
+  BookingOrigin,
+  BookingSource,
+  ClosureReasonKind,
+  OrderLineKind,
+  PersonRelation,
+  Prisma,
+  RefundTarget,
+} from '../../../generated/prisma'
+import { localPartsOf } from '../../catalogue/availability/local-time'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { effectiveStatus } from '../bookings/booking-status'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
+import { Attention } from '../calendar/attention'
+import {
+  CalendarAttentionEnum,
+  CalendarBookingOriginEnum,
+  CalendarBookingSourceEnum,
+  CalendarClosureReasonEnum,
+} from '../calendar/calendar.enum'
 import { MyBookingsMapper, paymentOf, STATUSES } from '../me/my-bookings.mapper'
-import { ReceptionBookingDto } from './reception-booking.dto'
+import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
+import { MoveBlock } from './desk-rules'
+import {
+  BookingHistoryDetailsDto,
+  BookingHistoryDto,
+  NoShowPreviewDto,
+  ReceptionBookingDto,
+  StaffCancelPreviewDto,
+} from './reception-booking.dto'
+import {
+  BookingActorKindEnum,
+  BookingEventKindEnum,
+  BookingMoveBlockEnum,
+  NoShowBlockEnum,
+  StaffCancelBlockEnum,
+  StaffCancelFreeEnum,
+} from './reception-booking.enum'
+import { NoShowPreview, StaffCancelPreview } from './staff-fee-preview'
 
-/** What the panel reads of a booking: its place, status and version, the booker, the creator and every order line. */
+/** A staff member's name as the desk shows it (ADR-0023): read through the membership, null until activated. */
+export const STAFF_NAME_SELECT = {
+  activatedAt: true,
+  userAccount: { select: { firstName: true, lastName: true } },
+} satisfies Prisma.StaffMemberSelect
+
+type StaffNameModel = Prisma.StaffMemberGetPayload<{ select: typeof STAFF_NAME_SELECT }>
+
+/** The booker's self person (one per profile), as every reception read names the booker. */
+export const SELF_PERSON_SELECT = {
+  where: { relation: PersonRelation.self },
+  select: { firstName: true, lastName: true },
+  take: 1,
+} satisfies Prisma.CustomerProfile$peopleArgs
+
+/** What the panel reads of a booking: its place, status and version, the booker, the creator, lines, policy, events. */
 export const RECEPTION_BOOKING_SELECT = {
   ...BOOKING_WHEN_SELECT,
   version: true,
   status: true,
+  source: true,
+  origin: true,
   holdExpiresAt: true,
   payLater: true,
   orderId: true,
+  bookerProfileId: true,
   pricingTrace: true,
   orderLines: {
     select: {
@@ -30,32 +83,146 @@ export const RECEPTION_BOOKING_SELECT = {
     orderBy: { id: 'asc' },
   },
   bookerProfile: {
+    select: { id: true, phoneE164: true, userAccountId: true, people: SELF_PERSON_SELECT },
+  },
+  createdByStaff: { select: STAFF_NAME_SELECT },
+  cancellationPolicy: {
     select: {
-      id: true,
-      phoneE164: true,
-      userAccountId: true,
-      people: { where: { relation: PersonRelation.self }, select: { firstName: true, lastName: true }, take: 1 },
+      refundTarget: true,
+      tiers: {
+        select: { beforeStart: true, beforeStartUnit: true, feeKind: true, feeValue: true, noShow: true },
+        where: { deletedAt: null },
+        orderBy: { id: 'asc' },
+      },
     },
   },
-  createdByStaff: { select: { activatedAt: true, userAccount: { select: { firstName: true, lastName: true } } } },
+  // Newest first: the panel lists the history with the oldest entry last (design §4.2).
+  events: {
+    select: {
+      kind: true,
+      fromStatus: true,
+      toStatus: true,
+      actorKind: true,
+      actorAccountId: true,
+      details: true,
+      createdAt: true,
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  },
 } satisfies Prisma.BookingSelect
 
 export type ReceptionBookingRow = Prisma.BookingGetPayload<{ select: typeof RECEPTION_BOOKING_SELECT }>
 
+/** The panel's previews (`staff-fee-preview.ts`, `desk-rules.ts`) at the extra's `now`. */
+interface ReceptionPreviews {
+  move: MoveBlock | null
+  noShow: NoShowPreview
+  cancel: StaffCancelPreview
+}
+
 export interface ReceptionBookingExtra {
   timezone: string
-  /** `SETTLEMENT.settled` of the booking's order. */
+  /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** `SETTLEMENT.owedPastDue` of the booker. */
+  owedMinor: number
+  /** `attention.ts` on the court's day (design §2.2). */
+  attention: Attention | null
+  closure: { closureId: string; reasonKind: ClosureReasonKind; reason: string } | null
+  outsideHours: boolean
+  previews: ReceptionPreviews
+  /** Short names per UserAccount id of the staff in the history (null until activated). */
+  staffNames: ReadonlyMap<string, string | null>
+  /** Court names per id of the courts a move came from. */
+  resourceNames: ReadonlyMap<string, string>
   now: Date
 }
 
+const ATTENTIONS: Record<Attention, CalendarAttentionEnum> = {
+  no_show: CalendarAttentionEnum.NO_SHOW,
+  closure: CalendarAttentionEnum.CLOSURE,
+  outside_hours: CalendarAttentionEnum.OUTSIDE_HOURS,
+  verify_benefit: CalendarAttentionEnum.VERIFY_BENEFIT,
+  unpaid: CalendarAttentionEnum.UNPAID,
+}
+const SOURCES: Record<BookingSource, CalendarBookingSourceEnum> = {
+  online: CalendarBookingSourceEnum.ONLINE,
+  desk: CalendarBookingSourceEnum.DESK,
+}
+const ORIGINS: Record<BookingOrigin, CalendarBookingOriginEnum> = {
+  native: CalendarBookingOriginEnum.NATIVE,
+  imported: CalendarBookingOriginEnum.IMPORTED,
+  imported_history: CalendarBookingOriginEnum.IMPORTED_HISTORY,
+}
+const CLOSURE_REASONS: Record<ClosureReasonKind, CalendarClosureReasonEnum> = {
+  repair: CalendarClosureReasonEnum.REPAIR,
+  tournament: CalendarClosureReasonEnum.TOURNAMENT,
+  other: CalendarClosureReasonEnum.OTHER,
+}
+const MOVE_BLOCKS: Record<MoveBlock, BookingMoveBlockEnum> = {
+  held: BookingMoveBlockEnum.HELD,
+  ended: BookingMoveBlockEnum.ENDED,
+  not_active: BookingMoveBlockEnum.NOT_ACTIVE,
+}
+const NO_SHOW_BLOCKS: Record<NonNullable<NoShowPreview['reason']>, NoShowBlockEnum> = {
+  not_started: NoShowBlockEnum.NOT_STARTED,
+  not_active: NoShowBlockEnum.NOT_ACTIVE,
+}
+const CANCEL_BLOCKS: Record<NonNullable<StaffCancelPreview['reason']>, StaffCancelBlockEnum> = {
+  started: StaffCancelBlockEnum.STARTED,
+  not_active: StaffCancelBlockEnum.NOT_ACTIVE,
+}
+const FREE_REASONS: Record<NonNullable<StaffCancelPreview['free']>, StaffCancelFreeEnum> = {
+  closure: StaffCancelFreeEnum.CLOSURE,
+  outside_hours: StaffCancelFreeEnum.OUTSIDE_HOURS,
+}
+const FEE_KINDS: Record<NoShowPreview['feeKind'], FeeKindEnum> = {
+  percent: FeeKindEnum.PERCENT,
+  fixed: FeeKindEnum.FIXED,
+}
+const REFUND_TARGETS: Record<RefundTarget, RefundTargetEnum> = {
+  credit: RefundTargetEnum.CREDIT,
+  original_method: RefundTargetEnum.ORIGINAL_METHOD,
+}
+const EVENT_KINDS: Record<BookingEventKind, BookingEventKindEnum> = {
+  created: BookingEventKindEnum.CREATED,
+  status_changed: BookingEventKindEnum.STATUS_CHANGED,
+  hold_released: BookingEventKindEnum.HOLD_RELEASED,
+  moved: BookingEventKindEnum.MOVED,
+  fee_waived: BookingEventKindEnum.FEE_WAIVED,
+  limit_lifted: BookingEventKindEnum.LIMIT_LIFTED,
+}
+const ACTOR_KINDS: Record<ActorKind, BookingActorKindEnum> = {
+  customer: BookingActorKindEnum.CUSTOMER,
+  staff: BookingActorKindEnum.STAFF,
+  platform_admin: BookingActorKindEnum.PLATFORM_ADMIN,
+  system: BookingActorKindEnum.SYSTEM,
+  import: BookingActorKindEnum.IMPORT,
+}
+/** The amounts an event's details may carry (design §2.4, §2.5). */
+const AMOUNT_KEYS = ['feeMinor', 'refundMinor', 'waivedFeeMinor'] as const
+
 /** A staff member as the desk names them (design §4.2): first name and last initial; null until activated (ADR-0023). */
-function shortStaffName(staff: ReceptionBookingRow['createdByStaff']): string | null {
+export function shortStaffName(staff: StaffNameModel | null): string | null {
   if (!staff?.activatedAt) return null
   const { firstName, lastName } = staff.userAccount
   const name = [firstName, lastName ? `${lastName.charAt(0)}.` : null].filter((part) => part).join(' ')
   return name === '' ? null : name
 }
+
+/** The booker's name: the self person's first and last name (raw text, XC-19). */
+export function bookerName(row: { id: string; bookerProfile: { people: { firstName: string; lastName: string }[] } }) {
+  const self = row.bookerProfile.people[0]
+  if (!self) throw new Error(`The booker of booking ${row.id} has no self person.`)
+  return `${self.firstName} ${self.lastName}`
+}
+
+/** Σ every revision's price lines and their reversals = the current revision's (design §2.4). */
+export const bookingTotalOf = (lines: readonly { kind: OrderLineKind; amountMinor: number }[]): number =>
+  lines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)).reduce((total, line) => total + line.amountMinor, 0)
+
+const intOf = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined)
+const stringOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
 @Injectable()
 export class ReceptionBookingMapper {
@@ -65,20 +232,26 @@ export class ReceptionBookingMapper {
   ) {}
 
   mapReceptionBookingToDto(row: ReceptionBookingRow, extra: ReceptionBookingExtra): ReceptionBookingDto {
-    const self = row.bookerProfile.people[0]
-    if (!self) throw new Error(`The booker of booking ${row.id} has no self person.`)
-    // Σ every revision's price lines and their reversals = the current revision's (design §2.4).
-    const totalMinor = row.orderLines
-      .filter((line) => TOTAL_LINE_KINDS.includes(line.kind))
-      .reduce((total, line) => total + line.amountMinor, 0)
+    const totalMinor = bookingTotalOf(row.orderLines)
     const { state, settledMinor, outstandingMinor } = paymentOf(totalMinor, extra.settledMinor, row.payLater)
+    const { previews, closure } = extra
     return {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
       version: row.version,
       status: STATUSES[effectiveStatus(row, extra.now)],
+      attention: extra.attention === null ? null : ATTENTIONS[extra.attention],
+      flags: {
+        closure:
+          closure === null
+            ? null
+            : { closureId: closure.closureId, reasonKind: CLOSURE_REASONS[closure.reasonKind], reason: closure.reason },
+        outsideHours: extra.outsideHours,
+      },
+      source: SOURCES[row.source],
+      origin: ORIGINS[row.origin],
       customer: {
         id: row.bookerProfile.id,
-        name: `${self.firstName} ${self.lastName}`,
+        name: bookerName(row),
         phoneE164: row.bookerProfile.phoneE164,
         hasAccount: row.bookerProfile.userAccountId !== null,
       },
@@ -87,6 +260,68 @@ export class ReceptionBookingMapper {
       lines: this.myBookings.mapLines(row),
       totalMinor,
       payment: { state, settledMinor, outstandingMinor },
+      customerDebtMinor: extra.owedMinor,
+      actions: {
+        move: { allowed: previews.move === null, reason: previews.move === null ? null : MOVE_BLOCKS[previews.move] },
+        noShow: this.mapNoShowToDto(previews.noShow),
+        cancel: this.mapStaffCancelToDto(previews.cancel, row.cancellationPolicy.refundTarget),
+      },
+      history: row.events.map((event) => this.mapHistoryToDto(event, extra)),
+    }
+  }
+
+  private mapNoShowToDto(preview: NoShowPreview): NoShowPreviewDto {
+    const { reason, feeKind, strike, ...amounts } = preview
+    return {
+      ...amounts,
+      reason: reason === null ? null : NO_SHOW_BLOCKS[reason],
+      feeKind: FEE_KINDS[feeKind],
+      strike: { ...strike },
+    }
+  }
+
+  private mapStaffCancelToDto(preview: StaffCancelPreview, refundTarget: RefundTarget): StaffCancelPreviewDto {
+    const { reason, free, strike, ...amounts } = preview
+    return {
+      ...amounts,
+      reason: reason === null ? null : CANCEL_BLOCKS[reason],
+      free: free === null ? null : FREE_REASONS[free],
+      refundTarget: REFUND_TARGETS[refundTarget],
+      strike: { ...strike },
+    }
+  }
+
+  /** Names and local minutes resolved from the event's ids and instants (design §4.2); never ids or personal data. */
+  private mapHistoryToDto(
+    event: ReceptionBookingRow['events'][number],
+    extra: ReceptionBookingExtra,
+  ): BookingHistoryDto {
+    const details = (event.details ?? {}) as Record<string, unknown>
+    const fromResourceId = stringOf(details.fromResourceId)
+    const fromStartsAt = stringOf(details.fromStartsAt)
+    const from = fromStartsAt === undefined ? null : localPartsOf(new Date(fromStartsAt), extra.timezone)
+    const fromResourceName = fromResourceId === undefined ? undefined : extra.resourceNames.get(fromResourceId)
+    const reason = stringOf(details.reason)
+    const resolved: BookingHistoryDetailsDto = {
+      ...(fromResourceName === undefined ? {} : { fromResourceName }),
+      ...(from === null ? {} : { fromStartMinute: from.minute, fromDate: from.date }),
+      ...(reason === undefined ? {} : { reason }),
+    }
+    for (const key of AMOUNT_KEYS) {
+      const value = intOf(details[key])
+      if (value !== undefined) resolved[key] = value
+    }
+    return {
+      kind: EVENT_KINDS[event.kind],
+      fromStatus: event.fromStatus === null ? null : STATUSES[event.fromStatus],
+      toStatus: event.toStatus === null ? null : STATUSES[event.toStatus],
+      actorKind: ACTOR_KINDS[event.actorKind],
+      actorName:
+        event.actorKind === ActorKind.staff && event.actorAccountId !== null
+          ? (extra.staffNames.get(event.actorAccountId) ?? null)
+          : null,
+      at: event.createdAt,
+      details: resolved,
     }
   }
 }

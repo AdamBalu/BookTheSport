@@ -41,3 +41,5 @@ export const RECEPTION_CALENDAR_TAG = 'reception-calendar'
 export const RECEPTION_CALENDAR_PATH = 'calendar'
 export const WEEK_PATH = 'week'
 export const STAMP_PATH = 'stamp'
+// The booking panel's hover card (reception-calendar T4).
+export const SUMMARY_PATH = 'summary'

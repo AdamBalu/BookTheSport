@@ -3,6 +3,21 @@ import { ApiProperty } from '@nestjs/swagger'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
+import {
+  CalendarAttentionEnum,
+  CalendarBookingOriginEnum,
+  CalendarBookingSourceEnum,
+  CalendarClosureReasonEnum,
+} from '../calendar/calendar.enum'
+import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
+import {
+  BookingActorKindEnum,
+  BookingEventKindEnum,
+  BookingMoveBlockEnum,
+  NoShowBlockEnum,
+  StaffCancelBlockEnum,
+  StaffCancelFreeEnum,
+} from './reception-booking.enum'
 
 /** The booker as reception sees them (design §4.2): the self person's name, the phone, whether they have an account. */
 export class ReceptionCustomerDto {
@@ -32,9 +47,199 @@ export class ReceptionPaymentDto {
   outstandingMinor: number
 }
 
+/** The closure over the booking (RES-7), with its reason as text (raw, XC-19). */
+export class ReceptionClosureFlagDto {
+  @ApiProperty({ format: 'uuid' })
+  closureId: string
+
+  @ApiProperty({ enum: CalendarClosureReasonEnum, enumName: 'ClosureReasonKind' })
+  reasonKind: CalendarClosureReasonEnum
+
+  @ApiProperty()
+  reason: string
+}
+
+/** Derived on every read, never stored (design §2.2, §2.6): what makes a staff cancellation free. */
+export class ReceptionFlagsDto {
+  /** An active closure of the court overlapping the booking; null without one. */
+  @ApiProperty({ type: ReceptionClosureFlagDto, nullable: true })
+  closure: ReceptionClosureFlagDto | null
+
+  /** Not inside the court's open hours of that day (shortened hours, a new closed day, a shortened season). */
+  @ApiProperty()
+  outsideHours: boolean
+}
+
+/** BKG-7 (G-R21 "1. přestupek z 2"): whether this action adds a strike and whether it reaches the centre's limit. */
+export class StrikePreviewDto {
+  /** The centre's late-cancel rule is on (`count` > 0). */
+  @ApiProperty()
+  ruleOn: boolean
+
+  @ApiProperty()
+  adds: boolean
+
+  @ApiProperty({ type: 'integer' })
+  strikesAfter: number
+
+  @ApiProperty({ type: 'integer' })
+  limitCount: number
+
+  @ApiProperty()
+  reachesLimit: boolean
+}
+
+/** "Přesunout" (design §2.4): whether the booking can be moved. */
+export class MoveActionDto {
+  @ApiProperty()
+  allowed: boolean
+
+  @ApiProperty({ enum: BookingMoveBlockEnum, enumName: 'BookingMoveBlock', nullable: true })
+  reason: BookingMoveBlockEnum | null
+}
+
+/** "Označit nedostavení" (design §2.5) as it would be charged now; a refused one previews no amounts. */
+export class NoShowPreviewDto {
+  @ApiProperty()
+  allowed: boolean
+
+  @ApiProperty({ enum: NoShowBlockEnum, enumName: 'NoShowBlock', nullable: true })
+  reason: NoShowBlockEnum | null
+
+  /** The policy's no-show tier (percent in basis points, or fixed minor units); a policy without one is free. */
+  @ApiProperty({ enum: FeeKindEnum, enumName: 'FeeKind' })
+  feeKind: FeeKindEnum
+
+  @ApiProperty({ type: 'integer' })
+  feeValue: number
+
+  /** The fee the action compares with `expectedFeeMinor`. */
+  @ApiProperty({ type: 'integer' })
+  feeMinor: number
+
+  /** The part of the fee the settled amount does not cover: owed at once (BKG-13). */
+  @ApiProperty({ type: 'integer' })
+  debtMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  refundMinor: number
+
+  /** The viewer may refund (centre admin or the Refund permission). */
+  @ApiProperty()
+  refundAllowed: boolean
+
+  @ApiProperty({ type: StrikePreviewDto })
+  strike: StrikePreviewDto
+}
+
+/** "Zrušit rezervaci" by staff (design §2.5) as it would be charged now; a refused one previews no amounts. */
+export class StaffCancelPreviewDto {
+  @ApiProperty()
+  allowed: boolean
+
+  @ApiProperty({ enum: StaffCancelBlockEnum, enumName: 'StaffCancelBlock', nullable: true })
+  reason: StaffCancelBlockEnum | null
+
+  /** The fee the action compares with `expectedFeeMinor` (0 when `free`). */
+  @ApiProperty({ type: 'integer' })
+  feeMinor: number
+
+  /** The threshold of the applicable tier; null when free. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  tierBeforeStartMinutes: number | null
+
+  @ApiProperty({ enum: StaffCancelFreeEnum, enumName: 'StaffCancelFree', nullable: true })
+  free: StaffCancelFreeEnum | null
+
+  /** The viewer is the centre admin and there is a fee to waive. */
+  @ApiProperty()
+  waivable: boolean
+
+  @ApiProperty({ type: 'integer' })
+  debtMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  refundMinor: number
+
+  @ApiProperty({ enum: RefundTargetEnum, enumName: 'RefundTarget' })
+  refundTarget: RefundTargetEnum
+
+  /** The viewer may refund (centre admin or the Refund permission). */
+  @ApiProperty()
+  refundAllowed: boolean
+
+  @ApiProperty({ type: StrikePreviewDto })
+  strike: StrikePreviewDto
+}
+
+/** The panel's actions, each previewed at the server's now. */
+export class ReceptionActionsDto {
+  @ApiProperty({ type: MoveActionDto })
+  move: MoveActionDto
+
+  @ApiProperty({ type: NoShowPreviewDto })
+  noShow: NoShowPreviewDto
+
+  @ApiProperty({ type: StaffCancelPreviewDto })
+  cancel: StaffCancelPreviewDto
+}
+
+/** What an event says beyond its statuses, resolved to names and local minutes (no ids, no instants). */
+export class BookingHistoryDetailsDto {
+  /** A move: the court it came from (raw text, XC-19). */
+  @ApiProperty({ required: false })
+  fromResourceName?: string
+
+  /** A move: the local start minute it came from. */
+  @ApiProperty({ type: 'integer', required: false })
+  fromStartMinute?: number
+
+  /** A move: the local date it came from. */
+  @ApiProperty({ format: 'date', required: false })
+  fromDate?: string
+
+  @ApiProperty({ type: 'integer', required: false })
+  feeMinor?: number
+
+  @ApiProperty({ type: 'integer', required: false })
+  refundMinor?: number
+
+  @ApiProperty({ type: 'integer', required: false })
+  waivedFeeMinor?: number
+
+  /** A staff cancellation's reason (`closure`, `outside_hours`). */
+  @ApiProperty({ required: false })
+  reason?: string
+}
+
+/** One entry of the booking's history (`BookingEvent`), newest first. */
+export class BookingHistoryDto {
+  @ApiProperty({ enum: BookingEventKindEnum, enumName: 'BookingEventKind' })
+  kind: BookingEventKindEnum
+
+  @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus', nullable: true })
+  fromStatus: BookingStatusEnum | null
+
+  @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus', nullable: true })
+  toStatus: BookingStatusEnum | null
+
+  @ApiProperty({ enum: BookingActorKindEnum, enumName: 'BookingActorKind' })
+  actorKind: BookingActorKindEnum
+
+  /** Staff: first name and last initial, null until activated (ADR-0023); null for customer, system and import. */
+  @ApiProperty({ type: String, nullable: true })
+  actorName: string | null
+
+  @ApiProperty({ type: Date })
+  at: Date
+
+  @ApiProperty({ type: BookingHistoryDetailsDto })
+  details: BookingHistoryDetailsDto
+}
+
 /**
- * A booking as reception's panel shows it (design §4.2). The desk create (T3) answers these fields; the panel (T4) adds
- * the attention, the flags, the debt, the action previews and the history.
+ * A booking as reception's panel shows it (design §4.2): `GET /reception/bookings/:bookingId` and the desk create's
+ * answer. Every amount comes from the order lines and `SETTLEMENT`; the previews are the fees the actions charge.
  */
 export class ReceptionBookingDto extends BookingWhenDto {
   /** The optimistic version every panel action sends back as `expectedVersion`. */
@@ -43,6 +248,19 @@ export class ReceptionBookingDto extends BookingWhenDto {
 
   @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus' })
   status: BookingStatusEnum
+
+  /** The block's one mark (design §2.2), the first that applies. */
+  @ApiProperty({ enum: CalendarAttentionEnum, enumName: 'CalendarAttention', nullable: true })
+  attention: CalendarAttentionEnum | null
+
+  @ApiProperty({ type: ReceptionFlagsDto })
+  flags: ReceptionFlagsDto
+
+  @ApiProperty({ enum: CalendarBookingSourceEnum, enumName: 'BookingSource' })
+  source: CalendarBookingSourceEnum
+
+  @ApiProperty({ enum: CalendarBookingOriginEnum, enumName: 'BookingOrigin' })
+  origin: CalendarBookingOriginEnum
 
   @ApiProperty({ type: ReceptionCustomerDto })
   customer: ReceptionCustomerDto
@@ -64,4 +282,15 @@ export class ReceptionBookingDto extends BookingWhenDto {
 
   @ApiProperty({ type: ReceptionPaymentDto })
   payment: ReceptionPaymentDto
+
+  /** The booker's debt: `SETTLEMENT.owedPastDue` (BKG-13). */
+  @ApiProperty({ type: 'integer' })
+  customerDebtMinor: number
+
+  @ApiProperty({ type: ReceptionActionsDto })
+  actions: ReceptionActionsDto
+
+  /** Newest first (oldest last). */
+  @ApiProperty({ type: [BookingHistoryDto] })
+  history: BookingHistoryDto[]
 }

@@ -40,6 +40,8 @@ const TODAY = '2026-11-10'
 const D = '2026-11-12'
 const HOUR = 3_600_000
 const WALK_IN = { firstName: 'Martin', lastName: 'Šťastný', phone: '608 220 000' }
+/** jih without a BKG-7 rule (the test centres' default): no action adds a counted strike. */
+const NO_RULE = { ruleOn: false, adds: false, strikesAfter: 0, limitCount: 0, reachesLimit: false }
 const SLOT_TAKEN = { statusCode: 409, code: 'SLOT_TAKEN', message: 'Someone else has just booked this time.' }
 const SLOT_UNAVAILABLE = {
   statusCode: 409,
@@ -235,12 +237,56 @@ describe('DeskBookingsController', () => {
         minutes: 60,
         version: 0,
         status: 'confirmed_unpaid',
+        attention: 'unpaid',
+        flags: { closure: null, outsideHours: false },
+        source: 'desk',
+        origin: 'native',
         customer: { id: expect.any(String), name: 'Martin Šťastný', phoneE164: '+420608220000', hasAccount: false },
         createdByName: 'Test R.',
         payLater: false,
         lines: [courtLine(court(2), 40000)],
         totalMinor: 40000,
         payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 40000 },
+        customerDebtMinor: 0,
+        // The panel's previews (T4): a booking ahead moves, is not yet a no-show and cancels free (no tiers here).
+        actions: {
+          move: { allowed: true, reason: null },
+          noShow: {
+            allowed: false,
+            reason: 'not_started',
+            feeKind: 'percent',
+            feeValue: 0,
+            feeMinor: 0,
+            debtMinor: 0,
+            refundMinor: 0,
+            refundAllowed: false,
+            strike: NO_RULE,
+          },
+          cancel: {
+            allowed: true,
+            reason: null,
+            feeMinor: 0,
+            tierBeforeStartMinutes: null,
+            free: null,
+            waivable: false,
+            debtMinor: 0,
+            refundMinor: 0,
+            refundTarget: 'credit',
+            refundAllowed: false,
+            strike: NO_RULE,
+          },
+        },
+        history: [
+          {
+            kind: 'created',
+            fromStatus: null,
+            toStatus: 'confirmed_unpaid',
+            actorKind: 'staff',
+            actorName: 'Test R.',
+            at: NOW,
+            details: {},
+          },
+        ],
       })
       const { id, customer } = res.body as { id: string; customer: { id: string } }
       expect(await profileCount()).toBe(profilesBefore + 1)

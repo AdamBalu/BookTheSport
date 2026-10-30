@@ -24,9 +24,13 @@ import { CalendarService } from './calendar/calendar.service'
 import { CalendarStampService } from './calendar/calendar-stamp.service'
 import { CancellationService } from './cancellation/cancellation.service'
 import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
+import { BookingHoverMapper } from './desk/booking-hover.mapper'
+import { BookingHoverService } from './desk/booking-hover.service'
 import { DeskBookingsController } from './desk/desk-bookings.controller'
 import { DeskBookingsService } from './desk/desk-bookings.service'
 import { ReceptionBookingMapper } from './desk/reception-booking.mapper'
+import { ReceptionBookingsController } from './desk/reception-bookings.controller'
+import { ReceptionBookingsService } from './desk/reception-bookings.service'
 import { BookingCallerService } from './me/booking-caller.service'
 import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
@@ -58,6 +62,7 @@ import { WatchesService } from './watches/watches.service'
     WatchesController,
     DeskBookingsController,
     CalendarController,
+    ReceptionBookingsController,
   ],
   providers: [
     BookingEligibilityService,
@@ -84,6 +89,9 @@ import { WatchesService } from './watches/watches.service'
     CalendarService,
     CalendarStampService,
     CalendarMapper,
+    ReceptionBookingsService,
+    BookingHoverService,
+    BookingHoverMapper,
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).

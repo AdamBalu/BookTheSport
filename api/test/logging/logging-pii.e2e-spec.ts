@@ -1,12 +1,21 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { seedIdentities } from '../../prisma/seed/identities.seed'
+import { seedPricing } from '../../prisma/seed/pricing.seed'
+import { BOOKINGS_PATH, RECEPTION_PATH, SUMMARY_PATH } from '../../src/booking/config'
 import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
+import { AppConfigService } from '../../src/config/app-config.service'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
+import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
+import { getAuthHeader } from '../utils/auth.utils'
+import { jihAt } from '../utils/booking.utils'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
+import { freezeDate } from '../utils/clock.utils'
 
 const EMAIL = 'jana.novakova@example.com'
 const TOKEN = 'Bearer secret-token-value'
@@ -16,7 +25,15 @@ describe('LoggingInterceptor (NFR-11)', () => {
 
   beforeAll(async () => {
     app = await createTestApp()
-    await seedTestCentres(app)
+    const db = await seedTestCentres(app)
+    await seedIdentities(db)
+    await seedCatalogue(db)
+    await seedPricing(db)
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
   })
 
   afterAll(async () => {
@@ -54,5 +71,55 @@ describe('LoggingInterceptor (NFR-11)', () => {
 
     // Request logging is the outermost interceptor: REQUEST_START (call 0) is logged before the tenant transaction opens.
     expect(log.mock.invocationCallOrder[0] ?? Infinity).toBeLessThan(run.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('logs no name or phone of a walk-in booked at the desk, its panel or its hover card (body logging off)', async () => {
+    // Stage and production refuse LOG_BODY_ENABLED (config schema); the test env turns it on for debugging only.
+    const config = app.get(AppConfigService)
+    jest.spyOn(config, 'log', 'get').mockReturnValue({ sentryDSN: '', bodyEnabled: false })
+    freezeDate('2026-11-10T09:00:00.000Z')
+    const server = app.getHttpServer()
+    const reception = getAuthHeader('test-reception')
+    const slot = {
+      activityId: CATALOGUE_IDS.activities.squash,
+      resourceId: CATALOGUE_IDS.resources.squashKurt4,
+      startsAt: jihAt('2026-11-12', '19:00').toISOString(),
+      minutes: 60,
+      addOns: [],
+    }
+    const quote = await request(server)
+      .post(centreUrl('jih', `/${PRICING_PATH}/${DESK_QUOTES_PATH}`))
+      .set(reception)
+      .send({ ...slot, customerProfileId: null })
+      .expect(200)
+    const logger = app.get(CustomLogger)
+    const spies = (['log', 'warn', 'error'] as const).map((level) => jest.spyOn(logger, level))
+
+    const desk = `/${RECEPTION_PATH}/${BOOKINGS_PATH}`
+    const created = await request(server)
+      .post(centreUrl('jih', desk))
+      .set(reception)
+      .send({
+        ...slot,
+        walkIn: { firstName: 'Ludmila', lastName: 'Vránová', phone: '+420 731 555 019' },
+        payment: 'at_desk',
+        expectedFingerprint: (quote.body as { fingerprint: string }).fingerprint,
+      })
+      .expect(201)
+    const id = (created.body as { id: string }).id
+    await request(server)
+      .get(centreUrl('jih', `${desk}/${id}`))
+      .set(reception)
+      .expect(200)
+    await request(server)
+      .get(centreUrl('jih', `${desk}/${id}/${SUMMARY_PATH}`))
+      .set(reception)
+      .expect(200)
+
+    const records = spies.flatMap((spy) => spy.mock.calls.map(([record]) => record as LogRecord))
+    expect(records.filter((record) => record.code === 'REQUEST_END')).toHaveLength(3)
+    const logged = JSON.stringify(records)
+    for (const personal of ['Ludmila', 'Vránová', '+420731555019', '731 555 019'])
+      expect({ personal, logged: logged.includes(personal) }).toEqual({ personal, logged: false })
   })
 })

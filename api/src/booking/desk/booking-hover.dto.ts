@@ -1,0 +1,117 @@
+import { ApiProperty } from '@nestjs/swagger'
+
+import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
+import { ReceptionCustomerDto } from './reception-booking.dto'
+import { HoverJoinRuleEnum, HoverStandingEnum } from './reception-booking.enum'
+
+/** A group the booker belongs to on the booking's date (pricing memberships). */
+export class HoverGroupDto {
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  name: string
+
+  @ApiProperty({ enum: HoverJoinRuleEnum, enumName: 'GroupJoinRule' })
+  joinRule: HoverJoinRuleEnum
+
+  /** The latest end of the valid memberships; null for an open-ended one. */
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  validUntil: string | null
+}
+
+/** Where and when (centre-local), by name. */
+export class HoverBookingDto {
+  @ApiProperty({ format: 'date' })
+  date: string
+
+  @ApiProperty({ type: 'integer' })
+  startMinute: number
+
+  /** 1440 for an end at midnight. */
+  @ApiProperty({ type: 'integer' })
+  endMinute: number
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  resourceName: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  activityName: string
+}
+
+/** What `SETTLEMENT` says of the booking's own total. */
+export class HoverPaymentDto {
+  @ApiProperty({ enum: PaymentStateEnum, enumName: 'PaymentState' })
+  state: PaymentStateEnum
+
+  @ApiProperty({ type: 'integer' })
+  totalMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  settledMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  outstandingMinor: number
+
+  @ApiProperty()
+  payLater: boolean
+}
+
+/** A live customer note, newest first. */
+export class HoverNoteDto {
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  text: string
+
+  /** The author: first name and last initial, null until activated (ADR-0023). */
+  @ApiProperty({ type: String, nullable: true })
+  authorName: string | null
+
+  @ApiProperty({ type: Date })
+  createdAt: Date
+}
+
+/**
+ * `GET /reception/bookings/:bookingId/summary` (reception-calendar design §4.2, CAL-2): the hover card. A logged
+ * personal-data view (`hover_view`, coalesced per 5 minutes).
+ */
+export class BookingHoverDto {
+  @ApiProperty({ format: 'uuid' })
+  bookingId: string
+
+  @ApiProperty({ type: ReceptionCustomerDto })
+  customer: ReceptionCustomerDto
+
+  /** Valid on the booking's date, by the groups' sort order, at most 3. */
+  @ApiProperty({ type: [HoverGroupDto] })
+  groups: HoverGroupDto[]
+
+  @ApiProperty({ type: HoverBookingDto })
+  booking: HoverBookingDto
+
+  /** Effective: a stale hold reads `expired`. */
+  @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus' })
+  status: BookingStatusEnum
+
+  @ApiProperty({ type: Date, nullable: true })
+  holdExpiresAt: Date | null
+
+  @ApiProperty({ type: HoverPaymentDto })
+  payment: HoverPaymentDto
+
+  /** The booker's debt: `SETTLEMENT.owedPastDue` (BKG-13). */
+  @ApiProperty({ type: 'integer' })
+  debtMinor: number
+
+  /** A staff block (CUS-7) wins over the online booking limit (BKG-7); null when neither applies. */
+  @ApiProperty({ enum: HoverStandingEnum, enumName: 'CustomerStanding', nullable: true })
+  standing: HoverStandingEnum | null
+
+  /** The newest 2 live notes. */
+  @ApiProperty({ type: [HoverNoteDto] })
+  notes: HoverNoteDto[]
+
+  /** All live notes of the customer. */
+  @ApiProperty({ type: 'integer' })
+  noteCount: number
+}

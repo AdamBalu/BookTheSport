@@ -2010,6 +2010,126 @@
         ]
       }
     },
+    "/reception/bookings/{bookingId}": {
+      "get": {
+        "operationId": "ReceptionBookings_get",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      }
+    },
+    "/reception/bookings/{bookingId}/summary": {
+      "get": {
+        "operationId": "ReceptionBookings_summary",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingHoverDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -10589,6 +10709,84 @@
           "expectedFingerprint"
         ]
       },
+      "CalendarAttention": {
+        "type": "string",
+        "enum": [
+          "no_show",
+          "closure",
+          "outside_hours",
+          "verify_benefit",
+          "unpaid"
+        ]
+      },
+      "ClosureReasonKind": {
+        "type": "string",
+        "enum": [
+          "repair",
+          "tournament",
+          "other"
+        ]
+      },
+      "ReceptionClosureFlagDto": {
+        "type": "object",
+        "properties": {
+          "closureId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reasonKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClosureReasonKind"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "closureId",
+          "reasonKind",
+          "reason"
+        ]
+      },
+      "ReceptionFlagsDto": {
+        "type": "object",
+        "properties": {
+          "closure": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceptionClosureFlagDto"
+              }
+            ]
+          },
+          "outsideHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "closure",
+          "outsideHours"
+        ]
+      },
+      "BookingSource": {
+        "type": "string",
+        "enum": [
+          "online",
+          "desk"
+        ]
+      },
+      "BookingOrigin": {
+        "type": "string",
+        "enum": [
+          "native",
+          "imported",
+          "imported_history"
+        ]
+      },
       "ReceptionCustomerDto": {
         "type": "object",
         "properties": {
@@ -10637,6 +10835,322 @@
           "outstandingMinor"
         ]
       },
+      "BookingMoveBlock": {
+        "type": "string",
+        "enum": [
+          "held",
+          "ended",
+          "not_active"
+        ]
+      },
+      "MoveActionDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingMoveBlock"
+              }
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "reason"
+        ]
+      },
+      "NoShowBlock": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "not_active"
+        ]
+      },
+      "StrikePreviewDto": {
+        "type": "object",
+        "properties": {
+          "ruleOn": {
+            "type": "boolean"
+          },
+          "adds": {
+            "type": "boolean"
+          },
+          "strikesAfter": {
+            "type": "integer"
+          },
+          "limitCount": {
+            "type": "integer"
+          },
+          "reachesLimit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ruleOn",
+          "adds",
+          "strikesAfter",
+          "limitCount",
+          "reachesLimit"
+        ]
+      },
+      "NoShowPreviewDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoShowBlock"
+              }
+            ]
+          },
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer"
+          },
+          "feeMinor": {
+            "type": "integer"
+          },
+          "debtMinor": {
+            "type": "integer"
+          },
+          "refundMinor": {
+            "type": "integer"
+          },
+          "refundAllowed": {
+            "type": "boolean"
+          },
+          "strike": {
+            "$ref": "#/components/schemas/StrikePreviewDto"
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "feeKind",
+          "feeValue",
+          "feeMinor",
+          "debtMinor",
+          "refundMinor",
+          "refundAllowed",
+          "strike"
+        ]
+      },
+      "StaffCancelBlock": {
+        "type": "string",
+        "enum": [
+          "started",
+          "not_active"
+        ]
+      },
+      "StaffCancelFree": {
+        "type": "string",
+        "enum": [
+          "closure",
+          "outside_hours"
+        ]
+      },
+      "StaffCancelPreviewDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffCancelBlock"
+              }
+            ]
+          },
+          "feeMinor": {
+            "type": "integer"
+          },
+          "tierBeforeStartMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "free": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffCancelFree"
+              }
+            ]
+          },
+          "waivable": {
+            "type": "boolean"
+          },
+          "debtMinor": {
+            "type": "integer"
+          },
+          "refundMinor": {
+            "type": "integer"
+          },
+          "refundTarget": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "refundAllowed": {
+            "type": "boolean"
+          },
+          "strike": {
+            "$ref": "#/components/schemas/StrikePreviewDto"
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "feeMinor",
+          "tierBeforeStartMinutes",
+          "free",
+          "waivable",
+          "debtMinor",
+          "refundMinor",
+          "refundTarget",
+          "refundAllowed",
+          "strike"
+        ]
+      },
+      "ReceptionActionsDto": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "$ref": "#/components/schemas/MoveActionDto"
+          },
+          "noShow": {
+            "$ref": "#/components/schemas/NoShowPreviewDto"
+          },
+          "cancel": {
+            "$ref": "#/components/schemas/StaffCancelPreviewDto"
+          }
+        },
+        "required": [
+          "move",
+          "noShow",
+          "cancel"
+        ]
+      },
+      "BookingEventKind": {
+        "type": "string",
+        "enum": [
+          "created",
+          "status_changed",
+          "hold_released",
+          "moved",
+          "fee_waived",
+          "limit_lifted"
+        ]
+      },
+      "BookingActorKind": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "staff",
+          "platform_admin",
+          "system",
+          "import"
+        ]
+      },
+      "BookingHistoryDetailsDto": {
+        "type": "object",
+        "properties": {
+          "fromResourceName": {
+            "type": "string"
+          },
+          "fromStartMinute": {
+            "type": "integer"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "feeMinor": {
+            "type": "integer"
+          },
+          "refundMinor": {
+            "type": "integer"
+          },
+          "waivedFeeMinor": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "BookingHistoryDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingEventKind"
+              }
+            ]
+          },
+          "fromStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "toStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "actorKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingActorKind"
+              }
+            ]
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {
+            "$ref": "#/components/schemas/BookingHistoryDetailsDto"
+          }
+        },
+        "required": [
+          "kind",
+          "fromStatus",
+          "toStatus",
+          "actorKind",
+          "actorName",
+          "at",
+          "details"
+        ]
+      },
       "ReceptionBookingDto": {
         "type": "object",
         "properties": {
@@ -10681,6 +11195,31 @@
               }
             ]
           },
+          "attention": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarAttention"
+              }
+            ]
+          },
+          "flags": {
+            "$ref": "#/components/schemas/ReceptionFlagsDto"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingSource"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingOrigin"
+              }
+            ]
+          },
           "customer": {
             "$ref": "#/components/schemas/ReceptionCustomerDto"
           },
@@ -10702,6 +11241,18 @@
           },
           "payment": {
             "$ref": "#/components/schemas/ReceptionPaymentDto"
+          },
+          "customerDebtMinor": {
+            "type": "integer"
+          },
+          "actions": {
+            "$ref": "#/components/schemas/ReceptionActionsDto"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingHistoryDto"
+            }
           }
         },
         "required": [
@@ -10716,12 +11267,19 @@
           "resource",
           "version",
           "status",
+          "attention",
+          "flags",
+          "source",
+          "origin",
           "customer",
           "createdByName",
           "payLater",
           "lines",
           "totalMinor",
-          "payment"
+          "payment",
+          "customerDebtMinor",
+          "actions",
+          "history"
         ]
       },
       "CalendarCourtDto": {
@@ -10837,14 +11395,6 @@
           "startsAt"
         ]
       },
-      "ClosureReasonKind": {
-        "type": "string",
-        "enum": [
-          "repair",
-          "tournament",
-          "other"
-        ]
-      },
       "CalendarClosureDto": {
         "type": "object",
         "properties": {
@@ -10929,31 +11479,6 @@
           "open",
           "closures",
           "bookable"
-        ]
-      },
-      "BookingSource": {
-        "type": "string",
-        "enum": [
-          "online",
-          "desk"
-        ]
-      },
-      "BookingOrigin": {
-        "type": "string",
-        "enum": [
-          "native",
-          "imported",
-          "imported_history"
-        ]
-      },
-      "CalendarAttention": {
-        "type": "string",
-        "enum": [
-          "no_show",
-          "closure",
-          "outside_hours",
-          "verify_benefit",
-          "unpaid"
         ]
       },
       "CalendarPaymentDto": {
@@ -11359,6 +11884,195 @@
           "todayDate",
           "days",
           "bookings"
+        ]
+      },
+      "GroupJoinRule": {
+        "type": "string",
+        "enum": [
+          "automatic",
+          "manual",
+          "desk_verified"
+        ]
+      },
+      "HoverGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "joinRule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupJoinRule"
+              }
+            ]
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "joinRule",
+          "validUntil"
+        ]
+      },
+      "HoverBookingDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "activityName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "startMinute",
+          "endMinute",
+          "resourceName",
+          "activityName"
+        ]
+      },
+      "HoverPaymentDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "settledMinor": {
+            "type": "integer"
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          },
+          "payLater": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "totalMinor",
+          "settledMinor",
+          "outstandingMinor",
+          "payLater"
+        ]
+      },
+      "CustomerStanding": {
+        "type": "string",
+        "enum": [
+          "blocked",
+          "limited"
+        ]
+      },
+      "HoverNoteDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "authorName",
+          "createdAt"
+        ]
+      },
+      "BookingHoverDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReceptionCustomerDto"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoverGroupDto"
+            }
+          },
+          "booking": {
+            "$ref": "#/components/schemas/HoverBookingDto"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "payment": {
+            "$ref": "#/components/schemas/HoverPaymentDto"
+          },
+          "debtMinor": {
+            "type": "integer"
+          },
+          "standing": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerStanding"
+              }
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoverNoteDto"
+            }
+          },
+          "noteCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookingId",
+          "customer",
+          "groups",
+          "booking",
+          "status",
+          "holdExpiresAt",
+          "payment",
+          "debtMinor",
+          "standing",
+          "notes",
+          "noteCount"
         ]
       },
       "SeasonDto": {
@@ -12951,14 +13665,6 @@
           "lastName",
           "phone",
           "email"
-        ]
-      },
-      "GroupJoinRule": {
-        "type": "string",
-        "enum": [
-          "automatic",
-          "manual",
-          "desk_verified"
         ]
       },
       "GroupValidityKind": {
@@ -15403,13 +16109,6 @@
           "startMinute",
           "activityName",
           "resourceName"
-        ]
-      },
-      "CustomerStanding": {
-        "type": "string",
-        "enum": [
-          "blocked",
-          "limited"
         ]
       },
       "CustomerHitDto": {

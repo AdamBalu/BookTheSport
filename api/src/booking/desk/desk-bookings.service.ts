@@ -37,7 +37,7 @@ import { CreateDeskBookingDto, DeskPayLaterDto, DeskPayLaterQuery } from './desk
 import { DeskPaymentEnum } from './desk-bookings.enum'
 import { deskMinutes, isOnSlotGrid, startsInTime } from './desk-rules'
 import { ReceptionBookingDto } from './reception-booking.dto'
-import { RECEPTION_BOOKING_SELECT, ReceptionBookingMapper } from './reception-booking.mapper'
+import { ReceptionBookingsService } from './reception-bookings.service'
 
 const MINUTE_MS = 60_000
 
@@ -79,7 +79,7 @@ export class DeskBookingsService {
     private readonly locks: CustomerProfileLock,
     private readonly walkIns: WalkInService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
-    private readonly mapper: ReceptionBookingMapper,
+    private readonly panels: ReceptionBookingsService,
   ) {}
 
   /** `GET /reception/bookings/pay-later` (BKG-5): what the dialog offers for this customer, activity and date. */
@@ -218,13 +218,7 @@ export class DeskBookingsService {
     await this.settlement.bookingConfirmed(tx, { orderId: order.id, totalMinor: quote.totalMinor })
 
     // (10) The panel's answer, without a `booking_view`: the creator has just entered the data.
-    const row = await tx.booking.findUniqueOrThrow({ where: { id: booking.id }, select: RECEPTION_BOOKING_SELECT })
-    const settled = await this.settlement.settled(tx, [order.id])
-    return this.mapper.mapReceptionBookingToDto(row, {
-      timezone: centre.timezone,
-      settledMinor: settled.get(order.id) ?? 0,
-      now,
-    })
+    return this.panels.panel(tx, booking.id, now)
   }
 
   /**
