@@ -1,8 +1,9 @@
 import { applyDecorators } from '@nestjs/common'
 import { ApiProperty } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsEnum,
@@ -19,31 +20,53 @@ import { IsBookingStart } from '../../common/validation/is-booking-start.decorat
 import { BookingAddOnReqDto, BookingPriceDto } from '../availability/booking-availability.dto'
 import { BookingSurfaceEnum, RemainderMethodEnum } from '../availability/booking-availability.enum'
 import { BookingChargeUnitEnum, BookingStatusEnum } from './bookings.enum'
+import { COURT_LIMIT_MAX } from './court-limit'
 
 /** Design §11.1 (abuse): ≤ 30 add-ons and ≤ 480 minutes bound the work of one hold or confirmation. */
 const ADD_ONS_MAX = 30
 const MINUTES_MAX = 480
 const FINGERPRINT = /^[0-9a-f]{64}$/
-/** The add-ons of a confirmation, as the price check takes them: distinct, of the activity, offered online. */
+const lowerCase = (value: unknown): unknown => (typeof value === 'string' ? value.toLowerCase() : value)
+
+/** An add-on of one booking of the order (design §18.3): each court's lines stay its own. */
+export class OrderAddOnReqDto extends BookingAddOnReqDto {
+  /** A booking of this order (another id → 404). */
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  bookingId: string
+}
+
+/** The add-ons of a confirmation: distinct per (booking, add-on), of the activity, offered online. */
 const AddOnsProperty = () =>
   applyDecorators(
-    ApiProperty({ type: [BookingAddOnReqDto], maxItems: ADD_ONS_MAX }),
+    ApiProperty({ type: [OrderAddOnReqDto], maxItems: ADD_ONS_MAX }),
     IsArray(),
     ArrayMaxSize(ADD_ONS_MAX),
-    ArrayUnique((addOn: BookingAddOnReqDto | null) => addOn?.addOnId),
+    ArrayUnique((addOn: OrderAddOnReqDto | null) =>
+      addOn ? [lowerCase(addOn.bookingId), lowerCase(addOn.addOnId)].join(':') : addOn,
+    ),
     ValidateNested({ each: true }),
-    Type(() => BookingAddOnReqDto),
+    Type(() => OrderAddOnReqDto),
   )
 
-/** `POST /bookings`: the time to hold. No price, no status, no profile: the server decides them (XC-8). */
+/**
+ * `POST /bookings`: the time to hold on 1–8 distinct courts (design §18.1; the caller's court limit bounds it further,
+ * 409 HOLD_LIMIT_REACHED). No price, no status, no profile: the server decides them (XC-8).
+ */
 export class CreateHoldDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   activityId: string
 
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
-  resourceId: string
+  /** Distinct courts that serve the activity; the order lists them in display order. */
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: COURT_LIMIT_MAX, uniqueItems: true })
+  @Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value.map(lowerCase) : value))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(COURT_LIMIT_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  resourceIds: string[]
 
   /** On the activity's slot grid from local midnight; taken from the api's slot data, never built by the client. */
   @ApiProperty({ format: 'date-time' })
@@ -59,12 +82,13 @@ export class CreateHoldDto {
 }
 
 /**
- * `POST /bookings/:bookingId/confirm`: how the remainder is settled, the chosen add-ons, the fingerprint of the price
- * the customer saw (PRC-7: a different re-quote is 409 PRICE_CHANGED) and the terms version accepted when asked.
+ * `POST /bookings/orders/:orderId/confirm`: how the remainder is settled (once for the order), the chosen add-ons per
+ * booking, the order fingerprint of the price the customer saw (PRC-7: a different re-quote is 409 PRICE_CHANGED) and
+ * the terms version accepted when asked.
  */
-export class ConfirmBookingDto {
+export class ConfirmOrderDto {
   @AddOnsProperty()
-  addOns: BookingAddOnReqDto[]
+  addOns: OrderAddOnReqDto[]
 
   @ApiProperty({ enum: RemainderMethodEnum, enumName: 'RemainderMethod' })
   @IsEnum(RemainderMethodEnum)
@@ -74,9 +98,9 @@ export class ConfirmBookingDto {
   @Matches(FINGERPRINT, { message: 'expectedFingerprint must be 64 lower-case hex digits.' })
   expectedFingerprint: string
 
-  /** `HeldBookingDto.termsConsent.version` when it was set; null otherwise. */
+  /** `HeldOrderDto.termsConsent.version` when it was set; null otherwise. */
   @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
-  @ValidateIf((_dto: ConfirmBookingDto, value: unknown) => value !== null)
+  @ValidateIf((_dto: ConfirmOrderDto, value: unknown) => value !== null)
   @IsInt()
   @Min(1)
   acceptTermsVersion: number | null
@@ -128,16 +152,10 @@ export class TermsConsentDto {
   version: number
 }
 
-/** Where a booking lies in the centre's calendar (ADR-0037): its local date and minutes, and its instants. */
-export class BookingWhenDto {
-  @ApiProperty({ format: 'uuid' })
-  id: string
-
+/** When a booking or an order takes place in the centre's calendar (ADR-0037): its local date and minutes, its instants. */
+export class BookingSpanDto {
   @ApiProperty({ type: BookingActivityRefDto })
   activity: BookingActivityRefDto
-
-  @ApiProperty({ type: BookingResourceRefDto })
-  resource: BookingResourceRefDto
 
   /** The centre-local date of the start. */
   @ApiProperty({ format: 'date' })
@@ -160,10 +178,35 @@ export class BookingWhenDto {
   minutes: number
 }
 
-/** `POST /bookings`: the held time and what the checkout needs (design §4). */
-export class HeldBookingDto extends BookingWhenDto {
+/** Where a booking lies: its court and its span. */
+export class BookingWhenDto extends BookingSpanDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  @ApiProperty({ type: BookingResourceRefDto })
+  resource: BookingResourceRefDto
+}
+
+/** One held court of an order. */
+export class HeldOrderBookingDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  @ApiProperty({ type: BookingResourceRefDto })
+  resource: BookingResourceRefDto
+}
+
+/** `POST /bookings`, `GET /bookings/orders/:orderId`: the held order and what the checkout needs (design §18.3). */
+export class HeldOrderDto extends BookingSpanDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string
+
   @ApiProperty({ enum: [BookingStatusEnum.HELD] })
   status: BookingStatusEnum.HELD
+
+  /** In court display order. */
+  @ApiProperty({ type: [HeldOrderBookingDto] })
+  bookings: HeldOrderBookingDto[]
 
   @ApiProperty({ type: Date })
   holdExpiresAt: Date
@@ -172,6 +215,7 @@ export class HeldBookingDto extends BookingWhenDto {
   @ApiProperty({ type: Date })
   serverNow: Date
 
+  /** The order quote without add-ons; `courts` per booking in display order. */
   @ApiProperty({ type: BookingPriceDto })
   price: BookingPriceDto
 

@@ -1,6 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { Prisma } from '../../../generated/prisma'
 import { fromLocalDate, LocalDate } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 
@@ -15,6 +16,26 @@ export enum PayLaterReasonEnum {
 }
 
 /**
+ * The profile's memberships valid on the date of play (pricing Choice 37) and not revoked by `now`: the memberships pay
+ * later (§2.6) and the court limit (§18.2) read.
+ */
+export function validMembershipsOn(
+  profileId: string,
+  date: LocalDate,
+  now: Date,
+): Prisma.CustomerGroupMembershipWhereInput {
+  const day = fromLocalDate(date)
+  return {
+    customerProfileId: profileId,
+    validFrom: { lte: day },
+    AND: [
+      { OR: [{ validUntil: null }, { validUntil: { gte: day } }] },
+      { OR: [{ revokedAt: null }, { revokedAt: { gt: now } }] },
+    ],
+  }
+}
+
+/**
  * BKG-5 (customer-booking design §2.6, architect's call 5): a profile may pay later for an activity on a date of play
  * when the activity allows it for everyone, when it holds a membership valid on that date (pricing Choice 37, not
  * revoked by `now`) in a non-archived group that allows it, or when staff marked it trusted. The union of the three;
@@ -26,17 +47,8 @@ export async function payLaterReason(
 ): Promise<PayLaterReasonEnum | null> {
   const activity = await tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: { payLaterAllowed: true } })
   if (activity.payLaterAllowed) return PayLaterReasonEnum.ACTIVITY
-  const day = fromLocalDate(date)
   const membership = await tx.customerGroupMembership.findFirst({
-    where: {
-      customerProfileId: profileId,
-      validFrom: { lte: day },
-      AND: [
-        { OR: [{ validUntil: null }, { validUntil: { gte: day } }] },
-        { OR: [{ revokedAt: null }, { revokedAt: { gt: now } }] },
-      ],
-      group: { archivedAt: null, payLaterAllowed: true },
-    },
+    where: { ...validMembershipsOn(profileId, date, now), group: { archivedAt: null, payLaterAllowed: true } },
     select: { id: true },
   })
   if (membership) return PayLaterReasonEnum.GROUP

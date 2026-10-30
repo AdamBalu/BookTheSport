@@ -17,7 +17,7 @@ import { FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enu
 /** The `CentreSettings` columns the rules form edits (customer-booking design §2.5). */
 export type BookingSettingsFields = Pick<
   CentreSettings,
-  'holdMinutes' | 'lateCancelLimitCount' | 'lateCancelPeriodDays' | 'lateCancelDepositMinor'
+  'holdMinutes' | 'lateCancelLimitCount' | 'lateCancelPeriodDays' | 'lateCancelDepositMinor' | 'maxCourtsAtOnce'
 >
 
 export type PolicyWithTiers = CancellationPolicy & { tiers: CancellationTier[] }
@@ -28,6 +28,8 @@ export interface BookingRulesExtra {
   activityIds: string[]
   groupIds: string[]
   trustedProfileCount: number
+  /** Live groups with a court limit override, by sort order. */
+  courtLimitGroups: { id: string; maxCourtsAtOnce: number }[]
 }
 
 interface PolicyCreateExtra {
@@ -123,6 +125,10 @@ export class BookingRulesMapper {
         periodDays: settings.lateCancelPeriodDays,
         depositMinor: settings.lateCancelDepositMinor,
       },
+      courtLimit: {
+        centre: settings.maxCourtsAtOnce,
+        groups: extra.courtLimitGroups.map((group) => ({ groupId: group.id, limit: group.maxCourtsAtOnce })),
+      },
     }
   }
 
@@ -172,6 +178,7 @@ export class BookingRulesMapper {
       lateCancelLimitCount: dto.lateCancel.count,
       lateCancelPeriodDays: dto.lateCancel.periodDays,
       lateCancelDepositMinor: dto.lateCancel.depositMinor,
+      maxCourtsAtOnce: dto.courtLimit.centre,
     }
   }
 

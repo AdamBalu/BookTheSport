@@ -7,7 +7,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
-import { BOOKINGS_PATH, MAX_LIVE_HOLDS } from '../../src/booking/config'
+import { BOOKINGS_PATH, CONFIRM_PATH, HOLD_PATH, ORDERS_PATH } from '../../src/booking/config'
 import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -25,6 +25,9 @@ const PROFILES = 10
 const DAY = 86_400_000
 
 const SLOT_TAKEN = { statusCode: 409, code: 'SLOT_TAKEN', message: 'Someone else has just booked this time.' }
+/** The test centre's court limit: the column default (design §18.2). */
+const COURT_LIMIT = 4
+const orderPath = (orderId: string, action: string) => `/${BOOKINGS_PATH}/${ORDERS_PATH}/${orderId}/${action}`
 
 /**
  * XC-7 on the real PostgreSQL (design §6): the exclusion constraint `booking_no_overlap` is the guarantee, the service's
@@ -76,15 +79,24 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
     await app.close()
   })
 
-  const hold = (i: number, resource: number, time: string, minutes = 60) =>
+  const holdOn = (i: number, resources: number[], time: string, minutes = 60) =>
     request(app.getHttpServer())
       .post(centreUrl('jih', `/${BOOKINGS_PATH}`))
       .set(getAuthHeader('test-customer', { subject: subjects[i] }))
-      .send({ activityId: ACT.squash, resourceId: court(resource), startsAt: jihAt(day, time).toISOString(), minutes })
+      .send({
+        activityId: ACT.squash,
+        resourceIds: resources.map(court),
+        startsAt: jihAt(day, time).toISOString(),
+        minutes,
+      })
+  const hold = (i: number, resource: number, time: string, minutes = 60) => holdOn(i, [resource], time, minutes)
+  /** The one booking of a one-court hold answer. */
+  const bookingOf = (res: request.Response): string =>
+    (res.body as { bookings: { id: string }[] }).bookings[0]?.id ?? ''
 
-  const confirm = (i: number, id: string, fingerprint: string) =>
+  const confirm = (i: number, orderId: string, fingerprint: string) =>
     request(app.getHttpServer())
-      .post(centreUrl('jih', `/${BOOKINGS_PATH}/${id}/confirm`))
+      .post(centreUrl('jih', orderPath(orderId, CONFIRM_PATH)))
       .set(getAuthHeader('test-customer', { subject: subjects[i] }))
       // The racers never signed the centre's terms (version 1): they accept them here.
       .send({ remainder: 'pay_later', addOns: [], expectedFingerprint: fingerprint, acceptTermsVersion: 1 })
@@ -109,11 +121,35 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
   it('ten parallel holds of one slot by ten customers: exactly one 201, nine 409 SLOT_TAKEN', async () => {
     const responses = await Promise.all(Array.from({ length: PROFILES }, (_, i) => hold(i, 1, '19:00')))
     expect(outcome(responses)).toEqual({ created: 1, taken: 9, other: [] })
-    for (const res of responses.filter((r) => r.status === 409)) expect(res.body).toEqual(SLOT_TAKEN)
+    for (const res of responses.filter((r) => r.status === 409))
+      expect(res.body).toEqual({ ...SLOT_TAKEN, details: [court(1)] })
     const active = await inCentre(db, JIH, (tx) =>
       tx.booking.count({ where: { centreId: JIH, resourceId: court(1), status: 'held' } }),
     )
     expect(active).toBe(1)
+  })
+
+  it('{Kurt 4, Kurt 5} against {Kurt 5, Kurt 6} in parallel: exactly one order wins, the loser writes nothing', async () => {
+    for (const time of ['20:00', '21:00']) {
+      const responses = await Promise.all([holdOn(6, [4, 5], time), holdOn(7, [5, 6], time)])
+      expect(outcome(responses)).toEqual({ created: 1, taken: 1, other: [] })
+      const loser = responses.findIndex((res) => res.status === 409)
+      expect(responses[loser]?.body).toEqual({ ...SLOT_TAKEN, details: [court(5)] })
+      const rows = await inCentre(db, JIH, (tx) =>
+        tx.booking.findMany({
+          where: { centreId: JIH, startsAt: jihAt(day, time), resourceId: { in: [4, 5, 6].map(court) } },
+          select: { resourceId: true, bookerProfileId: true, orderId: true },
+          orderBy: { resourceId: 'asc' },
+        }),
+      )
+      const winner = profileIds[loser === 0 ? 7 : 6] ?? ''
+      expect(rows.map((row) => row.bookerProfileId)).toEqual([winner, winner])
+      expect(new Set(rows.map((row) => row.orderId)).size).toBe(1)
+      const loserOrders = await inCentre(db, JIH, (tx) =>
+        tx.order.count({ where: { customerProfileId: profileIds[loser === 0 ? 6 : 7] ?? '' } }),
+      )
+      expect(loserOrders).toBe(0)
+    }
   })
 
   it('two overlapping (not equal) windows in parallel: one 201', async () => {
@@ -173,23 +209,23 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
     expect(await second).toBe('booking_no_overlap')
   })
 
-  it(`ten parallel holds by one customer on ten windows: exactly ${String(MAX_LIVE_HOLDS)} held, the rest 409 HOLD_LIMIT_REACHED`, async () => {
+  it(`ten parallel holds by one customer on ten windows: exactly ${String(COURT_LIMIT)} held, the rest 409 HOLD_LIMIT_REACHED`, async () => {
     // Holds of one profile run one at a time (its row lock), so the cap is counted race-free.
     const windows = [1, 2, 3, 4, 5].flatMap((resource): [number, string][] => [
       [resource, '10:00'],
       [resource, '12:00'],
     ])
     const responses = await Promise.all(windows.map(([resource, time]) => hold(3, resource, time)))
-    expect(responses.filter((res) => res.status === 201)).toHaveLength(MAX_LIVE_HOLDS)
+    expect(responses.filter((res) => res.status === 201)).toHaveLength(COURT_LIMIT)
     const refused = responses.filter((res) => res.status !== 201).map((res) => ({ status: res.status, body: res.body }))
     expect(refused).toEqual(
-      Array.from({ length: windows.length - MAX_LIVE_HOLDS }, () => ({
+      Array.from({ length: windows.length - COURT_LIMIT }, () => ({
         status: 409,
         body: {
           statusCode: 409,
           code: 'HOLD_LIMIT_REACHED',
-          message: 'You already hold the most times at once; book or release one of them first.',
-          details: [String(MAX_LIVE_HOLDS)],
+          message: 'You can hold at most 4 courts at once; book or release the others first.',
+          details: [String(COURT_LIMIT)],
         },
       })),
     )
@@ -199,7 +235,7 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
         select: { status: true, events: { select: { kind: true } } },
       }),
     )
-    expect(rows.map((row) => row.status)).toEqual(Array.from({ length: MAX_LIVE_HOLDS }, () => 'held'))
+    expect(rows.map((row) => row.status)).toEqual(Array.from({ length: COURT_LIMIT }, () => 'held'))
     expect(rows.flatMap((row) => row.events).filter((event) => event.kind === 'hold_released')).toEqual([])
   })
 
@@ -213,10 +249,10 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
     for (const time of ['14:00', '15:00', '16:00']) {
       const held = await hold(4, 6, time).expect(201)
       const [confirmed] = await Promise.all([
-        confirm(4, held.body.id as string, held.body.price.fingerprint as string),
+        confirm(4, held.body.orderId as string, held.body.price.fingerprint as string),
         sweep(),
       ])
-      const row = await stateOf(held.body.id as string)
+      const row = await stateOf(bookingOf(held))
       if (confirmed.status === 200) expect(row.status).toBe('confirmed_unpaid')
       else {
         expect({ status: confirmed.status, code: confirmed.body.code }).toEqual({ status: 409, code: 'HOLD_EXPIRED' })
@@ -229,14 +265,14 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
   it('a confirmation racing a release: one of them wins, never both', async () => {
     for (const time of ['08:00', '09:00', '11:00']) {
       const held = await hold(5, 6, time).expect(201)
-      const id = held.body.id as string
+      const orderId = held.body.orderId as string
       const [confirmed, released] = await Promise.all([
-        confirm(5, id, held.body.price.fingerprint as string),
+        confirm(5, orderId, held.body.price.fingerprint as string),
         request(app.getHttpServer())
-          .delete(centreUrl('jih', `/${BOOKINGS_PATH}/${id}/hold`))
+          .delete(centreUrl('jih', orderPath(orderId, HOLD_PATH)))
           .set(getAuthHeader('test-customer', { subject: subjects[5] })),
       ])
-      const row = await stateOf(id)
+      const row = await stateOf(bookingOf(held))
       if (confirmed.status === 200) {
         expect({ released: released.status, code: released.body.code, row: row.status }).toEqual({
           released: 409,

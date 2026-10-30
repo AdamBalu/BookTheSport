@@ -25,7 +25,8 @@ const ICS_TYPE = 'text/calendar; charset=utf-8'
 
 const bookingNotFound = () =>
   new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The booking was not found.')
-const orderNotFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The order was not found.')
+export const orderNotFound = () =>
+  new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The order was not found.')
 
 /** Upcoming (design §2.1): active, not held, not imported history, and not over yet. */
 const upcomingWhere = (now: Date): Prisma.BookingWhereInput => ({
@@ -181,7 +182,8 @@ export class MyBookingsService {
     const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: MY_BOOKING_SELECT })
     const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
     const emailQueued = await tx.notificationOutbox.count({
-      where: { dedupeKey: `${NotificationKind.booking_confirmed}:${row.id}` },
+      // One `booking_confirmed` row per order (design §18.4).
+      where: { dedupeKey: `${NotificationKind.booking_confirmed}:${row.orderId}` },
     })
     return this.mapper.mapMyBookingToDto(row, {
       timezone: this.callers.centre().timezone,

@@ -177,6 +177,7 @@ export class BookingAvailabilityService {
       prices,
       alternatives: await this.alternatives(activity, day, state, profileId, calendar),
       me: await this.me(profileId, activity.id, day.date, calendar),
+      courtLimit: await this.courtLimit(profileId, day.date, calendar),
     })
   }
 
@@ -200,29 +201,47 @@ export class BookingAvailabilityService {
       rows: slotGridOf(day, query.minutes, calendar.now),
       alternatives: await this.alternatives(activity, day, state, profileId, calendar),
       me: await this.me(profileId, activity.id, day.date, calendar),
+      courtLimit: await this.courtLimit(profileId, day.date, calendar),
     })
   }
 
   /**
-   * `POST /booking/price`: the quote for the caller's groups with online add-ons only (pricing's errors pass through;
-   * availability is not checked), and what the caller can finish it with (BKG-5, design §7.2).
+   * `POST /booking/price`: one quote per court for the caller's groups with online add-ons only (pricing's errors pass
+   * through; availability is not checked), the courts in display order, and what the caller can finish it with
+   * (BKG-5, design §7.2, §18.3).
    */
   async getPrice(body: BookingPriceRequestDto): Promise<BookingPriceDto> {
     const calendar = this.calendar()
     const profileId = await this.callerProfileId()
     const startsAt = new Date(body.startsAt)
-    const { quote } = await this.pricing.quote(
-      {
-        activityId: body.activityId,
-        resourceId: body.resourceId,
-        startsAt,
-        minutes: body.minutes,
-        addOns: body.addOns.map(({ addOnId, quantity }) => ({ addOnId, quantity })),
-        customerProfileId: profileId,
-        onlineOnly: true,
-      },
-      calendar.now,
+    const requested =
+      body.courts ?? (body.resourceId === undefined ? [] : [{ resourceId: body.resourceId, addOns: body.addOns ?? [] }])
+    const order = await this.txHost.tx.resource.findMany({
+      where: { id: { in: requested.map((court) => court.resourceId) } },
+      select: { id: true, sortOrder: true },
+    })
+    const rank = (id: string) => order.find((resource) => resource.id === id)?.sortOrder ?? Number.MAX_SAFE_INTEGER
+    const courts = [...requested].sort(
+      (a, b) =>
+        rank(a.resourceId) - rank(b.resourceId) ||
+        (a.resourceId < b.resourceId ? -1 : a.resourceId > b.resourceId ? 1 : 0),
     )
+    const quotes = []
+    for (const court of courts) {
+      const { quote } = await this.pricing.quote(
+        {
+          activityId: body.activityId,
+          resourceId: court.resourceId,
+          startsAt,
+          minutes: body.minutes,
+          addOns: court.addOns.map(({ addOnId, quantity }) => ({ addOnId, quantity })),
+          customerProfileId: profileId,
+          onlineOnly: true,
+        },
+        calendar.now,
+      )
+      quotes.push({ resourceId: court.resourceId, quote })
+    }
     const checkout =
       profileId === null
         ? null
@@ -232,7 +251,11 @@ export class BookingAvailabilityService {
             date: localPartsOf(startsAt, calendar.tz).date,
             now: calendar.now,
           })
-    return this.mapper.mapPriceToDto(quote, { checkout })
+    return this.mapper.mapPriceToDto(quotes, { checkout })
+  }
+
+  private courtLimit(profileId: string | null, date: LocalDate, calendar: Calendar): Promise<number> {
+    return this.checkout.courtLimit(this.txHost.tx, { profileId, date, now: calendar.now })
   }
 
   private calendar(): Calendar {

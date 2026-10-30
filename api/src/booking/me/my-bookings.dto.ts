@@ -145,7 +145,28 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: CancellationPreviewDto, nullable: true })
   cancellation: CancellationPreviewDto | null
 
-  /** A `booking_confirmed` e-mail row was written ("Potvrzení jsme poslali na …"; sent by notifications). */
+  /** The order's `booking_confirmed` e-mail row was written ("Potvrzení jsme poslali na …"; sent by notifications). */
+  @ApiProperty()
+  emailQueued: boolean
+}
+
+/** `POST /bookings/orders/:orderId/confirm`, `GET /me/orders/:orderId`: one order of N courts (design §18.3). */
+export class MyOrderDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string
+
+  /** In court display order; each has its own status, QR code and cancellation (design §18.6). */
+  @ApiProperty({ type: [MyBookingDto] })
+  bookings: MyBookingDto[]
+
+  /** Σ the bookings' own price lines. */
+  @ApiProperty({ type: 'integer' })
+  totalMinor: number
+
+  @ApiProperty({ type: BookingPaymentDto })
+  payment: BookingPaymentDto
+
+  /** The order's one `booking_confirmed` e-mail row was written. */
   @ApiProperty()
   emailQueued: boolean
 }

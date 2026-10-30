@@ -973,6 +973,8 @@ model CustomerGroup {
   validityMonths  Int?                      @map("validity_months")
   /// BKG-5 (customer-booking design §2.6): members valid on the date of play may pay later.
   payLaterAllowed Boolean                   @default(false) @map("pay_later_allowed")
+  /// §18.2: more courts at once for members valid on the date of play (1–8; null = the centre default). Hand-SQL CHECK customer_group_max_courts_range.
+  maxCourtsAtOnce Int?                      @map("max_courts_at_once")
   archivedAt      DateTime?                 @map("archived_at") @db.Timestamptz(3)
   centre          Centre                    @relation(fields: [centreId], references: [id], onDelete: Restrict)
   memberships     CustomerGroupMembership[]
@@ -1271,6 +1273,8 @@ model CentreSettings {
   lateCancelLimitCount   Int    @default(0) @map("late_cancel_limit_count")
   lateCancelPeriodDays   Int    @default(90) @map("late_cancel_period_days")
   lateCancelDepositMinor Int    @default(0) @map("late_cancel_deposit_minor")
+  /// §18.2: courts per selection and live held bookings per customer (1–8). Hand-SQL CHECK centre_settings_max_courts_range.
+  maxCourtsAtOnce        Int    @default(4) @map("max_courts_at_once")
   centre                 Centre @relation(fields: [centreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)

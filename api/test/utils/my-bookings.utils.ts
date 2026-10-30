@@ -8,7 +8,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
-import { BOOKINGS_PATH, CONFIRM_PATH } from '../../src/booking/config'
+import { BOOKINGS_PATH, CONFIRM_PATH, ORDERS_PATH } from '../../src/booking/config'
 import { LocalDate } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
@@ -24,7 +24,7 @@ export const UNKNOWN_BOOKING = '00000000-0000-4000-8000-00000000dead'
 /** The time a customer holds: Squash on `court(resource)` at `time` of the jih date. */
 export const squashAt = (resource: number, date: LocalDate, time: string, minutes = 60) => ({
   activityId: CATALOGUE_IDS.activities.squash,
-  resourceId: court(resource),
+  resourceIds: [court(resource)],
   startsAt: jihAt(date, time).toISOString(),
   minutes,
 })
@@ -46,7 +46,11 @@ export async function bookingSpecApp(): Promise<{ app: INestApplication; db: Ext
   return { app, db }
 }
 
-/** A booking through the api: hold, then confirm with pay later at the quoted fingerprint; its id. */
+/** The first booking of a hold answer (design §18.3: an order of N courts). */
+export const heldBookingId = (res: request.Response): string =>
+  (res.body as { bookings: { id: string }[] }).bookings[0]?.id ?? ''
+
+/** A booking through the api: hold, then confirm its order with pay later at the quoted fingerprint; its id. */
 export async function bookViaApi(
   app: INestApplication,
   identity: TestUsername,
@@ -58,9 +62,9 @@ export async function bookViaApi(
     .set(getAuthHeader(identity))
     .send(body)
   expect({ status: held.status, body: held.status === 201 ? null : held.body }).toEqual({ status: 201, body: null })
-  const id = held.body.id as string
+  const orderId = held.body.orderId as string
   const confirmed = await request(server)
-    .post(centreUrl('jih', `/${BOOKINGS_PATH}/${id}/${CONFIRM_PATH}`))
+    .post(centreUrl('jih', `/${BOOKINGS_PATH}/${ORDERS_PATH}/${orderId}/${CONFIRM_PATH}`))
     .set(getAuthHeader(identity))
     .send({
       remainder: 'pay_later',
@@ -72,7 +76,7 @@ export async function bookViaApi(
     status: 200,
     body: null,
   })
-  return id
+  return heldBookingId(held)
 }
 
 type TierInput = Omit<Prisma.CancellationTierCreateManyInput, 'centreId' | 'policyId'>

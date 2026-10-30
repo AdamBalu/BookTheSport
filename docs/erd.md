@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — customers
+Last updated: 2026-10-30 — multi-court booking
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -94,6 +94,7 @@ erDiagram
     int lateCancelLimitCount "0 = off"
     int lateCancelPeriodDays
     int lateCancelDepositMinor
+    int maxCourtsAtOnce "default 4; 1–8"
     int reminderLeadHours "default 24; pending: notifications"
     int creditExpiryMonths "nullable; pending: credit"
     bool creditPayoutAllowed "pending: credit"
@@ -322,6 +323,7 @@ erDiagram
     int validUntilMmdd "yearly"
     int validityMonths "months"
     bool payLaterAllowed
+    int maxCourtsAtOnce "nullable; 1–8"
     timestamptz archivedAt
   }
   CustomerGroupMembership {
@@ -432,7 +434,7 @@ erDiagram
     uuid centreId FK
     uuid resourceId FK
     uuid activityId FK
-    uuid orderId FK
+    uuid orderId FK "Order ||--|{ Booking: one order holds 1–8 bookings"
     uuid bookerProfileId FK "booker and payer"
     uuid cancellationPolicyId FK "version at hold time"
     uuid createdByStaffId FK "nullable"
@@ -488,6 +490,7 @@ erDiagram
     uuid id PK
     uuid centreId FK
     bool enabled
+    int maxCourtsAtOnce "nullable; pending: benefit-cards"
     timestamptz archivedAt
   }
   BenefitCoverage {
@@ -869,7 +872,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentreRestore | `platform_centre_restore` | **Platform-level.** One restore of a snapshot into a suspended or absent centre, with its automatic pre-restore snapshot. | XC-6, PLT-3, NFR-10 |
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
-| CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12 |
+| CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit, courts at once); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12, customer-booking §18.2 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
 | UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
@@ -889,7 +892,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | OpeningException | `catalogue_opening_exception` | Date-based exceptions for the centre or one resource: public holidays (closed or changed hours; also the price-grid holiday row), closed days, changed hours. No overlaps per scope. Soft-deleted. | RES-2, PRC-2 |
 | ResourceClosure | `catalogue_resource_closure` | A temporary closure of one resource between two instants with a reason kind and text. Never cancels a booking: affected bookings are those overlapping it, found by query. Soft-deleted. | RES-2, RES-7 |
 | AddOn | `catalogue_add_on` | An optional extra per activity, priced per booking or per hour, offered online or at the desk only. No stock. | RES-5 |
-| CustomerGroup | `pricing_customer_group` | A centre-defined price column with one way in (automatic default, manual, desk-verified) and the validity rule new memberships copy. One default group per centre, created with it. Archived, never deleted. | PRC-3, PRC-4, XC-26 |
+| CustomerGroup | `pricing_customer_group` | A centre-defined price column with one way in (automatic default, manual, desk-verified) and the validity rule new memberships copy. One default group per centre, created with it. Carries the pay-later flag and an optional higher court limit for its members. Archived, never deleted. | PRC-3, PRC-4, XC-26, BKG-5, customer-booking §18.2 |
 | CustomerGroupMembership | `pricing_group_membership` | A profile's membership with validFrom/validUntil copied at grant, valid on the date of play; revoked, never deleted; no overlap per profile and group. | PRC-3, PRC-4, STU-1, MEM-1, XC-26, XC-27 |
 | PriceList | `pricing_price_list` | A named grid for one activity over a date range with VAT rate, unit and an optional resource-attribute filter. Drafts are edited; published lists are immutable and superseded from an effective date; published lists of one activity and filter never overlap (exclusion). | PRC-1, PRC-2, PRC-8, RES-8, XC-26 |
 | PriceRow | `pricing_price_row` | A day set (weekdays and/or public holidays) × a band in minutes of the local day; no overlap per weekday within a list. | PRC-2, PRC-5, PRC-10 |
@@ -898,7 +901,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | DiscountRule | `pricing_discount_rule` | A discount evaluated by the pricing engine beside the grid: percent or amount, a stackable flag, and typed jsonb conditions. Version 1 uses it behind discount codes. P4 sibling and repeat-week rules are more rows. | XC-25, VOU-2, PRC-7 |
 | CancellationPolicy | `booking_cancellation_policy` | The centre's fee tiers and refund target as a version; every change inserts a new version and archives the previous one; a booking keeps the version it was held under. | BKG-6, XC-25, XC-26 |
 | CancellationTier | `booking_cancellation_tier` | A fee tier: before-start threshold in any unit, percent or fixed fee; exactly one no-show tier per policy. | BKG-6, BKG-9, XC-25 |
-| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. A held row past its expiry counts as expired for every reader; insert paths expire overlapping stale holds before writing. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, XC-27 |
+| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot; one order holds the 1–8 courts of one selection, each booking with its own lines, status and QR), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. A held row past its expiry counts as expired for every reader; insert paths expire overlapping stale holds before writing. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, XC-27 |
 | BookingParticipant | `booking_participant` | Join table of who attends: a booking × a person. Version 1 has one row (the booker's self person). | XC-25 |
 | BookingEvent | `booking_event` | Append-only history of status changes, released holds, moves, fee waivers and lifted limits, with who and when; `limitStrike` marks late cancellations and no-shows counted by BKG-7. | BKG-10, BKG-7, BKG-8, BKG-9 |
 | BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day or part of it (afternoon, evening); one live watch per profile, activity and day; dead once the day passes. | BKG-16 |
@@ -1055,6 +1058,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 56. **A merge moves ownership and leaves evidence.** Mutable rows that belong to the customer re-point to the survivor; append-only rows and the duplicate's self person stay and are reached through `mergedIntoId`. Alternative: re-point everything, or union at every reader. Why: append-only tables cannot be updated by design, and eligibility, debt, strikes and prices must see one profile without each reader knowing about merges.
 57. **Booking today and last visit are derived from bookings**, not stored. Alternative: maintain `lastActivityAt` on every booking write. Why: no second source of truth; `lastActivityAt` keeps its approved GDPR meaning and arrives with that card.
 58. **`CustomerNote.text`** is added (the approved block listed keys only).
+59. **One court limit, per group, most permissive wins** (`CentreSettings.maxCourtsAtOnce`, `CustomerGroup.maxCourtsAtOnce`, later `BenefitProvider.maxCourtsAtOnce`). Alternative: separate selection and hold limits, or a per-activity limit. Why: a selection is held as N holds, so one number describes both; groups already carry pay later and prices for the date of play.
 
 ## Notes for implementation
 

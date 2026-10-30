@@ -97,10 +97,12 @@ export enum ErrorCodeEnum {
   RESOURCE_NOT_FOR_ACTIVITY = 'RESOURCE_NOT_FOR_ACTIVITY',
   ADD_ON_NOT_OFFERED = 'ADD_ON_NOT_OFFERED',
   // customer-booking (design §4).
+  // details = [resourceId, …]: the courts of the request that cannot be booked online, in request order (design §18.3).
   SLOT_UNAVAILABLE = 'SLOT_UNAVAILABLE',
+  // details = [resourceId, …]: the taken courts, in request order (design §18.3).
   SLOT_TAKEN = 'SLOT_TAKEN',
   HOLD_EXPIRED = 'HOLD_EXPIRED',
-  // details = [the customer's live-hold limit, as a string] (owner 2026-10-30).
+  // details = [the caller's effective court limit, as a string] (design §18.1).
   HOLD_LIMIT_REACHED = 'HOLD_LIMIT_REACHED',
   BOOKING_NOT_HELD = 'BOOKING_NOT_HELD',
   // details = [totalMinor, fingerprint] of the new quote.
@@ -118,6 +120,8 @@ export enum ErrorCodeEnum {
   REFUND_UNAVAILABLE = 'REFUND_UNAVAILABLE',
   REFUND_TARGET_UNAVAILABLE = 'REFUND_TARGET_UNAVAILABLE',
   INVALID_CANCELLATION_TIERS = 'INVALID_CANCELLATION_TIERS',
+  // details = the 0-based positions of `courtLimit.groups` whose limit is not above the centre's (design §18.3).
+  INVALID_COURT_LIMIT = 'INVALID_COURT_LIMIT',
   WATCH_NOT_NEEDED = 'WATCH_NOT_NEEDED',
   WATCH_LIMIT_REACHED = 'WATCH_LIMIT_REACHED',
   // customers (design §4.2): one owner adds them all, the web adds their cs + en copy.

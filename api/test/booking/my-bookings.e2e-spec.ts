@@ -233,6 +233,7 @@ describe('MyBookingsController — lists and detail', () => {
           kind: 'court_time',
           label: null,
           addOnId: null,
+          resourceId: court(1),
           quantity: 60,
           unitPriceMinor: 32000,
           amountMinor: 32000,

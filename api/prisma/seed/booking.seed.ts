@@ -112,6 +112,8 @@ const JIH_SETTINGS = {
   lateCancelLimitCount: 2,
   lateCancelPeriodDays: 90,
   lateCancelDepositMinor: 100_000,
+  // §18.2: 2 courts at once by default; Členové 4, Studenti 3 (COURT_LIMIT_GROUPS).
+  maxCourtsAtOnce: 2,
 }
 /** jih's tiers: < 24 h 25 %, < 12 h 50 %, < 6 h 75 % (basis points); no-show 100 %. */
 const JIH_TIERS = [
@@ -122,6 +124,8 @@ const JIH_TIERS = [
 const NO_SHOW_BP = 10_000
 const PAY_LATER_ACTIVITIES: readonly string[] = [ACT.tenis, ACT.beach]
 const PAY_LATER_GROUPS: readonly string[] = [G.clenove, G.vsLiga]
+/** §18.2: the groups whose members may hold more courts at once than the centre default; every other group has none. */
+const COURT_LIMIT_GROUPS: Readonly<Record<string, number>> = { [G.clenove]: 4, [G.studenti]: 3 }
 /** The jih profiles whose booking flags this seed owns. */
 const BOOKING_PROFILES: readonly string[] = [
   P.jihCustomer,
@@ -874,7 +878,7 @@ export async function seedDefaultBookingRules(client: ExtendedPrismaClient): Pro
 /**
  * jih's rules (design §10): the settings, the seeded policy as the current version (any other current version is
  * archived, the seeded one un-archived and its tiers replaced), pay later for Tenis, Beach volejbal, Členové and VŠ liga,
- * Jana trusted. Only the booking columns of other seeds' rows are written.
+ * the court limits (centre 2, Členové 4, Studenti 3), Jana trusted. Only the booking columns of other seeds' rows are written.
  */
 async function seedJihRules(tx: Tx, centreId: string, now: Date): Promise<void> {
   await tx.centreSettings.update({ where: { centreId }, data: JIH_SETTINGS })
@@ -911,7 +915,10 @@ async function seedJihRules(tx: Tx, centreId: string, now: Date): Promise<void> 
   for (const groupId of Object.values(G)) {
     await tx.customerGroup.update({
       where: { id: groupId },
-      data: { payLaterAllowed: PAY_LATER_GROUPS.includes(groupId) },
+      data: {
+        payLaterAllowed: PAY_LATER_GROUPS.includes(groupId),
+        maxCourtsAtOnce: COURT_LIMIT_GROUPS[groupId] ?? null,
+      },
     })
   }
   for (const profileId of BOOKING_PROFILES) {

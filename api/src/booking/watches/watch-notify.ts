@@ -24,12 +24,15 @@ export interface WatchCandidate {
 /**
  * BKG-16 (design §2.8): one `watch_slot_free` outbox row per watch of **another** profile whose part of the day
  * overlaps the freed time, deduped by `watch_slot_free:<watchId>:<bookingId>`; the ids of those watches get
- * `notifiedAt`. "The first to book gets it": nothing is reserved. Pure: the caller reads the candidates and writes.
+ * `notifiedAt`. An expired hold is told per order (design §18.4: `orderId` set): one row per watch and order,
+ * `watch_slot_free:<watchId>:order:<orderId>`, whichever court of the order freed the window. "The first to book gets
+ * it": nothing is reserved. Pure: the caller reads the candidates and writes.
  */
 export function watchSlotFreeRows(
   booking: FreedBooking,
   watches: readonly WatchCandidate[],
   now: Date,
+  orderId: string | null = null,
 ): { rows: Prisma.NotificationOutboxCreateManyInput[]; watchIds: string[] } {
   const hit = watches.filter(
     (watch) => watch.customerProfileId !== booking.bookerProfileId && overlapsWatch(watch.part, booking),
@@ -41,8 +44,8 @@ export function watchSlotFreeRows(
         recipientProfileId: watch.customerProfileId,
         language: watch.language,
         kind: NotificationKind.watch_slot_free,
-        dedupeIds: [watch.id, booking.id],
-        payload: { watchId: watch.id, bookingId: booking.id },
+        dedupeIds: orderId === null ? [watch.id, booking.id] : [watch.id, 'order', orderId],
+        payload: orderId === null ? { watchId: watch.id, bookingId: booking.id } : { watchId: watch.id, orderId },
         sendAfter: now,
       }),
     ),

@@ -16,6 +16,7 @@ import {
   CancellationPreviewDto,
   MyBookingDto,
   MyBookingSummaryDto,
+  MyOrderDto,
 } from './my-bookings.dto'
 
 /** What a page item reads of a booking: its place, status, price lines and fee due parts. */
@@ -127,6 +128,22 @@ interface Money {
   fee: BookingFeeDto | null
 }
 
+/** What is settled of a price; a total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0). */
+const paymentOf = (totalMinor: number, settled: number, payLater: boolean): BookingPaymentDto => {
+  const settledMinor = Math.min(settled, totalMinor)
+  return {
+    state:
+      settledMinor >= totalMinor
+        ? PaymentStateEnum.PAID
+        : settledMinor > 0
+          ? PaymentStateEnum.PARTLY_PAID
+          : PaymentStateEnum.UNPAID,
+    payLater,
+    settledMinor,
+    outstandingMinor: totalMinor - settledMinor,
+  }
+}
+
 @Injectable()
 export class MyBookingsMapper {
   constructor(private readonly bookings: BookingsMapper) {}
@@ -177,19 +194,22 @@ export class MyBookingsMapper {
     const feeOutstandingMinor = Math.max(0, sum(fees) - settled)
     return {
       totalMinor,
-      payment: {
-        // A total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0).
-        state:
-          settledMinor >= totalMinor
-            ? PaymentStateEnum.PAID
-            : settledMinor > 0
-              ? PaymentStateEnum.PARTLY_PAID
-              : PaymentStateEnum.UNPAID,
-        payLater: row.payLater,
-        settledMinor,
-        outstandingMinor: totalMinor - settledMinor,
-      },
+      payment: paymentOf(totalMinor, settledMinor, row.payLater),
       fee: fees.length === 0 ? null : { amountMinor: sum(fees), outstandingMinor: feeOutstandingMinor },
+    }
+  }
+
+  /** An order's bookings (display order) as one answer (design §18.3): the totals are Σ the bookings'. */
+  mapMyOrderToDto(orderId: string, bookings: MyBookingDto[], extra: { emailQueued: boolean }): MyOrderDto {
+    const totalMinor = bookings.reduce((total, booking) => total + booking.totalMinor, 0)
+    const settled = bookings.reduce((total, booking) => total + booking.payment.settledMinor, 0)
+    const payLater = bookings.every((booking) => booking.payment.payLater)
+    return {
+      orderId,
+      bookings,
+      totalMinor,
+      payment: paymentOf(totalMinor, settled, payLater),
+      emailQueued: extra.emailQueued,
     }
   }
 
@@ -244,6 +264,7 @@ export class MyBookingsMapper {
         kind,
         label: line.label,
         addOnId: line.addOnId,
+        resourceId: PRICE_KINDS.includes(line.kind) ? row.resource.id : null,
         quantity: line.quantity,
         unitPriceMinor: line.unitPriceMinor,
         amountMinor: line.amountMinor,

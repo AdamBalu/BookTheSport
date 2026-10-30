@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
-import { BookingStatus, Currency, DuePartPurpose, OrderLineKind, OrderStatus } from '../../../generated/prisma'
+import { BookingStatus, Currency, DuePartPurpose, OrderLineKind, OrderStatus, Prisma } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { TenantTx } from '../settlement/settlement.port'
@@ -21,6 +21,17 @@ const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee
 
 /** The bookings whose order takes no fee: holds, live or ended (T3 review L3). */
 const NO_FEE_STATUSES: readonly BookingStatus[] = [BookingStatus.held, BookingStatus.expired]
+
+/**
+ * An open order every booking of which has ended (`cancelled` or `expired`) and that carries no fee part (design
+ * §18.5): the only order that becomes `cancelled`. One booking of several ending leaves its order `open`.
+ */
+export const endedOrderWhere = (orderId: string): Prisma.OrderWhereInput => ({
+  id: orderId,
+  status: OrderStatus.open,
+  bookings: { none: { status: { notIn: [BookingStatus.cancelled, BookingStatus.expired] } } },
+  dueParts: { none: { purpose: DuePartPurpose.fee } },
+})
 
 /** The actor's `UserAccount` id for the audit column; null for the system (the hold sweep). */
 type UpdatedBy = string | null
@@ -139,10 +150,13 @@ export class OrdersService {
     return { duePartId: part.id }
   }
 
-  /** An open order is cancelled (its booking expired or was cancelled without a fee); any other order is left as is. */
+  /**
+   * An open order is cancelled once every booking of it has ended without a fee (`endedOrderWhere`); any other order,
+   * one with a booking still active included, is left as is.
+   */
   async cancel(tx: TenantTx, orderId: string, updatedBy: UpdatedBy): Promise<void> {
     await tx.order.updateMany({
-      where: { id: orderId, status: OrderStatus.open },
+      where: endedOrderWhere(orderId),
       data: { status: OrderStatus.cancelled, updatedBy },
     })
   }

@@ -4,8 +4,8 @@ import { ChargeUnit, CourtSurface, Prisma } from '../../../generated/prisma'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import type { Quote } from '../../pricing/engine/pricing.types'
 import { BookingSurfaceEnum } from '../availability/booking-availability.enum'
-import { BookingAvailabilityMapper } from '../availability/booking-availability.mapper'
-import { BookingWhenDto, HeldBookingDto } from './bookings.dto'
+import { BookingAvailabilityMapper, CourtQuote } from '../availability/booking-availability.mapper'
+import { BookingResourceRefDto, BookingSpanDto, BookingWhenDto, HeldOrderDto } from './bookings.dto'
 import { BookingChargeUnitEnum, BookingStatusEnum } from './bookings.enum'
 import { CheckoutOptions } from './checkout.service'
 
@@ -23,6 +23,7 @@ export const BOOKING_WHEN_SELECT = {
 
 /** `BookingWhenDto`'s fields as a plain object: what the answers spread into their own DTOs. */
 export type BookingWhen = Pick<BookingWhenDto, keyof BookingWhenDto>
+type BookingSpan = Pick<BookingSpanDto, keyof BookingSpanDto>
 
 export type BookingWhenRow = Prisma.BookingGetPayload<{ select: typeof BOOKING_WHEN_SELECT }>
 
@@ -44,7 +45,8 @@ const CHARGE_UNITS: Record<ChargeUnit, BookingChargeUnitEnum> = {
 export interface HeldExtra {
   timezone: string
   holdExpiresAt: Date
-  quote: Quote
+  /** One quote per booking, in the bookings' (display) order. */
+  quotes: readonly Quote[]
   checkout: CheckoutOptions
   addOns: readonly { id: string; name: string; unit: ChargeUnit; priceMinor: number }[]
   /** The centre's terms version when the caller must accept it at confirmation; null otherwise. */
@@ -61,33 +63,29 @@ export class BookingsMapper {
    * the end read on the same day (1440 at midnight); shared by every booking answer.
    */
   mapBookingWhen(row: BookingWhenRow, timezone: string): BookingWhen {
-    const start = localPartsOf(row.startsAt, timezone)
-    const end = localPartsOf(row.endsAt, timezone)
-    return {
-      id: row.id,
-      activity: { id: row.activity.id, name: row.activity.name },
-      resource: {
-        id: row.resource.id,
-        name: row.resource.name,
-        surface: row.resource.surface === null ? null : SURFACES[row.resource.surface],
-        indoor: row.resource.indoor,
-      },
-      date: start.date,
-      startMinute: start.minute,
-      endMinute: end.date === start.date ? end.minute : end.minute + DAY_MINUTES,
-      startsAt: row.startsAt,
-      endsAt: row.endsAt,
-      minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
-    }
+    return { id: row.id, ...this.mapSpan(row, timezone), resource: this.mapResource(row.resource) }
   }
 
-  mapHeldToDto(row: BookingWhenRow, extra: HeldExtra): HeldBookingDto {
+  /**
+   * `POST /bookings`, `GET /bookings/orders/:orderId` (design §18.3): one span (every booking of an order shares it),
+   * the courts in display order, the order quote without add-ons.
+   */
+  mapHeldOrderToDto(orderId: string, rows: readonly BookingWhenRow[], extra: HeldExtra): HeldOrderDto {
+    const [first] = rows
+    if (!first) throw new Error(`Order ${orderId} has no booking.`)
+    const quotes: CourtQuote[] = rows.map((row, i) => {
+      const quote = extra.quotes[i]
+      if (!quote) throw new Error(`Booking ${row.id} has no quote.`)
+      return { resourceId: row.resource.id, quote }
+    })
     return {
-      ...this.mapBookingWhen(row, extra.timezone),
+      orderId,
       status: BookingStatusEnum.HELD,
+      ...this.mapSpan(first, extra.timezone),
+      bookings: rows.map((row) => ({ id: row.id, resource: this.mapResource(row.resource) })),
       holdExpiresAt: extra.holdExpiresAt,
       serverNow: extra.serverNow,
-      price: this.availability.mapPriceToDto(extra.quote, { checkout: extra.checkout }),
+      price: this.availability.mapPriceToDto(quotes, { checkout: extra.checkout }),
       addOns: extra.addOns.map((addOn) => ({
         addOnId: addOn.id,
         name: addOn.name,
@@ -95,6 +93,29 @@ export class BookingsMapper {
         priceMinor: addOn.priceMinor,
       })),
       termsConsent: extra.termsVersion === null ? null : { version: extra.termsVersion },
+    }
+  }
+
+  private mapResource(resource: BookingWhenRow['resource']): BookingResourceRefDto {
+    return {
+      id: resource.id,
+      name: resource.name,
+      surface: resource.surface === null ? null : SURFACES[resource.surface],
+      indoor: resource.indoor,
+    }
+  }
+
+  private mapSpan(row: Omit<BookingWhenRow, 'id' | 'resource'>, timezone: string): BookingSpan {
+    const start = localPartsOf(row.startsAt, timezone)
+    const end = localPartsOf(row.endsAt, timezone)
+    return {
+      activity: { id: row.activity.id, name: row.activity.name },
+      date: start.date,
+      startMinute: start.minute,
+      endMinute: end.date === start.date ? end.minute : end.minute + DAY_MINUTES,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
     }
   }
 }

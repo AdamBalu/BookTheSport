@@ -1,11 +1,26 @@
+import { applyDecorators } from '@nestjs/common'
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsInt, IsUUID, Max, Min, ValidateNested } from 'class-validator'
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsUUID,
+  Max,
+  Min,
+  ValidateBy,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
+import { COURT_LIMIT_MAX } from '../bookings/court-limit'
 import { BookingBlockReasonEnum } from '../bookings/eligibility.service'
 import { PayLaterReasonEnum } from '../bookings/pay-later'
 import {
@@ -298,6 +313,10 @@ export class BookingDayDto {
   /** null for guests and callers without a profile at this centre. */
   @ApiProperty({ type: DayMeDto, nullable: true })
   me: DayMeDto | null
+
+  /** How many courts the caller may select and hold at once on this date (design §18.2; the centre's for guests). */
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: COURT_LIMIT_MAX })
+  courtLimit: number
 }
 
 export class SlotChipDto {
@@ -364,6 +383,10 @@ export class BookingSlotsDto {
 
   @ApiProperty({ type: DayMeDto, nullable: true })
   me: DayMeDto | null
+
+  /** How many courts the caller may select and hold at once on this date (design §18.2; the centre's for guests). */
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: COURT_LIMIT_MAX })
+  courtLimit: number
 }
 
 /** Design §9.1 (abuse): the bounds of one price check, as the pricing quote's. */
@@ -383,15 +406,54 @@ export class BookingAddOnReqDto {
   quantity: number
 }
 
-/** `POST /booking/price`: what a selection costs the caller. The server prices it (XC-8); availability is not checked. */
+/** Distinct add-ons of the activity offered online. */
+const AddOnsProperty = (required: boolean) =>
+  applyDecorators(
+    ApiProperty({ type: [BookingAddOnReqDto], maxItems: ADD_ONS_MAX, required }),
+    IsArray(),
+    ArrayMaxSize(ADD_ONS_MAX),
+    ArrayUnique((addOn: BookingAddOnReqDto | null) => addOn?.addOnId),
+    ValidateNested({ each: true }),
+    Type(() => BookingAddOnReqDto),
+  )
+
+/** One court of a multi-court price check, with its own add-ons (design §18.3). */
+export class BookingCourtReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  resourceId: string
+
+  @AddOnsProperty(true)
+  addOns: BookingAddOnReqDto[]
+}
+
+/** `courts` replaces the single form: it goes without the top-level `resourceId` and `addOns`. */
+const WithoutSingleCourt = () =>
+  ValidateBy({
+    name: 'withoutSingleCourt',
+    validator: {
+      validate: (_value: unknown, args) => {
+        const dto = args?.object as BookingPriceRequestDto | undefined
+        return dto?.resourceId === undefined && dto?.addOns === undefined
+      },
+      defaultMessage: () => 'courts must be sent without resourceId and addOns.',
+    },
+  })
+
+/**
+ * `POST /booking/price`: what a selection costs the caller, on one court (`resourceId` + optional `addOns`) or on
+ * several (`courts`, design §18.3). The server prices it (XC-8); availability is not checked.
+ */
 export class BookingPriceRequestDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   activityId: string
 
-  @ApiProperty({ format: 'uuid' })
+  /** The single form; required without `courts`. */
+  @ApiProperty({ format: 'uuid', required: false })
+  @ValidateIf((dto: BookingPriceRequestDto) => dto.courts === undefined || dto.resourceId !== undefined)
   @IsUUID()
-  resourceId: string
+  resourceId?: string
 
   /** ISO 8601 with `Z` or an offset; the web posts the `startsAt` of the api's slot data. */
   @ApiProperty({ format: 'date-time' })
@@ -404,14 +466,24 @@ export class BookingPriceRequestDto {
   @Max(MINUTES_MAX)
   minutes: number
 
-  /** Distinct add-ons of the activity offered online. */
-  @ApiProperty({ type: [BookingAddOnReqDto], maxItems: ADD_ONS_MAX })
+  /** The single form's add-ons (none when absent). */
+  @ValidateIf((dto: BookingPriceRequestDto) => dto.addOns !== undefined)
+  @AddOnsProperty(false)
+  addOns?: BookingAddOnReqDto[]
+
+  /** 1–8 distinct courts, each with its add-ons; instead of `resourceId` and `addOns`. */
+  @ApiProperty({ type: [BookingCourtReqDto], required: false, minItems: 1, maxItems: COURT_LIMIT_MAX })
+  @ValidateIf((dto: BookingPriceRequestDto) => dto.courts !== undefined)
   @IsArray()
-  @ArrayMaxSize(ADD_ONS_MAX)
-  @ArrayUnique((addOn: BookingAddOnReqDto | null) => addOn?.addOnId)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(COURT_LIMIT_MAX)
+  @ArrayUnique((court: BookingCourtReqDto | null) =>
+    typeof court?.resourceId === 'string' ? court.resourceId.toLowerCase() : court?.resourceId,
+  )
   @ValidateNested({ each: true })
-  @Type(() => BookingAddOnReqDto)
-  addOns: BookingAddOnReqDto[]
+  @Type(() => BookingCourtReqDto)
+  @WithoutSingleCourt()
+  courts?: BookingCourtReqDto[]
 }
 
 /** A line of a booking's price: court time carries its window ("Kurt 2 · 60 min"), a surcharge or add-on its name. */
@@ -425,6 +497,10 @@ export class BookingLineDto {
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   addOnId: string | null
+
+  /** The court the line prices (court time, surcharges, add-ons); null for fees (design §18.3). */
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  resourceId: string | null
 
   /** Minutes of a per-hour line, slots of a per-slot one, 1 for a per-booking surcharge, the add-on quantity. */
   @ApiProperty({ type: 'integer' })
@@ -466,7 +542,25 @@ export class BookingCheckoutDto {
   payLaterReason: PayLaterReasonEnum | null
 }
 
-/** The price shown is the price charged (PRC-7): the confirmation compares `fingerprint`. */
+/** One court's own quote within an order (design §18.3). */
+export class BookingCourtPriceDto {
+  @ApiProperty({ format: 'uuid' })
+  resourceId: string
+
+  @ApiProperty({ type: 'integer' })
+  totalMinor: number
+
+  @ApiProperty()
+  fingerprint: string
+
+  @ApiProperty({ type: [BookingLineDto] })
+  lines: BookingLineDto[]
+}
+
+/**
+ * The price shown is the price charged (PRC-7): the confirmation compares `fingerprint`. `totalMinor`, `lines`, `vat`
+ * and `fingerprint` are the order's (design §18.3; for one court the court's own).
+ */
 export class BookingPriceDto {
   @ApiProperty({ enum: CurrencyEnum, enumName: 'Currency' })
   currency: CurrencyEnum
@@ -482,6 +576,10 @@ export class BookingPriceDto {
 
   @ApiProperty()
   fingerprint: string
+
+  /** Every court of the price, in display order; one entry for the single form. */
+  @ApiProperty({ type: [BookingCourtPriceDto] })
+  courts: BookingCourtPriceDto[]
 
   /** null for guests and callers without a profile here. */
   @ApiProperty({ type: BookingCheckoutDto, nullable: true })

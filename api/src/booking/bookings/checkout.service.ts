@@ -3,7 +3,8 @@ import { Injectable } from '@nestjs/common'
 import { LocalDate } from '../../catalogue/availability/local-time'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
-import { payLaterReason, PayLaterReasonEnum } from './pay-later'
+import { effectiveCourtLimit } from './court-limit'
+import { payLaterReason, PayLaterReasonEnum, validMembershipsOn } from './pay-later'
 
 /** What the caller can finish a booking with: the price check's `checkout`, the hold's and the confirmation's rule. */
 export interface CheckoutOptions {
@@ -25,5 +26,27 @@ export class BookingCheckoutService {
   ): Promise<CheckoutOptions> {
     const reason = await payLaterReason(tx, ctx)
     return { remainderMethods: reason === null ? [] : [RemainderMethodEnum.PAY_LATER], payLaterReason: reason }
+  }
+
+  /**
+   * How many courts the caller may select and hold at once on the date of play (design §18.2): the centre default, or
+   * more by the live groups of the memberships valid that day (the same memberships as pay later). A guest or a caller
+   * without a profile here gets the centre default.
+   */
+  async courtLimit(tx: TenantTx, ctx: { profileId: string | null; date: LocalDate; now: Date }): Promise<number> {
+    const settings = await tx.centreSettings.findFirstOrThrow({ select: { maxCourtsAtOnce: true } })
+    if (ctx.profileId === null) return effectiveCourtLimit(settings.maxCourtsAtOnce, [])
+    const groups = await tx.customerGroup.findMany({
+      where: {
+        archivedAt: null,
+        maxCourtsAtOnce: { not: null },
+        memberships: { some: validMembershipsOn(ctx.profileId, ctx.date, ctx.now) },
+      },
+      select: { maxCourtsAtOnce: true },
+    })
+    return effectiveCourtLimit(
+      settings.maxCourtsAtOnce,
+      groups.flatMap((group) => (group.maxCourtsAtOnce === null ? [] : [group.maxCourtsAtOnce])),
+    )
   }
 }

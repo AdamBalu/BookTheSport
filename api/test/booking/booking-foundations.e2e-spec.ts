@@ -472,11 +472,14 @@ describe('Booking foundations (customer-booking T1)', () => {
       const open = await inJih((tx) =>
         bookingOrder(tx, CUSTOMER, [at('05T12:00'), at('05T13:00')], (id) => [courtLine(id, 40_000)]),
       )
+      const orderOf = (id: string) =>
+        inJih((tx) => tx.order.findUniqueOrThrow({ where: { id }, select: { status: true, updatedBy: true } }))
+      // Design §18.5: an order with a booking still active stays open; once every booking ended, it is cancelled.
       await inJih((tx) => orders.cancel(tx, open.orderId, 'actor-account'))
-      const cancelled = await inJih((tx) =>
-        tx.order.findUniqueOrThrow({ where: { id: open.orderId }, select: { status: true, updatedBy: true } }),
-      )
-      expect(cancelled).toEqual({ status: 'cancelled', updatedBy: 'actor-account' })
+      expect(await orderOf(open.orderId)).toEqual({ status: 'open', updatedBy: null })
+      await inJih((tx) => tx.booking.update({ where: { id: open.bookingId }, data: { status: 'expired' } }))
+      await inJih((tx) => orders.cancel(tx, open.orderId, 'actor-account'))
+      expect(await orderOf(open.orderId)).toEqual({ status: 'cancelled', updatedBy: 'actor-account' })
     })
   })
 

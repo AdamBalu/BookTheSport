@@ -1,16 +1,19 @@
-import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common'
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { BookingErrorResponses } from '../booking-error-responses'
-import { BOOKING_PARAM, BOOKINGS_PATH, BOOKINGS_TAG, CONFIRM_PATH, HOLD_PATH } from '../config'
-import { MyBookingDto } from '../me/my-bookings.dto'
-import { ConfirmBookingDto, CreateHoldDto, HeldBookingDto } from './bookings.dto'
+import { BOOKINGS_PATH, BOOKINGS_TAG, CONFIRM_PATH, HOLD_PATH, ORDER_PARAM, ORDERS_PATH } from '../config'
+import { MyOrderDto } from '../me/my-bookings.dto'
+import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto } from './bookings.dto'
 import { BookingsService } from './bookings.service'
 
-const BOOKING_ID_PATH = `:${BOOKING_PARAM}`
+const ORDER_ID_PATH = `${ORDERS_PATH}/:${ORDER_PARAM}`
 
-/** Design §5.2: a customer holds a time, confirms it with pay later, or lets the hold go (BKG-2, BKG-4, XC-12). */
+/**
+ * Design §5.2, §18.3: a customer holds a time on one or more courts as one order, reloads it at checkout, confirms it
+ * with pay later or lets it go (BKG-2, BKG-4, XC-12). Every order route is own-only (another one → 404, XC-3).
+ */
 @Access.signedIn()
 @ApiTags(BOOKINGS_TAG)
 @Controller(BOOKINGS_PATH)
@@ -18,29 +21,33 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   @Post()
-  @ApiCreatedResponse({ type: HeldBookingDto })
+  @ApiCreatedResponse({ type: HeldOrderDto })
   @BookingErrorResponses()
   @HttpCode(201)
-  hold(@Body() body: CreateHoldDto): Promise<HeldBookingDto> {
+  hold(@Body() body: CreateHoldDto): Promise<HeldOrderDto> {
     return this.bookingsService.hold(body)
   }
 
-  @Post(`${BOOKING_ID_PATH}/${CONFIRM_PATH}`)
-  @ApiOkResponse({ type: MyBookingDto })
+  @Get(ORDER_ID_PATH)
+  @ApiOkResponse({ type: HeldOrderDto })
   @BookingErrorResponses()
-  @HttpCode(200)
-  confirm(
-    @Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string,
-    @Body() body: ConfirmBookingDto,
-  ): Promise<MyBookingDto> {
-    return this.bookingsService.confirm(bookingId, body)
+  getOrder(@Param(ORDER_PARAM, ParseUUIDPipe) orderId: string): Promise<HeldOrderDto> {
+    return this.bookingsService.getOrder(orderId)
   }
 
-  @Delete(`${BOOKING_ID_PATH}/${HOLD_PATH}`)
+  @Post(`${ORDER_ID_PATH}/${CONFIRM_PATH}`)
+  @ApiOkResponse({ type: MyOrderDto })
+  @BookingErrorResponses()
+  @HttpCode(200)
+  confirm(@Param(ORDER_PARAM, ParseUUIDPipe) orderId: string, @Body() body: ConfirmOrderDto): Promise<MyOrderDto> {
+    return this.bookingsService.confirm(orderId, body)
+  }
+
+  @Delete(`${ORDER_ID_PATH}/${HOLD_PATH}`)
   @ApiNoContentResponse()
   @BookingErrorResponses()
   @HttpCode(204)
-  release(@Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string): Promise<void> {
-    return this.bookingsService.release(bookingId)
+  release(@Param(ORDER_PARAM, ParseUUIDPipe) orderId: string): Promise<void> {
+    return this.bookingsService.release(orderId)
   }
 }

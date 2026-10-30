@@ -18,6 +18,7 @@ import {
   court,
   expectNotFound,
   freeTheCourts,
+  heldBookingId,
   JIH,
   JIH_TIERS,
   ownerOrder,
@@ -221,6 +222,7 @@ describe('MyBookingsController — cancellation', () => {
         kind: 'cancellation_fee',
         label: null,
         addOnId: null,
+        resourceId: null,
         quantity: 1,
         unitPriceMinor: 16000,
         amountMinor: 16000,
@@ -391,7 +393,7 @@ describe('MyBookingsController — cancellation', () => {
       .set(getAuthHeader('test-customer'))
       .send(squashAt(3, D, '19:00'))
       .expect(201)
-    expect((await cancel('test-customer', held.body.id as string, { expectedFeeMinor: 0 }).expect(409)).body).toEqual(
+    expect((await cancel('test-customer', heldBookingId(held), { expectedFeeMinor: 0 }).expect(409)).body).toEqual(
       notAllowed('not_active', 'Only a confirmed booking can be cancelled online.'),
     )
     const id = await booked()

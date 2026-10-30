@@ -439,7 +439,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HeldBookingDto"
+                  "$ref": "#/components/schemas/HeldOrderDto"
                 }
               }
             }
@@ -500,12 +500,92 @@
         ]
       }
     },
-    "/bookings/{bookingId}/confirm": {
+    "/bookings/orders/{orderId}": {
+      "get": {
+        "operationId": "Bookings_getOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldOrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/bookings/orders/{orderId}/confirm": {
       "post": {
         "operationId": "Bookings_confirm",
         "parameters": [
           {
-            "name": "bookingId",
+            "name": "orderId",
             "required": true,
             "in": "path",
             "schema": {
@@ -518,7 +598,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmBookingDto"
+                "$ref": "#/components/schemas/ConfirmOrderDto"
               }
             }
           }
@@ -529,7 +609,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MyBookingDto"
+                  "$ref": "#/components/schemas/MyOrderDto"
                 }
               }
             }
@@ -590,12 +670,12 @@
         ]
       }
     },
-    "/bookings/{bookingId}/hold": {
+    "/bookings/orders/{orderId}/hold": {
       "delete": {
         "operationId": "Bookings_release",
         "parameters": [
           {
-            "name": "bookingId",
+            "name": "orderId",
             "required": true,
             "in": "path",
             "schema": {
@@ -1082,6 +1162,86 @@
             "description": "",
             "content": {
               "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my-bookings"
+        ]
+      }
+    },
+    "/me/orders/{orderId}": {
+      "get": {
+        "operationId": "MyOrders_get",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorDto"
                 }
@@ -6263,6 +6423,7 @@
           "REFUND_UNAVAILABLE",
           "REFUND_TARGET_UNAVAILABLE",
           "INVALID_CANCELLATION_TIERS",
+          "INVALID_COURT_LIMIT",
           "WATCH_NOT_NEEDED",
           "WATCH_LIMIT_REACHED",
           "INVALID_SEARCH_QUERY",
@@ -6724,6 +6885,11 @@
                 "$ref": "#/components/schemas/DayMeDto"
               }
             ]
+          },
+          "courtLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
           }
         },
         "required": [
@@ -6735,7 +6901,8 @@
           "nowMinute",
           "resources",
           "alternatives",
-          "me"
+          "me",
+          "courtLimit"
         ]
       },
       "BookingChipState": {
@@ -6882,6 +7049,11 @@
                 "$ref": "#/components/schemas/DayMeDto"
               }
             ]
+          },
+          "courtLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
           }
         },
         "required": [
@@ -6893,7 +7065,8 @@
           "rows",
           "resources",
           "alternatives",
-          "me"
+          "me",
+          "courtLimit"
         ]
       },
       "BookingAddOnReqDto": {
@@ -6912,6 +7085,26 @@
         "required": [
           "addOnId",
           "quantity"
+        ]
+      },
+      "BookingCourtReqDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddOnReqDto"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "addOns"
         ]
       },
       "BookingPriceRequestDto": {
@@ -6940,14 +7133,20 @@
             "items": {
               "$ref": "#/components/schemas/BookingAddOnReqDto"
             }
+          },
+          "courts": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingCourtReqDto"
+            }
           }
         },
         "required": [
           "activityId",
-          "resourceId",
           "startsAt",
-          "minutes",
-          "addOns"
+          "minutes"
         ]
       },
       "Currency": {
@@ -6986,6 +7185,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "quantity": {
             "type": "integer"
           },
@@ -7013,6 +7217,7 @@
           "kind",
           "label",
           "addOnId",
+          "resourceId",
           "quantity",
           "unitPriceMinor",
           "amountMinor",
@@ -7038,6 +7243,33 @@
           "rateBp",
           "grossMinor",
           "vatMinor"
+        ]
+      },
+      "BookingCourtPriceDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingLineDto"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "totalMinor",
+          "fingerprint",
+          "lines"
         ]
       },
       "RemainderMethod": {
@@ -7105,6 +7337,12 @@
           "fingerprint": {
             "type": "string"
           },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingCourtPriceDto"
+            }
+          },
           "checkout": {
             "nullable": true,
             "type": "object",
@@ -7121,6 +7359,7 @@
           "lines",
           "vat",
           "fingerprint",
+          "courts",
           "checkout"
         ]
       },
@@ -7131,9 +7370,15 @@
             "type": "string",
             "format": "uuid"
           },
-          "resourceId": {
-            "type": "string",
-            "format": "uuid"
+          "resourceIds": {
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "startsAt": {
             "type": "string",
@@ -7147,7 +7392,7 @@
         },
         "required": [
           "activityId",
-          "resourceId",
+          "resourceIds",
           "startsAt",
           "minutes"
         ]
@@ -7197,6 +7442,22 @@
           "indoor"
         ]
       },
+      "HeldOrderBookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/BookingResourceRefDto"
+          }
+        },
+        "required": [
+          "id",
+          "resource"
+        ]
+      },
       "ChargeUnit": {
         "type": "string",
         "enum": [
@@ -7243,18 +7504,11 @@
           "version"
         ]
       },
-      "HeldBookingDto": {
+      "HeldOrderDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "activity": {
             "$ref": "#/components/schemas/BookingActivityRefDto"
-          },
-          "resource": {
-            "$ref": "#/components/schemas/BookingResourceRefDto"
           },
           "date": {
             "type": "string",
@@ -7277,11 +7531,21 @@
           "minutes": {
             "type": "integer"
           },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "status": {
             "type": "string",
             "enum": [
               "held"
             ]
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldOrderBookingDto"
+            }
           },
           "holdExpiresAt": {
             "format": "date-time",
@@ -7311,16 +7575,16 @@
           }
         },
         "required": [
-          "id",
           "activity",
-          "resource",
           "date",
           "startMinute",
           "endMinute",
           "startsAt",
           "endsAt",
           "minutes",
+          "orderId",
           "status",
+          "bookings",
           "holdExpiresAt",
           "serverNow",
           "price",
@@ -7328,14 +7592,37 @@
           "termsConsent"
         ]
       },
-      "ConfirmBookingDto": {
+      "OrderAddOnReqDto": {
+        "type": "object",
+        "properties": {
+          "addOnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "addOnId",
+          "quantity",
+          "bookingId"
+        ]
+      },
+      "ConfirmOrderDto": {
         "type": "object",
         "properties": {
           "addOns": {
             "maxItems": 30,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BookingAddOnReqDto"
+              "$ref": "#/components/schemas/OrderAddOnReqDto"
             }
           },
           "remainder": {
@@ -7585,15 +7872,8 @@
       "MyBookingDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "activity": {
             "$ref": "#/components/schemas/BookingActivityRefDto"
-          },
-          "resource": {
-            "$ref": "#/components/schemas/BookingResourceRefDto"
           },
           "date": {
             "type": "string",
@@ -7615,6 +7895,13 @@
           },
           "minutes": {
             "type": "integer"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/BookingResourceRefDto"
           },
           "orderId": {
             "type": "string",
@@ -7678,15 +7965,15 @@
           }
         },
         "required": [
-          "id",
           "activity",
-          "resource",
           "date",
           "startMinute",
           "endMinute",
           "startsAt",
           "endsAt",
           "minutes",
+          "id",
+          "resource",
           "orderId",
           "siblings",
           "status",
@@ -7697,6 +7984,37 @@
           "fee",
           "qrToken",
           "cancellation",
+          "emailQueued"
+        ]
+      },
+      "MyOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyBookingDto"
+            }
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/BookingPaymentDto"
+          },
+          "emailQueued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "orderId",
+          "bookings",
+          "totalMinor",
+          "payment",
           "emailQueued"
         ]
       },
@@ -7831,6 +8149,44 @@
           "depositMinor"
         ]
       },
+      "CourtLimitGroupDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "groupId",
+          "limit"
+        ]
+      },
+      "CourtLimitDto": {
+        "type": "object",
+        "properties": {
+          "centre": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourtLimitGroupDto"
+            }
+          }
+        },
+        "required": [
+          "centre",
+          "groups"
+        ]
+      },
       "BookingRulesDto": {
         "type": "object",
         "properties": {
@@ -7854,6 +8210,9 @@
           },
           "lateCancel": {
             "$ref": "#/components/schemas/LateCancelDto"
+          },
+          "courtLimit": {
+            "$ref": "#/components/schemas/CourtLimitDto"
           }
         },
         "required": [
@@ -7861,7 +8220,8 @@
           "holdMinutes",
           "payLater",
           "cancellation",
-          "lateCancel"
+          "lateCancel",
+          "courtLimit"
         ]
       },
       "SavePayLaterDto": {
@@ -7999,6 +8359,45 @@
           "depositMinor"
         ]
       },
+      "SaveCourtLimitGroupDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "groupId",
+          "limit"
+        ]
+      },
+      "SaveCourtLimitDto": {
+        "type": "object",
+        "properties": {
+          "centre": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "groups": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveCourtLimitGroupDto"
+            }
+          }
+        },
+        "required": [
+          "centre",
+          "groups"
+        ]
+      },
       "SaveBookingRulesDto": {
         "type": "object",
         "properties": {
@@ -8015,13 +8414,17 @@
           },
           "lateCancel": {
             "$ref": "#/components/schemas/SaveLateCancelDto"
+          },
+          "courtLimit": {
+            "$ref": "#/components/schemas/SaveCourtLimitDto"
           }
         },
         "required": [
           "holdMinutes",
           "payLater",
           "cancellation",
-          "lateCancel"
+          "lateCancel",
+          "courtLimit"
         ]
       },
       "MyBookingsScope": {
@@ -8034,15 +8437,8 @@
       "MyBookingSummaryDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "activity": {
             "$ref": "#/components/schemas/BookingActivityRefDto"
-          },
-          "resource": {
-            "$ref": "#/components/schemas/BookingResourceRefDto"
           },
           "date": {
             "type": "string",
@@ -8064,6 +8460,13 @@
           },
           "minutes": {
             "type": "integer"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/BookingResourceRefDto"
           },
           "orderId": {
             "type": "string",
@@ -8099,15 +8502,15 @@
           }
         },
         "required": [
-          "id",
           "activity",
-          "resource",
           "date",
           "startMinute",
           "endMinute",
           "startsAt",
           "endsAt",
           "minutes",
+          "id",
+          "resource",
           "orderId",
           "siblings",
           "status",

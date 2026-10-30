@@ -22,6 +22,8 @@ export interface OwnerBookingInput {
   status: BookingStatus
   holdExpiresAt?: Date | null
   currency?: Currency
+  /** Another court of this order (design §18.5); a new order when absent. */
+  orderId?: string
 }
 
 /**
@@ -34,10 +36,12 @@ export async function ownerBooking(
 ): Promise<{ bookingId: string; orderId: string }> {
   const { centreId } = input
   const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { centreId, archivedAt: null } })
-  const order = await tx.order.create({
-    data: { centreId, customerProfileId: input.profileId, currency: input.currency ?? Currency.CZK },
-    select: { id: true },
-  })
+  const order = input.orderId
+    ? { id: input.orderId }
+    : await tx.order.create({
+        data: { centreId, customerProfileId: input.profileId, currency: input.currency ?? Currency.CZK },
+        select: { id: true },
+      })
   const booking = await tx.booking.create({
     data: {
       centreId,

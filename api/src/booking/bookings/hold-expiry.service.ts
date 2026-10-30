@@ -10,6 +10,7 @@ import {
   Prisma,
 } from '../../../generated/prisma'
 import { fromLocalDate, localPartsOf } from '../../catalogue/availability/local-time'
+import { endedOrderWhere } from '../../sales/orders/orders.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { outboxRow } from '../outbox/outbox'
 import { watchSlotFreeRows } from '../watches/watch-notify'
@@ -53,7 +54,8 @@ export interface HoldEnd {
  * Ends holds (design §5.2, ERD Choice 43): a stale hold is expired for every reader already; this writes it. Each end
  * is one version-checked update (`status = held`, the version read, and for the sweep `holdExpiresAt ≤ now`), so a
  * hold confirmed, released or swept by a concurrent transaction is skipped, never ended twice; then the event, the
- * order `cancelled`, and the outbox rows. A plain injectable over the caller's `tx` with only pure helpers: the
+ * order `cancelled` once its last booking ended (design §18.4, possibly in a later batch), and the outbox rows: one
+ * `booking_expired` e-mail and one watch row per watch per order, whichever court ends first. A plain injectable over the caller's `tx` with only pure helpers: the
  * request path (`BookingModule`) and the cron sweep (`BookingCronModule`) both provide it.
  */
 @Injectable()
@@ -123,7 +125,7 @@ export class HoldExpiryService {
       },
     })
     await tx.order.updateMany({
-      where: { id: hold.orderId, status: OrderStatus.open },
+      where: endedOrderWhere(hold.orderId),
       data: { status: OrderStatus.cancelled, updatedBy: how.actorAccountId },
     })
     // A hold for a time that has already begun frees nothing anyone can still book: nobody is told (review L1).
@@ -133,15 +135,23 @@ export class HoldExpiryService {
         data: [expiredRow(hold, now)],
         skipDuplicates: true,
       })
-    if (how.watchTimezone !== null && !started) await this.notifyWatchers(tx, hold, how.watchTimezone, now)
+    if (how.watchTimezone !== null && !started)
+      await this.notifyWatchers(tx, hold, how.watchTimezone, now, hold.orderId)
     return true
   }
 
   /**
    * BKG-16: the live watches of other profiles on the freed time's day, for the activities its resource serves; the
-   * cancellation calls it too (design §2.8), in its own transaction.
+   * cancellation calls it too (design §2.8), in its own transaction. An expired hold passes its `orderId`: one row per
+   * watch per order (design §18.4); a cancellation, none: one row per watch per booking.
    */
-  async notifyWatchers(tx: TenantTx, hold: FreedRow, timezone: string, now: Date): Promise<void> {
+  async notifyWatchers(
+    tx: TenantTx,
+    hold: FreedRow,
+    timezone: string,
+    now: Date,
+    orderId: string | null = null,
+  ): Promise<void> {
     const start = localPartsOf(hold.startsAt, timezone)
     const end = localPartsOf(hold.endsAt, timezone)
     const endMinute = end.date === start.date ? end.minute : end.minute + DAY_MINUTES
@@ -157,6 +167,7 @@ export class HoldExpiryService {
       { ...hold, startMinute: start.minute, endMinute },
       watches.map((watch) => ({ ...watch, language: watch.profile.language })),
       now,
+      orderId,
     )
     if (rows.length === 0) return
     await tx.notificationOutbox.createMany({ data: rows, skipDuplicates: true })
@@ -180,7 +191,7 @@ const expiredRow = (hold: HoldRow & { bookerProfile: { language: Language } }, n
     recipientProfileId: hold.bookerProfileId,
     language: hold.bookerProfile.language,
     kind: NotificationKind.booking_expired,
-    dedupeIds: [hold.id],
-    payload: { bookingId: hold.id },
+    dedupeIds: [hold.orderId],
+    payload: { orderId: hold.orderId },
     sendAfter: now,
   })

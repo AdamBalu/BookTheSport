@@ -40,7 +40,11 @@ interface RulesBody {
   payLater: { activityIds: string[]; groupIds: string[] }
   cancellation: { refundTarget: string; tiers: (Fee & { beforeStart: number; unit: string })[]; noShow: Fee }
   lateCancel: { count: number; periodDays: number; depositMinor: number }
+  courtLimit: { centre: number; groups: { groupId: string; limit: number }[] }
 }
+
+/** The court limit every centre starts with (§18.2): 4 courts, no group override. */
+const DEFAULT_COURT_LIMIT = { centre: 4, groups: [] }
 
 /** The rules every centre starts with (`defaultBookingRows`): nothing charged, nothing blocked. */
 const DEFAULT_BODY: RulesBody = {
@@ -48,6 +52,7 @@ const DEFAULT_BODY: RulesBody = {
   payLater: { activityIds: [], groupIds: [] },
   cancellation: { refundTarget: 'credit', tiers: [], noShow: { feeKind: 'percent', feeValue: 0 } },
   lateCancel: { count: 0, periodDays: 90, depositMinor: 0 },
+  courtLimit: DEFAULT_COURT_LIMIT,
 }
 
 /** jih's rules as the mockup draws them (design §10), the tiers in a scrambled order. */
@@ -64,6 +69,7 @@ const JIH_BODY: RulesBody = {
     noShow: { feeKind: 'percent', feeValue: 10_000 },
   },
   lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
+  courtLimit: DEFAULT_COURT_LIMIT,
 }
 
 const JIH_TIERS_DTO = [
@@ -134,6 +140,7 @@ describe('BookingRulesController', () => {
     payLater: { ...body.payLater, trustedProfileCount: extra.trustedProfileCount ?? 0 },
     cancellation: { policyId, refundTargets: ['credit'], ...body.cancellation },
     lateCancel: body.lateCancel,
+    courtLimit: body.courtLimit,
   })
 
   beforeAll(async () => {
@@ -163,7 +170,13 @@ describe('BookingRulesController', () => {
     await onJih(async (tx) => {
       await tx.centreSettings.update({
         where: { centreId: JIH },
-        data: { holdMinutes: 15, lateCancelLimitCount: 0, lateCancelPeriodDays: 90, lateCancelDepositMinor: 0 },
+        data: {
+          holdMinutes: 15,
+          lateCancelLimitCount: 0,
+          lateCancelPeriodDays: 90,
+          lateCancelDepositMinor: 0,
+          maxCourtsAtOnce: 4,
+        },
       })
       const centreId = JIH
       const others = { centreId, id: { not: basePolicyId } }
@@ -174,7 +187,10 @@ describe('BookingRulesController', () => {
       await tx.cancellationPolicy.deleteMany({ where: others })
       await tx.cancellationPolicy.update({ where: { id: basePolicyId }, data: { archivedAt: null } })
       await tx.activity.updateMany({ where: { centreId }, data: { payLaterAllowed: false, archivedAt: null } })
-      await tx.customerGroup.updateMany({ where: { centreId }, data: { payLaterAllowed: false, archivedAt: null } })
+      await tx.customerGroup.updateMany({
+        where: { centreId },
+        data: { payLaterAllowed: false, maxCourtsAtOnce: null, archivedAt: null },
+      })
       await tx.customerProfile.updateMany({ where: { centreId }, data: { trustedPayLater: false } })
       await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihLimited }, data: { deletedAt: null } })
       await tx.auditLogEntry.deleteMany({ where: { centreId } })
@@ -411,6 +427,7 @@ describe('BookingRulesController', () => {
           'payLater must be an object',
           'cancellation must be an object',
           'lateCancel must be an object',
+          'courtLimit must be an object',
         ]),
       )
     })
@@ -443,6 +460,7 @@ describe('BookingRulesController', () => {
           noShow: { feeKind: 'fixed', feeValue: 10_000_001 },
         },
         lateCancel: { count: 21, periodDays: 0, depositMinor: 10_000_001 },
+        courtLimit: { centre: 9, groups: [{ groupId: 'nope', limit: 0 }] },
       }
       const res = await call('put', { body }).expect(400)
       expect(res.body).toEqual(
@@ -458,6 +476,9 @@ describe('BookingRulesController', () => {
           'lateCancel.count must not be greater than 20',
           'lateCancel.periodDays must not be less than 1',
           'lateCancel.depositMinor must not be greater than 10000000',
+          'courtLimit.centre must not be greater than 8',
+          'courtLimit.groups.0.groupId must be a UUID',
+          'courtLimit.groups.0.limit must not be less than 1',
         ]),
       )
     })
@@ -635,6 +656,109 @@ describe('BookingRulesController', () => {
         ),
       )
       expect(await auditEntries()).toEqual([])
+    })
+
+    describe('court limit (design §18.2)', () => {
+      const withLimit = (centre: number, groups: { groupId: string; limit: number }[]) => ({
+        ...DEFAULT_BODY,
+        courtLimit: { centre, groups },
+      })
+
+      it('saves the centre value and the group overrides, lists them by sort order and audits each change', async () => {
+        const res = await call('put', {
+          body: withLimit(2, [
+            { groupId: G.clenove, limit: 4 },
+            { groupId: G.studenti, limit: 3 },
+          ]),
+        }).expect(200)
+        expect(res.body.courtLimit).toEqual({
+          centre: 2,
+          groups: [
+            { groupId: G.studenti, limit: 3 },
+            { groupId: G.clenove, limit: 4 },
+          ],
+        })
+        const settings = await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))
+        const group = (entityId: string, newValue: number | null, oldValue: number | null = null) => ({
+          actorAccountId: adminAccountId,
+          entityType: 'CustomerGroup',
+          entityId,
+          oldValues: { maxCourtsAtOnce: oldValue },
+          newValues: { maxCourtsAtOnce: newValue },
+        })
+        expect(await auditEntries()).toEqual([
+          {
+            actorAccountId: adminAccountId,
+            entityType: 'CentreSettings',
+            entityId: settings.id,
+            oldValues: { maxCourtsAtOnce: 4 },
+            newValues: { maxCourtsAtOnce: 2 },
+          },
+          group(G.studenti, 3),
+          group(G.clenove, 4),
+        ])
+        const stored = await onJih((tx) =>
+          tx.customerGroup.findUniqueOrThrow({ where: { id: G.clenove }, select: { updatedBy: true } }),
+        )
+        expect(stored.updatedBy).toBe(adminAccountId)
+        // A group left out loses its override; an unchanged one writes nothing.
+        await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
+        const again = await call('put', { body: withLimit(2, [{ groupId: G.clenove, limit: 4 }]) }).expect(200)
+        expect(again.body.courtLimit).toEqual({ centre: 2, groups: [{ groupId: G.clenove, limit: 4 }] })
+        expect(await auditEntries()).toEqual([group(G.studenti, null, 3)])
+      })
+
+      it('400 INVALID_COURT_LIMIT for an override not above the centre value, naming the rows; nothing is written', async () => {
+        const res = await call('put', {
+          body: withLimit(3, [
+            { groupId: G.clenove, limit: 4 },
+            { groupId: G.studenti, limit: 3 },
+            { groupId: G.vsLiga, limit: 1 },
+          ]),
+        }).expect(400)
+        expect(res.body).toEqual({
+          statusCode: 400,
+          code: 'INVALID_COURT_LIMIT',
+          message: "A group's court limit must be above the centre's.",
+          details: ['1', '2'],
+        })
+        const dup = await call('put', {
+          body: withLimit(2, [
+            { groupId: G.clenove, limit: 4 },
+            { groupId: G.clenove.toUpperCase(), limit: 5 },
+          ]),
+        }).expect(400)
+        expect(dup.body).toEqual(invalid(["courtLimit.All groups's elements must be unique"]))
+        expect(await auditEntries()).toEqual([])
+      })
+
+      it('404 for an unknown or foreign group; 409 for an archived group and the default group', async () => {
+        await expectForeignCentre404(
+          app,
+          'put',
+          centreUrl('jih', RULES),
+          withLimit(2, [{ groupId: severDefaultGroupId, limit: 3 }]),
+        )
+        const unknown = await call('put', { body: withLimit(2, [{ groupId: UNKNOWN_ID, limit: 3 }]) }).expect(404)
+        expect(unknown.body).toEqual({
+          statusCode: 404,
+          code: 'NOT_FOUND',
+          message: 'The customer group was not found.',
+        })
+        await onJih((tx) => tx.customerGroup.update({ where: { id: G.seniori }, data: { archivedAt: new Date() } }))
+        const archived = await call('put', { body: withLimit(2, [{ groupId: G.seniori, limit: 3 }]) }).expect(409)
+        expect(archived.body).toEqual(
+          conflict('CUSTOMER_GROUP_ARCHIVED', 'An archived customer group cannot allow more courts at once.'),
+        )
+        const everyone = await call('put', { body: withLimit(2, [{ groupId: defaultGroupId, limit: 3 }]) }).expect(409)
+        expect(everyone.body).toEqual(
+          conflict(
+            'DEFAULT_GROUP_LOCKED',
+            "The centre's court limit applies to everyone; set it there, not on the default customer group.",
+          ),
+        )
+        expect(await auditEntries()).toEqual([])
+      })
     })
 
     it('is the centre admin’s: reception 403 FORBIDDEN, then the admin succeeds with the same body', async () => {

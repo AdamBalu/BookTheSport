@@ -13,7 +13,8 @@ import {
   BOOKINGS_PATH,
   CONFIRM_PATH,
   HOLD_PATH,
-  MAX_LIVE_HOLDS,
+  MY_ORDERS_PATH,
+  ORDERS_PATH,
   PRICE_PATH,
 } from '../../src/booking/config'
 import { addDays } from '../../src/catalogue/availability/local-time'
@@ -33,8 +34,12 @@ import { expectSignedIn } from '../utils/security.utils'
 const JIH = CENTRE_IDS.jih
 const PRICE = `/${BOOKING_PATH}/${PRICE_PATH}`
 const BOOKINGS = `/${BOOKINGS_PATH}`
-const confirmOf = (id: string) => `${BOOKINGS}/${id}/${CONFIRM_PATH}`
-const holdOf = (id: string) => `${BOOKINGS}/${id}/${HOLD_PATH}`
+const orderOf = (orderId: string) => `${BOOKINGS}/${ORDERS_PATH}/${orderId}`
+const confirmOf = (orderId: string) => `${orderOf(orderId)}/${CONFIRM_PATH}`
+const holdOf = (orderId: string) => `${orderOf(orderId)}/${HOLD_PATH}`
+const myOrderOf = (orderId: string) => `/${MY_ORDERS_PATH}/${orderId}`
+/** The seeded test centre's default court limit (the column default; the dev seed sets jih to 2). */
+const COURT_LIMIT = 4
 const ACT = CATALOGUE_IDS.activities
 /** The seeded courts (prisma/seed/catalogue.seed.ts): `ca7a0000-…-0000000200nn`. */
 const court = (n: number) => `ca7a0000-0000-4000-8000-0000000${String(20000 + n)}`
@@ -55,6 +60,7 @@ const HOLD_EXPIRED = {
   code: 'HOLD_EXPIRED',
   message: 'The time held for this booking ran out; choose the time again.',
 }
+const ORDER_NOT_FOUND = { statusCode: 404, code: 'NOT_FOUND', message: 'The order was not found.' }
 const NOT_HELD = {
   statusCode: 409,
   code: 'BOOKING_NOT_HELD',
@@ -71,20 +77,37 @@ const KURT_1_AT_19 = {
   endsAt: '2026-11-12T19:00:00.000Z',
   minutes: 60,
 }
+/** A price line of one hour of court time at 19:00 on the court. */
+const courtLine = (resourceId: string, amountMinor: number, time = '19:00') => ({
+  kind: 'court_time',
+  label: null,
+  addOnId: null,
+  resourceId,
+  quantity: 60,
+  unitPriceMinor: amountMinor,
+  amountMinor,
+  vatRateBp: 2100,
+  startsAt: jihAt(D, time).toISOString(),
+  endsAt: new Date(jihAt(D, time).getTime() + 60 * 60_000).toISOString(),
+})
 
 interface HoldBody {
   activityId: string
-  resourceId: string
+  resourceIds: string[]
   startsAt: string
   minutes: number
 }
 
-const squash = (resource: number, time: string, minutes = 60, date = D): HoldBody => ({
+const squashOn = (resources: number[], time: string, minutes = 60, date = D): HoldBody => ({
   activityId: ACT.squash,
-  resourceId: court(resource),
+  resourceIds: resources.map(court),
   startsAt: jihAt(date, time).toISOString(),
   minutes,
 })
+const squash = (resource: number, time: string, minutes = 60, date = D): HoldBody =>
+  squashOn([resource], time, minutes, date)
+/** A one-court hold body as the single-court price check takes it. */
+const single = ({ resourceIds, ...body }: HoldBody): object => ({ ...body, resourceId: resourceIds[0] })
 
 describe('BookingsController', () => {
   let app: INestApplication
@@ -96,11 +119,11 @@ describe('BookingsController', () => {
   const url = (path: string) => centreUrl('jih', path)
   const as = (identity: TestUsername | null) => (identity === null ? {} : getAuthHeader(identity))
 
-  const price = (identity: TestUsername | null, body: object) =>
+  const price = (identity: TestUsername | null, body: HoldBody, extra: object = {}) =>
     request(server())
       .post(url(PRICE))
       .set(as(identity))
-      .send({ addOns: [], ...body })
+      .send({ addOns: [], ...single(body), ...extra })
   const hold = (identity: TestUsername, body: object) =>
     request(server()).post(url(BOOKINGS)).set(as(identity)).send(body)
   const confirm = (identity: TestUsername, id: string, body: object) =>
@@ -113,14 +136,19 @@ describe('BookingsController', () => {
       .delete(url(holdOf(id)))
       .set(as(identity))
 
-  /** A 201 hold and its id. */
+  /** A 201 hold: its order, its bookings (display order), the first booking's id and the order price. */
   const held = async (identity: TestUsername, body: HoldBody) => {
     const res = await hold(identity, body)
     expect({ status: res.status, body: res.status === 201 ? undefined : res.body }).toEqual({
       status: 201,
       body: undefined,
     })
-    return res.body as { id: string; price: { fingerprint: string; totalMinor: number } }
+    const order = res.body as {
+      orderId: string
+      bookings: { id: string; resource: { id: string } }[]
+      price: { fingerprint: string; totalMinor: number }
+    }
+    return { ...order, id: order.bookings[0]?.id ?? '' }
   }
   const confirmBody = (fingerprint: string, overrides: object = {}) => ({
     remainder: 'pay_later',
@@ -230,30 +258,30 @@ describe('BookingsController', () => {
 
     it('holds the time as a draft order: lines, charge part until the hold ends, participant, event (201)', async () => {
       const res = await hold('test-customer', squash(1, '19:00')).expect(201)
+      const { resource, ...span } = KURT_1_AT_19
+      const bookingId = (res.body as { bookings: { id: string }[] }).bookings[0]?.id ?? ''
+      const line = courtLine(court(1), 32000)
       expect(res.body).toEqual({
-        id: expect.any(String),
+        orderId: expect.any(String),
         status: 'held',
-        ...KURT_1_AT_19,
+        ...span,
+        bookings: [{ id: expect.any(String), resource }],
         holdExpiresAt: '2026-11-10T09:15:00.000Z',
         serverNow: NOW,
         price: {
           currency: 'CZK',
           totalMinor: 32000,
-          lines: [
-            {
-              kind: 'court_time',
-              label: null,
-              addOnId: null,
-              quantity: 60,
-              unitPriceMinor: 32000,
-              amountMinor: 32000,
-              vatRateBp: 2100,
-              startsAt: '2026-11-12T18:00:00.000Z',
-              endsAt: '2026-11-12T19:00:00.000Z',
-            },
-          ],
+          lines: [line],
           vat: [{ rateBp: 2100, grossMinor: 32000, vatMinor: 5554 }],
           fingerprint: expect.stringMatching(HEX_64),
+          courts: [
+            {
+              resourceId: court(1),
+              totalMinor: 32000,
+              fingerprint: res.body.price.fingerprint as string,
+              lines: [line],
+            },
+          ],
           checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group' },
         },
         addOns: [
@@ -266,7 +294,7 @@ describe('BookingsController', () => {
       const self = await onJih((tx) =>
         tx.person.findFirstOrThrow({ where: { customerProfileId: PEOPLE_IDS.jihCustomer, relation: 'self' } }),
       )
-      const stored = await booking(res.body.id as string)
+      const stored = await booking(bookingId)
       expect(stored).toEqual({
         status: 'held',
         holdExpiresAt: new Date('2026-11-10T09:15:00.000Z'),
@@ -281,7 +309,7 @@ describe('BookingsController', () => {
         ],
         participants: [{ personId: self.id }],
       })
-      expect(await dueParts(res.body.id as string)).toEqual([
+      expect(await dueParts(bookingId)).toEqual([
         { seq: 1, purpose: 'charge', amountMinor: 32000, dueAt: new Date('2026-11-10T09:15:00.000Z') },
       ])
     })
@@ -308,7 +336,11 @@ describe('BookingsController', () => {
       const empty = await hold('test-customer', {}).expect(400)
       expect(empty.body.details).toEqual([
         'activityId must be a UUID',
-        'resourceId must be a UUID',
+        'each value in resourceIds must be a UUID',
+        "All resourceIds's elements must be unique",
+        'resourceIds must contain no more than 8 elements',
+        'resourceIds must contain at least 1 elements',
+        'resourceIds must be an array',
         'startsAt and its end must lie in the years 2000-2100.',
         'startsAt must name its offset (Z or ±hh:mm).',
         'startsAt must be a valid ISO 8601 date string',
@@ -374,7 +406,7 @@ describe('BookingsController', () => {
         "The start must be on the activity's 30-minute grid.",
       )
       await expectError(
-        { ...squash(1, '19:00'), resourceId: BADMINTON_KURT_1 },
+        { ...squash(1, '19:00'), resourceIds: [BADMINTON_KURT_1] },
         400,
         'RESOURCE_NOT_FOR_ACTIVITY',
         'The resource does not serve this activity.',
@@ -399,14 +431,14 @@ describe('BookingsController', () => {
         const res = await hold('test-customer', body)
         expect({ status: res.status, body: res.body }).toEqual({
           status: 409,
-          body: error(409, 'SLOT_UNAVAILABLE', 'This time cannot be booked online.'),
+          body: error(409, 'SLOT_UNAVAILABLE', 'This time cannot be booked online.', [court(1)]),
         })
       }
     })
 
     it('answers 409 SLOT_TAKEN for the same and an overlapping window of an active booking (XC-7 pre-check)', async () => {
       await held('test-customer', squash(2, '19:00'))
-      const taken = error(409, 'SLOT_TAKEN', 'Someone else has just booked this time.')
+      const taken = error(409, 'SLOT_TAKEN', 'Someone else has just booked this time.', [court(2)])
       for (const body of [squash(2, '19:00'), squash(2, '18:30', 60), squash(2, '19:30', 90)]) {
         const res = await hold('test-customer-trusted', body)
         expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: taken })
@@ -428,21 +460,18 @@ describe('BookingsController', () => {
       expect(await outbox()).toEqual([])
     })
 
-    it(`answers the ${String(MAX_LIVE_HOLDS + 1)}th live hold with 409 HOLD_LIMIT_REACHED; a stale one does not count`, async () => {
+    it(`answers the ${String(COURT_LIMIT + 1)}th live hold with 409 HOLD_LIMIT_REACHED; a stale one does not count`, async () => {
       // A stale own hold first: it no longer counts toward the cap.
       await held('test-customer', squash(6, '17:00'))
       freezeDate(new Date(Date.parse(NOW) + 16 * MINUTE).toISOString())
       const live = []
-      for (let resource = 1; resource <= MAX_LIVE_HOLDS; resource++)
+      for (let resource = 1; resource <= COURT_LIMIT; resource++)
         live.push(await held('test-customer', squash(resource, '17:00')))
       const res = await hold('test-customer', squash(5, '17:00')).expect(409)
       expect(res.body).toEqual(
-        error(
-          409,
-          'HOLD_LIMIT_REACHED',
-          'You already hold the most times at once; book or release one of them first.',
-          [String(MAX_LIVE_HOLDS)],
-        ),
+        error(409, 'HOLD_LIMIT_REACHED', 'You can hold at most 4 courts at once; book or release the others first.', [
+          String(COURT_LIMIT),
+        ]),
       )
       for (const hold of live) expect((await booking(hold.id)).status).toBe('held')
       // The cap is per customer: another customer still holds the time.
@@ -451,10 +480,10 @@ describe('BookingsController', () => {
 
     it('frees a place under the cap when the customer releases one of the holds', async () => {
       const live = []
-      for (let resource = 1; resource <= MAX_LIVE_HOLDS; resource++)
+      for (let resource = 1; resource <= COURT_LIMIT; resource++)
         live.push(await held('test-customer', squash(resource, '17:00')))
       await hold('test-customer', squash(5, '17:00')).expect(409)
-      await release('test-customer', live[0]?.id ?? '').expect(204)
+      await release('test-customer', live[0]?.orderId ?? '').expect(204)
       await held('test-customer', squash(5, '17:00'))
     })
 
@@ -480,9 +509,9 @@ describe('BookingsController', () => {
       expect(await outbox()).toEqual([
         {
           kind: 'booking_expired',
-          dedupeKey: `booking_expired:${stale.id}`,
+          dedupeKey: `booking_expired:${stale.orderId}`,
           recipientProfileId: PEOPLE_IDS.jihCustomer,
-          payload: { bookingId: stale.id },
+          payload: { orderId: stale.orderId },
         },
       ])
       await onJih((tx) => tx.notificationOutbox.deleteMany())
@@ -570,76 +599,77 @@ describe('BookingsController', () => {
     })
 
     it('answers 404 for another centre ids in the body (XC-3)', async () => {
-      const res = await hold('test-customer', { ...squash(1, '19:00'), resourceId: SEVER_COURT }).expect(404)
+      const res = await hold('test-customer', { ...squash(1, '19:00'), resourceIds: [SEVER_COURT] }).expect(404)
       expect(res.body).toEqual(RECORD_NOT_FOUND)
       const activity = await hold('test-customer', { ...squash(1, '19:00'), activityId: ACT.severTennis }).expect(404)
       expect(activity.body).toEqual(RECORD_NOT_FOUND)
     })
   })
 
-  describe(`[POST] ${confirmOf(':bookingId')}`, () => {
+  describe(`[POST] ${confirmOf(':orderId')}`, () => {
     it('401 without a token and with a garbage token', async () => {
       await expectSignedIn(app, 'post', url(confirmOf(UNKNOWN_ID)))
     })
 
     it('confirms with pay later: re-quoted lines with add-ons, charge due at the end, event, e-mail row (200)', async () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
-      const priced = await price('test-customer', {
-        ...squash(1, '19:00'),
+      const priced = await price('test-customer', squash(1, '19:00'), {
         addOns: [{ addOnId: RAKETA, quantity: 1 }],
       }).expect(200)
       const res = await confirm(
         'test-customer',
-        heldBooking.id,
-        confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
+        heldBooking.orderId,
+        confirmBody(priced.body.fingerprint as string, {
+          addOns: [{ bookingId: heldBooking.id, addOnId: RAKETA, quantity: 1 }],
+        }),
       ).expect(200)
+      const payment = { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 37000 }
       expect(res.body).toEqual({
-        id: heldBooking.id,
-        status: 'confirmed_unpaid',
-        orderId: expect.any(String),
-        siblings: [],
-        ...KURT_1_AT_19,
-        participants: [{ firstName: 'Jana', lastName: 'Nováková' }],
-        lines: [
+        orderId: heldBooking.orderId,
+        bookings: [
           {
-            kind: 'court_time',
-            label: null,
-            addOnId: null,
-            quantity: 60,
-            unitPriceMinor: 32000,
-            amountMinor: 32000,
-            vatRateBp: 2100,
-            startsAt: '2026-11-12T18:00:00.000Z',
-            endsAt: '2026-11-12T19:00:00.000Z',
-          },
-          {
-            kind: 'add_on',
-            label: 'Zapůjčení rakety',
-            addOnId: RAKETA,
-            quantity: 1,
-            unitPriceMinor: 5000,
-            amountMinor: 5000,
-            vatRateBp: 2100,
-            startsAt: null,
-            endsAt: null,
+            id: heldBooking.id,
+            status: 'confirmed_unpaid',
+            orderId: heldBooking.orderId,
+            siblings: [],
+            ...KURT_1_AT_19,
+            participants: [{ firstName: 'Jana', lastName: 'Nováková' }],
+            lines: [
+              courtLine(court(1), 32000),
+              {
+                kind: 'add_on',
+                label: 'Zapůjčení rakety',
+                addOnId: RAKETA,
+                resourceId: court(1),
+                quantity: 1,
+                unitPriceMinor: 5000,
+                amountMinor: 5000,
+                vatRateBp: 2100,
+                startsAt: null,
+                endsAt: null,
+              },
+            ],
+            totalMinor: 37000,
+            payment,
+            fee: null,
+            qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+            // T5: jih's default policy here (no tiers, no-show 0 %): cancelling is free.
+            cancellation: {
+              allowed: true,
+              reason: null,
+              tiers: [],
+              noShow: { feeKind: 'percent', feeValue: 0 },
+              feeMinor: 0,
+              refundMinor: 0,
+              refundTarget: 'credit',
+              becomesDebt: false,
+              freeUntil: null,
+            },
+            emailQueued: true,
           },
         ],
         totalMinor: 37000,
-        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 37000 },
-        fee: null,
-        qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
-        // T5: jih's default policy here (no tiers, no-show 0 %): cancelling is free.
-        cancellation: {
-          allowed: true,
-          reason: null,
-          tiers: [],
-          noShow: { feeKind: 'percent', feeValue: 0 },
-          feeMinor: 0,
-          refundMinor: 0,
-          refundTarget: 'credit',
-          becomesDebt: false,
-          freeUntil: null,
-        },
+        payment,
         emailQueued: true,
       })
       const accountId = await accountIdOf(db, 'test-customer')
@@ -670,21 +700,21 @@ describe('BookingsController', () => {
       expect(await outbox()).toEqual([
         {
           kind: 'booking_confirmed',
-          dedupeKey: `booking_confirmed:${heldBooking.id}`,
+          dedupeKey: `booking_confirmed:${heldBooking.orderId}`,
           recipientProfileId: PEOPLE_IDS.jihCustomer,
-          payload: { bookingId: heldBooking.id },
+          payload: { orderId: heldBooking.orderId },
         },
       ])
       // Confirmed is not held: a second confirmation and a release answer 409, the lines stay (PRC-7).
       const again = await confirm(
         'test-customer',
-        heldBooking.id,
+        heldBooking.orderId,
         confirmBody(priced.body.fingerprint as string),
       ).expect(409)
       expect(again.body).toEqual(
         error(409, 'BOOKING_NOT_HELD', 'The booking is no longer held: it was confirmed or released.'),
       )
-      await release('test-customer', heldBooking.id).expect(409)
+      await release('test-customer', heldBooking.orderId).expect(409)
       expect((await booking(heldBooking.id)).orderLines).toHaveLength(2)
       await onJih((tx) => tx.notificationOutbox.deleteMany())
     })
@@ -692,25 +722,27 @@ describe('BookingsController', () => {
     it("answers 404 for another customer's booking and an unknown id, never 403 (XC-3)", async () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
       for (const [identity, id] of [
-        ['test-customer-trusted', heldBooking.id],
+        ['test-customer-trusted', heldBooking.orderId],
         ['test-customer', UNKNOWN_ID],
       ] as const) {
         const res = await confirm(identity, id, confirmBody(heldBooking.price.fingerprint)).expect(404)
-        expect(res.body).toEqual(error(404, 'NOT_FOUND', 'The booking was not found.'))
+        expect(res.body).toEqual(ORDER_NOT_FOUND)
       }
       // Another centre's host with this booking's id: the caller's sever profile has no such booking (RLS).
       const sever = (method: 'post' | 'delete', path: string) =>
         request(server())[method](centreUrl('sever', path)).set(getAuthHeader('test-customer'))
-      const foreign = await sever('post', confirmOf(heldBooking.id))
+      const foreign = await sever('post', confirmOf(heldBooking.orderId))
         .send(confirmBody(heldBooking.price.fingerprint))
         .expect(404)
-      expect(foreign.body).toEqual(error(404, 'NOT_FOUND', 'The booking was not found.'))
-      await sever('delete', holdOf(heldBooking.id)).expect(404)
+      expect(foreign.body).toEqual(ORDER_NOT_FOUND)
+      await sever('delete', holdOf(heldBooking.orderId)).expect(404)
       // A foreign add-on in the body is as unknown as a made-up one.
       const addOn = await confirm(
         'test-customer',
-        heldBooking.id,
-        confirmBody(heldBooking.price.fingerprint, { addOns: [{ addOnId: SEVER_ADD_ON, quantity: 1 }] }),
+        heldBooking.orderId,
+        confirmBody(heldBooking.price.fingerprint, {
+          addOns: [{ bookingId: heldBooking.id, addOnId: SEVER_ADD_ON, quantity: 1 }],
+        }),
       ).expect(404)
       expect(addOn.body).toEqual(error(404, 'NOT_FOUND', 'An add-on of the quote was not found.'))
       expect((await booking(heldBooking.id)).status).toBe('held')
@@ -747,7 +779,11 @@ describe('BookingsController', () => {
     it('answers 409 HOLD_EXPIRED once the hold ran out, even before the sweep', async () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
       freezeDate(new Date(Date.parse(NOW) + 15 * MINUTE).toISOString())
-      const res = await confirm('test-customer', heldBooking.id, confirmBody(heldBooking.price.fingerprint)).expect(409)
+      const res = await confirm(
+        'test-customer',
+        heldBooking.orderId,
+        confirmBody(heldBooking.price.fingerprint),
+      ).expect(409)
       expect(res.body).toEqual(HOLD_EXPIRED)
     })
 
@@ -760,11 +796,13 @@ describe('BookingsController', () => {
           app.get(HoldExpiryService).expireBatch(tx, { id: JIH, timezone: 'Europe/Prague' }, later, 200),
         )
       expect((await booking(timedOut.id)).status).toBe('expired')
-      const swept = await confirm('test-customer', timedOut.id, confirmBody(timedOut.price.fingerprint)).expect(409)
+      const swept = await confirm('test-customer', timedOut.orderId, confirmBody(timedOut.price.fingerprint)).expect(
+        409,
+      )
       expect(swept.body).toEqual(HOLD_EXPIRED)
       const released = await held('test-customer', squash(2, '19:00'))
-      await release('test-customer', released.id).expect(204)
-      const gone = await confirm('test-customer', released.id, confirmBody(released.price.fingerprint)).expect(409)
+      await release('test-customer', released.orderId).expect(204)
+      const gone = await confirm('test-customer', released.orderId, confirmBody(released.price.fingerprint)).expect(409)
       expect(gone.body).toEqual(NOT_HELD)
       await onJih((tx) => tx.notificationOutbox.deleteMany())
     })
@@ -775,9 +813,11 @@ describe('BookingsController', () => {
         tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { payLaterAllowed: false } }),
       )
       try {
-        const res = await confirm('test-customer', heldBooking.id, confirmBody(heldBooking.price.fingerprint)).expect(
-          409,
-        )
+        const res = await confirm(
+          'test-customer',
+          heldBooking.orderId,
+          confirmBody(heldBooking.price.fingerprint),
+        ).expect(409)
         expect(res.body).toEqual(
           error(409, 'PAYMENT_METHOD_UNAVAILABLE', 'This payment method is not available for this booking.'),
         )
@@ -794,8 +834,10 @@ describe('BookingsController', () => {
       try {
         const res = await confirm(
           'test-customer',
-          heldBooking.id,
-          confirmBody(heldBooking.price.fingerprint, { addOns: [{ addOnId: MICE, quantity: 1 }] }),
+          heldBooking.orderId,
+          confirmBody(heldBooking.price.fingerprint, {
+            addOns: [{ bookingId: heldBooking.id, addOnId: MICE, quantity: 1 }],
+          }),
         ).expect(400)
         expect(res.body).toEqual(error(400, 'ADD_ON_NOT_OFFERED', 'The add-on is offered at the reception only.'))
       } finally {
@@ -809,18 +851,18 @@ describe('BookingsController', () => {
         const res = await hold('test-customer', squash(1, '19:00')).expect(201)
         expect(res.body.termsConsent).toEqual({ version: 2 })
         const fingerprint = res.body.price.fingerprint as string
-        const refused = await confirm('test-customer', res.body.id as string, confirmBody(fingerprint)).expect(409)
+        const refused = await confirm('test-customer', res.body.orderId as string, confirmBody(fingerprint)).expect(409)
         expect(refused.body).toEqual(
           error(409, 'TERMS_CONSENT_REQUIRED', 'The centre has new terms to accept first.', ['2']),
         )
         await confirm(
           'test-customer',
-          res.body.id as string,
+          res.body.orderId as string,
           confirmBody(fingerprint, { acceptTermsVersion: 1 }),
         ).expect(409)
         await confirm(
           'test-customer',
-          res.body.id as string,
+          res.body.orderId as string,
           confirmBody(fingerprint, { acceptTermsVersion: 2 }),
         ).expect(200)
         const consent = await onJih((tx) =>
@@ -846,7 +888,7 @@ describe('BookingsController', () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
       const orders = app.get(OrdersService)
       const replaceDraft = orders.replaceDraft.bind(orders)
-      const priced = await price('test-customer', { ...squash(1, '19:00'), addOns: [{ addOnId: RAKETA, quantity: 1 }] })
+      const priced = await price('test-customer', squash(1, '19:00'), { addOns: [{ addOnId: RAKETA, quantity: 1 }] })
       // A writer that changes the booking between the confirmation's read and its version-checked update.
       jest.spyOn(orders, 'replaceDraft').mockImplementationOnce(async (tx, orderId, input) => {
         await tx.booking.updateMany({ where: { orderId }, data: { version: { increment: 1 } } })
@@ -854,8 +896,10 @@ describe('BookingsController', () => {
       })
       const raced = await confirm(
         'test-customer',
-        heldBooking.id,
-        confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
+        heldBooking.orderId,
+        confirmBody(priced.body.fingerprint as string, {
+          addOns: [{ bookingId: heldBooking.id, addOnId: RAKETA, quantity: 1 }],
+        }),
       ).expect(409)
       expect(raced.body).toEqual(NOT_HELD)
       expect(await booking(heldBooking.id)).toMatchObject({
@@ -882,8 +926,10 @@ describe('BookingsController', () => {
       })
       const swept = await confirm(
         'test-customer',
-        heldBooking.id,
-        confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
+        heldBooking.orderId,
+        confirmBody(priced.body.fingerprint as string, {
+          addOns: [{ bookingId: heldBooking.id, addOnId: RAKETA, quantity: 1 }],
+        }),
       ).expect(409)
       expect(swept.body).toEqual(HOLD_EXPIRED)
     })
@@ -922,19 +968,21 @@ describe('BookingsController', () => {
       }
       await onJih((tx) => tx.activity.update({ where: { id: ACT.badminton }, data: { payLaterAllowed: true } }))
       const first = await publish(list(30000, TODAY, null))
-      const badminton = (time: string, resource = BADMINTON_KURT_1) => ({
+      const badminton = (time: string, resource = BADMINTON_KURT_1): HoldBody => ({
         activityId: ACT.badminton,
-        resourceId: resource,
+        resourceIds: [resource],
         startsAt: jihAt(D, time).toISOString(),
         minutes: 60,
       })
       const confirmed = await held('test-customer-watch', badminton('10:00'))
-      await confirm('test-customer-watch', confirmed.id, confirmBody(confirmed.price.fingerprint)).expect(200)
+      await confirm('test-customer-watch', confirmed.orderId, confirmBody(confirmed.price.fingerprint)).expect(200)
       const pending = await held('test-customer', badminton('12:00'))
       expect(pending.price.totalMinor).toBe(30000)
 
       await publish(list(35000, addDays(TODAY, 1), first))
-      const changed = await confirm('test-customer', pending.id, confirmBody(pending.price.fingerprint)).expect(409)
+      const changed = await confirm('test-customer', pending.orderId, confirmBody(pending.price.fingerprint)).expect(
+        409,
+      )
       const now = await price('test-customer', badminton('12:00')).expect(200)
       expect(now.body.totalMinor).toBe(35000)
       expect(changed.body).toEqual(
@@ -944,7 +992,9 @@ describe('BookingsController', () => {
         ]),
       )
       // The shown price is the charged price: confirming the new fingerprint charges 350.
-      const ok = await confirm('test-customer', pending.id, confirmBody(now.body.fingerprint as string)).expect(200)
+      const ok = await confirm('test-customer', pending.orderId, confirmBody(now.body.fingerprint as string)).expect(
+        200,
+      )
       expect(ok.body.totalMinor).toBe(35000)
       // PRC-7: the booking confirmed before the change keeps its lines.
       expect((await booking(confirmed.id)).orderLines).toEqual([
@@ -957,31 +1007,400 @@ describe('BookingsController', () => {
     })
   })
 
-  describe(`[DELETE] ${holdOf(':bookingId')}`, () => {
+  describe(`[DELETE] ${holdOf(':orderId')}`, () => {
     it('401 without a token and with a garbage token', async () => {
       await expectSignedIn(app, 'delete', url(holdOf(UNKNOWN_ID)))
     })
 
     it('releases an own hold (204): expired, hold_released, order cancelled, no e-mail; idempotent', async () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
-      await release('test-customer', heldBooking.id).expect(204)
+      await release('test-customer', heldBooking.orderId).expect(204)
       expect(await booking(heldBooking.id)).toMatchObject({
         status: 'expired',
         order: { status: 'cancelled' },
         events: [{ kind: 'created' }, { kind: 'hold_released', fromStatus: 'held', toStatus: 'expired' }],
       })
-      await release('test-customer', heldBooking.id).expect(204)
+      await release('test-customer', heldBooking.orderId).expect(204)
       expect((await booking(heldBooking.id)).events).toHaveLength(2)
       expect(await outbox()).toEqual([])
     })
 
     it('releases a stale hold too, and answers 404 for another customer and an unknown id', async () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
-      await release('test-customer-trusted', heldBooking.id).expect(404)
+      await release('test-customer-trusted', heldBooking.orderId).expect(404)
       await release('test-customer', UNKNOWN_ID).expect(404)
       freezeDate(new Date(Date.parse(NOW) + 20 * MINUTE).toISOString())
-      await release('test-customer', heldBooking.id).expect(204)
+      await release('test-customer', heldBooking.orderId).expect(204)
       expect((await booking(heldBooking.id)).events.map((event) => event.kind)).toEqual(['created', 'hold_released'])
+    })
+  })
+
+  describe('multi-court orders (design §18)', () => {
+    const order = (orderId: string) =>
+      onJih((tx) =>
+        tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          select: {
+            status: true,
+            bookings: {
+              select: { id: true, resourceId: true, status: true, qrToken: true, holdExpiresAt: true },
+              orderBy: { resource: { sortOrder: 'asc' } },
+            },
+            lines: { select: { bookingId: true, kind: true, amountMinor: true }, orderBy: { id: 'asc' } },
+            dueParts: { select: { seq: true, purpose: true, amountMinor: true, dueAt: true } },
+          },
+        }),
+      )
+    const setLimits = (centre: number, groups: Record<string, number | null>) =>
+      onJih(async (tx) => {
+        await tx.centreSettings.updateMany({ data: { maxCourtsAtOnce: centre } })
+        for (const [id, maxCourtsAtOnce] of Object.entries(groups))
+          await tx.customerGroup.update({ where: { id }, data: { maxCourtsAtOnce } })
+      })
+    const resetLimits = () =>
+      setLimits(COURT_LIMIT, { [PRICING_IDS.groups.clenove]: null, [PRICING_IDS.groups.studenti]: null })
+    const limitReached = (limit: number) =>
+      error(
+        409,
+        'HOLD_LIMIT_REACHED',
+        `You can hold at most ${String(limit)} courts at once; book or release the others first.`,
+        [String(limit)],
+      )
+    const counts = () => onJih(async (tx) => ({ orders: await tx.order.count(), bookings: await tx.booking.count() }))
+
+    afterEach(async () => {
+      await resetLimits()
+      await onJih((tx) => tx.notificationOutbox.deleteMany())
+    })
+
+    it('holds 2 courts atomically: one order, a booking per court in display order, lines per booking, one part', async () => {
+      // Requested in reverse: the order lists them in display order.
+      const res = await hold('test-customer', squashOn([3, 2], '19:00')).expect(201)
+      const body = res.body as { orderId: string; bookings: { id: string; resource: { id: string } }[] }
+      expect(body.bookings.map((b) => b.resource.id)).toEqual([court(2), court(3)])
+      const [k2, k3] = body.bookings.map((b) => b.id)
+      const one = (n: number) => courtLine(court(n), 32000)
+      expect(res.body.price).toEqual({
+        currency: 'CZK',
+        totalMinor: 64000,
+        lines: [one(2), one(3)],
+        vat: [{ rateBp: 2100, grossMinor: 64000, vatMinor: 11108 }],
+        fingerprint: expect.stringMatching(HEX_64),
+        courts: [
+          { resourceId: court(2), totalMinor: 32000, fingerprint: expect.stringMatching(HEX_64), lines: [one(2)] },
+          { resourceId: court(3), totalMinor: 32000, fingerprint: expect.stringMatching(HEX_64), lines: [one(3)] },
+        ],
+        checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group' },
+      })
+      // The order fingerprint is the price check's for the same courts (design §18.3).
+      const priced = await request(server())
+        .post(url(PRICE))
+        .set(as('test-customer'))
+        .send({
+          activityId: ACT.squash,
+          startsAt: jihAt(D, '19:00').toISOString(),
+          minutes: 60,
+          courts: [
+            { resourceId: court(3), addOns: [] },
+            { resourceId: court(2), addOns: [] },
+          ],
+        })
+        .expect(200)
+      expect(priced.body.fingerprint).toBe(res.body.price.fingerprint)
+      const stored = await order(body.orderId)
+      expect(stored).toEqual({
+        status: 'open',
+        bookings: [
+          expect.objectContaining({ id: k2, resourceId: court(2), status: 'held' }),
+          expect.objectContaining({ id: k3, resourceId: court(3), status: 'held' }),
+        ],
+        lines: [
+          { bookingId: k2, kind: 'court_time', amountMinor: 32000 },
+          { bookingId: k3, kind: 'court_time', amountMinor: 32000 },
+        ],
+        dueParts: [{ seq: 1, purpose: 'charge', amountMinor: 64000, dueAt: new Date('2026-11-10T09:15:00.000Z') }],
+      })
+      expect(new Set(stored.bookings.map((b) => b.qrToken)).size).toBe(2)
+    })
+
+    it('holds 4 courts at once up to the limit, and refuses any court already taken with nothing written', async () => {
+      const four = await held('test-customer', squashOn([1, 2, 3, 4], '17:00'))
+      expect(four.bookings).toHaveLength(4)
+      await release('test-customer', four.orderId).expect(204)
+      await held('test-customer-trusted', squash(5, '19:00'))
+      const before = await counts()
+      const res = await hold('test-customer', squashOn([4, 5, 6], '19:00')).expect(409)
+      expect(res.body).toEqual(error(409, 'SLOT_TAKEN', 'Someone else has just booked this time.', [court(5)]))
+      expect(await counts()).toEqual(before)
+    })
+
+    it('maps an overlap on any insert to SLOT_TAKEN naming that court, and writes nothing (23P01 rollback)', async () => {
+      const before = await counts()
+      // The pre-check misses a booking another transaction commits in between: the exclusion constraint catches it.
+      const orders = app.get(OrdersService)
+      jest.spyOn(orders, 'createDraft').mockImplementationOnce(async (tx, input) => {
+        await ownerBooking(tx, {
+          centreId: JIH,
+          profileId: PEOPLE_IDS.jihTrusted,
+          activityId: ACT.squash,
+          resourceId: court(3),
+          startsAt: jihAt(D, '19:00'),
+          endsAt: jihAt(D, '20:00'),
+          status: 'confirmed_unpaid',
+        })
+        return OrdersService.prototype.createDraft.call(orders, tx, input)
+      })
+      const res = await hold('test-customer', squashOn([2, 3], '19:00')).expect(409)
+      expect(res.body).toEqual(error(409, 'SLOT_TAKEN', 'Someone else has just booked this time.', [court(3)]))
+      expect(await counts()).toEqual(before)
+    })
+
+    it('answers HOLD_LIMIT_REACHED by the effective limit: the centre 2 for Jana, Členové 4 for test-customer', async () => {
+      await setLimits(2, { [PRICING_IDS.groups.clenove]: 4, [PRICING_IDS.groups.studenti]: 3 })
+      // Jana is in no group: the centre's 2.
+      const jana = await hold('test-customer-trusted', squashOn([1, 2, 3], '19:00')).expect(409)
+      expect(jana.body).toEqual(limitReached(2))
+      await held('test-customer-trusted', squashOn([1, 2], '19:00'))
+      // test-customer holds Studenti (3) and Členové (4): the most permissive, 4. Live 2 + 3 new > 4.
+      await held('test-customer', squashOn([1, 2], '17:00'))
+      const over = await hold('test-customer', squashOn([3, 4, 5], '17:00')).expect(409)
+      expect(over.body).toEqual(limitReached(4))
+      await held('test-customer', squashOn([3, 4], '17:00'))
+      expect(await onJih((tx) => tx.booking.count({ where: { status: 'held' } }))).toBe(6)
+    })
+
+    it('counts only memberships valid on the date of play', async () => {
+      await setLimits(2, { [PRICING_IDS.groups.studenti]: 3 })
+      const membership = await onJih((tx) =>
+        tx.customerGroupMembership.create({
+          data: {
+            centreId: JIH,
+            groupId: PRICING_IDS.groups.studenti,
+            customerProfileId: PEOPLE_IDS.jihTrusted,
+            source: 'manual',
+            validFrom: new Date('2026-11-13T00:00:00.000Z'),
+          },
+        }),
+      )
+      try {
+        const before = await hold('test-customer-trusted', squashOn([1, 2, 3], '19:00')).expect(409)
+        expect(before.body).toEqual(limitReached(2))
+        await held('test-customer-trusted', squashOn([1, 2, 3], '19:00', 60, '2026-11-13'))
+      } finally {
+        await onJih((tx) => tx.customerGroupMembership.delete({ where: { id: membership.id } }))
+      }
+    })
+
+    it('rejects duplicate, too many and no courts, and the removed resourceId (400)', async () => {
+      const body = squash(1, '19:00')
+      const expectDetails = async (sent: object, details: string[]) => {
+        const res = await hold('test-customer', sent).expect(400)
+        expect(res.body).toEqual(invalid(details))
+      }
+      await expectDetails({ ...body, resourceIds: [court(1), court(1).toUpperCase()] }, [
+        "All resourceIds's elements must be unique",
+      ])
+      await expectDetails({ ...body, resourceIds: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(court) }, [
+        'resourceIds must contain no more than 8 elements',
+      ])
+      await expectDetails({ ...body, resourceIds: [] }, ['resourceIds must contain at least 1 elements'])
+      await expectDetails({ ...body, resourceId: court(1) }, ['property resourceId should not exist'])
+    })
+
+    it('confirms an order with add-ons per booking against the order fingerprint: both courts, one part, one e-mail', async () => {
+      const heldOrder = await held('test-customer', squashOn([2, 3], '19:00'))
+      const [k2, k3] = heldOrder.bookings.map((b) => b.id)
+      const addOns = [{ bookingId: k2, addOnId: RAKETA, quantity: 1 }]
+      const priced = await request(server())
+        .post(url(PRICE))
+        .set(as('test-customer'))
+        .send({
+          activityId: ACT.squash,
+          startsAt: jihAt(D, '19:00').toISOString(),
+          minutes: 60,
+          courts: [
+            { resourceId: court(2), addOns: [{ addOnId: RAKETA, quantity: 1 }] },
+            { resourceId: court(3), addOns: [] },
+          ],
+        })
+        .expect(200)
+      expect(priced.body.totalMinor).toBe(69000)
+      // The fingerprint of the order without the add-on is a changed price now.
+      const changed = await confirm(
+        'test-customer',
+        heldOrder.orderId,
+        confirmBody(heldOrder.price.fingerprint, { addOns }),
+      ).expect(409)
+      expect(changed.body).toEqual(
+        error(409, 'PRICE_CHANGED', 'The price has changed since it was shown.', [
+          '69000',
+          priced.body.fingerprint as string,
+        ]),
+      )
+      const res = await confirm(
+        'test-customer',
+        heldOrder.orderId,
+        confirmBody(priced.body.fingerprint as string, { addOns }),
+      ).expect(200)
+      expect(res.body).toMatchObject({
+        orderId: heldOrder.orderId,
+        totalMinor: 69000,
+        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 69000 },
+        emailQueued: true,
+      })
+      expect(
+        (res.body.bookings as { id: string; status: string; totalMinor: number }[]).map((b) => [
+          b.id,
+          b.status,
+          b.totalMinor,
+        ]),
+      ).toEqual([
+        [k2, 'confirmed_unpaid', 37000],
+        [k3, 'confirmed_unpaid', 32000],
+      ])
+      expect(await order(heldOrder.orderId)).toMatchObject({
+        status: 'open',
+        lines: [
+          { bookingId: k2, kind: 'court_time', amountMinor: 32000 },
+          { bookingId: k2, kind: 'add_on', amountMinor: 5000 },
+          { bookingId: k3, kind: 'court_time', amountMinor: 32000 },
+        ],
+        dueParts: [{ seq: 1, purpose: 'charge', amountMinor: 69000, dueAt: new Date('2026-11-12T19:00:00.000Z') }],
+      })
+      expect(await outbox()).toEqual([
+        {
+          kind: 'booking_confirmed',
+          dedupeKey: `booking_confirmed:${heldOrder.orderId}`,
+          recipientProfileId: PEOPLE_IDS.jihCustomer,
+          payload: { orderId: heldOrder.orderId },
+        },
+      ])
+      // The confirmed page reads the same order.
+      const page = await request(server())
+        .get(url(myOrderOf(heldOrder.orderId)))
+        .set(as('test-customer'))
+        .expect(200)
+      expect(page.body).toEqual(res.body)
+    })
+
+    it('answers 409 SLOT_UNAVAILABLE naming the court that a closure took since the hold, and confirms nothing', async () => {
+      const heldOrder = await held('test-customer', squashOn([2, 3], '19:00'))
+      const closure = await onJih((tx) =>
+        tx.resourceClosure.create({
+          data: {
+            centreId: JIH,
+            resourceId: court(3),
+            startsAt: jihAt(D, '18:00'),
+            endsAt: jihAt(D, '21:00'),
+            reasonKind: 'repair',
+            reason: 'Oprava podlahy',
+          },
+        }),
+      )
+      try {
+        const res = await confirm('test-customer', heldOrder.orderId, confirmBody(heldOrder.price.fingerprint)).expect(
+          409,
+        )
+        expect(res.body).toEqual(error(409, 'SLOT_UNAVAILABLE', 'This time cannot be booked online.', [court(3)]))
+        expect((await order(heldOrder.orderId)).bookings.map((b) => b.status)).toEqual(['held', 'held'])
+      } finally {
+        await onJih((tx) => tx.resourceClosure.delete({ where: { id: closure.id } }))
+      }
+    })
+
+    it('answers 404 for an add-on of a booking outside the order, and keeps every court held', async () => {
+      const mine = await held('test-customer', squashOn([2, 3], '19:00'))
+      const other = await held('test-customer', squash(4, '19:00'))
+      const res = await confirm(
+        'test-customer',
+        mine.orderId,
+        confirmBody(mine.price.fingerprint, { addOns: [{ bookingId: other.id, addOnId: RAKETA, quantity: 1 }] }),
+      ).expect(404)
+      expect(res.body).toEqual(error(404, 'NOT_FOUND', 'The booking was not found.'))
+      const dup = await confirm(
+        'test-customer',
+        mine.orderId,
+        confirmBody(mine.price.fingerprint, {
+          addOns: [
+            { bookingId: mine.id, addOnId: RAKETA, quantity: 1 },
+            { bookingId: mine.id.toUpperCase(), addOnId: RAKETA, quantity: 2 },
+          ],
+        }),
+      ).expect(400)
+      expect(dup.body).toEqual(invalid(["All addOns's elements must be unique"]))
+      expect((await order(mine.orderId)).bookings.map((b) => b.status)).toEqual(['held', 'held'])
+    })
+
+    it('loses a version race on one of N bookings with 409 and leaves every booking held', async () => {
+      const heldOrder = await held('test-customer', squashOn([2, 3], '19:00'))
+      const k3 = heldOrder.bookings[1]?.id ?? ''
+      const orders = app.get(OrdersService)
+      const replaceDraft = orders.replaceDraft.bind(orders)
+      jest.spyOn(orders, 'replaceDraft').mockImplementationOnce(async (tx, orderId, input) => {
+        await tx.booking.update({ where: { id: k3 }, data: { version: { increment: 1 } } })
+        return replaceDraft(tx, orderId, input)
+      })
+      const res = await confirm('test-customer', heldOrder.orderId, confirmBody(heldOrder.price.fingerprint)).expect(
+        409,
+      )
+      expect(res.body).toEqual(NOT_HELD)
+      const stored = await order(heldOrder.orderId)
+      expect(stored.bookings.map((b) => b.status)).toEqual(['held', 'held'])
+      expect(stored.lines).toHaveLength(2)
+      expect(await outbox()).toEqual([])
+    })
+
+    it('reloads a held order (GET), and answers why once it is not held any more', async () => {
+      const heldOrder = await held('test-customer', squashOn([2, 3], '19:00'))
+      const reload = (identity: TestUsername) =>
+        request(server())
+          .get(url(orderOf(heldOrder.orderId)))
+          .set(as(identity))
+      const res = await reload('test-customer').expect(200)
+      expect(res.body).toMatchObject({
+        orderId: heldOrder.orderId,
+        status: 'held',
+        bookings: heldOrder.bookings,
+        holdExpiresAt: '2026-11-10T09:15:00.000Z',
+        price: { totalMinor: 64000, fingerprint: heldOrder.price.fingerprint },
+      })
+      expect((await reload('test-customer-trusted').expect(404)).body).toEqual(ORDER_NOT_FOUND)
+      freezeDate(new Date(Date.parse(NOW) + 15 * MINUTE).toISOString())
+      expect((await reload('test-customer').expect(409)).body).toEqual(HOLD_EXPIRED)
+      freezeDate(NOW)
+      await release('test-customer', heldOrder.orderId).expect(204)
+      expect((await reload('test-customer').expect(409)).body).toEqual(NOT_HELD)
+    })
+
+    it('releases every court of the order with the order cancelled once; idempotent; own-only', async () => {
+      const heldOrder = await held('test-customer', squashOn([2, 3], '19:00'))
+      await release('test-customer-trusted', heldOrder.orderId).expect(404)
+      await release('test-customer', heldOrder.orderId).expect(204)
+      const stored = await order(heldOrder.orderId)
+      expect(stored.status).toBe('cancelled')
+      expect(stored.bookings.map((b) => b.status)).toEqual(['expired', 'expired'])
+      await release('test-customer', heldOrder.orderId).expect(204)
+      expect(await outbox()).toEqual([])
+    })
+
+    it(`answers 404 on ${MY_ORDERS_PATH}/:orderId for another customer, an unknown id and a guest-less 401`, async () => {
+      const heldOrder = await held('test-customer', squash(2, '19:00'))
+      await expectSignedIn(app, 'get', url(myOrderOf(heldOrder.orderId)))
+      for (const [identity, id] of [
+        ['test-customer-trusted', heldOrder.orderId],
+        ['test-customer', UNKNOWN_ID],
+      ] as const) {
+        const res = await request(server())
+          .get(url(myOrderOf(id)))
+          .set(as(identity))
+          .expect(404)
+        expect(res.body).toEqual(ORDER_NOT_FOUND)
+      }
+      await request(server())
+        .get(centreUrl('sever', myOrderOf(heldOrder.orderId)))
+        .set(getAuthHeader('test-customer'))
+        .expect(404)
+      await expectSignedIn(app, 'get', url(orderOf(heldOrder.orderId)))
     })
   })
 })

@@ -16,6 +16,7 @@ import {
 } from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { COURT_LIMIT_MAX, COURT_LIMIT_MIN } from '../bookings/court-limit'
 import { FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
 
 /** Customer-booking design §2.5 (the `centre_settings_ranges` CHECK) and §4 (`SaveBookingRulesDto`). */
@@ -32,6 +33,7 @@ const TIERS_MAX = 10
 /** Abuse bound of one threshold in its unit (10 000 hours is over a year). */
 const BEFORE_START_MAX = 10_000
 const PAY_LATER_IDS_MAX = 50
+const COURT_LIMIT_GROUPS_MAX = 50
 
 const lowerCase = (value: unknown): unknown => (typeof value === 'string' ? value.toLowerCase() : value)
 
@@ -46,6 +48,7 @@ const PayLaterIds = () =>
   )
 
 const Money = () => applyDecorators(IsInt(), Min(0), Max(MONEY_MAX))
+const CourtLimit = () => applyDecorators(IsInt(), Min(COURT_LIMIT_MIN), Max(COURT_LIMIT_MAX))
 
 /**
  * BKG-7 (orchestrator's decision for T4): a rule that is on needs a deposit above 0, since every customer holds a 0
@@ -137,6 +140,26 @@ export class LateCancelDto {
   depositMinor: number
 }
 
+/** A customer group whose members may hold more courts at once than the centre default. */
+export class CourtLimitGroupDto {
+  @ApiProperty({ format: 'uuid' })
+  groupId: string
+
+  @ApiProperty({ type: 'integer', minimum: COURT_LIMIT_MIN, maximum: COURT_LIMIT_MAX })
+  limit: number
+}
+
+/** Design §18.2: courts per selection and live held bookings per customer; the most permissive value applies. */
+export class CourtLimitDto {
+  /** The centre default (everyone, guests included). */
+  @ApiProperty({ type: 'integer', minimum: COURT_LIMIT_MIN, maximum: COURT_LIMIT_MAX })
+  centre: number
+
+  /** Live groups with an override, by sort order; each above `centre`. */
+  @ApiProperty({ type: [CourtLimitGroupDto] })
+  groups: CourtLimitGroupDto[]
+}
+
 /** `GET /booking/rules`: the centre's booking rules (BKG-4, BKG-5, BKG-6, BKG-7; customer-booking design §2.4–2.6). */
 export class BookingRulesDto {
   @ApiProperty({ enum: CurrencyEnum, enumName: 'Currency' })
@@ -154,6 +177,9 @@ export class BookingRulesDto {
 
   @ApiProperty({ type: LateCancelDto })
   lateCancel: LateCancelDto
+
+  @ApiProperty({ type: CourtLimitDto })
+  courtLimit: CourtLimitDto
 }
 
 /** A tier to save; thresholds must be distinct after normalisation to minutes (400 INVALID_CANCELLATION_TIERS). */
@@ -247,6 +273,34 @@ export class SaveLateCancelDto {
   depositMinor: number
 }
 
+export class SaveCourtLimitGroupDto {
+  /** A live customer group other than the default one (404, 409 CUSTOMER_GROUP_ARCHIVED, 409 DEFAULT_GROUP_LOCKED). */
+  @ApiProperty({ format: 'uuid' })
+  @Transform(({ value }: { value: unknown }) => lowerCase(value))
+  @IsUUID()
+  groupId: string
+
+  /** Above the centre's value (else 400 INVALID_COURT_LIMIT). */
+  @ApiProperty({ type: 'integer', minimum: COURT_LIMIT_MIN, maximum: COURT_LIMIT_MAX })
+  @CourtLimit()
+  limit: number
+}
+
+/** The listed groups get their override, every other live group loses its own. */
+export class SaveCourtLimitDto {
+  @ApiProperty({ type: 'integer', minimum: COURT_LIMIT_MIN, maximum: COURT_LIMIT_MAX })
+  @CourtLimit()
+  centre: number
+
+  @ApiProperty({ type: [SaveCourtLimitGroupDto], maxItems: COURT_LIMIT_GROUPS_MAX })
+  @IsArray()
+  @ArrayMaxSize(COURT_LIMIT_GROUPS_MAX)
+  @ArrayUnique((group: SaveCourtLimitGroupDto | null) => group?.groupId)
+  @ValidateNested({ each: true })
+  @Type(() => SaveCourtLimitGroupDto)
+  groups: SaveCourtLimitGroupDto[]
+}
+
 /**
  * `PUT /booking/rules`: the whole rules form, every field required. Only what changed is written; a change of the tiers,
  * the no-show fee or the refund target supersedes the policy (bookings keep the version they were held under, XC-26).
@@ -275,4 +329,10 @@ export class SaveBookingRulesDto {
   @ValidateNested()
   @Type(() => SaveLateCancelDto)
   lateCancel: SaveLateCancelDto
+
+  @ApiProperty({ type: SaveCourtLimitDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SaveCourtLimitDto)
+  courtLimit: SaveCourtLimitDto
 }

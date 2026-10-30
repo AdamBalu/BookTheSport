@@ -47,7 +47,11 @@ export interface Settlement {
     tx: TenantTx,
     req: { orderId: string; bookingId: string; amountMinor: number; target: RefundTarget },
   ): Promise<boolean>
-  /** Hooks in the booking's transaction: the ledger binding posts here. */
+  /**
+   * Hooks in the booking's transaction: the ledger binding posts here (design §18.5 posting contract: a cancelled
+   * booking writes the order's charge part down by its outstanding share; `owedPastDue` never counts the share of a
+   * cancelled or expired booking).
+   */
   bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void>
   bookingCancelled(
     tx: TenantTx,

@@ -526,6 +526,33 @@ describe('BookingAvailabilityController', () => {
         row.chips.map((c) => `${String(c.startMinute)}:${c.state}:${String(c.resourceIds.length)}`),
       )
 
+    it("answers the caller's court limit for the date (design §18.2): the centre's for a guest, more by a group", async () => {
+      await onJih((tx) =>
+        tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { maxCourtsAtOnce: 6 } }),
+      )
+      try {
+        const limit = async (path: string, identity?: TestUsername) =>
+          (
+            (
+              await get(
+                path,
+                { activityId: ACT.squash, date: THU, ...(path === SLOTS ? { minutes: 60 } : {}) },
+                identity,
+              ).expect(200)
+            ).body as {
+              courtLimit: number
+            }
+          ).courtLimit
+        expect([await limit(SLOTS), await limit(DAY)]).toEqual([4, 4])
+        expect([await limit(SLOTS, 'test-customer'), await limit(DAY, 'test-customer')]).toEqual([6, 6])
+        expect(await limit(SLOTS, 'test-customer-trusted')).toBe(4)
+      } finally {
+        await onJih((tx) =>
+          tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { maxCourtsAtOnce: null } }),
+        )
+      }
+    })
+
     it('30 minutes on Tuesday: one free chip at 18:30 on Kurt 6 in the evening', async () => {
       const body = await slots({ date: TUE, minutes: 30 })
       expect({ state: body.state, columns: body.columns, alternatives: body.alternatives, me: body.me }).toEqual({
@@ -775,37 +802,90 @@ describe('BookingAvailabilityController', () => {
 
     it('prices a guest by Všichni with every field and no checkout', async () => {
       const res = await price(squash({ addOns: [{ addOnId: RAKETA, quantity: 1 }] })).expect(200)
+      const lines = [
+        {
+          kind: 'court_time',
+          label: null,
+          addOnId: null,
+          resourceId: KURT_1,
+          quantity: 60,
+          unitPriceMinor: 40_000,
+          amountMinor: 40_000,
+          vatRateBp: 2100,
+          startsAt: iso(THU, '19:00'),
+          endsAt: iso(THU, '20:00'),
+        },
+        {
+          kind: 'add_on',
+          label: 'Zapůjčení rakety',
+          addOnId: RAKETA,
+          resourceId: KURT_1,
+          quantity: 1,
+          unitPriceMinor: 5000,
+          amountMinor: 5000,
+          vatRateBp: 2100,
+          startsAt: null,
+          endsAt: null,
+        },
+      ]
       expect(res.body).toEqual({
         currency: 'CZK',
         totalMinor: 45_000,
-        lines: [
-          {
-            kind: 'court_time',
-            label: null,
-            addOnId: null,
-            quantity: 60,
-            unitPriceMinor: 40_000,
-            amountMinor: 40_000,
-            vatRateBp: 2100,
-            startsAt: iso(THU, '19:00'),
-            endsAt: iso(THU, '20:00'),
-          },
-          {
-            kind: 'add_on',
-            label: 'Zapůjčení rakety',
-            addOnId: RAKETA,
-            quantity: 1,
-            unitPriceMinor: 5000,
-            amountMinor: 5000,
-            vatRateBp: 2100,
-            startsAt: null,
-            endsAt: null,
-          },
-        ],
+        lines,
         vat: [{ rateBp: 2100, grossMinor: 45_000, vatMinor: 7810 }],
         fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+        courts: [{ resourceId: KURT_1, totalMinor: 45_000, fingerprint: res.body.fingerprint as string, lines }],
         checkout: null,
       })
+    })
+
+    it('prices several courts (design §18.3): per court in display order, the order total, VAT and fingerprint', async () => {
+      const single = await price(squash({ addOns: [{ addOnId: RAKETA, quantity: 1 }] }), 'test-customer').expect(200)
+      const { resourceId: _resourceId, addOns: _addOns, ...base } = squash()
+      // The courts form with one court is the single form, fingerprint included.
+      const one = await price(
+        { ...base, courts: [{ resourceId: KURT_1, addOns: [{ addOnId: RAKETA, quantity: 1 }] }] },
+        'test-customer',
+      ).expect(200)
+      expect(one.body).toEqual(single.body)
+      const two = await price(
+        {
+          ...base,
+          courts: [
+            { resourceId: KURT_2, addOns: [] },
+            { resourceId: KURT_1, addOns: [{ addOnId: RAKETA, quantity: 1 }] },
+          ],
+        },
+        'test-customer',
+      ).expect(200)
+      expect(two.body).toMatchObject({
+        totalMinor: 69_000,
+        vat: [{ rateBp: 2100, grossMinor: 69_000 }],
+        courts: [
+          { resourceId: KURT_1, totalMinor: 37_000, fingerprint: single.body.fingerprint },
+          { resourceId: KURT_2, totalMinor: 32_000 },
+        ],
+      })
+      expect((two.body.lines as { resourceId: string }[]).map((line) => line.resourceId)).toEqual([
+        KURT_1,
+        KURT_1,
+        KURT_2,
+      ])
+      expect(two.body.fingerprint).toMatch(/^[0-9a-f]{64}$/)
+      expect(two.body.fingerprint).not.toBe(single.body.fingerprint)
+      // Either form, not both, not neither; distinct courts, at most 8.
+      const both = await price({ ...squash(), courts: [{ resourceId: KURT_2, addOns: [] }] }).expect(400)
+      expect(both.body).toEqual(invalid(['courts must be sent without resourceId and addOns.']))
+      const neither = await price(base).expect(400)
+      expect(neither.body).toEqual(invalid(['resourceId must be a UUID']))
+      const dup = await price({
+        ...base,
+        courts: [
+          { resourceId: KURT_1, addOns: [] },
+          { resourceId: KURT_1.toUpperCase(), addOns: [] },
+        ],
+      }).expect(400)
+      expect(dup.body).toEqual(invalid(["All courts's elements must be unique"]))
     })
 
     it('prices test-customer as Členové; prepayment required while nothing allows pay later', async () => {

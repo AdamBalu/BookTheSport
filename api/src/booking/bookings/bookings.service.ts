@@ -27,19 +27,20 @@ import type { Quote } from '../../pricing/engine/pricing.types'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { DuePartDraft, linesFromQuote, OrdersService } from '../../sales/orders/orders.service'
-import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
+import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
-import { MAX_LIVE_HOLDS } from '../config'
-import { MyBookingDto } from '../me/my-bookings.dto'
-import { MyBookingsService } from '../me/my-bookings.service'
+import { MyOrderDto } from '../me/my-bookings.dto'
+import { orderNotFound } from '../me/my-bookings.service'
+import { BY_COURT_DISPLAY_ORDER, MyOrdersService } from '../me/my-orders.service'
 import { outboxRow } from '../outbox/outbox'
 import { rethrowBookingOverlap, slotTaken } from './booking-overlap'
 import { effectiveStatus, INACTIVE_STATUSES } from './booking-status'
-import { ConfirmBookingDto, CreateHoldDto, HeldBookingDto } from './bookings.dto'
-import { BOOKING_WHEN_SELECT, BookingsMapper } from './bookings.mapper'
+import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto } from './bookings.dto'
+import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.mapper'
 import { BookingCheckoutService, CheckoutOptions } from './checkout.service'
 import { BookingEligibilityService } from './eligibility.service'
 import { HoldEnd, HoldExpiryService } from './hold-expiry.service'
+import { orderFingerprint } from './order-fingerprint'
 
 const MINUTE_MS = 60_000
 
@@ -59,6 +60,24 @@ interface Caller {
   profile: CallerProfile
 }
 
+/** What the order routes read of each booking of the caller's order. */
+const ORDER_BOOKING_SELECT = {
+  ...BOOKING_WHEN_SELECT,
+  activityId: true,
+  resourceId: true,
+  status: true,
+  holdExpiresAt: true,
+  version: true,
+} satisfies Prisma.BookingSelect
+
+type OrderBooking = Prisma.BookingGetPayload<{ select: typeof ORDER_BOOKING_SELECT }>
+
+/** A booking of the order with its quote, in court display order. */
+interface PricedBooking {
+  row: BookingWhenRow
+  quote: Quote
+}
+
 const conflict = (code: ErrorCodeEnum, message: string, details?: string[]) =>
   new AppException(HttpStatus.CONFLICT, code, message, details)
 const bookingNotFound = () =>
@@ -74,25 +93,34 @@ const holdExpired = () =>
   conflict(ErrorCodeEnum.HOLD_EXPIRED, 'The time held for this booking ran out; choose the time again.')
 
 /**
- * How many live holds the profile may have at once (owner 2026-10-30). The constant for now; the centre default with
- * its customer-group override replaces it here, without touching `hold()`.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the signature of the setting it becomes (read in tx, by profile)
-const holdLimitFor = (_tx: TenantTx, _profileId: string): Promise<number> => Promise.resolve(MAX_LIVE_HOLDS)
-
-/**
- * A confirmation that lost a race: the version-checked update matched nothing (P2025, never the global 404) or the
+ * A confirmation that lost a race: a version-checked update matched nothing (P2025, never the global 404) or the
  * draft was no longer a live hold when it was replaced (`replaceDraft`'s BOOKING_NOT_HELD). Anything else is not one.
  */
 const isLostRace = (error: unknown): boolean =>
   (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') ||
   (error instanceof AppException && error.code === ErrorCodeEnum.BOOKING_NOT_HELD)
 
+const byDisplayOrder = (a: { id: string; sortOrder: number }, b: { id: string; sortOrder: number }): number =>
+  a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
+/** The order fingerprint of the quotes in display order, computed as the price check shows it (design §18.3). */
+const fingerprintOf = (priced: readonly PricedBooking[]): string =>
+  orderFingerprint(
+    priced[0]?.quote.currency ?? '',
+    priced.map(({ row, quote }) => ({
+      resourceId: row.resource.id,
+      fingerprint: quote.fingerprint,
+      totalMinor: quote.totalMinor,
+    })),
+  )
+
 /**
- * Holds, confirmation and release (design §5.2; BKG-2, BKG-4, XC-7, XC-12, PRC-7). Everything runs
- * in the request's tenant transaction. The exclusion constraint `booking_no_overlap` is the overlap guarantee; the
- * pre-check is a courtesy. A hold is a draft order (ERD Choice 44): its lines and due part are replaced while it is
- * held and frozen at confirmation, which re-quotes and compares the fingerprint the customer saw.
+ * Holds, confirmation and release of an order of 1–`courtLimit` courts (design §5.2, §18.4; BKG-2, BKG-4, XC-7, XC-12,
+ * PRC-7). Everything runs in the request's tenant transaction, so a hold, a confirmation or a release writes all its
+ * courts or nothing. The exclusion constraint `booking_no_overlap` is the overlap guarantee; the pre-check is a
+ * courtesy. A hold is a draft order (ERD Choice 44) with one booking per court: its lines (per booking) and its one
+ * charge part are replaced while it is held and frozen at confirmation, which re-quotes every booking and compares the
+ * order fingerprint the customer saw.
  */
 @Injectable()
 export class BookingsService {
@@ -109,25 +137,23 @@ export class BookingsService {
     private readonly consents: ConsentService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly mapper: BookingsMapper,
-    private readonly myBookings: MyBookingsService,
+    private readonly myOrders: MyOrdersService,
   ) {}
 
-  /** `POST /bookings` (design §5.2 steps 1–10). */
+  /** `POST /bookings` (design §18.4 steps 1–10): one order of N bookings, written atomically. */
   @Transactional()
-  async hold(body: CreateHoldDto): Promise<HeldBookingDto> {
+  async hold(body: CreateHoldDto): Promise<HeldOrderDto> {
     const tx = this.txHost.tx
     const now = new Date()
     const centre = this.centre()
     const caller = await this.requireCaller()
-    // At most holdLimitFor live holds per customer (owner 2026-10-30): holds of one profile run one at a time, so a
-    // parallel hold waits here and then counts the ones before it instead of both passing the cap. Row lock, released
-    // at commit.
+    // Holds of one profile run one at a time, so a parallel hold waits here and then counts the courts held before it
+    // instead of both passing the court limit (step 5). Row lock, released at commit.
     await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profile.id}::uuid FOR UPDATE`
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     const startsAt = new Date(body.startsAt)
     const endsAt = new Date(startsAt.getTime() + body.minutes * MINUTE_MS)
-    const window = { resourceId: body.resourceId, startsAt, endsAt }
-    await this.assertBookable(body, window, now)
+    const courts = await this.assertBookable(body, { startsAt, endsAt }, now)
 
     const checkout = await this.checkoutOf(caller.profile, body.activityId, startsAt, now)
     if (checkout.remainderMethods.length === 0)
@@ -135,36 +161,46 @@ export class BookingsService {
         ErrorCodeEnum.ONLINE_PAYMENT_UNAVAILABLE,
         'This booking must be paid in advance, and online payment is not available yet; book at the reception.',
       )
+    await this.assertCourtsLeft(caller, courts.length, startsAt, now)
 
-    await this.holds.expireStale(tx, window, now)
-    await this.assertHoldsLeft(caller, now)
-    const taken = await tx.booking.count({
+    for (const resourceId of courts) await this.holds.expireStale(tx, { resourceId, startsAt, endsAt }, now)
+    const taken = await tx.booking.findMany({
       where: {
-        resourceId: body.resourceId,
+        resourceId: { in: courts },
         startsAt: { lt: endsAt },
         endsAt: { gt: startsAt },
         status: { notIn: [...INACTIVE_STATUSES] },
         origin: { not: BookingOrigin.imported_history },
         deletedAt: null,
       },
+      select: { resourceId: true },
+      distinct: ['resourceId'],
+      orderBy: { resourceId: 'asc' },
     })
-    if (taken > 0) throw slotTaken()
+    const takenIds = new Set(taken.map((booking) => booking.resourceId))
+    if (takenIds.size > 0) throw slotTaken(body.resourceIds.filter((id) => takenIds.has(id)))
 
-    const { quote } = await this.pricing.quote(
-      {
-        ...window,
-        activityId: body.activityId,
-        minutes: body.minutes,
-        addOns: [],
-        customerProfileId: caller.profile.id,
-        onlineOnly: true,
-      },
-      now,
-    )
+    const quotes: { resourceId: string; quote: Quote }[] = []
+    for (const resourceId of courts) {
+      const { quote } = await this.pricing.quote(
+        {
+          activityId: body.activityId,
+          resourceId,
+          startsAt,
+          minutes: body.minutes,
+          addOns: [],
+          customerProfileId: caller.profile.id,
+          onlineOnly: true,
+        },
+        now,
+      )
+      quotes.push({ resourceId, quote })
+    }
     const settings = await tx.centreSettings.findFirstOrThrow({ select: { holdMinutes: true } })
     const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { archivedAt: null }, select: { id: true } })
     const holdExpiresAt = new Date(now.getTime() + settings.holdMinutes * MINUTE_MS)
-    const part = { purpose: DuePartPurpose.charge, amountMinor: quote.totalMinor, dueAt: holdExpiresAt }
+    const totalMinor = quotes.reduce((total, { quote }) => total + quote.totalMinor, 0)
+    const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: holdExpiresAt }
     const updatedBy = caller.accountId
     const order = await this.orders.createDraft(tx, {
       centreId: centre.id,
@@ -174,153 +210,218 @@ export class BookingsService {
       part,
       updatedBy,
     })
-    const booking = await tx.booking
-      .create({
+    const priced: PricedBooking[] = []
+    for (const { resourceId, quote } of quotes) {
+      const row = await tx.booking
+        .create({
+          data: {
+            centreId: centre.id,
+            resourceId,
+            activityId: body.activityId,
+            orderId: order.id,
+            bookerProfileId: caller.profile.id,
+            cancellationPolicyId: policy.id,
+            status: BookingStatus.held,
+            source: BookingSource.online,
+            startsAt,
+            endsAt,
+            holdExpiresAt,
+            qrToken: randomBytes(32).toString('base64url'),
+            pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
+            updatedBy,
+          },
+          select: BOOKING_WHEN_SELECT,
+        })
+        .catch((err: unknown) => rethrowBookingOverlap(err, [resourceId]))
+      await tx.bookingParticipant.create({
+        data: { centreId: centre.id, bookingId: row.id, personId: this.selfPersonId(caller.profile), updatedBy },
+      })
+      await tx.bookingEvent.create({
         data: {
           centreId: centre.id,
-          resourceId: body.resourceId,
-          activityId: body.activityId,
-          orderId: order.id,
-          bookerProfileId: caller.profile.id,
-          cancellationPolicyId: policy.id,
-          status: BookingStatus.held,
-          source: BookingSource.online,
-          startsAt,
-          endsAt,
-          holdExpiresAt,
-          qrToken: randomBytes(32).toString('base64url'),
-          pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
-          updatedBy,
+          bookingId: row.id,
+          kind: BookingEventKind.created,
+          toStatus: BookingStatus.held,
+          actorKind: ActorKind.customer,
+          actorAccountId: caller.accountId,
         },
-        select: BOOKING_WHEN_SELECT,
       })
-      .catch(rethrowBookingOverlap)
-    await this.orders.replaceDraft(tx, order.id, { lines: linesFromQuote(quote, booking.id), part, updatedBy, now })
-    await tx.bookingParticipant.create({
-      data: { centreId: centre.id, bookingId: booking.id, personId: this.selfPersonId(caller.profile), updatedBy },
+      priced.push({ row, quote })
+    }
+    await this.orders.replaceDraft(tx, order.id, {
+      lines: priced.flatMap(({ row, quote }) => linesFromQuote(quote, row.id)),
+      part,
+      updatedBy,
+      now,
     })
-    await tx.bookingEvent.create({
-      data: {
-        centreId: centre.id,
-        bookingId: booking.id,
-        kind: BookingEventKind.created,
-        toStatus: BookingStatus.held,
-        actorKind: ActorKind.customer,
-        actorAccountId: caller.accountId,
-      },
-    })
-    const addOns = await tx.addOn.findMany({
-      where: { activityId: body.activityId, onlineEnabled: true, archivedAt: null, deletedAt: null },
-      select: { id: true, name: true, unit: true, priceMinor: true },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    })
-    return this.mapper.mapHeldToDto(booking, {
-      timezone: centre.timezone,
-      holdExpiresAt,
-      quote,
+    return this.heldOrder(order.id, priced, { caller, checkout, activityId: body.activityId, holdExpiresAt, now })
+  }
+
+  /** `GET /bookings/orders/:orderId`: the held order as the checkout reloads it, re-quoted without add-ons. */
+  async getOrder(orderId: string): Promise<HeldOrderDto> {
+    const now = new Date()
+    const caller = await this.requireCaller()
+    const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
+    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, now)
+    const priced = await this.quoteEach(caller, rows, [], now)
+    return this.heldOrder(orderId, priced, {
+      caller,
       checkout,
-      addOns,
-      termsVersion: await this.termsToAccept(caller.profile.id),
-      serverNow: now,
+      activityId: first.activityId,
+      holdExpiresAt: first.holdExpiresAt ?? now,
+      now,
     })
   }
 
-  /** `POST /bookings/:bookingId/confirm` (design §5.2). */
+  /** `POST /bookings/orders/:orderId/confirm` (design §18.4): every booking of the order is confirmed, or none. */
   @Transactional()
-  async confirm(bookingId: string, body: ConfirmBookingDto): Promise<MyBookingDto> {
+  async confirm(orderId: string, body: ConfirmOrderDto): Promise<MyOrderDto> {
     const tx = this.txHost.tx
     const now = new Date()
     const caller = await this.requireCaller()
-    const booking = await this.ownBooking(caller, bookingId)
-    if (effectiveStatus(booking, now) !== BookingStatus.held) throw await this.whyNotHeld(booking.id, now)
+    const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
-    const checkout = await this.checkoutOf(caller.profile, booking.activityId, booking.startsAt, now)
+    await this.assertWindowsBookable(
+      first.activityId,
+      rows.map((row) => row.resourceId),
+      first,
+      now,
+    )
+    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, now)
     if (!checkout.remainderMethods.includes(body.remainder))
       throw conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This payment method is not available for this booking.')
     await this.acceptTerms(caller.profile, body.acceptTermsVersion)
+    const ids = new Set(rows.map((row) => row.id))
+    if (body.addOns.some((addOn) => !ids.has(addOn.bookingId.toLowerCase()))) throw bookingNotFound()
 
-    const minutes = Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / MINUTE_MS)
-    const { quote } = await this.pricing.quote(
-      {
-        activityId: booking.activityId,
-        resourceId: booking.resourceId,
-        startsAt: booking.startsAt,
-        minutes,
-        addOns: body.addOns.map(({ addOnId, quantity }) => ({ addOnId, quantity })),
-        customerProfileId: caller.profile.id,
-        onlineOnly: true,
-      },
-      now,
-    )
-    if (quote.fingerprint !== body.expectedFingerprint)
+    const priced = await this.quoteEach(caller, rows, body.addOns, now)
+    const totalMinor = priced.reduce((total, { quote }) => total + quote.totalMinor, 0)
+    const fingerprint = fingerprintOf(priced)
+    if (fingerprint !== body.expectedFingerprint)
       throw conflict(ErrorCodeEnum.PRICE_CHANGED, 'The price has changed since it was shown.', [
-        String(quote.totalMinor),
-        quote.fingerprint,
+        String(totalMinor),
+        fingerprint,
       ])
 
     const updatedBy = caller.accountId
-    const part = { purpose: DuePartPurpose.charge, amountMinor: quote.totalMinor, dueAt: booking.endsAt }
-    // The version check makes the draft replacement safe: a concurrent confirmation, release or sweep that won changed
-    // the version, the update matches nothing, and the whole transaction rolls back with the reason it lost (409).
-    await this.freeze(booking, quote, part, updatedBy, now).catch(async (err: unknown) => {
-      if (isLostRace(err)) throw await this.whyNotHeld(booking.id, now)
+    const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: first.endsAt }
+    // The version checks make the draft replacement safe: a concurrent confirmation, release or sweep that won changed
+    // a version, an update matches nothing, and the whole transaction (every court) rolls back with the reason (409).
+    await this.freeze(orderId, rows, priced, part, updatedBy, now).catch(async (err: unknown) => {
+      if (isLostRace(err)) throw await this.whyOrderNotHeld(rows, now)
       throw err
     })
-    await tx.bookingEvent.create({
-      data: {
-        centreId: caller.profile.centreId,
-        bookingId: booking.id,
-        kind: BookingEventKind.status_changed,
-        fromStatus: BookingStatus.held,
-        toStatus: BookingStatus.confirmed_unpaid,
-        actorKind: ActorKind.customer,
-        actorAccountId: caller.accountId,
-      },
-    })
+    for (const row of rows)
+      await tx.bookingEvent.create({
+        data: {
+          centreId: caller.profile.centreId,
+          bookingId: row.id,
+          kind: BookingEventKind.status_changed,
+          fromStatus: BookingStatus.held,
+          toStatus: BookingStatus.confirmed_unpaid,
+          actorKind: ActorKind.customer,
+          actorAccountId: caller.accountId,
+        },
+      })
     await tx.notificationOutbox.createMany({
-      data: [this.confirmedRow(caller.profile, booking.id, now)],
+      data: [this.confirmedRow(caller.profile, orderId, now)],
       skipDuplicates: true,
     })
-    await this.settlement.bookingConfirmed(tx, { orderId: booking.orderId, totalMinor: quote.totalMinor })
-    return this.myBookings.toDto(booking.id, now)
+    await this.settlement.bookingConfirmed(tx, { orderId, totalMinor })
+    return this.myOrders.toDto(orderId, caller.profile.id, now)
   }
 
   /**
-   * Confirmation's writes: the draft becomes the confirmed quote, then the booking leaves `held` with the version it
-   * was read at. Either step refuses (BOOKING_NOT_HELD / P2025) when another writer got there first.
+   * Confirmation's writes: the draft becomes the confirmed quotes (lines per booking, one charge part), then each
+   * booking leaves `held` with the version it was read at. Any step refuses (BOOKING_NOT_HELD / P2025) when another
+   * writer got there first.
    */
   private async freeze(
-    booking: { id: string; orderId: string; version: number },
-    quote: Quote,
+    orderId: string,
+    rows: readonly OrderBooking[],
+    priced: readonly PricedBooking[],
     part: DuePartDraft,
     updatedBy: string,
     now: Date,
   ): Promise<void> {
     const tx = this.txHost.tx
-    await this.orders.replaceDraft(tx, booking.orderId, {
-      lines: linesFromQuote(quote, booking.id),
+    await this.orders.replaceDraft(tx, orderId, {
+      lines: priced.flatMap(({ row, quote }) => linesFromQuote(quote, row.id)),
       part,
       updatedBy,
       now,
     })
-    await tx.booking.update({
-      where: { id: booking.id, version: booking.version, status: BookingStatus.held },
-      data: {
-        status: BookingStatus.confirmed_unpaid,
-        payLater: true,
-        holdExpiresAt: null,
-        version: { increment: 1 },
-        pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
-        updatedBy,
-      },
-      select: { id: true },
-    })
+    for (const { row, quote } of priced) {
+      const version = rows.find((booking) => booking.id === row.id)?.version ?? -1
+      await tx.booking.update({
+        where: { id: row.id, version, status: BookingStatus.held },
+        data: {
+          status: BookingStatus.confirmed_unpaid,
+          payLater: true,
+          holdExpiresAt: null,
+          version: { increment: 1 },
+          pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
+          updatedBy,
+        },
+        select: { id: true },
+      })
+    }
+  }
+
+  /** The bookings of the caller's own order while every one of them is held, else 409 with the reason. */
+  private async heldOrderBookings(
+    caller: Caller,
+    orderId: string,
+    now: Date,
+  ): Promise<{ first: OrderBooking; rows: OrderBooking[] }> {
+    const rows = await this.ownOrder(caller, orderId)
+    const [first] = rows
+    if (!first || rows.some((row) => effectiveStatus(row, now) !== BookingStatus.held))
+      throw await this.whyOrderNotHeld(rows, now)
+    return { first, rows }
+  }
+
+  /** One quote per booking (display order) with its own add-ons. */
+  private async quoteEach(
+    caller: Caller,
+    rows: readonly OrderBooking[],
+    addOns: readonly { bookingId: string; addOnId: string; quantity: number }[],
+    now: Date,
+  ): Promise<PricedBooking[]> {
+    const priced: PricedBooking[] = []
+    for (const row of rows) {
+      const { quote } = await this.pricing.quote(
+        {
+          activityId: row.activityId,
+          resourceId: row.resourceId,
+          startsAt: row.startsAt,
+          minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
+          addOns: addOns
+            .filter((addOn) => addOn.bookingId.toLowerCase() === row.id)
+            .map(({ addOnId, quantity }) => ({ addOnId, quantity })),
+          customerProfileId: caller.profile.id,
+          onlineOnly: true,
+        },
+        now,
+      )
+      priced.push({ row, quote })
+    }
+    return priced
   }
 
   /**
-   * Why a booking cannot be confirmed (design §5.2), read as it is now (also after a lost race): a hold whose time ran
-   * out is HOLD_EXPIRED whether or not the sweep already wrote it `expired`; a released hold or a confirmed booking is
-   * BOOKING_NOT_HELD.
+   * Why an order cannot be confirmed (design §18.4), read as it is now (also after a lost race): any booking whose hold
+   * ran out makes it HOLD_EXPIRED; otherwise (released, confirmed) BOOKING_NOT_HELD.
+   */
+  private async whyOrderNotHeld(rows: readonly { id: string }[], now: Date): Promise<AppException> {
+    const reasons: AppException[] = []
+    for (const row of rows) reasons.push(await this.whyNotHeld(row.id, now))
+    return reasons.find((reason) => reason.code === ErrorCodeEnum.HOLD_EXPIRED) ?? notHeld()
+  }
+
+  /**
+   * Why one booking is not held (design §5.2), read as it is now: a hold whose time ran out is HOLD_EXPIRED whether or
+   * not the sweep already wrote it `expired`; a released hold or a confirmed booking is BOOKING_NOT_HELD.
    */
   private async whyNotHeld(bookingId: string, now: Date): Promise<AppException> {
     const row = await this.txHost.tx.booking.findUniqueOrThrow({
@@ -342,19 +443,24 @@ export class BookingsService {
     return row.events[0]?.kind === BookingEventKind.hold_released ? notHeld() : holdExpired()
   }
 
-  /** `DELETE /bookings/:bookingId/hold`: idempotent; a confirmed booking → 409 BOOKING_NOT_HELD. */
+  /**
+   * `DELETE /bookings/orders/:orderId/hold`: every held (or stale) booking of the order ends `hold_released` and the
+   * order is cancelled with the last; idempotent once every booking expired; any booking confirmed → 409
+   * BOOKING_NOT_HELD, and nothing is released.
+   */
   @Transactional()
-  async release(bookingId: string): Promise<void> {
+  async release(orderId: string): Promise<void> {
     const tx = this.txHost.tx
     const now = new Date()
     const caller = await this.requireCaller()
-    const booking = await this.ownBooking(caller, bookingId)
-    if (booking.status === BookingStatus.expired) return
-    if (booking.status !== BookingStatus.held) throw notHeld()
-    if (await this.holds.endHold(tx, booking.id, booking.version, this.released(caller), now)) return
-    // Another writer got there first: a sweep (expired, fine) or a confirmation (409).
-    const current = await tx.booking.findUniqueOrThrow({ where: { id: booking.id }, select: { status: true } })
-    if (current.status !== BookingStatus.expired) throw notHeld()
+    const rows = await this.ownOrder(caller, orderId)
+    if (rows.some((row) => row.status !== BookingStatus.held && row.status !== BookingStatus.expired)) throw notHeld()
+    for (const row of rows.filter((booking) => booking.status === BookingStatus.held)) {
+      if (await this.holds.endHold(tx, row.id, row.version, this.released(caller), now)) continue
+      // Another writer got there first: a sweep (expired, fine) or a confirmation (409; the release rolls back).
+      const current = await tx.booking.findUniqueOrThrow({ where: { id: row.id }, select: { status: true } })
+      if (current.status !== BookingStatus.expired) throw notHeld()
+    }
   }
 
   private released(caller: Caller): HoldEnd {
@@ -369,66 +475,96 @@ export class BookingsService {
   }
 
   /**
-   * Owner 2026-10-30 (supersedes design §5.2 step 6): a customer may hold several courts at once, up to
-   * `holdLimitFor`; a new hold never ends another. A hold whose time ran out does not count.
+   * Design §18.4 step 5 (supersedes §5.2 step 6): the caller's live held bookings plus the new courts stay within the
+   * court limit of the date of play; a new hold never ends another. A hold whose time ran out does not count.
    */
-  private async assertHoldsLeft(caller: Caller, now: Date): Promise<void> {
+  private async assertCourtsLeft(caller: Caller, courts: number, startsAt: Date, now: Date): Promise<void> {
     const tx = this.txHost.tx
-    const limit = await holdLimitFor(tx, caller.profile.id)
+    const date = localPartsOf(startsAt, this.centre().timezone).date
+    const limit = await this.checkout.courtLimit(tx, { profileId: caller.profile.id, date, now })
     const live = await tx.booking.count({
       where: { bookerProfileId: caller.profile.id, status: BookingStatus.held, holdExpiresAt: { gt: now } },
     })
-    if (live >= limit)
+    if (live + courts > limit)
       throw conflict(
         ErrorCodeEnum.HOLD_LIMIT_REACHED,
-        'You already hold the most times at once; book or release one of them first.',
+        `You can hold at most ${String(limit)} courts at once; book or release the others first.`,
         [String(limit)],
       )
   }
 
   /**
-   * Design §5.2 steps 2–3: the activity and resource live and linked, an offered length on the slot grid from local
-   * midnight, and the window inside the resource's customer-bookable time on its local date (one `resolve`). A window
-   * crossing local midnight is never inside one day's bookable time.
+   * Design §18.4 steps 2–3: the activity live; every court live and serving it (in request order); an offered length
+   * on the slot grid from local midnight; every window inside its court's customer-bookable time on its local date (one
+   * `resolve`), else 409 SLOT_UNAVAILABLE naming those courts. A window crossing local midnight is never inside one
+   * day's bookable time. Returns the courts in display order (sort order, then id).
    */
   private async assertBookable(
     body: CreateHoldDto,
-    window: { resourceId: string; startsAt: Date; endsAt: Date },
+    window: { startsAt: Date; endsAt: Date },
     now: Date,
-  ): Promise<void> {
+  ): Promise<string[]> {
     const tx = this.txHost.tx
     const activity = await tx.activity.findUniqueOrThrow({
       where: { id: body.activityId },
       select: { id: true, slotMinutes: true, offeredMinutes: true, archivedAt: true },
     })
     if (activity.archivedAt) throw archived('The activity is archived.')
-    const resource = await tx.resource.findUniqueOrThrow({
-      where: { id: body.resourceId },
-      select: { archivedAt: true, activities: { where: { deletedAt: null }, select: { activityId: true } } },
-    })
-    if (resource.archivedAt) throw archived('The resource is archived.')
-    if (!resource.activities.some((link) => link.activityId === activity.id))
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCodeEnum.RESOURCE_NOT_FOR_ACTIVITY,
-        'The resource does not serve this activity.',
-      )
+    const resources: { id: string; sortOrder: number }[] = []
+    for (const resourceId of body.resourceIds) {
+      const resource = await tx.resource.findUniqueOrThrow({
+        where: { id: resourceId },
+        select: {
+          id: true,
+          sortOrder: true,
+          archivedAt: true,
+          activities: { where: { deletedAt: null }, select: { activityId: true } },
+        },
+      })
+      if (resource.archivedAt) throw archived('The resource is archived.')
+      if (!resource.activities.some((link) => link.activityId === activity.id))
+        throw new AppException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCodeEnum.RESOURCE_NOT_FOR_ACTIVITY,
+          'The resource does not serve this activity.',
+        )
+      resources.push({ id: resource.id, sortOrder: resource.sortOrder })
+    }
     if (!activity.offeredMinutes.includes(body.minutes))
       throw invalidLength('The length is not one this activity offers online.')
     const start = localPartsOf(window.startsAt, this.centre().timezone)
     if (window.startsAt.getTime() % MINUTE_MS !== 0 || start.minute % activity.slotMinutes !== 0)
       throw invalidLength(`The start must be on the activity's ${String(activity.slotMinutes)}-minute grid.`)
-    const days = await this.availability.resolve(tx, {
-      from: start.date,
-      to: start.date,
-      activityId: activity.id,
-      resourceIds: [body.resourceId],
+    await this.assertWindowsBookable(activity.id, body.resourceIds, window, now)
+    return resources.sort(byDisplayOrder).map((resource) => resource.id)
+  }
+
+  /**
+   * Every court's window inside its customer-bookable time on the start's local date (one `resolve`), else 409
+   * SLOT_UNAVAILABLE naming those courts in the given order: the hold checks it, and the confirmation again (a closure
+   * or new hours may have landed on a held court meanwhile; the hold reserves the time, not its bookability).
+   */
+  private async assertWindowsBookable(
+    activityId: string,
+    resourceIds: readonly string[],
+    window: { startsAt: Date; endsAt: Date },
+    now: Date,
+  ): Promise<void> {
+    const date = localPartsOf(window.startsAt, this.centre().timezone).date
+    const days = await this.availability.resolve(this.txHost.tx, {
+      from: date,
+      to: date,
+      activityId,
+      resourceIds: [...resourceIds],
       audience: AvailabilityAudienceEnum.CUSTOMER,
       now,
     })
-    const bookable = days.find((day) => day.resourceId === body.resourceId)?.bookable ?? []
-    if (!bookable.some((range) => range.startsAt <= window.startsAt && window.endsAt <= range.endsAt))
-      throw conflict(ErrorCodeEnum.SLOT_UNAVAILABLE, 'This time cannot be booked online.')
+    const unavailable = resourceIds.filter((resourceId) => {
+      const bookable = days.find((day) => day.resourceId === resourceId)?.bookable ?? []
+      return !bookable.some((range) => range.startsAt <= window.startsAt && window.endsAt <= range.endsAt)
+    })
+    if (unavailable.length > 0)
+      throw conflict(ErrorCodeEnum.SLOT_UNAVAILABLE, 'This time cannot be booked online.', unavailable)
   }
 
   private checkoutOf(profile: CallerProfile, activityId: string, startsAt: Date, now: Date): Promise<CheckoutOptions> {
@@ -459,34 +595,52 @@ export class BookingsService {
     )
   }
 
-  /** The caller's own booking; another customer's, a foreign or an unknown id → 404 (XC-3). */
-  private async ownBooking(caller: Caller, bookingId: string) {
-    const booking = await this.txHost.tx.booking.findFirst({
-      where: { id: bookingId, bookerProfileId: caller.profile.id },
-      select: {
-        id: true,
-        orderId: true,
-        activityId: true,
-        resourceId: true,
-        startsAt: true,
-        endsAt: true,
-        status: true,
-        holdExpiresAt: true,
-        version: true,
-      },
+  /** The bookings of the caller's own order, in court display order; another customer's, foreign or unknown → 404. */
+  private async ownOrder(caller: Caller, orderId: string): Promise<OrderBooking[]> {
+    const rows = await this.txHost.tx.booking.findMany({
+      where: { orderId, bookerProfileId: caller.profile.id },
+      select: ORDER_BOOKING_SELECT,
+      orderBy: BY_COURT_DISPLAY_ORDER,
     })
-    if (!booking) throw bookingNotFound()
-    return booking
+    if (rows.length === 0) throw orderNotFound()
+    return rows
   }
 
-  private confirmedRow(profile: { id: string; centreId: string; language: Language }, bookingId: string, now: Date) {
+  /** The held order's answer: the courts, the order quote, the add-ons on offer, the terms to accept. */
+  private async heldOrder(
+    orderId: string,
+    priced: readonly PricedBooking[],
+    ctx: { caller: Caller; checkout: CheckoutOptions; activityId: string; holdExpiresAt: Date; now: Date },
+  ): Promise<HeldOrderDto> {
+    const addOns = await this.txHost.tx.addOn.findMany({
+      where: { activityId: ctx.activityId, onlineEnabled: true, archivedAt: null, deletedAt: null },
+      select: { id: true, name: true, unit: true, priceMinor: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    })
+    return this.mapper.mapHeldOrderToDto(
+      orderId,
+      priced.map(({ row }) => row),
+      {
+        timezone: this.centre().timezone,
+        holdExpiresAt: ctx.holdExpiresAt,
+        quotes: priced.map(({ quote }) => quote),
+        checkout: ctx.checkout,
+        addOns,
+        termsVersion: await this.termsToAccept(ctx.caller.profile.id),
+        serverNow: ctx.now,
+      },
+    )
+  }
+
+  /** The order's one `booking_confirmed` e-mail (design §18.4): notifications renders every court in one message. */
+  private confirmedRow(profile: { id: string; centreId: string; language: Language }, orderId: string, now: Date) {
     return outboxRow({
       centreId: profile.centreId,
       recipientProfileId: profile.id,
       language: profile.language,
       kind: NotificationKind.booking_confirmed,
-      dedupeIds: [bookingId],
-      payload: { bookingId },
+      dedupeIds: [orderId],
+      payload: { orderId },
       sendAfter: now,
     })
   }

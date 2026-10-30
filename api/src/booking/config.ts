@@ -13,10 +13,12 @@ export const PRICE_PATH = 'price'
 export const BOOKINGS_PATH = 'bookings'
 export const BOOKINGS_TAG = 'bookings'
 export const BOOKING_PARAM = 'bookingId'
+// Multi-court orders (customer-booking design §18.3).
+export const ORDERS_PATH = 'orders'
+export const ORDER_PARAM = 'orderId'
+export const MY_ORDERS_PATH = 'me/orders'
 export const CONFIRM_PATH = 'confirm'
 export const HOLD_PATH = 'hold'
-// Live holds one customer profile may have at once (owner 2026-10-30): an abuse guard, not a centre setting.
-export const MAX_LIVE_HOLDS = 4
 
 // The centre's booking rules (customer-booking T4): reception reads them, the centre admin saves them.
 export const BOOKING_RULES_TAG = 'booking-rules'
@@ -30,7 +32,3 @@ export const CALENDAR_PATH = 'calendar.ics'
 export const BOOKING_WATCHES_TAG = 'booking-watches'
 export const WATCHES_PATH = 'watches'
 export const WATCH_PARAM = 'watchId'
-
-// Multi-court orders (customer-booking design §18.3): the order's calendar file (T5); T3b adds the order routes.
-export const MY_ORDERS_PATH = 'me/orders'
-export const ORDER_PARAM = 'orderId'

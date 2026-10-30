@@ -26,6 +26,7 @@ const SETTINGS_FIELDS = [
   'lateCancelLimitCount',
   'lateCancelPeriodDays',
   'lateCancelDepositMinor',
+  'maxCourtsAtOnce',
 ] as const satisfies readonly (keyof BookingSettingsFields)[]
 
 /** The pay-later flag of the live items, by sort order (archived ones keep theirs for a restore). */
@@ -35,6 +36,13 @@ const LIVE_BY_SORT_ORDER = {
   select: { id: true, payLaterAllowed: true } as const,
 }
 
+/** The court limit override of the live groups, by sort order (archived ones keep theirs for a restore). */
+const LIVE_GROUP_LIMITS = {
+  where: { archivedAt: null },
+  orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }],
+  select: { id: true, maxCourtsAtOnce: true } as const,
+}
+
 const invalidTiers = (message: string, details?: string[]) =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_CANCELLATION_TIERS, message, details)
 
@@ -42,6 +50,21 @@ const invalidTiers = (message: string, details?: string[]) =>
 const NO_SHOW_ROW = 'noShow'
 
 const notFound = (message: string) => new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, message)
+
+/**
+ * 400 INVALID_COURT_LIMIT (design §18.3): an override sits above the centre's value, or it would never apply. `details`
+ * names the 0-based positions of the offending `courtLimit.groups` rows.
+ */
+function assertValidCourtLimit(courtLimit: SaveBookingRulesDto['courtLimit']): void {
+  const rows = courtLimit.groups.flatMap((group, index) => (group.limit <= courtLimit.centre ? [String(index)] : []))
+  if (rows.length > 0)
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCodeEnum.INVALID_COURT_LIMIT,
+      "A group's court limit must be above the centre's.",
+      rows,
+    )
+}
 
 /**
  * 400 INVALID_CANCELLATION_TIERS: thresholds distinct after normalisation to minutes, and a percent fee at most 100 %.
@@ -97,6 +120,7 @@ export class BookingRulesService {
     const policy = await this.currentPolicy()
     const activities = await this.txHost.tx.activity.findMany(LIVE_BY_SORT_ORDER)
     const groups = await this.txHost.tx.customerGroup.findMany(LIVE_BY_SORT_ORDER)
+    const limits = await this.txHost.tx.customerGroup.findMany(LIVE_GROUP_LIMITS)
     const trustedProfileCount = await this.txHost.tx.customerProfile.count({
       where: { trustedPayLater: true, deletedAt: null },
     })
@@ -108,13 +132,17 @@ export class BookingRulesService {
       activityIds: activities.filter((activity) => activity.payLaterAllowed).map((activity) => activity.id),
       groupIds: groups.filter((group) => group.payLaterAllowed).map((group) => group.id),
       trustedProfileCount,
+      courtLimitGroups: limits.flatMap((group) =>
+        group.maxCourtsAtOnce === null ? [] : [{ id: group.id, maxCourtsAtOnce: group.maxCourtsAtOnce }],
+      ),
     })
   }
 
   /**
-   * The whole form. Validated before anything is written: the tiers (400), the refund target (409), the pay-later ids
-   * (404 unknown or foreign, 409 archived or the default group). Then the changed settings, the changed pay-later flags
-   * and, when the tiers, the no-show fee or the target changed, a superseding policy version.
+   * The whole form. Validated before anything is written: the tiers (400), the court limits (400), the refund target
+   * (409), the pay-later ids and the court-limit groups (404 unknown or foreign, 409 archived or the default group).
+   * Then the changed settings, the changed pay-later flags, the changed group court limits and, when the tiers, the
+   * no-show fee or the target changed, a superseding policy version.
    */
   async save(dto: SaveBookingRulesDto): Promise<BookingRulesDto> {
     await this.scope.lock()
@@ -123,6 +151,7 @@ export class BookingRulesService {
       dto.cancellation.tiers.map((tier) => this.mapper.mapTierFromDto(tier)),
       content.noShow,
     )
+    assertValidCourtLimit(dto.courtLimit)
     if (content.refundTarget !== RefundTarget.credit) {
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -131,8 +160,16 @@ export class BookingRulesService {
       )
     }
     await this.assertPayLaterIds(dto.payLater.activityIds, dto.payLater.groupIds)
+    await this.assertGroups(
+      dto.courtLimit.groups.map((group) => group.groupId),
+      {
+        archived: 'An archived customer group cannot allow more courts at once.',
+        isDefault: "The centre's court limit applies to everyone; set it there, not on the default customer group.",
+      },
+    )
     await this.saveSettings(this.mapper.createBookingSettingsFromDto(dto))
     await this.savePayLater(dto.payLater.activityIds, dto.payLater.groupIds)
+    await this.saveGroupCourtLimits(dto.courtLimit.groups)
     await this.savePolicy(content)
     return this.get()
   }
@@ -157,24 +194,42 @@ export class BookingRulesService {
         'An archived activity cannot offer pay later.',
       )
     }
+    await this.assertGroups(groupIds, {
+      archived: 'An archived customer group cannot offer pay later.',
+      isDefault: 'Pay later for everyone is set per activity, not on the default customer group.',
+    })
+  }
+
+  /** Live groups of this centre other than the default one: 404 unknown or foreign, 409 archived, 409 the default. */
+  private async assertGroups(groupIds: string[], messages: { archived: string; isDefault: string }): Promise<void> {
     const groups = await this.txHost.tx.customerGroup.findMany({
       where: { id: { in: groupIds } },
       select: { archivedAt: true, joinRule: true },
     })
     if (groups.length !== groupIds.length) throw notFound('The customer group was not found.')
-    if (groups.some((group) => group.archivedAt !== null)) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.CUSTOMER_GROUP_ARCHIVED,
-        'An archived customer group cannot offer pay later.',
-      )
-    }
-    if (groups.some((group) => group.joinRule === GroupJoinRule.automatic)) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.DEFAULT_GROUP_LOCKED,
-        'Pay later for everyone is set per activity, not on the default customer group.',
-      )
+    if (groups.some((group) => group.archivedAt !== null))
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CUSTOMER_GROUP_ARCHIVED, messages.archived)
+    if (groups.some((group) => group.joinRule === GroupJoinRule.automatic))
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.DEFAULT_GROUP_LOCKED, messages.isDefault)
+  }
+
+  /**
+   * Design §18.2: the listed live groups get their override, every other live group loses its own; each change is
+   * audited on its group (live values, ADR-0006 (d): existing holds stay).
+   */
+  private async saveGroupCourtLimits(limits: { groupId: string; limit: number }[]): Promise<void> {
+    const updatedBy = this.scope.updatedBy()
+    const groups = await this.txHost.tx.customerGroup.findMany(LIVE_GROUP_LIMITS)
+    for (const group of groups) {
+      const maxCourtsAtOnce = limits.find((limit) => limit.groupId === group.id)?.limit ?? null
+      if (group.maxCourtsAtOnce === maxCourtsAtOnce) continue
+      await this.txHost.tx.customerGroup.update({ where: { id: group.id }, data: { maxCourtsAtOnce, updatedBy } })
+      await this.audit.record(this.txHost.tx, {
+        entityType: 'CustomerGroup',
+        entityId: group.id,
+        oldValues: { maxCourtsAtOnce: group.maxCourtsAtOnce },
+        newValues: { maxCourtsAtOnce },
+      })
     }
   }
 

@@ -28,6 +28,7 @@ const bodyWithNoShow = (noShowMinor: number) => ({
   payLater: { activityIds: [], groupIds: [] },
   cancellation: { refundTarget: 'credit', tiers: [], noShow: { feeKind: 'fixed', feeValue: noShowMinor } },
   lateCancel: { count: 0, periodDays: 90, depositMinor: 0 },
+  courtLimit: { centre: 4, groups: [] },
 })
 
 /**

@@ -24,6 +24,7 @@ import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
 import { MyBookingsService } from './me/my-bookings.service'
 import { MyOrdersController } from './me/my-orders.controller'
+import { MyOrdersService } from './me/my-orders.service'
 import { BookingRulesController } from './rules/booking-rules.controller'
 import { BookingRulesMapper } from './rules/booking-rules.mapper'
 import { BookingRulesService } from './rules/booking-rules.service'
@@ -57,6 +58,7 @@ import { WatchesService } from './watches/watches.service'
     BookingsService,
     BookingsMapper,
     MyBookingsMapper,
+    MyOrdersService,
     HoldExpiryService,
     ConfigScope,
     BookingRulesService,

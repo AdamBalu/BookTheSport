@@ -7,12 +7,14 @@ import type { Currency, Quote } from '../../pricing/engine/pricing.types'
 import { linesFromQuote } from '../../sales/orders/orders.service'
 import { CheckoutOptions } from '../bookings/checkout.service'
 import { BookingBlock, BookingBlockReasonEnum } from '../bookings/eligibility.service'
+import { orderFingerprint } from '../bookings/order-fingerprint'
 import { NearestStart } from './alternatives'
 import {
   AlternativesDto,
   BookingActivityDto,
   BookingDayDto,
   BookingDaysDto,
+  BookingLineDto,
   BookingPriceDto,
   BookingSlotsDto,
   DayMeDto,
@@ -121,6 +123,14 @@ export interface DayExtra {
   prices: ReadonlyMap<string, ReadonlyMap<string, number | null>>
   alternatives: ResolvedAlternatives | null
   me: DayMe
+  /** The caller's court limit on the date (design §18.2). */
+  courtLimit: number
+}
+
+/** One court's quote of a price check or an order, in display order. */
+export interface CourtQuote {
+  resourceId: string
+  quote: Quote
 }
 
 export type SlotsExtra = Omit<DayExtra, 'nowMinute' | 'prices'> & { minutes: number; rows: GridChip[][] }
@@ -195,6 +205,7 @@ export class BookingAvailabilityMapper {
       }),
       alternatives: this.mapAlternativesToDto(extra.activity, extra.alternatives),
       me: this.mapMeToDto(extra.me),
+      courtLimit: extra.courtLimit,
     }
   }
 
@@ -225,36 +236,59 @@ export class BookingAvailabilityMapper {
       }),
       alternatives: this.mapAlternativesToDto(extra.activity, extra.alternatives),
       me: this.mapMeToDto(extra.me),
+      courtLimit: extra.courtLimit,
     }
   }
 
   /**
-   * A quote as the customer sees it: one line per quote line with the quantity an order line will carry (pricing
-   * design §6.4, `linesFromQuote`), court time with its window. `checkout` null for a caller without a profile here.
+   * The quotes of a selection's courts (display order) as the customer sees them (design §18.3): per court its lines
+   * with the quantity an order line will carry (pricing design §6.4, `linesFromQuote`), court time with its window;
+   * the order's total, lines, VAT per rate and fingerprint (`order-fingerprint.ts`). `checkout` null for a caller
+   * without a profile here.
    */
-  mapPriceToDto(quote: Quote, extra: { checkout: CheckoutOptions | null }): BookingPriceDto {
-    const orderLines = linesFromQuote(quote, NO_BOOKING)
-    return {
-      currency: CURRENCIES[quote.currency],
+  mapPriceToDto(courts: readonly CourtQuote[], extra: { checkout: CheckoutOptions | null }): BookingPriceDto {
+    const [first] = courts
+    if (!first) throw new Error('A price has at least one court.')
+    const perCourt = courts.map(({ resourceId, quote }) => ({
+      resourceId,
       totalMinor: quote.totalMinor,
-      lines: quote.lines.map((line, i) => ({
-        kind: LINE_KINDS[line.kind],
-        label: line.kind === 'court_time' ? null : line.name,
-        addOnId: line.kind === 'add_on' ? line.addOnId : null,
-        quantity: orderLines[i]?.quantity ?? 0,
-        unitPriceMinor: line.unitPriceMinor,
-        amountMinor: line.amountMinor,
-        vatRateBp: line.vatRateBp,
-        startsAt: line.kind === 'court_time' ? line.startsAt : null,
-        endsAt: line.kind === 'court_time' ? line.endsAt : null,
-      })),
-      vat: quote.vat.map(({ rateBp, grossMinor, vatMinor }) => ({ rateBp, grossMinor, vatMinor })),
       fingerprint: quote.fingerprint,
+      lines: this.mapQuoteLines(resourceId, quote),
+    }))
+    const vat = new Map<number, { rateBp: number; grossMinor: number; vatMinor: number }>()
+    for (const { quote } of courts)
+      for (const { rateBp, grossMinor, vatMinor } of quote.vat) {
+        const sum = vat.get(rateBp) ?? { rateBp, grossMinor: 0, vatMinor: 0 }
+        vat.set(rateBp, { rateBp, grossMinor: sum.grossMinor + grossMinor, vatMinor: sum.vatMinor + vatMinor })
+      }
+    return {
+      currency: CURRENCIES[first.quote.currency],
+      totalMinor: perCourt.reduce((total, court) => total + court.totalMinor, 0),
+      lines: perCourt.flatMap((court) => court.lines),
+      vat: [...vat.values()],
+      fingerprint: orderFingerprint(first.quote.currency, perCourt),
+      courts: perCourt,
       checkout:
         extra.checkout === null
           ? null
           : { remainderMethods: [...extra.checkout.remainderMethods], payLaterReason: extra.checkout.payLaterReason },
     }
+  }
+
+  private mapQuoteLines(resourceId: string, quote: Quote): BookingLineDto[] {
+    const orderLines = linesFromQuote(quote, NO_BOOKING)
+    return quote.lines.map((line, i) => ({
+      kind: LINE_KINDS[line.kind],
+      label: line.kind === 'court_time' ? null : line.name,
+      addOnId: line.kind === 'add_on' ? line.addOnId : null,
+      resourceId,
+      quantity: orderLines[i]?.quantity ?? 0,
+      unitPriceMinor: line.unitPriceMinor,
+      amountMinor: line.amountMinor,
+      vatRateBp: line.vatRateBp,
+      startsAt: line.kind === 'court_time' ? line.startsAt : null,
+      endsAt: line.kind === 'court_time' ? line.endsAt : null,
+    }))
   }
 
   private mapAlternativesToDto(

@@ -138,19 +138,19 @@ describe('BookingHoldsExpireTask', () => {
     expect(await outbox(JIH)).toEqual([
       {
         kind: 'booking_expired',
-        dedupeKey: `booking_expired:${jih.bookingId}`,
+        dedupeKey: `booking_expired:${jih.orderId}`,
         recipientProfileId: PEOPLE_IDS.jihCustomer,
         language: 'cs',
-        payload: { bookingId: jih.bookingId },
+        payload: { orderId: jih.orderId },
       },
     ])
     expect(await outbox(SEVER)).toEqual([
       {
         kind: 'booking_expired',
-        dedupeKey: `booking_expired:${sever.bookingId}`,
+        dedupeKey: `booking_expired:${sever.orderId}`,
         recipientProfileId: SEVER_PROFILE,
         language: 'en',
-        payload: { bookingId: sever.bookingId },
+        payload: { orderId: sever.orderId },
       },
     ])
     // Idempotent: a second run (and a run at the same instant) writes nothing more.
@@ -193,10 +193,10 @@ describe('BookingHoldsExpireTask', () => {
       [evening, allDay]
         .map((w) => ({
           kind: 'watch_slot_free',
-          dedupeKey: `watch_slot_free:${w?.id ?? ''}:${hold.bookingId}`,
+          dedupeKey: `watch_slot_free:${w?.id ?? ''}:order:${hold.orderId}`,
           recipientProfileId: w?.customerProfileId,
           language: 'cs',
-          payload: { watchId: w?.id, bookingId: hold.bookingId },
+          payload: { watchId: w?.id, orderId: hold.orderId },
         }))
         .sort((a, b) => a.dedupeKey.localeCompare(b.dedupeKey)),
     )
@@ -204,6 +204,62 @@ describe('BookingHoldsExpireTask', () => {
       tx.bookingWatch.findMany({ where: { notifiedAt: { not: null } }, select: { id: true } }),
     )
     expect(notified.map((w) => w.id).sort()).toEqual([evening?.id, allDay?.id].sort())
+  })
+
+  it('expires an order split across batches court by court: cancelled once with the last, one e-mail, one watch row', async () => {
+    const first = await squashHold(1, '18:00', STALE)
+    const second = await onJih((tx) =>
+      ownerBooking(tx, {
+        centreId: JIH,
+        profileId: PEOPLE_IDS.jihCustomer,
+        activityId: ACT.squash,
+        resourceId: court(2),
+        startsAt: jihAt(D, '18:00'),
+        endsAt: jihAt(D, '19:00'),
+        status: 'held',
+        holdExpiresAt: STALE,
+        orderId: first.orderId,
+      }),
+    )
+    const watchId = randomUUID()
+    await onJih((tx) =>
+      tx.bookingWatch.create({
+        data: {
+          id: watchId,
+          centreId: JIH,
+          customerProfileId: PEOPLE_IDS.jihWatch,
+          activityId: ACT.squash,
+          date: new Date(`${D}T00:00:00.000Z`),
+          part: 'evening',
+        },
+      }),
+    )
+    const holds = context.get(HoldExpiryService)
+    const batch = () => inCentre(db, JIH, (tx) => holds.expireBatch(tx, { id: JIH, timezone: 'Europe/Prague' }, NOW, 1))
+    expect(await batch()).toBe(1)
+    const orderStatus = async () => (await state(JIH, first.bookingId)).order.status
+    // One court ended, the other is still held: the order stays open (design §18.4).
+    expect(await orderStatus()).toBe('open')
+    expect(await batch()).toBe(1)
+    expect(await orderStatus()).toBe('cancelled')
+    expect((await state(JIH, second.bookingId)).status).toBe('expired')
+    expect(await batch()).toBe(0)
+    expect(await outbox(JIH)).toEqual([
+      {
+        kind: 'booking_expired',
+        dedupeKey: `booking_expired:${first.orderId}`,
+        recipientProfileId: PEOPLE_IDS.jihCustomer,
+        language: 'cs',
+        payload: { orderId: first.orderId },
+      },
+      {
+        kind: 'watch_slot_free',
+        dedupeKey: `watch_slot_free:${watchId}:order:${first.orderId}`,
+        recipientProfileId: PEOPLE_IDS.jihWatch,
+        language: 'cs',
+        payload: { watchId, orderId: first.orderId },
+      },
+    ])
   })
 
   it('tells nobody about a hold for a time that has already begun (review L1)', async () => {

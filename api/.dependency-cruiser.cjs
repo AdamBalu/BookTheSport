@@ -186,6 +186,22 @@ module.exports = {
       },
     },
     {
+      name: 'booking-court-limit-pure',
+      comment:
+        'customer-booking design §18.9: the effective court limit is pure: nothing outside src/common/ and the pricing money helpers but node built-ins.',
+      severity: 'error',
+      from: { path: '^src/booking/bookings/court-limit\\.ts$' },
+      to: { path: '^(?!src/(common/|pricing/engine/money))', dependencyTypesNot: ['core'] },
+    },
+    {
+      name: 'booking-order-fingerprint-pure',
+      comment:
+        'customer-booking design §18.9: the order fingerprint is pure: nothing outside src/common/ and the pricing money helpers but node built-ins.',
+      severity: 'error',
+      from: { path: '^src/booking/bookings/order-fingerprint\\.ts$' },
+      to: { path: '^(?!src/(common/|pricing/engine/money))', dependencyTypesNot: ['core'] },
+    },
+    {
       name: 'booking-public-surface',
       comment:
         'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
