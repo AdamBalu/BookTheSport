@@ -22,13 +22,24 @@ type ValidityFieldsProps = {
   saved: GroupValidityDto | null
   today: string
   timezone: string
+  onRuleChange: () => void
 }
 
 const KINDS = ['permanent', 'until_date', 'yearly', 'months'] as const satisfies GroupValidityKind[]
 
 // G9: "Platnost členství ve skupině" and the kind's own input beside it — a date, a day and month, a month count;
-// "Do konce platnosti dokladu" only for a group verified at reception. An edited rule says what it was before.
-export const ValidityFields = ({ control, joinRule, kind, draft, saved, today, timezone }: ValidityFieldsProps) => {
+// "Do konce platnosti dokladu" only for a group verified at reception. An edited rule says what it was before;
+// `onRuleChange` follows every edit of the rule.
+export const ValidityFields = ({
+  control,
+  joinRule,
+  kind,
+  draft,
+  saved,
+  today,
+  timezone,
+  onRuleChange,
+}: ValidityFieldsProps) => {
   const { t, i18n } = useTranslation()
   const kinds = joinRule === 'desk_verified' ? [...KINDS, 'document' as const] : KINDS
   const select = (
@@ -37,6 +48,7 @@ export const ValidityFields = ({ control, joinRule, kind, draft, saved, today, t
       name="kind"
       label={t('customerGroups.dialog.validity')}
       options={kinds.map((value) => ({ value, label: t(`customerGroups.dialog.kind.${value}`) }))}
+      onChange={onRuleChange}
       onSurface
     />
   )
@@ -49,7 +61,10 @@ export const ValidityFields = ({ control, joinRule, kind, draft, saved, today, t
           <DatePickerField
             label={t('customerGroups.dialog.untilDate')}
             value={field.value}
-            onChange={field.onChange}
+            onChange={(date) => {
+              field.onChange(date)
+              onRuleChange()
+            }}
             minDate={today}
             timezone={timezone}
             onSurface
@@ -63,8 +78,8 @@ export const ValidityFields = ({ control, joinRule, kind, draft, saved, today, t
         control={control}
         name="dayMonth"
         label={t('customerGroups.dialog.dayMonth')}
-        inputMode="decimal"
         autoComplete="off"
+        onChange={onRuleChange}
         onSurface
       />
     ),
@@ -76,6 +91,7 @@ export const ValidityFields = ({ control, joinRule, kind, draft, saved, today, t
         inputMode="numeric"
         unit={t('customerGroups.dialog.monthsUnit')}
         autoComplete="off"
+        onChange={onRuleChange}
         onSurface
       />
     ),

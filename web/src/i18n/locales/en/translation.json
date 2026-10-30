@@ -942,9 +942,13 @@
       "recomputeTo": "All {{count}} get a validity until {{date}}",
       "recomputePermanent": "All {{count}} keep the group permanently",
       "recomputeMonths": "All {{count}} get their validity recalculated from the day they were added",
+      "recomputeRule": "All {{count}} get their validity recalculated by the new rule",
+      "recomputeNone": "No existing member's validity changes",
       "endEarlier": "; {{count}} of them lose the group earlier",
       "documentCaption": "The validity would follow existing members' documents",
-      "documentNote": "Reception enters a document's expiry when verifying it, so it cannot be recalculated for existing members."
+      "documentNote": "Reception enters a document's expiry when verifying it, so it cannot be recalculated for existing members.",
+      "conflictCaption": "The recalculation would overlap a customer's other membership of the group",
+      "loadError": "The impact of the change could not be loaded"
     }
   }
 }

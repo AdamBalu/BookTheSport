@@ -24,7 +24,7 @@ type DatePickerFieldProps = {
 const noDecoration = () => ({})
 
 // A calendar day (YYYY-MM-DD) in a form: a month calendar in a popover (a sheet on a phone, confirmed with "Použít").
-// With the centre's zone the calendar's today follows the centre's calendar.
+// With the centre's zone the calendar's today follows the centre's calendar; an empty value asks for a day.
 export const DatePickerField = ({
   label,
   value,
@@ -38,13 +38,14 @@ export const DatePickerField = ({
   const { t, i18n } = useTranslation()
   const sheet = useSheetLayout()
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
-  const [pending, setPending] = useState<Dayjs>(dayjs(value))
+  const selected = value === '' ? null : dayjs(value)
+  const [pending, setPending] = useState<Dayjs | null>(selected)
 
   const close = () => {
     setAnchorEl(null)
   }
   const open = (event: MouseEvent<HTMLElement>) => {
-    setPending(dayjs(value))
+    setPending(selected)
     setAnchorEl(event.currentTarget)
   }
   const pick = (day: Dayjs) => {
@@ -58,19 +59,19 @@ export const DatePickerField = ({
 
   const calendar = (
     <AppDateCalendar
-      value={sheet ? pending : dayjs(value)}
+      value={sheet ? pending : selected}
       onChange={pick}
       decorate={noDecoration}
       timezone={timezone}
       minDate={minDate === undefined ? undefined : dayjs(minDate)}
-      referenceDate={dayjs(minDate ?? value)}
+      referenceDate={minDate === undefined ? (selected ?? undefined) : dayjs(minDate)}
     />
   )
 
   return (
     <DateFieldFrame
       label={label}
-      text={formatDate(dayjs(value), i18n.language)}
+      text={selected ? formatDate(selected, i18n.language) : t('components.date.choose')}
       anchorEl={anchorEl}
       onOpen={open}
       onClose={close}
@@ -82,8 +83,9 @@ export const DatePickerField = ({
         sheet && (
           <Button
             fullWidth
+            disabled={pending === null}
             onClick={() => {
-              onChange(isoDate(pending))
+              if (pending) onChange(isoDate(pending))
               close()
             }}
           >

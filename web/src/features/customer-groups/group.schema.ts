@@ -59,11 +59,12 @@ export const groupSchema = CustomerGroupsCreateBody.pick({ joinRule: true })
   })
 export type GroupValues = z.input<typeof groupSchema>
 
+// A new group's end date starts at today; an edited group's stays empty until one is picked.
 export const toGroupValues = (group: CustomerGroupDto | null, today: string): GroupValues => ({
   name: group?.name ?? '',
   joinRule: group?.joinRule === 'desk_verified' ? 'desk_verified' : 'manual',
   kind: group?.validity.kind ?? 'permanent',
-  untilDate: group?.validity.untilDate ?? today,
+  untilDate: group ? (group.validity.untilDate ?? '') : today,
   dayMonth: group?.validity.untilMmdd ? formatMmdd(group.validity.untilMmdd) : '',
   months: group?.validity.months ? String(group.validity.months) : '',
   scope: 'new',

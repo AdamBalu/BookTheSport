@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
-import { useCustomerGroupsGetAll } from 'src/api/endpoints/customer-groups/customer-groups'
 import { AdminNote } from 'src/components/AdminNote'
 import { Grid2 } from 'src/components/Grid2'
 import { AlertIcon, InfoIcon, PlusIcon, ShieldIcon, UserIcon } from 'src/components/icons/icons'
@@ -11,7 +10,7 @@ import { StateView } from 'src/components/StateView'
 import { useItemDialog } from 'src/components/useItemDialog'
 
 import { ArchivedGroups } from './ArchivedGroups'
-import { GROUP_LIST } from './customerGroups.format'
+import { useAllCustomerGroups } from './customerGroups.queries'
 import { GroupsColumn } from './CustomerGroupsView.styles'
 import { GroupDialog } from './GroupDialog'
 import { GroupsTable } from './GroupsTable'
@@ -29,9 +28,9 @@ const EXPLAINED = [
 // the validity rule and today's members; create and edit in the group dialog, archived groups behind their tail.
 export const CustomerGroupsView = () => {
   const { t } = useTranslation()
-  const groups = useCustomerGroupsGetAll(GROUP_LIST)
+  const groups = useAllCustomerGroups()
   const dialog = useItemDialog<CustomerGroupDto>()
-  const all = groups.data?.data ?? []
+  const all = groups.data ?? []
 
   return (
     <>

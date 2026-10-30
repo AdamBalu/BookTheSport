@@ -7,9 +7,6 @@ import type { CustomerGroupDto, GroupValidityDto } from 'src/api/model'
 
 const SEPARATOR = ' · '
 
-// A centre has at most 20 active groups (they are price-list columns); one page holds them and the archived ones.
-export const GROUP_LIST = { includeArchived: true, pageSize: 200 }
-
 // "Do 30. 6. 2027", "Do 30. 6. každého roku", "12 měsíců od přidání"; under `previous` the dialog's "Dříve: …".
 export const validityText = (
   validity: GroupValidityDto,

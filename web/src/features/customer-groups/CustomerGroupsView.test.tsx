@@ -1,6 +1,15 @@
 import { screen, within } from '@testing-library/react'
 
-import { clenove, groupsStore, juniori, seniori, studenti, vsichni, vsLiga } from 'src/test/mocks/customerGroups.mock'
+import {
+  archivedGroups,
+  clenove,
+  groupsStore,
+  juniori,
+  seniori,
+  studenti,
+  vsichni,
+  vsLiga,
+} from 'src/test/mocks/customerGroups.mock'
 import { renderGroups, setUpGroupsSuite } from 'src/test/renderCustomerGroups'
 
 const row = async (name: string) => within((await screen.findByText(name)).closest('tr') as HTMLElement)
@@ -56,6 +65,13 @@ describe('CustomerGroupsView', () => {
     expect(await screen.findByText('The group Junioři is restored.')).toBeInTheDocument()
     expect(store.sent('POST', `/api/pricing/customer-groups/${juniori.id}/restore`)).toHaveLength(1)
     expect(await screen.findByRole('button', { name: 'Edit group Junioři' })).toBeInTheDocument()
+  })
+
+  it('lists every archived group, past the first page of the list', async () => {
+    const { user } = renderGroups(groupsStore([vsichni, studenti, ...archivedGroups(230)]))
+
+    await user.click(await screen.findByRole('button', { name: 'Archived (230)' }))
+    expect(screen.getByText('Archiv 229')).toBeInTheDocument()
   })
 
   it('shows a failed restore as the api copy', async () => {

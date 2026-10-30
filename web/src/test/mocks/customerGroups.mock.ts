@@ -15,6 +15,7 @@ import type {
 const GROUPS_URL = 'http://localhost/api/pricing/customer-groups'
 const GROUP_URL = `${GROUPS_URL}/:groupId`
 const ARCHIVED_AT = '2026-10-20T10:00:00.000Z'
+const DEFAULT_PAGE_SIZE = 100
 
 const rule = (kind: GroupValidityDto['kind'], fields: Partial<GroupValidityDto> = {}): GroupValidityDto => ({
   kind,
@@ -55,6 +56,12 @@ export const juniori = group(5, 'Junioři', {
   archivedAt: ARCHIVED_AT,
 })
 
+// A centre's long archived tail, beyond one page of the list.
+export const archivedGroups = (count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    group(100 + index, `Archiv ${String(index)}`, { archivedAt: ARCHIVED_AT }),
+  )
+
 const DEFAULT_IMPACT: GroupValidityImpactDto = {
   memberCount: 612,
   endEarlierCount: 41,
@@ -66,13 +73,19 @@ const DEFAULT_IMPACT: GroupValidityImpactDto = {
 
 type Call = { method: string; path: string; search: string; body: unknown }
 
-// The api's groups as one mutable list; every call is kept (with its query) and the next write can be made to fail.
+type Failure = { status: number; code: ErrorCode }
+
+// The api's groups as one mutable list; every call is kept (with its query), the next write can be made to fail,
+// `/impact` can keep failing, and every answer can be held back until `hold` settles.
 export const groupsStore = (seed: CustomerGroupDto[] = [vsichni, studenti, clenove, vsLiga, seniori]) => {
   const groups = seed.map((row) => ({ ...row }))
   const calls: Call[] = []
-  const state: { failNext?: { status: number; code: ErrorCode }; impact: GroupValidityImpactDto } = {
-    impact: DEFAULT_IMPACT,
-  }
+  const state: {
+    failNext?: Failure
+    impactFailure?: Failure
+    hold?: Promise<unknown>
+    impact: GroupValidityImpactDto
+  } = { impact: DEFAULT_IMPACT }
 
   const guarded =
     (answer: (request: Request, groupId: string, body: unknown) => object | undefined, status = 200) =>
@@ -81,6 +94,10 @@ export const groupsStore = (seed: CustomerGroupDto[] = [vsichni, studenti, cleno
       const url = new URL(request.url)
       const body: unknown = request.method === 'GET' ? null : await request.json().catch(() => null)
       calls.push({ method: request.method, path: url.pathname, search: url.search, body })
+      await state.hold
+      if (request.method === 'GET' && url.pathname.endsWith('/impact') && state.impactFailure) {
+        return failure(state.impactFailure.status, state.impactFailure.code)
+      }
       const pending = request.method === 'GET' ? undefined : state.failNext
       if (pending) {
         state.failNext = undefined
@@ -100,9 +117,18 @@ export const groupsStore = (seed: CustomerGroupDto[] = [vsichni, studenti, cleno
     http.get(
       GROUPS_URL,
       guarded((request): CustomerGroupPage => {
-        const all = new URL(request.url).searchParams.get('includeArchived') === 'true'
-        const data = groups.filter((row) => all || row.archivedAt === null)
-        return { data, pageSize: 200, pageNumber: 0, pageCount: 1, total: data.length }
+        const query = new URL(request.url).searchParams
+        const all = query.get('includeArchived') === 'true'
+        const pageSize = Number(query.get('pageSize') ?? DEFAULT_PAGE_SIZE)
+        const pageNumber = Number(query.get('pageNumber') ?? 0)
+        const rows = groups.filter((row) => all || row.archivedAt === null)
+        return {
+          data: rows.slice(pageNumber * pageSize, (pageNumber + 1) * pageSize),
+          pageSize,
+          pageNumber,
+          pageCount: Math.ceil(rows.length / pageSize),
+          total: rows.length,
+        }
       }),
     ),
     http.post(

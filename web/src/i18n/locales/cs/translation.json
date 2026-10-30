@@ -964,9 +964,13 @@
       "recomputeTo": "Všem {{count}} se platnost změní na {{date}}",
       "recomputePermanent": "Všem {{count}} bude skupina platit trvale",
       "recomputeMonths": "Všem {{count}} se platnost přepočítá od data, kdy byli přidáni",
+      "recomputeRule": "Všem {{count}} se platnost přepočítá podle nového pravidla",
+      "recomputeNone": "Nikomu ze stávajících se platnost nezmění",
       "endEarlier": "; {{count}} z nich tím skupinu ztratí dříve",
       "documentCaption": "Platnost by se řídila doklady stávajících členů",
-      "documentNote": "Platnost dokladu zadává recepce při ověření, stávajícím ji proto nejde přepočítat."
+      "documentNote": "Platnost dokladu zadává recepce při ověření, stávajícím ji proto nejde přepočítat.",
+      "conflictCaption": "Přepočet by se některému zákazníkovi překryl s jeho dalším členstvím ve skupině",
+      "loadError": "Dopad změny se nepodařilo načíst"
     }
   }
 }

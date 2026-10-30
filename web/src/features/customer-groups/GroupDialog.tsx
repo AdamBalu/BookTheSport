@@ -71,7 +71,7 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
   const changed = group !== null && draft !== null && !sameValidity(draft, group.validity)
   const asksImpact = open && changed && group.memberCount > 0
   const impact = useGroupImpact(group?.id ?? '', asksImpact ? draft : null)
-  const recomputable = kind !== 'document' && impact.data?.recomputable !== false
+  const busy = create.isPending || update.isPending || archive.isPending
 
   const close = () => {
     reset()
@@ -99,13 +99,17 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
       create.mutate({ data: createGroupBody(values) }, feedback('customerGroups.created'))
       return
     }
-    const data = updateGroupBody(values, group, recomputable)
+    const data = updateGroupBody(values, group, impact.status === 'ready')
     if (Object.keys(data).length === 0) close()
     else update.mutate({ groupId: group.id, data }, feedback('customerGroups.saved'))
   })
   // The join rule decides whether a document's expiry can be the rule; a manual group falls back to "Trvale".
   const changeJoinRule = (next: string) => {
     if (next === 'manual' && getValues('kind') === 'document') setValue('kind', 'permanent')
+  }
+  // A recompute was chosen for the rule then on screen; a changed rule starts again from new members only (XC-26).
+  const changeRule = () => {
+    setValue('scope', 'new')
   }
 
   return (
@@ -118,6 +122,8 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
       onSubmit={(event) => void onSubmit(event)}
       submitLabel={t(group ? 'customerGroups.dialog.save' : 'customerGroups.dialog.create')}
       submitting={create.isPending || update.isPending}
+      submitDisabled={archive.isPending}
+      closeDisabled={busy}
       width={mockupTokens.customerGroups.dialogWidth}
       extraAction={
         group && (
@@ -125,6 +131,7 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
             variant="text"
             size="small"
             loading={archive.isPending}
+            disabled={busy}
             onClick={() => {
               archive.mutate({ groupId: group.id }, feedback('customerGroups.archived'))
             }}
@@ -168,15 +175,10 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
         saved={group?.validity ?? null}
         today={today}
         timezone={timezone}
+        onRuleChange={changeRule}
       />
       {group && asksImpact && (
-        <ImpactCard
-          control={control}
-          memberCount={group.memberCount}
-          rule={draft}
-          impact={impact.data}
-          recomputable={recomputable}
-        />
+        <ImpactCard control={control} memberCount={group.memberCount} rule={draft} impact={impact} />
       )}
       <Typography variant="caption" component="p">
         {t(group ? 'customerGroups.dialog.editNote' : 'customerGroups.dialog.createNote')}

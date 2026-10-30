@@ -25,10 +25,12 @@ type FormTextFieldProps<T extends FieldValues> = {
   startIcon?: ReactNode
   unit?: string
   placeholder?: string
+  onChange?: (value: string) => void
 }
 
 // The one react-hook-form binding for text inputs: label above, error (an i18n key) or hint below, an optional
-// character counter (mockup .ad-count), a leading icon and a trailing unit (mockup .input-wrap, .unit).
+// character counter (mockup .ad-count), a leading icon and a trailing unit (mockup .input-wrap, .unit). `onChange`
+// follows an edit (e.g. to adjust other fields).
 export const FormTextField = <T extends FieldValues>({
   control,
   name,
@@ -44,6 +46,7 @@ export const FormTextField = <T extends FieldValues>({
   startIcon,
   unit,
   placeholder,
+  onChange,
 }: FormTextFieldProps<T>) => {
   const { t, i18n } = useTranslation()
   const id = useId()
@@ -65,6 +68,10 @@ export const FormTextField = <T extends FieldValues>({
             </Label>
             <Input
               {...field}
+              onChange={(event) => {
+                field.onChange(event)
+                onChange?.(event.target.value)
+              }}
               value={value}
               id={id}
               type={type}

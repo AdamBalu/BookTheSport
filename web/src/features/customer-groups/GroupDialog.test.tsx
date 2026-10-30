@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 
-import { clenove, groupsStore, seniori, studenti } from 'src/test/mocks/customerGroups.mock'
+import { clenove, groupsStore, seniori, studenti, vsichni } from 'src/test/mocks/customerGroups.mock'
 import { renderGroups, setUpGroupsSuite } from 'src/test/renderCustomerGroups'
 
 import type { userEvent } from '@testing-library/user-event'
@@ -18,6 +18,22 @@ const pickKind = async (user: User, option: string) => {
 const openNew = async (user: User) => {
   await user.click(await screen.findByRole('button', { name: 'New group' }))
   await user.type(dialog().getByLabelText('Name'), 'Junioři')
+}
+
+const typeDayMonth = async (user: User, text: string) => {
+  await user.clear(dialog().getByLabelText('Day and month'))
+  await user.type(dialog().getByLabelText('Day and month'), text)
+}
+
+const recompute = () => dialog().getByRole('radio', { name: /Recalculate for existing members too/ })
+
+// The api's answers wait until `release`.
+const held = () => {
+  const release = vi.fn()
+  const hold = new Promise<void>((resolve) => {
+    release.mockImplementation(resolve)
+  })
+  return { hold, release }
 }
 
 const openEdit = async (user: User, name: string) => {
@@ -148,7 +164,7 @@ describe('GroupDialog', () => {
 
   it('cannot recompute a document expiry and says why', async () => {
     const store = groupsStore()
-    store.state.impact = { ...store.state.impact, recomputable: false, uniformValidUntil: null }
+    store.state.impact = { ...store.state.impact, memberCount: 94, recomputable: false, uniformValidUntil: null }
     const { user } = renderGroups(store)
     await openEdit(user, seniori.name)
     await pickKind(user, 'Until the document expires')
@@ -171,5 +187,161 @@ describe('GroupDialog', () => {
     expect(await screen.findByText('The group Členové is archived.')).toBeInTheDocument()
     expect(store.sent('POST', `${GROUPS}/${clenove.id}/archive`)).toHaveLength(1)
     expect(await screen.findByRole('button', { name: 'Archived (1)' })).toBeInTheDocument()
+  })
+  it('shows no impact of another rule or group while the right one loads', async () => {
+    const { user, store } = renderGroups()
+    await openEdit(user, studenti.name)
+    await pickKind(user, 'Every year until')
+    await typeDayMonth(user, '30. 6.')
+    expect(
+      await dialog().findByText('All 612 get a validity until 30/06/2027; 41 of them lose the group earlier'),
+    ).toBeInTheDocument()
+
+    const { hold, release } = held()
+    store.state.hold = hold
+    store.state.impact = {
+      ...store.state.impact,
+      memberCount: 140,
+      endEarlierCount: 0,
+      uniformValidUntil: '2027-08-31',
+    }
+    await typeDayMonth(user, '31. 8.')
+
+    expect(dialog().getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(dialog().queryByText(/All 612/)).not.toBeInTheDocument()
+    expect(recompute()).toBeDisabled()
+    release()
+    expect(await dialog().findByText('All 140 get a validity until 31/08/2027')).toBeInTheDocument()
+    expect(dialog().getByText('Affects 140 customers in the group')).toBeInTheDocument()
+    expect(recompute()).toBeEnabled()
+
+    await user.click(dialog().getByRole('button', { name: 'Cancel' }))
+    const next = held()
+    store.state.hold = next.hold
+    await openEdit(user, clenove.name)
+    await pickKind(user, 'Every year until')
+    await typeDayMonth(user, '31. 8.')
+    expect(dialog().getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(dialog().queryByText(/All 140/)).not.toBeInTheDocument()
+    expect(dialog().getByText('Affects 148 customers in the group')).toBeInTheDocument()
+    next.release()
+    expect(await dialog().findByText('All 140 get a validity until 31/08/2027')).toBeInTheDocument()
+  })
+
+  it('says when the impact cannot be loaded and offers no recompute', async () => {
+    const store = groupsStore()
+    store.state.impactFailure = { status: 409, code: 'CUSTOMER_GROUP_ARCHIVED' }
+    const { user } = renderGroups(store)
+    await openEdit(user, clenove.name)
+    await pickKind(user, 'Every year until')
+    await typeDayMonth(user, '30. 6.')
+
+    expect(await dialog().findByText('The group is archived. Restore it first.')).toBeInTheDocument()
+    expect(dialog().queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument()
+    expect(recompute()).toBeDisabled()
+  })
+
+  it('goes back to new members only when the rule changes after choosing the recompute', async () => {
+    const { user, store } = renderGroups()
+    await openEdit(user, clenove.name)
+    await pickKind(user, 'Every year until')
+    await typeDayMonth(user, '30. 6.')
+    await user.click(await dialog().findByRole('radio', { name: /Recalculate for existing members too/ }))
+    expect(recompute()).toBeChecked()
+
+    await typeDayMonth(user, '31. 8.')
+    expect(await dialog().findByText(/^All 612 get a validity/)).toBeInTheDocument()
+    expect(dialog().getByRole('radio', { name: /New members only/ })).toBeChecked()
+    await user.click(dialog().getByRole('button', { name: 'Save changes' }))
+
+    await screen.findByText('The group Členové is saved.')
+    expect(store.sent('PATCH', `${GROUPS}/${clenove.id}`)).toEqual([
+      { validity: { kind: 'yearly', untilDate: null, untilMmdd: 831, months: null } },
+    ])
+  })
+
+  it('cannot recompute a rule that would overlap a membership and says why', async () => {
+    const store = groupsStore()
+    store.state.impact = { ...store.state.impact, conflictCount: 3 }
+    const { user } = renderGroups(store)
+    await openEdit(user, clenove.name)
+    await pickKind(user, 'Every year until')
+    await typeDayMonth(user, '30. 6.')
+
+    expect(
+      await dialog().findByText("The recalculation would overlap a customer's other membership of the group"),
+    ).toBeInTheDocument()
+    expect(recompute()).toBeDisabled()
+  })
+
+  it.each([
+    { option: 'Every year until', dayMonth: '30. 6.' },
+    { option: 'Until a date', dayMonth: null },
+  ])('says that recomputing $option changes no one when no member is affected', async ({ option, dayMonth }) => {
+    const store = groupsStore([vsichni, clenove])
+    store.state.impact = { ...store.state.impact, memberCount: 0, endEarlierCount: 0, uniformValidUntil: null }
+    const { user } = renderGroups(store)
+    await openEdit(user, clenove.name)
+    await pickKind(user, option)
+    if (dayMonth) await typeDayMonth(user, dayMonth)
+    else {
+      await user.click(dialog().getByRole('button', { name: 'Date: Choose a date' }))
+      await user.click(screen.getByRole('gridcell', { name: '31 October' }))
+    }
+
+    expect(await dialog().findByText("No existing member's validity changes")).toBeInTheDocument()
+    expect(dialog().getByText('Affects 0 customers in the group')).toBeInTheDocument()
+    expect(dialog().queryByText(/from the day they were added/)).not.toBeInTheDocument()
+  })
+
+  it('offers the plain keyboard for the day and month', async () => {
+    const { user } = renderGroups()
+    await openNew(user)
+    await pickKind(user, 'Every year until')
+    expect(dialog().getByLabelText('Day and month')).not.toHaveAttribute('inputmode', 'decimal')
+  })
+
+  it('holds the dialog while a save or an archive runs, and runs only one of them', async () => {
+    const { user, store } = renderGroups()
+    await openEdit(user, clenove.name)
+    await user.type(dialog().getByLabelText('Name'), ' A')
+    const saving = held()
+    store.state.hold = saving.hold
+    await user.click(dialog().getByRole('button', { name: 'Save changes' }))
+    expect(dialog().getByRole('button', { name: 'Archive group' })).toBeDisabled()
+    expect(dialog().getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(dialog().getByRole('button', { name: 'Close' })).toBeDisabled()
+    saving.release()
+    await screen.findByText('The group Členové A is saved.')
+
+    store.state.hold = undefined
+    await openEdit(user, 'Členové A')
+    const archiving = held()
+    store.state.hold = archiving.hold
+    await user.click(dialog().getByRole('button', { name: 'Archive group' }))
+    expect(dialog().getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    expect(dialog().getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    archiving.release()
+    expect(await screen.findByText('The group Členové A is archived.')).toBeInTheDocument()
+  })
+
+  it('leaves a new end date empty and asks no impact until one is picked', async () => {
+    const { user, store } = renderGroups()
+    await openEdit(user, clenove.name)
+    await pickKind(user, 'Until a date')
+
+    expect(dialog().getByRole('button', { name: 'Date: Choose a date' })).toBeInTheDocument()
+    expect(dialog().queryByText(/Affects/)).not.toBeInTheDocument()
+    await user.click(dialog().getByRole('button', { name: 'Save changes' }))
+    expect(await dialog().findByText('This field is required.')).toBeInTheDocument()
+    expect(store.calls.filter((call) => call.path.endsWith('/impact'))).toEqual([])
+    expect(store.sent('PATCH', `${GROUPS}/${clenove.id}`)).toEqual([])
+
+    await user.click(dialog().getByRole('button', { name: 'Date: Choose a date' }))
+    await user.click(screen.getByRole('gridcell', { name: '31 October' }))
+    expect(await dialog().findByText('Affects 612 customers in the group')).toBeInTheDocument()
+    expect(store.calls.filter((call) => call.path.endsWith('/impact')).at(-1)?.search).toBe(
+      '?kind=until_date&untilDate=2026-10-31',
+    )
   })
 })
