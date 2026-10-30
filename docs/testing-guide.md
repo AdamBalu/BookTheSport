@@ -71,6 +71,28 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] **Personál** (staff): invite a staff member, change a role.
 - [ ] As `test-reception`: you see less in the menu, and the admin-only pages say "K této stránce nemáte přístup."
 
+### Booking (signed out, then as the customer accounts)
+
+- [ ] Home: the sport cards show courts and today's free times ("dnes zavřeno" when closed).
+- [ ] "Rezervace" opens a sport in the calendar. Tomorrow's squash has one free 30-minute slot on Kurt 6. Hover it to see the price: guests pay more than `test-customer` (Členové).
+- [ ] "Časy" shows the start-time grid. Chips never move, and taken times are faint. Your choice of view is remembered.
+- [ ] The day after tomorrow is sold out. You get alternatives (other sports, nearest times) and "Hlídat uvolnění".
+- [ ] **Several courts:** set "Počet kurtů" to 2, or tap a second court at the same start time, then "Pokračovat".
+  - `test-customer-trusted` is capped at 2 courts. `test-customer` (Členové) can take up to 4.
+- [ ] **Checkout:**
+  - a countdown for how long the courts are held;
+  - extras per court (try "Zapůjčení rakety");
+  - only "Na recepci" as payment;
+  - "Potvrdit rezervaci" gives one QR code per court and a calendar file.
+- [ ] Signed out, picking a time asks you to sign in, then brings you back to your selection.
+- [ ] `test-customer-debt` sees the debt notice, and `test-customer-limited` the late-cancel limit. `test-customer-watch` has to pay in advance, so they are sent to reception.
+- [ ] **Moje rezervace:**
+  - upcoming and past bookings, each with its badge;
+  - the booking detail with its QR code;
+  - cancelling shows the fee tier and the fee;
+  - a paid booking says it can only be cancelled at reception.
+  - On a two-court order, cancelling one court keeps the other.
+
 ### Platform console (`http://platform.localhost:4173`, as `test-platform-admin` with the app code)
 
 - [ ] List of centres, suspend and reactivate a centre, create a centre.
@@ -78,7 +100,6 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 
 ## 3. Coming next (not testable yet)
 
-- **Customer booking:** the booking calendar and time slots, several courts at once, checkout with pay at reception, the confirmation with QR codes, my bookings, and cancelling with fees. The server side is mostly done; the screens are being built.
 - **Customer search and the customer card at reception.**
 - **Reception calendar** and **check-in**.
 
