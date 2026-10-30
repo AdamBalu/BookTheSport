@@ -19,6 +19,9 @@ const lockKey = (profileId: string) => `customer:${profileId}`
  * The profile lock protocol (customers design §6.1, ADR draft B): a merge takes `exclusive` on both profiles; every desk
  * write that attaches a row to a profile takes `share` before its first read. A desk write racing a merge therefore
  * lands before it (and is moved) or waits and answers `CUSTOMER_MERGED`. Transaction-scoped advisory locks only.
+ *
+ * One `share` call per transaction, or one `shareMany` for several profiles: two separate `share` calls in opposite
+ * orders can deadlock behind a queued `exclusive` (a waiting exclusive lock blocks later shared requests).
  */
 @Injectable()
 export class CustomerProfileLock {
@@ -35,6 +38,24 @@ export class CustomerProfileLock {
    */
   async share(tx: TenantTx, profileId: string): Promise<LiveProfile> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey(profileId)}, 0))`
+    return this.readLive(tx, profileId)
+  }
+
+  /**
+   * The shared locks on several profiles, deduplicated and in sorted order (the order `exclusive` takes), then each
+   * profile as it is now, in that order, with `share`'s answers for a gone or merged one.
+   */
+  async shareMany(tx: TenantTx, profileIds: readonly string[]): Promise<LiveProfile[]> {
+    const ids = [...new Set(profileIds)].sort()
+    for (const id of ids) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey(id)}, 0))`
+    }
+    const profiles: LiveProfile[] = []
+    for (const id of ids) profiles.push(await this.readLive(tx, id))
+    return profiles
+  }
+
+  private async readLive(tx: TenantTx, profileId: string): Promise<LiveProfile> {
     const profile = await tx.customerProfile.findUniqueOrThrow({ where: { id: profileId } })
     if (profile.mergedIntoId !== null) {
       throw new AppException(

@@ -75,6 +75,19 @@ describe('Customer profile helpers', () => {
       expect(held).toEqual([{ mode: 'ShareLock', key }])
     })
 
+    it('shareMany takes one shared lock per distinct profile and answers them live, in sorted order', async () => {
+      const ids = [PEOPLE_IDS.walkIn, PEOPLE_IDS.martinKratky, PEOPLE_IDS.walkIn]
+      const { profiles, held, keys } = await inJih(async (tx) => {
+        const answered = await lock().shareMany(tx, ids)
+        const expected = [await lockKey(tx, PEOPLE_IDS.walkIn), await lockKey(tx, PEOPLE_IDS.martinKratky)]
+        return { profiles: answered, held: await heldLocks(tx), keys: expected.map(([row]) => row?.key ?? '') }
+      })
+      expect(profiles.map((p) => p.id)).toEqual([PEOPLE_IDS.walkIn, PEOPLE_IDS.martinKratky].sort())
+      expect(held).toEqual(keys.sort().map((key) => ({ mode: 'ShareLock', key })))
+      const error = await inJih((tx) => lock().shareMany(tx, [PEOPLE_IDS.walkIn, mergedA])).catch((err: unknown) => err)
+      expect(error).toEqual(expect.objectContaining({ code: 'CUSTOMER_MERGED', details: [PEOPLE_IDS.walkIn] }))
+    })
+
     it('share answers 409 CUSTOMER_MERGED with the survivor for a merged profile', async () => {
       const error = await inJih((tx) => lock().share(tx, mergedA)).catch((err: unknown) => err)
       expect(error).toBeInstanceOf(AppException)

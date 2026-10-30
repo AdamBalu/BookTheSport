@@ -52,7 +52,11 @@ export class PersonalDataAccessService {
     })
   }
 
-  /** A platform admin read customers under a support grant (XC-20): one `support_view` per profile, never coalesced. */
+  /**
+   * A platform admin read customers under a support grant (XC-20): one `support_view` per profile, never coalesced.
+   * The caller must have verified that `grantId` is active now and was granted to this actor (T7's support guard): this
+   * method only records it, and the log has no foreign key that would catch a wrong id.
+   */
   async recordSupport(tx: TenantTx, profileIds: readonly string[], grantId: string): Promise<void> {
     if (profileIds.length === 0) return
     const centreId = this.centreId()

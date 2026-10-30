@@ -74,12 +74,18 @@ describe('uniqueViolationFields (PLT-1)', () => {
   it('resolves the index name of the pg adapter shape through the catalog', () => {
     expect(uniqueViolationFields(pgAdapterShape('centre_slug_key', 'centre'))).toEqual(['slug'])
     expect(uniqueViolationFields(pgAdapterShape('centre_custom_domain_key', 'centre'))).toEqual(['custom_domain'])
-    expect(
-      uniqueViolationFields(pgAdapterShape('customer_profile_centre_id_email_normalized_key', 'customer_profile')),
-    ).toEqual(['centre_id', 'email_normalized'])
+    expect(uniqueViolationFields(pgAdapterShape('customer_person_centre_id_id_key', 'customer_person'))).toEqual([
+      'centre_id',
+      'id',
+    ])
   })
 
   it('resolves a hand-SQL partial unique index of the pg adapter shape', () => {
+    // customers T1 replaced customer_profile_centre_id_email_normalized_key with this partial unique.
+    expect(uniqueViolationFields(pgAdapterShape('customer_profile_email_live', 'customer_profile'))).toEqual([
+      'centre_id',
+      'email_normalized',
+    ])
     expect(
       uniqueViolationFields(pgAdapterShape('platform_centre_restore_one_running', 'platform_centre_restore')),
     ).toEqual(['centre_id'])

@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — multi-court booking
+Last updated: 2026-10-30 — customers
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -31,9 +31,7 @@ erDiagram
   StaffMember |o--o{ CustomerProfile : blocks
   CustomerProfile ||--o{ CustomerDuplicateDismissal : "is dismissed as duplicate"
   StaffMember ||--o{ CustomerDuplicateDismissal : dismisses
-  CustomerProfile ||--o{ PersonalDataAccess : "is subject of"
   UserAccount |o--o{ PersonalDataAccess : performs
-  SupportGrant |o--o{ PersonalDataAccess : authorises
   UserAccount |o--o{ AuditLogEntry : performs
   UserAccount |o--o{ CentreSnapshot : requests
   UserAccount |o--o{ CentreRestore : requests
@@ -178,9 +176,9 @@ erDiagram
     bigint id PK
     uuid centreId FK
     uuid actorAccountId FK "nullable, SetNull"
-    uuid customerProfileId FK
+    uuid customerProfileId "no FK: outlives a restore (Choice 60)"
     uuid documentId FK "nullable, pending: document access"
-    uuid supportGrantId FK "nullable, set for support_view"
+    uuid supportGrantId "nullable, set for support_view; no FK (Choice 60)"
     DataAccessKind kind
   }
   CustomerDuplicateDismissal {
@@ -1059,6 +1057,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 57. **Booking today and last visit are derived from bookings**, not stored. Alternative: maintain `lastActivityAt` on every booking write. Why: no second source of truth; `lastActivityAt` keeps its approved GDPR meaning and arrives with that card.
 58. **`CustomerNote.text`** is added (the approved block listed keys only).
 59. **One court limit, per group, most permissive wins** (`CentreSettings.maxCourtsAtOnce`, `CustomerGroup.maxCourtsAtOnce`, later `BenefitProvider.maxCourtsAtOnce`). Alternative: separate selection and hold limits, or a per-activity limit. Why: a selection is held as N holds, so one number describes both; groups already carry pay later and prices for the date of play.
+60. **`PersonalDataAccess` is append-only for the platform role too, and names the profile and the grant without a foreign key** (like `AuditLogEntry.entityId`). Alternative: keep the RESTRICT keys and let a restore delete and re-append the log, as it does the consent log. Why: a restore never deletes append-only rows, so views written after a snapshot survive it, and an append-only table may not reference a table the restore deletes from.
 
 ## Notes for implementation
 

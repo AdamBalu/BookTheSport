@@ -472,7 +472,6 @@ model CustomerProfile {
   watches              BookingWatch[]
   notifications        NotificationOutbox[]
   notes                CustomerNote[]
-  dataAccesses         PersonalDataAccess[]
   dismissalsAsA        CustomerDuplicateDismissal[] @relation("DismissalProfileA")
   dismissalsAsB        CustomerDuplicateDismissal[] @relation("DismissalProfileB")
 
@@ -551,9 +550,10 @@ enum DataAccessKind {
   @@map("data_access_kind")
 }
 
-/// Tenant-scoped (ADR-0004), append-only for bts_app (no UPDATE/DELETE, ADR draft C): who viewed whose personal data
-/// (XC-16, CUS-5, XC-20). No content, only who, whom, kind and grant. actorAccountId is a plain FK with SetNull like
-/// AuditLogEntry (UserAccount is hard-deleted, ERD Choice 7).
+/// Tenant-scoped (ADR-0004), append-only for bts_app and bts_platform (no UPDATE/DELETE, ADR draft C): who viewed whose
+/// personal data (XC-16, CUS-5, XC-20). No content, only who, whom, kind and grant. actorAccountId is a plain FK with
+/// SetNull like AuditLogEntry (UserAccount is hard-deleted, ERD Choice 7). customerProfileId and supportGrantId carry no
+/// FK, like AuditLogEntry.entityId: a restore never deletes append-only rows, so they may outlive the rows they name.
 model PersonalDataAccess {
   id                BigInt          @id @default(autoincrement())
   centreId          String          @map("centre_id") @db.Uuid
@@ -563,8 +563,6 @@ model PersonalDataAccess {
   kind              DataAccessKind
   centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
   actorAccount      UserAccount?    @relation(fields: [actorAccountId], references: [id], onDelete: SetNull)
-  profile           CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
-  supportGrant      SupportGrant?   @relation(fields: [centreId, supportGrantId], references: [centreId, id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -593,7 +591,6 @@ model SupportGrant {
   centre           Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
   granteeAccount   UserAccount?         @relation(fields: [granteeAccountId], references: [id], onDelete: SetNull)
   grantedByStaff   StaffMember?         @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
-  dataAccesses     PersonalDataAccess[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")

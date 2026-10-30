@@ -6,8 +6,9 @@ import { Observable } from 'rxjs'
 const NO_STORE_CACHE_CONTROL = 'no-store'
 
 /**
- * `Cache-Control: no-store` on every answer of the controller or route it decorates (`@UseInterceptors`), error
- * answers included: the header is set before the handler runs.
+ * `Cache-Control: no-store` on the answers of the controller or route it decorates (`@UseInterceptors`). The header is
+ * set before the pipes and the handler run, so their errors carry it too. A guard's answer (401, 403, 404 for a foreign
+ * centre, 429) comes before any interceptor and does not: it holds no personal data.
  */
 @Injectable()
 export class NoStoreInterceptor implements NestInterceptor {

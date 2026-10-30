@@ -20,6 +20,7 @@ import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyP
 import { PreferredPickModeEnum } from './me.enum'
 import { MeMapper, ProfileWithSelf } from './me.mapper'
 import { normalizePhone, phoneRegionFor } from './phone'
+import { CustomerProfileLock } from './profile-lock'
 
 const LANGUAGES: Record<LanguageEnum, Language> = { [LanguageEnum.CS]: Language.cs, [LanguageEnum.EN]: Language.en }
 const PICK_MODES: Record<PreferredPickModeEnum, BookingPickMode> = {
@@ -63,6 +64,7 @@ export class MeService {
     private readonly accounts: UserAccountService,
     private readonly consents: ConsentService,
     private readonly mapper: MeMapper,
+    private readonly profileLock: CustomerProfileLock,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -126,9 +128,11 @@ export class MeService {
     let profileId: string
     let deskProfileHint = false
     if (claimable) {
-      // Only an unclaimed row: a concurrent claim of the same profile finds nothing left to update.
+      // The profile lock first, so a merge of this profile either lands before (409 CUSTOMER_MERGED) or waits. Only an
+      // unclaimed live row: a concurrent claim, or a merge that slipped in anyway, leaves nothing to update.
+      await this.profileLock.share(this.txHost.tx, claimable.id)
       const { count } = await this.txHost.tx.customerProfile.updateMany({
-        where: { id: claimable.id, userAccountId: null },
+        where: { id: claimable.id, userAccountId: null, ...LIVE_PROFILE },
         data: {
           userAccountId: accountId,
           language: LANGUAGES[body.language],

@@ -663,6 +663,35 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       expect(withdrawals).toEqual([{ source: 'account_settings' }])
     })
 
+    // The view log is append-only for bts_platform (customers T1 review): a restore keeps every row, even the view of a
+    // profile the restore removes (no FK into customer_profile).
+    it('keeps the personal-data views written after the snapshot', async () => {
+      const profile = await inCentre(db, jih, (tx) =>
+        tx.customerProfile.findFirstOrThrow({ where: { centreId: jih }, orderBy: { id: 'asc' } }),
+      )
+      const later = await inCentre(db, jih, (tx) =>
+        tx.customerProfile.create({
+          data: { centreId: jih, language: 'cs', people: { create: { firstName: 'Po', lastName: 'Snímku' } } },
+          select: { id: true },
+        }),
+      )
+      const views = await inCentre(db, jih, async (tx) => {
+        const kept = await tx.personalDataAccess.create({
+          data: { centreId: jih, customerProfileId: profile.id, kind: 'card_view' },
+        })
+        const orphaned = await tx.personalDataAccess.create({
+          data: { centreId: jih, customerProfileId: later.id, kind: 'card_view' },
+        })
+        return tx.personalDataAccess.findMany({ where: { id: { in: [kept.id, orphaned.id] } }, orderBy: { id: 'asc' } })
+      })
+      const result = await restore(snapshotId)
+      expect(result).toEqual(expect.objectContaining({ status: 'completed', failureCode: null }))
+      expect(await db.customerProfile.findUnique({ where: { id: later.id } })).toBeNull()
+      expect(
+        await db.personalDataAccess.findMany({ where: { id: { in: views.map((v) => v.id) } }, orderBy: { id: 'asc' } }),
+      ).toEqual(views)
+    })
+
     it('rolls everything back on COUNTS_MISMATCH (pass 2 runs with app.platform_restore on)', async () => {
       await db.$executeRawUnsafe(`CREATE FUNCTION t5_drop_photos() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
         IF current_setting('app.platform_restore', true) = 'on' THEN RETURN NULL; END IF; RETURN NEW; END $$`)

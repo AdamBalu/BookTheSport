@@ -37,7 +37,7 @@ export interface TenantTable {
   columns: CatalogColumn[]
   /** A sequence-backed primary key: omitted on insert, so a restore re-keys it (invariant 2: nothing references it). */
   sequenceKey: string | null
-  /** `bts_platform` may not DELETE it (today `audit_log_entry`): a restore never deletes its rows. */
+  /** `bts_platform` may not DELETE it (`audit_log_entry`, `audit_personal_data_access`): a restore keeps its rows. */
   appendOnly: boolean
   /** Columns holding a UserAccount id: single-column FKs to `identity_user_account` plus `updated_by`. */
   accountColumns: string[]

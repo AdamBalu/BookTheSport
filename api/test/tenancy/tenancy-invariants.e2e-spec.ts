@@ -219,7 +219,7 @@ describe('Tenancy invariants', () => {
         SELECT t.table_name FROM unnest(${tenantTables}::text[]) AS t(table_name)
         WHERE NOT has_table_privilege('bts_platform', quote_ident(t.table_name), 'DELETE')
         ORDER BY t.table_name`
-      expect(appendOnly.map((r) => r.table_name)).toEqual(['audit_log_entry']) // not vacuous
+      expect(appendOnly.map((r) => r.table_name)).toEqual(['audit_log_entry', 'audit_personal_data_access']) // not vacuous
       const rows = await db.$queryRaw<{ constraint_name: string }[]>`
         SELECT con.conname::text AS constraint_name
         FROM pg_constraint con
@@ -279,7 +279,10 @@ describe('Tenancy invariants', () => {
     it("every tenant table is in the exporter's set (the exporter's own catalog query)", async () => {
       const exported = await tenantTableNames(db)
       expect(exported.map((t) => t.name)).toEqual(tenantTables)
-      expect(exported.filter((t) => t.appendOnly).map((t) => t.name)).toEqual(['audit_log_entry'])
+      expect(exported.filter((t) => t.appendOnly).map((t) => t.name)).toEqual([
+        'audit_log_entry',
+        'audit_personal_data_access',
+      ])
     })
 
     // T1 review: the `platform_` prefix must never be an RLS escape hatch, so a platform table with a centre_id is

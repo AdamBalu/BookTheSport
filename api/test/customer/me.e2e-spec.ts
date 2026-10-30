@@ -5,6 +5,7 @@ import request from 'supertest'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
 import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from '../../src/customer/config'
+import { CustomerProfileLock } from '../../src/customer/profile-lock'
 import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -468,6 +469,68 @@ describe('MeController', () => {
       expect(await db.customerProfile.findUniqueOrThrow({ where: { id: merged.id } })).toEqual(
         expect.objectContaining({ userAccountId: null, mergedIntoId: WALK_IN_PROFILE, emailNormalized: email }),
       )
+    })
+
+    // T1 review: a merge that commits while the claim waits must not hand the merged duplicate to the new account.
+    describe('a merge racing the claim', () => {
+      const email = 'claim-race@example.com'
+      let deskId: string
+
+      beforeAll(async () => {
+        deskId = (
+          await db.customerProfile.create({
+            data: {
+              centreId: CENTRE_IDS.jih,
+              emailNormalized: email,
+              language: 'cs',
+              people: { create: { firstName: 'Závodní', lastName: 'Zákaznice' } },
+            },
+          })
+        ).id
+      })
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      type LockTx = Parameters<CustomerProfileLock['share']>[0]
+      /** The merge lands while the claim waits for its lock: inside the claim's own transaction, so it rolls back. */
+      const mergeWhileWaiting = (tx: LockTx, id: string) =>
+        tx.customerProfile.update({ where: { id }, data: { mergedIntoId: WALK_IN_PROFILE, mergedAt: new Date() } })
+      const claim = () =>
+        api()
+          .post(jih(PROFILE))
+          .set(getAuthHeader('test-claimer', { subject: randomUUID(), email }))
+          .send(onboarding)
+
+      it('takes the shared profile lock before the claim and answers 409 CUSTOMER_MERGED once merged', async () => {
+        const lock = app.get(CustomerProfileLock)
+        const share = lock.share.bind(lock)
+        const spy = jest.spyOn(lock, 'share').mockImplementation(async (tx, id) => {
+          await mergeWhileWaiting(tx, id)
+          return share(tx, id)
+        })
+        const res = await claim()
+        expect(spy).toHaveBeenCalledWith(expect.anything(), deskId)
+        expect(res.status).toBe(409)
+        expect(res.body).toEqual(expect.objectContaining({ code: 'CUSTOMER_MERGED', details: [WALK_IN_PROFILE] }))
+        expect(await db.customerProfile.findUniqueOrThrow({ where: { id: deskId } })).toEqual(
+          expect.objectContaining({ userAccountId: null, mergedIntoId: null }),
+        )
+      })
+
+      it('claims only a live row: a merged one past the lock answers 409 PROFILE_EXISTS', async () => {
+        jest.spyOn(app.get(CustomerProfileLock), 'share').mockImplementation(async (tx, id) => {
+          await mergeWhileWaiting(tx, id)
+          return { ...(await tx.customerProfile.findUniqueOrThrow({ where: { id } })), mergedIntoId: null }
+        })
+        const res = await claim()
+        expect(res.status).toBe(409)
+        expect(res.body).toEqual(expect.objectContaining({ code: 'PROFILE_EXISTS' }))
+        expect(await db.customerProfile.findUniqueOrThrow({ where: { id: deskId } })).toEqual(
+          expect.objectContaining({ userAccountId: null, mergedIntoId: null }),
+        )
+      })
     })
   })
 

@@ -5,6 +5,7 @@ import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { defaultGroupRow } from '../../src/pricing/customer-groups/default-group'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { asApp, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
@@ -35,9 +36,25 @@ const SEARCH_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     'starts_at',
     'status',
   ],
-  customer_person: ['centre_id', 'customer_profile_id', 'first_name', 'last_name', 'relation'],
-  customer_profile: ['centre_id', 'customer_number', 'email_normalized', 'id', 'merged_into_id', 'phone_e164'],
-  pricing_group_membership: ['centre_id', 'customer_profile_id', 'group_id', 'revoked_at', 'valid_from', 'valid_until'],
+  customer_person: ['centre_id', 'customer_profile_id', 'deleted_at', 'first_name', 'last_name', 'relation'],
+  customer_profile: [
+    'centre_id',
+    'customer_number',
+    'deleted_at',
+    'email_normalized',
+    'id',
+    'merged_into_id',
+    'phone_e164',
+  ],
+  pricing_group_membership: [
+    'centre_id',
+    'customer_profile_id',
+    'deleted_at',
+    'group_id',
+    'revoked_at',
+    'valid_from',
+    'valid_until',
+  ],
 }
 
 /** Search criteria of app_customer_search; everything absent lists every live profile. */
@@ -46,8 +63,11 @@ interface SearchArgs {
   prefixes?: string[]
   digits?: string[]
   phone?: string | null
+  email?: string | null
   numbers?: string[]
   qr?: string | null
+  groupId?: string | null
+  limit?: number | null
 }
 
 /**
@@ -276,13 +296,15 @@ describe('Customer constraints (customers)', () => {
   })
 
   describe('grants', () => {
-    it('audit_personal_data_access is append-only for bts_app; bts_platform keeps its default access', async () => {
+    // Orchestrator decision (T1 review): append-only for bts_platform too, as audit_log_entry; supersedes design §3.2.
+    it('audit_personal_data_access is append-only for bts_app and bts_platform; both may insert', async () => {
       const [row] = await db.$queryRaw<Record<string, boolean>[]>`
         SELECT has_table_privilege('bts_app', 'audit_personal_data_access', 'SELECT') AS "appSelect",
                has_table_privilege('bts_app', 'audit_personal_data_access', 'INSERT') AS "appInsert",
                has_table_privilege('bts_app', 'audit_personal_data_access', 'UPDATE') AS "appUpdate",
                has_table_privilege('bts_app', 'audit_personal_data_access', 'DELETE') AS "appDelete",
                has_table_privilege('bts_platform', 'audit_personal_data_access', 'INSERT') AS "platformInsert",
+               has_table_privilege('bts_platform', 'audit_personal_data_access', 'UPDATE') AS "platformUpdate",
                has_table_privilege('bts_platform', 'audit_personal_data_access', 'DELETE') AS "platformDelete"`
       expect(row).toEqual({
         appSelect: true,
@@ -290,7 +312,8 @@ describe('Customer constraints (customers)', () => {
         appUpdate: false,
         appDelete: false,
         platformInsert: true,
-        platformDelete: true,
+        platformUpdate: false,
+        platformDelete: false,
       })
     })
 
@@ -320,10 +343,11 @@ describe('Customer constraints (customers)', () => {
     const search = (tx: OwnerTx, args: SearchArgs = {}) => tx.$queryRaw<{ id: string; total: bigint }[]>`
       SELECT customer_profile_id::text AS id, total FROM app_customer_search(
         ${args.names ?? []}::text[], ${args.prefixes ?? []}::text[], ${args.digits ?? []}::text[],
-        ${args.phone ?? null}::text, NULL::text, NULL::text, ${args.numbers ?? []}::text[], ${args.qr ?? null}::text,
-        NULL::uuid, current_date, now(), now() + interval '1 day', now() - interval '90 days', now(), 'name', NULL::int, 0)`
+        ${args.phone ?? null}::text, ${args.email ?? null}::text, NULL::text, ${args.numbers ?? []}::text[],
+        ${args.qr ?? null}::text, ${args.groupId ?? null}::uuid, current_date, now(), now() + interval '1 day',
+        now() - interval '90 days', now(), 'name', ${args.limit ?? null}::int, 0)`
 
-    it('is SECURITY DEFINER, owned by the NOLOGIN BYPASSRLS role, with a pinned search_path', async () => {
+    it('is SECURITY DEFINER, owned by the NOLOGIN BYPASSRLS role, with a search_path pinned to end in pg_temp', async () => {
       const [fn] = await db.$queryRaw<{ owner: string; definer: boolean; volatility: string; config: string[] }[]>`
         SELECT r.rolname::text AS owner, p.prosecdef AS definer, p.provolatile::text AS volatility,
           p.proconfig AS config
@@ -332,7 +356,7 @@ describe('Customer constraints (customers)', () => {
         owner: SEARCH_ROLE,
         definer: true,
         volatility: 's',
-        config: ['search_path=pg_catalog, public'],
+        config: ['search_path=pg_catalog, public, pg_temp'],
       })
       const [role] = await db.$queryRaw<Record<string, boolean>[]>`
         SELECT rolsuper AS superuser, rolcanlogin AS login, rolbypassrls AS "bypassRls",
@@ -399,51 +423,178 @@ describe('Customer constraints (customers)', () => {
       )
       expect(await asApp(db, JIH, (tx) => search(tx, { names: ['severov'] }))).toEqual([])
       expect(await asApp(db, SEVER, (tx) => search(tx, { names: ['SEVEROV'] }))).toEqual([{ id: sever.id, total: 1n }])
-      const everyone = await asApp(db, JIH, (tx) => search(tx))
+      const everyone = await asApp(db, JIH, (tx) => search(tx, { limit: 100 }))
       const live = await db.customerProfile.count({ where: { centreId: JIH, mergedIntoId: null } })
       expect(everyone).toHaveLength(live)
       expect(everyone.every((row) => row.total === BigInt(live))).toBe(true)
     })
-  })
 
-  describe(`trigger ${IMMUTABLE}: the merge exemption`, () => {
-    let historyId: string
-
-    beforeAll(async () => {
-      historyId = await inJih(async (tx) => {
+    // Orchestrator decision (T1 review): a contact may since belong to someone else, a number or a QR never does.
+    it('resolves a merged profile to its survivor by customer number and QR only, never by exact phone or e-mail', async () => {
+      const survivor = await inJih((tx) => deskProfile(tx, { first: 'Přeživší', last: 'Kontaktová' }))
+      const merged = await inJih((tx) =>
+        tx.customerProfile.create({
+          data: {
+            centreId: JIH,
+            emailNormalized: 'merged-contact@example.com',
+            phoneE164: '+420603111222',
+            phoneRaw: '603 111 222',
+            language: 'cs',
+            mergedIntoId: survivor.id,
+            mergedAt: new Date(),
+            people: { create: { firstName: 'Sloučená', lastName: 'Kontaktová' } },
+          },
+          select: { id: true, customerNumber: true },
+        }),
+      )
+      const qr = randomBytes(32).toString('base64url')
+      await inJih(async (tx) => {
         const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } })
-        const order = await tx.order.create({
-          data: { centreId: JIH, customerProfileId: PEOPLE_IDS.walkIn, currency: 'CZK' },
-        })
-        const history = await tx.booking.create({
+        const order = await tx.order.create({ data: { centreId: JIH, customerProfileId: merged.id, currency: 'CZK' } })
+        await tx.booking.create({
           data: {
             centreId: JIH,
             resourceId: CATALOGUE_IDS.resources.squashKurt4,
             activityId: CATALOGUE_IDS.activities.squash,
             orderId: order.id,
-            bookerProfileId: PEOPLE_IDS.walkIn,
+            bookerProfileId: merged.id,
             cancellationPolicyId: policy.id,
             status: 'completed',
             source: 'desk',
             origin: 'imported_history',
-            startsAt: new Date('2025-03-04T17:00:00Z'),
-            endsAt: new Date('2025-03-04T18:00:00Z'),
-            qrToken: randomBytes(32).toString('base64url'),
+            startsAt: new Date('2025-04-01T17:00:00Z'),
+            endsAt: new Date('2025-04-01T18:00:00Z'),
+            qrToken: qr,
           },
         })
-        return history.id
       })
+      const asJih = (args: SearchArgs) => asApp(db, JIH, (tx) => search(tx, args))
+      expect(await asJih({ numbers: [merged.customerNumber] })).toEqual([{ id: survivor.id, total: 1n }])
+      expect(await asJih({ qr })).toEqual([{ id: survivor.id, total: 1n }])
+      expect(await asJih({ phone: '+420603111222' })).toEqual([])
+      expect(await asJih({ email: 'merged-contact@example.com' })).toEqual([])
     })
 
-    it('lets the booker be re-pointed (with the audit columns), as the owner and as bts_app', async () => {
-      const repoint = (to: string) => (tx: OwnerTx) =>
-        tx.$executeRaw`UPDATE booking SET booker_profile_id = ${to}::uuid, updated_at = now(), updated_by = 'merge'
-          WHERE id = ${historyId}::uuid`
-      expect(await inJih(repoint(PEOPLE_IDS.martinKratky))).toBe(1)
-      expect(await asApp(db, JIH, repoint(PEOPLE_IDS.walkIn))).toBe(1)
+    it('folds a token first and then escapes it: a full-width ％ or ＿ matches only itself, never as a wildcard', async () => {
+      const percent = await inJih((tx) => deskProfile(tx, { first: 'Procento', last: 'Ab%cd' }))
+      await inJih((tx) => deskProfile(tx, { first: 'Procento', last: 'Abxxcd' }))
+      const underscore = await inJih((tx) => deskProfile(tx, { first: 'Podtrzitko', last: 'Qr_st' }))
+      await inJih((tx) => deskProfile(tx, { first: 'Podtrzitko', last: 'Qrxst' }))
+      const asJih = (args: SearchArgs) => asApp(db, JIH, (tx) => search(tx, args))
+      expect(await asJih({ names: ['ab％cd'] })).toEqual([{ id: percent.id, total: 1n }])
+      expect(await asJih({ names: ['qr＿st'] })).toEqual([{ id: underscore.id, total: 1n }])
+      expect(await asJih({ names: ['procento'], prefixes: ['ab'] })).toHaveLength(2)
+      expect(await asJih({ names: ['procento'], prefixes: ['a％'] })).toEqual([])
+    })
+
+    it('skips soft-deleted profiles, persons and group memberships', async () => {
+      const gone = await inJih((tx) => deskProfile(tx, { first: 'Smazaná', last: 'Mazáková' }))
+      await db.$executeRaw`UPDATE customer_profile SET deleted_at = now() WHERE id = ${gone.id}::uuid`
+      const noPerson = await inJih((tx) => deskProfile(tx, { first: 'Bezosobá', last: 'Mazáková' }))
+      await db.$executeRaw`UPDATE customer_person SET deleted_at = now() WHERE customer_profile_id = ${noPerson.id}::uuid`
+      const member = await inJih((tx) => deskProfile(tx, { first: 'Členka', last: 'Mazáková' }))
+      const group = await inJih((tx) =>
+        tx.customerGroup.create({ data: defaultGroupRow(JIH, 'cs'), select: { id: true } }),
+      )
+      const membership = await inJih((tx) =>
+        tx.customerGroupMembership.create({
+          data: {
+            centreId: JIH,
+            groupId: group.id,
+            customerProfileId: member.id,
+            source: 'manual',
+            validFrom: new Date('2026-01-01'),
+          },
+          select: { id: true },
+        }),
+      )
+      const asJih = (args: SearchArgs) => asApp(db, JIH, (tx) => search(tx, args))
+      expect(await asJih({ names: ['mazakov'] })).toEqual([{ id: member.id, total: 1n }])
+      expect(await asJih({ names: ['mazakov'], groupId: group.id })).toEqual([{ id: member.id, total: 1n }])
+      await db.$executeRaw`UPDATE pricing_group_membership SET deleted_at = now() WHERE id = ${membership.id}`
+      expect(await asJih({ names: ['mazakov'], groupId: group.id })).toEqual([])
+    })
+
+    it('answers 8 rows without a limit and never more than 100 (the largest list page)', async () => {
+      await inJih(async (tx) => {
+        for (let i = 0; i < 101; i++) await deskProfile(tx, { first: 'Limit', last: `Stránková ${String(i)}` })
+      })
+      const asJih = (args: SearchArgs) => asApp(db, JIH, (tx) => search(tx, args))
+      const unlimited = await asJih({ names: ['strankova'] })
+      expect(unlimited).toHaveLength(8)
+      expect(unlimited[0]?.total).toBe(101n)
+      expect(await asJih({ names: ['strankova'], limit: 1000 })).toHaveLength(100)
+      expect(await asJih({ names: ['strankova'], limit: 20 })).toHaveLength(20)
+    })
+  })
+
+  describe(`trigger ${IMMUTABLE}: the merge exemption`, () => {
+    /** A desk profile with two imported history bookings (one re-pointed as the owner, one as bts_app) and a native one. */
+    let duplicateId: string
+    let historyIds: [string, string]
+    let nativeId: string
+
+    beforeAll(async () => {
+      duplicateId = (await inJih((tx) => deskProfile(tx, { first: 'Historická', last: 'Duplicitní' }))).id
+      const ids = await inJih(async (tx) => {
+        const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } })
+        const order = await tx.order.create({
+          data: { centreId: JIH, customerProfileId: duplicateId, currency: 'CZK' },
+        })
+        const booking = (day: number, origin: 'imported_history' | 'native') =>
+          tx.booking.create({
+            data: {
+              centreId: JIH,
+              resourceId: CATALOGUE_IDS.resources.squashKurt4,
+              activityId: CATALOGUE_IDS.activities.squash,
+              orderId: order.id,
+              bookerProfileId: duplicateId,
+              cancellationPolicyId: policy.id,
+              status: 'completed',
+              source: 'desk',
+              origin,
+              startsAt: new Date(`2025-03-0${String(day)}T17:00:00Z`),
+              endsAt: new Date(`2025-03-0${String(day)}T18:00:00Z`),
+              qrToken: randomBytes(32).toString('base64url'),
+            },
+            select: { id: true },
+          })
+        return [
+          (await booking(4, 'imported_history')).id,
+          (await booking(5, 'imported_history')).id,
+          (await booking(6, 'native')).id,
+        ]
+      })
+      historyIds = [ids[0] ?? '', ids[1] ?? '']
+      nativeId = ids[2] ?? ''
+    })
+
+    const repoint = (id: string, to: string) => (tx: OwnerTx) =>
+      tx.$executeRaw`UPDATE booking SET booker_profile_id = ${to}::uuid, updated_at = now(), updated_by = 'merge'
+        WHERE id = ${id}::uuid`
+
+    it('refuses to re-point the booker of a profile that is not merged', async () => {
+      await expect(inJih(repoint(historyIds[0], PEOPLE_IDS.walkIn))).rejects.toThrow(IMMUTABLE)
+      await expect(asApp(db, JIH, repoint(historyIds[1], PEOPLE_IDS.walkIn))).rejects.toThrow(IMMUTABLE)
+    })
+
+    it("re-points the booker only to the merged profile's survivor, as the owner and as bts_app", async () => {
+      await inJih((tx) =>
+        tx.customerProfile.update({
+          where: { id: duplicateId },
+          data: { mergedIntoId: PEOPLE_IDS.walkIn, mergedAt: new Date() },
+        }),
+      )
+      await expect(inJih(repoint(historyIds[0], PEOPLE_IDS.martinKratky))).rejects.toThrow(IMMUTABLE)
+      await expect(asApp(db, JIH, repoint(historyIds[1], PEOPLE_IDS.martinKratky))).rejects.toThrow(IMMUTABLE)
+      expect(await inJih(repoint(historyIds[0], PEOPLE_IDS.walkIn))).toBe(1)
+      expect(await asApp(db, JIH, repoint(historyIds[1], PEOPLE_IDS.walkIn))).toBe(1)
+      // The survivor is live: its bookings move no further.
+      await expect(inJih(repoint(historyIds[0], duplicateId))).rejects.toThrow(IMMUTABLE)
     })
 
     it('refuses every other change, alone or together with the booker, and a delete', async () => {
+      const [historyId] = historyIds
       await expect(
         inJih(
           (tx) =>
@@ -461,6 +612,23 @@ describe('Customer constraints (customers)', () => {
       await expect(inJih((tx) => tx.$executeRaw`DELETE FROM booking WHERE id = ${historyId}::uuid`)).rejects.toThrow(
         IMMUTABLE,
       )
+    })
+
+    it('keeps the pinned search_path, the promotion guard and the platform restore exemption', async () => {
+      const [fn] = await db.$queryRaw<{ config: string[]; definer: boolean }[]>`
+        SELECT p.proconfig AS config, p.prosecdef AS definer FROM pg_proc p
+        WHERE p.proname = 'booking_imported_history_guard'`
+      expect(fn).toEqual({ config: ['search_path=pg_catalog, public'], definer: false })
+      await expect(
+        inJih((tx) => tx.$executeRaw`UPDATE booking SET origin = 'imported_history' WHERE id = ${nativeId}::uuid`),
+      ).rejects.toThrow(IMMUTABLE)
+      const [historyId] = historyIds
+      await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL ROLE bts_platform`
+        await tx.$executeRaw`SELECT set_config('app.platform_restore', 'on', true)`
+        expect(await repoint(historyId, PEOPLE_IDS.martinKratky)(tx)).toBe(1)
+        expect(await repoint(historyId, PEOPLE_IDS.walkIn)(tx)).toBe(1)
+      })
     })
   })
 })
