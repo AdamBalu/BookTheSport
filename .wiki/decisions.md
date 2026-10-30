@@ -229,3 +229,51 @@ Architecture decision records for BookTheSport. **Append-only**: an existing ADR
 - **Status:** Accepted
 - **Decision:** When a centre's map point changes, the api renders a static image from OSM tiles (config-only tile URL, identifying User-Agent, https in production, size and time limits, raster formats only) and stores it as a public Document with attribution; a failed render saves the details without a map. "Navigovat" links to Mapy.com.
 - **Why:** visitors' browsers never contact a map provider, and no consent banner is needed for the public page.
+
+## ADR-0030 — Platform console and access
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** The platform console lives on its own host, `PLATFORM_HOST`. Platform routes are `@CentreScope('none')` + `Access.platformAdmin()` and are pinned to that host (compared case-insensitively). A wrong host or a caller without `platform_admin` gets the unknown-route 404; a platform admin without `otp` gets 403 `TWO_FACTOR_REQUIRED`. The route inventory requires every `/platform` route to be `platformAdmin` and the reverse. A centre can never take a reserved slug (`src/platform/centres/reserved-slugs.ts`), nor a custom domain equal to or under a base domain, the platform host or the Keycloak hosts.
+- **Relies on:** the ingress overwriting `X-Forwarded-Host`, and no global CORS in the api.
+- **Extends:** ADR-0016.
+- **Why:** a platform admin's token used on a centre origin must never reach platform APIs.
+
+## ADR-0031 — Platform database client and steps
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `PLATFORM_DATABASE_URL` (login `bts_platform`, BYPASSRLS) backs a second Prisma client used only under `src/platform` (depcruise `platform-db-private`). `PlatformDb.run(fn, { isolationLevel?, maxWait?, timeout? })` and `TenantDb.run` refuse to nest in either direction; a platform request is a sequence of steps with Keycloak calls between them. Cron tasks boot `PlatformCronModule`, never `AppModule`, so lifecycle hooks of the api (e.g. the data-job sweep) never run in a cron process. Writes that must be serialised across replicas outside any transaction take a session-level advisory lock on their own connection (`src/prisma/session-lock.ts`).
+- **Implements:** ADR-0010's "platform module only".
+- **Why:** BYPASSRLS stays confined to one module, and no transaction is ever held across an external call.
+
+## ADR-0032 — Keycloak writes for centre hosts
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** On centre create and on every admin invitation, the api adds the centre's hosts to `bookthesport-web`'s redirect and post-logout URIs. It only adds, under the session lock, re-reading after each write (at most 3 writes); `src/cron/web-hosts-ensure.ts` re-ensures every centre. `bookthesport-api-admin` is scoped with fine-grained admin permissions v2: users view/manage, map-role `staff` only, manage on `bookthesport-web` only, and a deny on each platform-admin user (listed one by one; part of platform-admin onboarding).
+- **Clarifies:** ADR-0003 (still no authorisation sync) and ADR-0017.
+- **Why:** per-centre hosts need registered redirects, and the api's admin client must not be able to touch platform admins or other clients.
+
+## ADR-0033 — Suspended centre
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Every centre-scoped route of a suspended centre answers 503 `CENTRE_SUSPENDED` before rate limiting and authentication, except routes marked `@AvailableWhenSuspended()` (centre context and public files; the allowlist is pinned by a spec). `CentreContextDto.suspended` drives the web's suspended page in the centre's own look. Suspend and reactivate invalidate both resolver keys after commit; other replicas follow within 60 s. Reactivation is refused while a restore runs. Data is kept.
+- **Why:** a suspended centre is visibly closed without losing data or leaking anything beyond its name and look.
+
+## ADR-0034 — Single-centre snapshots (XC-6)
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** An export is a catalog-driven archive of the centre's forced-RLS tables, its `centre` row, the referenced accounts and its document bytes, as gzip NDJSON under AES-256-GCM, with a sealed first record (snapshot id, centre id, schema fingerprint, creation time) the unencrypted manifest must match. Archives live in a snapshot store outside the document store; no route ever returns one (XC-20). Restore runs only into a suspended or absent centre, after an automatic `pre_restore` snapshot, with a matching fingerprint; it locks the centre row, never deletes append-only tables, re-keys serial PKs, maps accounts by Keycloak subject without updating existing ones, and carries over consent records written after the snapshot. Exports and restores are audited. One data job per centre (advisory lock plus partial uniques); retention 30 days; an in-process runner marks interrupted jobs at api boot.
+- **Implements:** ERD choice 19 and ADR-0007's rollback.
+- **Why:** XC-6 and NFR-10 need one centre restorable without touching the others, and future tables must be covered without new code.
+
+## ADR-0035 — The `staff` realm role is reconciled
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `src/cron/staff-role-reconcile.ts` grants `staff` to every account with a qualifying membership (active and activated, or invited within the lifespan) and revokes it from the rest; a membership written in the last 15 minutes only holds off a revoke. It never touches `platform_admin` holders or an inherited `staff`. Invite grants again after its membership commits; reactivating a qualifying member grants after commit. Candidates come from the database memberships, because the api's admin client cannot list role members. `src/identity/` reaches Keycloak only through the read-only `KeycloakUserReader` (depcruise `identity-reads-keycloak-users-only`), used to release an e-mail held by a stale account mirror.
+- **Clarifies:** ADR-0017.
+- **Why:** a deactivated member must not keep a role that changes their sign-in, and a reactivated one must get it back without a manual step.

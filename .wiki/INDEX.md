@@ -12,7 +12,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 |---|---|---|---|---|
 | [Platform foundation](features/platform-foundation.md) | R1 (P0) | Done | §3, §5, §6, XC-1–XC-26 (core), NFR-1–NFR-12, ARC-1–ARC-6 | software-architect, api-dev, web-dev |
 | [Centre look](features/centre-look.md) | R1 (P0) | Done | §4.1, TEN-1–TEN-6, ADM-3 | software-architect, api-dev, web-dev |
-| [Platform administration](features/platform-administration.md) | R1 (P0) | Discovery | §4.17, PLT-1–PLT-3, XC-6, XC-20 | software-architect, api-dev, web-dev |
+| [Platform administration](features/platform-administration.md) | R1 (P0) | Done | §4.17, PLT-1–PLT-3, XC-6, XC-20 | software-architect, api-dev, web-dev |
 | [Accounts and sign-in](features/accounts-sign-in.md) | R1 (P1) | Done | §4.2, AUTH-1–AUTH-6 (excl. AUTH-3), ADM-2 | software-architect, api-dev, web-dev |
 | [Resources and opening hours](features/resources-opening-hours.md) | R1 (P1) | Discovery | §4.3, RES-1–RES-8 (excl. RES-6) | software-architect, api-dev, web-dev |
 | [Pricing](features/pricing.md) | R1 (P1) | Discovery | §4.4, PRC-1–PRC-10 | software-architect, api-dev, web-dev |

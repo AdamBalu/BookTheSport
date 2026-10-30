@@ -37,3 +37,11 @@ A setting the user changes with one tap (language, marketing consent) shows the 
 ## Centre text is data
 
 Every centre-provided string renders as a React text child or `textContent`; long texts split into paragraphs on blank lines; links built from centre data go through `web/src/utils/contactLinks.ts` (encoded `mailto:`, digits-only `tel:`). No HTML or markdown from centres in v1 (XC-19).
+
+## Unique violations
+
+Map a P2002 to a specific code with `uniqueViolationFields` (`api/src/common/exceptions/unique-violation.ts`), never by reading `meta.target` directly: the pg driver adapter reports only the index name, which the helper resolves through a catalog loaded at boot. A spec on PGlite alone does not prove the mapping.
+
+## Cron tasks
+
+A scheduled task is a provider in `src/platform/cron/` run by an entry in `src/cron/` through `runTask(PlatformCronModule, token)`. It boots its own module, never `AppModule`, and does each database step in its own `PlatformDb.run` with external calls between steps. See ADR-0031.

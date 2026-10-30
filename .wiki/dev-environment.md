@@ -78,3 +78,14 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - A Vite run from a snapshot with a linked `node_modules` needs `server.fs.allow` widened or fonts fail; keep its `cacheDir` outside the tree (ESLint otherwise lints it).
 - `E2E_WEB_ADDRESS` is needed when the web server binds a 127.0.0.x address other than localhost.
 - GitHub Actions CI is disabled to save the owner's Actions minutes; the local `npm run verify` / `node scripts/verify.mjs` is the gate.
+
+## Platform console in dev
+
+- Open `http://platform.localhost:5173` (Keycloak also allows `:4173`) and sign in as `test-platform-admin` with its code.
+- The api needs `PLATFORM_HOST`, `PLATFORM_DATABASE_URL` and the `SNAPSHOT_*` keys; copy them from `api/.example.env` into an existing `api/.env`, or the api does not boot. Stage and production refuse the placeholder key.
+- Snapshots are written to `api/.data/snapshots` (`SNAPSHOT_STORE_DIR`), readable only with the key id they were made with.
+- The seed has `zapad` suspended. Earlier runs left suspended test centres (`testovaci`, `ostrov`, `qe-*`).
+- Cron tasks: `node dist/cron/<name>.js`; in dev `node -r ts-node/register -r dotenv/config src/cron/<name>.ts` (`staff-role-reconcile`, `web-hosts-ensure`).
+- e2e: `hostApi` reaches centre hosts through the Vite proxy with a `Host` header; `platform-snapshots.spec.ts` needs docker CLI access to the PostgreSQL container (`E2E_PG_CONTAINER`, default `bookthesport-postgres-1`).
+- A web run from a git worktree needs `npm run generate-api` first (`web/src/api` is gitignored).
+- After another agent commits from a private index, the shared index looks stale (phantom deletions); `git reset -q` refreshes the index without touching files.

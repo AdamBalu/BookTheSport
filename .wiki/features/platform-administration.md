@@ -2,7 +2,7 @@
 
 **Slug:** `platform-administration`
 **Release:** R1 (P0)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 
@@ -10,54 +10,36 @@
 
 - §4.17 — Platform administration (PLT)
 - Requirement IDs: `PLT-1` (P0), `PLT-2`, `PLT-3` (P1)
-- Cross-cutting owned here: `XC-20` (support access to customer data, granted and logged), `XC-6` (single-centre export / restore)
-- Out of scope for R1: `PLT-4` (P9, onboarding wizard and service billing; imports from other systems moved to XC-27, see ADR-0007)
+- Cross-cutting owned here: `XC-6` (single-centre export / restore), the default half of `XC-20` (the platform sees configuration and aggregates only)
+- Moved: the XC-20 support grant and its logging to [[customers]]; `PLT-4` is P9; imports from other systems are XC-27 (ADR-0007)
 
 ## Mockup anchors
 
-- [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres) — centres list, create, suspend, export / restore
-- Design language: [../../docs/design-language.md](../../docs/design-language.md)
+- [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres) — centres list with the ⋯ menu, "Nové centrum", "Obnovit ze zálohy"
+- [`screen-centre-suspended`](../../docs/html/files/mockups.html#screen-centre-suspended) — a suspended centre's page in its own look
 
-## API surface
+## Plan
 
-_Indicative, the architect's plan decides._
+- Design: [../../docs/superpowers/specs/2026-10-30-platform-administration-design.md](../../docs/superpowers/specs/2026-10-30-platform-administration-design.md)
+- LOCKED plan with implementation notes: [../../docs/superpowers/plans/2026-10-30-platform-administration.md](../../docs/superpowers/plans/2026-10-30-platform-administration.md)
+- Regression specs: `e2e/web/specs/platform-centres.spec.ts`, `e2e/web/specs/centre-suspended.spec.ts`, `e2e/web/specs/platform-snapshots.spec.ts`
 
-- `GET /platform/centres`, `POST /platform/centres` — name, address, domain, first admin, currency, language, timezone (PLT-1)
-- `POST /platform/centres/:id/suspend`, `…/reactivate` (PLT-2)
-- `POST /platform/centres/:id/export`, `POST /platform/centres/:id/restore` (PLT-3, XC-6)
-- `POST /admin/support-grants` — centre admin grants time-limited support access (XC-20)
+## ADRs
 
-## Domain rules
+- ADR-0030 platform console and access · ADR-0031 platform database client and steps · ADR-0032 Keycloak writes for centre hosts · ADR-0033 suspended centre · ADR-0034 single-centre snapshots · ADR-0035 the `staff` realm role is reconciled
 
-- XC-1 — a new centre is data, never a new installation
-- XC-20 — platform admin sees configuration only; customer data only through a time-limited, logged grant
-- XC-6 / NFR-10 — export and restore one centre without touching others
-- PLT-2 — a suspended centre's public pages and api answer as unavailable; data kept
-- AUTH-4 — the platform admin creates the first centre admin, with 2FA
+## Binding invariants
 
-## Dependencies
-
-- [[platform-foundation]] — tenancy, address mapping, RLS
-- [[accounts-sign-in]] — first centre admin (AUTH-4)
-
-## Open questions
-
-- **Keycloak tenant model.**
-- **Custom-domain TLS and address-to-centre mapping**
-- **GDPR processing contract template**
-
-## ADRs affecting this feature
-
-- [ADR-0001 — Stack lock: agent-stack default stacks](../decisions.md#adr-0001--stack-lock-agent-stack-default-stacks) — Keycloak realm `bookthesport` holds every centre's staff
-
-## Seed data requirements
-
-- Centres: "Sportcentrum Jih" (active, subdomain `jih`), "Sportcentrum Sever" (active, custom domain `rezervace.sever.test`), "Sportcentrum Západ" (suspended) → Západ public page answers unavailable (PLT-1, PLT-2)
-- Export Jih and restore it into an empty database; Sever's rows untouched and counts identical (PLT-3, XC-6)
-- `test-platform-admin` opening a Jih customer without a grant → 404; with a 2-hour grant from Jih's centre admin → allowed and logged; after expiry → 404 again (XC-20)
-- Create centre "Testovací centrum" with first admin e-mail → admin invited with 2FA required (PLT-1, AUTH-4)
-- Seed users: `platform-admin`, `centre-admin` at Jih; role model from [[accounts-sign-in]]
+- Every `/platform` route is `platformAdmin` with scope `none`, and the reverse; platform DTOs carry no person or e-mail fields except the caller's own identity and typed inputs.
+- `PlatformDb.run` and `TenantDb.run` never nest; no transaction is open during a Keycloak call.
+- Any platform-level table with `centre_id` is named `platform_*` and is not readable by `bts_app` (catalog invariants in `api/test/tenancy/tenancy-invariants.e2e-spec.ts`).
+- A new tenant table is exported and restored automatically; a guard trigger added later must let the restore through (`app.platform_restore`).
+- The `@AvailableWhenSuspended()` allowlist stays exactly centre context and public files.
+- Restore never deletes append-only tables; no append-only table has an FK into a deletable tenant table.
 
 ## Notes
+
+- Seed: `zapad` "Sportcentrum Západ" is suspended since 2026-10-01; jih's custom domain covers the custom-domain case.
+- Known gap before going live with custom domains: no ownership check (see open questions, Platform administration).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

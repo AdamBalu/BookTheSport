@@ -65,4 +65,6 @@ _Indicative, the architect's plan decides._
 
 - From accounts-sign-in: the api `POST /customers/walk-in` exists; this card adds the "Nový zákazník" UI in pickers and search, and the phone-match claim confirmation, which is the CUS-4 merge of the desk profile into the account profile (ADR-0008). Converting `emailNormalized` to a partial unique (excluding merged and anonymised) belongs here or to GDPR.
 
+- From platform-administration: XC-20 support access lands here. A centre admin issues a `SupportGrant` to one platform admin for at most 72 h, revocable; support-readable customer read routes declare it explicitly, mutations stay staff-only, and every read writes `PersonalDataAccess` (kind `support_view`, with the grant id). Seed: 404 without a grant, allowed and logged with one, 404 after expiry. Needs a gap mockup for the grant screen.
+
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._
