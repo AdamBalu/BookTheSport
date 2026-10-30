@@ -3,7 +3,14 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, type Page, test } from '@playwright/test'
 
-import { centreUrl, KEYCLOAK_AUTH_URL, signInThroughKeycloak, signUpCustomer, uniqueEmail } from '../support/stack.ts'
+import {
+  centreUrl,
+  KEYCLOAK_AUTH_URL,
+  signInThroughKeycloak,
+  signOutAndExpectPassword,
+  signUpCustomer,
+  uniqueEmail,
+} from '../support/stack.ts'
 
 // Accounts and sign-in (docs/superpowers/plans/2026-10-29-accounts-sign-in.md, Task 9) on the real stack: Keycloak
 // sign-up with `prompt=create` and Mailpit verification, in-app onboarding with the consents (AUTH-1, AUTH-2,
@@ -168,12 +175,7 @@ test.describe('sign-in edges', () => {
     await signInThroughKeycloak(page, 'test-customer')
     await page.waitForURL(centreUrl('jih', '/profile'))
 
-    await page.getByRole('button', { name: 'Odhlásit se' }).click()
-    // Keycloak returns to the centre origin, whose index asks a guest to sign in.
-    await page.waitForURL(KEYCLOAK_AUTH_URL)
-    await page.goto(centreUrl('jih', '/profile'))
-    await page.waitForURL(KEYCLOAK_AUTH_URL)
-    await expect(page.locator('#password')).toBeVisible()
+    await signOutAndExpectPassword(page, centreUrl('jih', '/profile'))
   })
 
   test('a failed sign-in callback offers a retry instead of redirecting again', async ({ page }) => {

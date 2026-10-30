@@ -11,6 +11,7 @@ import {
   KEYCLOAK_AUTH_URL,
   signInStaff,
   signInThroughKeycloak,
+  signOutAndExpectPassword,
   signUpCustomer,
   uniqueEmail,
 } from '../support/stack.ts'
@@ -32,7 +33,7 @@ const openRowMenu = async (row: Locator, item: string) => {
 }
 
 const signInAdmin = async (page: Page) => {
-  await page.goto(centreUrl('jih', '/'))
+  await page.goto(centreUrl('jih', '/start'))
   await signInStaff(page, 'test-centre-admin')
   await page.waitForURL(centreUrl('jih', '/admin/staff'))
   await expect(page.getByRole('table')).toBeVisible()
@@ -65,7 +66,7 @@ const completeInvitation = async (browser: Browser, link: string, password: stri
 
 test.describe('staff sign-in (AUTH-4, XC-15)', () => {
   test('a centre admin signs in with password and TOTP and lands on the staff screen', async ({ page }) => {
-    await page.goto(centreUrl('jih', '/'))
+    await page.goto(centreUrl('jih', '/start'))
     await signInThroughKeycloak(page, 'test-centre-admin')
     // The password alone never ends the sign-in of staff.
     await expect(page.locator('#otp')).toBeVisible()
@@ -129,17 +130,13 @@ test.describe('staff sign-in (AUTH-4, XC-15)', () => {
 
   test('sign-out from the staff shell ends the session: the next visit asks for the password', async ({ page }) => {
     await signInAdmin(page)
-    await page.getByRole('button', { name: 'Odhlásit se' }).click()
-    await page.waitForURL(KEYCLOAK_AUTH_URL)
-    await page.goto(centreUrl('jih', '/admin/staff'))
-    await page.waitForURL(KEYCLOAK_AUTH_URL)
-    await expect(page.locator('#password')).toBeVisible()
+    await signOutAndExpectPassword(page, centreUrl('jih', '/admin/staff'))
   })
 })
 
 test.describe('staff access per centre and role (XC-3, ADM-2)', () => {
   test('reception lands on the staff home and is forbidden on the staff screen', async ({ page }) => {
-    await page.goto(centreUrl('jih', '/'))
+    await page.goto(centreUrl('jih', '/start'))
     await signInStaff(page, 'test-reception')
     await page.waitForURL(centreUrl('jih', '/admin'))
     await expect(page.getByRole('heading', { name: 'Jste přihlášeni' })).toBeVisible()
@@ -205,7 +202,7 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
     // The invitee signs in with the new password and the authenticator.
     const invitee = await browser.newContext()
     const inviteePage = await invitee.newPage()
-    await inviteePage.goto(centreUrl('jih', '/'))
+    await inviteePage.goto(centreUrl('jih', '/start'))
     await signInThroughKeycloak(inviteePage, email, { password, otp: { base32: secret } })
     await inviteePage.waitForURL(centreUrl('jih', '/admin'))
     await expect(inviteePage.getByRole('heading', { name: 'Jste přihlášeni' })).toBeVisible()
@@ -236,7 +233,7 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
     // A password reset by e-mail keeps the OTP and asks for it (no password-only staff session).
     const reset = await browser.newContext()
     const resetPage = await reset.newPage()
-    await resetPage.goto(centreUrl('jih', '/'))
+    await resetPage.goto(centreUrl('jih', '/start'))
     await resetPage.waitForURL(KEYCLOAK_AUTH_URL)
     await resetPage.getByRole('link', { name: 'Zapomenuté heslo' }).click()
     await resetPage.locator('#username').fill(email)
@@ -255,7 +252,7 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
 
     const again = await browser.newContext()
     const againPage = await again.newPage()
-    await againPage.goto(centreUrl('jih', '/'))
+    await againPage.goto(centreUrl('jih', '/start'))
     await signInThroughKeycloak(againPage, email, { password: newPassword })
     await expect(againPage.locator('#otp')).toBeVisible()
     await again.close()
@@ -284,7 +281,7 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
 
     const context = await browser.newContext()
     const denied = await context.newPage()
-    await denied.goto(centreUrl('jih', '/'))
+    await denied.goto(centreUrl('jih', '/start'))
     await signInThroughKeycloak(denied, email, { password })
     await expect(denied.getByText('Dokončete nastavení přes odkaz z pozvánky.')).toBeVisible()
     await expect(denied.getByTestId('totp-secret')).toHaveCount(0)

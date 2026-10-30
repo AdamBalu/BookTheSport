@@ -42,6 +42,18 @@ export const signInThroughKeycloak = async (
   }
 }
 
+// Signs out from the app shell: Keycloak ends the session and returns to the centre's public home (a guest page since
+// centre-look), from where `protectedUrl` must ask for the password again.
+export const signOutAndExpectPassword = async (page: Page, protectedUrl: string) => {
+  const home = new URL(page.url())
+  await page.getByRole('button', { name: 'Odhlásit se' }).click()
+  await page.waitForURL(`${home.origin}/`)
+  await expect(page.getByRole('button', { name: 'Přihlásit se' })).toBeVisible()
+  await page.goto(protectedUrl)
+  await page.waitForURL(KEYCLOAK_AUTH_URL)
+  await expect(page.locator('#password')).toBeVisible()
+}
+
 // A seeded staff user signs in at a centre with password and OTP.
 export const signInStaff = (page: Page, user: string) => signInThroughKeycloak(page, user, { otp: { user } })
 
@@ -87,6 +99,10 @@ export const accessToken = async (request: APIRequestContext, user: string, { st
   return ((await response.json()) as { access_token: string }).access_token
 }
 
+// The address Node reaches the web dev server on (Node does not see E2E_HOST_RESOLVER_RULES): set E2E_WEB_ADDRESS
+// to the server's bind address when it is not on localhost (e.g. 127.0.0.13).
+const NODE_WEB_ORIGIN = `http://${process.env.E2E_WEB_ADDRESS ?? 'localhost'}:${PORT}`
+
 // The api through the web dev server's /api proxy, the centre named by the dev-only path prefix `/c/<slug>`
 // (Node cannot resolve `<slug>.localhost`, the browser can).
-export const centreApi = (slug: string, path: string) => centreUrl(null, `/api/c/${slug}${path}`)
+export const centreApi = (slug: string, path: string) => `${NODE_WEB_ORIGIN}/api/c/${slug}${path}`

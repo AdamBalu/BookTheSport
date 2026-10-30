@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
+import { cssVar, expectMinTarget, expectNoHorizontalScroll, failOnDialog } from '../support/page.ts'
 import { centreUrl, signInThroughKeycloak } from '../support/stack.ts'
 
 // Platform foundation (docs/superpowers/plans/2026-10-29-platform-foundation.md, Task 5) on the real stack:
@@ -12,7 +13,6 @@ import { centreUrl, signInThroughKeycloak } from '../support/stack.ts'
 const PORT = process.env.E2E_WEB_PORT ?? '5173'
 
 const SHOWCASE = '/dev/components'
-const MIN_TARGET = 44
 
 const VIEWPORTS = [
   { name: 'phone', width: 375, height: 812 },
@@ -25,15 +25,17 @@ const CENTRES = [
     slug: 'jih',
     name: 'Sportcentrum Jih',
     accent: '#0F7C6E',
-    accentRgb: 'rgb(15, 124, 110)',
+    // Marks and accent-coloured text use the derived accentInk (centre-look, ADR-0024 draft R2); jih's equals its accent.
+    inkRgb: 'rgb(15, 124, 110)',
     lang: 'cs',
     heading: 'Sdílené komponenty',
   },
   {
     slug: 'sever',
     name: 'Sportcentrum Sever',
-    accent: '#1D4ED8',
-    accentRgb: 'rgb(29, 78, 216)',
+    // Seed since centre-look: a light yellow accent, drawn as text in the derived olive accentInk #867100.
+    accent: '#F5D547',
+    inkRgb: 'rgb(134, 113, 0)',
     lang: 'en',
     heading: 'Shared components',
   },
@@ -41,37 +43,10 @@ const CENTRES = [
 
 const SKRIPT_NAME = 'Sportcentrum <script>alert(1)</script>'
 
-const failOnDialog = (page: Page) => {
-  const dialogs: string[] = []
-  page.on('dialog', (dialog) => {
-    dialogs.push(dialog.message())
-    void dialog.dismiss()
-  })
-  return dialogs
-}
-
-const cssVar = (page: Page, name: string) =>
-  page.evaluate((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), name)
-
-const expectMinTarget = async (locator: Locator) => {
-  const box = await locator.boundingBox()
-  expect(box, 'element is rendered').not.toBeNull()
-  // Sub-pixel layout (entry animations, fractional spacing) may report 43.99998 for a 44 px box.
-  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
-  expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
-}
-
 const expectAllTargets = async (scope: Locator) => {
   for (const control of await scope.getByRole('button').all()) {
     if (await control.isVisible()) await expectMinTarget(control)
   }
-}
-
-const expectNoHorizontalScroll = async (page: Page) => {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
-  expect(overflow).toBeLessThanOrEqual(0)
 }
 
 // The sheet rises 8 px on entry; poll until it has settled on the bottom edge, full width.
@@ -99,9 +74,9 @@ test.describe('centre branding (XC-4, ARC-4, NFR-7, XC-24)', () => {
         await expect(page.locator('html')).toHaveAttribute('lang', centre.lang)
         expect(await cssVar(page, '--mui-palette-primary-main')).toBe(centre.accent)
 
-        // A token-styled mark resolves to the centre accent: the leading icon of the activity trigger.
+        // A token-styled mark resolves to the centre's accentInk: the leading icon of the activity trigger.
         const sport = page.getByRole('button', { name: /^Sport/ }).first()
-        await expect(sport.locator('svg').first()).toHaveCSS('color', centre.accentRgb)
+        await expect(sport.locator('svg').first()).toHaveCSS('color', centre.inkRgb)
 
         await expectNoHorizontalScroll(page)
         await expectAllTargets(page.locator('main, #root').first())
@@ -145,7 +120,7 @@ test.describe('centre branding (XC-4, ARC-4, NFR-7, XC-24)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Sdílené komponenty' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'cs')
     // The design stays the centre's.
-    expect(await cssVar(page, '--mui-palette-primary-main')).toBe('#1D4ED8')
+    expect(await cssVar(page, '--mui-palette-primary-main')).toBe('#F5D547')
   })
 })
 

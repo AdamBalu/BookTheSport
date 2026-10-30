@@ -8,6 +8,8 @@ import { defineConfig, devices } from '@playwright/test'
 // E2E_BROWSER_CHANNEL      optional installed browser instead of the bundled Chromium (e.g. "chrome")
 // E2E_HOST_RESOLVER_RULES  optional Chromium --host-resolver-rules, e.g. "MAP *localhost 127.0.0.1" when another
 //                          process holds the same port on ::1
+// E2E_WEB_ADDRESS          optional address Node's api requests use for the web dev server (default localhost), the
+//                          address the host-resolver rules map to
 const hostResolverRules = process.env.E2E_HOST_RESOLVER_RULES
 const channel = process.env.E2E_BROWSER_CHANNEL
 
