@@ -4718,6 +4718,252 @@
         ]
       }
     },
+    "/customers/duplicates": {
+      "get": {
+        "operationId": "CustomerDuplicates_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicatePairPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
+    "/customers/duplicates/dismissals": {
+      "post": {
+        "operationId": "CustomerDuplicates_dismiss",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissDuplicateReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
+    "/customers/{customerId}/merge-preview": {
+      "get": {
+        "operationId": "Merge_preview",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "duplicateId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
+    "/customers/{customerId}/merge": {
+      "post": {
+        "operationId": "Merge_merge",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
     "/files/{documentId}": {
       "get": {
         "operationId": "Files_get",
@@ -12341,6 +12587,191 @@
           "pageNumber",
           "pageCount",
           "total"
+        ]
+      },
+      "DuplicateReason": {
+        "type": "string",
+        "enum": [
+          "same_phone"
+        ]
+      },
+      "DuplicatePairDto": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/ProfileSideDto"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ProfileSideDto"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "reason"
+        ]
+      },
+      "DuplicatePairPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuplicatePairDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "DismissDuplicateReqDto": {
+        "type": "object",
+        "properties": {
+          "profileIds": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "profileIds"
+        ]
+      },
+      "MergeRefusal": {
+        "type": "string",
+        "enum": [
+          "both_signed_in",
+          "account_on_duplicate"
+        ]
+      },
+      "MergeFill": {
+        "type": "string",
+        "enum": [
+          "phone",
+          "email"
+        ]
+      },
+      "MergePreviewDto": {
+        "type": "object",
+        "properties": {
+          "survivor": {
+            "$ref": "#/components/schemas/ProfileSideDto"
+          },
+          "duplicate": {
+            "$ref": "#/components/schemas/ProfileSideDto"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "refusal": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MergeRefusal"
+              }
+            ]
+          },
+          "moves": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "example": {
+              "memberships": 1,
+              "notes": 0,
+              "bookings": 2,
+              "orders": 2,
+              "watches": 0
+            }
+          },
+          "revokedMemberships": {
+            "type": "integer"
+          },
+          "fills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeFill"
+            }
+          },
+          "carriesBlock": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "survivor",
+          "duplicate",
+          "allowed",
+          "refusal",
+          "moves",
+          "revokedMemberships",
+          "fills",
+          "carriesBlock"
+        ]
+      },
+      "MergeReqDto": {
+        "type": "object",
+        "properties": {
+          "duplicateId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "duplicateId"
+        ]
+      },
+      "MergeResultDto": {
+        "type": "object",
+        "properties": {
+          "survivorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "moved": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "example": {
+              "memberships": 1,
+              "notes": 0,
+              "bookings": 2,
+              "orders": 2,
+              "watches": 0
+            }
+          }
+        },
+        "required": [
+          "survivorId",
+          "moved"
         ]
       },
       "PlatformMeDto": {

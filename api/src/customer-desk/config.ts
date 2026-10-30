@@ -6,3 +6,9 @@ export const CUSTOMER_PARAM = 'customerId'
 // The card and its booking history (customers T3).
 export const CARD_PATH = `:${CUSTOMER_PARAM}/card`
 export const BOOKINGS_PATH = `:${CUSTOMER_PARAM}/bookings`
+
+// Duplicates and merge (customers T6).
+export const DUPLICATES_PATH = 'duplicates'
+export const DISMISSALS_PATH = `${DUPLICATES_PATH}/dismissals`
+export const MERGE_PREVIEW_PATH = `:${CUSTOMER_PARAM}/merge-preview`
+export const MERGE_PATH = `:${CUSTOMER_PARAM}/merge`
