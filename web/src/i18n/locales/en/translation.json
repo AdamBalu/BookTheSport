@@ -1335,7 +1335,7 @@
       "empty": "No tier · cancelling is free until the booking starts",
       "duplicate": "Two tiers have the same threshold.",
       "percentShort": "%",
-      "debtNote": "The fee of an unpaid booking is recorded as a debt on the customer card.",
+      "debtNote": "The fee of an unpaid booking is recorded as a debt on the customer card; until it is paid, they cannot book online.",
       "newBookingsNote": "Fee changes apply to new bookings. Existing ones keep their terms."
     },
     "lateCancel": {
@@ -1351,7 +1351,6 @@
       "depositLabel": "Deposit",
       "depositRequired": "A rule that is on needs a deposit above zero."
     },
-    "debtNote": "A customer with a debt cannot book online until they pay it at reception. Credit never goes below zero.",
     "validation": {
       "hold": "Enter 5 to 60 minutes.",
       "threshold": "Enter a whole number from 1 to 10,000.",

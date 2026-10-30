@@ -2,10 +2,8 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { AdminNote } from 'src/components/AdminNote'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { ErrorText } from 'src/components/form/FormTextField.styles'
-import { LockIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { SectionCard } from 'src/components/SectionCard'
 import { SectionColumn } from 'src/components/SectionColumn'
@@ -78,12 +76,6 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
         <SectionColumn>
           <TierRows form={form} />
           <LateCancelCard form={form} />
-          <AdminNote tone="accent">
-            <LockIcon />
-            <Typography variant="inherit" component="p">
-              {t('bookingRules.debtNote')}
-            </Typography>
-          </AdminNote>
         </SectionColumn>
       </ColumnsGrid>
     </>

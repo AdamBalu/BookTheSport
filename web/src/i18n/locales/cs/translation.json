@@ -1370,7 +1370,7 @@
       "empty": "Žádný stupeň · storno je zdarma až do začátku rezervace",
       "duplicate": "Dva stupně mají stejnou hranici.",
       "percentShort": "%",
-      "debtNote": "Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.",
+      "debtNote": "Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.",
       "newBookingsNote": "Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky."
     },
     "lateCancel": {
@@ -1386,7 +1386,6 @@
       "depositLabel": "Záloha",
       "depositRequired": "Zapnuté pravidlo potřebuje zálohu vyšší než nula."
     },
-    "debtNote": "Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.",
     "validation": {
       "hold": "Zadejte 5 až 60 minut.",
       "threshold": "Zadejte celé číslo od 1 do 10 000.",
