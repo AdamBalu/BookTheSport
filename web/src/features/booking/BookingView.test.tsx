@@ -62,7 +62,8 @@ describe('BookingView', () => {
   it('opens the first activity in its default calendar mode with the seeded free band', async () => {
     renderPicker({ route: BOOK_ROUTE })
     const cell = await screen.findByRole('button', { name: FREE_1830 })
-    expect(cell).toHaveAttribute('title', expect.stringMatching(space('18:30 · Kurt 6 · CZK 200 / 30 min')))
+    expect(cell).toHaveTextContent('18:30–19:00')
+    expect(cell).not.toHaveAttribute('title')
     expect(screen.getByRole('heading', { name: 'Squash' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Calendar' })).toHaveAttribute('aria-checked', 'true')
   })
@@ -75,8 +76,7 @@ describe('BookingView', () => {
     await userEvent.click(within(dock).getByRole('button', { name: 'Sign in and continue' }))
     const [[options]] = auth.signinRedirect.mock.calls as unknown as [[{ state: { returnTo: string } }]]
     const state = options
-    expect(state.state.returnTo).toContain(`resources=${KURT(6)}`)
-    expect(state.state.returnTo).toContain('start=1110')
+    expect(decodeURIComponent(state.state.returnTo)).toContain(`blocks=${KURT(6)}~1110~30`)
     expect(state.state.returnTo).toContain('restored=1')
   })
 
@@ -109,14 +109,11 @@ describe('BookingView', () => {
     expect(await screen.findByText('You can choose at most 2 courts at once.')).toBeInTheDocument()
   })
 
-  it('toasts when an added court is not free for the whole window (G34)', async () => {
-    server.use(
-      ...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080, 1110], 5: [1080] }, courtLimit: 4 }) }),
-    )
+  it('refuses an extension over a taken half-hour, naming the court and the time (G34)', async () => {
+    server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 5: [1080, 1140] } }) }))
     renderPicker()
-    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
-    await userEvent.click(screen.getByRole('button', { name: /^Free 18:30, Kurt 2$/ }))
-    await userEvent.click(screen.getByRole('button', { name: /^Free 18:00, Kurt 5$/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 5$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 19:00, Kurt 5$/ }))
     expect(await screen.findByText('Kurt 5 is no longer free at 18:30.')).toBeInTheDocument()
   })
 
@@ -246,28 +243,58 @@ describe('BookingView', () => {
     expect(await screen.findByText('Checkout page')).toBeInTheDocument()
   })
 
-  it('drops a court with its remove button', async () => {
+  it('lists a row per block and drops one with its remove button', async () => {
     server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080], 3: [1080] } }) }))
     renderPicker()
     await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
     await userEvent.click(screen.getByRole('button', { name: /^Free 18:00, Kurt 3$/ }))
     const dock = await screen.findByRole('region', { name: 'Your booking' })
+    expect(within(dock).getByText('Kurt 3 · 18:00–18:30')).toBeInTheDocument()
     await userEvent.click(within(dock).getByRole('button', { name: 'Remove Kurt 3' }))
-    expect(await within(dock).findByText('18:00–18:30 · Kurt 2')).toBeInTheDocument()
+    expect(await screen.findByText('18:00–18:30 · Kurt 2')).toBeInTheDocument()
   })
 
-  it('refuses an extension the second court has no room for (G34)', async () => {
-    server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080, 1110], 4: [1080] } }) }))
+  it('keeps each court at its own time and holds them as items (one block per court)', async () => {
+    const prices: unknown[] = []
+    const holds: unknown[] = []
+    server.use(
+      ...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080, 1110, 1140], 4: [1110] } }) }),
+      priceHandler(prices),
+      holdHandler(holds),
+    )
     renderPicker()
     await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
-    await userEvent.click(screen.getByRole('button', { name: /^Free 18:00, Kurt 4$/ }))
-    await userEvent.click(screen.getByRole('button', { name: /^Free 18:30, Kurt 2$/ }))
-    expect(await screen.findByText('Kurt 4 is no longer free at 18:30.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Free 19:00, Kurt 2$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 18:30, Kurt 4$/ }))
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    expect(within(dock).getByText('Kurt 2 · 18:00–19:30')).toBeInTheDocument()
+    expect(within(dock).getByText('Kurt 4 · 18:30–19:00')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(prices.at(-1)).toEqual(
+        expect.objectContaining({
+          courts: [
+            expect.objectContaining({ resourceId: KURT(2), minutes: 90 }),
+            expect.objectContaining({ resourceId: KURT(4), minutes: 30 }),
+          ],
+        }),
+      )
+    })
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Checkout page')).toBeInTheDocument()
+    expect(holds).toEqual([
+      {
+        activityId: SQUASH_ID,
+        items: [
+          expect.objectContaining({ resourceId: KURT(2), minutes: 90 }),
+          expect.objectContaining({ resourceId: KURT(4), minutes: 30 }),
+        ],
+      },
+    ])
   })
 
   it('says it brought the customer back after sign-in (G1)', async () => {
     renderPicker({
-      route: pickerPath(SQUASH_ID, undefined, { start: '1110', minutes: '30', resources: KURT(6), restored: '1' }),
+      route: pickerPath(SQUASH_ID, undefined, { blocks: `${KURT(6)}~1110~30`, restored: '1' }),
     })
     expect(await screen.findByText('We brought you back to the time you chose.')).toBeInTheDocument()
     expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument()
@@ -357,5 +384,75 @@ describe('BookingView near midnight in Prague', () => {
     await screen.findByRole('button', { name: FREE_1830 })
     expect(weeks[0]).toBe('2026-10-31')
     expect(days[0]).toBe('2026-10-31')
+  })
+})
+
+describe('BookingView calendar layouts (55af0ab)', () => {
+  const desktop = (wide = false) => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes('pointer: fine') && (wide || !query.includes('1800')),
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+          // MUI's useMediaQuery still subscribes through the legacy listener pair.
+          ...Object.fromEntries(['addListener', 'removeListener'].map((name) => [name, vi.fn()])),
+        }) as unknown as MediaQueryList,
+    )
+  }
+  const placeOf = (element: Element | null, axis: 'gridColumn' | 'gridRow') =>
+    Number.parseInt((element as HTMLElement | null)?.style[axis] ?? '', 10)
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    server.use(
+      ...bookingHandlers(),
+      priceHandler(),
+      meHandler(() => customerMe),
+    )
+  })
+
+  it('runs time down with courts as columns on phones and tablets', async () => {
+    renderPicker()
+    const grid = await screen.findByRole('group', { name: 'Free court times' })
+    expect(grid).toHaveAttribute('data-orientation', 'vertical')
+    const cell = await screen.findByRole('button', { name: FREE_1830 })
+    const label = grid.querySelector('.hh[data-minute="1080"]')
+    expect(placeOf(label, 'gridRow') + 1).toBe(placeOf(cell, 'gridRow'))
+  })
+
+  it('lays courts out as rows from 1280 px, each hour label on its cell column', async () => {
+    desktop()
+    renderPicker()
+    const grid = await screen.findByRole('group', { name: 'Free court times' })
+    expect(grid).toHaveAttribute('data-orientation', 'horizontal')
+    const cell = await screen.findByRole('button', { name: /^Free 18:30, Kurt 6$/ })
+    const nineteen = grid.querySelector('.hh[data-minute="1140"]')
+    expect(placeOf(nineteen, 'gridColumn')).toBe(placeOf(cell, 'gridColumn') + 1)
+    expect(grid.querySelector('.hh.end')).toHaveTextContent('22:00')
+  })
+
+  it('starts today at the full hour before now and names that range', async () => {
+    desktop()
+    server.use(...bookingHandlers({ day: (date) => dayOf(date, { nowMinute: 1000 }) }))
+    renderPicker()
+    expect(await screen.findByRole('heading', { name: /^Today, .* · 16:00–22:00$/ })).toBeInTheDocument()
+    const grid = screen.getByRole('group', { name: 'Free court times' })
+    expect(grid.querySelector('.hh')).toHaveTextContent('16:00')
+  })
+
+  it('shows several blocks in the card beside the calendar from 1800 px', async () => {
+    desktop(true)
+    server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080], 3: [1110] } }) }))
+    renderPicker()
+    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 18:30, Kurt 3$/ }))
+    // The side column is display:none until md in CSS jsdom does not evaluate; the card is there from 1800 px.
+    const card = await screen.findByRole('region', { name: 'Your booking', hidden: true })
+    expect(within(card).getByText('Kurt 3 · 18:30–19:00')).toBeInTheDocument()
+    expect(within(card).getByText('Total')).toBeInTheDocument()
   })
 })

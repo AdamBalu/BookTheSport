@@ -13,9 +13,9 @@ import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
 import { Page } from './CheckoutView.styles'
 
-import type { CreateHoldDto } from 'src/api/model'
+import type { StartSelection } from './checkout.selection'
 
-const CheckoutStart = ({ selection }: { selection: CreateHoldDto }) => {
+const CheckoutStart = ({ selection }: { selection: StartSelection }) => {
   const { t } = useTranslation()
   const { key } = useLocation()
   const { timezone } = useCentre()

@@ -162,7 +162,9 @@ describe('CheckoutView', () => {
       { addOnId: RACKET_ID, quantity: 1 },
       { addOnId: BALLS_ID, quantity: 2 },
     ]
-    expect(prices.at(-1)?.courts).toEqual([{ resourceId: KURT_2_ID, addOns: chosen }])
+    expect(prices.at(-1)?.courts).toEqual([
+      { resourceId: KURT_2_ID, startsAt: '2026-11-02T18:00:00.000+01:00', minutes: 60, addOns: chosen },
+    ])
     expect(confirms).toEqual([
       {
         remainder: 'pay_later',

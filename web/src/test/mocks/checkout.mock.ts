@@ -13,6 +13,7 @@ import type {
   MyBookingDto,
   MyOrderDto,
 } from 'src/api/model'
+import type { StartSelection } from 'src/features/checkout/checkout.selection'
 
 const API = 'http://localhost/api'
 const PRICE_URL = `${API}/booking/price`
@@ -33,7 +34,7 @@ const BOOKING_3_ID = 'e1000000-0000-4000-8000-000000000003'
 const COURT_NAMES: Record<string, string> = { [KURT_2_ID]: 'Kurt 2', [KURT_3_ID]: 'Kurt 3' }
 const BOOKING_IDS: Record<string, string> = { [KURT_2_ID]: BOOKING_2_ID, [KURT_3_ID]: BOOKING_3_ID }
 
-export const selection = (resourceIds: string[] = [KURT_2_ID]): CreateHoldDto => ({
+export const selection = (resourceIds: string[] = [KURT_2_ID]): StartSelection => ({
   activityId: SQUASH_ID,
   resourceIds,
   startsAt: '2026-11-02T18:00:00.000+01:00',
@@ -102,7 +103,7 @@ const window = {
   date: '2026-11-02',
   startMinute: 1080,
   endMinute: 1140,
-  startsAt: selection().startsAt,
+  startsAt: '2026-11-02T18:00:00.000+01:00',
   endsAt: '2026-11-02T19:00:00.000+01:00',
   minutes: 60,
 } as const
@@ -114,7 +115,12 @@ export const heldOrder = (resourceIds: string[] = [KURT_2_ID], change: Partial<H
   activity: { id: SQUASH_ID, name: 'Squash' },
   holdExpiresAt: '2026-10-30T15:15:00.000Z',
   serverNow: '2026-10-30T15:00:00.000Z',
-  bookings: resourceIds.map((resourceId) => ({ id: BOOKING_IDS[resourceId] ?? '', resource: resource(resourceId) })),
+  bookings: resourceIds.map((resourceId) => ({
+    ...window,
+    activity: { id: SQUASH_ID, name: 'Squash' },
+    id: BOOKING_IDS[resourceId] ?? '',
+    resource: resource(resourceId),
+  })),
   price: quoteOf({ courts: resourceIds.map((resourceId) => ({ resourceId, addOns: [] })) }),
   addOns: [
     { addOnId: RACKET_ID, name: 'Racket hire', unit: 'per_hour', priceMinor: 5000 },

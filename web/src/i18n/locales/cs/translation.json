@@ -1577,12 +1577,11 @@
     },
     "timeline": {
       "heading": "{{day}} · {{window}}",
-      "hint": "Klikněte na volné políčko pro začátek, dalším políčkem rezervaci prodloužíte. Najetím myši uvidíte čas a cenu.",
+      "hint": "Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.",
       "cell": "Volno {{time}}, {{resource}}",
-      "cellTitle": "{{time}} · {{resource}} · {{price}} / {{slot}} min",
-      "cellTitleUnpriced": "{{time}} · {{resource}}",
       "grid": "Volné časy kurtů",
-      "selected": "Vybráno {{window}}, {{courts}}"
+      "selected": "Vybráno {{window}}, {{courts}}",
+      "today": "Dnes, {{day}}"
     },
     "attributes": {
       "indoor": "Hala",
@@ -1625,7 +1624,13 @@
       "unpricedNote": "Tento termín zatím nemá cenu. Rezervujte ho na recepci.",
       "onboarding": "Před první rezervací doplňte telefon a souhlas s obchodními podmínkami.",
       "completeProfile": "Doplnit údaje",
-      "restored": "Vrátili jsme vás k vybranému termínu."
+      "restored": "Vrátili jsme vás k vybranému termínu.",
+      "block": "{{resource}} · {{window}}",
+      "total": "Celkem",
+      "totalOn": "Celkem · {{day}}",
+      "dayActivity": "{{day}} · {{activity}}",
+      "showAll": "Zobrazit výběr",
+      "sheetTitle": "Váš výběr · {{day}}"
     },
     "courtSelect": {
       "label_one": "Kurt",

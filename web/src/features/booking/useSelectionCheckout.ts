@@ -12,7 +12,7 @@ import { useMe } from 'src/auth/useMe'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 
-import { useHoldSelection, useSelectionPrice } from './booking.queries'
+import { holdBody, useHoldSelection, useSelectionPrice } from './booking.queries'
 
 import type { PickedSelection } from './pickedSelection'
 
@@ -42,9 +42,7 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
   const [refusal, setRefusal] = useState<{ key: string; message: string } | null>(null)
   const request = picked && {
     activityId: picked.activity.id,
-    startsAt: picked.startsAt,
-    minutes: picked.minutes,
-    resourceIds: picked.courts.map(({ id }) => id),
+    items: picked.blocks.map(({ id, startsAt, minutes }) => ({ resourceId: id, startsAt, minutes })),
   }
   const { query: price, matches } = useSelectionPrice(request)
   const requestKey = JSON.stringify(request)
@@ -74,9 +72,9 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
     }
     invalidateAvailability(queryClient)
     if (code === 'SLOT_TAKEN' && picked) {
-      const names = picked.courts.filter(({ id }) => details.includes(id)).map(({ name }) => name)
+      const names = picked.blocks.filter(({ id }) => details.includes(id)).map(({ name }) => name)
       enqueueSnackbar(
-        picked.courts.length > 1 && names.length > 0
+        picked.blocks.length > 1 && names.length > 0
           ? t('booking.toast.takenCourts', { resources: names.join(', ') })
           : t('booking.toast.taken'),
         { variant: 'warning' },
@@ -100,17 +98,7 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
       void navigate(`${PROFILE_COMPLETE_ROUTE}?${new URLSearchParams({ returnTo: back }).toString()}`)
       return
     }
-    hold.mutate(
-      {
-        activityId: picked.activity.id,
-        startsAt: picked.startsAt,
-        minutes: picked.minutes,
-        resourceIds: request?.resourceIds ?? [],
-      },
-      {
-        onError: refused,
-      },
-    )
+    if (request) hold.mutate(holdBody(request), { onError: refused })
   }
 
   return {

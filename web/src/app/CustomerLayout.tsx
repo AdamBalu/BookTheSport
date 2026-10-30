@@ -23,6 +23,7 @@ import {
   TopNavLink,
 } from './CustomerLayout.styles'
 import {
+  BOOK_ACTIVITY_ROUTE,
   BOOK_ROUTE,
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
@@ -74,7 +75,7 @@ export const CustomerLayout = () => {
         )}
         {guest && <SignInButton />}
       </TopBar>
-      <Main>
+      <Main wide={!focused && [BOOK_ROUTE, BOOK_ACTIVITY_ROUTE].some((route) => matchPath(route, pathname) !== null)}>
         <ShellOutlet />
       </Main>
       {auth.isAuthenticated && !focused && (

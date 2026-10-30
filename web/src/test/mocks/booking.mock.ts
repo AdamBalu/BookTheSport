@@ -82,18 +82,19 @@ export type DayScenario = {
   state?: BookingDayDto['state']
   me?: DayMeDto | null
   courtLimit?: number
+  nowMinute?: number | null
 }
 
 export const dayOf = (
   date: string,
-  { free = { 6: [1110] }, state = 'free', me = null, courtLimit = 4 }: DayScenario = {},
+  { free = { 6: [1110] }, state = 'free', me = null, courtLimit = 4, nowMinute = null }: DayScenario = {},
 ): BookingDayDto => ({
   activityId: SQUASH_ID,
   date,
   state,
   slotMinutes: 30,
   span: SPAN,
-  nowMinute: null,
+  nowMinute,
   resources: [1, 2, 3, 4, 5, 6].map((n) => resource(n, free[n] ?? [], date)),
   alternatives:
     state === 'sold_out'

@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { CourtIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
-import { formatBookingWhen } from 'src/utils/bookingFormat'
+import { formatBookingDay, formatBookingWhen } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
@@ -26,6 +26,11 @@ export const BookingSummaryCard = ({ order, lines, off = false }: BookingSummary
     </Figure>
   )
   const single = order.bookings.length === 1 ? order.bookings[0] : undefined
+  // Each court may have its own time (one block per court): the heading names the shared window, else the day.
+  const [first] = order.bookings
+  const shared = order.bookings.every(
+    (booking) => booking.startMinute === first?.startMinute && booking.endMinute === first.endMinute,
+  )
   const heading = (
     <Grow>
       <Typography variant="h2" component="p">
@@ -35,10 +40,12 @@ export const BookingSummaryCard = ({ order, lines, off = false }: BookingSummary
         })}
       </Typography>
       <Typography variant="caption" component="p">
-        {t('checkout.when', {
-          when: formatBookingWhen(order.date, order.startMinute, order.endMinute, i18n.language),
-          minutes: order.minutes,
-        })}
+        {shared && first
+          ? t('checkout.when', {
+              when: formatBookingWhen(order.date, first.startMinute, first.endMinute, i18n.language),
+              minutes: first.minutes,
+            })
+          : formatBookingDay(order.date, i18n.language)}
       </Typography>
     </Grow>
   )
@@ -59,13 +66,13 @@ export const BookingSummaryCard = ({ order, lines, off = false }: BookingSummary
         {heading}
       </OrderHeader>
       <CourtRows>
-        {order.bookings.map(({ id, resource }) => (
+        {order.bookings.map(({ id, resource, startMinute, endMinute }) => (
           <CourtRow key={id}>
             <span>
               {t('checkout.courtRow', {
                 resource: resource.name,
-                from: formatMinute(order.startMinute),
-                to: formatMinute(order.endMinute),
+                from: formatMinute(startMinute),
+                to: formatMinute(endMinute),
               })}
             </span>
             {price(resource.id)}

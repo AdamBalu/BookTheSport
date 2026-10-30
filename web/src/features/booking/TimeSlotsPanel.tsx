@@ -134,12 +134,15 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
       picked={{
         activity,
         date,
-        start: picked.chip.startMinute,
-        minutes,
-        startsAt: picked.startsAt,
-        courts: picked.resourceIds.map((id) => ({ id, name: nameOf(id) })),
+        blocks: picked.resourceIds.map((id) => ({
+          id,
+          name: nameOf(id),
+          start: picked.chip.startMinute,
+          minutes,
+          startsAt: picked.startsAt,
+        })),
       }}
-      variant={desktop ? 'side' : 'dock'}
+      place={desktop ? 'side' : 'phone'}
       issue={null}
       blocked={blocked !== null}
       courtChange={

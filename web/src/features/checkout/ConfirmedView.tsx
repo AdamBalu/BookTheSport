@@ -18,8 +18,9 @@ import { QrCode } from 'src/components/QrCode'
 import { QrCodeCard } from 'src/components/QrCodeCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { apiErrorStatus, errorMessageKey } from 'src/utils/apiError'
-import { formatBookingWhen } from 'src/utils/bookingFormat'
+import { formatBookingDay, formatBookingWhen } from 'src/utils/bookingFormat'
 import { downloadFile } from 'src/utils/downloadFile'
+import { formatMinute } from 'src/utils/localTime'
 
 import { orderCalendarPath } from './checkout.queries'
 import { MainColumn } from './CheckoutView.styles'
@@ -57,7 +58,12 @@ export const ConfirmedView = () => {
   }
   const paid = payment.state === 'paid'
 
-  const when = formatBookingWhen(first.date, first.startMinute, first.endMinute, i18n.language)
+  const shared = bookings.every(
+    (booking) => booking.startMinute === first.startMinute && booking.endMinute === first.endMinute,
+  )
+  const when = shared
+    ? formatBookingWhen(first.date, first.startMinute, first.endMinute, i18n.language)
+    : formatBookingDay(first.date, i18n.language)
   const paymentRow = (
     <ListRow>
       <CashIcon />
@@ -109,7 +115,13 @@ export const ConfirmedView = () => {
                 booking.qrToken && (
                   <CourtCodeCard key={booking.id}>
                     <Typography variant="h2" component="h2">
-                      {booking.resource.name}
+                      {shared
+                        ? booking.resource.name
+                        : t('checkout.courtRow', {
+                            resource: booking.resource.name,
+                            from: formatMinute(booking.startMinute),
+                            to: formatMinute(booking.endMinute),
+                          })}
                     </Typography>
                     <QrCode value={booking.qrToken} />
                   </CourtCodeCard>

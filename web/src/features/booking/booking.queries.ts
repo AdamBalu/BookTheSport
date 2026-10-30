@@ -21,24 +21,47 @@ import { checkoutPath } from 'src/utils/bookingPaths'
 
 import { useHeldOrderStore } from './booking.store'
 
-import type { BookingPickMode, CreateHoldDto, MeDto, SaveWatchDto } from 'src/api/model'
+import type { BookingPickMode, CreateHoldDto, HoldItemDto, MeDto, SaveWatchDto } from 'src/api/model'
 
 const PRICE_DEBOUNCE_MS = 200
 
-export type PriceRequest = Omit<CreateHoldDto, 'resourceIds'> & { resourceIds: readonly string[] }
+// A selection as the api takes it: each court with its own start and length (the calendar's blocks; in time slots
+// mode every court shares the chip's).
+export type PriceRequest = { activityId: string; items: readonly HoldItemDto[] }
 
-// The selection's price in the `courts` form (§18.3): the order total and the caller's checkout.
-const priceQuery = ({ resourceIds, ...window }: PriceRequest) =>
+// The selection's price in the `courts` form: each court its own window, the order total and the caller's checkout.
+// The top-level window is the first court's (the api's default for the others).
+const priceQuery = ({ activityId, items }: PriceRequest) =>
   queryOptions({
-    queryKey: [...getBookingAvailabilityGetPriceMutationKey(), 'picker', window, resourceIds],
+    queryKey: [...getBookingAvailabilityGetPriceMutationKey(), 'picker', activityId, items],
     queryFn: ({ signal }) =>
       bookingAvailabilityGetPrice(
-        { ...window, courts: resourceIds.map((resourceId) => ({ resourceId, addOns: [] })) },
+        {
+          activityId,
+          startsAt: items[0]?.startsAt ?? '',
+          minutes: items[0]?.minutes ?? 0,
+          courts: items.map(({ resourceId, startsAt, minutes }) => ({ resourceId, startsAt, minutes, addOns: [] })),
+        },
         signal,
       ),
     staleTime: Infinity,
     retry: false,
   })
+
+// The hold: one window for every court takes the `resourceIds` shorthand (time slots), else one item per court.
+export const holdBody = ({ activityId, items }: PriceRequest): CreateHoldDto => {
+  const [first] = items
+  const shared =
+    first !== undefined && items.every((item) => item.startsAt === first.startsAt && item.minutes === first.minutes)
+  return shared
+    ? {
+        activityId,
+        startsAt: first.startsAt,
+        minutes: first.minutes,
+        resourceIds: items.map((item) => item.resourceId),
+      }
+    : { activityId, items: [...items] }
+}
 
 // The selection's price, asked 200 ms after the selection last changed; meanwhile the previous answer stays, so the
 // total glides from it. `request` null: nothing is selected.
@@ -46,7 +69,7 @@ export const useSelectionPrice = (request: PriceRequest | null) => {
   const settled = useDebouncedValue(request && JSON.stringify(request), PRICE_DEBOUNCE_MS)
   const current = settled === null ? null : (JSON.parse(settled) as PriceRequest)
   const query = useQuery({
-    ...priceQuery(current ?? { activityId: '', startsAt: '', minutes: 0, resourceIds: [] }),
+    ...priceQuery(current ?? { activityId: '', items: [] }),
     enabled: current !== null && request !== null,
     placeholderData: keepPreviousData,
   })

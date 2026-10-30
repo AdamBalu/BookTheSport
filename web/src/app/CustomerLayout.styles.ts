@@ -50,19 +50,22 @@ export const AccountLink = styled(NavLink)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
-export const Main = styled('main')(({ theme }) => ({
-  flex: 1,
-  width: '100%',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-  padding: theme.spacing(2, layout.card, layout.section),
-  [theme.breakpoints.up('md')]: {
-    maxWidth: space.contentMaxWidth,
-    margin: '0 auto',
-    padding: theme.spacing(14, 12, 18),
-  },
-}))
+// The booking picker breaks out of the 1120 px customer column up to 2080 px, centred (screen-booking-calendar C9).
+export const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'wide' })<{ wide: boolean }>(
+  ({ theme, wide }) => ({
+    flex: 1,
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(layout.section),
+    padding: theme.spacing(2, layout.card, layout.section),
+    [theme.breakpoints.up('md')]: {
+      maxWidth: wide ? mockupTokens.calendar.pageMaxWidth : space.contentMaxWidth,
+      margin: '0 auto',
+      padding: theme.spacing(14, 12, 18),
+    },
+  }),
+)
 
 // Phone bottom tab bar (mockup .tabbar), sticky so it stays within thumb reach.
 export const TabBar = styled('nav')(({ theme }) => ({

@@ -11,17 +11,18 @@ const { booking } = mockupTokens
 export const BarSignIn = styled(SignInButton)({ marginLeft: 'auto' })
 
 // Phone: one column. Desktop (mockup .cd-body): the picker, and the summary card on the right when there is one.
-export const Page = styled('div', { shouldForwardProp: (prop) => prop !== 'withSide' })<{ withSide: boolean }>(
-  ({ theme, withSide }) => ({
-    display: 'flex',
-    flexDirection: 'column',
-    gap: theme.spacing(layout.section),
-    minWidth: 0,
-    [theme.breakpoints.up('md')]: withSide
-      ? { display: 'grid', gridTemplateColumns: `minmax(0, 1fr) ${px(booking.sideColumn)}`, alignItems: 'start' }
-      : {},
-  }),
-)
+export const Page = styled('div', { shouldForwardProp: (prop) => prop !== 'withSide' && prop !== 'sideWidth' })<{
+  withSide: boolean
+  sideWidth?: number
+}>(({ theme, withSide, sideWidth = booking.sideColumn }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.section),
+  minWidth: 0,
+  [theme.breakpoints.up('md')]: withSide
+    ? { display: 'grid', gridTemplateColumns: `minmax(0, 1fr) ${px(sideWidth)}`, alignItems: 'start' }
+    : {},
+}))
 
 // A fieldset, so a hold on its way disables every control of the picker at once (review MEDIUM 1).
 export const Column = styled('fieldset')(({ theme }) => ({

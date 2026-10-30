@@ -19,11 +19,11 @@ export const PriceSummary = ({ order, price }: { order: HeldOrderDto; price: Boo
   return (
     <Summary>
       <SummaryRows>
-        {order.bookings.map(({ id, resource }) => {
+        {order.bookings.map(({ id, resource, minutes }) => {
           const { courtMinor, surcharges, addOns } = courtSummary(price.lines, resource.id)
           return [
             <SummaryRow key={id}>
-              <span>{t('checkout.courtLine', { resource: resource.name, minutes: order.minutes })}</span>
+              <span>{t('checkout.courtLine', { resource: resource.name, minutes })}</span>
               <Figure>{money(courtMinor)}</Figure>
             </SummaryRow>,
             ...surcharges.map((line, index) => (

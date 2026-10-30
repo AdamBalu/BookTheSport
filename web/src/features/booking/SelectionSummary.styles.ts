@@ -4,34 +4,36 @@ import { styled } from '@mui/material/styles'
 import { enterAnimation, motion, pressable } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { TOAST_FLOOR } from 'src/components/toastFloor'
 
 const { booking, space, type } = mockupTokens
 
 // Mockup .dock: the running selection under the picker; a column when it carries a note and a full-width action
 // (.bk-dock-col), and on the desktop the wider padding of the calendar's summary row.
-export const Dock = styled('section', { shouldForwardProp: (prop) => prop !== 'column' })<{ column: boolean }>(
-  ({ theme, column }) => ({
-    display: 'flex',
-    flexDirection: column ? 'column' : 'row',
-    alignItems: column ? 'stretch' : 'center',
-    gap: theme.spacing(column ? layout.gap : 6),
-    padding: theme.spacing(8),
-    borderRadius: tokens.space.radiusContainer,
-    backgroundColor: theme.vars.palette.background.paper,
-    boxShadow: `${booking.dockShadow}, ${theme.vars.palette.shadow.card}`,
-    ...enterAnimation(motion.surfaceRise),
-    [theme.breakpoints.up('md')]: { padding: theme.spacing(8, layout.section) },
+export const Dock = styled('section', { shouldForwardProp: (prop) => prop !== 'column' && prop !== 'sticky' })<{
+  column: boolean
+  sticky?: boolean
+}>(({ theme, column, sticky = false }) => ({
+  display: 'flex',
+  flexDirection: column ? 'column' : 'row',
+  alignItems: column ? 'stretch' : 'center',
+  gap: theme.spacing(column ? layout.gap : 6),
+  padding: theme.spacing(8),
+  borderRadius: tokens.space.radiusContainer,
+  backgroundColor: theme.vars.palette.background.paper,
+  boxShadow: `${booking.dockShadow}, ${theme.vars.palette.shadow.card}`,
+  ...enterAnimation(motion.surfaceRise),
+  // The phone's dock stays above the tab bar while the day scrolls under it (screen-booking-calendar C1–C6).
+  ...(sticky && {
+    position: 'sticky',
+    // Above the tab bar when there is one (its height is the toast floor), else above the screen's edge.
+    bottom: `calc(var(${TOAST_FLOOR}, 0px) + ${px(booking.dockFloat)})`,
+    zIndex: booking.dockLayer,
   }),
-)
+  [theme.breakpoints.up('md')]: { padding: theme.spacing(8, layout.section) },
+}))
 
 export const Grow = styled('div')({ flex: 1, minWidth: 0, overflowWrap: 'anywhere' })
-
-export const Row = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: theme.spacing(6),
-}))
 
 export const Figure = styled('span')({ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' })
 
@@ -43,20 +45,7 @@ export const Hint = styled('p')(({ theme }) => ({
   color: theme.vars.palette.text.primary,
 }))
 
-// G34: a chosen court with its remove button (mockup .chip.pill with ×).
-export const CourtChip = styled('span')(({ theme }) => ({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  minHeight: tokens.space.minTarget,
-  paddingLeft: theme.spacing(8),
-  borderRadius: tokens.space.radius,
-  backgroundColor: theme.vars.palette.background.default,
-  fontSize: type.segment.size,
-  fontWeight: type.segment.weight,
-}))
-
-export const RemoveCourt = styled(ButtonBase)(({ theme }) => ({
+const RemoveCourt = styled(ButtonBase)(({ theme }) => ({
   width: tokens.space.minTarget,
   height: tokens.space.minTarget,
   borderRadius: tokens.space.radius,
@@ -89,4 +78,49 @@ export const PriceRow = styled('div')(({ theme }) => ({
   justifyContent: 'space-between',
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
+}))
+
+// A chosen block as a row (owner 2026-10-30): "Kurt 2 · 18:00–19:00", its price, ×; a hairline between rows.
+export const BlockRows = styled('ul', { shouldForwardProp: (prop) => prop !== 'columns' })<{ columns?: boolean }>(
+  ({ theme, columns = false }) => ({
+    margin: 0,
+    padding: 0,
+    listStyle: 'none',
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+    '& > li + li': { boxShadow: `0 -${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
+    ...(columns && {
+      display: 'grid',
+      gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.blockColumn)}, 1fr))`,
+      columnGap: theme.spacing(booking.blockColumnGap / 2),
+      '& > li + li': { boxShadow: 'none' },
+    }),
+  }),
+)
+
+export const BlockRow = styled('li')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(4),
+  minHeight: tokens.space.minTarget,
+  minWidth: 0,
+  '& > .when': {
+    flex: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  '& > .price': { ...theme.typography.subtitle1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+}))
+
+export const RemoveBlock = styled(RemoveCourt)(({ theme }) => ({ marginRight: theme.spacing(-5) }))
+
+export const TotalRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(6),
+  minWidth: 0,
 }))

@@ -9,8 +9,9 @@ import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
 import { apiErrorCode } from 'src/utils/apiError'
 
+import type { StartSelection } from './checkout.selection'
 import type { QueryClient } from '@tanstack/react-query'
-import type { BookingAddOnReqDto, BookingPriceRequestDto, CreateHoldDto, ErrorCode, HeldOrderDto } from 'src/api/model'
+import type { BookingAddOnReqDto, BookingPriceRequestDto, ErrorCode, HeldOrderDto } from 'src/api/model'
 
 const PRICE_DEBOUNCE_MS = 200
 
@@ -34,7 +35,12 @@ const orderPriceRequest = (order: HeldOrderDto, addOns: OrderAddOns): BookingPri
   activityId: order.activity.id,
   startsAt: order.startsAt,
   minutes: order.minutes,
-  courts: order.bookings.map(({ id, resource }) => ({ resourceId: resource.id, addOns: addOns[id] ?? [] })),
+  courts: order.bookings.map(({ id, resource, startsAt, minutes }) => ({
+    resourceId: resource.id,
+    startsAt,
+    minutes,
+    addOns: addOns[id] ?? [],
+  })),
 })
 
 // The deadline is on this device's clock, from the api's own `serverNow`, so a skewed clock does not matter.
@@ -56,7 +62,7 @@ export const checkoutQuery = (orderId: string) =>
 
 // The hold of a selection: one per visit of the entry (a history entry), never retried or refetched, each run a new
 // hold. There is no event to fire a mutation from, and an effect would hold twice.
-const holdQuery = (selection: CreateHoldDto, visit: string, queryClient: QueryClient) =>
+const holdQuery = (selection: StartSelection, visit: string, queryClient: QueryClient) =>
   queryOptions({
     queryKey: [...getBookingsHoldMutationKey(), selection, visit],
     queryFn: async () => {
@@ -71,7 +77,7 @@ const holdQuery = (selection: CreateHoldDto, visit: string, queryClient: QueryCl
   })
 
 // Checkout's entry (G12): the price check first, so a customer who must prepay is told so before any hold is made.
-export const useCheckoutStart = (selection: CreateHoldDto, visit: string) => {
+export const useCheckoutStart = (selection: StartSelection, visit: string) => {
   const queryClient = useQueryClient()
   const check = useQuery(
     priceQuery({
@@ -113,18 +119,18 @@ const GONE: ReadonlySet<ErrorCode> = new Set(['ADD_ON_NOT_OFFERED', 'CATALOGUE_I
 // G17: which chosen add-ons stopped being offered since the hold. The api names none of them, so each is priced on
 // its own (on its court); one the api refuses as not offered, archived or unknown is gone.
 export const goneAddOns = async (queryClient: QueryClient, order: HeldOrderDto, addOns: OrderAddOns) => {
-  const chosen = order.bookings.flatMap(({ id, resource }) =>
-    (addOns[id] ?? []).map((addOn) => ({ bookingId: id, resourceId: resource.id, addOn })),
+  const chosen = order.bookings.flatMap(({ id, resource, startsAt, minutes }) =>
+    (addOns[id] ?? []).map((addOn) => ({ bookingId: id, resourceId: resource.id, startsAt, minutes, addOn })),
   )
   const refused = await Promise.all(
-    chosen.map(({ resourceId, addOn }) =>
+    chosen.map(({ resourceId, startsAt, minutes, addOn }) =>
       queryClient
         .query(
           priceQuery({
             activityId: order.activity.id,
-            startsAt: order.startsAt,
-            minutes: order.minutes,
-            courts: [{ resourceId, addOns: [addOn] }],
+            startsAt,
+            minutes,
+            courts: [{ resourceId, startsAt, minutes, addOns: [addOn] }],
           }),
         )
         .then(

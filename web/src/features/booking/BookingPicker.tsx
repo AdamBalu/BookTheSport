@@ -72,7 +72,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
       date={date}
       today={today}
       onPick={(next) => {
-        update({ date: next, selection: null })
+        update({ date: next, selection: null, blocks: [] })
       }}
     />
   )
@@ -88,7 +88,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
           ]}
           onChange={(next) => {
             remember(next)
-            update({ mode: next, selection: null })
+            update({ mode: next, selection: null, blocks: [] })
           }}
         />
       </ToggleBox>
@@ -96,8 +96,13 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const linkTo = (nearest: NearestTimeDto) =>
     `?${applyChange(search, {
       date: nearest.date,
-      ...(mode === 'time_slots' && { minutes: String(nearest.minutes), courts: '1' }),
-      selection: { start: nearest.startMinute, minutes: nearest.minutes, resourceIds: [nearest.resourceId] },
+      ...(mode === 'time_slots'
+        ? {
+            minutes: String(nearest.minutes),
+            courts: '1',
+            selection: { start: nearest.startMinute, minutes: nearest.minutes, resourceIds: [nearest.resourceId] },
+          }
+        : { blocks: [{ resourceId: nearest.resourceId, start: nearest.startMinute, minutes: nearest.minutes }] }),
     }).toString()}`
   const panel = { activity, date, title, chips, toggle, params, update, linkTo }
 

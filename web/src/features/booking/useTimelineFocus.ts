@@ -1,17 +1,23 @@
 import { type KeyboardEvent, useMemo, useState } from 'react'
 
-import type { Selection } from './booking.params'
 import type { DayResourceDto } from 'src/api/model'
 
-type Spot = { resourceId: string; minute: number }
+export type Spot = { resourceId: string; minute: number }
 
 const STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }
+const VERTICAL: Record<string, string> = {
+  ArrowUp: 'ArrowLeft',
+  ArrowDown: 'ArrowRight',
+  ArrowLeft: 'ArrowUp',
+  ArrowRight: 'ArrowDown',
+}
 
 export const cellKey = ({ resourceId, minute }: Spot) => `${resourceId}@${String(minute)}`
 
 // The timeline is one tab stop (a roving tabindex): the chosen start, else the first free slot; the arrows move along
-// a court's free slots and to the nearest free slot of the court above or below, Home and End to a court's ends.
-export const useTimelineFocus = (resources: readonly DayResourceDto[], selection: Selection | null) => {
+// a court's free slots and to the nearest free slot of the neighbouring court, Home and End to a court's ends. With time
+// running down (`vertical`), up and down move in time and left and right across courts.
+export const useTimelineFocus = (resources: readonly DayResourceDto[], chosen: Spot | null, vertical: boolean) => {
   const rows = useMemo(
     () =>
       resources
@@ -22,11 +28,11 @@ export const useTimelineFocus = (resources: readonly DayResourceDto[], selection
   const [active, setActive] = useState<Spot | null>(null)
   const exists = (spot: Spot | null) =>
     spot !== null && rows.some((row) => row.resourceId === spot.resourceId && row.minutes.includes(spot.minute))
-  const chosen = selection && { resourceId: selection.resourceIds[0] ?? '', minute: selection.start }
   const first = rows[0] && { resourceId: rows[0].resourceId, minute: rows[0].minutes[0] ?? 0 }
   const current = exists(active) ? active : exists(chosen) ? chosen : (first ?? null)
 
-  const target = (key: string): Spot | null => {
+  const target = (pressed: string): Spot | null => {
+    const key = vertical ? (VERTICAL[pressed] ?? pressed) : pressed
     if (!current) return null
     const index = rows.findIndex((row) => row.resourceId === current.resourceId)
     const row = rows[index]
