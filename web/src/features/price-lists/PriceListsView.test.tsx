@@ -185,8 +185,9 @@ describe('PriceListsView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add day set' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Add day set' }))
-    await user.click(dialog.getByRole('button', { name: 'Sat' }))
-    await user.click(dialog.getByRole('button', { name: 'Sun' }))
+    await user.click(dialog.getByRole('button', { name: 'Saturday' }))
+    await user.click(dialog.getByRole('button', { name: 'Sunday' }))
+    expect(dialog.getByText('Creates a new day set Sat–Sun.')).toBeVisible()
     await user.type(dialog.getByLabelText('From'), '8:00')
     await user.type(dialog.getByLabelText('To'), '8:10')
     await user.click(dialog.getByRole('button', { name: 'Add' }))

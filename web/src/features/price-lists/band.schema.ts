@@ -1,8 +1,11 @@
 import { z } from 'zod'
 
+import { sameDays } from 'src/utils/dayRange'
+import { formatDaySet } from 'src/utils/daySet'
 import { formatMinute, parseMinute } from 'src/utils/localTime'
 
 import type { RowValues } from './priceList.schema'
+import type { TFunction } from 'i18next'
 
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
 // Bands and surcharge windows are whole quarter-hours (api T4).
@@ -10,8 +13,6 @@ const QUARTER_HOUR = 15
 
 type Days = Pick<RowValues, 'weekdays' | 'publicHoliday'>
 type Band = Days & Pick<RowValues, 'startMinute' | 'endMinute'>
-
-export const daySetKey = ({ weekdays, publicHoliday }: Days) => `${weekdays.join(',')}|${String(publicHoliday)}`
 
 const shareADay = (a: Days, b: Days) =>
   (a.publicHoliday && b.publicHoliday) || a.weekdays.some((day) => b.weekdays.includes(day))
@@ -44,7 +45,7 @@ export const windowSchema = z
 
 // The band dialog (G4) checks its band against the list's other rows: bands never overlap on a shared day.
 export const bandSchema = (others: readonly Band[]) =>
-  windowSchema.safeExtend({ daySet: z.string() }).superRefine((values, context) => {
+  windowSchema.superRefine((values, context) => {
     const startMinute = quarterMinute(values.from)
     const endMinute = quarterMinute(values.to)
     if (startMinute === null || endMinute === null || endMinute <= startMinute) return
@@ -54,3 +55,19 @@ export const bandSchema = (others: readonly Band[]) =>
     }
   })
 export type BandValues = z.input<ReturnType<typeof bandSchema>>
+
+const sameSet = (a: Days, b: Days) => a.publicHoliday === b.publicHoliday && sameDays(a.weekdays, b.weekdays)
+
+// The line under the band dialog's days (G4-days): an unchanged edit stays in its rows, a set the list has joins
+// those rows, any other starts a new day set ("Po–Pá + svátky" when the holidays are on too).
+export const bandLine = (selection: Days, edited: Days | null, rows: readonly Days[], t: TFunction) => {
+  const days = formatDaySet(selection.weekdays, false, t)
+  const set =
+    days === ''
+      ? t('pricing.daySet.holidays')
+      : selection.publicHoliday
+        ? t('priceLists.band.setWithHolidays', { days })
+        : days
+  if (edited && sameSet(selection, edited)) return t('priceLists.band.stays', { set })
+  return t(rows.some((row) => sameSet(row, selection)) ? 'priceLists.band.joins' : 'priceLists.band.creates', { set })
+}

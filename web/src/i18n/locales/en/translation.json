@@ -315,6 +315,35 @@
     },
     "qrCode": {
       "label": "Code for the reception"
+    },
+    "dayRange": {
+      "day": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "dayFull": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "holidays": "Public holidays",
+      "empty": "Click the first and the last day. Add single days with Ctrl.",
+      "waiting": "Now click the last day.",
+      "live": {
+        "none": "Nothing chosen",
+        "start": "From {{day}}, choose the last day",
+        "chosen": "{{days}} chosen",
+        "chosenWithHolidays": "{{days}} and public holidays chosen"
+      }
     }
   },
   "validation": {
@@ -1091,7 +1120,6 @@
       "addBandTitle": "Add time band",
       "addDaySetTitle": "Add day set",
       "days": "Days",
-      "daySet": "Day set",
       "from": "From",
       "to": "To",
       "note": "Bands must not overlap on the same day.",
@@ -1102,7 +1130,11 @@
       "daysRequired": "Choose at least one day.",
       "timeInvalid": "Enter a time like 7:00, in quarter-hours.",
       "endBeforeStart": "The end must be after the start.",
-      "overlap": "The band overlaps another band on the same day."
+      "overlap": "The band overlaps another band on the same day.",
+      "joins": "Joins the rows {{set}}.",
+      "creates": "Creates a new day set {{set}}.",
+      "stays": "Stays in the rows {{set}}.",
+      "setWithHolidays": "{{days}} + public holidays"
     },
     "surcharges": {
       "title": "Surcharges",

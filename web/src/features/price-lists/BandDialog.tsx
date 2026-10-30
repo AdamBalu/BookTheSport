@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Typography } from '@mui/material'
@@ -6,13 +6,11 @@ import { Typography } from '@mui/material'
 import { mockupTokens } from 'src/app/tokens'
 import { AppDialog } from 'src/components/AppDialog'
 import { DangerTextButton } from 'src/components/DangerTextButton'
-import { FormSelectField } from 'src/components/form/FormSelectField'
+import { DayRangePicker } from 'src/components/DayRangePicker'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
-import { formatDaySet } from 'src/utils/daySet'
 
-import { bandSchema, type BandValues, daySetKey, quarterMinute, timeText } from './band.schema'
-import { DayChipsField } from './DayChipsField'
+import { bandLine, bandSchema, type BandValues, quarterMinute, timeText } from './band.schema'
 
 import type { RowValues } from './priceList.schema'
 
@@ -30,37 +28,28 @@ type BandDialogProps = {
 
 const TITLE = { edit: 'editTitle', addBand: 'addBandTitle', addDaySet: 'addDaySetTitle' } as const
 
-const daySetsOf = (rows: readonly RowValues[]) => [
-  ...new Map(
-    rows.map((row) => [daySetKey(row), { weekdays: row.weekdays, publicHoliday: row.publicHoliday }]),
-  ).entries(),
-]
-
 const toValues = (target: BandTarget | null, rows: readonly RowValues[]): BandValues => {
   const row = target?.kind === 'edit' ? rows[target.index] : undefined
-  const [first] = daySetsOf(rows)
-  const days = row ?? (target?.kind === 'addBand' ? first?.[1] : undefined)
   return {
-    daySet: first?.[0] ?? '',
-    weekdays: days?.weekdays ?? [],
-    publicHoliday: days?.publicHoliday ?? false,
+    weekdays: row?.weekdays ?? [],
+    publicHoliday: row?.publicHoliday ?? false,
     from: timeText(row?.startMinute ?? null),
     to: timeText(row?.endMinute ?? null),
   }
 }
 
-// G4: "Upravit pásmo" (a tap on a row label: the days, Od–Do, Smazat pásmo), "Přidat sadu dnů" (new days and their
-// first band) and "Přidat časové pásmo" (another band of an existing day set, picked in "Sada dnů"). It applies to
-// the form only.
+// G4: "Upravit pásmo" (a tap on a row label: the days, Od–Do, Smazat pásmo), "Přidat časové pásmo" and "Přidat sadu
+// dnů", the days picked in the DayRangePicker (G4-days); its line says whether the band joins an existing day set or
+// starts a new one. It applies to the form only.
 export const BandDialog = ({ open, target, rows, onApply, onDelete, onClose }: BandDialogProps) => {
   const { t } = useTranslation()
-  const daySets = daySetsOf(rows)
   const others = rows.filter((_, index) => target?.kind !== 'edit' || index !== target.index)
-  const { control, handleSubmit, reset, setValue } = useForm<BandValues>({
+  const { control, handleSubmit, reset, formState } = useForm<BandValues>({
     resolver: zodResolver(bandSchema(others)),
     values: toValues(target, rows),
   })
   const kind = target?.kind ?? 'addDaySet'
+  const edited = target?.kind === 'edit' ? (rows[target.index] ?? null) : null
   const close = () => {
     reset()
     onClose()
@@ -97,31 +86,34 @@ export const BandDialog = ({ open, target, rows, onApply, onDelete, onClose }: B
         )
       }
     >
-      {kind === 'addBand' ? (
-        <FormSelectField
-          control={control}
-          name="daySet"
-          label={t('priceLists.band.daySet')}
-          options={daySets.map(([key, days]) => ({
-            value: key,
-            label: formatDaySet(days.weekdays, days.publicHoliday, t),
-          }))}
-          onChange={(key) => {
-            const days = new Map(daySets).get(key)
-            if (!days) return
-            setValue('weekdays', days.weekdays)
-            setValue('publicHoliday', days.publicHoliday)
-          }}
-          onSurface
-        />
-      ) : (
-        <DayChipsField control={control} weekdays="weekdays" publicHoliday="publicHoliday" />
-      )}
+      <Controller
+        control={control}
+        name="weekdays"
+        render={({ field, fieldState }) => (
+          <Controller
+            control={control}
+            name="publicHoliday"
+            render={({ field: holiday }) => (
+              <DayRangePicker
+                label={t('priceLists.band.days')}
+                value={{ weekdays: field.value, publicHoliday: holiday.value }}
+                onChange={(next) => {
+                  field.onChange(next.weekdays)
+                  holiday.onChange(next.publicHoliday)
+                }}
+                describe={(selection) => bandLine(selection, edited, rows, t)}
+                error={fieldState.error?.message && t(fieldState.error.message)}
+              />
+            )}
+          />
+        )}
+      />
       <Grid2>
         <FormTextField
           control={control}
           name="from"
           label={t('priceLists.band.from')}
+          invalid={formState.errors.to?.message === 'priceLists.band.overlap'}
           inputMode="numeric"
           placeholder={t('priceLists.grid.noPrice')}
           autoComplete="off"

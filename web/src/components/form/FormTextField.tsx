@@ -26,6 +26,8 @@ type FormTextFieldProps<T extends FieldValues> = {
   unit?: string
   placeholder?: string
   onChange?: (value: string) => void
+  // The field shows the error state for a problem a neighbour names (a band overlapping on its "Od" as on its "Do").
+  invalid?: boolean
 }
 
 // The one react-hook-form binding for text inputs: label above, error (an i18n key) or hint below, an optional
@@ -46,6 +48,7 @@ export const FormTextField = <T extends FieldValues>({
   startIcon,
   unit,
   placeholder,
+  invalid = false,
   onChange,
 }: FormTextFieldProps<T>) => {
   const { t, i18n } = useTranslation()
@@ -77,7 +80,7 @@ export const FormTextField = <T extends FieldValues>({
               type={type}
               autoComplete={autoComplete}
               onSurface={onSurface}
-              error={error !== undefined}
+              error={error !== undefined || invalid}
               multiline={multiline !== undefined}
               minRows={multiline ? 1 : undefined}
               maxRows={multiline === 'tall' ? TALL_MAX_ROWS : undefined}
@@ -85,7 +88,11 @@ export const FormTextField = <T extends FieldValues>({
               startAdornment={startIcon}
               endAdornment={unit && <Unit>{unit}</Unit>}
               placeholder={placeholder}
-              inputProps={{ inputMode, 'aria-describedby': describedBy, 'aria-invalid': error !== undefined }}
+              inputProps={{
+                inputMode,
+                'aria-describedby': describedBy,
+                'aria-invalid': error !== undefined || invalid,
+              }}
             />
             {(error ?? hint ?? maxLength) !== undefined && (
               <Footer>

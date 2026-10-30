@@ -205,6 +205,9 @@ export const mockupTokens = {
     closureTimeWidth: 112,
     rowTextBasis: 120,
   },
+  // The DayRangePicker (screen-admin-price-lists G4-days): its day squares (smaller on a phone, the tap area grown
+  // back to 46 px), the divider before "Svátky" and the long press that toggles one day on touch.
+  dayRange: { day: 52, dayPhone: 40, dayRadiusPhone: 10, touchOverhang: 3, dividerHeight: 28, longPressMs: 500 },
   // The customer-groups screen (screen-admin-customer-groups): its group dialog.
   customerGroups: { dialogWidth: 620 },
   // Checkout and the confirmed booking (screen-booking-checkout, -confirmed): the .cols order column, the .cd-narrow

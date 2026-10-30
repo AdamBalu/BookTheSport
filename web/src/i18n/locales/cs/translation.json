@@ -320,6 +320,35 @@
     },
     "qrCode": {
       "label": "Kód pro recepci"
+    },
+    "dayRange": {
+      "day": {
+        "1": "Po",
+        "2": "Út",
+        "3": "St",
+        "4": "Čt",
+        "5": "Pá",
+        "6": "So",
+        "7": "Ne"
+      },
+      "dayFull": {
+        "1": "pondělí",
+        "2": "úterý",
+        "3": "středa",
+        "4": "čtvrtek",
+        "5": "pátek",
+        "6": "sobota",
+        "7": "neděle"
+      },
+      "holidays": "Svátky",
+      "empty": "Klikněte na první a poslední den. Jednotlivé dny přidáte s Ctrl.",
+      "waiting": "Teď klikněte na poslední den.",
+      "live": {
+        "none": "Nic nevybráno",
+        "start": "Od {{day}}, vyberte poslední den",
+        "chosen": "{{days}} vybráno",
+        "chosenWithHolidays": "{{days}} a svátky vybráno"
+      }
     }
   },
   "validation": {
@@ -1114,7 +1143,6 @@
       "addBandTitle": "Přidat časové pásmo",
       "addDaySetTitle": "Přidat sadu dnů",
       "days": "Dny",
-      "daySet": "Sada dnů",
       "from": "Od",
       "to": "Do",
       "note": "Pásma se ve stejný den nesmí překrývat.",
@@ -1125,7 +1153,11 @@
       "daysRequired": "Vyberte aspoň jeden den.",
       "timeInvalid": "Zadejte čas jako 7:00, po čtvrthodinách.",
       "endBeforeStart": "Konec musí být po začátku.",
-      "overlap": "Pásmo se překrývá s jiným pásmem ve stejný den."
+      "overlap": "Pásmo se překrývá s jiným pásmem ve stejný den.",
+      "joins": "Přidá se k řádkům {{set}}.",
+      "creates": "Vytvoří novou sadu dnů {{set}}.",
+      "stays": "Zůstane v řádcích {{set}}.",
+      "setWithHolidays": "{{days}} + svátky"
     },
     "surcharges": {
       "title": "Příplatky",
