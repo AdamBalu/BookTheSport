@@ -40,3 +40,17 @@ export async function expectStaffProtected(
     expect({ status: reception.status, code: reception.body.code }).toEqual({ status: 403, code: 'FORBIDDEN' })
   }
 }
+
+/**
+ * XC-3, per record: a jih url naming another centre's row (an id, or an id in the body) answers the plain 404 to jih's
+ * centre admin, the most privileged staff role, so neither a 403 nor a validation error can mask a leak. RLS hides the
+ * row, so the lookup fails like an unknown id (P2025 or a service's own NOT_FOUND, hence any message).
+ */
+export async function expectForeignCentre404(app: INestApplication, method: Method, url: string, body?: object) {
+  const call = request(app.getHttpServer())[method](url).set(getAuthHeader('test-centre-admin'))
+  const res = await (body === undefined ? call : call.send(body))
+  expect({ status: res.status, body: res.body }).toEqual({
+    status: 404,
+    body: { statusCode: 404, code: 'NOT_FOUND', message: expect.any(String) },
+  })
+}

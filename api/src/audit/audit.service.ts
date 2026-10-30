@@ -13,7 +13,18 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 type AuditTx = Pick<TenantTx, 'auditLogEntry'>
 
 /** The audited entities; each new one is added here with its card. */
-type AuditedEntity = 'CentreSite' | 'CentrePhoto' | 'Centre' | 'CentreSnapshot' | 'CentreRestore'
+type AuditedEntity =
+  | 'CentreSite'
+  | 'CentrePhoto'
+  | 'Centre'
+  | 'CentreSnapshot'
+  | 'CentreRestore'
+  | 'Activity'
+  | 'Resource'
+  | 'AddOn'
+  | 'OpeningSchedule'
+  | 'OpeningException'
+  | 'ResourceClosure'
 
 type AuditValues = Record<string, unknown>
 

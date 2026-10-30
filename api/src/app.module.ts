@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core'
 
 import { AuditModule } from './audit/audit.module'
 import { AuthModule } from './auth/auth.module'
+import { CatalogueModule } from './catalogue/catalogue.module'
 import { CentreModule } from './centre/centre.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
@@ -28,6 +29,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     TenancyModule,
     AuthModule,
     AuditModule,
+    CatalogueModule,
     CentreModule,
     CustomerModule,
     DocumentsModule,

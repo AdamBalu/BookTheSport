@@ -1,4 +1,12 @@
-import { INestApplication, INestApplicationContext, Inject, Module, OnApplicationShutdown, Type } from '@nestjs/common'
+import {
+  INestApplication,
+  INestApplicationContext,
+  Inject,
+  InjectionToken,
+  Module,
+  OnApplicationShutdown,
+  Type,
+} from '@nestjs/common'
 import { NestExpressApplication } from '@nestjs/platform-express'
 import { Test } from '@nestjs/testing'
 import { PGlite } from '@electric-sql/pglite'
@@ -57,6 +65,8 @@ interface TestAppOptions {
   rateLimits?: RateLimitConfigData
   /** Extra modules, e.g. a spec-local probe controller that runs inside the real request pipeline. */
   imports?: Type[]
+  /** Replaces providers of the real app (`overrideProvider`), e.g. a recording fake of a port such as `CLOSURE_IMPACT`. */
+  providers?: { provide: InjectionToken; useValue: unknown }[]
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
@@ -72,6 +82,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<INest
     .overrideProvider(SESSION_LOCK)
     .useValue(pgliteSessionLock(client))
   if (options.rateLimits) builder = builder.overrideProvider(RATE_LIMIT_OPTIONS).useValue(options.rateLimits)
+  for (const { provide, useValue } of options.providers ?? [])
+    builder = builder.overrideProvider(provide).useValue(useValue)
   const moduleFixture = await builder.compile()
   const app = moduleFixture.createNestApplication<NestExpressApplication>()
   configureApp(app) // the same HTTP setup as main.ts: trust proxy, /c/<slug> prefix, ValidationPipe

@@ -123,10 +123,36 @@ module.exports = {
       from: { path: '^src/(?!platform/snapshots/snapshot\\.service\\.ts$|platform/snapshots/store/)' },
       to: { path: '^src/platform/snapshots/store/' },
     },
+    {
+      name: 'catalogue-resolver-pure',
+      comment:
+        'resources-opening-hours design §7 (ADR-0039 draft): the availability resolver is a pure function: no Prisma, no generated client, no Nest. Its service loads the inputs.',
+      severity: 'error',
+      from: { path: '^src/catalogue/availability/availability\\.resolver\\.ts$' },
+      to: { path: '^(src/prisma|generated|node_modules/@nestjs)' },
+    },
+    {
+      name: 'catalogue-public-surface',
+      comment:
+        'resources-opening-hours design §7: outside src/catalogue/ only the module, the availability service and types, and the closure-impact port and its binding module are reachable (AppModule imports the module).',
+      severity: 'error',
+      from: { path: '^src/(?!catalogue/|app\\.module\\.ts$)' },
+      to: {
+        path: '^src/catalogue/(?!(catalogue\\.module|availability/availability\\.(service|types)|closures/closure-impact\\.(port|module))\\.ts$)',
+      },
+    },
+    {
+      name: 'local-time-only-in-catalogue',
+      comment:
+        'resources-opening-hours design §2.8 (ADR-0037 draft): local time is converted only in src/catalogue/availability/local-time.ts, the one importer of @date-fns/tz.',
+      severity: 'error',
+      from: { path: '^src/(?!catalogue/availability/local-time\\.ts$)' },
+      to: { path: '^node_modules/@date-fns/tz' },
+    },
   ],
   options: {
-    doNotFollow: { path: ['node_modules'] },
-    exclude: { path: ['node_modules', '^generated/', '^src/api/', '^dist/', '^coverage/'] },
+    doNotFollow: { path: ['node_modules', '^generated/'] },
+    exclude: { path: ['^src/api/', '^dist/', '^coverage/'] },
     tsConfig: { fileName: 'tsconfig.json' },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {

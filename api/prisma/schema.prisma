@@ -55,15 +55,15 @@ enum Language {
 /// Platform-level tenant root (XC-1, XC-4): no RLS, the runtime role bts_app reads it only (ADR-0010).
 /// suspendedAt is set iff status = suspended (hand-SQL CHECK centre_suspension_consistent; PLT-2).
 model Centre {
-  id               String            @id @default(uuid(7)) @db.Uuid
-  slug             String            @unique
-  customDomain     String?           @unique @map("custom_domain")
+  id               String             @id @default(uuid(7)) @db.Uuid
+  slug             String             @unique
+  customDomain     String?            @unique @map("custom_domain")
   name             String
-  status           CentreStatus      @default(active)
+  status           CentreStatus       @default(active)
   currency         Currency
-  defaultLanguage  Language          @map("default_language")
-  timezone         String            @default("Europe/Prague")
-  suspendedAt      DateTime?         @map("suspended_at") @db.Timestamptz(3)
+  defaultLanguage  Language           @map("default_language")
+  timezone         String             @default("Europe/Prague")
+  suspendedAt      DateTime?          @map("suspended_at") @db.Timestamptz(3)
   site             CentreSite?
   staffMembers     StaffMember[]
   customerProfiles CustomerProfile[]
@@ -72,6 +72,14 @@ model Centre {
   documents        Document[]
   photos           CentrePhoto[]
   auditLogEntries  AuditLogEntry[]
+  activities       Activity[]
+  resources        Resource[]
+  resourceLinks    ResourceActivity[]
+  addOns           AddOn[]
+  schedules        OpeningSchedule[]
+  openingHours     OpeningHours[]
+  exceptions       OpeningException[]
+  closures         ResourceClosure[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -468,4 +476,257 @@ model ConsentRecord {
   @@unique([centreId, id])
   @@index([centreId, customerProfileId, kind, givenAt])
   @@map("customer_consent")
+}
+
+enum BookingPickMode {
+  calendar
+  time_slots
+
+  @@map("booking_pick_mode")
+}
+
+enum CourtSurface {
+  clay
+  carpet
+  concrete
+  hard
+  artificial_grass
+  wood
+  sand
+  other
+
+  @@map("court_surface")
+}
+
+enum ChargeUnit {
+  per_booking
+  per_hour
+
+  @@map("charge_unit")
+}
+
+enum OpeningExceptionKind {
+  public_holiday
+  closed_day
+  changed_hours
+
+  @@map("opening_exception_kind")
+}
+
+enum ClosureReasonKind {
+  repair
+  tournament
+  other
+
+  @@map("closure_reason_kind")
+}
+
+/// Tenant-scoped (ADR-0004): a bookable sport with its granularity, customer horizon and pick modes (RES-1, RES-4,
+/// BKG-14). Archived, never deleted (ADR-0006). Columns owned by later cards arrive with them (ERD Choice 33).
+/// Hand-SQL: CHECKs on slot, lengths, horizon and pick modes; partial unique on lower(name) among non-archived.
+model Activity {
+  id                   String             @id @default(uuid(7)) @db.Uuid
+  centreId             String             @map("centre_id") @db.Uuid
+  name                 String
+  sortOrder            Int                @map("sort_order")
+  slotMinutes          Int                @map("slot_minutes")
+  minMinutes           Int                @map("min_minutes")
+  maxMinutes           Int                @map("max_minutes")
+  offeredMinutes       Int[]              @map("offered_minutes")
+  horizonDays          Int                @map("horizon_days")
+  defaultPickMode      BookingPickMode    @default(calendar) @map("default_pick_mode")
+  calendarModeEnabled  Boolean            @default(true) @map("calendar_mode_enabled")
+  timeSlotsModeEnabled Boolean            @default(true) @map("time_slots_mode_enabled")
+  archivedAt           DateTime?          @map("archived_at") @db.Timestamptz(3)
+  centre               Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  resources            ResourceActivity[]
+  addOns               AddOn[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("catalogue_activity")
+}
+
+/// Tenant-scoped (ADR-0004): a court or lane with its attributes and yearly season as MMDD bounds; a start after the
+/// end wraps the year (RES-1, RES-3, RES-8). Archived, never deleted. The name rule (unique among non-archived
+/// resources sharing an activity) is a service check, not an index: Squash "Kurt 4" and Tenis "Kurt 4" coexist.
+/// Hand-SQL CHECK: the season is both null or two valid MMDD values.
+model Resource {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  centreId        String             @map("centre_id") @db.Uuid
+  name            String
+  sortOrder       Int                @map("sort_order")
+  surface         CourtSurface?
+  indoor          Boolean
+  floodlights     Boolean            @default(false)
+  seasonStartMmdd Int?               @map("season_start_mmdd")
+  seasonEndMmdd   Int?               @map("season_end_mmdd")
+  archivedAt      DateTime?          @map("archived_at") @db.Timestamptz(3)
+  centre          Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  activities      ResourceActivity[]
+  schedules       OpeningSchedule[]
+  exceptions      OpeningException[]
+  closures        ResourceClosure[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("catalogue_resource")
+}
+
+/// Tenant-scoped (ADR-0004): which activities a resource serves (RES-1). Hard-deleted when a resource stops serving
+/// an activity: no customer holds it.
+model ResourceActivity {
+  id         Int      @id @default(autoincrement())
+  centreId   String   @map("centre_id") @db.Uuid
+  resourceId String   @map("resource_id") @db.Uuid
+  activityId String   @map("activity_id") @db.Uuid
+  centre     Centre   @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  resource   Resource @relation(fields: [centreId, resourceId], references: [centreId, id], onDelete: Restrict)
+  activity   Activity @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, resourceId, activityId])
+  @@index([centreId, activityId])
+  @@map("catalogue_resource_activity")
+}
+
+/// Tenant-scoped (ADR-0004): an optional extra per activity, priced in minor units per booking or per hour, offered
+/// online or at the desk only (RES-5, ERD Choice 34). No stock. Archived, never deleted.
+/// Hand-SQL: CHECK on the price; partial unique on (activity, lower(name)) among non-archived.
+model AddOn {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  centreId      String     @map("centre_id") @db.Uuid
+  activityId    String     @map("activity_id") @db.Uuid
+  name          String
+  priceMinor    Int        @map("price_minor")
+  unit          ChargeUnit
+  onlineEnabled Boolean    @default(true) @map("online_enabled")
+  sortOrder     Int        @map("sort_order")
+  archivedAt    DateTime?  @map("archived_at") @db.Timestamptz(3)
+  centre        Centre     @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  activity      Activity   @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("catalogue_add_on")
+}
+
+/// Tenant-scoped (ADR-0004): one version of the weekly hours of the centre (resourceId null) or one resource, in force
+/// from validFrom (centre-local date) until the next version (RES-2, ERD Choice 30). Versions before today are
+/// immutable (ADR-0006). usesCentreHours: a resource version that defers to the centre's hours.
+/// Hand-SQL: CHECK on the scope; partial uniques on validFrom per centre and per resource.
+model OpeningSchedule {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  centreId        String         @map("centre_id") @db.Uuid
+  resourceId      String?        @map("resource_id") @db.Uuid
+  validFrom       DateTime       @map("valid_from") @db.Date
+  usesCentreHours Boolean        @default(false) @map("uses_centre_hours")
+  centre          Centre         @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  resource        Resource?      @relation(fields: [centreId, resourceId], references: [centreId, id], onDelete: Restrict)
+  hours           OpeningHours[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("catalogue_opening_schedule")
+}
+
+/// Tenant-scoped (ADR-0004): one range of one ISO weekday in a schedule version, in minutes of the local day
+/// (24:00 = 1440, ERD Choice 32). A weekday without rows is closed. Replaced with its schedule, never edited.
+/// Hand-SQL CHECK: weekday 1-7 and 0 <= opens < closes <= 1440.
+model OpeningHours {
+  id           Int             @id @default(autoincrement())
+  centreId     String          @map("centre_id") @db.Uuid
+  scheduleId   String          @map("schedule_id") @db.Uuid
+  weekday      Int
+  opensMinute  Int             @map("opens_minute")
+  closesMinute Int             @map("closes_minute")
+  centre       Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  schedule     OpeningSchedule @relation(fields: [centreId, scheduleId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, scheduleId])
+  @@map("catalogue_opening_hours")
+}
+
+/// Tenant-scoped (ADR-0004), soft-deleted (ERD Choice 7): a date exception of the centre (resourceId null) or one
+/// resource: a public holiday (closed or changed hours; also the price-grid holiday row), a closed day or changed hours
+/// (RES-2, PRC-2). Exceptions ending before today are immutable.
+/// Hand-SQL: CHECK on the per-kind hours and the dates; exclusion constraint: no overlap per scope among active rows.
+model OpeningException {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  centreId     String               @map("centre_id") @db.Uuid
+  resourceId   String?              @map("resource_id") @db.Uuid
+  kind         OpeningExceptionKind
+  dateFrom     DateTime             @map("date_from") @db.Date
+  dateTo       DateTime             @map("date_to") @db.Date
+  opensMinute  Int?                 @map("opens_minute")
+  closesMinute Int?                 @map("closes_minute")
+  reason       String
+  centre       Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  resource     Resource?            @relation(fields: [centreId, resourceId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("catalogue_opening_exception")
+}
+
+/// Tenant-scoped (ADR-0004), soft-deleted: a temporary closure of one resource between two instants (RES-2, RES-7,
+/// ERD Choice 31). It never cancels a booking; affected bookings are found by overlap (ADR-0038 draft). A closure that
+/// ended is immutable. Hand-SQL: CHECK starts < ends; exclusion constraint: no overlap per resource among active rows.
+model ResourceClosure {
+  id         String            @id @default(uuid(7)) @db.Uuid
+  centreId   String            @map("centre_id") @db.Uuid
+  resourceId String            @map("resource_id") @db.Uuid
+  startsAt   DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt     DateTime          @map("ends_at") @db.Timestamptz(3)
+  reasonKind ClosureReasonKind @map("reason_kind")
+  reason     String
+  centre     Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  resource   Resource          @relation(fields: [centreId, resourceId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("catalogue_resource_closure")
 }

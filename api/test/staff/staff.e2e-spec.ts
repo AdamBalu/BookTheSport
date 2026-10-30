@@ -14,7 +14,7 @@ import { createTestApp } from '../create-app'
 import { keycloakAdminFake } from '../mocks/keycloak-admin.mock'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
-import { expectStaffProtected } from '../utils/security.utils'
+import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
 
 const STAFF = `/${STAFF_TAG}`
 const JIH_HOST = `jih.${TEST_BASE_DOMAIN}`
@@ -687,6 +687,15 @@ describe('StaffController', () => {
         code: 'VALIDATION_FAILED',
         message: 'Validation failed (uuid is expected)',
       })
+    })
+
+    it("answers 404 for another centre's member, as for an unknown one (XC-3)", async () => {
+      const account = await accountOf('test-sever-admin')
+      const { id } = await db.staffMember.findUniqueOrThrow({
+        where: { centreId_userAccountId: { centreId: CENTRE_IDS.sever, userAccountId: account.id } },
+      })
+      await expectForeignCentre404(app, 'patch', jih(member(id)), { canRefund: true })
+      await expectForeignCentre404(app, 'post', jih(invitationOf(id)))
     })
 
     it('rejects unknown properties and a realm role', async () => {

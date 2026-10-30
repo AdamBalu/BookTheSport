@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — platform-administration
+Last updated: 2026-10-30 — resources-opening-hours
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -205,8 +205,10 @@ erDiagram
 erDiagram
   Activity ||--o{ ResourceActivity : "is served by"
   Resource ||--o{ ResourceActivity : serves
-  Resource |o--o{ OpeningHours : "has own hours"
-  Resource |o--o{ OpeningException : "is closed by"
+  Resource |o--o{ OpeningSchedule : "has own hours"
+  OpeningSchedule ||--o{ OpeningHours : "has ranges"
+  Resource |o--o{ OpeningException : "has exceptions"
+  Resource ||--o{ ResourceClosure : "is closed by"
   Activity ||--o{ AddOn : offers
   Activity ||--o{ PriceList : "is priced by"
   PriceList |o--o| PriceList : supersedes
@@ -220,7 +222,8 @@ erDiagram
   Activity {
     uuid id PK
     uuid centreId FK
-    uuid cancellationPolicyId FK
+    uuid cancellationPolicyId FK "pending: customer-booking"
+    string name "UK among non-archived, case-insensitive"
     int slotMinutes "15, 30 or 60"
     int minMinutes
     int maxMinutes
@@ -229,18 +232,18 @@ erDiagram
     BookingPickMode defaultPickMode
     bool calendarModeEnabled
     bool timeSlotsModeEnabled
-    PaymentMethod[] paymentMethods
-    bool payLaterAllowed
-    bool bookable "false = desk-only service, e.g. sauna"
+    PaymentMethod[] paymentMethods "pending: payments"
+    bool payLaterAllowed "pending: booking rules"
+    bool bookable "pending: passes"
     timestamptz archivedAt
   }
   Resource {
     uuid id PK
     uuid centreId FK
-    CourtSurface surface
+    CourtSurface surface "nullable = not stated"
     bool indoor
     bool floodlights
-    int seasonStartMmdd "nullable = all year"
+    int seasonStartMmdd "nullable = all year; start > end wraps the year"
     int seasonEndMmdd
     timestamptz archivedAt
   }
@@ -250,24 +253,39 @@ erDiagram
     uuid resourceId FK
     uuid activityId FK "UK with resourceId"
   }
+  OpeningSchedule {
+    uuid id PK
+    uuid centreId FK
+    uuid resourceId FK "nullable = whole centre"
+    date validFrom "UK with scope"
+    bool usesCentreHours "resource only"
+  }
   OpeningHours {
     int id PK
     uuid centreId FK
-    uuid resourceId FK "nullable = whole centre"
-    int weekday "1-7"
-    time opensAt
-    time closesAt
-    date validFrom
+    uuid scheduleId FK
+    int weekday "1-7, ISO"
+    int opensMinute "0-1439"
+    int closesMinute "1-1440"
   }
   OpeningException {
     uuid id PK
     uuid centreId FK
-    uuid resourceId FK "nullable = whole centre"
+    uuid resourceId FK "nullable = whole centre; null for public_holiday"
     OpeningExceptionKind kind
     date dateFrom
     date dateTo
-    time fromTime "nullable"
-    time toTime "nullable"
+    int opensMinute "nullable = closed"
+    int closesMinute
+    string reason "the label shown"
+  }
+  ResourceClosure {
+    uuid id PK
+    uuid centreId FK
+    uuid resourceId FK
+    timestamptz startsAt
+    timestamptz endsAt "no overlap per resource (exclusion)"
+    ClosureReasonKind reasonKind
     string reason
   }
   AddOn {
@@ -276,7 +294,8 @@ erDiagram
     uuid activityId FK
     int priceMinor
     ChargeUnit unit
-    int vatRateBp
+    bool onlineEnabled
+    int vatRateBp "pending: pricing (PRC-8)"
     timestamptz archivedAt
   }
   CustomerGroup {
@@ -838,12 +857,14 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | PersonalDataAccess | `audit_personal_data_access` | Append-only log of every staff view, hover, export, document download and support access of personal data. | XC-16, CUS-5, XC-20, XC-25 (document access) |
 | AuditLogEntry | `audit_log_entry` | Append-only log of staff and platform actions on bookings, money, customers and settings, with old and new values. A null `centre_id` means a platform action (seen by platform admins only). | ADM-5, XC-26, XC-11 |
 | NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key makes sending exactly-once per event (for example one closure e-mail per booking). The payload holds ids only. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
-| Activity | `catalogue_activity` | A bookable sport or desk-only service. Holds granularity, offered lengths, horizon, pick modes, the payment methods it offers, pay-later, and its cancellation policy. Archived, never deleted when in use. | RES-1, RES-4, BKG-3, BKG-5, BKG-14, PAS-1 |
-| Resource | `catalogue_resource` | A court or lane, with attributes (surface enum, indoor, floodlights) and a yearly season as MMDD (month-day) bounds. | RES-1, RES-3, RES-8 |
+| Activity | `catalogue_activity` | A bookable sport. Holds the granularity (slot, min/max, offered lengths), the customer horizon and the pick modes; payment methods, pay-later, cancellation policy and desk-only flag arrive with their cards. Archived, never deleted. | RES-1, RES-4, BKG-14, BKG-3, BKG-5, PAS-1 |
+| Resource | `catalogue_resource` | A court or lane: attributes (surface, indoor, floodlights) and a yearly season as MMDD bounds that may wrap the year. Name unique among non-archived resources sharing an activity. Archived, never deleted. | RES-1, RES-3, RES-8 |
 | ResourceActivity | `catalogue_resource_activity` | Join table: which activities a resource serves (a multi-purpose court serves several). | RES-1 |
-| OpeningHours | `catalogue_opening_hours` | Weekly hours per weekday, for the whole centre or for one resource. A day can have several ranges. Effective from a date. | RES-2, XC-26 |
-| OpeningException | `catalogue_opening_exception` | Public holidays (which also drive the price-grid holiday row), closed days, changed hours, and resource closures with a reason. Closures never cancel bookings; the affected bookings are found by an overlap query. Soft-deleted. | RES-2, RES-7, PRC-2 |
-| AddOn | `catalogue_add_on` | An optional extra per activity, priced per booking or per hour. No stock. | RES-5 |
+| OpeningSchedule | `catalogue_opening_schedule` | One version of the weekly hours for the centre or one resource, in force from `validFrom` until the next version; a resource version can defer to the centre's hours. Past versions are immutable. | RES-2, XC-26 |
+| OpeningHours | `catalogue_opening_hours` | One range of one weekday in a schedule version, in minutes of the local day (24:00 = 1440). A weekday without rows is closed. | RES-2 |
+| OpeningException | `catalogue_opening_exception` | Date-based exceptions for the centre or one resource: public holidays (closed or changed hours; also the price-grid holiday row), closed days, changed hours. No overlaps per scope. Soft-deleted. | RES-2, PRC-2 |
+| ResourceClosure | `catalogue_resource_closure` | A temporary closure of one resource between two instants with a reason kind and text. Never cancels a booking: affected bookings are those overlapping it, found by query. Soft-deleted. | RES-2, RES-7 |
+| AddOn | `catalogue_add_on` | An optional extra per activity, priced per booking or per hour, offered online or at the desk only. No stock. | RES-5 |
 | CustomerGroup | `pricing_customer_group` | A centre-defined price column (default, student, member, custom), with the default validity for new members and a pay-later flag. One default group per centre (partial unique). | PRC-3, BKG-5, XC-26 |
 | CustomerGroupMembership | `pricing_group_membership` | A profile's membership of a group, with its own validFrom/validUntil copied when it is granted. Source: manual, desk-verified (student, with card type and the verifying staff member), customer-claimed (unverified, flagged at check-in), or membership. | PRC-3, PRC-4, STU-1, STU-2, MEM-1, CHK-0, XC-26 |
 | PriceList | `pricing_price_list` | A price grid for one activity over a date range. Holds VAT, the unit (per hour or per slot), an optional resource-attribute filter, and its status. Immutable once published: an edit creates a superseding list. Published lists for the same activity and filter cannot overlap (exclusion constraint outside the schema). | PRC-1, PRC-2, PRC-8, RES-8, XC-26 |
@@ -906,7 +927,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingPickMode`: `calendar`, `time_slots`
 - `PaymentMethod`: `gateway`, `credit`, `pass`, `voucher`, `benefit_card`
 - `CourtSurface`: `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other`
-- `OpeningExceptionKind`: `public_holiday`, `closed_day`, `changed_hours`, `resource_closure`
+- `OpeningExceptionKind`: `public_holiday`, `closed_day`, `changed_hours`
+- `ClosureReasonKind`: `repair`, `tournament`, `other`
 - `ChargeUnit`: `per_booking`, `per_hour`
 - `PriceUnit`: `per_hour`, `per_slot`
 - `PriceListStatus`: `draft`, `published`, `archived`
@@ -942,7 +964,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `ConsentSource`: `sign_up`, `account_settings`, `desk`, `imported`
 - `ImportSystem`: `clubspire`, `csv`, `other`
 - `ImportBatchStatus`: `staged`, `validated`, `dry_run_reported`, `committing`, `committed`, `failed`, `reverted`
-- `ImportEntityType`: `activity`, `resource`, `price_list`, `customer_group`, `customer_profile`, `person`, `group_membership`, `product`, `pass`, `membership`, `gift_voucher`, `booking`, `order`, `ledger_account`, `billing_document`
+- `ImportEntityType`: `activity`, `resource`, `price_list`, `customer_group`, `customer_profile`, `person`, `group_membership`, `product`, `pass`, `membership`, `gift_voucher`, `booking`, `order`, `ledger_account`, `billing_document`, `add_on`, `opening_schedule`, `opening_exception`, `resource_closure`
 
 ## Design choices
 
@@ -977,6 +999,12 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 27. **Document carries width, height, content type, size and sha256 columns.** Alternative: read them from the stored file. Why: images render without layout shift from the DTO alone, and the sha256 is the immutable file's ETag.
 28. **Snapshots are catalog-driven encrypted archives in a separate store** (platform-administration). Alternative: per-model exporters, or `pg_dump` with a filter. Why: new tables are covered automatically, and only the BYPASSRLS role runs it.
 29. **Job rows carry `centreId` without an FK** (`CentreSnapshot`, `CentreRestore`). Why: they survive a restore and a cross-database move.
+30. **Opening hours are schedule versions** (`OpeningSchedule` header + `OpeningHours` ranges; resources-opening-hours). Alternative: rows dated by `validFrom` alone. Why: an all-closed week and "back to the centre's hours" are representable, a version has one id for audit and import, and past versions are immutable (XC-26).
+31. **Closures are their own entity with instants** (`ResourceClosure`), not an `OpeningException` kind. Alternative: one table with per-kind nullable columns. Why: a closure is an event that crosses midnight and DST like a booking; RES-7 overlaps it with bookings by `tstzrange`; the mockup lists closures and exceptions separately.
+32. **Times of day are minutes of the local day (`int`), not `time`.** Alternative: Postgres `time`. Why: 24:00 is a valid closing time, and Prisma maps `time` to a `Date`, which invites time-zone bugs.
+33. **Columns owned by later cards are added by those cards:** `Activity.paymentMethods`, `payLaterAllowed`, `cancellationPolicyId`, `bookable`; `AddOn.vatRateBp`. Alternative: add them now with guessed defaults. Why: a guessed VAT rate or payment set would be an invented domain claim, and their owners decide the defaults.
+34. **`AddOn.onlineEnabled`.** Alternative: every add-on offered everywhere. Why: the mockup's "Jen na recepci" toggle (e.g. a towel sold only at the desk).
+35. **Closure flags are derived, never stored** (RES-7). A booking is flagged while an active closure overlaps it; moving or cancelling the booking, or deleting the closure, clears the flag with no write. Alternative: a flag column on `Booking`. Why: there is no second source of truth to keep in sync.
 
 ## Notes for implementation
 

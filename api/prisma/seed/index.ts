@@ -1,4 +1,5 @@
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedIdentities } from './identities.seed'
 import { seedSite } from './site.seed'
@@ -34,6 +35,7 @@ async function seed(): Promise<void> {
     await seedCentres(client)
     await seedIdentities(client)
     await seedSite(client)
+    await seedCatalogue(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -48,6 +50,24 @@ async function seed(): Promise<void> {
       customer_consent: await countPerCentre(client, (tx, centreId) => tx.consentRecord.count({ where: { centreId } })),
       document: await countPerCentre(client, (tx, centreId) => tx.document.count({ where: { centreId } })),
       centre_photo: await countPerCentre(client, (tx, centreId) => tx.centrePhoto.count({ where: { centreId } })),
+      catalogue_activity: await countPerCentre(client, (tx, centreId) => tx.activity.count({ where: { centreId } })),
+      catalogue_resource: await countPerCentre(client, (tx, centreId) => tx.resource.count({ where: { centreId } })),
+      catalogue_resource_activity: await countPerCentre(client, (tx, centreId) =>
+        tx.resourceActivity.count({ where: { centreId } }),
+      ),
+      catalogue_add_on: await countPerCentre(client, (tx, centreId) => tx.addOn.count({ where: { centreId } })),
+      catalogue_opening_schedule: await countPerCentre(client, (tx, centreId) =>
+        tx.openingSchedule.count({ where: { centreId } }),
+      ),
+      catalogue_opening_hours: await countPerCentre(client, (tx, centreId) =>
+        tx.openingHours.count({ where: { centreId } }),
+      ),
+      catalogue_opening_exception: await countPerCentre(client, (tx, centreId) =>
+        tx.openingException.count({ where: { centreId } }),
+      ),
+      catalogue_resource_closure: await countPerCentre(client, (tx, centreId) =>
+        tx.resourceClosure.count({ where: { centreId } }),
+      ),
     }
     const summary = Object.entries(counts)
       .map(([table, n]) => `${table} ${String(n)}`)
