@@ -89,6 +89,8 @@
         </#if>
     </main>
 </div>
+<#-- Dev realm only (realm-export.json sets btsTestGuide); a production realm has no such attribute, so nothing renders. -->
+<#if ((realm.attributes.btsTestGuide)!'') == 'true'><#include "bts-test-guide.ftl"></#if>
 </body>
 </html>
 </#macro>

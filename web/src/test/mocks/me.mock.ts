@@ -16,6 +16,7 @@ export const customerProfile: MyProfileDto = {
   phone: '+420604123456',
   language: 'cs',
   marketingConsent: false,
+  preferredPickMode: null,
 }
 
 export const customerMe: MeDto = {

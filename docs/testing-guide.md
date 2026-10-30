@@ -87,3 +87,4 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - Tell me what you did and what you expected; a screenshot helps.
 - "Centre not found" means you opened plain `localhost`. Use `jih.localhost`.
 - If you're signed out unexpectedly after I restart Keycloak, sign in again. That is expected in dev.
+- The "?" test-account list on the Keycloak sign-in pages is built from §1. When §1's accounts or keys change, update that list with it: run `npm run keycloak-theme` in `web/` and commit `keycloak/themes/bookthesport/login/bts-test-accounts.ftl` (a web test fails until you do).

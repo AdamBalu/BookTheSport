@@ -687,3 +687,149 @@ input {
     transform: none;
   }
 }
+
+/* Dev only: the "?" test-account panel (bts-test-guide.ftl; the web's "Jak testovat" launcher, TestGuide.styles.ts).
+   Bottom right, a 44 px round surface button in accent ink with the popover shadow; the panel opens above it. */
+.bts-guide-launcher {
+  position: fixed;
+  right: var(--bts-card-padding);
+  bottom: var(--bts-card-padding);
+  z-index: 10;
+  width: var(--bts-min-target);
+  height: var(--bts-min-target);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--bts-surface);
+  color: var(--bts-accent-ink);
+  box-shadow: var(--bts-shadow-popover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--bts-state) var(--bts-ease),
+    transform var(--bts-press) ease;
+}
+
+/* The web launcher's icon is MUI's 24 px. */
+.bts-guide-launcher .bts-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.bts-guide-launcher:hover {
+  background: var(--bts-accent-tint);
+}
+
+.bts-guide-launcher:active {
+  transform: scale(var(--bts-press-scale));
+}
+
+.bts-guide-launcher:focus-visible {
+  outline: var(--bts-focus-ring) solid var(--bts-accent-ink);
+  outline-offset: var(--bts-focus-ring);
+}
+
+.bts-guide-panel {
+  position: fixed;
+  inset: auto var(--bts-card-padding) calc(var(--bts-card-padding) + var(--bts-min-target) + var(--bts-gap)) auto;
+  width: min(var(--bts-auth-column-width), calc(100vw - 2 * var(--bts-card-padding)));
+  max-height: calc(100dvh - 2 * var(--bts-card-padding) - var(--bts-min-target) - var(--bts-gap));
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--bts-radius-container);
+  background: var(--bts-surface);
+  color: var(--bts-text);
+  box-shadow: var(--bts-shadow-popover);
+  overflow: auto;
+}
+
+.bts-guide-panel::backdrop {
+  background: transparent;
+}
+
+.bts-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bts-gap);
+  padding: var(--bts-card-padding) var(--bts-section) var(--bts-section);
+}
+
+.bts-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bts-gap);
+  margin-right: calc(-1 * var(--bts-gap));
+}
+
+.bts-guide-title {
+  margin: 0;
+  font-family: var(--bts-font-heading);
+  font-size: var(--bts-card-title-size);
+  font-weight: var(--bts-card-title-weight);
+  line-height: var(--bts-card-title-line-height);
+}
+
+.bts-guide-heading {
+  margin: var(--bts-gap) 0 0;
+  font-size: var(--bts-label-size);
+  font-weight: var(--bts-label-weight);
+  line-height: var(--bts-label-line-height);
+}
+
+.bts-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bts-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bts-guide-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bts-gap);
+}
+
+.bts-guide-value {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bts-guide-value code {
+  padding: 0 4px;
+  border-radius: var(--bts-dot-radius);
+  background: var(--bts-accent-tint);
+  font-family: inherit;
+  font-size: var(--bts-label-size);
+  overflow-wrap: anywhere;
+}
+
+.bts-guide-copy {
+  color: var(--bts-text-muted);
+}
+
+.bts-guide-copy.bts-guide-copied {
+  color: var(--bts-success);
+}
+
+.bts-guide-note {
+  flex-basis: 100%;
+  color: var(--bts-text-muted);
+}
+
+.bts-guide-more {
+  margin-top: var(--bts-gap);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bts-guide-launcher:active {
+    transform: none;
+  }
+}

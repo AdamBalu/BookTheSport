@@ -2,6 +2,9 @@
   "realm": "bookthesport",
   "displayName": "BookTheSport (local dev)",
   "loginTheme": "bookthesport",
+  "attributes": {
+    "btsTestGuide": "true"
+  },
   "browserSecurityHeaders": {
     "contentSecurityPolicyReportOnly": "",
     "xContentTypeOptions": "nosniff",

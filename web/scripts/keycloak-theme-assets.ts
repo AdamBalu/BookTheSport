@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { mockupTokens, tokens } from '../src/app/tokens.ts'
+import { renderTestAccountsFtl, TEST_ACCOUNTS_FTL } from './keycloak-test-accounts.ts'
 
 import type { FontPair } from 'src/api/model'
 
@@ -201,6 +202,7 @@ export const fontAssets = () =>
 const write = () => {
   mkdirSync(dirname(TOKENS_CSS), { recursive: true })
   writeFileSync(TOKENS_CSS, renderTokensCss())
+  writeFileSync(TEST_ACCOUNTS_FTL, renderTestAccountsFtl())
   for (const { source, target } of fontAssets()) {
     mkdirSync(dirname(target), { recursive: true })
     copyFileSync(source, target)

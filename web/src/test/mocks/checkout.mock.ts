@@ -134,6 +134,9 @@ const confirmedBooking = (resourceId: string, amountMinor: number): MyBookingDto
   totalMinor: amountMinor,
   payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: amountMinor },
   fee: null,
+  orderId: ORDER_ID,
+  siblings: [],
+  cancellation: null,
   qrToken: `qr-${resourceId}`,
   emailQueued: true,
 })

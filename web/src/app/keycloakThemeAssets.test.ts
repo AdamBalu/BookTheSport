@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 
 import { FontPair } from 'src/api/model'
 
+import { renderTestAccountsFtl, TEST_ACCOUNTS_FTL, testAccounts } from '../../scripts/keycloak-test-accounts.ts'
 import { fontAssets, fontPairStacks, renderTokensCss, TOKENS_CSS } from '../../scripts/keycloak-theme-assets.ts'
 import { basePalette } from './basePalette'
 import { FONT_PAIRS } from './fontPairs'
@@ -14,6 +15,28 @@ const committed = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, 
 describe('Keycloak theme assets', () => {
   it('commits tokens.css exactly as the generator renders it from tokens.ts (run `npm run keycloak-theme`)', () => {
     expect(committed(TOKENS_CSS)).toBe(renderTokensCss())
+  })
+
+  it('commits the sign-in test accounts exactly as docs/testing-guide.md §1 lists them (run `npm run keycloak-theme`)', () => {
+    expect(committed(TEST_ACCOUNTS_FTL)).toBe(renderTestAccountsFtl())
+  })
+
+  it('reads every staff setup key and customer account of the guide, and nothing after §1', () => {
+    const guide = [
+      '## 1. Before you start',
+      '  | `test-reception` | `MJ2HG` |',
+      '  - `test-customer`: a member.',
+      '## 2. What you can try now',
+      '  | `test-later` | `ABCDE` |',
+      '  - `test-later`: not an account.',
+    ].join('\r\n')
+
+    expect(testAccounts(guide)).toEqual({
+      staff: [{ user: 'test-reception', key: 'MJ2HG' }],
+      customers: [{ user: 'test-customer', note: 'a member.' }],
+    })
+    expect(() => testAccounts('## 1. Before you start\n## 2. Next')).toThrow(/no staff setup keys/)
+    expect(() => renderTestAccountsFtl(guide.replace('a member.', 'a "member".'))).toThrow(/quote/)
   })
 
   it('commits the font files the generator copies from @fontsource-variable', () => {

@@ -735,6 +735,30 @@ test.describe('Keycloak pages in the centre look (TEN-2, ADR-0027 draft, XC-19, 
     expect(centreRequests).toEqual([])
   })
 
+  // Dev aid (owner request): the dev realm (realm-export.json, btsTestGuide) lists the test accounts behind a "?".
+  test('dev sign-in lists the test accounts in a modal panel that gives focus back', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto(centreUrl('jih', '/profile'))
+    await page.waitForURL(KEYCLOAK_AUTH_URL)
+    const launcher = page.getByRole('button', { name: /^(Testovací účty|Test accounts)$/ })
+    await expectMinTarget(launcher)
+
+    await launcher.click()
+
+    const panel = page.getByRole('dialog', { name: /^(Testovací účty|Test accounts)$/ })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByText('test-reception', { exact: true })).toBeVisible()
+    await expect(panel.getByText('MJ2HGLLEMV3C25DPORYC25DFON2C24TFMNSXA5DJN5XA', { exact: true })).toBeVisible()
+    await panel
+      .getByRole('button', { name: /test-customer$/ })
+      .first()
+      .click()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('test-customer')
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(launcher).toBeFocused()
+  })
+
   for (const slug of ['jih', 'sever'] as const) {
     test(`${slug} sign-in page holds at phone, tablet and desktop (XC-24)`, async ({ page }) => {
       await page.goto(centreUrl(slug, '/profile'))
