@@ -5496,6 +5496,7 @@
           "SLOT_UNAVAILABLE",
           "SLOT_TAKEN",
           "HOLD_EXPIRED",
+          "HOLD_LIMIT_REACHED",
           "BOOKING_NOT_HELD",
           "PRICE_CHANGED",
           "ONLINE_PAYMENT_UNAVAILABLE",

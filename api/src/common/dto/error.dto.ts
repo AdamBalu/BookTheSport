@@ -100,6 +100,8 @@ export enum ErrorCodeEnum {
   SLOT_UNAVAILABLE = 'SLOT_UNAVAILABLE',
   SLOT_TAKEN = 'SLOT_TAKEN',
   HOLD_EXPIRED = 'HOLD_EXPIRED',
+  // details = [the customer's live-hold limit, as a string] (owner 2026-10-30).
+  HOLD_LIMIT_REACHED = 'HOLD_LIMIT_REACHED',
   BOOKING_NOT_HELD = 'BOOKING_NOT_HELD',
   // details = [totalMinor, fingerprint] of the new quote.
   PRICE_CHANGED = 'PRICE_CHANGED',

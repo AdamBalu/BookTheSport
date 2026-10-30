@@ -7,7 +7,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
-import { BOOKINGS_PATH } from '../../src/booking/config'
+import { BOOKINGS_PATH, MAX_LIVE_HOLDS } from '../../src/booking/config'
 import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -173,21 +173,34 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
     expect(await second).toBe('booking_no_overlap')
   })
 
-  it('ten parallel holds by one customer on ten windows leave exactly one held (holds run one at a time)', async () => {
+  it(`ten parallel holds by one customer on ten windows: exactly ${String(MAX_LIVE_HOLDS)} held, the rest 409 HOLD_LIMIT_REACHED`, async () => {
+    // Holds of one profile run one at a time (its row lock), so the cap is counted race-free.
     const windows = [1, 2, 3, 4, 5].flatMap((resource): [number, string][] => [
       [resource, '10:00'],
       [resource, '12:00'],
     ])
     const responses = await Promise.all(windows.map(([resource, time]) => hold(3, resource, time)))
-    expect(responses.map((res) => res.status)).toEqual(windows.map(() => 201))
+    expect(responses.filter((res) => res.status === 201)).toHaveLength(MAX_LIVE_HOLDS)
+    const refused = responses.filter((res) => res.status !== 201).map((res) => ({ status: res.status, body: res.body }))
+    expect(refused).toEqual(
+      Array.from({ length: windows.length - MAX_LIVE_HOLDS }, () => ({
+        status: 409,
+        body: {
+          statusCode: 409,
+          code: 'HOLD_LIMIT_REACHED',
+          message: 'You already hold the most times at once; book or release one of them first.',
+          details: [String(MAX_LIVE_HOLDS)],
+        },
+      })),
+    )
     const rows = await inCentre(db, JIH, (tx) =>
       tx.booking.findMany({
         where: { centreId: JIH, bookerProfileId: profileIds[3] ?? '' },
         select: { status: true, events: { select: { kind: true } } },
       }),
     )
-    expect(rows.filter((row) => row.status === 'held')).toHaveLength(1)
-    expect(rows.flatMap((row) => row.events).filter((event) => event.kind === 'hold_released')).toHaveLength(9)
+    expect(rows.map((row) => row.status)).toEqual(Array.from({ length: MAX_LIVE_HOLDS }, () => 'held'))
+    expect(rows.flatMap((row) => row.events).filter((event) => event.kind === 'hold_released')).toEqual([])
   })
 
   it('a confirmation racing the sweep: one of them wins, never both, and the loser says why', async () => {

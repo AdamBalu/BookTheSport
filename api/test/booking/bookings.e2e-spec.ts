@@ -8,7 +8,14 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { rethrowBookingOverlap } from '../../src/booking/bookings/booking-overlap'
 import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
-import { BOOKING_PATH, BOOKINGS_PATH, CONFIRM_PATH, HOLD_PATH, PRICE_PATH } from '../../src/booking/config'
+import {
+  BOOKING_PATH,
+  BOOKINGS_PATH,
+  CONFIRM_PATH,
+  HOLD_PATH,
+  MAX_LIVE_HOLDS,
+  PRICE_PATH,
+} from '../../src/booking/config'
 import { addDays } from '../../src/catalogue/availability/local-time'
 import { PRICE_LISTS_PATH, PRICING_PATH, PUBLISH_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -408,29 +415,47 @@ describe('BookingsController', () => {
       await held('test-customer-trusted', squash(2, '20:00'))
     })
 
-    it('keeps one live hold per customer: a new hold releases the previous one, hidden and without e-mail', async () => {
-      const first = await held('test-customer', squash(3, '17:00'))
-      const second = await held('test-customer', squash(3, '19:00'))
-      const accountId = await accountIdOf(db, 'test-customer')
-      expect(await booking(first.id)).toMatchObject({
-        status: 'expired',
-        version: 1,
-        order: { status: 'cancelled' },
-        events: [
-          { kind: 'created', toStatus: 'held' },
-          {
-            kind: 'hold_released',
-            fromStatus: 'held',
-            toStatus: 'expired',
-            actorKind: 'customer',
-            actorAccountId: accountId,
-          },
-        ],
-      })
-      expect((await booking(second.id)).status).toBe('held')
+    it('lets a customer hold several courts at once: both stay held, nothing released, no e-mail', async () => {
+      const first = await held('test-customer', squash(1, '17:00'))
+      const second = await held('test-customer', squash(2, '17:00'))
+      for (const id of [first.id, second.id])
+        expect(await booking(id)).toMatchObject({
+          status: 'held',
+          version: 0,
+          order: { status: 'open' },
+          events: [{ kind: 'created', toStatus: 'held' }],
+        })
       expect(await outbox()).toEqual([])
-      // The released time is free again.
-      await held('test-customer-trusted', squash(3, '17:00'))
+    })
+
+    it(`answers the ${String(MAX_LIVE_HOLDS + 1)}th live hold with 409 HOLD_LIMIT_REACHED; a stale one does not count`, async () => {
+      // A stale own hold first: it no longer counts toward the cap.
+      await held('test-customer', squash(6, '17:00'))
+      freezeDate(new Date(Date.parse(NOW) + 16 * MINUTE).toISOString())
+      const live = []
+      for (let resource = 1; resource <= MAX_LIVE_HOLDS; resource++)
+        live.push(await held('test-customer', squash(resource, '17:00')))
+      const res = await hold('test-customer', squash(5, '17:00')).expect(409)
+      expect(res.body).toEqual(
+        error(
+          409,
+          'HOLD_LIMIT_REACHED',
+          'You already hold the most times at once; book or release one of them first.',
+          [String(MAX_LIVE_HOLDS)],
+        ),
+      )
+      for (const hold of live) expect((await booking(hold.id)).status).toBe('held')
+      // The cap is per customer: another customer still holds the time.
+      await held('test-customer-trusted', squash(5, '17:00'))
+    })
+
+    it('frees a place under the cap when the customer releases one of the holds', async () => {
+      const live = []
+      for (let resource = 1; resource <= MAX_LIVE_HOLDS; resource++)
+        live.push(await held('test-customer', squash(resource, '17:00')))
+      await hold('test-customer', squash(5, '17:00')).expect(409)
+      await release('test-customer', live[0]?.id ?? '').expect(204)
+      await held('test-customer', squash(5, '17:00'))
     })
 
     it('expires a stale hold under a new hold of the same time, e-mailing its booker (design §5.2 step 5)', async () => {

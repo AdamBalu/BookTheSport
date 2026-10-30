@@ -27,8 +27,9 @@ import type { Quote } from '../../pricing/engine/pricing.types'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { DuePartDraft, linesFromQuote, OrdersService } from '../../sales/orders/orders.service'
-import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
+import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { MAX_LIVE_HOLDS } from '../config'
 import { MyBookingDto } from '../me/my-bookings.dto'
 import { MY_BOOKING_SELECT, MyBookingsMapper } from '../me/my-bookings.mapper'
 import { outboxRow } from '../outbox/outbox'
@@ -73,6 +74,13 @@ const holdExpired = () =>
   conflict(ErrorCodeEnum.HOLD_EXPIRED, 'The time held for this booking ran out; choose the time again.')
 
 /**
+ * How many live holds the profile may have at once (owner 2026-10-30). The constant for now; the centre default with
+ * its customer-group override replaces it here, without touching `hold()`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the signature of the setting it becomes (read in tx, by profile)
+const holdLimitFor = (_tx: TenantTx, _profileId: string): Promise<number> => Promise.resolve(MAX_LIVE_HOLDS)
+
+/**
  * A confirmation that lost a race: the version-checked update matched nothing (P2025, never the global 404) or the
  * draft was no longer a live hold when it was replaced (`replaceDraft`'s BOOKING_NOT_HELD). Anything else is not one.
  */
@@ -111,8 +119,9 @@ export class BookingsService {
     const now = new Date()
     const centre = this.centre()
     const caller = await this.requireCaller()
-    // One live hold per customer (architect's call 9): holds of one profile run one at a time, so a parallel second
-    // hold waits here and then releases the first (step 6) instead of both committing. Row lock, released at commit.
+    // At most holdLimitFor live holds per customer (owner 2026-10-30): holds of one profile run one at a time, so a
+    // parallel hold waits here and then counts the ones before it instead of both passing the cap. Row lock, released
+    // at commit.
     await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profile.id}::uuid FOR UPDATE`
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     const startsAt = new Date(body.startsAt)
@@ -128,7 +137,7 @@ export class BookingsService {
       )
 
     await this.holds.expireStale(tx, window, now)
-    await this.releaseOtherHolds(caller, now)
+    await this.assertHoldsLeft(caller, now)
     const taken = await tx.booking.count({
       where: {
         resourceId: body.resourceId,
@@ -359,13 +368,22 @@ export class BookingsService {
     }
   }
 
-  /** Design §5.2 step 6 (architect's call 9): one live hold per customer; a new hold releases the previous ones. */
-  private async releaseOtherHolds(caller: Caller, now: Date): Promise<void> {
-    const live = await this.txHost.tx.booking.findMany({
+  /**
+   * Owner 2026-10-30 (supersedes design §5.2 step 6): a customer may hold several courts at once, up to
+   * `holdLimitFor`; a new hold never ends another. A hold whose time ran out does not count.
+   */
+  private async assertHoldsLeft(caller: Caller, now: Date): Promise<void> {
+    const tx = this.txHost.tx
+    const limit = await holdLimitFor(tx, caller.profile.id)
+    const live = await tx.booking.count({
       where: { bookerProfileId: caller.profile.id, status: BookingStatus.held, holdExpiresAt: { gt: now } },
-      select: { id: true, version: true },
     })
-    for (const hold of live) await this.holds.endHold(this.txHost.tx, hold.id, hold.version, this.released(caller), now)
+    if (live >= limit)
+      throw conflict(
+        ErrorCodeEnum.HOLD_LIMIT_REACHED,
+        'You already hold the most times at once; book or release one of them first.',
+        [String(limit)],
+      )
   }
 
   /**
