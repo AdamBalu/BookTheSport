@@ -1,5 +1,6 @@
-import { Global, Inject, Module, OnApplicationShutdown } from '@nestjs/common'
+import { Global, Inject, Module, OnApplicationShutdown, OnModuleInit } from '@nestjs/common'
 
+import { loadUniqueIndexColumns } from '../common/exceptions/unique-violation'
 import { AppConfigModule } from '../config/app-config.module'
 import { AppConfigService } from '../config/app-config.service'
 import { CustomLogger } from '../logging/logger.service'
@@ -34,8 +35,23 @@ import { PgSessionLock, SESSION_LOCK } from './session-lock'
   ],
   exports: [PRISMA_CLIENT, SESSION_LOCK],
 })
-export class PrismaModule implements OnApplicationShutdown {
+export class PrismaModule implements OnModuleInit, OnApplicationShutdown {
   constructor(@Inject(PRISMA_CLIENT) private readonly client: ExtendedPrismaClient) {}
+
+  /** `@prisma/adapter-pg` names only the violated index on a P2002; `uniqueViolationFields` needs its columns. */
+  async onModuleInit(): Promise<void> {
+    try {
+      await loadUniqueIndexColumns(this.client)
+    } catch (err: unknown) {
+      // Not fatal: a P2002 then maps to the generic CONFLICT instead of its specific code.
+      new CustomLogger().warn({
+        message: 'Unique index catalog not loaded.',
+        code: 'UNIQUE_INDEX_CATALOG_FAILED',
+        error: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+
   async onApplicationShutdown() {
     await this.client.$disconnect()
   }

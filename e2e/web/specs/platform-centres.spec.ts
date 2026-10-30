@@ -261,11 +261,6 @@ test.describe('platform console: create, suspend, reactivate (PLT-1, PLT-2)', ()
   })
 
   test('the api refuses a taken slug with 409 CENTRE_SLUG_TAKEN', async ({ request }) => {
-    // BUG (QE platform-administration, reported): on real PostgreSQL the duplicate answers 409 with the generic code
-    // CONFLICT, because uniqueViolationFields (api src/common/exceptions/unique-violation.ts) finds no column list in
-    // the pg driver adapter's P2002 (PGlite's adapter reports one, so the api e2e suite passes). The create dialog
-    // then cannot put the error on the Subdoména field. Remove test.fail once fixed.
-    test.fail()
     const api = await platformApi(request)
     const taken = await api.send('POST', '/platform/centres', centreBody('jih'))
     expect(taken.status()).toBe(409)
