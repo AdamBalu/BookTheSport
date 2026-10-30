@@ -3,19 +3,17 @@ import { useTranslation } from 'react-i18next'
 
 import { useCentre } from 'src/centre/useCentre'
 import { DatePickerField } from 'src/components/date/DatePickerField'
+import { TimePickerField } from 'src/components/date/TimePickerField'
 import { FieldFrame } from 'src/components/form/FieldFrame'
 import { Grid2 } from 'src/components/Grid2'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { SurfaceTrigger } from 'src/components/surface/SurfaceTrigger'
-import { formatMinute } from 'src/utils/localTime'
 
 import { type Slot, slotText } from './preview.format'
 import { SlotFields } from './PriceListsView.styles'
 
 import type { ActivityDto, ResourceDto } from 'src/api/model'
-
-const MINUTES_PER_DAY = 1440
 
 type PreviewSlotPopoverProps = {
   slot: Slot
@@ -33,10 +31,6 @@ export const PreviewSlotPopover = ({ slot, activity, courts, onChange }: Preview
   const label = t('priceLists.preview.slot')
   const court = courts.find((entry) => entry.id === slot.resourceId)
   const text = slotText(slot, court?.name ?? '', i18n.language, t)
-  const starts = Array.from(
-    { length: MINUTES_PER_DAY / activity.slotMinutes },
-    (_, index) => index * activity.slotMinutes,
-  )
   const lengths = activity.offeredMinutes.length > 0 ? activity.offeredMinutes : [activity.minMinutes]
   return (
     <FieldFrame label={label}>
@@ -71,15 +65,13 @@ export const PreviewSlotPopover = ({ slot, activity, courts, onChange }: Preview
           />
           <Grid2>
             <FieldFrame label={t('priceLists.preview.start')}>
-              <AppSelect
-                field
+              <TimePickerField
                 onSurface
                 label={t('priceLists.preview.start')}
-                sheetTitle={t('priceLists.preview.start')}
-                value={String(slot.startMinute)}
-                options={starts.map((minute) => ({ value: String(minute), label: formatMinute(minute) }))}
-                onChange={(minute) => {
-                  onChange({ startMinute: Number(minute) })
+                value={slot.startMinute}
+                minutesStep={activity.slotMinutes}
+                onChange={(startMinute) => {
+                  onChange({ startMinute })
                 }}
               />
             </FieldFrame>

@@ -56,6 +56,15 @@ export const trackHover = (property: string): CSSObject => ({
   },
 })
 
+// Wide fields and dropdown triggers take no press scale (owner, 2026-10-30): on a wide control even 0.985 reads as a
+// squash. Only the state colours change, the press shown by the caller's tint.
+export const pressableField = (): CSSObject => ({
+  transition: `background-color ${ms(motion.state)} ${motion.ease}, color ${ms(motion.state)} ${motion.ease}`,
+  [reducedMotion]: {
+    transition: `background-color ${ms(motion.state / 2)} ${motion.ease}, color ${ms(motion.state / 2)} ${motion.ease}`,
+  },
+})
+
 export const pressable = (): CSSObject => ({
   transition: `background-color ${ms(motion.state)} ${motion.ease}, color ${ms(motion.state)} ${motion.ease}, transform ${ms(motion.press)} ease`,
   '&:active': { transform: `scale(${motion.pressScale.toString()})` },

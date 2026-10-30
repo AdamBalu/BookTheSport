@@ -299,6 +299,15 @@
       "apply": "Apply",
       "choose": "Choose a date"
     },
+    "time": {
+      "open": "{{label}}: choose a time",
+      "hours": "{{value}} h",
+      "minutes": "{{value}} min",
+      "select": {
+        "hours": "Choose the hour",
+        "minutes": "Choose the minutes"
+      }
+    },
     "discard": {
       "title": "Discard unsaved changes?",
       "body": "The changes you have not saved will be lost.",

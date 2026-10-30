@@ -1,7 +1,7 @@
 import { ButtonBase, type ButtonBaseProps } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { pressable } from 'src/app/motion'
+import { pressableField } from 'src/app/motion'
 import { px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { ChevronDownIcon } from 'src/components/icons/icons'
@@ -22,7 +22,7 @@ const TriggerRoot = styled(ButtonBase, {
   ...theme.typography.subtitle1,
   color: theme.vars.palette.text.primary,
   whiteSpace: 'nowrap',
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  '&:hover, &:active': { backgroundColor: theme.vars.palette.accentTint },
   '& .lead': { display: 'inline-flex', color: theme.vars.palette.accentInk },
   '& .chevron': { color: theme.vars.palette.text.secondary, fontSize: space.chevron },
   '& .end': { display: 'inline-flex', color: theme.vars.palette.text.secondary },
@@ -30,7 +30,7 @@ const TriggerRoot = styled(ButtonBase, {
     outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(space.focusRing),
   },
-  ...pressable(),
+  ...pressableField(),
   // Mockup .ad-sel: a full-width input-sized field, the value left and the chevron at the end.
   ...(field && {
     width: '100%',

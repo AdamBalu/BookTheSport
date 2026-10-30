@@ -132,6 +132,7 @@
   --bts-hairline: 1px;
   --bts-focus-ring: 2px;
   --bts-popover-min-width: 260px;
+  --bts-listbox-max-height: 236px;
   --bts-calendar-padding: 14px;
   --bts-range-field-width: 150px;
   --bts-day-gap: 4px;
@@ -248,6 +249,8 @@
   --bts-text: #14202B;
   --bts-text-muted: #5B6B7A;
   --bts-border: #E3E8ED;
+  --bts-raised: #FFFFFF;
+  --bts-raised-edge: #DCE2E8;
   --bts-success-tint: #E3F4F0;
   --bts-success: #1E8E5A;
   --bts-warning: #B7791F;
@@ -272,6 +275,8 @@
     --bts-text: #E8EEF3;
     --bts-text-muted: #93A2B0;
     --bts-border: rgba(255,255,255,.08);
+    --bts-raised: #1F2A36;
+    --bts-raised-edge: rgba(255,255,255,.12);
     --bts-success-tint: #123A33;
     --bts-success: #4CC38A;
     --bts-warning: #E0A84B;

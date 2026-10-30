@@ -28,6 +28,9 @@
 | `text-muted` | `#5B6B7A` | Secondary text, captions |
 | `border` | `#E3E8ED` | Rare hairlines, such as dividers in dense tables (call) |
 | `shadow-card` | `0 1px 2px rgba(20,32,43,.06)` | Card lift: barely visible |
+| `raised` | `#FFFFFF` | Floating surfaces: popovers, dropdowns, menus, date and time pickers (owner, 2026-10-30) |
+| `raised-edge` | `#DCE2E8` | The 1 px inset hairline around a raised surface (owner, 2026-10-30) |
+| `shadow-raised` | `0 18px 40px -18px rgba(20,32,43,.45)` | Under a raised surface, with the hairline (owner, 2026-10-30) |
 
 ### 2.2 Winter night (dark) (owner)
 
@@ -39,6 +42,9 @@
 | `text-muted` | `#93A2B0` | Secondary text |
 | `border` | `rgba(255,255,255,.08)` | Rare hairlines (call) |
 | `shadow-card` | `inset 0 0 0 1px rgba(255,255,255,.05)` | Cards are edged, not shadowed |
+| `raised` | `#1F2A36` | Floating surfaces: one step lighter than `surface`, so a popover over a card reads as above it (owner, 2026-10-30) |
+| `raised-edge` | `rgba(255,255,255,.12)` | The 1 px inset hairline around a raised surface (owner, 2026-10-30) |
+| `shadow-raised` | `0 18px 40px -14px rgba(0,0,0,.65)` | Under a raised surface, with the hairline (owner, 2026-10-30) |
 
 Dark mode follows the device setting by default; the user can override it, and the choice is remembered (owner).
 
@@ -108,7 +114,7 @@ Layout uses the full width available, then gives components air through `gap` an
 | `enter-stagger` | 45 ms between siblings |
 | `enter-rise` | 6 px upwards, with opacity 0 → 1 |
 | `state-duration` | 300 ms for colour and background changes |
-| `press` | scale to 0.985 over 140 ms |
+| `press` | scale to 0.985 over 140 ms. Wide fields and dropdown triggers take no scale, only the `accent-tint` fill (owner, 2026-10-30) |
 | `hover` | soft tint (`accent-tint`); no lift, no outline |
 | `track-in` / `track-out` | 60 ms / 120 ms, linear: hover in dense grids the pointer sweeps across (calendars, timelines, tables). Owner: a slower fade-out made the highlight trail behind the cursor |
 
@@ -161,13 +167,16 @@ The values above as one object, for seeding `web/src/app/tokens.ts`, `mobile/src
   "font": { "family": "Manrope, system-ui, sans-serif" },
   "color": {
     "light": { "canvas": "#F7F9FB", "surface": "#FFFFFF", "text": "#14202B", "textMuted": "#5B6B7A", "border": "#E3E8ED",
+               "raised": "#FFFFFF", "raisedEdge": "#DCE2E8",
                "accent": "#0F7C6E", "onAccent": "#FFFFFF", "accentTint": "#EEF7F5", "successTint": "#E3F4F0",
                "success": "#1E8E5A", "warning": "#B7791F", "danger": "#C2413A" },
     "dark":  { "canvas": "#0E141A", "surface": "#17202A", "text": "#E8EEF3", "textMuted": "#93A2B0", "border": "rgba(255,255,255,.08)",
+               "raised": "#1F2A36", "raisedEdge": "rgba(255,255,255,.12)",
                "accent": "#35B3A1", "onAccent": "#06201C", "accentTint": "#13302D", "successTint": "#123A33",
                "success": "#4CC38A", "warning": "#E0A84B", "danger": "#F07167" }
   },
-  "shadow": { "cardLight": "0 1px 2px rgba(20,32,43,.06)", "cardDark": "inset 0 0 0 1px rgba(255,255,255,.05)" },
+  "shadow": { "cardLight": "0 1px 2px rgba(20,32,43,.06)", "cardDark": "inset 0 0 0 1px rgba(255,255,255,.05)",
+              "raisedLight": "0 18px 40px -18px rgba(20,32,43,.45)", "raisedDark": "0 18px 40px -14px rgba(0,0,0,.65)" },
   "type": {
     "pageTitle": { "size": 22, "weight": 700, "lineHeight": 1.25, "letterSpacing": "-0.01em" },
     "cardTitle": { "size": 18, "weight": 700, "lineHeight": 1.3 },

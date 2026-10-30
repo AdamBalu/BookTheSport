@@ -162,7 +162,10 @@ const setSlot = async (page: Page, date: string, start: string) => {
   await termin(page).click()
   const popover = page.getByRole('dialog', { name: 'Termín' })
   await pickDay(page, popover, 'Datum', date)
-  await choose(page, popover, 'Začátek', start)
+  const startField = popover.getByRole('textbox', { name: 'Začátek' })
+  await startField.fill(start)
+  await startField.press('Enter')
+  await expect(startField).toHaveValue(start)
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
 }

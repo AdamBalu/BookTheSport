@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from 'src/test/render'
-import { mockViewport } from 'src/test/viewport'
+import { declarationsFor, mockViewport } from 'src/test/viewport'
 
 import { AppSelect } from './AppSelect'
 import { type AppSelectOption, SEARCH_THRESHOLD } from './selectOption'
@@ -150,6 +150,28 @@ describe('AppSelect on desktop', () => {
 
     expect(screen.getByRole('listbox')).toBeEmptyDOMElement()
     expect(screen.getByRole('status')).toHaveTextContent('Nothing found')
+  })
+
+  it('caps a long list at the mockup height and opens it scrolled to the chosen option', async () => {
+    const times: AppSelectOption[] = Array.from({ length: 48 }, (_, index) => ({
+      value: String(index * 30),
+      label: `${String(Math.floor(index / 2))}:${index % 2 === 0 ? '00' : '30'}`,
+    }))
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('aria-selected') === 'true' ? 1020 : 0
+    })
+    const Times = () => {
+      const [value, setValue] = useState('1020')
+      return <AppSelect label="Start" sheetTitle="Start" value={value} onChange={setValue} options={times} />
+    }
+    renderWithProviders(<Times />)
+    await openSelect(/^Start/)
+
+    const listbox = screen.getByRole('listbox', { name: 'Start' })
+    expect(declarationsFor(listbox)).toContain('max-height:236px')
+    expect(declarationsFor(listbox)).toContain('overflow-y:auto')
+    expect(listbox.scrollTop).toBe(1020)
+    expect(screen.getByRole('combobox', { name: 'Search' }).closest('ul')).toBeNull()
   })
 
   it('keeps short lists without a search field', async () => {

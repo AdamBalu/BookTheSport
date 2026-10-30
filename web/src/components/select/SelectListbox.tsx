@@ -23,8 +23,15 @@ type SelectListboxProps<V extends string> = {
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
-const focusOnMount = (node: HTMLElement | null) => {
-  node?.focus()
+// The list opens scrolled to the chosen option; only the list scrolls, never the page under the popover.
+const revealSelected = (list: HTMLElement | null) => {
+  const option = list?.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (list && option) list.scrollTop = option.offsetTop - (list.clientHeight - option.offsetHeight) / 2
+}
+
+const revealAndFocus = (list: HTMLElement | null) => {
+  revealSelected(list)
+  list?.focus()
 }
 
 export const SelectListbox = <V extends string>({
@@ -90,12 +97,12 @@ export const SelectListbox = <V extends string>({
     'aria-multiselectable': multiselectable || undefined,
     ...(focusable
       ? {
-          ref: focusOnMount,
+          ref: revealAndFocus,
           tabIndex: 0,
           onKeyDown,
           'aria-activedescendant': options[activeIndex] ? optionId(id, activeIndex) : undefined,
         }
-      : {}),
+      : { ref: revealSelected }),
   }
 
   const list = sheet ? (

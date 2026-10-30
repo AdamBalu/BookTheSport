@@ -7,7 +7,7 @@ import { mockupTokens, tokens } from './tokens'
 
 import type { CentreLookDto, SchemePaletteDto } from 'src/api/model'
 
-type Shadows = { card: string; container: string; popover: string }
+type Shadows = { card: string; container: string; popover: string; raised: string }
 type TypeScale = { size: number; weight: number; lineHeight: number; letterSpacing?: string }
 
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- MUI theme augmentation merges only through interfaces */
@@ -25,6 +25,7 @@ declare module '@mui/material/styles' {
     successSoft: string
     scrim: string
     stripe: string
+    raised: string
     shadow: Shadows
   }
   interface PaletteOptions {
@@ -37,6 +38,7 @@ declare module '@mui/material/styles' {
     successSoft?: string
     scrim?: string
     stripe?: string
+    raised?: string
     shadow?: Shadows
   }
   interface TypographyVariants {
@@ -105,6 +107,7 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       successSoft: mockupTokens.color[mode].successSoft,
       scrim: mockupTokens.color[mode].scrim,
       stripe: mockupTokens.stripe[mode],
+      raised: color.raised,
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,
         // Cards, lists and tables: in light mode the card shadow alone barely parts white from the canvas (owner), so
@@ -114,6 +117,8 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
             ? `0 0 0 ${px(mockupTokens.space.hairline)} ${color.border}, ${tokens.shadow.cardLight}`
             : tokens.shadow.cardDark,
         popover: `${mockupTokens.shadow.popover}, ${mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark}`,
+        // Every floating surface (popover, menu, picker): a drop shadow plus a hairline edge, so it lifts off a card.
+        raised: `${mode === 'light' ? tokens.shadow.raisedLight : tokens.shadow.raisedDark}, inset 0 0 0 ${px(mockupTokens.space.hairline)} ${color.raisedEdge}`,
       },
     },
   }
@@ -257,7 +262,8 @@ export const createAppTheme = (
         styleOverrides: {
           paper: ({ theme }) => ({
             borderRadius: theme.shape.borderRadius,
-            boxShadow: theme.vars.palette.shadow.popover,
+            backgroundColor: theme.vars.palette.raised,
+            boxShadow: theme.vars.palette.shadow.raised,
           }),
         },
       },

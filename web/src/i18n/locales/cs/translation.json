@@ -304,6 +304,15 @@
       "apply": "Použít",
       "choose": "Vyberte datum"
     },
+    "time": {
+      "open": "{{label}}: vybrat čas",
+      "hours": "{{value}} h",
+      "minutes": "{{value}} min",
+      "select": {
+        "hours": "Vyberte hodinu",
+        "minutes": "Vyberte minuty"
+      }
+    },
     "discard": {
       "title": "Zahodit neuložené změny?",
       "body": "Změny, které jste neuložili, se ztratí.",
