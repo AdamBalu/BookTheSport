@@ -13,13 +13,18 @@ const cellOf = (element: Element | null) => {
 // Mouse drag along one court (owner 2026-10-30), as the day range picker does it: the drag captures the pointer,
 // the cell under it comes from `elementFromPoint`, the blocks preview while it moves and the release commits them.
 // Touch keeps scrolling and tapping; a plain click stays a tap (the click after a drag is swallowed).
+const keyOf = (blocks: readonly Block[]) => JSON.stringify(blocks)
+
 export const useTimelineDrag = (
+  chosen: readonly Block[],
   preview: (resourceId: string, anchor: number, target: number) => Block[] | null,
   commit: (resourceId: string, anchor: number, target: number) => void,
 ) => {
   const press = useRef<Press | null>(null)
   const swallow = useRef(false)
-  const [shown, setShown] = useState<Block[] | null>(null)
+  // `until`: after the release the preview stays until the committed blocks (the URL) render, so no frame shows the
+  // blocks from before the drag (the owner saw that flicker).
+  const [shown, setShown] = useState<{ blocks: Block[] | null; until: string | null } | null>(null)
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return
@@ -35,13 +40,16 @@ export const useTimelineDrag = (
     // Captured only once it is a drag: a captured plain click would land on the grid, not on the cell.
     if (!current.moved) event.currentTarget.setPointerCapture(event.pointerId)
     press.current = { ...current, target: cell.minute, moved: true }
-    setShown(preview(current.resourceId, current.anchor, cell.minute))
+    setShown({ blocks: preview(current.resourceId, current.anchor, cell.minute), until: null })
   }
   const onPointerUp = () => {
     const current = press.current
     press.current = null
-    setShown(null)
-    if (!current?.moved) return
+    if (!current?.moved) {
+      setShown(null)
+      return
+    }
+    setShown((last) => last && { ...last, until: keyOf(chosen) })
     swallow.current = true
     commit(current.resourceId, current.anchor, current.target)
   }
@@ -51,5 +59,10 @@ export const useTimelineDrag = (
     swallow.current = false
     return was
   }
-  return { shown, swallowed, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } }
+  const active = shown && (shown.until === null || shown.until === keyOf(chosen)) ? shown.blocks : null
+  return {
+    shown: active,
+    swallowed,
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
+  }
 }

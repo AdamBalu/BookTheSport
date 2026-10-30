@@ -481,7 +481,11 @@ describe('BookingView mouse gestures (owner 2026-10-30)', () => {
     fireEvent.pointerDown(late, { pointerType: 'mouse', button: 0, pointerId: 1 })
     under.mockReturnValue(early)
     fireEvent.pointerMove(early, { pointerType: 'mouse', pointerId: 1 })
+    expect(early).toHaveAttribute('aria-pressed', 'true')
     fireEvent.pointerUp(early, { pointerType: 'mouse', pointerId: 1 })
+    // The dragged range stays chosen through the release: no frame falls back to the blocks from before the drag.
+    expect(early).toHaveAttribute('aria-pressed', 'true')
+    expect(late).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByText('18:00–19:30 · Kurt 2')).toBeInTheDocument()
     press(early, 'click')
     expect(screen.getByText('18:00–19:30 · Kurt 2')).toBeInTheDocument()

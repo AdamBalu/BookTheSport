@@ -51,7 +51,7 @@ export const Timeline = ({
   dragPreview,
   onRemove,
 }: TimelineProps) => {
-  const drag = useTimelineDrag(dragPreview, onDrag)
+  const drag = useTimelineDrag(chosenBlocks, dragPreview, onDrag)
   const blocks = drag.shown ?? chosenBlocks
   const { t } = useTranslation()
   const settled = useSettled()
