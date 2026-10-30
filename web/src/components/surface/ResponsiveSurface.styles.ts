@@ -38,7 +38,15 @@ export const SheetHeader = styled('div')({
   justifyContent: 'space-between',
 })
 
+// A field's popover is as wide as the field (its width is set from the anchor); min-content keeps a list at its own
+// minimum when the field is narrower.
 export const PopoverPaper = styled(MuiPopoverPaper)(({ theme }) => ({
   marginTop: theme.spacing(3),
+  minWidth: 'min-content',
   ...enterAnimation(motion.surfaceRise),
+}))
+
+// Mockup .pop (6 px) holding a .stack padded 10 px: a form in a popover sits a card's padding from the edge.
+export const PopoverInset = styled('div')(({ theme }) => ({
+  padding: theme.spacing(layout.card),
 }))

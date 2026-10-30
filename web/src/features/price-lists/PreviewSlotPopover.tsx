@@ -52,8 +52,10 @@ export const PreviewSlotPopover = ({ slot, activity, courts, onChange }: Preview
           setAnchorEl(null)
         }}
         title={label}
+        matchAnchorWidth
+        inset
       >
-        <SlotFields style={anchorEl ? { width: anchorEl.offsetWidth } : undefined}>
+        <SlotFields>
           <DatePickerField
             label={t('priceLists.preview.date')}
             value={slot.date}

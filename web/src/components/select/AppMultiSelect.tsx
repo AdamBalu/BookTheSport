@@ -100,6 +100,7 @@ export const AppMultiSelect = <V extends string>({
         open={anchorEl !== null}
         anchorEl={anchorEl}
         onClose={close}
+        matchAnchorWidth={field}
         title={sheet ? sheetTitle : label}
         subtitle={sheet ? heading : undefined}
         footer={
@@ -117,7 +118,7 @@ export const AppMultiSelect = <V extends string>({
         {sheet ? (
           listbox
         ) : (
-          <PopoverBody style={field && anchorEl ? { width: anchorEl.offsetWidth } : undefined}>
+          <PopoverBody>
             {heading && <Heading>{heading}</Heading>}
             {listbox}
           </PopoverBody>

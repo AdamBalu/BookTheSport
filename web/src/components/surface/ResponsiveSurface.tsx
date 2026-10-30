@@ -4,8 +4,9 @@ import { Fade, IconButton, Modal, Popover, Typography } from '@mui/material'
 
 import { CloseIcon } from 'src/components/icons/icons'
 import { toastFloor } from 'src/components/toastFloor'
+import { useLastNonNull } from 'src/components/useLastNonNull'
 
-import { Grabber, PopoverPaper, Sheet, SheetHeader } from './ResponsiveSurface.styles'
+import { Grabber, PopoverInset, PopoverPaper, Sheet, SheetHeader } from './ResponsiveSurface.styles'
 import { useSheetLayout } from './useSheetLayout'
 import { useSurfaceDurations } from './useSurfaceDurations'
 
@@ -18,6 +19,8 @@ type ResponsiveSurfaceProps = {
   title: string
   subtitle?: string
   footer?: ReactNode
+  matchAnchorWidth?: boolean
+  inset?: boolean
   children: ReactNode
 }
 
@@ -28,27 +31,36 @@ export const ResponsiveSurface = ({
   title,
   subtitle,
   footer,
+  matchAnchorWidth = false,
+  inset = false,
   children,
 }: ResponsiveSurfaceProps) => {
   const { t } = useTranslation()
   const titleId = useId()
   const sheet = useSheetLayout()
   const { exitOnly, backdrop } = useSurfaceDurations()
+  // The anchor outlives the close, so the popover keeps its place and width while it fades out.
+  const anchor = useLastNonNull(anchorEl)
 
   if (!sheet) {
     return (
       <Popover
         open={open && anchorEl !== null}
-        anchorEl={anchorEl}
+        anchorEl={anchor}
         onClose={onClose}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slots={{ transition: Fade, paper: PopoverPaper }}
         slotProps={{
           transition: { timeout: exitOnly },
-          paper: { role: 'dialog', 'aria-label': title, elevation: 0 },
+          paper: {
+            role: 'dialog',
+            'aria-label': title,
+            elevation: 0,
+            style: matchAnchorWidth && anchor ? { width: anchor.offsetWidth } : undefined,
+          },
         }}
       >
-        {children}
+        {inset ? <PopoverInset>{children}</PopoverInset> : children}
       </Popover>
     )
   }

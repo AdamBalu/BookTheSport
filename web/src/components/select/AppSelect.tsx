@@ -152,6 +152,7 @@ export const AppSelect = <V extends string>({
         open={anchorEl !== null}
         anchorEl={anchorEl}
         onClose={close}
+        matchAnchorWidth={field}
         title={sheet ? sheetTitle : label}
         subtitle={sheetSubtitle}
         footer={
@@ -162,11 +163,7 @@ export const AppSelect = <V extends string>({
           )
         }
       >
-        {sheet ? (
-          body
-        ) : (
-          <PopoverBody style={field && anchorEl ? { width: anchorEl.offsetWidth } : undefined}>{body}</PopoverBody>
-        )}
+        {sheet ? body : <PopoverBody>{body}</PopoverBody>}
       </ResponsiveSurface>
     </>
   )

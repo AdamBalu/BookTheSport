@@ -141,7 +141,6 @@ export const SlotFields = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
-  padding: theme.spacing(layout.gap / 2),
   maxWidth: '100%',
 }))
 
