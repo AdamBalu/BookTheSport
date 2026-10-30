@@ -41,6 +41,27 @@ export class ConsentService {
     return latest?.granted ?? false
   }
 
+  /** The terms version of the latest granted terms consent; null when there is none. */
+  async latestTermsVersion(customerProfileId: string): Promise<number | null> {
+    const latest = await this.txHost.tx.consentRecord.findFirst({
+      where: { customerProfileId, kind: ConsentKind.terms, granted: true },
+      orderBy: [{ givenAt: 'desc' }, { id: 'desc' }],
+      select: { termsVersion: true },
+    })
+    return latest?.termsVersion ?? null
+  }
+
+  /** A re-consent to a bumped terms version (customer-booking §5.2: at checkout). */
+  async recordTerms(
+    profile: { centreId: string; customerProfileId: string },
+    termsVersion: number,
+    source: ConsentSource,
+  ): Promise<void> {
+    await this.txHost.tx.consentRecord.create({
+      data: { ...profile, kind: ConsentKind.terms, granted: true, source, termsVersion, givenAt: new Date() },
+    })
+  }
+
   /** Appends a marketing record from the account settings only when the value changes. */
   async setMarketing(profile: { centreId: string; customerProfileId: string }, granted: boolean): Promise<void> {
     if ((await this.isMarketingGranted(profile.customerProfileId)) === granted) return

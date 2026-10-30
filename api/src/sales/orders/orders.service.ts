@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
-import { BookingStatus, Currency, DuePartPurpose, OrderStatus } from '../../../generated/prisma'
+import { BookingStatus, Currency, DuePartPurpose, OrderLineKind, OrderStatus } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { TenantTx } from '../settlement/settlement.port'
@@ -15,6 +15,9 @@ export interface DuePartDraft {
   amountMinor: number
   dueAt: Date
 }
+
+/** The lines `addFee` writes (design §2.3): a late cancellation's or a no-show's fee. */
+const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 
 /** The actor's `UserAccount` id for the audit column; null for the system (the hold sweep). */
 type UpdatedBy = string | null
@@ -56,19 +59,25 @@ export class OrdersService {
   }
 
   /**
-   * Replaces the lines and the due parts of an order whose bookings are all `held` (409 `BOOKING_NOT_HELD` otherwise,
-   * also for an order without a booking): the draft becomes the quote that is shown or confirmed.
+   * Replaces the lines and the due parts of an order whose bookings are all live holds: stored `held` and
+   * `holdExpiresAt > now` (409 `BOOKING_NOT_HELD` otherwise, also for an order without a booking). The draft becomes
+   * the quote that is shown or confirmed. The guard is a read: it only holds when the caller changes the booking in
+   * the same transaction with a version-checked update (`where: { id, version, status: held }`), so a confirmation or
+   * an expiry that won the race makes the caller's update fail and the whole transaction, this replacement included,
+   * roll back (PRC-7: confirmed lines are immutable).
    */
   async replaceDraft(
     tx: TenantTx,
     orderId: string,
-    input: { lines: readonly OrderLineDraft[]; part: DuePartDraft; updatedBy: UpdatedBy },
+    input: { lines: readonly OrderLineDraft[]; part: DuePartDraft; updatedBy: UpdatedBy; now: Date },
   ): Promise<void> {
     const order = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { centreId: true, bookings: { select: { status: true } } },
+      select: { centreId: true, bookings: { select: { status: true, holdExpiresAt: true } } },
     })
-    if (order.bookings.length === 0 || order.bookings.some((b) => b.status !== BookingStatus.held)) {
+    const live = (b: { status: BookingStatus; holdExpiresAt: Date | null }) =>
+      b.status === BookingStatus.held && b.holdExpiresAt !== null && b.holdExpiresAt > input.now
+    if (order.bookings.length === 0 || !order.bookings.every(live)) {
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.BOOKING_NOT_HELD,
@@ -85,17 +94,35 @@ export class OrdersService {
 
   /**
    * A fee on a confirmed booking (a late cancellation; a no-show at the desk): one more line, and the due part for what
-   * the settlement does not cover (null when it covers all of it). Returns the new due part's id, or null.
+   * the settlement does not cover (null when it covers all of it). Returns the new due part's id, or null. Only a
+   * `cancellation_fee` or `no_show_fee` line, and only on the order of a booking that is no longer held (409
+   * `CONFLICT` otherwise): the draft of a hold is `replaceDraft`'s, and the price lines are frozen at confirmation.
    */
   async addFee(
     tx: TenantTx,
     orderId: string,
     input: { line: OrderLineDraft; part: DuePartDraft | null; updatedBy: UpdatedBy },
   ): Promise<{ duePartId: string | null }> {
+    if (!FEE_LINE_KINDS.includes(input.line.kind))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CONFLICT,
+        'Only a cancellation or no-show fee is added.',
+      )
     const order = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { centreId: true, dueParts: { select: { seq: true }, orderBy: { seq: 'desc' }, take: 1 } },
+      select: {
+        centreId: true,
+        bookings: { select: { status: true } },
+        dueParts: { select: { seq: true }, orderBy: { seq: 'desc' }, take: 1 },
+      },
     })
+    if (order.bookings.length === 0 || order.bookings.some((b) => b.status === BookingStatus.held))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CONFLICT,
+        'A fee is added only to the order of a confirmed booking.',
+      )
     const { centreId } = order
     const { updatedBy } = input
     await tx.orderLine.create({ data: { ...input.line, centreId, orderId, updatedBy } })

@@ -26,6 +26,8 @@ const ROW = '00000000-0000-4000-8000-00000000a002'
 const GROUP = '00000000-0000-4000-8000-00000000a003'
 const ADD_ON = '00000000-0000-4000-8000-00000000a004'
 const NOW = new Date('2041-03-01T12:00:00.000Z')
+/** The fixture holds' expiry: still live at `NOW`. */
+const HOLD_UNTIL = new Date(NOW.getTime() + 15 * 60_000)
 const at = (iso: string): Date => new Date(`2041-03-${iso}:00.000Z`)
 
 const band = { weekdays: [1, 2, 3, 4, 5], publicHoliday: false, startMinute: 900, endMinute: 1320 }
@@ -134,12 +136,12 @@ describe('Booking foundations (customer-booking T1)', () => {
         source: 'online',
         startsAt: window[0],
         endsAt: window[1],
-        holdExpiresAt: NOW,
+        holdExpiresAt: HOLD_UNTIL,
         qrToken: randomBytes(32).toString('base64url'),
       },
       select: { id: true },
     })
-    await orders.replaceDraft(tx, order.id, { lines: lines(booking.id), part, updatedBy: null })
+    await orders.replaceDraft(tx, order.id, { lines: lines(booking.id), part, updatedBy: null, now: NOW })
     return { orderId: order.id, bookingId: booking.id }
   }
 
@@ -308,6 +310,7 @@ describe('Booking foundations (customer-booking T1)', () => {
           lines: [courtLine(bookingId, 40_000), { ...courtLine(bookingId, 5_000), kind: 'add_on', quantity: 1 }],
           part: charge(45_000, at('03T11:00')),
           updatedBy: null,
+          now: NOW,
         }),
       )
       const order = await inJih((tx) =>
@@ -340,7 +343,7 @@ describe('Booking foundations (customer-booking T1)', () => {
       )
       await inJih((tx) => confirm(tx, bookingId, 'confirmed_unpaid'))
       const replace = (id: string) =>
-        inJih((tx) => orders.replaceDraft(tx, id, { lines: [], part: charge(0, NOW), updatedBy: null }))
+        inJih((tx) => orders.replaceDraft(tx, id, { lines: [], part: charge(0, NOW), updatedBy: null, now: NOW }))
       const error = await replace(orderId).catch((err: unknown) => err)
       expect(error).toBeInstanceOf(AppException)
       const refused = error as AppException
@@ -363,6 +366,39 @@ describe('Booking foundations (customer-booking T1)', () => {
       // The confirmed lines are untouched (PRC-7).
       const lines = await inJih((tx) => tx.orderLine.count({ where: { orderId } }))
       expect(lines).toBe(1)
+    })
+
+    it('replaceDraft refuses a hold whose time ran out, even before the sweep wrote it (409 BOOKING_NOT_HELD)', async () => {
+      const { orderId } = await inJih((tx) =>
+        bookingOrder(tx, CUSTOMER, [at('04T12:00'), at('04T13:00')], (id) => [courtLine(id, 40_000)]),
+      )
+      const replace = (now: Date) =>
+        inJih((tx) => orders.replaceDraft(tx, orderId, { lines: [], part: charge(0, NOW), updatedBy: null, now }))
+      await expect(replace(HOLD_UNTIL)).rejects.toMatchObject({ code: ErrorCodeEnum.BOOKING_NOT_HELD })
+      expect(await inJih((tx) => tx.orderLine.count({ where: { orderId } }))).toBe(1)
+      await expect(replace(new Date(HOLD_UNTIL.getTime() - 1))).resolves.toBeUndefined()
+    })
+
+    it('addFee refuses any line but a fee, and the order of a held booking (409 CONFLICT)', async () => {
+      const { orderId, bookingId } = await inJih((tx) =>
+        bookingOrder(tx, CUSTOMER, [at('05T14:00'), at('05T15:00')], (id) => [courtLine(id, 40_000)]),
+      )
+      const add = (line: OrderLineDraft) =>
+        inJih((tx) => orders.addFee(tx, orderId, { line, part: fee(1_000, NOW), updatedBy: null }))
+      await expect(add(feeLine(bookingId, 1_000))).rejects.toMatchObject({
+        code: ErrorCodeEnum.CONFLICT,
+        message: 'A fee is added only to the order of a confirmed booking.',
+      })
+      await inJih((tx) => confirm(tx, bookingId, 'confirmed_unpaid'))
+      await expect(add(courtLine(bookingId, 1_000))).rejects.toMatchObject({
+        code: ErrorCodeEnum.CONFLICT,
+        message: 'Only a cancellation or no-show fee is added.',
+      })
+      const counts = await inJih(async (tx) => [
+        await tx.orderLine.count({ where: { orderId } }),
+        await tx.orderDuePart.count({ where: { orderId } }),
+      ])
+      expect(counts).toEqual([1, 1])
     })
 
     it('addFee adds the fee line and the next due part (or none); cancel closes an open order only', async () => {

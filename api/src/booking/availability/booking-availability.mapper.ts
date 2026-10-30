@@ -5,8 +5,8 @@ import { toLocalDate } from '../../catalogue/availability/local-time'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import type { Currency, Quote } from '../../pricing/engine/pricing.types'
 import { linesFromQuote } from '../../sales/orders/orders.service'
+import { CheckoutOptions } from '../bookings/checkout.service'
 import { BookingBlock, BookingBlockReasonEnum } from '../bookings/eligibility.service'
-import { PayLaterReasonEnum } from '../bookings/pay-later'
 import { NearestStart } from './alternatives'
 import {
   AlternativesDto,
@@ -24,7 +24,6 @@ import {
   ChipStateEnum,
   DayStateEnum,
   PickModeEnum,
-  RemainderMethodEnum,
   RunKindEnum,
   WatchPartEnum,
 } from './booking-availability.enum'
@@ -233,10 +232,7 @@ export class BookingAvailabilityMapper {
    * A quote as the customer sees it: one line per quote line with the quantity an order line will carry (pricing
    * design §6.4, `linesFromQuote`), court time with its window. `checkout` null for a caller without a profile here.
    */
-  mapPriceToDto(
-    quote: Quote,
-    extra: { checkout: { payLaterReason: PayLaterReasonEnum | null } | null },
-  ): BookingPriceDto {
+  mapPriceToDto(quote: Quote, extra: { checkout: CheckoutOptions | null }): BookingPriceDto {
     const orderLines = linesFromQuote(quote, NO_BOOKING)
     return {
       currency: CURRENCIES[quote.currency],
@@ -257,10 +253,7 @@ export class BookingAvailabilityMapper {
       checkout:
         extra.checkout === null
           ? null
-          : {
-              remainderMethods: extra.checkout.payLaterReason === null ? [] : [RemainderMethodEnum.PAY_LATER],
-              payLaterReason: extra.checkout.payLaterReason,
-            },
+          : { remainderMethods: [...extra.checkout.remainderMethods], payLaterReason: extra.checkout.payLaterReason },
     }
   }
 

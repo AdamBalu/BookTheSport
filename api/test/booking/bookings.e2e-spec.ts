@@ -1,0 +1,830 @@
+import { INestApplication } from '@nestjs/common'
+import request from 'supertest'
+
+import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
+import { rethrowBookingOverlap } from '../../src/booking/bookings/booking-overlap'
+import { BOOKING_PATH, BOOKINGS_PATH, CONFIRM_PATH, HOLD_PATH, PRICE_PATH } from '../../src/booking/config'
+import { addDays } from '../../src/catalogue/availability/local-time'
+import { PRICE_LISTS_PATH, PRICING_PATH, PUBLISH_PATH } from '../../src/pricing/config'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { OrdersService } from '../../src/sales/orders/orders.service'
+import { createTestApp } from '../create-app'
+import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
+import { jihAt, ownerBooking } from '../utils/booking.utils'
+import { invalid, RECORD_NOT_FOUND, UNKNOWN_ID } from '../utils/catalogue-items.utils'
+import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
+import { freezeDate } from '../utils/clock.utils'
+import { defaultGroupIdOf } from '../utils/pricing.utils'
+import { expectSignedIn } from '../utils/security.utils'
+
+const JIH = CENTRE_IDS.jih
+const PRICE = `/${BOOKING_PATH}/${PRICE_PATH}`
+const BOOKINGS = `/${BOOKINGS_PATH}`
+const confirmOf = (id: string) => `${BOOKINGS}/${id}/${CONFIRM_PATH}`
+const holdOf = (id: string) => `${BOOKINGS}/${id}/${HOLD_PATH}`
+const ACT = CATALOGUE_IDS.activities
+/** The seeded courts (prisma/seed/catalogue.seed.ts): `ca7a0000-…-0000000200nn`. */
+const court = (n: number) => `ca7a0000-0000-4000-8000-0000000${String(20000 + n)}`
+const BADMINTON_KURT_1 = court(7)
+const RAKETA = 'ca7a0000-0000-4000-8000-000000030001'
+const MICE = 'ca7a0000-0000-4000-8000-000000030002'
+const SEVER_COURT = court(101)
+const HEX_64 = /^[0-9a-f]{64}$/
+/** Tuesday 10 November 2026, 10:00 at jih (CET): the clock of every test unless it moves it. */
+const NOW = '2026-11-10T09:00:00.000Z'
+const TODAY = '2026-11-10'
+/** Thursday: Squash costs 400 an hour from 15:00, Členové 320 (prisma/seed/pricing.seed.ts). */
+const D = '2026-11-12'
+const MINUTE = 60_000
+/** Where `squash(1, '19:00')` lies, as every booking answer shows it. */
+const KURT_1_AT_19 = {
+  activity: { id: ACT.squash, name: 'Squash' },
+  resource: { id: court(1), name: 'Kurt 1', surface: 'wood', indoor: true },
+  date: D,
+  startMinute: 1140,
+  endMinute: 1200,
+  startsAt: '2026-11-12T18:00:00.000Z',
+  endsAt: '2026-11-12T19:00:00.000Z',
+  minutes: 60,
+}
+
+interface HoldBody {
+  activityId: string
+  resourceId: string
+  startsAt: string
+  minutes: number
+}
+
+const squash = (resource: number, time: string, minutes = 60, date = D): HoldBody => ({
+  activityId: ACT.squash,
+  resourceId: court(resource),
+  startsAt: jihAt(date, time).toISOString(),
+  minutes,
+})
+
+describe('BookingsController', () => {
+  let app: INestApplication
+  let db: ExtendedPrismaClient
+  let defaultGroupId: string
+
+  const onJih = <T>(fn: (tx: OwnerTx) => Promise<T>): Promise<T> => inCentre(db, JIH, fn)
+  const server = () => app.getHttpServer()
+  const url = (path: string) => centreUrl('jih', path)
+  const as = (identity: TestUsername | null) => (identity === null ? {} : getAuthHeader(identity))
+
+  const price = (identity: TestUsername | null, body: object) =>
+    request(server())
+      .post(url(PRICE))
+      .set(as(identity))
+      .send({ addOns: [], ...body })
+  const hold = (identity: TestUsername, body: object) =>
+    request(server()).post(url(BOOKINGS)).set(as(identity)).send(body)
+  const confirm = (identity: TestUsername, id: string, body: object) =>
+    request(server())
+      .post(url(confirmOf(id)))
+      .set(as(identity))
+      .send(body)
+  const release = (identity: TestUsername, id: string) =>
+    request(server())
+      .delete(url(holdOf(id)))
+      .set(as(identity))
+
+  /** A 201 hold and its id. */
+  const held = async (identity: TestUsername, body: HoldBody) => {
+    const res = await hold(identity, body)
+    expect({ status: res.status, body: res.status === 201 ? undefined : res.body }).toEqual({
+      status: 201,
+      body: undefined,
+    })
+    return res.body as { id: string; price: { fingerprint: string; totalMinor: number } }
+  }
+  const confirmBody = (fingerprint: string, overrides: object = {}) => ({
+    remainder: 'pay_later',
+    addOns: [],
+    expectedFingerprint: fingerprint,
+    acceptTermsVersion: null,
+    ...overrides,
+  })
+  const error = (statusCode: number, code: string, message: string, details?: string[]) => ({
+    statusCode,
+    code,
+    message,
+    ...(details ? { details } : {}),
+  })
+  const booking = (id: string) =>
+    onJih((tx) =>
+      tx.booking.findUniqueOrThrow({
+        where: { id },
+        select: {
+          status: true,
+          holdExpiresAt: true,
+          payLater: true,
+          version: true,
+          updatedBy: true,
+          pricingTrace: true,
+          order: { select: { status: true } },
+          orderLines: {
+            select: { kind: true, label: true, addOnId: true, quantity: true, amountMinor: true },
+            orderBy: { id: 'asc' },
+          },
+          events: {
+            select: { kind: true, fromStatus: true, toStatus: true, actorKind: true, actorAccountId: true },
+            orderBy: { id: 'asc' },
+          },
+          participants: { select: { personId: true } },
+        },
+      }),
+    )
+  const outbox = () =>
+    onJih((tx) =>
+      tx.notificationOutbox.findMany({
+        select: { kind: true, dedupeKey: true, recipientProfileId: true, payload: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+    )
+  const dueParts = (id: string) =>
+    onJih(async (tx) => {
+      const { orderId } = await tx.booking.findUniqueOrThrow({ where: { id }, select: { orderId: true } })
+      return tx.orderDuePart.findMany({
+        where: { orderId },
+        select: { seq: true, purpose: true, amountMinor: true, dueAt: true },
+      })
+    })
+
+  beforeAll(async () => {
+    app = await createTestApp()
+    db = await seedTestCentres(app)
+    await seedIdentities(db)
+    await seedCatalogue(db)
+    await seedPricing(db)
+    defaultGroupId = await defaultGroupIdOf(db, JIH)
+    // Pay later (BKG-5): Členové by group (test-customer), Jana by the trusted flag; test-customer-watch has neither.
+    await onJih(async (tx) => {
+      await tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { payLaterAllowed: true } })
+      await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihTrusted }, data: { trustedPayLater: true } })
+    })
+  })
+
+  beforeEach(() => {
+    freezeDate(NOW)
+  })
+
+  afterEach(async () => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+    // Every test starts with free courts: the bookings of the previous one are cancelled (no constraint on those).
+    await onJih((tx) =>
+      tx.booking.updateMany({
+        where: { status: { notIn: ['cancelled', 'expired'] } },
+        data: { status: 'cancelled', holdExpiresAt: null },
+      }),
+    )
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  describe(`[POST] ${BOOKINGS}`, () => {
+    it('401 without a token and with a garbage token', async () => {
+      await expectSignedIn(app, 'post', url(BOOKINGS))
+    })
+
+    it('holds the time as a draft order: lines, charge part until the hold ends, participant, event (201)', async () => {
+      const res = await hold('test-customer', squash(1, '19:00')).expect(201)
+      expect(res.body).toEqual({
+        id: expect.any(String),
+        status: 'held',
+        ...KURT_1_AT_19,
+        holdExpiresAt: '2026-11-10T09:15:00.000Z',
+        serverNow: NOW,
+        price: {
+          currency: 'CZK',
+          totalMinor: 32000,
+          lines: [
+            {
+              kind: 'court_time',
+              label: null,
+              addOnId: null,
+              quantity: 60,
+              unitPriceMinor: 32000,
+              amountMinor: 32000,
+              vatRateBp: 2100,
+              startsAt: '2026-11-12T18:00:00.000Z',
+              endsAt: '2026-11-12T19:00:00.000Z',
+            },
+          ],
+          vat: [{ rateBp: 2100, grossMinor: 32000, vatMinor: 5554 }],
+          fingerprint: expect.stringMatching(HEX_64),
+          checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group' },
+        },
+        addOns: [
+          { addOnId: RAKETA, name: 'Zapůjčení rakety', unit: 'per_booking', priceMinor: 5000 },
+          { addOnId: MICE, name: 'Míče', unit: 'per_booking', priceMinor: 3000 },
+        ],
+        termsConsent: null,
+      })
+      const accountId = await accountIdOf(db, 'test-customer')
+      const self = await onJih((tx) =>
+        tx.person.findFirstOrThrow({ where: { customerProfileId: PEOPLE_IDS.jihCustomer, relation: 'self' } }),
+      )
+      const stored = await booking(res.body.id as string)
+      expect(stored).toEqual({
+        status: 'held',
+        holdExpiresAt: new Date('2026-11-10T09:15:00.000Z'),
+        payLater: false,
+        version: 0,
+        updatedBy: accountId,
+        pricingTrace: expect.objectContaining({ v: 1, activityId: ACT.squash, quotedAt: NOW }),
+        order: { status: 'open' },
+        orderLines: [{ kind: 'court_time', label: null, addOnId: null, quantity: 60, amountMinor: 32000 }],
+        events: [
+          { kind: 'created', fromStatus: null, toStatus: 'held', actorKind: 'customer', actorAccountId: accountId },
+        ],
+        participants: [{ personId: self.id }],
+      })
+      expect(await dueParts(res.body.id as string)).toEqual([
+        { seq: 1, purpose: 'charge', amountMinor: 32000, dueAt: new Date('2026-11-10T09:15:00.000Z') },
+      ])
+    })
+
+    it('rejects undeclared fields: no client status, price, profile, token or expiry (400)', async () => {
+      const fields = ['bookerProfileId', 'status', 'holdExpiresAt', 'payLater', 'priceMinor', 'totalMinor', 'qrToken']
+      const res = await hold('test-customer', {
+        ...squash(1, '19:00'),
+        ...Object.fromEntries(fields.map((field) => [field, 1])),
+      }).expect(400)
+      expect(res.body).toEqual(invalid(fields.map((field) => `property ${field} should not exist`)))
+      const empty = await hold('test-customer', {}).expect(400)
+      expect(empty.body.details).toEqual([
+        'activityId must be a UUID',
+        'resourceId must be a UUID',
+        'startsAt and its end must lie in the years 2000-2100.',
+        'startsAt must name its offset (Z or ±hh:mm).',
+        'startsAt must be a valid ISO 8601 date string',
+        'minutes must not be greater than 480',
+        'minutes must not be less than 1',
+        'minutes must be an integer number',
+      ])
+    })
+
+    it('answers 409 PROFILE_NOT_FOUND to a signed-in caller without a profile at this centre', async () => {
+      const res = await request(server())
+        .post(url(BOOKINGS))
+        .set(getAuthHeader('test-customer', { subject: '00000000-0000-4000-8000-00000000f001' }))
+        .send(squash(1, '19:00'))
+        .expect(409)
+      expect(res.body).toEqual(error(409, 'PROFILE_NOT_FOUND', 'You have no profile at this centre yet.'))
+    })
+
+    it('answers 409 ONLINE_PAYMENT_UNAVAILABLE when pay later cannot finish the booking (v1)', async () => {
+      const res = await hold('test-customer-watch', squash(1, '19:00')).expect(409)
+      expect(res.body).toEqual(
+        error(
+          409,
+          'ONLINE_PAYMENT_UNAVAILABLE',
+          'This booking must be paid in advance, and online payment is not available yet; book at the reception.',
+        ),
+      )
+      expect(await onJih((tx) => tx.booking.count({ where: { bookerProfileId: PEOPLE_IDS.jihWatch } }))).toBe(0)
+    })
+
+    it('checks the activity, the court, the length and the grid (400 / 404 / 409)', async () => {
+      const expectError = async (body: object, status: number, code: string, message: string) => {
+        const res = await hold('test-customer', body)
+        expect({ status: res.status, body: res.body }).toEqual({ status, body: error(status, code, message) })
+      }
+      await expectError(
+        squash(1, '19:00', 45),
+        400,
+        'INVALID_BOOKING_LENGTHS',
+        'The length is not one this activity offers online.',
+      )
+      await expectError(
+        squash(1, '19:15'),
+        400,
+        'INVALID_BOOKING_LENGTHS',
+        "The start must be on the activity's 30-minute grid.",
+      )
+      await expectError(
+        { ...squash(1, '19:00'), resourceId: BADMINTON_KURT_1 },
+        400,
+        'RESOURCE_NOT_FOR_ACTIVITY',
+        'The resource does not serve this activity.',
+      )
+      const unknown = await hold('test-customer', { ...squash(1, '19:00'), activityId: UNKNOWN_ID }).expect(404)
+      expect(unknown.body).toEqual(RECORD_NOT_FOUND)
+      await onJih((tx) => tx.resource.update({ where: { id: court(6) }, data: { archivedAt: new Date(NOW) } }))
+      try {
+        await expectError(squash(6, '19:00'), 409, 'CATALOGUE_ITEM_ARCHIVED', 'The resource is archived.')
+      } finally {
+        await onJih((tx) => tx.resource.update({ where: { id: court(6) }, data: { archivedAt: null } }))
+      }
+    })
+
+    it('answers 409 SLOT_UNAVAILABLE outside the bookable time: past, beyond the horizon, closed hours', async () => {
+      for (const body of [
+        squash(1, '09:00', 60, TODAY), // before now
+        squash(1, '19:00', 60, addDays(TODAY, 20)), // beyond the 14-day horizon
+        squash(1, '21:30'), // past 22:00 closing
+        squash(1, '06:00'), // before 7:00 opening
+      ]) {
+        const res = await hold('test-customer', body)
+        expect({ status: res.status, body: res.body }).toEqual({
+          status: 409,
+          body: error(409, 'SLOT_UNAVAILABLE', 'This time cannot be booked online.'),
+        })
+      }
+    })
+
+    it('answers 409 SLOT_TAKEN for the same and an overlapping window of an active booking (XC-7 pre-check)', async () => {
+      await held('test-customer', squash(2, '19:00'))
+      const taken = error(409, 'SLOT_TAKEN', 'Someone else has just booked this time.')
+      for (const body of [squash(2, '19:00'), squash(2, '18:30', 60), squash(2, '19:30', 90)]) {
+        const res = await hold('test-customer-trusted', body)
+        expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: taken })
+      }
+      // The window right after is free ([) ranges).
+      await held('test-customer-trusted', squash(2, '20:00'))
+    })
+
+    it('keeps one live hold per customer: a new hold releases the previous one, hidden and without e-mail', async () => {
+      const first = await held('test-customer', squash(3, '17:00'))
+      const second = await held('test-customer', squash(3, '19:00'))
+      const accountId = await accountIdOf(db, 'test-customer')
+      expect(await booking(first.id)).toMatchObject({
+        status: 'expired',
+        version: 1,
+        order: { status: 'cancelled' },
+        events: [
+          { kind: 'created', toStatus: 'held' },
+          {
+            kind: 'hold_released',
+            fromStatus: 'held',
+            toStatus: 'expired',
+            actorKind: 'customer',
+            actorAccountId: accountId,
+          },
+        ],
+      })
+      expect((await booking(second.id)).status).toBe('held')
+      expect(await outbox()).toEqual([])
+      // The released time is free again.
+      await held('test-customer-trusted', squash(3, '17:00'))
+    })
+
+    it('expires a stale hold under a new hold of the same time, e-mailing its booker (design §5.2 step 5)', async () => {
+      const stale = await held('test-customer', squash(4, '19:00'))
+      freezeDate(new Date(Date.parse(NOW) + 16 * MINUTE).toISOString())
+      const fresh = await held('test-customer-trusted', squash(4, '19:00'))
+      expect(await booking(stale.id)).toMatchObject({
+        status: 'expired',
+        order: { status: 'cancelled' },
+        events: [
+          { kind: 'created' },
+          {
+            kind: 'status_changed',
+            fromStatus: 'held',
+            toStatus: 'expired',
+            actorKind: 'system',
+            actorAccountId: null,
+          },
+        ],
+      })
+      expect((await booking(fresh.id)).status).toBe('held')
+      expect(await outbox()).toEqual([
+        {
+          kind: 'booking_expired',
+          dedupeKey: `booking_expired:${stale.id}`,
+          recipientProfileId: PEOPLE_IDS.jihCustomer,
+          payload: { bookingId: stale.id },
+        },
+      ])
+      await onJih((tx) => tx.notificationOutbox.deleteMany())
+    })
+
+    it('refuses a customer who owes a fee past due (409 BOOKING_BLOCKED_DEBT) or cancelled late too often', async () => {
+      await onJih(async (tx) => {
+        const debt = await ownerBooking(tx, {
+          centreId: JIH,
+          profileId: PEOPLE_IDS.jihDebt,
+          activityId: ACT.squash,
+          resourceId: court(5),
+          startsAt: jihAt('2026-11-05', '08:00'),
+          endsAt: jihAt('2026-11-05', '08:30'),
+          status: 'no_show',
+        })
+        await tx.orderDuePart.create({
+          data: {
+            centreId: JIH,
+            orderId: debt.orderId,
+            seq: 1,
+            purpose: 'fee',
+            amountMinor: 15000,
+            dueAt: jihAt('2026-11-05', '08:30'),
+          },
+        })
+        await tx.centreSettings.updateMany({ data: { lateCancelLimitCount: 2, lateCancelDepositMinor: 100000 } })
+        for (const day of ['2026-10-20', '2026-09-30']) {
+          const late = await ownerBooking(tx, {
+            centreId: JIH,
+            profileId: PEOPLE_IDS.jihLimited,
+            activityId: ACT.squash,
+            resourceId: court(5),
+            startsAt: jihAt(day, '18:00'),
+            endsAt: jihAt(day, '19:00'),
+            status: 'cancelled',
+          })
+          await tx.bookingEvent.create({
+            data: {
+              centreId: JIH,
+              bookingId: late.bookingId,
+              kind: 'status_changed',
+              fromStatus: 'confirmed_unpaid',
+              toStatus: 'cancelled',
+              actorKind: 'customer',
+              limitStrike: true,
+            },
+          })
+        }
+        await tx.customerProfile.updateMany({
+          where: { id: { in: [PEOPLE_IDS.jihDebt, PEOPLE_IDS.jihLimited] } },
+          data: { trustedPayLater: true },
+        })
+      })
+      try {
+        const debt = await hold('test-customer-debt', squash(5, '19:00')).expect(409)
+        expect(debt.body).toMatchObject({ code: 'BOOKING_BLOCKED_DEBT', details: ['15000'] })
+        const limited = await hold('test-customer-limited', squash(5, '19:00')).expect(409)
+        expect(limited.body).toMatchObject({ code: 'BOOKING_BLOCKED_LIMIT', details: ['2', '100000'] })
+      } finally {
+        await onJih(async (tx) => {
+          await tx.centreSettings.updateMany({ data: { lateCancelLimitCount: 0, lateCancelDepositMinor: 0 } })
+          await tx.orderDuePart.deleteMany({ where: { purpose: 'fee' } })
+        })
+      }
+    })
+
+    it('maps the exclusion violation of a booking write to 409 SLOT_TAKEN (23P01, mapped by the model written)', async () => {
+      const window = {
+        centreId: JIH,
+        profileId: PEOPLE_IDS.jihCustomer,
+        activityId: ACT.squash,
+        resourceId: court(6),
+        startsAt: jihAt(D, '10:00'),
+        endsAt: jihAt(D, '11:00'),
+        status: 'confirmed_unpaid' as const,
+      }
+      await onJih((tx) => ownerBooking(tx, window))
+      const violation = await onJih((tx) => ownerBooking(tx, window)).catch((err: unknown) => err)
+      expect(() => rethrowBookingOverlap(violation)).toThrow(
+        expect.objectContaining({ code: 'SLOT_TAKEN', message: 'Someone else has just booked this time.' }),
+      )
+      const other = new Error('boom')
+      expect(() => rethrowBookingOverlap(other)).toThrow(other)
+    })
+
+    it('answers 404 for another centre ids in the body (XC-3)', async () => {
+      const res = await hold('test-customer', { ...squash(1, '19:00'), resourceId: SEVER_COURT }).expect(404)
+      expect(res.body).toEqual(RECORD_NOT_FOUND)
+      const activity = await hold('test-customer', { ...squash(1, '19:00'), activityId: ACT.severTennis }).expect(404)
+      expect(activity.body).toEqual(RECORD_NOT_FOUND)
+    })
+  })
+
+  describe(`[POST] ${confirmOf(':bookingId')}`, () => {
+    it('401 without a token and with a garbage token', async () => {
+      await expectSignedIn(app, 'post', url(confirmOf(UNKNOWN_ID)))
+    })
+
+    it('confirms with pay later: re-quoted lines with add-ons, charge due at the end, event, e-mail row (200)', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      const priced = await price('test-customer', {
+        ...squash(1, '19:00'),
+        addOns: [{ addOnId: RAKETA, quantity: 1 }],
+      }).expect(200)
+      const res = await confirm(
+        'test-customer',
+        heldBooking.id,
+        confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
+      ).expect(200)
+      expect(res.body).toEqual({
+        id: heldBooking.id,
+        status: 'confirmed_unpaid',
+        ...KURT_1_AT_19,
+        participants: [{ firstName: 'Jana', lastName: 'Nováková' }],
+        lines: [
+          {
+            kind: 'court_time',
+            label: null,
+            addOnId: null,
+            quantity: 60,
+            unitPriceMinor: 32000,
+            amountMinor: 32000,
+            vatRateBp: 2100,
+            startsAt: '2026-11-12T18:00:00.000Z',
+            endsAt: '2026-11-12T19:00:00.000Z',
+          },
+          {
+            kind: 'add_on',
+            label: 'Zapůjčení rakety',
+            addOnId: RAKETA,
+            quantity: 1,
+            unitPriceMinor: 5000,
+            amountMinor: 5000,
+            vatRateBp: 2100,
+            startsAt: null,
+            endsAt: null,
+          },
+        ],
+        totalMinor: 37000,
+        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 37000 },
+        fee: null,
+        qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+        emailQueued: true,
+      })
+      const accountId = await accountIdOf(db, 'test-customer')
+      expect(await booking(heldBooking.id)).toMatchObject({
+        status: 'confirmed_unpaid',
+        holdExpiresAt: null,
+        payLater: true,
+        version: 1,
+        order: { status: 'open' },
+        orderLines: [
+          { kind: 'court_time', amountMinor: 32000 },
+          { kind: 'add_on', label: 'Zapůjčení rakety', addOnId: RAKETA, quantity: 1, amountMinor: 5000 },
+        ],
+        events: [
+          { kind: 'created' },
+          {
+            kind: 'status_changed',
+            fromStatus: 'held',
+            toStatus: 'confirmed_unpaid',
+            actorKind: 'customer',
+            actorAccountId: accountId,
+          },
+        ],
+      })
+      expect(await dueParts(heldBooking.id)).toEqual([
+        { seq: 1, purpose: 'charge', amountMinor: 37000, dueAt: new Date('2026-11-12T19:00:00.000Z') },
+      ])
+      expect(await outbox()).toEqual([
+        {
+          kind: 'booking_confirmed',
+          dedupeKey: `booking_confirmed:${heldBooking.id}`,
+          recipientProfileId: PEOPLE_IDS.jihCustomer,
+          payload: { bookingId: heldBooking.id },
+        },
+      ])
+      // Confirmed is not held: a second confirmation and a release answer 409, the lines stay (PRC-7).
+      const again = await confirm(
+        'test-customer',
+        heldBooking.id,
+        confirmBody(priced.body.fingerprint as string),
+      ).expect(409)
+      expect(again.body).toEqual(
+        error(409, 'BOOKING_NOT_HELD', 'The booking is no longer held: it was confirmed or released.'),
+      )
+      await release('test-customer', heldBooking.id).expect(409)
+      expect((await booking(heldBooking.id)).orderLines).toHaveLength(2)
+      await onJih((tx) => tx.notificationOutbox.deleteMany())
+    })
+
+    it("answers 404 for another customer's booking and an unknown id, never 403 (XC-3)", async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      for (const [identity, id] of [
+        ['test-customer-trusted', heldBooking.id],
+        ['test-customer', UNKNOWN_ID],
+      ] as const) {
+        const res = await confirm(identity, id, confirmBody(heldBooking.price.fingerprint)).expect(404)
+        expect(res.body).toEqual(error(404, 'NOT_FOUND', 'The booking was not found.'))
+      }
+    })
+
+    it('rejects undeclared fields and a malformed fingerprint (400)', async () => {
+      const res = await confirm('test-customer', UNKNOWN_ID, {
+        ...confirmBody('nope'),
+        totalMinor: 1,
+        status: 'confirmed_paid',
+      }).expect(400)
+      expect(res.body).toEqual(
+        invalid([
+          'property totalMinor should not exist',
+          'property status should not exist',
+          'expectedFingerprint must be 64 lower-case hex digits.',
+        ]),
+      )
+      const method = await confirm('test-customer', UNKNOWN_ID, confirmBody('0'.repeat(64), { remainder: 'gateway' }))
+      expect(method.status).toBe(400)
+    })
+
+    it('answers 409 HOLD_EXPIRED once the hold ran out, even before the sweep', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      freezeDate(new Date(Date.parse(NOW) + 15 * MINUTE).toISOString())
+      const res = await confirm('test-customer', heldBooking.id, confirmBody(heldBooking.price.fingerprint)).expect(409)
+      expect(res.body).toEqual(
+        error(409, 'HOLD_EXPIRED', 'The time held for this booking ran out; choose the time again.'),
+      )
+    })
+
+    it('answers 409 PAYMENT_METHOD_UNAVAILABLE when pay later no longer applies at confirmation', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      await onJih((tx) =>
+        tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { payLaterAllowed: false } }),
+      )
+      try {
+        const res = await confirm('test-customer', heldBooking.id, confirmBody(heldBooking.price.fingerprint)).expect(
+          409,
+        )
+        expect(res.body).toEqual(
+          error(409, 'PAYMENT_METHOD_UNAVAILABLE', 'This payment method is not available for this booking.'),
+        )
+      } finally {
+        await onJih((tx) =>
+          tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { payLaterAllowed: true } }),
+        )
+      }
+    })
+
+    it('accepts only add-ons offered online (400 ADD_ON_NOT_OFFERED)', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      await onJih((tx) => tx.addOn.update({ where: { id: MICE }, data: { onlineEnabled: false } }))
+      try {
+        const res = await confirm(
+          'test-customer',
+          heldBooking.id,
+          confirmBody(heldBooking.price.fingerprint, { addOns: [{ addOnId: MICE, quantity: 1 }] }),
+        ).expect(400)
+        expect(res.body).toEqual(error(400, 'ADD_ON_NOT_OFFERED', 'The add-on is offered at the reception only.'))
+      } finally {
+        await onJih((tx) => tx.addOn.update({ where: { id: MICE }, data: { onlineEnabled: true } }))
+      }
+    })
+
+    it('asks for a bumped terms version at checkout and records the consent (source checkout)', async () => {
+      await onJih((tx) => tx.centreSite.updateMany({ data: { termsVersion: 2 } }))
+      try {
+        const res = await hold('test-customer', squash(1, '19:00')).expect(201)
+        expect(res.body.termsConsent).toEqual({ version: 2 })
+        const fingerprint = res.body.price.fingerprint as string
+        const refused = await confirm('test-customer', res.body.id as string, confirmBody(fingerprint)).expect(409)
+        expect(refused.body).toEqual(
+          error(409, 'TERMS_CONSENT_REQUIRED', 'The centre has new terms to accept first.', ['2']),
+        )
+        await confirm(
+          'test-customer',
+          res.body.id as string,
+          confirmBody(fingerprint, { acceptTermsVersion: 1 }),
+        ).expect(409)
+        await confirm(
+          'test-customer',
+          res.body.id as string,
+          confirmBody(fingerprint, { acceptTermsVersion: 2 }),
+        ).expect(200)
+        const consent = await onJih((tx) =>
+          tx.consentRecord.findFirstOrThrow({
+            where: { customerProfileId: PEOPLE_IDS.jihCustomer, kind: 'terms' },
+            orderBy: { id: 'desc' },
+            select: { granted: true, source: true, termsVersion: true },
+          }),
+        )
+        expect(consent).toEqual({ granted: true, source: 'checkout', termsVersion: 2 })
+        // Accepted once: the next hold asks nothing.
+        const next = await hold('test-customer', squash(2, '19:00')).expect(201)
+        expect(next.body.termsConsent).toBeNull()
+      } finally {
+        await onJih(async (tx) => {
+          await tx.centreSite.updateMany({ data: { termsVersion: 1 } })
+          await tx.notificationOutbox.deleteMany()
+        })
+      }
+    })
+
+    it('loses a race to a concurrent writer with 409, never 404, and rolls the replaced draft back', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      const orders = app.get(OrdersService)
+      const replaceDraft = orders.replaceDraft.bind(orders)
+      const priced = await price('test-customer', { ...squash(1, '19:00'), addOns: [{ addOnId: RAKETA, quantity: 1 }] })
+      // A writer that changes the booking between the confirmation's read and its version-checked update.
+      jest.spyOn(orders, 'replaceDraft').mockImplementationOnce(async (tx, orderId, input) => {
+        await tx.booking.updateMany({ where: { orderId }, data: { version: { increment: 1 } } })
+        return replaceDraft(tx, orderId, input)
+      })
+      const raced = await confirm(
+        'test-customer',
+        heldBooking.id,
+        confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
+      ).expect(409)
+      expect(raced.body).toEqual(
+        error(409, 'BOOKING_NOT_HELD', 'The booking is no longer held: it was confirmed or released.'),
+      )
+      expect(await booking(heldBooking.id)).toMatchObject({
+        status: 'held',
+        version: 0,
+        orderLines: [{ kind: 'court_time', amountMinor: 32000 }],
+        events: [{ kind: 'created' }],
+      })
+      expect(await outbox()).toEqual([])
+    })
+
+    it('answers 409 PRICE_CHANGED after a superseding list, and keeps a confirmed booking at its price (PRC-7)', async () => {
+      const admin = (method: 'post', path: string, body?: object) =>
+        request(server())
+          [method](url(`/${PRICING_PATH}/${PRICE_LISTS_PATH}${path}`))
+          .set(getAuthHeader('test-centre-admin'))
+          .send(body)
+      const list = (amountMinor: number, validFrom: string, supersedesId: string | null) => ({
+        activityId: ACT.badminton,
+        supersedesId,
+        name: 'Badminton',
+        validFrom,
+        validTo: null,
+        unit: 'per_hour',
+        vatRateBp: 2100,
+        surfaceFilter: null,
+        indoorFilter: null,
+        rows: [
+          {
+            weekdays: [1, 2, 3, 4, 5, 6, 7],
+            publicHoliday: false,
+            startMinute: 420,
+            endMinute: 1320,
+            cells: [{ groupId: defaultGroupId, amountMinor }],
+          },
+        ],
+        surcharges: [],
+      })
+      const publish = async (body: object): Promise<string> => {
+        const created = await admin('post', '', body).expect(201)
+        await admin('post', `/${created.body.id as string}/${PUBLISH_PATH}`).expect(200)
+        return created.body.id as string
+      }
+      await onJih((tx) => tx.activity.update({ where: { id: ACT.badminton }, data: { payLaterAllowed: true } }))
+      const first = await publish(list(30000, TODAY, null))
+      const badminton = (time: string, resource = BADMINTON_KURT_1) => ({
+        activityId: ACT.badminton,
+        resourceId: resource,
+        startsAt: jihAt(D, time).toISOString(),
+        minutes: 60,
+      })
+      const confirmed = await held('test-customer-watch', badminton('10:00'))
+      await confirm('test-customer-watch', confirmed.id, confirmBody(confirmed.price.fingerprint)).expect(200)
+      const pending = await held('test-customer', badminton('12:00'))
+      expect(pending.price.totalMinor).toBe(30000)
+
+      await publish(list(35000, addDays(TODAY, 1), first))
+      const changed = await confirm('test-customer', pending.id, confirmBody(pending.price.fingerprint)).expect(409)
+      const now = await price('test-customer', badminton('12:00')).expect(200)
+      expect(now.body.totalMinor).toBe(35000)
+      expect(changed.body).toEqual(
+        error(409, 'PRICE_CHANGED', 'The price has changed since it was shown.', [
+          '35000',
+          now.body.fingerprint as string,
+        ]),
+      )
+      // The shown price is the charged price: confirming the new fingerprint charges 350.
+      const ok = await confirm('test-customer', pending.id, confirmBody(now.body.fingerprint as string)).expect(200)
+      expect(ok.body.totalMinor).toBe(35000)
+      // PRC-7: the booking confirmed before the change keeps its lines.
+      expect((await booking(confirmed.id)).orderLines).toEqual([
+        { kind: 'court_time', label: null, addOnId: null, quantity: 60, amountMinor: 30000 },
+      ])
+      await onJih(async (tx) => {
+        await tx.activity.update({ where: { id: ACT.badminton }, data: { payLaterAllowed: false } })
+        await tx.notificationOutbox.deleteMany()
+      })
+    })
+  })
+
+  describe(`[DELETE] ${holdOf(':bookingId')}`, () => {
+    it('401 without a token and with a garbage token', async () => {
+      await expectSignedIn(app, 'delete', url(holdOf(UNKNOWN_ID)))
+    })
+
+    it('releases an own hold (204): expired, hold_released, order cancelled, no e-mail; idempotent', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      await release('test-customer', heldBooking.id).expect(204)
+      expect(await booking(heldBooking.id)).toMatchObject({
+        status: 'expired',
+        order: { status: 'cancelled' },
+        events: [{ kind: 'created' }, { kind: 'hold_released', fromStatus: 'held', toStatus: 'expired' }],
+      })
+      await release('test-customer', heldBooking.id).expect(204)
+      expect((await booking(heldBooking.id)).events).toHaveLength(2)
+      expect(await outbox()).toEqual([])
+    })
+
+    it('releases a stale hold too, and answers 404 for another customer and an unknown id', async () => {
+      const heldBooking = await held('test-customer', squash(1, '19:00'))
+      await release('test-customer-trusted', heldBooking.id).expect(404)
+      await release('test-customer', UNKNOWN_ID).expect(404)
+      freezeDate(new Date(Date.parse(NOW) + 20 * MINUTE).toISOString())
+      await release('test-customer', heldBooking.id).expect(204)
+      expect((await booking(heldBooking.id)).events.map((event) => event.kind)).toEqual(['created', 'hold_released'])
+    })
+  })
+})

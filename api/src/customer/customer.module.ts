@@ -16,5 +16,6 @@ import { WalkInService } from './walk-in.service'
   imports: [AuthModule, IdentityModule, LoggingModule, TenancyModule],
   controllers: [MeController, WalkInController],
   providers: [MeService, MeMapper, ConsentService, WalkInService, WalkInMapper],
+  exports: [ConsentService],
 })
 export class CustomerModule {}

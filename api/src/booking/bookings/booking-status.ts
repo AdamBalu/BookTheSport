@@ -16,7 +16,7 @@ interface StatusRow {
 }
 
 /** A `held` row past its `holdExpiresAt` is expired for every reader before the sweep writes it (Choice 43). */
-function effectiveStatus(row: StatusRow, now: Date): BookingStatusValue {
+export function effectiveStatus(row: StatusRow, now: Date): BookingStatusValue {
   return row.status === 'held' && row.holdExpiresAt !== null && row.holdExpiresAt <= now ? 'expired' : row.status
 }
 

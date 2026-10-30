@@ -21,8 +21,8 @@ import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
+import { BookingCheckoutService } from '../bookings/checkout.service'
 import { BookingEligibilityService } from '../bookings/eligibility.service'
-import { payLaterReason } from '../bookings/pay-later'
 import { nearestStartsOf, spaceOf } from './alternatives'
 import {
   BookingActivityDto,
@@ -111,6 +111,7 @@ export class BookingAvailabilityService {
     private readonly availability: AvailabilityService,
     private readonly pricing: PricingQuoteService,
     private readonly eligibility: BookingEligibilityService,
+    private readonly checkout: BookingCheckoutService,
     private readonly mapper: BookingAvailabilityMapper,
   ) {}
 
@@ -217,14 +218,12 @@ export class BookingAvailabilityService {
     const checkout =
       profileId === null
         ? null
-        : {
-            payLaterReason: await payLaterReason(this.txHost.tx, {
-              profileId,
-              activityId: body.activityId,
-              date: localPartsOf(startsAt, calendar.tz).date,
-              now: calendar.now,
-            }),
-          }
+        : await this.checkout.options(this.txHost.tx, {
+            profileId,
+            activityId: body.activityId,
+            date: localPartsOf(startsAt, calendar.tz).date,
+            now: calendar.now,
+          })
     return this.mapper.mapPriceToDto(quote, { checkout })
   }
 

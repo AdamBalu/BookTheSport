@@ -8,3 +8,10 @@ export const DAYS_PATH = 'days'
 export const DAY_PATH = 'day'
 export const SLOTS_PATH = 'slots'
 export const PRICE_PATH = 'price'
+
+// Holds and confirmation (customer-booking T3).
+export const BOOKINGS_PATH = 'bookings'
+export const BOOKINGS_TAG = 'bookings'
+export const BOOKING_PARAM = 'bookingId'
+export const CONFIRM_PATH = 'confirm'
+export const HOLD_PATH = 'hold'
