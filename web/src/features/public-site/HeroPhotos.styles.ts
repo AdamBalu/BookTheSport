@@ -39,12 +39,14 @@ export const Photo = styled('img')({
 })
 
 // Previous / next on the photo: 44 px targets on the paper, at the box's vertical middle.
+// Centred by auto margins, not a translate: the theme's press scale replaces `transform` and would move the button.
 export const StepButton = styled(IconButton, { shouldForwardProp: (prop) => prop !== 'side' })<{
   side: 'start' | 'end'
 }>(({ theme, side }) => ({
   position: 'absolute',
-  top: '50%',
-  transform: 'translateY(-50%)',
+  top: 0,
+  bottom: 0,
+  marginBlock: 'auto',
   [side === 'start' ? 'left' : 'right']: theme.spacing(layout.gap / 2),
   backgroundColor: theme.vars.palette.background.paper,
   boxShadow: theme.vars.palette.shadow.card,

@@ -34,19 +34,16 @@ export const enterAnimation = (distance: number, delay = 0): CSSObject => ({
   [reducedMotion]: { animation: `${fade} ${ms(motion.enter / 2)} linear ${ms(delay / 2)} backwards` },
 })
 
-// Children rise one after another; from the cap on they enter together with the last staggered one.
+// The step-th item of a sequence rises after the ones before it; from the cap on, together with the last staggered one.
+export const staggeredEnter = (step: number): CSSObject =>
+  enterAnimation(motion.rise, Math.min(step, motion.staggerCap - 1) * motion.stagger)
+
 // :nth-of-type, not :nth-child, which emotion warns about; staggered children share one tag.
 export const staggerChildren = (): CSSObject => {
   const steps = Array.from({ length: motion.staggerCap }, (_, index) => index)
   return Object.fromEntries([
-    ...steps.map((index) => [
-      `& > :nth-of-type(${(index + 1).toString()})`,
-      enterAnimation(motion.rise, index * motion.stagger),
-    ]),
-    [
-      `& > :nth-of-type(n + ${(motion.staggerCap + 1).toString()})`,
-      enterAnimation(motion.rise, (motion.staggerCap - 1) * motion.stagger),
-    ],
+    ...steps.map((index) => [`& > :nth-of-type(${(index + 1).toString()})`, staggeredEnter(index)]),
+    [`& > :nth-of-type(n + ${(motion.staggerCap + 1).toString()})`, staggeredEnter(motion.staggerCap)],
   ]) as CSSObject
 }
 

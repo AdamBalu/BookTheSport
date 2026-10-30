@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { act, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { motion } from 'src/app/motion'
 import { severCentre } from 'src/test/fixtures/centre-context'
 import {
   jihOpeningHours,
@@ -14,6 +15,7 @@ import {
 import { jihPublicSite, publicSiteHandler, severPublicSite } from 'src/test/mocks/publicSite.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { emotionCss } from 'src/test/viewport'
 
 import { PublicHomeView } from './PublicHomeView'
 
@@ -36,6 +38,20 @@ const renderHome = (
   )
   return { authorization, ...renderWithProviders(<PublicHomeView />, { signedIn: false, ...options }) }
 }
+
+// jsdom resolves no var() in a border shorthand: match the emitted rules that draw the divider hairline instead.
+const hairlined = (element: Element) =>
+  emotionCss()
+    .split('}')
+    .map((rule) => rule.split('{'))
+    .some(([selector = '', declarations = '']) => {
+      if (!declarations.includes('border-top:1px solid var(--mui-palette-divider)')) return false
+      try {
+        return element.matches(selector.trim())
+      } catch {
+        return false
+      }
+    })
 
 const hoursCard = async (name = 'Opening hours') => within(await screen.findByRole('region', { name }))
 
@@ -116,6 +132,45 @@ describe('PublicOpeningHours', () => {
     expect(times.slice(7)).toEqual(['8:00–20:00', 'Closed'])
   })
 
+  it('lets the week rise row by row on opening, fades it only under reduced motion, and closes it at once', async () => {
+    renderHome(jihOpeningHours)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) })
+    const card = await hoursCard()
+    const toggle = card.getByRole('button', { name: 'Whole week' })
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAccessibleName('Hide')
+    const row = (index: number) => card.getAllByRole('term')[index]?.parentElement ?? document.body
+    const animation = (element: Element) => getComputedStyle(element).animation
+    const delay = (step: number) => `${motion.ease} ${(step * motion.stagger).toString()}ms backwards`
+    expect(animation(row(0))).toContain(`${motion.enter.toString()}ms ${delay(0)}`)
+    expect(animation(row(1))).toContain(delay(1))
+    expect(animation(card.getByText('Exceptions'))).toContain(delay(7))
+    expect(animation(row(8))).toContain(delay(motion.staggerCap - 1))
+    expect(hairlined(row(0))).toBe(false)
+    expect([1, 2, 6, 8].map((index) => hairlined(row(index)))).toEqual([true, true, true, true])
+
+    const css = emotionCss()
+    const rowClass = Array.from(row(1).classList).find((name) => css.includes(`.${name}{`)) ?? ''
+    const marker = `@media (prefers-reduced-motion: reduce){.${rowClass}{`
+    expect(css).toContain(marker)
+    const reduced = css.slice(css.indexOf(marker)).split('}}')[0] ?? ''
+    const [fadeName = '', ...timing] = reduced.split(';animation:')[1]?.split(';')[0]?.split(' ') ?? []
+    expect(timing.join(' ')).toBe(
+      `${(motion.enter / 2).toString()}ms linear ${(motion.stagger / 2).toString()}ms backwards`,
+    )
+    const fade = css.slice(css.indexOf(`@keyframes ${fadeName}{`)).split('}}')[0] ?? ''
+    expect(fade).toContain('opacity:0')
+    expect(fade).not.toContain('transform')
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAccessibleName('Whole week')
+    expect(card.queryByRole('term')).not.toBeInTheDocument()
+  })
+
   it('draws the mockup copy in Czech: today, the week and the exceptions', async () => {
     await act(() => getI18n().changeLanguage('cs'))
     renderHome(jihOpeningHours)
@@ -139,6 +194,7 @@ describe('PublicOpeningHours', () => {
       '24.–26. 12. · Vánoce',
     ])
     expect(card.getByText('Výjimky')).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Skrýt' })).toHaveAttribute('aria-expanded', 'true')
     expect(card.getByText('Zavřeno')).toBeInTheDocument()
   })
 

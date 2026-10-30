@@ -60,13 +60,13 @@ export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) 
           setExpanded(!expanded)
         }}
       >
-        <span>{t('publicHome.hours.week')}</span>
+        <span>{expanded ? t('publicHome.hours.hideWeek') : t('publicHome.hours.week')}</span>
         <ChevronDownIcon />
       </WeekToggle>
       <Expand id={expandId} hidden={!expanded}>
         <Hours>
-          {week.map(({ weekday, ranges }) => (
-            <HourRow key={weekday} today={weekday === todayWeekday}>
+          {week.map(({ weekday, ranges }, step) => (
+            <HourRow key={weekday} step={step} today={weekday === todayWeekday}>
               <dt>
                 {weekdayName(weekday, i18n.language)}
                 {weekday === todayWeekday && (
@@ -82,10 +82,10 @@ export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) 
         </Hours>
         {exceptions.length > 0 && (
           <>
-            <ExceptionsTitle>{t('publicHome.hours.exceptions')}</ExceptionsTitle>
+            <ExceptionsTitle step={week.length}>{t('publicHome.hours.exceptions')}</ExceptionsTitle>
             <Hours>
-              {exceptions.map((exception) => (
-                <HourRow key={`${exception.dateFrom}:${exception.dateTo}`}>
+              {exceptions.map((exception, index) => (
+                <HourRow key={`${exception.dateFrom}:${exception.dateTo}`} step={week.length + 1 + index}>
                   <dt>
                     {t('publicHome.hours.exception', {
                       dates: formatExceptionDates(exception, i18n.language, t),

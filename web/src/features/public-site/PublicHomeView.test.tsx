@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { motion } from 'src/app/motion'
 import { START_ROUTE } from 'src/app/routes'
 import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
 import {
@@ -12,6 +13,7 @@ import {
 } from 'src/test/mocks/publicSite.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { emotionCss } from 'src/test/viewport'
 
 import { PublicHomeView } from './PublicHomeView'
 
@@ -25,6 +27,15 @@ const renderHome = (site: PublicSiteDto, options: Parameters<typeof renderWithPr
     }),
   )
   return { authorization, ...renderWithProviders(<PublicHomeView />, { signedIn: false, ...options }) }
+}
+
+// The `transform` of every emitted :active rule on one of the element's classes, also those under @media.
+const pressedTransforms = (element: Element) => {
+  const css = emotionCss()
+  return Array.from(element.classList)
+    .flatMap((name) => css.split(`.${name}:active{`).slice(1))
+    .map((rule) => /(?:^|;)transform:([^;}]+)/u.exec(rule.split('}')[0] ?? '')?.[1] ?? '')
+    .filter((transform) => transform !== '')
 }
 
 describe('PublicHomeView', () => {
@@ -127,5 +138,18 @@ describe('PublicHomeView', () => {
     renderHome({ ...jihPublicSite, photos: jihPublicSite.photos.slice(0, 1) })
     expect(await screen.findByRole('region', { name: 'Photos of the centre' })).not.toHaveAttribute('tabindex')
     expect(screen.queryByRole('button', { name: 'Next photo' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the arrows in place while pressed: centred by margins, so the press scale replaces no positioning', async () => {
+    renderHome(jihPublicSite)
+
+    for (const name of ['Previous photo', 'Next photo']) {
+      const arrow = await screen.findByRole('button', { name })
+      expect(arrow).toHaveStyle({ position: 'absolute', top: '0px', bottom: '0px' })
+      expect(getComputedStyle(arrow).transform).toMatch(/^(none)?$/u)
+      const pressed = pressedTransforms(arrow)
+      expect(pressed).toContain(`scale(${motion.pressScale.toString()})`)
+      expect(pressed.every((transform) => /^(none|scale\([\d.]+\))$/u.test(transform))).toBe(true)
+    }
   })
 })

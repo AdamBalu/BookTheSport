@@ -1,6 +1,7 @@
 import { ButtonBase } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
+import { staggeredEnter } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -45,6 +46,8 @@ export const WeekToggle = styled(ButtonBase)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
+// Mockup [data-expand]: on every opening the rows and the exceptions title rise in turn, while closing is instant.
+// [hidden] is display: none, and leaving it starts the CSS animations over.
 export const Expand = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
@@ -55,20 +58,22 @@ export const Expand = styled('div')(({ theme }) => ({
 // Mockup .hours / .hrow: label and hours on one line, hairlines between the rows, today in bold.
 export const Hours = styled('dl')({ display: 'flex', flexDirection: 'column', margin: 0 })
 
-export const HourRow = styled('div', { shouldForwardProp: (prop) => prop !== 'today' })<{ today?: boolean }>(
-  ({ theme, today = false }) => ({
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: theme.spacing(layout.gap),
-    minHeight: hours.rowHeight,
-    fontSize: px(tokens.type.label.size),
-    fontWeight: today ? tokens.type.button.weight : tokens.type.body.weight,
-    '& + &': { borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}` },
-    '& dt, & dd': { margin: 0 },
-    '& dd': { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
-  }),
-)
+export const HourRow = styled('div', { shouldForwardProp: (prop) => prop !== 'today' && prop !== 'step' })<{
+  step: number
+  today?: boolean
+}>(({ theme, step, today = false }) => ({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  minHeight: hours.rowHeight,
+  fontSize: px(tokens.type.label.size),
+  fontWeight: today ? tokens.type.button.weight : tokens.type.body.weight,
+  '&:not(:first-of-type)': { borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}` },
+  '& dt, & dd': { margin: 0 },
+  '& dd': { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+  ...staggeredEnter(step),
+}))
 
 export const TodayBadge = styled(StatusBadge)(({ theme }) => ({
   height: hours.todayBadgeHeight,
@@ -77,7 +82,10 @@ export const TodayBadge = styled(StatusBadge)(({ theme }) => ({
   verticalAlign: 'middle',
 }))
 
-export const ExceptionsTitle = styled('p')(({ theme }) => ({
-  ...theme.typography.subtitle1,
-  margin: theme.spacing(3, 0, 0),
-}))
+export const ExceptionsTitle = styled('p', { shouldForwardProp: (prop) => prop !== 'step' })<{ step: number }>(
+  ({ theme, step }) => ({
+    ...theme.typography.subtitle1,
+    margin: theme.spacing(3, 0, 0),
+    ...staggeredEnter(step),
+  }),
+)

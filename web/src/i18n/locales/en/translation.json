@@ -368,6 +368,7 @@
       "open": "Open",
       "closed": "Closed",
       "week": "Whole week",
+      "hideWeek": "Hide",
       "todayBadge": "Today",
       "exceptions": "Exceptions",
       "exception": "{{dates}} · {{reason}}",
