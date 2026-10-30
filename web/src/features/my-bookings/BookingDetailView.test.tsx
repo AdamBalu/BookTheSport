@@ -1,0 +1,171 @@
+import { Route, Routes } from 'react-router'
+import { screen, waitFor, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { MY_BOOKING_ROUTE } from 'src/app/routes'
+import { freezeDate } from 'src/test/clock'
+import {
+  cancelHandler,
+  myBooking,
+  myBookingHandler,
+  NOW,
+  preview,
+  SQUASH_K2_ID,
+  SQUASH_K3_ID,
+} from 'src/test/mocks/myBookings.mock'
+import { failure } from 'src/test/mocks/respond'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { BookingDetailView } from './BookingDetailView'
+import { myBookingPath } from './myBookings.queries'
+
+import type { MyBookingDto } from 'src/api/model'
+
+const cancelled = myBooking({ status: 'cancelled', qrToken: null, cancellation: null, fee: null })
+
+const renderDetail = (answers: (MyBookingDto | Response)[], cancelAnswer: MyBookingDto | Response = cancelled) => {
+  const bodies: unknown[] = []
+  server.use(myBookingHandler(answers), cancelHandler(bodies, cancelAnswer))
+  renderWithProviders(
+    <Routes>
+      <Route path={MY_BOOKING_ROUTE} element={<BookingDetailView />} />
+    </Routes>,
+    { route: myBookingPath(SQUASH_K2_ID) },
+  )
+  return { user: userEvent.setup(), bodies }
+}
+
+describe('BookingDetailView', () => {
+  freezeDate(NOW)
+
+  it('shows the code, the player, the payment at the desk and the fee tier now (G22)', async () => {
+    renderDetail([myBooking()])
+
+    expect(await screen.findByRole('heading', { name: 'Squash · Kurt 2' })).toBeInTheDocument()
+    expect(screen.getByText('Today · Fri 30/10 · 18:00–19:00')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Code for the reception' })).toBeInTheDocument()
+    expect(screen.getByText('Jana Nováková')).toBeInTheDocument()
+    expect(screen.getByText('none')).toBeInTheDocument()
+    expect(screen.getByText(/^At the reception · CZK\s370$/)).toBeInTheDocument()
+    expect(screen.getByText('Cancelling now costs 50 %. It was free until Thu 29/10 18:00.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument()
+  })
+
+  it('cancels an unpaid booking inside a tier, saying the fee becomes a debt', async () => {
+    const { user, bodies } = renderDetail([myBooking(), cancelled])
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+
+    const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
+    expect(within(sheet).getByText(/^Cancelling 8 h ahead: 50 % fee =/)).toHaveTextContent(/= CZK\s185$/)
+    expect(
+      within(sheet).getByText(/^The CZK\s185 fee is recorded as a debt\. Online booking pauses until you pay it\.$/),
+    ).toBeInTheDocument()
+    expect(within(sheet).getByRole('row', { name: /less than 12 h · now/ })).toBeInTheDocument()
+    expect(within(sheet).getByRole('row', { name: /24 h or more ahead free/ })).toBeInTheDocument()
+    expect(within(sheet).getByRole('row', { name: /no-show 100 %/ })).toBeInTheDocument()
+    expect(within(sheet).queryByText(/refund|credit/i)).not.toBeInTheDocument()
+
+    await user.click(within(sheet).getByRole('button', { name: /^Cancel and record the CZK\s185 fee$/ }))
+
+    expect(await screen.findByText('The booking is cancelled.')).toBeInTheDocument()
+    expect(bodies).toEqual([{ expectedFeeMinor: 18500 }])
+    expect(screen.getByText('Cancelled')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Code for the reception' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+
+  it('refreshes the sheet with the new fee when it changed meanwhile (G26)', async () => {
+    const later = myBooking({ cancellation: preview({ currentMinutes: 360, feeMinor: 27750, becomesDebt: true }) })
+    const { user, bodies } = renderDetail([myBooking(), later], failure(409, 'FEE_CHANGED', ['27750']))
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+    await user.click(screen.getByRole('button', { name: /^Cancel and record the CZK\s185 fee$/ }))
+
+    const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
+    expect(
+      await within(sheet).findByText('The cancellation fee changed in the meantime. This is the current amount.'),
+    ).toBeInTheDocument()
+    expect(await within(sheet).findByRole('button', { name: /^Cancel and record the CZK\s277\.50 fee$/ })).toBeVisible()
+    expect(within(sheet).getByRole('row', { name: /less than 6 h · now/ })).toBeInTheDocument()
+    expect(bodies).toEqual([{ expectedFeeMinor: 18500 }])
+  })
+
+  it('cancels a free booking of an order of two courts and says the other court stays booked (G23, G43)', async () => {
+    const free = myBooking({
+      siblings: [{ id: SQUASH_K3_ID, resourceName: 'Kurt 3' }],
+      cancellation: preview({ freeUntil: '2026-10-31T17:00:00.000Z' }),
+    })
+    const { user } = renderDetail([free])
+
+    expect(await screen.findByText('Cancelling is free now, until Sat 31/10 18:00.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Booked together with Kurt 3' })).toHaveAttribute(
+      'href',
+      myBookingPath(SQUASH_K3_ID),
+    )
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+
+    const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
+    expect(within(sheet).getByText('Cancelling 8 h ahead: no fee')).toBeInTheDocument()
+    expect(within(sheet).getByText('Kurt 3 stays booked.')).toBeInTheDocument()
+    expect(within(sheet).getByRole('row', { name: /24 h or more ahead · now free/ })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Keep the booking' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  it('offers no online cancellation of a paid booking and promises no refund (G24)', async () => {
+    renderDetail([
+      myBooking({
+        status: 'confirmed_paid',
+        payment: { state: 'paid', payLater: false, settledMinor: 37000, outstandingMinor: 0 },
+        cancellation: preview({ allowed: false, reason: 'refund_unavailable', feeMinor: 18500, refundMinor: 18500 }),
+      }),
+    ])
+
+    expect(
+      await screen.findByText('A paid booking can only be cancelled at the reception for now.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/^Paid · CZK\s370$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Code for the reception' })).toBeInTheDocument()
+  })
+
+  it('shows a cancelled booking with its debt, without the code or actions (G25)', async () => {
+    renderDetail([
+      myBooking({
+        status: 'cancelled',
+        qrToken: null,
+        cancellation: null,
+        fee: { amountMinor: 15000, outstandingMinor: 15000 },
+      }),
+    ])
+
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument()
+    expect(screen.getByText('Cancellation fee')).toBeInTheDocument()
+    expect(screen.getByText(/^Owed CZK\s150$/)).toBeInTheDocument()
+    expect(screen.getByText('Pay the fee at the reception. Until then you cannot book online.')).toBeInTheDocument()
+    expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Code for the reception' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).not.toBeInTheDocument()
+  })
+
+  it('tells why when the api refuses the cancellation', async () => {
+    const { user } = renderDetail([myBooking()], failure(409, 'CANCELLATION_NOT_ALLOWED'))
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+    await user.click(screen.getByRole('button', { name: /^Cancel and record/ }))
+
+    expect(await screen.findByText('This booking can no longer be cancelled online.')).toBeInTheDocument()
+  })
+
+  it('is no page for a booking that is not the customer’s', async () => {
+    renderDetail([failure(404, 'NOT_FOUND')])
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+})

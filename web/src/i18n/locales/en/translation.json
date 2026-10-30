@@ -13,7 +13,9 @@
     "openingHours": "Opening hours",
     "customerGroups": "Customer groups",
     "bookingRules": "Booking rules",
-    "priceLists": "Price lists"
+    "priceLists": "Price lists",
+    "myBookings": "My bookings",
+    "myBookingsTab": "Bookings"
   },
   "languages": {
     "cs": "Čeština",
@@ -271,7 +273,10 @@
     "BOOKING_BLOCKED_LIMIT": "Because of repeated late cancellations, please book at the reception for now.",
     "TERMS_CONSENT_REQUIRED": "Please agree to the new terms and conditions first.",
     "HOLD_LIMIT_REACHED_one": "You can have at most {{count}} court in progress at once. Finish or cancel your previous selection.",
-    "HOLD_LIMIT_REACHED_other": "You can have at most {{count}} courts in progress at once. Finish or cancel your previous selection."
+    "HOLD_LIMIT_REACHED_other": "You can have at most {{count}} courts in progress at once. Finish or cancel your previous selection.",
+    "CANCELLATION_NOT_ALLOWED": "This booking can no longer be cancelled online.",
+    "FEE_CHANGED": "The cancellation fee has changed in the meantime.",
+    "REFUND_UNAVAILABLE": "A paid booking can only be cancelled at the reception for now."
   },
   "components": {
     "select": {
@@ -1352,5 +1357,84 @@
     "addOnsFor": "Add-ons · {{resource}}",
     "expiredBody_one": "We released the time. If it is still free, you can choose it again.",
     "expiredBody_other": "We released the courts. If they are still free, you can choose them again."
+  },
+  "myBookings": {
+    "title": "My bookings",
+    "scopeLabel": "Which bookings",
+    "scope": {
+      "upcoming": "Upcoming",
+      "past": "Past"
+    },
+    "loading": "Loading bookings…",
+    "loadError": "The bookings could not be loaded.",
+    "empty": {
+      "upcoming": "You have no upcoming booking.",
+      "past": "You have no past booking yet."
+    },
+    "book": "Book",
+    "loadMore": "Load more",
+    "today": "Today · {{day}}",
+    "booking": "{{activity}} · {{resource}}",
+    "with": "with {{courts}}",
+    "badge": {
+      "paid": "Paid",
+      "unpaid": "Unpaid · {{price}}",
+      "completed": "Played",
+      "cancelled": "Cancelled",
+      "cancelledFee": "Cancelled · fee {{price}}",
+      "noShow": "No-show",
+      "expired": "Expired",
+      "debt": "Owed {{price}}"
+    },
+    "detail": {
+      "title": "Booking",
+      "back": "Back",
+      "player": "Player",
+      "addOns": "Add-ons",
+      "noAddOns": "none",
+      "addOn": "{{name}} · {{count}}×",
+      "payment": "Payment",
+      "paid": "Paid · {{price}}",
+      "payAtDesk": "At the reception · {{price}}",
+      "cancellationFee": "Cancellation fee",
+      "noShowFee": "No-show fee",
+      "together": "Booked together with <b>{{resource}}</b>",
+      "showCode": "Show this code at the reception",
+      "calendar": "Add to calendar",
+      "cancel": "Cancel booking",
+      "feeNow": "Cancelling now costs {{fee}}. It was free until {{until}}.",
+      "freeNow": "Cancelling is free now, until {{until}}.",
+      "freeAlways": "You can cancel free of charge until the game starts.",
+      "started": "The booking has started; it can no longer be cancelled online.",
+      "paidAtDesk": "A paid booking can only be cancelled at the reception for now.",
+      "debt": "Pay the fee at the reception. Until then you cannot book online.",
+      "expired": "The booking was not finished in time; the slot was released."
+    },
+    "cancel": {
+      "title": "Cancel the booking?",
+      "subtitle": "{{booking}} · {{when}}",
+      "aheadPercent": "Cancelling {{ahead}} ahead: {{fee}} fee = <amount/>",
+      "aheadFixed": "Cancelling {{ahead}} ahead: fee <amount/>",
+      "aheadFree": "Cancelling {{ahead}} ahead: no fee",
+      "free": "Cancelling is free.",
+      "debt": "The {{price}} fee is recorded as a debt. Online booking pauses until you pay it.",
+      "stays_one": "{{courts}} stays booked.",
+      "stays_other": "{{courts}} stay booked.",
+      "feeChanged": "The cancellation fee changed in the meantime. This is the current amount.",
+      "confirm": "Cancel booking",
+      "confirmFee": "Cancel and record the {{price}} fee",
+      "cancelled": "Cancelled",
+      "keep": "Keep the booking",
+      "done": "The booking is cancelled."
+    },
+    "tiers": {
+      "when": "Cancelling",
+      "fee": "Fee",
+      "before": "{{threshold}} or more ahead",
+      "lessThan": "less than {{threshold}}",
+      "noShow": "no-show",
+      "free": "free",
+      "now": "{{label}} · now"
+    }
   }
 }

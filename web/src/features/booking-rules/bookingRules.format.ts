@@ -1,8 +1,8 @@
 import { currencySymbol, formatMoney } from 'src/utils/money'
+import { BASIS_POINTS_PER_PERCENT, formatPercent } from 'src/utils/percent'
 
 import type { FeeKind, TimeUnit } from 'src/api/model'
 
-const BASIS_POINTS_PER_PERCENT = 100
 const MINOR_PER_MAJOR = 100
 // A percentage fee is in basis points, at most 100 %.
 export const PERCENT_MAX = 10_000
@@ -60,9 +60,6 @@ export const parseAmount = (text: string, locale: string, currency: string) => {
   if (major.length > MAX_DIGITS) return null
   return Number(major) * MINOR_PER_MAJOR + Number((match[2] ?? '').padEnd(2, '0'))
 }
-
-const formatPercent = (basisPoints: number, locale: string) =>
-  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(basisPoints / BASIS_POINTS_PER_PERCENT)} %`
 
 export const thresholdMinutes = (beforeStart: number, unit: TimeUnit) => beforeStart * MINUTES[unit]
 

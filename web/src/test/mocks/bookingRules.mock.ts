@@ -24,6 +24,7 @@ export const jihRules = (activityIds: string[], groupIds: string[]): BookingRule
     noShow: { feeKind: 'percent', feeValue: 10_000 },
   },
   lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
+  courtLimit: { centre: 2, groups: [] },
 })
 
 type Failure = { status: number; code: ErrorCode; details?: string[] }

@@ -31,7 +31,7 @@ type TierRowsProps = {
 const ROW = 'data-tier-row'
 
 // "Storno poplatky" (BKG-6, G28): "less than N h before the start costs N %", longest threshold first and re-sorted
-// on blur; "Přidat stupeň" adds an empty row before the fixed "Nedostavil se"; a centre without tiers says so.
+// on blur; "Přidat stupeň" adds an empty row before the fixed "Nedostavení"; a centre without tiers says so.
 export const TierRows = ({ control, errors, getValues, clearErrors }: TierRowsProps) => {
   const { t } = useTranslation()
   const format = useRulesFormat()

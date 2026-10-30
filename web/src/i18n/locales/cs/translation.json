@@ -13,7 +13,9 @@
     "openingHours": "Otevírací doba",
     "customerGroups": "Skupiny zákazníků",
     "bookingRules": "Pravidla rezervací",
-    "priceLists": "Ceníky"
+    "priceLists": "Ceníky",
+    "myBookings": "Moje rezervace",
+    "myBookingsTab": "Moje"
   },
   "languages": {
     "cs": "Čeština",
@@ -274,7 +276,10 @@
     "TERMS_CONSENT_REQUIRED": "Nejdřív prosím odsouhlaste nové obchodní podmínky.",
     "HOLD_LIMIT_REACHED_one": "Najednou můžete mít rozpracovaný nejvýš {{count}} kurt. Dokončete nebo zrušte předchozí výběr.",
     "HOLD_LIMIT_REACHED_few": "Najednou můžete mít rozpracované nejvýš {{count}} kurty. Dokončete nebo zrušte předchozí výběr.",
-    "HOLD_LIMIT_REACHED_other": "Najednou můžete mít rozpracovaných nejvýš {{count}} kurtů. Dokončete nebo zrušte předchozí výběr."
+    "HOLD_LIMIT_REACHED_other": "Najednou můžete mít rozpracovaných nejvýš {{count}} kurtů. Dokončete nebo zrušte předchozí výběr.",
+    "CANCELLATION_NOT_ALLOWED": "Tuto rezervaci už online zrušit nejde.",
+    "FEE_CHANGED": "Storno poplatek se mezitím změnil.",
+    "REFUND_UNAVAILABLE": "Zaplacenou rezervaci teď zrušíte jen na recepci."
   },
   "components": {
     "select": {
@@ -1306,7 +1311,7 @@
       "feeLabel": "Poplatek, stupeň {{row}}",
       "remove": "Odebrat stupeň {{row}} ({{threshold}})",
       "removeEmpty": "Odebrat stupeň {{row}}",
-      "noShow": "Nedostavil se",
+      "noShow": "Nedostavení",
       "noShowLabel": "Poplatek za nedostavení",
       "empty": "Žádný stupeň · storno je zdarma až do začátku rezervace",
       "duplicate": "Dva stupně mají stejnou hranici.",
@@ -1387,5 +1392,85 @@
     "expiredBody_one": "Termín jsme uvolnili. Jestli je pořád volný, můžete ho vybrat znovu.",
     "expiredBody_few": "Kurty jsme uvolnili. Jestli jsou pořád volné, můžete je vybrat znovu.",
     "expiredBody_other": "Kurty jsme uvolnili. Jestli jsou pořád volné, můžete je vybrat znovu."
+  },
+  "myBookings": {
+    "title": "Moje rezervace",
+    "scopeLabel": "Které rezervace",
+    "scope": {
+      "upcoming": "Nadcházející",
+      "past": "Proběhlé"
+    },
+    "loading": "Načítám rezervace…",
+    "loadError": "Rezervace se nepodařilo načíst.",
+    "empty": {
+      "upcoming": "Nemáte žádnou nadcházející rezervaci.",
+      "past": "Zatím nemáte žádnou proběhlou rezervaci."
+    },
+    "book": "Rezervovat",
+    "loadMore": "Načíst další",
+    "today": "Dnes · {{day}}",
+    "booking": "{{activity}} · {{resource}}",
+    "with": "spolu s {{courts}}",
+    "badge": {
+      "paid": "Zaplaceno",
+      "unpaid": "Nezaplaceno · {{price}}",
+      "completed": "Proběhlo",
+      "cancelled": "Zrušeno",
+      "cancelledFee": "Zrušeno · storno {{price}}",
+      "noShow": "Nedostavení",
+      "expired": "Vypršela",
+      "debt": "Dluh {{price}}"
+    },
+    "detail": {
+      "title": "Rezervace",
+      "back": "Zpět",
+      "player": "Hráč",
+      "addOns": "Doplňky",
+      "noAddOns": "žádné",
+      "addOn": "{{name}} · {{count}} ks",
+      "payment": "Platba",
+      "paid": "Zaplaceno · {{price}}",
+      "payAtDesk": "Na recepci · {{price}}",
+      "cancellationFee": "Storno poplatek",
+      "noShowFee": "Poplatek za nedostavení",
+      "together": "Rezervováno spolu s <b>{{resource}}</b>",
+      "showCode": "Na recepci ukažte tento kód",
+      "calendar": "Přidat do kalendáře",
+      "cancel": "Zrušit rezervaci",
+      "feeNow": "Teď je storno {{fee}}. Zdarma šlo zrušit do {{until}}.",
+      "freeNow": "Zrušení je teď zdarma, do {{until}}.",
+      "freeAlways": "Zrušit můžete bez poplatku až do začátku hry.",
+      "started": "Rezervace už začala, online ji zrušit nejde.",
+      "paidAtDesk": "Zaplacenou rezervaci teď zrušíte jen na recepci.",
+      "debt": "Poplatek zaplatíte na recepci. Do té doby online rezervovat nejde.",
+      "expired": "Rezervace nebyla dokončena včas, termín se uvolnil."
+    },
+    "cancel": {
+      "title": "Zrušit rezervaci?",
+      "subtitle": "{{booking}} · {{when}}",
+      "aheadPercent": "Rušíte {{ahead}} předem: storno {{fee}} = <amount/>",
+      "aheadFixed": "Rušíte {{ahead}} předem: storno <amount/>",
+      "aheadFree": "Rušíte {{ahead}} předem: bez poplatku",
+      "free": "Zrušení je zdarma.",
+      "debt": "Poplatek {{price}} se zapíše jako dluh. Online rezervace se pozastaví, dokud ho nezaplatíte.",
+      "stays_one": "{{courts}} zůstane rezervovaný.",
+      "stays_few": "{{courts}} zůstanou rezervované.",
+      "stays_other": "{{courts}} zůstanou rezervované.",
+      "feeChanged": "Mezitím se změnil storno poplatek. Ukazujeme aktuální částku.",
+      "confirm": "Zrušit rezervaci",
+      "confirmFee": "Zrušit a zapsat poplatek {{price}}",
+      "cancelled": "Zrušeno",
+      "keep": "Ponechat rezervaci",
+      "done": "Rezervace je zrušená."
+    },
+    "tiers": {
+      "when": "Zrušení",
+      "fee": "Storno",
+      "before": "{{threshold}} a více předem",
+      "lessThan": "méně než {{threshold}}",
+      "noShow": "nedostavení",
+      "free": "zdarma",
+      "now": "{{label}} · teď"
+    }
   }
 }

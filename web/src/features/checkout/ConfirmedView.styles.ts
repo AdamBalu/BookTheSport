@@ -1,21 +1,11 @@
-import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { ListSurface } from 'src/components/ListSurface.styles'
-import { PaperButton } from 'src/components/PaperButton'
 
 const { checkout, space } = mockupTokens
-
-export const Page = styled('div')(({ theme }) => ({
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-  minWidth: 0,
-}))
 
 // The calm success header (mockup .stack centred, data-enter): the check badge and "Rezervováno".
 export const Hero = styled('div')(({ theme }) => ({
@@ -71,14 +61,6 @@ export const Codes = styled('div')(({ theme }) => ({
   [theme.breakpoints.up('md')]: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
 }))
 
-export const CodeCard = styled(Card)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-  [theme.breakpoints.up('md')]: { padding: 0, boxShadow: 'none', backgroundColor: 'transparent' },
-}))
-
 // Mockup .list; inside the desktop card it takes the canvas fill without a shadow.
 export const DetailList = styled(ListSurface)(({ theme }) => ({
   [theme.breakpoints.up('md')]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
@@ -94,9 +76,4 @@ export const ActionStack = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
   [theme.breakpoints.up('md')]: { marginTop: 0, flexDirection: 'row', flexWrap: 'wrap' },
-}))
-
-// Mockup .btn.secondary: paper on the phone's canvas, the canvas fill inside the desktop card.
-export const CalendarButton = styled(PaperButton)(({ theme }) => ({
-  [theme.breakpoints.up('md')]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
 }))

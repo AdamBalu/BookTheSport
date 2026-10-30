@@ -197,3 +197,10 @@ export const BulbIcon = createOutlineIcon(
   </>,
   'BulbIcon',
 )
+export const TicketIcon = createOutlineIcon(
+  <>
+    <path d="M4 8a2 2 0 0 0 2-2h12a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H6a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
+    <path d="M14 6v12" strokeDasharray="2 2" />
+  </>,
+  'TicketIcon',
+)

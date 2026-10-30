@@ -95,13 +95,14 @@ describe('the rules round trip', () => {
         noShow: { feeKind: 'percent', feeValue: 10_000 },
       },
       lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
+      courtLimit: { centre: 4, groups: [] },
     }
     const values = toRulesValues(rules, codecs)
     expect(values.tiers.map((row) => [row.beforeStart, row.fee])).toEqual([
       ['2 dny', '150 Kč'],
       ['90 min', '12,5 %'],
     ])
-    const { cancellation, lateCancel, holdMinutes } = toRulesBody(values, codecs)
+    const { cancellation, lateCancel, holdMinutes } = toRulesBody(values, codecs, rules.courtLimit)
     expect(cancellation.tiers).toEqual(rules.cancellation.tiers)
     expect(lateCancel).toEqual(rules.lateCancel)
     expect(holdMinutes).toBe(15)

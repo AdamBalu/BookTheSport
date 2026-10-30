@@ -61,6 +61,7 @@ export const useSaveRules = (
   setError: UseFormSetError<BookingRulesValues>,
   codecs: RuleCodecs,
   onReloaded: (rules: BookingRulesDto) => void,
+  courtLimit: BookingRulesDto['courtLimit'],
 ) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
@@ -90,7 +91,7 @@ export const useSaveRules = (
     isPending: save.isPending,
     mutate: (form: BookingRulesValues, { onSuccess }: { onSuccess: (saved: BookingRulesDto) => void }) => {
       save.mutate(
-        { data: toRulesBody(form, codecs) },
+        { data: toRulesBody(form, codecs, courtLimit) },
         {
           onSuccess,
           onError: (error) => {

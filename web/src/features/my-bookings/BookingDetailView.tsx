@@ -1,0 +1,141 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
+import { useSnackbar } from 'notistack'
+import { IconButton, Typography } from '@mui/material'
+
+import { useMyBookingsGet } from 'src/api/endpoints/my-bookings/my-bookings'
+import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
+import { ErrorView } from 'src/components/ErrorView'
+import { ChevronLeftIcon, DownloadIcon } from 'src/components/icons/icons'
+import { NotFoundView } from 'src/components/NotFoundView'
+import { PageStack } from 'src/components/PageStack'
+import { CardPaperButton } from 'src/components/PaperButton'
+import { PhoneAppBar } from 'src/components/PhoneAppBar'
+import { QrCode } from 'src/components/QrCode'
+import { QrCodeCard } from 'src/components/QrCodeCard'
+import { StatusBadge } from 'src/components/StatusBadge'
+import { apiErrorStatus, errorMessageKey } from 'src/utils/apiError'
+import { downloadFile } from 'src/utils/downloadFile'
+
+import { BookingDetailList } from './BookingDetailList'
+import { BookingDetailSkeleton } from './BookingDetailSkeleton'
+import {
+  Actions,
+  CancelButton,
+  Columns,
+  DetailsColumn,
+  SideCard,
+  TitleRow,
+  TitleText,
+} from './BookingDetailView.styles'
+import { BookingPolicyNote } from './BookingPolicyNote'
+import { CancelSheet } from './CancelSheet'
+import { statusBadge } from './myBookings.badges'
+import { bookingCalendarPath } from './myBookings.queries'
+import { useBookingCopy } from './useBookingCopy'
+
+const CALENDAR_FILE = 'booking.ics'
+const NOT_FOUND = 404
+
+// screen-booking-detail: the court and when, the check-in code of an upcoming booking (the api sends none for any
+// other), the details, the policy line, "Přidat do kalendáře" and "Zrušit rezervaci" (CancelSheet). Past bookings
+// show no code and no actions (G25).
+export const BookingDetailView = () => {
+  const { t } = useTranslation()
+  const { enqueueSnackbar } = useSnackbar()
+  const copy = useBookingCopy()
+  const { bookingId = '' } = useParams()
+  const detail = useMyBookingsGet(bookingId)
+  const [sheet, setSheet] = useState({ open: false, key: 0 })
+  const [downloading, setDownloading] = useState(false)
+  if (detail.isError) return apiErrorStatus(detail.error) === NOT_FOUND ? <NotFoundView /> : <ErrorView inline />
+  if (!detail.data) return <BookingDetailSkeleton />
+
+  const booking = detail.data
+  const badge = statusBadge(booking.status)
+  const back = (
+    <IconButton component={Link} to={MY_BOOKINGS_ROUTE} aria-label={t('myBookings.detail.back')}>
+      <ChevronLeftIcon />
+    </IconButton>
+  )
+  const addToCalendar = async () => {
+    setDownloading(true)
+    try {
+      await downloadFile(bookingCalendarPath(booking.id), CALENDAR_FILE)
+    } catch (error) {
+      enqueueSnackbar(t(errorMessageKey(error, 'common.error.retryLater')), { variant: 'error' })
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return (
+    <PageStack>
+      <PhoneAppBar>
+        {back}
+        <Typography variant="h1" component="p">
+          {t('myBookings.detail.title')}
+        </Typography>
+      </PhoneAppBar>
+      <TitleRow>
+        {back}
+        <TitleText>
+          <Typography variant="h1">
+            {t('myBookings.booking', { activity: booking.activity.name, resource: booking.resource.name })}
+          </Typography>
+          <Typography variant="caption" component="p" className="tnum">
+            {copy.when(booking.date, booking.startMinute, booking.endMinute)}
+          </Typography>
+        </TitleText>
+        {badge && <StatusBadge tone={badge.tone}>{t(badge.key)}</StatusBadge>}
+      </TitleRow>
+      <Columns>
+        <DetailsColumn>
+          <BookingDetailList booking={booking} />
+          <BookingPolicyNote booking={booking} />
+        </DetailsColumn>
+        {booking.qrToken && (
+          <SideCard>
+            <QrCodeCard>
+              <QrCode value={booking.qrToken} />
+              <Typography variant="caption" component="p">
+                {t('myBookings.detail.showCode')}
+              </Typography>
+            </QrCodeCard>
+            <Actions>
+              <CardPaperButton
+                fullWidth
+                startIcon={<DownloadIcon />}
+                loading={downloading}
+                onClick={() => void addToCalendar()}
+              >
+                {t('myBookings.detail.calendar')}
+              </CardPaperButton>
+              {booking.cancellation?.allowed && (
+                <CancelButton
+                  fullWidth
+                  onClick={() => {
+                    setSheet(({ key }) => ({ open: true, key: key + 1 }))
+                  }}
+                >
+                  {t('myBookings.detail.cancel')}
+                </CancelButton>
+              )}
+            </Actions>
+          </SideCard>
+        )}
+      </Columns>
+      {booking.cancellation && (
+        <CancelSheet
+          key={sheet.key}
+          booking={booking}
+          open={sheet.open}
+          onClose={() => {
+            setSheet(({ key }) => ({ open: false, key }))
+          }}
+        />
+      )}
+    </PageStack>
+  )
+}

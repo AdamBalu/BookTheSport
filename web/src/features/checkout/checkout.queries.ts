@@ -1,13 +1,8 @@
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import {
-  getBookingAvailabilityGetActivitiesQueryKey,
-  getBookingAvailabilityGetDayQueryKey,
-  getBookingAvailabilityGetDaysQueryKey,
-  getBookingAvailabilityGetPriceMutationKey,
-  getBookingAvailabilityGetSlotsQueryKey,
-} from 'src/api/endpoints/booking-availability/booking-availability'
+import { getBookingAvailabilityGetPriceMutationKey } from 'src/api/endpoints/booking-availability/booking-availability'
 import { getBookingsHoldMutationKey } from 'src/api/endpoints/bookings/bookings'
+import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
 import { apiErrorCode } from 'src/utils/apiError'
 
@@ -48,17 +43,6 @@ const orderPriceRequest = (order: HeldOrderDto, addOns: OrderAddOns): OrderPrice
   minutes: order.minutes,
   courts: order.bookings.map(({ id, resource }) => ({ resourceId: resource.id, addOns: addOns[id] ?? [] })),
 })
-
-// A hold, a release and a confirmation change the free time every picker read shows.
-export const invalidateAvailability = (queryClient: QueryClient) => {
-  for (const queryKey of [
-    getBookingAvailabilityGetActivitiesQueryKey(),
-    getBookingAvailabilityGetDaysQueryKey(),
-    getBookingAvailabilityGetDayQueryKey(),
-    getBookingAvailabilityGetSlotsQueryKey(),
-  ])
-    void queryClient.invalidateQueries({ queryKey })
-}
 
 // The deadline is on this device's clock, from the api's own `serverNow`, so a skewed clock does not matter.
 const checkoutOf = (order: HeldOrderDto): Checkout => ({

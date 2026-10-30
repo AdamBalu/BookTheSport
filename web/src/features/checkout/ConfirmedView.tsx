@@ -11,7 +11,10 @@ import { ErrorView } from 'src/components/ErrorView'
 import { CalendarIcon, CashIcon, CheckIcon, CourtIcon, DownloadIcon } from 'src/components/icons/icons'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { PageStack } from 'src/components/PageStack'
+import { CardPaperButton } from 'src/components/PaperButton'
 import { QrCode } from 'src/components/QrCode'
+import { QrCodeCard } from 'src/components/QrCodeCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { apiErrorStatus, errorMessageKey } from 'src/utils/apiError'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
@@ -19,18 +22,7 @@ import { downloadFile } from 'src/utils/downloadFile'
 
 import { MainColumn } from './CheckoutView.styles'
 import { ConfirmedSkeleton } from './ConfirmedSkeleton'
-import {
-  ActionStack,
-  Body,
-  CalendarButton,
-  CodeCard,
-  Codes,
-  DetailList,
-  DetailText,
-  Hero,
-  OkBadge,
-  Page,
-} from './ConfirmedView.styles'
+import { ActionStack, Body, Codes, DetailList, DetailText, Hero, OkBadge } from './ConfirmedView.styles'
 import { getMyOrdersGetQueryKey, myOrdersGet, orderCalendarPath } from './orders.api'
 
 const CALENDAR_FILE = 'booking.ics'
@@ -68,7 +60,7 @@ export const ConfirmedView = () => {
   const paid = payment.state === 'paid'
 
   return (
-    <Page>
+    <PageStack>
       <Hero>
         <OkBadge aria-hidden>
           <CheckIcon />
@@ -80,7 +72,7 @@ export const ConfirmedView = () => {
           {bookings.map(
             (booking) =>
               booking.qrToken && (
-                <CodeCard key={booking.id}>
+                <QrCodeCard key={booking.id}>
                   {several && (
                     <Typography variant="subtitle1" component="h2">
                       {booking.resource.name}
@@ -92,7 +84,7 @@ export const ConfirmedView = () => {
                       {t('checkout.confirmed.showCode')}
                     </Typography>
                   )}
-                </CodeCard>
+                </QrCodeCard>
               ),
           )}
         </Codes>
@@ -129,15 +121,15 @@ export const ConfirmedView = () => {
             </ListRow>
           </DetailList>
           <ActionStack>
-            <CalendarButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
+            <CardPaperButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
               {t('checkout.confirmed.calendar')}
-            </CalendarButton>
+            </CardPaperButton>
             <Button variant="text" component={Link} to={MY_BOOKINGS_ROUTE}>
               {t('checkout.confirmed.myBookings')}
             </Button>
           </ActionStack>
         </MainColumn>
       </Body>
-    </Page>
+    </PageStack>
   )
 }

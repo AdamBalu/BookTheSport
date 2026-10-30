@@ -48,9 +48,14 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
     // Set once: a background refetch never overwrites what the admin is typing; a save and "Načíst znovu" reset.
     defaultValues: toRulesValues(rules, format),
   })
-  const save = useSaveRules(setError, format, (saved) => {
-    reset(toRulesValues(saved, format))
-  })
+  const save = useSaveRules(
+    setError,
+    format,
+    (saved) => {
+      reset(toRulesValues(saved, format))
+    },
+    rules.courtLimit,
+  )
   const saving = useLoaderVisibility(save.isPending).showLoader
   const { errors, isDirty } = formState
 

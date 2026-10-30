@@ -1,0 +1,89 @@
+import { useTranslation } from 'react-i18next'
+import { Link, useSearchParams } from 'react-router'
+import { Button, Card, Typography } from '@mui/material'
+
+import { BOOK_ROUTE } from 'src/app/routes'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { ErrorView } from 'src/components/ErrorView'
+import { SegmentedControl } from 'src/components/SegmentedControl'
+
+import { BookingCard } from './BookingCard'
+import { useMyBookingPages } from './myBookings.queries'
+import { MyBookingsSkeleton } from './MyBookingsSkeleton'
+import { Cards, Header, MoreRow } from './MyBookingsView.styles'
+
+import type { MyBookingsScope } from 'src/api/model'
+
+const SCOPE_PARAM = 'scope'
+
+// screen-account-bookings: Nadcházející / Proběhlé (kept in the URL, so Zpět from a booking returns to the same
+// list), a card per booking, "Načíst další" (G20), the empty lists (G19) and the loading cards.
+export const MyBookingsView = () => {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const scope: MyBookingsScope = params.get(SCOPE_PARAM) === 'past' ? 'past' : 'upcoming'
+  const pages = useMyBookingPages(scope)
+  const bookings = pages.data?.pages.flatMap((page) => page.data) ?? []
+
+  const list = () => {
+    if (pages.isError) return <ErrorView inline title={t('myBookings.loadError')} />
+    if (!pages.data) return <MyBookingsSkeleton />
+    if (bookings.length === 0)
+      return (
+        <Card>
+          <EmptyBlock>
+            <Typography variant="subtitle1" component="p">
+              {t(`myBookings.empty.${scope}`)}
+            </Typography>
+            {scope === 'upcoming' && (
+              <Button component={Link} to={BOOK_ROUTE}>
+                {t('myBookings.book')}
+              </Button>
+            )}
+          </EmptyBlock>
+        </Card>
+      )
+    return (
+      <>
+        <Cards key={scope}>
+          {bookings.map((booking) => (
+            <BookingCard key={booking.id} booking={booking} />
+          ))}
+        </Cards>
+        {pages.hasNextPage && (
+          <MoreRow>
+            <Button
+              variant="text"
+              loading={pages.isFetchingNextPage}
+              onClick={() => {
+                void pages.fetchNextPage()
+              }}
+            >
+              {t('myBookings.loadMore')}
+            </Button>
+          </MoreRow>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <>
+      <Header>
+        <Typography variant="h1">{t('myBookings.title')}</Typography>
+        <SegmentedControl
+          label={t('myBookings.scopeLabel')}
+          value={scope}
+          options={[
+            { value: 'upcoming', label: t('myBookings.scope.upcoming') },
+            { value: 'past', label: t('myBookings.scope.past') },
+          ]}
+          onChange={(next) => {
+            setParams(next === 'past' ? { [SCOPE_PARAM]: next } : {}, { replace: true })
+          }}
+        />
+      </Header>
+      {list()}
+    </>
+  )
+}

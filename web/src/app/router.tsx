@@ -14,6 +14,8 @@ import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
 import { CheckoutView } from 'src/features/checkout/CheckoutView'
 import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
+import { BookingDetailView } from 'src/features/my-bookings/BookingDetailView'
+import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { PriceListsView } from 'src/features/price-lists/PriceListsView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
@@ -38,6 +40,8 @@ import {
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
   DEV_COMPONENTS_ROUTE,
+  MY_BOOKING_ROUTE,
+  MY_BOOKINGS_ROUTE,
   PRIVACY_ROUTE,
   PROFILE_COMPLETE_ROUTE,
   PROFILE_ROUTE,
@@ -109,6 +113,22 @@ export const router = createBrowserRouter([
             element: (
               <RequireProfile>
                 <ConfirmedView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: MY_BOOKINGS_ROUTE,
+            element: (
+              <RequireProfile>
+                <MyBookingsView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: MY_BOOKING_ROUTE,
+            element: (
+              <RequireProfile>
+                <BookingDetailView />
               </RequireProfile>
             ),
           },

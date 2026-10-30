@@ -1,0 +1,44 @@
+import type { BookingStatus, MyBookingSummaryDto } from 'src/api/model'
+
+type Badge = { tone: 'accent' | 'pending' | 'neutral' | 'danger'; key: string; minor?: number }
+
+const ACTIVE: readonly BookingStatus[] = ['held', 'confirmed_unpaid', 'confirmed_paid', 'checked_in']
+
+export const isActive = (status: BookingStatus) => ACTIVE.includes(status)
+
+// Mockup .badge on a past booking (G20, G25): Proběhlo, Zrušeno, Nedostavení (G20 draws "Nedostavil se"), Vypršela.
+export const statusBadge = (status: BookingStatus): Badge | null => {
+  switch (status) {
+    case 'completed':
+      return { tone: 'neutral', key: 'myBookings.badge.completed' }
+    case 'cancelled':
+      return { tone: 'neutral', key: 'myBookings.badge.cancelled' }
+    case 'no_show':
+      return { tone: 'danger', key: 'myBookings.badge.noShow' }
+    case 'expired':
+      return { tone: 'neutral', key: 'myBookings.badge.expired' }
+    default:
+      return null
+  }
+}
+
+const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>): Badge =>
+  payment.state === 'paid'
+    ? { tone: 'accent', key: 'myBookings.badge.paid' }
+    : { tone: 'pending', key: 'myBookings.badge.unpaid', minor: payment.outstandingMinor }
+
+// A card's badges: the payment of an upcoming booking, the status of a past one (Zrušeno with its storno when one
+// was charged), then the debt a fee left (G20 "Dluh 150 Kč").
+export const cardBadges = (booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee'>): Badge[] => {
+  const { status, fee } = booking
+  const charged = fee !== null && fee.amountMinor > 0
+  const main =
+    status === 'cancelled' && charged
+      ? { tone: 'neutral' as const, key: 'myBookings.badge.cancelledFee', minor: fee.amountMinor }
+      : (statusBadge(status) ?? paymentBadge(booking))
+  const debt =
+    fee !== null && fee.outstandingMinor > 0
+      ? [{ tone: 'pending' as const, key: 'myBookings.badge.debt', minor: fee.outstandingMinor }]
+      : []
+  return [main, ...debt]
+}

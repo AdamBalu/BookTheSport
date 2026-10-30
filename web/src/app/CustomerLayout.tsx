@@ -5,7 +5,7 @@ import { matchPath, useLocation } from 'react-router'
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
-import { SettingsIcon, UserIcon } from 'src/components/icons/icons'
+import { SettingsIcon, TicketIcon, UserIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
@@ -22,7 +22,7 @@ import {
   TopNav,
   TopNavLink,
 } from './CustomerLayout.styles'
-import { CHECKOUT_ROUTE, CHECKOUT_START_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
+import { CHECKOUT_ROUTE, CHECKOUT_START_ROUTE, MY_BOOKINGS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
 
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
 // A guest (the public pages, screen-public-home) gets "Přihlásit se" in the top bar and no tab bar. Staff get their way
@@ -39,7 +39,12 @@ export const CustomerLayout = () => {
   const isStaff = (me?.staff ?? null) !== null
   useApplyProfileLanguage(profile?.language)
   const sections = [
-    ...(!isStaff || profile ? [{ to: PROFILE_ROUTE, icon: <UserIcon />, label: t('nav.profile') }] : []),
+    ...(!isStaff || profile
+      ? [
+          { to: MY_BOOKINGS_ROUTE, icon: <TicketIcon />, label: t('nav.myBookings'), tab: t('nav.myBookingsTab') },
+          { to: PROFILE_ROUTE, icon: <UserIcon />, label: t('nav.profile') },
+        ]
+      : []),
     ...(isStaff ? [{ to: STAFF_HOME_ROUTE, icon: <SettingsIcon />, label: t('nav.admin') }] : []),
   ]
   return (
@@ -66,10 +71,10 @@ export const CustomerLayout = () => {
       </Main>
       {auth.isAuthenticated && !focused && (
         <TabBar ref={toastFloor} aria-label={t('nav.label')}>
-          {sections.map(({ to, icon, label }) => (
+          {sections.map(({ to, icon, label, tab }) => (
             <TabLink key={to} to={to}>
               {icon}
-              {label}
+              {tab ?? label}
             </TabLink>
           ))}
         </TabBar>

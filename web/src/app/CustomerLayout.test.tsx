@@ -8,7 +8,7 @@ import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { CustomerLayout } from './CustomerLayout'
-import { HOME_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE, START_ROUTE } from './routes'
+import { HOME_ROUTE, MY_BOOKINGS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE, START_ROUTE } from './routes'
 
 const scriptName = 'Sportcentrum <script>alert(1)</script>'
 
@@ -60,6 +60,20 @@ describe('CustomerLayout', () => {
     expect(tabBar.closest('header')).toBeNull()
     expect(within(tabBar).getByRole('link', { name: 'Profile' })).toHaveAttribute('href', PROFILE_ROUTE)
     expect(screen.queryByRole('button', { name: 'Sign in', hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('gives a customer "My bookings" and staff without a profile here none', async () => {
+    const { unmount } = renderWithProviders(<CustomerLayout />)
+
+    const tabBar = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(await within(tabBar).findByRole('link', { name: 'Bookings' })).toHaveAttribute('href', MY_BOOKINGS_ROUTE)
+    expect(screen.getByRole('link', { name: 'My bookings', hidden: true })).toHaveAttribute('href', MY_BOOKINGS_ROUTE)
+    unmount()
+
+    server.use(meHandler(() => staffMe('reception')))
+    renderWithProviders(<CustomerLayout />)
+    expect(await screen.findAllByRole('link', { name: 'Admin', hidden: true })).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: /bookings/i, hidden: true })).not.toBeInTheDocument()
   })
 
   it('gives staff the way back to the staff shell and never the customer onboarding', async () => {

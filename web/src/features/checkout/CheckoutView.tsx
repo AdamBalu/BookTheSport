@@ -3,9 +3,10 @@ import { Navigate, useParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { BOOK_ROUTE } from 'src/app/routes'
+import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
-import { invalidateAvailability, useCheckout } from './checkout.queries'
+import { useCheckout } from './checkout.queries'
 import { confirmedPath, pickerPath } from './checkout.selection'
 import { CheckoutForm } from './CheckoutForm'
 import { CheckoutSkeleton } from './CheckoutSkeleton'

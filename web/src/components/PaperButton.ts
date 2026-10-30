@@ -9,3 +9,8 @@ export const PaperButton = styled(Button)(({ theme }) => ({
   boxShadow: theme.vars.palette.shadow.card,
   '&:hover': { backgroundColor: theme.vars.palette.accentTint, boxShadow: theme.vars.palette.shadow.card },
 }))
+
+// The same on the phone's canvas; inside a desktop card (mockup .card .btn.secondary) the canvas fill, no shadow.
+export const CardPaperButton = styled(PaperButton)(({ theme }) => ({
+  [theme.breakpoints.up('md')]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
+}))
