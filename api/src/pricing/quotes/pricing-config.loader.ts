@@ -99,6 +99,9 @@ export class PricingConfigLoader {
       select: { id: true, name: true, sortOrder: true, joinRule: true },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     })
+    // A deploy-window gap (pricing T1 review): without its `automatic` group a centre has no default price at all.
+    if (!groups.some((group) => group.joinRule === GroupJoinRule.automatic))
+      throw new Error(`Centre ${centre.id} has no default (automatic) customer group: run the pricing backfill.`)
     const memberships =
       input.customerProfileId === null ? [] : await this.loadMemberships(input.customerProfileId, first, last)
     const holidays = await this.availability.publicHolidays(tx, first, last)

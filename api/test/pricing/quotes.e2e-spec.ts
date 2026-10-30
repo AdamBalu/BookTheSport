@@ -378,6 +378,7 @@ describe('QuotesController', () => {
             'customerProfileId must be a UUID',
             'activityId must be a UUID',
             'resourceId must be a UUID',
+            'startsAt and its end must lie in the years 2000-2100.',
             'startsAt must name its offset (Z or ±hh:mm).',
             'startsAt must be a valid ISO 8601 date string',
             'minutes must not be greater than 480',
@@ -470,19 +471,62 @@ describe('QuotesController', () => {
         expect({ status: res.status, body: res.body }).toEqual({ status, body: { statusCode: status, code, message } })
       })
 
-      it('answers 409 CATALOGUE_ITEM_ARCHIVED for an archived resource', async () => {
-        await onJih((tx) => tx.resource.update({ where: { id: SQUASH_KURT_2 }, data: { archivedAt: new Date() } }))
+      const archive = (kind: 'activity' | 'resource' | 'addOn', id: string, archivedAt: Date | null) =>
+        onJih(async (tx) => {
+          if (kind === 'activity') await tx.activity.update({ where: { id }, data: { archivedAt } })
+          else if (kind === 'resource') await tx.resource.update({ where: { id }, data: { archivedAt } })
+          else await tx.addOn.update({ where: { id }, data: { archivedAt } })
+        })
+      it.each([
+        ['activity', 'activity' as const, ACT.squash, {}, 'The activity is archived.'],
+        ['resource', 'resource' as const, SQUASH_KURT_2, { resourceId: SQUASH_KURT_2 }, 'The resource is archived.'],
+        [
+          'add-on',
+          'addOn' as const,
+          ADD_ON.raketa,
+          { addOns: [{ addOnId: ADD_ON.raketa, quantity: 1 }] },
+          'The add-on is archived.',
+        ],
+      ])('answers 409 CATALOGUE_ITEM_ARCHIVED for an archived %s', async (_name, kind, id, overrides, message) => {
+        await archive(kind, id, new Date())
         try {
           const res = await post(DESK_QUOTES, {
-            ...squash('2026-11-02T08:00:00.000Z', { resourceId: SQUASH_KURT_2 }),
+            ...squash('2026-11-02T08:00:00.000Z', overrides),
             customerProfileId: null,
           })
           expect({ status: res.status, body: res.body }).toEqual({
             status: 409,
-            body: { statusCode: 409, code: 'CATALOGUE_ITEM_ARCHIVED', message: 'The resource is archived.' },
+            body: { statusCode: 409, code: 'CATALOGUE_ITEM_ARCHIVED', message },
           })
         } finally {
-          await onJih((tx) => tx.resource.update({ where: { id: SQUASH_KURT_2 }, data: { archivedAt: null } }))
+          await archive(kind, id, null)
+        }
+      })
+
+      const YEARS = 'startsAt and its end must lie in the years 2000-2100.'
+      it.each([
+        ['a start in year 9999', { startsAt: '9999-12-31T23:00:00Z' }],
+        ['a start before 2000', { startsAt: '1999-12-31T22:00:00Z' }],
+        ['an end past 2100', { startsAt: '2100-12-31T23:00:00Z', minutes: 120 }],
+      ])('rejects %s with 400, never a 500', async (_name, overrides) => {
+        const body = { ...squash('2026-11-02T08:00:00.000Z', overrides), customerProfileId: null }
+        expect((await post(DESK_QUOTES, body).expect(400)).body).toEqual(invalid([YEARS]))
+      })
+
+      it('accepts the last bookable hour of 2100', async () => {
+        const res = await post(DESK_QUOTES, { ...squash('2100-12-31T22:00:00Z'), customerProfileId: null })
+        expect({ status: res.status, code: res.body.code }).toEqual({ status: 409, code: 'PRICE_UNAVAILABLE' })
+      })
+
+      it("fails loudly (500), never as 'no price', when the centre has no default group", async () => {
+        await onJih((tx) => tx.customerGroup.update({ where: { id: defaultGroupId }, data: { joinRule: 'manual' } }))
+        try {
+          const res = await post(DESK_QUOTES, { ...squash('2026-11-02T08:00:00.000Z'), customerProfileId: null })
+          expect({ status: res.status, code: res.body.code }).toEqual({ status: 500, code: 'INTERNAL' })
+        } finally {
+          await onJih((tx) =>
+            tx.customerGroup.update({ where: { id: defaultGroupId }, data: { joinRule: 'automatic' } }),
+          )
         }
       })
     })

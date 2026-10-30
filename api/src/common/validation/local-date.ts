@@ -3,6 +3,10 @@
  * `src/catalogue/availability/local-time.ts` converts with it, so a date the boundary accepts is a date the
  * conversion understands, and the other way round.
  */
+/** The years a centre's configuration and a booking may name: beyond them a date is a typo, answered 400. */
+export const YEAR_MIN = 2000
+export const YEAR_MAX = 2100
+
 const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export interface CalendarDate {

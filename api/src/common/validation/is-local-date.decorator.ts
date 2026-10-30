@@ -1,10 +1,6 @@
 import { registerDecorator, ValidationArguments, ValidationOptions } from 'class-validator'
 
-import { parseCalendarDate } from './local-date'
-
-/** The years a centre's configuration may name: beyond them a date is a typo, answered 400 rather than computed. */
-const YEAR_MIN = 2000
-const YEAR_MAX = 2100
+import { parseCalendarDate, YEAR_MAX, YEAR_MIN } from './local-date'
 
 /** `YYYY-MM-DD` naming a real calendar day (no 2026-02-30) in 2000–2100. */
 const isLocalDate = (value: unknown): boolean => {

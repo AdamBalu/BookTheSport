@@ -2,8 +2,9 @@ import { Body, Controller, HttpCode, INestApplication, Module, Post } from '@nes
 import request from 'supertest'
 
 import { Public } from '../../src/auth/authentication/public.decorator'
+import { fingerprintOf } from '../../src/pricing/engine/fingerprint'
 import { quote } from '../../src/pricing/engine/pricing.engine'
-import type { PricingConfig, PricingList, QuoteRequest } from '../../src/pricing/engine/pricing.types'
+import type { PricingConfig, PricingList, QuoteLine, QuoteRequest } from '../../src/pricing/engine/pricing.types'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -33,6 +34,13 @@ interface ProbeBody {
 @Public()
 @Controller(PROBE_PATH.slice(1))
 class PricingEngineProbeController {
+  /** `fingerprintOf` over lines exactly as posted (their key order included). */
+  @Post('fingerprint')
+  @HttpCode(200)
+  fingerprint(@Body() body: { lines: QuoteLine[]; totalMinor: number }) {
+    return { fingerprint: fingerprintOf('CZK', body.lines, body.totalMinor) }
+  }
+
   @Post()
   @HttpCode(200)
   quote(@Body() body: ProbeBody) {
@@ -749,6 +757,37 @@ describe('Pricing engine (design §6, ADR-0040 draft)', () => {
         priceLists: [list({ rows: [row(WEEKDAYS, 7, 15, { [DEFAULT]: 30000, [STUDENTI]: 23000, [CLENOVE]: 24000 })] })],
       })
       expect(await fingerprint({ ...base, config: dearer })).not.toBe(await fingerprint(base))
+    })
+
+    it('changes with the group of an equal amount (Studenti 250 vs the default 250)', async () => {
+      const cells = (defaultMinor: number) =>
+        config({ priceLists: [list({ rows: [row(WEEKDAYS, 7, 15, { [DEFAULT]: defaultMinor, [STUDENTI]: 25000 })] })] })
+      const studenti = await ask({ ...base, config: cells(30000) })
+      const vsichni = await ask({ ...base, config: cells(25000) })
+      expect([studenti.quote.appliedGroupIds, vsichni.quote.appliedGroupIds, studenti.quote.totalMinor]).toEqual([
+        [STUDENTI],
+        [DEFAULT],
+        vsichni.quote.totalMinor,
+      ])
+      expect(studenti.quote.fingerprint).not.toBe(vsichni.quote.fingerprint)
+    })
+
+    it('changes with the VAT rate of an equal amount', async () => {
+      const at12 = config({ priceLists: [list({ vatRateBp: 1200 })] })
+      expect(await fingerprint({ ...base, config: at12 })).not.toBe(await fingerprint(base))
+    })
+
+    it('does not depend on the key order of the lines', async () => {
+      const { quote: q } = await ask(base)
+      const reversed = q.lines.map((line) => Object.fromEntries(Object.entries(line).reverse()))
+      const post = async (lines: unknown[]) => {
+        const res = await request(app.getHttpServer())
+          .post(centreUrl('jih', `${PROBE_PATH}/fingerprint`))
+          .send({ lines, totalMinor: q.totalMinor })
+          .expect(200)
+        return (res.body as { fingerprint: string }).fingerprint
+      }
+      expect([await post(q.lines), await post(reversed)]).toEqual([q.fingerprint, q.fingerprint])
     })
   })
 })

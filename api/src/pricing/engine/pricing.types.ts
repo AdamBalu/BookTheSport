@@ -222,7 +222,7 @@ export interface Quote {
   /** The groups whose prices the court-time lines use, default first, then by `sortOrder`. */
   appliedGroupIds: string[]
   trace: PricingTraceV1
-  /** sha256 (hex) of the canonical JSON of `{ currency, lines without names, totalMinor }`. */
+  /** sha256 (hex) of the canonical JSON of `{ v: 1, currency, lines without names, totalMinor }`. */
   fingerprint: string
   quotedAt: Date
 }

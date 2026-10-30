@@ -10,11 +10,14 @@ import {
   Matches,
   Max,
   Min,
+  registerDecorator,
   ValidateIf,
   ValidateNested,
+  ValidationArguments,
 } from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { YEAR_MAX, YEAR_MIN } from '../../common/validation/local-date'
 import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './quotes.enum'
 
 /** Design §9.1 (abuse): ≤ 480 minutes and ≤ 30 add-ons bound the work of one quote. */
@@ -23,6 +26,40 @@ const ADD_ONS_MAX = 30
 const QUANTITY_MAX = 20
 /** An instant names its offset: a bare local time would be read in the server's zone. */
 const EXPLICIT_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/
+
+const MINUTE_MS = 60_000
+
+/** The UTC years of the start and of the end (`startsAt + minutes`) lie in the years every local date may name. */
+const isInYearWindow = (value: unknown, minutes: unknown): boolean => {
+  if (typeof value !== 'string') return false
+  const start = Date.parse(value)
+  if (Number.isNaN(start)) return false
+  const end = start + (typeof minutes === 'number' && Number.isFinite(minutes) ? minutes : 0) * MINUTE_MS
+  return [start, end].every((ms) => {
+    const year = new Date(ms).getUTCFullYear()
+    return year >= YEAR_MIN && year <= YEAR_MAX
+  })
+}
+
+/**
+ * The booking's start and end in 2000–2100, as `IsLocalDate` bounds dates: a far-future instant would otherwise reach
+ * a local year the conversions cannot write (a 500, not a 400).
+ */
+function IsBookingInstant() {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: 'isBookingInstant',
+      target: object.constructor,
+      propertyName,
+      validator: {
+        validate: (value: unknown, args: ValidationArguments) =>
+          isInYearWindow(value, (args.object as { minutes?: unknown }).minutes),
+        defaultMessage: (args: ValidationArguments) =>
+          `${args.property} and its end must lie in the years ${String(YEAR_MIN)}-${String(YEAR_MAX)}.`,
+      },
+    })
+  }
+}
 
 export class QuoteAddOnReqDto {
   @ApiProperty({ format: 'uuid' })
@@ -54,6 +91,7 @@ export class QuoteRequestDto {
   @ApiProperty({ format: 'date-time' })
   @IsISO8601({ strict: true })
   @Matches(EXPLICIT_OFFSET, { message: 'startsAt must name its offset (Z or ±hh:mm).' })
+  @IsBookingInstant()
   startsAt: string
 
   /** A multiple of the activity's slot, at least one slot (else 400 INVALID_BOOKING_LENGTHS). */
