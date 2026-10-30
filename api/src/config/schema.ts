@@ -23,6 +23,8 @@ const DEFAULT_SNAPSHOT_STORE_DIR = './.data/snapshots'
 const BASE64_KEY_32_BYTES = /^[A-Za-z0-9+/]{43}=$/
 /** .example.env's placeholder key (base64 of `DEV-ONLY-PLACEHOLDER-NOT-SECRET!`): never in stage or production. */
 const DEV_SNAPSHOT_ENCRYPTION_KEY = 'REVWLU9OTFktUExBQ0VIT0xERVItTk9ULVNFQ1JFVCE='
+/** test/config/.env.test's throwaway key (base64 of `test-only-snapshot-key-throwaway`): never in stage or production. */
+const TEST_SNAPSHOT_ENCRYPTION_KEY = 'dGVzdC1vbmx5LXNuYXBzaG90LWtleS10aHJvd2F3YXk='
 /** A short label naming the key in each archive's header, so a rotated key is recognised, never guessed. */
 const KEY_ID = /^[A-Za-z0-9._-]{1,64}$/
 
@@ -142,7 +144,10 @@ export const ConfigSchema = Joi.object({
   SNAPSHOT_ENCRYPTION_KEY: Joi.string()
     .pattern(BASE64_KEY_32_BYTES, 'base64 of 32 bytes')
     .required()
-    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.invalid(DEV_SNAPSHOT_ENCRYPTION_KEY) }),
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.invalid(DEV_SNAPSHOT_ENCRYPTION_KEY, TEST_SNAPSHOT_ENCRYPTION_KEY),
+    }),
   SNAPSHOT_ENCRYPTION_KEY_ID: Joi.string().pattern(KEY_ID, 'key id').required(),
   // Ready snapshots older than this are deleted when the next data job starts.
   SNAPSHOT_RETENTION_DAYS: Joi.number().integer().positive().default(30),

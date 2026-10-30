@@ -18,6 +18,16 @@ export class DocumentBytes {
     return buffer(await this.store.open(storageKey))
   }
 
+  /** Whether a file is stored under the key (a restore removes only the files it added). */
+  async exists(storageKey: string): Promise<boolean> {
+    try {
+      ;(await this.store.open(storageKey)).destroy()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   /** An atomic put: a reader never sees a half-written file. */
   write(storageKey: string, bytes: Buffer): Promise<void> {
     return this.store.put(storageKey, bytes)

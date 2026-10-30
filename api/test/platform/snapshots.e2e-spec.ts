@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common'
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import request from 'supertest'
 
@@ -8,12 +8,14 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { seedSite, SITE_DOCUMENT_IDS } from '../../prisma/seed/site.seed'
 import { AppConfigService } from '../../src/config/app-config.service'
+import { ConfigSchema } from '../../src/config/schema'
 import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { openArchive } from '../../src/platform/snapshots/archive'
 import { readCatalog } from '../../src/platform/snapshots/catalog'
 import { RESTORES_PATH } from '../../src/platform/snapshots/config'
 import { DataJobRunner } from '../../src/platform/snapshots/data-job.runner'
+import { SnapshotService } from '../../src/platform/snapshots/snapshot.service'
 import { SnapshotManifest } from '../../src/platform/snapshots/snapshot-manifest'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
@@ -51,6 +53,21 @@ async function checksums(
     if (row) result[table.name] = row
   }
   return result
+}
+
+/**
+ * A centre's own row (without `updated_at`, which a revert of a test change bumps) and the accounts its staff and
+ * profiles reference: what a restore of another centre must never touch either.
+ */
+async function platformRows(db: ExtendedPrismaClient, centreId: string): Promise<string[]> {
+  const rows = await db.$queryRaw<{ x: string }[]>`
+    SELECT (to_jsonb(c) - 'updated_at')::text AS x FROM centre c WHERE c.id = ${centreId}::uuid
+    UNION ALL
+    SELECT to_jsonb(a)::text FROM identity_user_account a WHERE a.id IN (
+      SELECT user_account_id FROM identity_staff_member WHERE centre_id = ${centreId}::uuid
+      UNION SELECT user_account_id FROM customer_profile WHERE centre_id = ${centreId}::uuid)
+    ORDER BY 1`
+  return rows.map((r) => r.x)
 }
 
 const suspend = (db: ExtendedPrismaClient, centreId: string) =>
@@ -422,6 +439,7 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       await suspend(db, jih)
       const auditBefore = (await checksums(db, jih, { rekeyed: false })).audit_log_entry
       const severBefore = await checksums(db, sever, { rekeyed: false })
+      const severPlatformBefore = await platformRows(db, sever)
 
       const result = await restore(snapshotId)
       expect(result).toEqual({
@@ -441,6 +459,7 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       expect(auditAfterRekeyed?.n).toBe(auditBefore?.n)
       expect((await checksums(db, jih, { rekeyed: false })).audit_log_entry).toEqual(auditBefore)
       expect(await checksums(db, sever, { rekeyed: false })).toEqual(severBefore)
+      expect(await platformRows(db, sever)).toEqual(severPlatformBefore)
 
       const centre = await db.centre.findUniqueOrThrow({ where: { id: jih } })
       expect(centre).toEqual({
@@ -510,6 +529,216 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       )
       expect(member.role).toBe('centre_admin')
       expect(sha256(await readFile(documentPath(logoKey)))).toBe(sha256(logo))
+    })
+  })
+
+  describe('review round: authenticated metadata, races, consent, pass-2 failures', () => {
+    let snapshotId: string
+
+    /** jih's and sever's tenant rows, sever's centre row and accounts, and jih's document files. */
+    const state = async () => ({
+      jih: await checksums(db, jih, { rekeyed: false }),
+      sever: await checksums(db, sever, { rekeyed: false }),
+      severPlatform: await platformRows(db, sever),
+      jihFiles: (await readdir(join(process.env.DOCUMENT_STORE_DIR ?? '', jih))).sort(),
+    })
+
+    const expectFailed = (result: unknown, failureCode: string) => {
+      expect(result).toEqual(expect.objectContaining({ status: 'failed', failureCode, finishedAt: ISO }))
+    }
+
+    beforeEach(async () => {
+      snapshotId = (await exportCentre(jih)).id
+      await suspend(db, jih)
+    })
+
+    afterEach(async () => {
+      jest.restoreAllMocks()
+      await reactivate(db, jih)
+      await reactivate(db, sever)
+    })
+
+    it('writes a platform audit entry for a manual export', async () => {
+      const audit = await db.auditLogEntry.findMany({ where: { centreId: null, entityId: snapshotId } })
+      expect(audit).toEqual([
+        expect.objectContaining({
+          actorKind: 'platform_admin',
+          actorAccountId: await accountIdOf(db, 'test-platform-admin'),
+          entityType: 'CentreSnapshot',
+          newValues: { centreId: jih, kind: 'manual', status: 'running' },
+        }),
+      ])
+    })
+
+    it('fails ARCHIVE_INVALID when the manifest fingerprint is edited to match a changed schema', async () => {
+      await db.$executeRawUnsafe('ALTER TABLE centre_site ADD COLUMN t5_probe integer')
+      try {
+        const { schemaFingerprint } = await readCatalog(db)
+        await writeFile(
+          manifestPath(snapshotId),
+          JSON.stringify({ ...(await readManifest(snapshotId)), schemaFingerprint }),
+        )
+        const before = await state()
+        expectFailed(await restore(snapshotId), 'ARCHIVE_INVALID')
+        expect(await state()).toEqual(before)
+      } finally {
+        await db.$executeRawUnsafe('ALTER TABLE centre_site DROP COLUMN t5_probe')
+      }
+    })
+
+    it('fails ARCHIVE_INVALID when the manifest names another centre, and leaves sever unchanged', async () => {
+      await suspend(db, sever)
+      await writeFile(
+        manifestPath(snapshotId),
+        JSON.stringify({ ...(await readManifest(snapshotId)), centreId: sever }),
+      )
+      const before = await state()
+      const result = await restore(snapshotId)
+      expect(result).toEqual(
+        expect.objectContaining({ centreId: sever, status: 'failed', failureCode: 'ARCHIVE_INVALID' }),
+      )
+      expect(await state()).toEqual(before)
+    })
+
+    it('answers 409 DATA_JOB_RUNNING to a reactivation while a restore runs; a suspension stays idempotent', async () => {
+      const running = await db.centreRestore.create({ data: { centreId: jih, snapshotId } })
+      try {
+        const reactivation = await api().post(`/${PLATFORM_TAG}/centres/${jih}/reactivate`).set(asPlatform)
+        expect(reactivation.body).toEqual({
+          statusCode: 409,
+          code: 'DATA_JOB_RUNNING',
+          message: 'Another data job is running for this centre.',
+        })
+        const suspension = await api().post(`/${PLATFORM_TAG}/centres/${jih}/suspend`).set(asPlatform)
+        expect({ status: suspension.status, centre: suspension.body.status }).toEqual({
+          status: 200,
+          centre: 'suspended',
+        })
+      } finally {
+        await db.centreRestore.delete({ where: { id: running.id } })
+      }
+      const after = await api().post(`/${PLATFORM_TAG}/centres/${jih}/reactivate`).set(asPlatform)
+      expect({ status: after.status, centre: after.body.status }).toEqual({ status: 200, centre: 'active' })
+    })
+
+    it('re-checks the suspension in pass 2 (row locked): a centre reactivated meanwhile is not overwritten', async () => {
+      const snapshots = app.get(SnapshotService)
+      const original = snapshots.exportBeforeRestore.bind(snapshots)
+      jest.spyOn(snapshots, 'exportBeforeRestore').mockImplementation(async (...args) => {
+        const id = await original(...args)
+        await reactivate(db, jih) // behind the api's back, between the pre-restore snapshot and pass 2
+        return id
+      })
+      const before = await state()
+      expectFailed(await restore(snapshotId), 'CENTRE_NOT_SUSPENDED')
+      expect(await state()).toEqual(before)
+    })
+
+    it('keeps a consent withdrawal recorded after the snapshot', async () => {
+      const profile = await inCentre(db, jih, (tx) =>
+        tx.customerProfile.findFirstOrThrow({ where: { centreId: jih }, orderBy: { id: 'asc' } }),
+      )
+      const givenAt = new Date()
+      await inCentre(db, jih, (tx) =>
+        tx.consentRecord.create({
+          data: {
+            centreId: jih,
+            customerProfileId: profile.id,
+            kind: 'marketing',
+            granted: false,
+            source: 'account_settings',
+            givenAt,
+          },
+        }),
+      )
+      const result = await restore(snapshotId)
+      expect(result).toEqual(expect.objectContaining({ status: 'completed', failureCode: null }))
+      const withdrawals = await inCentre(db, jih, (tx) =>
+        tx.consentRecord.findMany({
+          where: { customerProfileId: profile.id, kind: 'marketing', granted: false, givenAt },
+          select: { source: true },
+        }),
+      )
+      expect(withdrawals).toEqual([{ source: 'account_settings' }])
+    })
+
+    it('rolls everything back on COUNTS_MISMATCH (pass 2 runs with app.platform_restore on)', async () => {
+      await db.$executeRawUnsafe(`CREATE FUNCTION t5_drop_photos() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        IF current_setting('app.platform_restore', true) = 'on' THEN RETURN NULL; END IF; RETURN NEW; END $$`)
+      await db.$executeRawUnsafe(
+        'CREATE TRIGGER t5_drop_photos BEFORE INSERT ON centre_photo FOR EACH ROW EXECUTE FUNCTION t5_drop_photos()',
+      )
+      try {
+        const before = await state()
+        expectFailed(await restore(snapshotId), 'COUNTS_MISMATCH')
+        expect(await state()).toEqual(before)
+      } finally {
+        await db.$executeRawUnsafe('DROP TRIGGER t5_drop_photos ON centre_photo')
+        await db.$executeRawUnsafe('DROP FUNCTION t5_drop_photos()')
+      }
+    })
+
+    it('fails RESTORE_ACCOUNT_CONFLICT when an e-mail of the snapshot belongs to another subject here', async () => {
+      const subject = TEST_IDENTITIES['test-centre-admin'].subject
+      await db.userAccount.update({ where: { keycloakSubject: subject }, data: { keycloakSubject: 't5-moved' } })
+      try {
+        const before = await state()
+        expectFailed(await restore(snapshotId), 'RESTORE_ACCOUNT_CONFLICT')
+        expect(await state()).toEqual(before)
+        expect(await db.userAccount.count({ where: { keycloakSubject: subject } })).toBe(0) // nothing inserted
+      } finally {
+        await db.userAccount.update({ where: { keycloakSubject: 't5-moved' }, data: { keycloakSubject: subject } })
+      }
+    })
+
+    it.each([
+      [
+        'CENTRE_SLUG_TAKEN',
+        "UPDATE centre SET slug = 't5-jih' WHERE slug = 'jih'",
+        "UPDATE centre SET slug = 'jih' WHERE slug = 'sever'",
+        "UPDATE centre SET slug = 'sever' WHERE slug = 'jih'",
+        "UPDATE centre SET slug = 'jih' WHERE slug = 't5-jih'",
+      ],
+      [
+        'CENTRE_DOMAIN_TAKEN',
+        "UPDATE centre SET custom_domain = NULL WHERE slug = 'jih'",
+        "UPDATE centre SET custom_domain = 'sportcentrum-jih.test' WHERE slug = 'sever'",
+        "UPDATE centre SET custom_domain = NULL WHERE slug = 'sever'",
+        "UPDATE centre SET custom_domain = 'sportcentrum-jih.test' WHERE slug = 'jih'",
+      ],
+    ])('fails %s when another centre holds the snapshot value here', async (code, free, take, untake, unfree) => {
+      await db.$executeRawUnsafe(free)
+      await db.$executeRawUnsafe(take)
+      try {
+        const before = await state()
+        expectFailed(await restore(snapshotId), code)
+        expect(await state()).toEqual(before)
+      } finally {
+        await db.$executeRawUnsafe(untake)
+        await db.$executeRawUnsafe(unfree)
+      }
+    })
+
+    it('reads snapshot ids case-insensitively (no 500)', async () => {
+      const upper = await api().post(RESTORES_URL).set(asPlatform).send({ snapshotId: randomUUID().toUpperCase() })
+      expect({ status: upper.status, code: upper.body.code }).toEqual({ status: 404, code: 'NOT_FOUND' })
+      await reactivate(db, jih)
+      const known = await api().post(RESTORES_URL).set(asPlatform).send({ snapshotId: snapshotId.toUpperCase() })
+      expect({ status: known.status, code: known.body.code }).toEqual({ status: 409, code: 'CENTRE_NOT_SUSPENDED' })
+    })
+
+    it('refuses the dev and test placeholder keys in stage and production', () => {
+      for (const key of [
+        'REVWLU9OTFktUExBQ0VIT0xERVItTk9ULVNFQ1JFVCE=',
+        'dGVzdC1vbmx5LXNuYXBzaG90LWtleS10aHJvd2F3YXk=',
+      ]) {
+        const { error } = ConfigSchema.validate(
+          { ENV: 'production', SNAPSHOT_ENCRYPTION_KEY: key },
+          { abortEarly: false, allowUnknown: true },
+        )
+        const details = error?.details.filter((d) => d.path[0] === 'SNAPSHOT_ENCRYPTION_KEY') ?? []
+        expect(details.map((d) => d.type)).toEqual(['any.invalid'])
+      }
     })
   })
 

@@ -4,13 +4,13 @@ import { CentreStatus, RestoreStatus, SnapshotStatus } from '../../../generated/
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
-import { toCapturableError } from '../../common/exceptions/error-description'
+import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
-import { ArchiveRecord } from './archive'
+import { ArchiveMeta, ArchiveRecord } from './archive'
 import {
   ACCOUNT_TABLE,
   Catalog,
@@ -26,7 +26,9 @@ import {
   DATA_JOB_STEP,
   DataJobFailure,
   DataJobRunner,
+  dataJobRunning,
   lockCentreData,
+  scrubbedError,
 } from './data-job.runner'
 import { snapshotNotReady, SnapshotService } from './snapshot.service'
 import { SnapshotManifest } from './snapshot-manifest'
@@ -36,11 +38,15 @@ import { SnapshotsMapper } from './snapshots.mapper'
 
 type Row = Record<string, unknown>
 
+/** The append-only consent log (GDPR-3): its records written after the snapshot are carried over a restore. */
+const CONSENT_TABLE = 'customer_consent'
+
 /** Rows per `jsonb_populate_recordset` statement: one bound JSON parameter each, far below any protocol limit. */
 const INSERT_CHUNK = 500
 
 /** The archive's content, grouped for pass 2. */
 interface ArchiveContent {
+  meta: ArchiveMeta
   centre: Row
   accounts: Row[]
   rows: Map<string, Row[]>
@@ -51,8 +57,11 @@ interface ArchiveContent {
 interface Pass2Result {
   counts: Record<string, number>
   orphanStorageKeys: string[]
-  resolverKeys: string[]
+  /** The centre's resolver keys before and after (slug and custom domain may both have changed). */
+  resolverCentres: { slug: string; customDomain: string | null }[]
 }
+
+const snapshotNotFound = () => new NotFoundException('The snapshot was not found in the snapshot store.')
 
 const schemaMismatch = () =>
   new AppException(
@@ -82,7 +91,7 @@ function failureCodeOf(err: unknown): DataJobFailureEnum {
 }
 
 /** Groups an authenticated archive's records. */
-function contentOf(records: ArchiveRecord[]): ArchiveContent {
+function contentOf({ meta, records }: { meta: ArchiveMeta; records: ArchiveRecord[] }): ArchiveContent {
   let centre: Row | null = null
   const accounts: Row[] = []
   const rows = new Map<string, Row[]>()
@@ -96,7 +105,7 @@ function contentOf(records: ArchiveRecord[]): ArchiveContent {
     }
   }
   if (!centre) throw new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, 'The archive holds no centre row.')
-  return { centre, accounts, rows, documents }
+  return { meta, centre, accounts, rows, documents }
 }
 
 /** A self-referencing table's rows, each after the row it references (rows referencing nothing in the set first). */
@@ -146,9 +155,12 @@ export class RestoreService {
     const restore = await this.platformDb.run(async (tx) => {
       await this.assertRestorable(tx, manifest)
       await this.runner.claim(tx, manifest.centreId)
-      const row = await tx.centreRestore.create({
-        data: { centreId: manifest.centreId, snapshotId, requestedByAccountId: accountId },
-      })
+      const row = await tx.centreRestore
+        .create({ data: { centreId: manifest.centreId, snapshotId, requestedByAccountId: accountId } })
+        .catch((err: unknown) => {
+          // platform_centre_restore_one_running: only reachable around claim(), but never a 500.
+          throw uniqueViolationFields(err)?.includes('centre_id') ? dataJobRunning() : err
+        })
       await this.audit.recordPlatform(
         tx,
         {
@@ -182,18 +194,26 @@ export class RestoreService {
     if (row && row.status !== SnapshotStatus.ready) throw snapshotNotReady()
     if (!manifest) {
       if (row) throw snapshotNotReady()
-      throw new NotFoundException('The snapshot was not found in the snapshot store.')
+      throw snapshotNotFound()
     }
+    // A manifest file renamed to another id is not that snapshot (pass 1 also checks the sealed id).
+    if (manifest.snapshotId !== snapshotId) throw snapshotNotFound()
     return manifest
   }
 
-  /** Same schema, and the centre suspended or absent here. Checked at the request and again in pass 2. */
+  /**
+   * Same schema, and the centre suspended or absent here. Checked at the request and again in pass 2, where the centre
+   * row is locked (`FOR UPDATE`, `catalog` given) so a concurrent reactivation waits for the restore's commit.
+   */
   private async assertRestorable(tx: PlatformTx, manifest: SnapshotManifest, catalog?: Catalog): Promise<boolean> {
     const { schemaFingerprint } = catalog ?? (await readCatalog(tx))
     if (schemaFingerprint !== manifest.schemaFingerprint) throw schemaMismatch()
-    const centre = await tx.centre.findUnique({ where: { id: manifest.centreId }, select: { status: true } })
+    const [centre] = catalog
+      ? await tx.$queryRaw<{ status: CentreStatus }[]>`
+          SELECT status FROM centre WHERE id = ${manifest.centreId}::uuid FOR UPDATE`
+      : await tx.$queryRaw<{ status: CentreStatus }[]>`SELECT status FROM centre WHERE id = ${manifest.centreId}::uuid`
     if (centre && centre.status !== CentreStatus.suspended) throw centreNotSuspended()
-    return centre !== null
+    return centre !== undefined
   }
 
   private async runJob(restoreId: string, manifest: SnapshotManifest, accountId: string): Promise<void> {
@@ -210,7 +230,7 @@ export class RestoreService {
       const failureCode = failureCodeOf(err)
       this.logger.errorWithCapture(
         { message: 'A centre restore failed.', code: 'CENTRE_RESTORE_FAILED', restoreId, failureCode },
-        toCapturableError(err),
+        scrubbedError(err),
       )
       await this.platformDb.run((tx) =>
         tx.centreRestore.update({
@@ -235,17 +255,22 @@ export class RestoreService {
         tx.centreRestore.update({ where: { id: restoreId }, data: { preRestoreSnapshotId } }),
       )
     }
-    // Atomic puts, keyed per document: a document that survives the restore gets the same immutable bytes again.
-    for (const { storageKey, bytes } of content.documents) await this.documentBytes.write(storageKey, bytes)
+    // Atomic puts, keyed per document: a document that survives the restore gets the same immutable bytes again. Only
+    // files that did not exist before are ours to remove if pass 2 fails.
+    const written: string[] = []
+    for (const { storageKey, bytes } of content.documents) {
+      if (!(await this.documentBytes.exists(storageKey))) written.push(storageKey)
+      await this.documentBytes.write(storageKey, bytes)
+    }
     let result: Pass2Result
     try {
       result = await this.platformDb.run((tx) => this.pass2(tx, manifest, content, accountId), DATA_JOB_STEP)
     } catch (err: unknown) {
-      if (!existed) await this.deleteFiles(content.documents.map((d) => d.storageKey))
+      await this.deleteFiles(written)
       throw err
     }
     await this.deleteFiles(result.orphanStorageKeys)
-    for (const key of result.resolverKeys) this.resolver.invalidate(key)
+    for (const centre of result.resolverCentres) this.resolver.invalidateCentre(centre)
     return result.counts
   }
 
@@ -269,13 +294,18 @@ export class RestoreService {
     accountId: string,
   ): Promise<Pass2Result> {
     const { centreId } = manifest
-    await lockCentreData(tx, centreId)
     await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${DATA_JOB_STATEMENT_TIMEOUT}'`)
+    // Design §14: future guard triggers (e.g. immutable imported history) let exactly this transaction through.
+    await tx.$executeRaw`SELECT set_config('app.platform_restore', 'on', true)`
+    // Lock order everywhere: the centre row first (FOR UPDATE, in assertRestorable), then the data-job lock, as in
+    // PlatformCentresService.setStatus, so a concurrent reactivation can never deadlock with pass 2.
     const catalog = await readCatalog(tx)
     const existed = await this.assertRestorable(tx, manifest, catalog)
+    await lockCentreData(tx, centreId)
     const accountMap = await this.remapAccounts(tx, content.accounts)
     const before = await tx.centre.findUnique({ where: { id: centreId }, select: { slug: true, customDomain: true } })
     const oldStorageKeys = existed ? await this.storageKeysOf(tx, centreId) : []
+    const laterConsents = existed ? await this.consentsAfter(tx, centreId, new Date(content.meta.createdAt)) : []
 
     if (existed) {
       for (const table of [...catalog.tables].reverse()) {
@@ -301,6 +331,7 @@ export class RestoreService {
       )
       await this.insertRows(tx, table, rows)
     }
+    const carried = await this.carryConsents(tx, centreId, laterConsents)
 
     const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: content.accounts.length }
     for (const table of catalog.tables) {
@@ -310,16 +341,40 @@ export class RestoreService {
       )
       const n = row?.n ?? 0
       counts[table.name] = n
-      if (!(table.appendOnly && existed) && n !== (manifest.counts[table.name] ?? 0)) {
+      const expected = (manifest.counts[table.name] ?? 0) + (table.name === CONSENT_TABLE ? carried : 0)
+      if (!(table.appendOnly && existed) && n !== expected) {
         throw new DataJobFailure(DataJobFailureEnum.COUNTS_MISMATCH, `The restored ${table.name} rows differ in count.`)
       }
     }
     const kept = new Set(await this.storageKeysOf(tx, centreId))
-    const after = { slug: String(content.centre.slug), customDomain: content.centre.custom_domain }
-    const resolverKeys = [before?.slug, before?.customDomain, after.slug, after.customDomain].filter(
-      (key): key is string => typeof key === 'string',
-    )
-    return { counts, orphanStorageKeys: oldStorageKeys.filter((key) => !kept.has(key)), resolverKeys }
+    const customDomain = typeof content.centre.custom_domain === 'string' ? content.centre.custom_domain : null
+    const resolverCentres = [...(before ? [before] : []), { slug: String(content.centre.slug), customDomain }]
+    return { counts, orphanStorageKeys: oldStorageKeys.filter((key) => !kept.has(key)), resolverCentres }
+  }
+
+  /**
+   * The consent records written after the snapshot was taken (by the record's own timestamp, against the archive's
+   * sealed database clock): a withdrawal must survive a restore (GDPR-3). Read before the delete.
+   */
+  private consentsAfter(tx: PlatformTx, centreId: string, takenAt: Date) {
+    return tx.consentRecord.findMany({ where: { centreId, createdAt: { gt: takenAt } }, orderBy: { id: 'asc' } })
+  }
+
+  /** Re-appends the later consent records whose profile exists after the restore (new ids: the log is re-keyed). */
+  private async carryConsents(
+    tx: PlatformTx,
+    centreId: string,
+    consents: Awaited<ReturnType<RestoreService['consentsAfter']>>,
+  ): Promise<number> {
+    if (consents.length === 0) return 0
+    const profiles = await tx.customerProfile.findMany({
+      where: { centreId, id: { in: [...new Set(consents.map((c) => c.customerProfileId))] } },
+      select: { id: true },
+    })
+    const present = new Set(profiles.map((p) => p.id))
+    const data = consents.filter((c) => present.has(c.customerProfileId)).map(({ id: _id, ...consent }) => consent)
+    if (data.length > 0) await tx.consentRecord.createMany({ data })
+    return data.length
   }
 
   private async storageKeysOf(tx: PlatformTx, centreId: string): Promise<string[]> {
@@ -328,31 +383,34 @@ export class RestoreService {
   }
 
   /**
-   * Snapshot account id → this database's id, by Keycloak subject. A missing account is created through
-   * `app_sync_user_account`; one whose e-mail another subject holds here fails the restore.
+   * Snapshot account id → this database's id, by Keycloak subject. A missing account is inserted as the snapshot has
+   * it, never updating an existing row (`ON CONFLICT DO NOTHING`): a subject or e-mail another account holds here fails
+   * the restore with `RESTORE_ACCOUNT_CONFLICT`. Not `app_sync_user_account`, whose upsert would rewrite a row.
    */
   private async remapAccounts(tx: PlatformTx, accounts: Row[]): Promise<Map<string, string>> {
     const map = new Map<string, string>()
     for (const account of accounts) {
       const subject = String(account.keycloak_subject)
-      const email = String(account.email)
       const existing = await tx.userAccount.findUnique({ where: { keycloakSubject: subject }, select: { id: true } })
       let id = existing?.id
       if (!id) {
-        const holder = await tx.userAccount.findUnique({ where: { email }, select: { id: true } })
-        if (holder) {
-          throw new DataJobFailure(
-            DataJobFailureEnum.RESTORE_ACCOUNT_CONFLICT,
-            'An account of the snapshot has an e-mail another account holds here.',
-          )
-        }
+        const email = String(account.email)
         const firstName = typeof account.first_name === 'string' ? account.first_name : null
         const lastName = typeof account.last_name === 'string' ? account.last_name : null
         const [created] = await tx.$queryRaw<{ id: string }[]>`
-          SELECT app_sync_user_account(${subject}, ${email}, ${firstName}, ${lastName})::text AS id`
+          INSERT INTO identity_user_account (id, keycloak_subject, email, first_name, last_name, updated_at)
+          VALUES (gen_random_uuid(), ${subject}, lower(btrim(${email})), ${firstName}, ${lastName},
+            now() AT TIME ZONE 'UTC')
+          ON CONFLICT DO NOTHING
+          RETURNING id::text AS id`
         id = created?.id
       }
-      if (!id) throw new Error('app_sync_user_account returned no row.')
+      if (!id) {
+        throw new DataJobFailure(
+          DataJobFailureEnum.RESTORE_ACCOUNT_CONFLICT,
+          'An account of the snapshot has an e-mail another account holds here.',
+        )
+      }
       map.set(String(account.id), id)
     }
     return map

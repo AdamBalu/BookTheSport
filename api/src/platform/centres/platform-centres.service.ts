@@ -15,6 +15,7 @@ import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { webOriginOf } from '../../utils/web-origin.utils'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
+import { assertNoRunningRestore } from '../snapshots/data-job.runner'
 import {
   AdminInvitationDto,
   CreateCentreDto,
@@ -208,6 +209,8 @@ export class PlatformCentresService {
         where: { id: centreId, deletedAt: null },
         select: CENTRE_SELECT,
       })
+      // T5 review: never reactivate under a running restore (the data-job lock orders this against its start).
+      if (status === CentreStatus.active) await assertNoRunningRestore(tx, centreId)
       const suspendedAt = status === CentreStatus.suspended ? new Date() : null
       const { count } = await tx.centre.updateMany({
         where: { id: centreId, status: { not: status } },

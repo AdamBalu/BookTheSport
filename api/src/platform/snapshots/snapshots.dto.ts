@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import { IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator'
 
 import { PaginatedQuery } from '../../common/dto/paginator.dto'
@@ -74,6 +74,7 @@ export class CentreSnapshotQueryDto extends PaginatedQuery {
 export class CreateRestoreDto {
   /** A snapshot of this database or, through the shared store, of another one (design §6). */
   @ApiProperty({ format: 'uuid' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.toLowerCase() : value))
   @IsUUID()
   snapshotId: string
 }

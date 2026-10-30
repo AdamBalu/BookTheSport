@@ -210,6 +210,18 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
   - The advisory lock is taken in `claim`.
 - T9: `boot()` maps `suspended: true` to `{ kind: 'suspended', centre }` (`BootContext` in `web/src/centre/boot.ts`) and keeps the centre's language, theme and font pair. `main.tsx` renders it inside `ShellProviders` (no `AuthProvider`, no `QueryClient`), so `/centre-context.js` is the only api request; observed on the real stack.
 - T9: the mockup's `.cu-logo-lg` now appears twice (public-home hero, suspended view), so it moved to `web/src/components/CentreLogoMark.tsx` (second occurrence promotes). `StateView` takes either `tone` + `icon` (the badge) or a `mark`.
+- T5 review: every archive starts with an authenticated `meta` record: `snapshotId`, `centreId`, `schemaFingerprint`, and `createdAt` (the database clock at the export's first REPEATABLE READ query). Pass 1 refuses `ARCHIVE_INVALID` unless the manifest equals it. The live catalog is then compared with that verified fingerprint. The request also refuses a manifest whose `snapshotId` differs from the requested id.
+- T5 review: pass 2 runs `SET LOCAL statement_timeout` first, then `set_config('app.platform_restore', 'on', true)` (design §14), then the data-job lock, then `SELECT status FROM centre … FOR UPDATE`, and re-checks `suspended`. `PlatformCentresService.setStatus` refuses a *reactivation* with 409 `DATA_JOB_RUNNING` while a restore row of that centre is `running`, under the same advisory lock (`assertNoRunningRestore`). A suspension stays idempotent and is not refused.
+- T5 review: consent records written after the snapshot (by `customer_consent.created_at` against the sealed `createdAt`) are read before the delete. After the inserts, those whose profile still exists are re-appended with new ids, and the post-check expects manifest count + carried. A withdrawal therefore survives a restore. Erasures in general stay an open question (customer-data-gdpr).
+- T5 review: a manual export now writes `recordPlatform` (`CentreSnapshot`) in its start step, like the restore's `CentreRestore`.
+- T5 review: missing accounts are inserted directly (`INSERT … ON CONFLICT DO NOTHING RETURNING id`), never through `app_sync_user_account`, whose upsert would rewrite an existing row. No returned row means `RESTORE_ACCOUNT_CONFLICT`.
+- T5 review: further hardening in pass 1, the restore and the logs:
+  - pass 1 requires every `document_bytes` key to start with `<centreId>/` and to match a `document` row of the archive;
+  - a failed restore deletes only the files it newly wrote (`DocumentBytes.exists` before each put);
+  - a P2002 on `platform_centre_restore_one_running` maps to `DATA_JOB_RUNNING`;
+  - `CreateRestoreDto.snapshotId` is lower-cased, so an upper-case id gives 404 or 409, never 500;
+  - Joi refuses both the `.example.env` and the `.env.test` key in stage and production;
+  - job errors go to Sentry through `scrubbedError`, which masks Postgres `Key (…)=(…)` and `DETAIL:` values.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -241,6 +253,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T5: a restore loses consent rows given or withdrawn after the snapshot, like GDPR erasures made after a snapshot (design §13, owner customer-data-gdpr).
 - T5: in the PGlite tests both clients share one mutex, so the advisory lock is never contended there. Exclusion is proven by the claim check and the partial uniques; the real-runtime run used real PostgreSQL.
 - T9: "`suspended: false` gives the normal app" is pinned at `boot()` level (kind `ok`, which `main.tsx` renders as `App`); the `main.tsx` branch itself is not unit-testable (top-level await, the real `AuthProvider`).
+- T5 review: carrying consents works by record timestamp. A record created just before the export's snapshot moment but committed after it could still be missed. That window is a single commit.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -257,3 +270,6 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T3a: PGlite sorts the list in C collation (`Sportcentrum <script>…` first); real PostgreSQL may order names differently. No spec depends on the dev order.
 - T5 → dev environment (`/wiki-sync`): the api no longer boots without `SNAPSHOT_ENCRYPTION_KEY` and `SNAPSHOT_ENCRYPTION_KEY_ID` (Joi). A developer's `api/.env` must copy them from `.example.env`. The archives live in `api/.data/snapshots`.
 - T9: the shared tree's uncommitted `api/openapi.json` drops `CentreContextDto.suspended` against HEAD (055fb0a and later). Whoever regenerates it must keep `suspended`, or the web's `generate-api` breaks `ts:check`. T9's `verify` and real runtime therefore ran in a worktree of HEAD 055fb0a.
+- T5 review → hosting: marking `INTERRUPTED` at boot assumes one replica, so deploys must use a Recreate strategy, never a rolling one. A second instance would mark the first one's running job failed.
+- T5 review → hosting / key management: rotating `SNAPSHOT_ENCRYPTION_KEY` makes every older archive unrestorable (`ARCHIVE_INVALID`, key id mismatch) until a keyring (several key ids) exists.
+- T5 review (test gaps): no tenant table has a self-FK yet, so `orderSelfReferenced` and the self-FK nulling are not exercised. Sever's `centre` row and its referenced accounts are now in the restore assertions (`platformRows`).

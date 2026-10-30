@@ -26,6 +26,21 @@ export class DataJobFailure extends Error {
   }
 }
 
+/** NFR-11: Postgres quotes row values in its error details (`Key (email)=(…) already exists.`). */
+const PG_KEY_DETAIL = /Key \(([^)]*)\)=\([^)]*\)/g
+const PG_DETAIL_LINE = /DETAIL:[^\n]*/g
+const scrub = (text: string) =>
+  text.replace(PG_KEY_DETAIL, 'Key ($1)=([redacted])').replace(PG_DETAIL_LINE, 'DETAIL: [redacted]')
+
+/** The error to capture from a data job: Prisma errors described (`toCapturableError`), Postgres details scrubbed. */
+export function scrubbedError(err: unknown): Error {
+  const capturable = toCapturableError(err)
+  const safe = new Error(scrub(capturable.message))
+  safe.name = capturable.name
+  safe.stack = scrub(capturable.stack ?? '')
+  return safe
+}
+
 export const dataJobRunning = () =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.DATA_JOB_RUNNING, 'Another data job is running for this centre.')
 
@@ -88,7 +103,7 @@ export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationS
       .catch((err: unknown) => {
         this.logger.errorWithCapture(
           { message: 'A data job failed outside its own error handling.', code: 'DATA_JOB_UNHANDLED' },
-          toCapturableError(err),
+          scrubbedError(err),
         )
       })
       .finally(() => this.pending.delete(job))
@@ -98,6 +113,17 @@ export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationS
   /** Resolves once no job is running (also jobs started while waiting). */
   async idle(): Promise<void> {
     while (this.pending.size > 0) await Promise.allSettled([...this.pending])
+  }
+}
+
+/**
+ * For a reactivation (`PlatformCentresService`): 409 `DATA_JOB_RUNNING` while a restore of the centre runs. Takes the
+ * data-job lock, so it cannot interleave with a restore's start; pass 2 also locks the centre row `FOR UPDATE`.
+ */
+export async function assertNoRunningRestore(tx: PlatformTx, centreId: string): Promise<void> {
+  await lockCentreData(tx, centreId)
+  if ((await tx.centreRestore.count({ where: { centreId, status: RestoreStatus.running } })) > 0) {
+    throw dataJobRunning()
   }
 }
 

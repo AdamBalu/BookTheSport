@@ -12,8 +12,22 @@ const CIPHER = 'aes-256-gcm'
 const IV_BYTES = 12
 const TAG_BYTES = 16
 
+/**
+ * The first line of every archive: what the unencrypted manifest also claims, but authenticated by the GCM tag. A
+ * restore trusts the manifest only where it equals this record.
+ */
+export interface ArchiveMeta {
+  kind: 'meta'
+  snapshotId: string
+  centreId: string
+  schemaFingerprint: string
+  /** The database clock when the export's REPEATABLE READ snapshot was taken. */
+  createdAt: string
+}
+
 /** One NDJSON line of an archive. Rows are `row_to_json` of the source row (bigint and numeric as strings). */
 export type ArchiveRecord =
+  | ArchiveMeta
   | { kind: 'centre'; row: Record<string, unknown> }
   | { kind: 'account'; row: Record<string, unknown> }
   | { kind: 'row'; table: string; row: Record<string, unknown> }

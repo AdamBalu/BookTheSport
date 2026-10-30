@@ -2,16 +2,24 @@ import { HttpStatus, Injectable, Provider } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 
 import { CentreSnapshot, Prisma, SnapshotKind, SnapshotStatus } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
-import { describeError, toCapturableError } from '../../common/exceptions/error-description'
+import { describeError } from '../../common/exceptions/error-description'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { AppConfigService } from '../../config/app-config.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
-import { ARCHIVE_FORMAT_VERSION, ArchiveInvalidError, ArchiveRecord, openArchive, sealArchive } from './archive'
+import {
+  ARCHIVE_FORMAT_VERSION,
+  ArchiveInvalidError,
+  ArchiveMeta,
+  ArchiveRecord,
+  openArchive,
+  sealArchive,
+} from './archive'
 import { ACCOUNT_TABLE, CENTRE_TABLE, exportSelectList, ident, readCatalog } from './catalog'
 import {
   DATA_JOB_STATEMENT_TIMEOUT,
@@ -19,6 +27,7 @@ import {
   DataJobFailure,
   DataJobRunner,
   dataJobRunning,
+  scrubbedError,
 } from './data-job.runner'
 import { SnapshotManifest } from './snapshot-manifest'
 import { CentreSnapshotDto } from './snapshots.dto'
@@ -43,6 +52,8 @@ interface CentreExport {
   records: ArchiveRecord[]
   counts: Record<string, number>
   storageKeys: string[]
+  /** The database clock at the snapshot's first read. */
+  exportedAt: Date
   slug: string
   name: string
   schemaFingerprint: string
@@ -62,6 +73,7 @@ export class SnapshotService {
     private readonly actor: PlatformActor,
     private readonly runner: DataJobRunner,
     private readonly mapper: SnapshotsMapper,
+    private readonly audit: AuditService,
     private readonly store: SnapshotStore,
     private readonly documentBytes: DocumentBytes,
     private readonly config: AppConfigService,
@@ -74,7 +86,18 @@ export class SnapshotService {
     const snapshot = await this.platformDb.run(async (tx) => {
       await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { id: true } })
       await this.runner.claim(tx, centreId)
-      return this.insertRunning(tx, centreId, SnapshotKind.manual, accountId)
+      const row = await this.insertRunning(tx, centreId, SnapshotKind.manual, accountId)
+      await this.audit.recordPlatform(
+        tx,
+        {
+          entityType: 'CentreSnapshot',
+          entityId: row.id,
+          oldValues: null,
+          newValues: { centreId, kind: row.kind, status: row.status },
+        },
+        accountId,
+      )
+      return row
     })
     this.runner.start(() => this.runExportJob(snapshot.id, centreId))
     return this.mapper.mapCentreSnapshotToDto(snapshot)
@@ -120,10 +143,11 @@ export class SnapshotService {
   }
 
   /**
-   * Pass 1 of a restore: the archive must be exactly the manifest's file (size, sha256), authenticate under this key,
-   * and hold exactly the manifest's per-table counts, every row of the manifest's centre.
+   * Pass 1 of a restore: the archive must be exactly the manifest's file (size, sha256) and authenticate under this
+   * key; its authenticated first record must equal the manifest (id, centre, fingerprint, time); it must hold exactly
+   * the manifest's per-table counts, only rows of the manifest's centre, and only bytes of its own Document rows.
    */
-  async readVerified(manifest: SnapshotManifest): Promise<ArchiveRecord[]> {
+  async readVerified(manifest: SnapshotManifest): Promise<{ meta: ArchiveMeta; records: ArchiveRecord[] }> {
     const { encryptionKey, encryptionKeyId } = this.config.snapshotStore
     let records: ArchiveRecord[]
     try {
@@ -135,21 +159,32 @@ export class SnapshotService {
     } catch (err: unknown) {
       throw new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, describeError(err))
     }
+    const invalid = (message: string) => new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, message)
+    const [meta] = records
+    if (meta?.kind !== 'meta') throw invalid('The archive has no authenticated metadata.')
+    const claimed = [manifest.snapshotId, manifest.centreId, manifest.schemaFingerprint, manifest.createdAt]
+    const sealed = [meta.snapshotId, meta.centreId, meta.schemaFingerprint, meta.createdAt]
+    if (claimed.some((value, i) => value !== sealed[i])) throw invalid('The manifest differs from the sealed archive.')
     const counts: Record<string, number> = {}
     let declared: Record<string, number> | null = null
+    const documentKeys = new Set<unknown>()
+    const byteKeys: string[] = []
     for (const record of records) {
       const table = recordTable(record)
       if (table) counts[table] = (counts[table] ?? 0) + 1
       if (record.kind === 'end') declared = record.counts
+      if (record.kind === 'row' && record.table === 'document') documentKeys.add(record.row.storage_key)
+      if (record.kind === 'document_bytes') byteKeys.push(record.storageKey)
       const centreId = record.kind === 'row' ? record.row.centre_id : record.kind === 'centre' ? record.row.id : null
-      if (centreId !== null && centreId !== manifest.centreId) {
-        throw new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, 'The archive holds a row of another centre.')
-      }
+      if (centreId !== null && centreId !== meta.centreId) throw invalid('The archive holds a row of another centre.')
+    }
+    if (byteKeys.some((key) => !key.startsWith(`${meta.centreId}/`) || !documentKeys.has(key))) {
+      throw invalid("The archive holds bytes that are not one of its centre's documents.")
     }
     if (!sameCounts(counts, manifest.counts) || !declared || !sameCounts(declared, manifest.counts)) {
       throw new DataJobFailure(DataJobFailureEnum.COUNTS_MISMATCH, 'The archive does not hold the manifest counts.')
     }
-    return records
+    return { meta, records }
   }
 
   /** Retention: ready snapshots past `expiresAt` lose their files and become `expired`. Runs when a job starts. */
@@ -191,7 +226,7 @@ export class SnapshotService {
     } catch (err: unknown) {
       this.logger.errorWithCapture(
         { message: 'A snapshot export failed.', code: 'SNAPSHOT_EXPORT_FAILED', snapshotId },
-        toCapturableError(err),
+        scrubbedError(err),
       )
     }
   }
@@ -204,14 +239,22 @@ export class SnapshotService {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
       })
       const { encryptionKey, encryptionKeyId, retentionDays } = this.config.snapshotStore
-      const records = [...exported.records]
+      const createdAt = exported.exportedAt.toISOString()
+      const meta: ArchiveMeta = {
+        kind: 'meta',
+        snapshotId,
+        centreId,
+        schemaFingerprint: exported.schemaFingerprint,
+        createdAt,
+      }
+      const records: ArchiveRecord[] = [meta, ...exported.records]
       for (const storageKey of exported.storageKeys) {
         const bytes = await this.documentBytes.read(storageKey)
         records.push({ kind: 'document_bytes', storageKey, data: bytes.toString('base64') })
       }
       records.push({ kind: 'end', counts: exported.counts })
       const archive = await sealArchive(records, { key: encryptionKey, keyId: encryptionKeyId })
-      const createdAt = new Date()
+      const finishedAt = new Date()
       const manifest: SnapshotManifest = {
         snapshotId,
         formatVersion: ARCHIVE_FORMAT_VERSION,
@@ -223,7 +266,7 @@ export class SnapshotService {
         counts: exported.counts,
         byteSize: archive.length,
         sha256: sha256(archive),
-        createdAt: createdAt.toISOString(),
+        createdAt,
       }
       await this.store.put(manifest, archive)
       await this.platformDb.run((tx) =>
@@ -235,8 +278,8 @@ export class SnapshotService {
             byteSize: BigInt(manifest.byteSize),
             sha256: manifest.sha256,
             counts: manifest.counts,
-            finishedAt: createdAt,
-            expiresAt: new Date(createdAt.getTime() + retentionDays * DAY_MS),
+            finishedAt,
+            expiresAt: new Date(finishedAt.getTime() + retentionDays * DAY_MS),
           },
         }),
       )
@@ -260,6 +303,9 @@ export class SnapshotService {
   private async readCentre(tx: PlatformTx, centreId: string): Promise<CentreExport> {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`
     await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${DATA_JOB_STATEMENT_TIMEOUT}'`)
+    // The first query: REPEATABLE READ takes its snapshot here, so this is the moment the export reflects.
+    const [clock] = await tx.$queryRaw<{ t: Date }[]>`SELECT clock_timestamp() AS t`
+    if (!clock) throw new Error('The database clock returned no row.')
     const catalog = await readCatalog(tx)
     const [centre] = parseLines(
       await tx.$queryRawUnsafe<{ line: string }[]>(
@@ -305,6 +351,7 @@ export class SnapshotService {
       records,
       counts,
       storageKeys,
+      exportedAt: clock.t,
       slug: String(centre.slug),
       name: String(centre.name),
       schemaFingerprint: catalog.schemaFingerprint,
