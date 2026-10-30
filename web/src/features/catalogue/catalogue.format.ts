@@ -50,12 +50,6 @@ export const addOnCaption = (addOn: Pick<AddOnDto, 'onlineEnabled' | 'unit'>, t:
     .filter(Boolean)
     .join(SEPARATOR)
 
-// An activity reads as outdoor (the sun) only when it has courts and every one of them is outdoor.
-export const isOutdoorActivity = (activityId: string, resources: readonly ResourceDto[]) => {
-  const served = resources.filter((resource) => resource.activityIds.includes(activityId))
-  return served.length > 0 && served.every((resource) => !resource.indoor)
-}
-
 export const servesActivity = (activityId: string) => (resource: ResourceDto) =>
   resource.activityIds.includes(activityId)
 

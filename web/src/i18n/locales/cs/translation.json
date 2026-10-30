@@ -12,6 +12,7 @@
     "admin": "Správa",
     "openingHours": "Otevírací doba",
     "customerGroups": "Skupiny zákazníků",
+    "bookingRules": "Pravidla rezervací",
     "priceLists": "Ceníky"
   },
   "languages": {
@@ -258,7 +259,9 @@
     "PRICE_LIST_OVERLAP": "Ceník se v těchto dnech překrývá s jiným zveřejněným ceníkem sportu pro stejné kurty.",
     "PRICE_UNAVAILABLE": "Pro tento termín nemá ceník cenu.",
     "RESOURCE_NOT_FOR_ACTIVITY": "Tento kurt pro vybraný sport neslouží.",
-    "ADD_ON_NOT_OFFERED": "Tento doplněk se k rezervaci nenabízí."
+    "ADD_ON_NOT_OFFERED": "Tento doplněk se k rezervaci nenabízí.",
+    "INVALID_CANCELLATION_TIERS": "Storno poplatky nejdou uložit: dva stupně mají stejnou hranici nebo je poplatek vyšší než 100 %.",
+    "REFUND_TARGET_UNAVAILABLE": "Vracet peníze původní platební metodou půjde až po zapnutí online plateb."
   },
   "components": {
     "select": {
@@ -1194,6 +1197,117 @@
       "draft": "Tento ceník se upravuje v konceptu {{name}}.",
       "replaced": "Ceník {{name}} tento ceník nahrazuje.",
       "open": "Otevřít {{name}}"
+    }
+  },
+  "bookingRules": {
+    "title": "Pravidla rezervací",
+    "caption": "Platí pro všechny sporty",
+    "save": "Uložit změny",
+    "saving": "Ukládám…",
+    "dirty": "Neuložené změny",
+    "loadError": "Pravidla rezervací se nepodařilo načíst.",
+    "toast": {
+      "saved": "Pravidla rezervací jsou uložená."
+    },
+    "unit": {
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days_one": "{{count}} den",
+      "days_few": "{{count}} dny",
+      "days_many": "{{count}} dne",
+      "days_other": "{{count}} dní"
+    },
+    "unitShort": {
+      "minutes": "min",
+      "hours": "h",
+      "days": "dny"
+    },
+    "hold": {
+      "title": "Nezaplacená rezervace",
+      "label": "Držet termín během platby",
+      "caption": "Pak rezervace vyprší a kurt se uvolní",
+      "cellLabel": "Doba držení"
+    },
+    "payLater": {
+      "title": "Platba později",
+      "caption": "Ve výchozím stavu se platí předem. Platbu na místě povolíte jen tam, kde chcete.",
+      "none": "Nevybráno",
+      "editLabel": "Upravit",
+      "apply": "Použít",
+      "remove": "Odebrat {{name}}",
+      "activities": {
+        "title": "Podle sportu",
+        "edit": "Upravit platbu později podle sportu",
+        "dialog": "Platba později · podle sportu",
+        "caption": "Rezervace těchto sportů může kdokoli zaplatit na recepci při příchodu.",
+        "field": "Sporty"
+      },
+      "groups": {
+        "title": "Podle skupiny",
+        "edit": "Upravit platbu později podle skupiny",
+        "dialog": "Platba později · podle skupiny",
+        "caption": "Členové těchto skupin můžou kteroukoli rezervaci zaplatit na recepci při příchodu.",
+        "field": "Skupiny"
+      },
+      "trusted": {
+        "title": "Důvěryhodní zákazníci",
+        "caption_one": "Příznak na kartě zákazníka · {{count}} zákazník",
+        "caption_few": "Příznak na kartě zákazníka · {{count}} zákazníci",
+        "caption_many": "Příznak na kartě zákazníka · {{count}} zákazníka",
+        "caption_other": "Příznak na kartě zákazníka · {{count}} zákazníků"
+      }
+    },
+    "refund": {
+      "title": "Kam vracet peníze po stornu",
+      "credit": {
+        "title": "Na kredit",
+        "caption": "Výchozí · peníze zůstanou u vás",
+        "unavailable": "Výchozí · peníze zůstanou u vás"
+      },
+      "original_method": {
+        "title": "Původní platební metodou",
+        "caption": "Přes platební bránu, obvykle do 5 dnů",
+        "unavailable": "Dostupné po zapnutí online plateb"
+      }
+    },
+    "tiers": {
+      "title": "Storno poplatky",
+      "add": "Přidat stupeň",
+      "kind": "Storno",
+      "lessThan": "Méně než",
+      "fee": "Poplatek",
+      "late": "Pozdní storno",
+      "thresholdLabel": "Hodin před začátkem",
+      "feeLabel": "Poplatek",
+      "remove": "Odebrat stupeň",
+      "noShow": "Nedostavil se",
+      "noShowLabel": "Poplatek za nedostavení",
+      "empty": "Žádný stupeň · storno je zdarma až do začátku rezervace",
+      "duplicate": "Dva stupně mají stejnou hranici.",
+      "percentShort": "%",
+      "debtNote": "Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.",
+      "newBookingsNote": "Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky."
+    },
+    "lateCancel": {
+      "title": "Opakovaná pozdní storna",
+      "off": "Vypnuto",
+      "count": "Počet storen nebo nedostavení",
+      "offHint": "0 = pravidlo se nepoužije",
+      "countLabel": "Počet",
+      "period": "Za období",
+      "periodLabel": "Období",
+      "deposit": "Pak rezervuje jen se zálohou",
+      "depositLabel": "Záloha",
+      "depositRequired": "Zapnuté pravidlo potřebuje zálohu vyšší než nula."
+    },
+    "debtNote": "Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.",
+    "validation": {
+      "hold": "Zadejte 5 až 60 minut.",
+      "threshold": "Zadejte celé číslo od 1 do 10 000.",
+      "percent": "Zadejte poplatek od 0 do 100 %.",
+      "amount": "Zadejte částku, například 150.",
+      "count": "Zadejte celé číslo od 0 do 20.",
+      "period": "Zadejte 1 až 365 dní."
     }
   }
 }

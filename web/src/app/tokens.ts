@@ -205,6 +205,9 @@ export const mockupTokens = {
     newDialogWidth: 560,
     bandDialogWidth: 600,
   },
+  // The booking rules screen (screen-admin-booking-rules): the .ad-rg value columns (tiers, counts; hold, deposit), the
+  // remove column and the pay-later dialog (G27).
+  bookingRules: { valueColumn: 96, wideValueColumn: 120, actionColumn: 44, dialogWidth: 520 },
   // The toast (screen-component-toast): its width from the sm breakpoint on, the auto-hide delay and the stack size.
   toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.

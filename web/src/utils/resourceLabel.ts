@@ -11,3 +11,12 @@ export const resourceLabel = (resource: LabelledResource, activities: readonly L
 }
 
 export const isMultiPurpose = (resource: LabelledResource) => resource.activityIds.length > 1
+
+// An activity reads as outdoor (the sun) only when it has courts and every one of them is outdoor.
+export const isOutdoorActivity = (
+  activityId: string,
+  resources: readonly Pick<ResourceDto, 'activityIds' | 'indoor'>[],
+) => {
+  const served = resources.filter((resource) => resource.activityIds.includes(activityId))
+  return served.length > 0 && served.every((resource) => !resource.indoor)
+}

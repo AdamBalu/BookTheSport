@@ -13,6 +13,7 @@ import {
   useOpeningSchedulesSave,
 } from 'src/api/endpoints/opening-hours/opening-hours'
 import { useCentre } from 'src/centre/useCentre'
+import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
 import { AlertIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -21,7 +22,6 @@ import { errorMessageKey } from 'src/utils/apiError'
 import { centreToday } from 'src/utils/localTime'
 
 import { CENTRE_SCOPE, scopeOptions } from './openingHours.format'
-import { HoursGrid } from './OpeningHoursView.styles'
 import { scheduleBody, toScheduleValues, weekOf } from './schedule.format'
 import { scheduleSchema, type ScheduleValues } from './schedule.schema'
 import { ScopeSelect } from './ScopeSelect'
@@ -153,7 +153,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
           })
         }}
       />
-      <HoursGrid>
+      <ColumnsGrid>
         {loaded && (
           <WeeklyScheduleCard
             formId={formId}
@@ -195,7 +195,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
         )}
         {!loaded && !failed && <WeekSkeleton />}
         {aside}
-      </HoursGrid>
+      </ColumnsGrid>
       <DiscardChangesDialog
         open={pendingSwitch !== null}
         onKeep={() => {

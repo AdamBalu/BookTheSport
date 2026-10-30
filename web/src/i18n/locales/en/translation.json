@@ -12,6 +12,7 @@
     "admin": "Admin",
     "openingHours": "Opening hours",
     "customerGroups": "Customer groups",
+    "bookingRules": "Booking rules",
     "priceLists": "Price lists"
   },
   "languages": {
@@ -256,7 +257,9 @@
     "PRICE_LIST_OVERLAP": "On these days the price list overlaps another published price list of the sport for the same courts.",
     "PRICE_UNAVAILABLE": "The price list has no price for this slot.",
     "RESOURCE_NOT_FOR_ACTIVITY": "This court does not serve the selected sport.",
-    "ADD_ON_NOT_OFFERED": "This add-on is not offered with the booking."
+    "ADD_ON_NOT_OFFERED": "This add-on is not offered with the booking.",
+    "INVALID_CANCELLATION_TIERS": "The cancellation fees cannot be saved: two tiers share a threshold or a fee is over 100%.",
+    "REFUND_TARGET_UNAVAILABLE": "Refunds to the original payment method become available once online payments are on."
   },
   "components": {
     "select": {
@@ -1170,6 +1173,113 @@
       "draft": "This price list is being edited in the draft {{name}}.",
       "replaced": "The price list {{name}} replaces this one.",
       "open": "Open {{name}}"
+    }
+  },
+  "bookingRules": {
+    "title": "Booking rules",
+    "caption": "Apply to every sport",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "dirty": "Unsaved changes",
+    "loadError": "The booking rules could not be loaded.",
+    "toast": {
+      "saved": "The booking rules are saved."
+    },
+    "unit": {
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
+    },
+    "unitShort": {
+      "minutes": "min",
+      "hours": "h",
+      "days": "days"
+    },
+    "hold": {
+      "title": "Unpaid booking",
+      "label": "Hold the slot during payment",
+      "caption": "Then the booking expires and the court is free again",
+      "cellLabel": "Hold time"
+    },
+    "payLater": {
+      "title": "Pay later",
+      "caption": "By default bookings are paid in advance. Allow paying on site only where you want it.",
+      "none": "None selected",
+      "editLabel": "Edit",
+      "apply": "Apply",
+      "remove": "Remove {{name}}",
+      "activities": {
+        "title": "By sport",
+        "edit": "Edit pay later by sport",
+        "dialog": "Pay later · by sport",
+        "caption": "Anyone can pay for bookings of these sports at reception on arrival.",
+        "field": "Sports"
+      },
+      "groups": {
+        "title": "By group",
+        "edit": "Edit pay later by group",
+        "dialog": "Pay later · by group",
+        "caption": "Members of these groups can pay for any booking at reception on arrival.",
+        "field": "Groups"
+      },
+      "trusted": {
+        "title": "Trusted customers",
+        "caption_one": "Flag on the customer card · {{count}} customer",
+        "caption_other": "Flag on the customer card · {{count}} customers"
+      }
+    },
+    "refund": {
+      "title": "Where refunds go after a cancellation",
+      "credit": {
+        "title": "To credit",
+        "caption": "Default · the money stays with you",
+        "unavailable": "Default · the money stays with you"
+      },
+      "original_method": {
+        "title": "Original payment method",
+        "caption": "Through the payment gateway, usually within 5 days",
+        "unavailable": "Available once online payments are on"
+      }
+    },
+    "tiers": {
+      "title": "Cancellation fees",
+      "add": "Add tier",
+      "kind": "Cancellation",
+      "lessThan": "Less than",
+      "fee": "Fee",
+      "late": "Late cancellation",
+      "thresholdLabel": "Hours before the start",
+      "feeLabel": "Fee",
+      "remove": "Remove tier",
+      "noShow": "No-show",
+      "noShowLabel": "No-show fee",
+      "empty": "No tier · cancelling is free until the booking starts",
+      "duplicate": "Two tiers have the same threshold.",
+      "percentShort": "%",
+      "debtNote": "The fee of an unpaid booking is recorded as a debt on the customer card.",
+      "newBookingsNote": "Fee changes apply to new bookings. Existing ones keep their terms."
+    },
+    "lateCancel": {
+      "title": "Repeat late cancellations",
+      "off": "Off",
+      "count": "Late cancellations or no-shows",
+      "offHint": "0 = the rule is not used",
+      "countLabel": "Count",
+      "period": "Within",
+      "periodLabel": "Period",
+      "deposit": "Then books only with a deposit",
+      "depositLabel": "Deposit",
+      "depositRequired": "A rule that is on needs a deposit above zero."
+    },
+    "debtNote": "A customer with a debt cannot book online until they pay it at reception. Credit never goes below zero.",
+    "validation": {
+      "hold": "Enter 5 to 60 minutes.",
+      "threshold": "Enter a whole number from 1 to 10,000.",
+      "percent": "Enter a fee from 0 to 100%.",
+      "amount": "Enter an amount, for example 150.",
+      "count": "Enter a whole number from 0 to 20.",
+      "period": "Enter 1 to 365 days."
     }
   }
 }

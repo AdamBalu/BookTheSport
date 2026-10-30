@@ -1,0 +1,60 @@
+import { http, HttpResponse } from 'msw'
+
+import { failure, isAuthorized, unauthorized } from './respond'
+
+import type { BookingRulesDto, ErrorCode, SaveBookingRulesDto } from 'src/api/model'
+
+const RULES_URL = 'http://localhost/api/booking/rules'
+
+// Mirrors screen-admin-booking-rules and the api seed for jih (pay later on Tenis and Beach volejbal, Členové and VŠ
+// liga; three tiers and a 100 % no-show; two late cancels in 90 days, then 1 000 Kč).
+export const jihRules = (activityIds: string[], groupIds: string[]): BookingRulesDto => ({
+  currency: 'CZK',
+  holdMinutes: 15,
+  payLater: { activityIds, groupIds, trustedProfileCount: 23 },
+  cancellation: {
+    policyId: 'b00c0000-0000-4000-8000-000000040001',
+    refundTarget: 'credit',
+    refundTargets: ['credit'],
+    tiers: [
+      { beforeStart: 24, unit: 'hours', feeKind: 'percent', feeValue: 2500 },
+      { beforeStart: 12, unit: 'hours', feeKind: 'percent', feeValue: 5000 },
+      { beforeStart: 6, unit: 'hours', feeKind: 'percent', feeValue: 7500 },
+    ],
+    noShow: { feeKind: 'percent', feeValue: 10_000 },
+  },
+  lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
+})
+
+type Failure = { status: number; code: ErrorCode; details?: string[] }
+
+// The api's rules as one record: GET answers it, PUT replaces it as the real route does (and keeps every body);
+// the next PUT can be made to fail, and answers can be held back until `hold` settles.
+export const rulesStore = (seed: BookingRulesDto) => {
+  const state: { rules: BookingRulesDto; failNext?: Failure; hold?: Promise<unknown> } = { rules: seed }
+  const saved: SaveBookingRulesDto[] = []
+  const handlers = [
+    http.get(RULES_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(state.rules) : unauthorized())),
+    http.put(RULES_URL, async ({ request }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      const body = (await request.json()) as SaveBookingRulesDto
+      saved.push(body)
+      await state.hold
+      const pending = state.failNext
+      if (pending) {
+        state.failNext = undefined
+        return failure(pending.status, pending.code, pending.details)
+      }
+      const { rules } = state
+      state.rules = {
+        ...rules,
+        holdMinutes: body.holdMinutes,
+        payLater: { ...body.payLater, trustedProfileCount: rules.payLater.trustedProfileCount },
+        cancellation: { ...rules.cancellation, ...body.cancellation },
+        lateCancel: body.lateCancel,
+      }
+      return HttpResponse.json(state.rules)
+    }),
+  ]
+  return { state, saved, handlers }
+}

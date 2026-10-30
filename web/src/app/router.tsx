@@ -8,6 +8,7 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
@@ -22,6 +23,7 @@ import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
+  ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_DETAILS_ROUTE,
   ADMIN_LOOK_ROUTE,
@@ -122,6 +124,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <CustomerGroupsView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_BOOKING_RULES_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <BookingRulesView />
               </RequireStaff>
             ),
           },
