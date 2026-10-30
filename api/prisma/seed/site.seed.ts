@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
+import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
+import { describeError } from '../../src/common/exceptions/error-description'
 import { DEFAULT_DOCUMENT_STORE_DIR } from '../../src/config/schema'
 import { ImageDocumentKind, ImagePipeline } from '../../src/documents/image-pipeline'
 import { publicImageRow } from '../../src/documents/public-image-row'
@@ -171,13 +174,68 @@ async function storeImage(
   return row
 }
 
+/** The details save's static map renderer (ADR-0029 draft); the seed renders a missing or moved map with it. */
+export type SeedMapRenderer = Pick<MapTilesService, 'renderStaticMap'>
+
+interface MapPoint {
+  latitude: number
+  longitude: number
+}
+
+interface SeedDeps {
+  pipeline: ImagePipeline
+  store: FilesystemDocumentStore
+}
+type OwnerTx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
+
+const mapPointOf = ({ latitude, longitude }: SiteDetails): MapPoint | null =>
+  latitude !== null && longitude !== null ? { latitude, longitude } : null
+
+const samePoint = (point: MapPoint, site: { latitude: number | null; longitude: number | null }) =>
+  site.latitude === point.latitude && site.longitude === point.longitude
+
+/**
+ * The seeded point's map as a new Document row, rendered and stored as the details save does; null without a renderer
+ * or when the tile server fails (a failed render saves the details without a map, design §5), never a failed seed.
+ */
+async function renderMap(
+  centreId: string,
+  point: MapPoint,
+  renderer: SeedMapRenderer | null,
+  deps: SeedDeps,
+): Promise<DocumentRow | null> {
+  if (!renderer) return null
+  let bytes: Buffer
+  try {
+    bytes = await renderer.renderStaticMap(point.latitude, point.longitude)
+  } catch (err) {
+    process.stderr.write(`Seed: the map of centre ${centreId} could not be rendered (${describeError(err)}).\n`)
+    return null
+  }
+  const processed = await deps.pipeline.process('centre_map', bytes)
+  const row = publicImageRow(centreId, randomUUID(), 'centre_map', processed)
+  await deps.store.put(row.storageKey, processed.bytes)
+  return row
+}
+
+const inCentre = <T>(client: ExtendedPrismaClient, centreId: string, fn: (tx: OwnerTx) => Promise<T>): Promise<T> =>
+  client.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
+    return fn(tx)
+  })
+
 /**
  * Idempotent centre look and public details (design §8 Seed). Runs as the schema owner after seedCentres; tenant rows
- * are written with `app.centre_id` set (FORCE row level security, ADR-0010). Photos not in the seed are unlinked; the
- * map image is left to the details save (A3), which renders it from the map point.
+ * are written with `app.centre_id` set (FORCE row level security, ADR-0010). Photos not in the seed are unlinked. The
+ * map image follows the details save's rule (A3): a stored map of the seeded point is kept, so a re-seed never wipes it;
+ * a missing or moved map is rendered with `mapRenderer` (the api's MapTilesService) outside the transaction, and is null
+ * without a renderer or when the render fails. A replaced map's row and file are deleted.
  */
-export async function seedSite(client: ExtendedPrismaClient): Promise<void> {
-  const deps = {
+export async function seedSite(
+  client: ExtendedPrismaClient,
+  mapRenderer: SeedMapRenderer | null = null,
+): Promise<void> {
+  const deps: SeedDeps = {
     pipeline: new ImagePipeline(),
     store: new FilesystemDocumentStore(process.env.DOCUMENT_STORE_DIR ?? DEFAULT_DOCUMENT_STORE_DIR),
   }
@@ -187,19 +245,29 @@ export async function seedSite(client: ExtendedPrismaClient): Promise<void> {
     const logo = site.logo ? await storeImage(centreId, 'centre_logo', site.logo, deps) : null
     const photos: DocumentRow[] = []
     for (const photo of site.photos) photos.push(await storeImage(centreId, 'centre_photo', photo, deps))
-    await client.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
+    const point = mapPointOf(site.details)
+    const current = await inCentre(client, centreId, (tx) =>
+      tx.centreSite.findUniqueOrThrow({
+        where: { centreId },
+        select: { latitude: true, longitude: true, mapDocumentId: true },
+      }),
+    )
+    const keptMapId = point !== null && samePoint(point, current) ? current.mapDocumentId : null
+    const map = point !== null && keptMapId === null ? await renderMap(centreId, point, mapRenderer, deps) : null
+    const mapDocumentId = map?.id ?? keptMapId
+    const removedFile = await inCentre(client, centreId, async (tx) => {
       // Documents are immutable for bts_app; the seed runs as the owner and rewrites its own rows with the same values.
       for (const { id, ...row } of [...(logo ? [logo] : []), ...photos]) {
         await tx.document.upsert({ where: { id }, create: { id, ...row }, update: row })
       }
+      if (map) await tx.document.create({ data: map })
       await tx.centreSite.update({
         where: { centreId },
         data: {
           ...site.details,
           fontPairKey: site.fontPairKey,
           logoDocumentId: logo?.id ?? null,
-          mapDocumentId: null,
+          mapDocumentId,
           termsVersion: 1,
           termsUpdatedAt: site.details.termsText ? TERMS_UPDATED_AT : null,
           updatedBy: null,
@@ -214,6 +282,11 @@ export async function seedSite(client: ExtendedPrismaClient): Promise<void> {
           update: { sortOrder, updatedBy: null },
         })
       }
+      if (current.mapDocumentId === null || current.mapDocumentId === mapDocumentId) return null
+      const replaced = await tx.document.delete({ where: { id: current.mapDocumentId }, select: { storageKey: true } })
+      return replaced.storageKey
     })
+    // After the commit, as the details save removes a replaced map's file.
+    if (removedFile) await deps.store.delete(removedFile)
   }
 }

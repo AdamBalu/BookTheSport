@@ -1,3 +1,9 @@
+import { INestApplicationContext } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+
+import { MapTilesModule } from '../../src/apis/map-tiles/map-tiles.module'
+import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
+import { describeError } from '../../src/common/exceptions/error-description'
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
@@ -25,6 +31,19 @@ async function countPerCentre(
   return total
 }
 
+/**
+ * The api's own map renderer (MAP_TILE_* config), so a missing or moved seeded map is rendered as a details save does.
+ * It needs the api's whole config to validate; without it the seed still runs, keeps stored maps and renders none.
+ */
+async function createMapRenderer(): Promise<INestApplicationContext | null> {
+  try {
+    return await NestFactory.createApplicationContext(MapTilesModule, { logger: false, abortOnError: false })
+  } catch (err) {
+    process.stderr.write(`Seed: no map renderer (${describeError(err)}); stored maps are kept, none is rendered.\n`)
+    return null
+  }
+}
+
 // `npm run seed`: the idempotent dev seed, run as the schema owner (MIGRATION_DATABASE_URL), never as bts_app.
 async function seed(): Promise<void> {
   const url = process.env.MIGRATION_DATABASE_URL
@@ -32,10 +51,11 @@ async function seed(): Promise<void> {
     throw new Error('MIGRATION_DATABASE_URL is not set; the seed runs as the schema owner (see api/.example.env).')
   }
   const client = createPrismaClient({ url })
+  const maps = await createMapRenderer()
   try {
     await seedCentres(client)
     await seedIdentities(client)
-    await seedSite(client)
+    await seedSite(client, maps?.get(MapTilesService) ?? null)
     await seedCatalogue(client)
     await seedPricing(client)
     const counts = {
@@ -86,6 +106,7 @@ async function seed(): Promise<void> {
       .join(', ')
     process.stdout.write(`Seeded: ${summary}\n`)
   } finally {
+    await maps?.close()
     await client.$disconnect()
   }
 }
