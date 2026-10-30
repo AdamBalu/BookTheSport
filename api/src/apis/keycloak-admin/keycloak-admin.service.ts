@@ -16,12 +16,17 @@ import {
   KeycloakUser,
   KeycloakUserRepresentation,
   NewKeycloakUser,
+  StaffRoleRevocationEnum,
 } from './keycloak-admin.dto'
 import { KeycloakAdminMapper } from './keycloak-admin.mapper'
 import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
 
 /** The one realm role the api ever grants (risk R3: the client could grant any, platform_admin included). */
 const STAFF_ROLE = 'staff'
+/** Its holders hold `staff` through it (a composite) and are never revoked (ADR-0035 draft). */
+const PLATFORM_ADMIN_ROLE = 'platform_admin'
+/** Writes of the web client per `ensureWebRedirectHosts`: another replica's concurrent `PUT` can drop ours. */
+const MAX_WEB_CLIENT_WRITES = 3
 const SECONDS_PER_HOUR = 3_600
 /** Plain number: axios statuses are numbers, not `HttpStatus` members. */
 const CONFLICT: number = HttpStatus.CONFLICT
@@ -147,9 +152,42 @@ export class KeycloakAdminService {
   }
 
   /**
+   * ADR-0035 draft: removes the directly mapped realm role `staff`. Effective roles are read first, so a platform admin
+   * (who holds `staff` through `platform_admin`) is never touched, whatever the realm's deny list says. A user the
+   * admin API does not know answers 404.
+   */
+  async revokeStaffRole(userId: string): Promise<StaffRoleRevocationEnum> {
+    const operation = 'revokeStaffRole'
+    const mappings = `/users/${encodeURIComponent(userId)}/role-mappings/realm`
+    const notFound = { notFoundMessage: 'The user was not found in the identity provider.' }
+    const { data: effective } = await this.call<KeycloakRoleRepresentation[]>(
+      operation,
+      { method: 'get', url: `${mappings}/composite` },
+      notFound,
+    )
+    if (effective.some((role) => role.name === PLATFORM_ADMIN_ROLE)) return StaffRoleRevocationEnum.PLATFORM_ADMIN
+    if (!effective.some((role) => role.name === STAFF_ROLE)) return StaffRoleRevocationEnum.NOT_HELD
+    const { data: direct } = await this.call<KeycloakRoleRepresentation[]>(
+      operation,
+      { method: 'get', url: mappings },
+      notFound,
+    )
+    const staff = direct.find((role) => role.name === STAFF_ROLE)
+    if (!staff) return StaffRoleRevocationEnum.INHERITED
+    await this.call<unknown>(
+      operation,
+      { method: 'delete', url: mappings, data: [{ id: staff.id, name: staff.name }] },
+      notFound,
+    )
+    return StaffRoleRevocationEnum.REVOKED
+  }
+
+  /**
    * Design §4 (ADR-0032 draft): adds `<origin>/*` of every host to the web client's redirect and post-logout redirect
-   * URIs (`webOrigins` stays `+`). Read and written under an in-process mutex, the read right before the `PUT`, and
-   * written only when a URI is missing; it never removes one, so a retry is always safe.
+   * URIs (`webOrigins` stays `+`). Read and written under an in-process mutex, and written only when a URI is missing;
+   * it never removes one, so a retry is always safe. Another replica can overwrite the client between our read and our
+   * `PUT`, so every write is followed by a fresh read that confirms the URIs; a URI gone again is merged and written
+   * again, at most three writes in all, then 503.
    */
   ensureWebRedirectHosts(hosts: string[]): Promise<void> {
     const uris = hosts.map((host) => `${webOriginOf(this.config.publicWeb, host)}/*`)
@@ -169,9 +207,13 @@ export class KeycloakAdminService {
     const listed = clients.find((client) => client.clientId === webClientId)
     if (!listed) throw this.unavailable(operation, 'the realm has no web client')
     const url = `/clients/${encodeURIComponent(listed.id)}`
-    const { data: client } = await this.call<KeycloakClientRepresentation>(operation, { method: 'get', url })
-    const merged = this.mapper.mergeWebClientRedirectUris(client, uris)
-    if (merged) await this.call<unknown>(operation, { method: 'put', url, data: merged })
+    for (let writes = 0; ; writes++) {
+      const { data: client } = await this.call<KeycloakClientRepresentation>(operation, { method: 'get', url })
+      const merged = this.mapper.mergeWebClientRedirectUris(client, uris)
+      if (!merged) return
+      if (writes === MAX_WEB_CLIENT_WRITES) throw this.unavailable(operation, 'redirect URIs lost to concurrent writes')
+      await this.call<unknown>(operation, { method: 'put', url, data: merged })
+    }
   }
 
   private async call<T>(
@@ -184,7 +226,14 @@ export class KeycloakAdminService {
         throw this.unavailable(operation, 'no service-account token')
       })
       try {
-        return await firstValueFrom(this.http.request<T>({ ...request, headers: { Authorization: `Bearer ${token}` } }))
+        return await firstValueFrom(
+          this.http.request<T>({
+            ...request,
+            headers: { Authorization: `Bearer ${token}` },
+            // A deadline for the whole call: axios's `timeout` (HttpModule) bounds an idle socket only.
+            signal: AbortSignal.timeout(this.config.http.timeout),
+          }),
+        )
       } catch (err: unknown) {
         const response = isAxiosError<T>(err) ? err.response : undefined
         const status = response?.status

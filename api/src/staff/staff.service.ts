@@ -3,7 +3,11 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { Prisma, StaffRole } from '../../generated/prisma'
-import { KeycloakRequiredActionEnum, KeycloakUser } from '../apis/keycloak-admin/keycloak-admin.dto'
+import {
+  KeycloakRequiredActionEnum,
+  KeycloakUser,
+  StaffRoleRevocationEnum,
+} from '../apis/keycloak-admin/keycloak-admin.dto'
 import { KeycloakAdminService } from '../apis/keycloak-admin/keycloak-admin.service'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { StaffAccess } from '../auth/authorization/staff-access.reader'
@@ -21,6 +25,9 @@ import { InviteStaffDto, StaffMemberDto, StaffQueryDto, UpdateStaffDto } from '.
 import { StaffMapper } from './staff.mapper'
 
 type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+/** For the platform's reconciler, which must not import the Keycloak admin module itself. */
+export { StaffRoleRevocationEnum }
 
 /**
  * An invitation as the service takes it: the admin's form (`InviteStaffDto`), or the platform's first centre admin,
@@ -110,6 +117,14 @@ export class StaffService {
    */
   registerCentreWebHosts(hosts: string[]): Promise<void> {
     return this.keycloak.ensureWebRedirectHosts(hosts)
+  }
+
+  /**
+   * ADR-0035 draft: the platform's staff-role reconciler revokes `staff` from a Keycloak user (never a platform admin).
+   * Here for the same reason as `registerCentreWebHosts`; which accounts qualify is decided by the caller.
+   */
+  revokeStaffRole(keycloakSubject: string): Promise<StaffRoleRevocationEnum> {
+    return this.keycloak.revokeStaffRole(keycloakSubject)
   }
 
   /** `POST /staff` (`@ManualTenantTransaction()`): an invitation at the request's centre by its admin. */

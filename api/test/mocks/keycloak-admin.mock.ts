@@ -17,6 +17,13 @@ const WEB_CLIENT_ID = 'test-web'
 const WEB_CLIENT_UUID = 'client-uuid-web'
 const MOBILE_CLIENT_UUID = 'client-uuid-mobile'
 const POST_LOGOUT = 'post.logout.redirect.uris'
+export const WEB_AUDIENCE_MAPPER = {
+  id: 'mapper-uuid-audience',
+  name: 'audience',
+  protocol: 'openid-connect',
+  protocolMapper: 'oidc-audience-mapper',
+  config: { 'included.custom.audience': 'test-audience', 'access.token.claim': 'true' },
+}
 const initialClients = (): Record<string, FakeClient> => ({
   [WEB_CLIENT_UUID]: {
     id: WEB_CLIENT_UUID,
@@ -28,6 +35,9 @@ const initialClients = (): Record<string, FakeClient> => ({
       [POST_LOGOUT]: 'http://jih.bookthesport.test/*##http://sever.bookthesport.test/*',
       'pkce.code.challenge.method': 'S256',
     },
+    // Nested fields a PUT must send back as read (T3a review): a lossy round trip would drop the audience mapper.
+    protocolMappers: [WEB_AUDIENCE_MAPPER],
+    defaultClientScopes: ['web-origins', 'profile', 'roles', 'email'],
   },
   [MOBILE_CLIENT_UUID]: {
     id: MOBILE_CLIENT_UUID,
@@ -36,6 +46,8 @@ const initialClients = (): Record<string, FakeClient> => ({
     redirectUris: ['bookthesport://*'],
     webOrigins: [],
     attributes: {},
+    protocolMappers: [],
+    defaultClientScopes: [],
   },
 })
 
@@ -62,6 +74,8 @@ interface FakeClient {
   redirectUris: string[]
   webOrigins: string[]
   attributes: Record<string, string>
+  protocolMappers: (typeof WEB_AUDIENCE_MAPPER)[]
+  defaultClientScopes: string[]
 }
 
 /** One admin API call as the api made it; `txActive` is what `txProbe` answered while the handler ran. */
@@ -102,6 +116,13 @@ class KeycloakAdminFake {
   clientWrites: { id: string; body: FakeClient }[] = []
   /** Only `PUT /clients/{id}` answers 500. */
   failClientUpdate = false
+  /**
+   * The next N `PUT /clients/{id}` are lost to another replica: each answers 204, then the other replica's write (from
+   * its own earlier read, plus its own URI) lands on top of it.
+   */
+  lostClientWrites = 0
+  /** Every realm-role mapping the api removed, as `<userId>:<role>`. */
+  revokedRoles: string[] = []
 
   constructor() {
     this.reset()
@@ -120,6 +141,8 @@ class KeycloakAdminFake {
     this.clients = initialClients()
     this.clientWrites = []
     this.failClientUpdate = false
+    this.lostClientWrites = 0
+    this.revokedRoles = []
     for (const [username, { subject, email }] of Object.entries(TEST_IDENTITIES) as [
       TestUsername,
       { subject: string; email: string },
@@ -330,6 +353,31 @@ export const keycloakAdminHandlers = [
     ),
   ),
 
+  http.get(
+    `${ADMIN}/users/:id/role-mappings/realm`,
+    admin('revokeStaffRole', (_request, id) =>
+      userOr404(id, (user) => HttpResponse.json(REALM_ROLES.filter((role) => user.realmRoles.includes(role.name)))),
+    ),
+  ),
+
+  http.delete(
+    `${ADMIN}/users/:id/role-mappings/realm`,
+    admin('revokeStaffRole', (request, id) =>
+      userOr404(id, async (user) => {
+        // The realm's deny list (design §4): the api account can never change a platform admin's roles.
+        if (user.realmRoles.includes('platform_admin')) return new HttpResponse(null, { status: HttpStatus.FORBIDDEN })
+        const roles = (await request.json()) as { id: string; name: string }[]
+        if (!roles.every((role) => REALM_ROLES.some((known) => known.id === role.id && known.name === role.name))) {
+          return new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
+        }
+        const names = roles.map((role) => role.name)
+        user.realmRoles = user.realmRoles.filter((name) => !names.includes(name))
+        keycloakAdminFake.revokedRoles.push(...names.map((name) => `${user.id}:${name}`))
+        return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+      }),
+    ),
+  ),
+
   http.put(
     `${ADMIN}/users/:id/execute-actions-email`,
     admin('sendSetupEmail', (request, id) =>
@@ -382,6 +430,17 @@ export const keycloakAdminHandlers = [
       if (!id || !keycloakAdminFake.clients[id]) return new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
       const body = (await request.json()) as FakeClient
       keycloakAdminFake.clientWrites.push({ id, body })
+      const before = keycloakAdminFake.clients[id]
+      if (keycloakAdminFake.lostClientWrites > 0) {
+        keycloakAdminFake.lostClientWrites -= 1
+        const other = `http://replica-${String(keycloakAdminFake.clientWrites.length)}.bookthesport.test/*`
+        keycloakAdminFake.clients[id] = {
+          ...before,
+          redirectUris: [...before.redirectUris, other],
+          attributes: { ...before.attributes, [POST_LOGOUT]: [before.attributes[POST_LOGOUT], other].join('##') },
+        }
+        return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+      }
       keycloakAdminFake.clients[id] = body
       return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
     }),

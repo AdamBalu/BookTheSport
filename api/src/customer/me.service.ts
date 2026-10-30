@@ -9,10 +9,11 @@ import { LanguageEnum } from '../centre/centre-context.enum'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../common/exceptions/unique-violation'
-import { normalizeEmail, UserAccountService } from '../identity/user-account.service'
+import { AccountStep, isAccountConflict, normalizeEmail, UserAccountService } from '../identity/user-account.service'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
+import { TenantDb } from '../tenancy/tenant-db.service'
 import { ConsentService } from './consent.service'
 import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyProfileDto } from './me.dto'
 import { MeMapper, ProfileWithSelf } from './me.mapper'
@@ -50,6 +51,7 @@ const profileNotFound = () =>
 export class MeService {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly tenantDb: TenantDb,
     private readonly actors: ActorContextStore,
     private readonly centres: CentreContextStore,
     private readonly accounts: UserAccountService,
@@ -58,9 +60,24 @@ export class MeService {
     private readonly logger: CustomLogger,
   ) {}
 
-  /** Idempotent identity sync (R4): the account mirror, the linked profile's e-mail and the staff sign-in. */
-  @Transactional()
+  /**
+   * Idempotent identity sync (R4): the account mirror, the linked profile's e-mail and the staff sign-in.
+   * `@ManualTenantTransaction()`: one tenant step, or, when the sync hits `ACCOUNT_CONFLICT`, a repair of the e-mail
+   * holder's stale mirror (a Keycloak read between steps, no transaction open) and one retry (design §10 T6).
+   */
   async get(user: AuthenticatedUser): Promise<MeDto> {
+    const centreId = this.centre().id
+    const step: AccountStep = (fn) => this.tenantDb.run(centreId, fn)
+    try {
+      return await step(() => this.syncAndRead(user))
+    } catch (err: unknown) {
+      if (!isAccountConflict(err) || !(await this.accounts.releaseStaleEmail(step, user.email))) throw err
+      return step(() => this.syncAndRead(user))
+    }
+  }
+
+  /** `get`'s step, in the active tenant transaction. */
+  private async syncAndRead(user: AuthenticatedUser): Promise<MeDto> {
     const actor = this.actors.get()
     const accountId = await this.accounts.sync(this.txHost.tx, user)
     const account = await this.txHost.tx.userAccount.findUniqueOrThrow({ where: { id: accountId } })

@@ -14,6 +14,7 @@ import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { User } from '../auth/authentication/user.decorator'
 import { Access } from '../auth/authorization/access.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
+import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from './config'
 import {
   CreateMyProfileDto,
@@ -31,7 +32,11 @@ import { MeService } from './me.service'
 export class MeController {
   constructor(private readonly me: MeService) {}
 
-  /** Also syncs the identity (design §6, R4): the account mirror, the profile e-mail, the staff sign-in. */
+  /**
+   * Also syncs the identity (design §6, R4): the account mirror, the profile e-mail, the staff sign-in. Manual steps: a
+   * stale mirror is repaired from Keycloak between them (platform-administration design §10 T6).
+   */
+  @ManualTenantTransaction()
   @Get()
   @ApiOkResponse({ type: MeDto })
   @ApiForbiddenResponse({ type: ErrorDto })

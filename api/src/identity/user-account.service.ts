@@ -1,11 +1,14 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { Prisma } from '../../generated/prisma'
+import { KeycloakUser } from '../apis/keycloak-admin/keycloak-admin.dto'
+import { KeycloakAdminService } from '../apis/keycloak-admin/keycloak-admin.service'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
+import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 
 type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -31,9 +34,21 @@ interface AccountIdentity {
   lastName: string | null
 }
 
+/** Runs `fn` as one database step (e.g. a `TenantDb.run` of the request's centre). */
+export type AccountStep = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>
+
+/** The conflict `syncIdentity` answers when another subject's mirror holds the e-mail. */
+export const isAccountConflict = (err: unknown): boolean =>
+  err instanceof AppException && err.code === ErrorCodeEnum.ACCOUNT_CONFLICT
+
 /** The platform-level identity mirror (ADR-0018 draft): written only through `app_sync_user_account`. */
 @Injectable()
 export class UserAccountService {
+  constructor(
+    private readonly keycloak: KeycloakAdminService,
+    private readonly logger: CustomLogger,
+  ) {}
+
   /**
    * Upserts the UserAccount of the token's subject (e-mail and name mirrored) and returns its id. A token without an
    * e-mail is refused; an e-mail another subject holds answers 409 ACCOUNT_CONFLICT.
@@ -72,5 +87,44 @@ export class UserAccountService {
       }
       throw err
     }
+  }
+
+  /**
+   * Design §10 T6, the stale mirror: an `ACCOUNT_CONFLICT` can mean that the mirror of the e-mail's holder is out of
+   * date (they changed their e-mail in Keycloak and have not signed in since). The holder is re-read from Keycloak,
+   * outside any transaction, and re-synced in its own step. True when the e-mail is free afterwards, so the caller
+   * retries its sync once; false when the holder still has it, is gone from Keycloak, or cannot be synced.
+   */
+  async releaseStaleEmail(step: AccountStep, email: string): Promise<boolean> {
+    const holder = await step((tx) =>
+      tx.userAccount.findUnique({ where: { email: normalizeEmail(email) }, select: { keycloakSubject: true } }),
+    )
+    if (!holder) return true
+    let user: KeycloakUser
+    try {
+      user = await this.keycloak.getUser(holder.keycloakSubject)
+    } catch (err: unknown) {
+      if (!(err instanceof NotFoundException)) throw err
+      // A mirror of a deleted Keycloak user keeps its e-mail: releasing it needs a decision (open question, T6).
+      this.logger.warn({ message: 'E-mail held by a deleted account', code: 'ACCOUNT_CONFLICT_DELETED_HOLDER' })
+      return false
+    }
+    if (!user.email || user.email === normalizeEmail(email)) return false
+    try {
+      await step((tx) =>
+        this.syncIdentity(tx, {
+          subject: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+        }),
+      )
+    } catch (err: unknown) {
+      // The holder's new e-mail is held by yet another stale mirror: one repair per request, never a chain.
+      if (isAccountConflict(err)) return false
+      throw err
+    }
+    this.logger.log({ message: 'Stale account mirror re-synced', code: 'ACCOUNT_MIRROR_RESYNCED' })
+    return true
   }
 }

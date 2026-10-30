@@ -41,8 +41,13 @@ function scopeProblem(access: RouteEntry['access'], scope: string): RouteEntry['
   return undefined
 }
 
-/** Design §2: `/platform` and everything under it is `Access.platformAdmin()`, and that access is used nowhere else. */
-function pathProblem(access: RouteEntry['access'], path: string): RouteEntry['problem'] {
+/**
+ * Design §2: `/platform` and everything under it is `Access.platformAdmin()`, and that access is used nowhere else.
+ * Compared as Express matches a request (case-insensitive) after collapsing repeated slashes (T3a review), so
+ * `//Platform/x` cannot slip past as a non-platform path.
+ */
+export function pathProblem(access: RouteEntry['access'], declared: string): RouteEntry['problem'] {
+  const path = declared.replace(/\/{2,}/g, '/').toLowerCase()
   const underPlatform = path === `/${PLATFORM_TAG}` || path.startsWith(`/${PLATFORM_TAG}/`)
   if (underPlatform && access !== 'platformAdmin') return 'non-platform route under /platform'
   if (!underPlatform && access === 'platformAdmin') return 'platform route outside /platform'

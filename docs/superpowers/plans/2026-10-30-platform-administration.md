@@ -222,6 +222,16 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
   - `CreateRestoreDto.snapshotId` is lower-cased, so an upper-case id gives 404 or 409, never 500;
   - Joi refuses both the `.example.env` and the `.env.test` key in stage and production;
   - job errors go to Sentry through `scrubbedError`, which masks Postgres `Key (…)=(…)` and `DETAIL:` values.
+- T6: the reconciler's candidates are accounts with at least one membership, none of which keeps `staff`. A membership keeps it when it is active (not deactivated, not deleted) and either activated, or invited within `INVITATION_LIFESPAN_HOURS`, or written in the last 15 minutes (an invitation in flight: `invite` sets `invitationSentAt` only after the e-mail). Each candidate is re-checked in its own `PlatformDb` step right before its revocation; no transaction is open during a Keycloak call.
+- T6: `KeycloakAdminService.revokeStaffRole` reads the effective roles first. A `platform_admin` holder is never touched, `staff` held only through a group or composite is left alone (`inherited`), otherwise the direct mapping is deleted. The existing FGAP permissions (`api-admin: users` map-roles, `api-admin: map role staff` map-role) already allow the unmapping (live: 204 via the task); the deny still answers 403 on `test-platform-admin`. `keycloak/realm-export.json` is unchanged.
+- T6: one failing account does not stop the run; the run then exits non-zero (`runTask`). Revocations are logged (`STAFF_ROLE_REVOKED` with the subject, then `STAFF_ROLE_RECONCILED` with counts), not audited: `recordPlatform` fails closed outside a platform-admin request.
+- T6: `src/cron/utils/run-task.ts` is the reference §8 file; knip gets the `src/cron/*.ts` entry. The task is a provider of `PlatformModule`, which now imports `StaffModule`. It reaches Keycloak through `StaffService.revokeStaffRole`, and `staff.service.ts` re-exports `StaffRoleRevocationEnum` (`keycloak-admin-only-from-staff`).
+- T6: `GET /me` is `@ManualTenantTransaction()`. Its step syncs and reads; on `ACCOUNT_CONFLICT`, `UserAccountService.releaseStaleEmail` reads the e-mail's holder (a tenant step), reads the holder from Keycloak with no transaction open, re-syncs it in its own step, and `get` retries once. It stays 409 when the holder still has the e-mail, is gone from Keycloak, has no e-mail, or its new e-mail is held by another stale mirror (one repair, never a chain). Keycloak unreachable gives 503 `IDENTITY_UNAVAILABLE`.
+- T6 (T3a review): `ensureWebRedirectHosts` re-reads the client after every `PUT`; a URI gone again is merged and written again, at most 3 writes, then 503.
+- T6 (T3a review): `call()` already had a timeout: axios `timeout` from `HTTP_TIMEOUT` (HttpModule), which only bounds an idle socket. Every call now also carries `AbortSignal.timeout(HTTP_TIMEOUT)` as a whole-call deadline.
+- T6 (T3a review): `setStatus` takes the audit's old values from `SELECT status, suspended_at … FOR UPDATE` (`lockStatus`), after T5's `assertNoRunningRestore` and before the conditional update. The lock order is advisory lock, then centre row, as in a restore's pass 2. On real PostgreSQL, six concurrent suspend/reactivate calls on skript audited a consistent chain.
+- T6 (T3a review): a custom domain may not be, or sit under, the host of `KEYCLOAK_PUBLIC_ORIGIN`, `KEYCLOAK_BASE_URL` or `ISSUER` (when set). The api has no host of its own in config; it is served on the centre hosts and the platform host, which are already blocked. `test/config/.env.test` gets an `ISSUER` for the case.
+- T6 (T3a review): the route inventory's `pathProblem` collapses repeated `/` and lower-cases before comparing, and is probed with `/platform/x` variants. The fake web client carries `protocolMappers` and `defaultClientScopes`, so the create round-trip asserts them.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -241,6 +251,9 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T5: the real-runtime suspend and reactivate of jih used the psql fallback, because T3a's endpoints were not committed yet.
 - T9: the dispatch named `CentreLogo`, which is the app-bar logo (32 px mark plus the name). The mockup draws `.cu-logo-lg` (56 px, no name, the name is the `h1`), so the view uses `CentreLogoMark`.
 - T9: the accent shows on the logo mark, as drawn; the sentence keeps the `.cap` text-secondary colour of `screen-centre-suspended`, not the accent.
+- T6: there is no `KeycloakAdminService.listStaffRoleMembers`. `GET /roles/staff/users` answers 403 to the scoped account: it needs realm-management `view-realm`, and the FGAP v2 Roles type has only map-role scopes. `view-realm` is a blanket realm read outside FGAP, which the T4 rule excludes, so the candidates come from the memberships.
+- T6: dependency-cruiser `keycloak-admin-only-from-staff` now also allows `src/identity/`, because design §10 T6 puts the `getUser` re-read in `user-account.service.ts`. Widening a boundary rule is ADR material (ADR-0035, or a clarification of ADR-0017).
+- T6: the design's evidence names `node dist/cron/staff-role-reconcile.js`. Per the dispatch, it ran from source through ts-node.
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
@@ -248,12 +261,15 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T2: the regenerated `ErrorCode` enum gains 11 codes; if the web keeps an exhaustive cs/en map, its `verify` needs their copy at the next `generate-api` (T7).
 - T3b: without `invalidate`, a status change shows only after the 60 s resolver cache expires (pinned by a spec case). On the real stack, a psql flip of zapad still answered 503 until the restart.
 - T3b: the 503 is not documented per route in the OpenAPI (it can come from any centre-scoped route); the web handles it through `ErrorCode.CENTRE_SUSPENDED`.
-- T3a: `ensureWebRedirectHosts` serialises in-process only; two replicas creating centres at the same moment can still lose one URI in Keycloak. Every `admin-invitation` re-registers the hosts, so the console repairs it.
+- T3a: `ensureWebRedirectHosts` serialises in-process only. Across replicas, a `PUT` lost to another replica's write is caught by the re-read that follows it and written again (T6), at most 3 writes; only three lost writes in a row answer 503, and `admin-invitation` re-registers the hosts.
 - T5: the whole centre (rows plus base64 document bytes) is held in memory during an export and a restore, and a restore is one transaction. Chunking is deferred to the XC-27 tooling (design §14). The real jih archive is 495 KB.
 - T5: a restore loses consent rows given or withdrawn after the snapshot, like GDPR erasures made after a snapshot (design §13, owner customer-data-gdpr).
 - T5: in the PGlite tests both clients share one mutex, so the advisory lock is never contended there. Exclusion is proven by the claim check and the partial uniques; the real-runtime run used real PostgreSQL.
 - T9: "`suspended: false` gives the normal app" is pinned at `boot()` level (kind `ok`, which `main.tsx` renders as `App`); the `main.tsx` branch itself is not unit-testable (top-level await, the real `AuthProvider`).
 - T5 review: carrying consents works by record timestamp. A record created just before the export's snapshot moment but committed after it could still be missed. That window is a single commit.
+- T6: staff granted without a membership row is never a candidate: an invitation that failed between `grantStaffRole` and writing the membership, or a manual realm grant. Between the per-candidate re-check and the `DELETE` there is a window of milliseconds; a resend grants the role again.
+- T6: every account whose memberships are all inactive costs one Keycloak read per run (`not_held`), indefinitely.
+- T6: in PGlite the centre row lock is never contended; the spec pins the audit chain, and the real-PostgreSQL run showed it. The re-write after a lost `PUT` is shown by a spec (the fake loses N writes), not live: dev has one replica.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -273,3 +289,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T5 review → hosting: marking `INTERRUPTED` at boot assumes one replica, so deploys must use a Recreate strategy, never a rolling one. A second instance would mark the first one's running job failed.
 - T5 review → hosting / key management: rotating `SNAPSHOT_ENCRYPTION_KEY` makes every older archive unrestorable (`ARCHIVE_INVALID`, key id mismatch) until a keyring (several key ids) exists.
 - T5 review (test gaps): no tenant table has a self-FK yet, so `orderSelfReferenced` and the self-FK nulling are not exercised. Sever's `centre` row and its referenced accounts are now in the restore assertions (`platformRows`).
+- T6 → seed: `test-invited-reception`'s invitation is dated 2026-10-28T10:00Z, so it leaves the 72 h lifespan on 2026-10-31T10:00Z. A reconciler run after that revokes its `staff` in dev and breaks the e2e "staff without an authenticator…" case until a realm re-import. The seed should date it relative to now.
+- T6: a mirror whose Keycloak user was deleted keeps its e-mail, so a new account with that e-mail gets 409 on every `/me`. Releasing it (e.g. renaming it to `<subject>@deleted.invalid`) needs a decision.
+- T6 → ADR-0035: grant `view-realm` so the reconciler can also list role members (it would catch `staff` held without a membership)? Not done: owner decision.
+- T6 → dev environment (`/wiki-sync`): cron jobs run as `node dist/cron/<name>.js` (dev: ts-node from source). The reconciler needs no new env and no realm change; no schedule exists yet (hosting).

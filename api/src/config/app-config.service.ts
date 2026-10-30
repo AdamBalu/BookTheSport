@@ -159,6 +159,11 @@ export class AppConfigService {
       invitationLifespanHours: this.configService.getOrThrow<number>('INVITATION_LIFESPAN_HOURS'),
     }
   }
+  /** `ISSUER` when configured (required only by `JWT_STRATEGY=JWKS`). */
+  get oidcIssuer(): string | undefined {
+    return this.configService.get<string>('ISSUER')
+  }
+
   /** The Keycloak pages' origin, the only one `GET /centre-context` allows by CORS (design §6). */
   get keycloakPublicOrigin(): string {
     return this.configService.getOrThrow<string>('KEYCLOAK_PUBLIC_ORIGIN')

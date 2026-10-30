@@ -11,7 +11,7 @@ import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
 import { getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
 import { centreUrl, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
-import { inventory } from '../utils/route-inventory.utils'
+import { inventory, pathProblem } from '../utils/route-inventory.utils'
 
 const ME_URL = `/${PLATFORM_TAG}/${PLATFORM_ME_PATH}`
 const CENTRE_HOST = `jih.${TEST_BASE_DOMAIN}`
@@ -49,6 +49,17 @@ describe('Platform access (design §2, §12)', () => {
   describe('every platform route (route inventory)', () => {
     it('lists GET /platform/me', () => {
       expect(platformRoutes()).toEqual(expect.arrayContaining([{ method: 'get', url: ME_URL }]))
+    })
+
+    it('flags a /platform path declared with repeated slashes or another case (T3a review)', () => {
+      expect(
+        ['/platform/x', '//platform/x', '/Platform/x', '//PLATFORM//x', '/platform'].map((path) => [
+          pathProblem('signedIn', path),
+          pathProblem('platformAdmin', path),
+        ]),
+      ).toEqual(Array(5).fill(['non-platform route under /platform', undefined]))
+      expect(pathProblem('platformAdmin', '/platformx')).toBe('platform route outside /platform')
+      expect(pathProblem('signedIn', '/platformx')).toBeUndefined()
     })
 
     it('answers 401 without a token and with a garbage token', async () => {

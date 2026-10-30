@@ -58,3 +58,14 @@ export enum KeycloakRequiredActionEnum {
   CONFIGURE_TOTP = 'CONFIGURE_TOTP',
   VERIFY_EMAIL = 'VERIFY_EMAIL',
 }
+
+/** What `revokeStaffRole` found and did (ADR-0035 draft). */
+export enum StaffRoleRevocationEnum {
+  REVOKED = 'revoked',
+  /** The user holds no `staff`, directly or through a composite. */
+  NOT_HELD = 'not_held',
+  /** Never touched: a platform admin holds `staff` through `platform_admin`. */
+  PLATFORM_ADMIN = 'platform_admin',
+  /** Held only through a group or another composite, which the service account cannot change. */
+  INHERITED = 'inherited',
+}

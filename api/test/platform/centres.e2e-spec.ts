@@ -23,7 +23,7 @@ import { PUBLIC_PATH, SITE_TAG } from '../../src/site/config'
 import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
 import { PlatformStepStore } from '../../src/tenancy/platform-step.store'
 import { createTestApp } from '../create-app'
-import { keycloakAdminFake } from '../mocks/keycloak-admin.mock'
+import { keycloakAdminFake, WEB_AUDIENCE_MAPPER } from '../mocks/keycloak-admin.mock'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
 import { seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
 
@@ -234,6 +234,8 @@ describe('PlatformCentresController', () => {
               'post.logout.redirect.uris': [...SEEDED_WEB_URIS, 'http://testovaci.bookthesport.test/*'].join('##'),
               'pkce.code.challenge.method': 'S256',
             },
+            protocolMappers: [WEB_AUDIENCE_MAPPER],
+            defaultClientScopes: ['web-origins', 'profile', 'roles', 'email'],
           },
         },
       ])
@@ -348,6 +350,42 @@ describe('PlatformCentresController', () => {
       expect(keycloakAdminFake.clientWrites).toEqual([])
     })
 
+    it('writes the client again when another replica overwrote our PUT (T3a review)', async () => {
+      keycloakAdminFake.lostClientWrites = 1
+      const res = await create(newCentre({ slug: 'replika', firstAdminEmail: 'replika@example.com' }))
+      expect(res.status).toBe(201)
+      expect(res.body.adminStatus).toBe('invited')
+      const ours = 'http://replika.bookthesport.test/*'
+      const other = 'http://replica-1.bookthesport.test/*'
+      // The re-read after the first PUT found our URI gone (the other replica's write landed on top): merged, written again.
+      expect(keycloakAdminFake.clientWrites.map((write) => write.body.redirectUris)).toEqual([
+        [...SEEDED_WEB_URIS, ours],
+        [...SEEDED_WEB_URIS, other, ours],
+      ])
+      const web = keycloakAdminFake.clients['client-uuid-web']
+      expect(web?.redirectUris).toEqual([...SEEDED_WEB_URIS, other, ours])
+      expect(web?.attributes['post.logout.redirect.uris']).toBe([...SEEDED_WEB_URIS, other, ours].join('##'))
+      expect(web?.protocolMappers).toEqual([WEB_AUDIENCE_MAPPER])
+    })
+
+    it('gives up after three lost writes: 201 none, and admin-invitation answers 503', async () => {
+      keycloakAdminFake.lostClientWrites = 3
+      const res = await create(newCentre({ slug: 'ztraceno', firstAdminEmail: 'ztraceno@example.com' }))
+      expect(res.status).toBe(201)
+      expect(res.body.adminStatus).toBe('none')
+      expect(keycloakAdminFake.clientWrites).toHaveLength(3)
+      expect(keycloakAdminFake.setupEmails).toEqual([])
+
+      keycloakAdminFake.lostClientWrites = 3
+      const invite = await api()
+        .post(invitationUrl(res.body.id as string))
+        .set(asPlatform())
+        .send({ email: 'ztraceno@example.com' })
+      expect(invite.status).toBe(503)
+      expect(invite.body).toEqual({ statusCode: 503, code: 'IDENTITY_UNAVAILABLE', message: 'Service unavailable.' })
+      expect(keycloakAdminFake.clientWrites).toHaveLength(6)
+    })
+
     describe('Review Focus 4: a failed Keycloak or mail step', () => {
       it('answers 201 none when the client PUT fails; a later admin-invitation invites', async () => {
         keycloakAdminFake.failClientUpdate = true
@@ -408,6 +446,9 @@ describe('PlatformCentresController', () => {
         ['a base domain', TEST_BASE_DOMAIN.toUpperCase()],
         ['under a base domain', `x.jih.${TEST_BASE_DOMAIN}`],
         ['a centre host under a base domain', `Sever.${TEST_BASE_DOMAIN}`],
+        // ISSUER in test/config/.env.test (T3a review: Keycloak's hosts are not centre domains either).
+        ['the OIDC issuer host', 'LOGIN.bookthesport-idp.test'],
+        ['under the OIDC issuer host', 'x.login.bookthesport-idp.test'],
       ])('answers 400 CENTRE_DOMAIN_NOT_ALLOWED for %s', async (_case, customDomain) => {
         const res = await create(newCentre({ slug: 'rf5', customDomain }))
         expect(res.status).toBe(400)
@@ -629,6 +670,21 @@ describe('PlatformCentresController', () => {
       expect(res.status).toBe(200)
       expect(res.body).toEqual(SEEDED.zapad)
       expect(await auditOf(CENTRE_IDS.zapad)).toEqual(before)
+    })
+
+    it('audits concurrent suspends and reactivates as a chain: each old value is the previous new value (T3a review)', async () => {
+      const before = await auditOf(CENTRE_IDS.skript)
+      const calls = [suspendUrl, reactivateUrl, suspendUrl, reactivateUrl].map((url) =>
+        api().post(url(CENTRE_IDS.skript)).set(asPlatform()),
+      )
+      expect((await Promise.all(calls)).map((res) => res.status)).toEqual([200, 200, 200, 200])
+      const entries = (await auditOf(CENTRE_IDS.skript)).slice(before.length)
+      expect(entries.length).toBeGreaterThan(0)
+      let previous: unknown = { status: 'active', suspendedAt: null }
+      for (const entry of entries) {
+        expect(entry.oldValues).toEqual(previous)
+        previous = entry.newValues
+      }
     })
 
     it('suspends two concurrent calls once', async () => {

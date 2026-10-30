@@ -211,6 +211,7 @@ export class PlatformCentresService {
       })
       // T5 review: never reactivate under a running restore (the data-job lock orders this against its start).
       if (status === CentreStatus.active) await assertNoRunningRestore(tx, centreId)
+      const locked = await this.lockStatus(tx, centreId)
       const suspendedAt = status === CentreStatus.suspended ? new Date() : null
       const { count } = await tx.centre.updateMany({
         where: { id: centreId, status: { not: status } },
@@ -222,7 +223,7 @@ export class PlatformCentresService {
           {
             entityType: 'Centre',
             entityId: centreId,
-            oldValues: { status: before.status, suspendedAt: before.suspendedAt },
+            oldValues: { status: locked.status, suspendedAt: locked.suspendedAt },
             newValues: { status, suspendedAt },
           },
           actorId,
@@ -233,6 +234,21 @@ export class PlatformCentresService {
     // After the commit: a lookup between an earlier invalidation and the commit would cache the old status again.
     this.resolver.invalidateCentre(result.before)
     return result.dto
+  }
+
+  /**
+   * The status columns under a row lock (T3a review): a concurrent suspend or reactivate waits for this commit, so the
+   * audit's old values are the state this call changes, never a stale read. Taken after any data-job lock, the order a
+   * restore's pass 2 uses (advisory lock, then the centre row), so the two never deadlock.
+   */
+  private async lockStatus(
+    tx: PlatformTx,
+    centreId: string,
+  ): Promise<{ status: CentreStatus; suspendedAt: Date | null }> {
+    const [row] = await tx.$queryRaw<{ status: CentreStatus; suspendedAt: Date | null }[]>`
+      SELECT status::text AS status, suspended_at AS "suspendedAt" FROM centre WHERE id = ${centreId}::uuid FOR UPDATE`
+    if (!row) throw new Error('A centre read in this step is missing.')
+    return row
   }
 
   private async read(tx: PlatformTx, centreId: string): Promise<PlatformCentreDto> {
@@ -308,10 +324,14 @@ export class PlatformCentresService {
 
   /**
    * Review Focus 5, case-insensitive (the DTO lower-cases the domain): never the platform host or under it, never a
-   * centre base domain or under one (that host already resolves by slug, `CentreResolver`).
+   * centre base domain or under one (that host already resolves by slug, `CentreResolver`), never Keycloak's hosts
+   * (public origin, admin base URL, OIDC issuer) or under them (T3a review). The api has no host of its own: it is
+   * reached on the centre hosts and the platform host.
    */
   private checkCustomDomain(domain: string): void {
-    const blocked = [this.config.platformHost, ...this.baseDomains()].map((host) => host.toLowerCase())
+    const blocked = [this.config.platformHost, ...this.baseDomains(), ...this.identityProviderHosts()].map((host) =>
+      host.toLowerCase(),
+    )
     if (blocked.some((host) => domain === host || domain.endsWith(`.${host}`))) throw domainNotAllowed()
   }
 
@@ -329,6 +349,11 @@ export class PlatformCentresService {
       )
     }
     return null
+  }
+
+  private identityProviderHosts(): string[] {
+    const urls = [this.config.keycloakPublicOrigin, this.config.keycloakAdmin.baseUrl, this.config.oidcIssuer]
+    return urls.flatMap((url) => (url === undefined || !URL.canParse(url) ? [] : [new URL(url).hostname]))
   }
 
   private baseDomains(): string[] {
