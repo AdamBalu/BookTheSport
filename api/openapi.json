@@ -7137,6 +7137,9 @@
           "endedCount": {
             "type": "number"
           },
+          "conflictCount": {
+            "type": "number"
+          },
           "uniformValidUntil": {
             "type": "string",
             "nullable": true,
@@ -7150,6 +7153,7 @@
           "memberCount",
           "endEarlierCount",
           "endedCount",
+          "conflictCount",
           "uniformValidUntil",
           "recomputable"
         ]

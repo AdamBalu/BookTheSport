@@ -7,6 +7,7 @@ import {
   GroupJoinRule,
   GroupMembershipSource,
   GroupValidityKind,
+  Language,
   Prisma,
 } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
@@ -37,6 +38,14 @@ import { defaultValidUntil, GroupValidityRule } from './group-validity'
 /** Pricing design §2.1: non-archived groups per centre (each is a price-list column). */
 const GROUPS_MAX = 20
 const MEMBERSHIP_OVERLAP = 'pricing_group_membership_no_overlap'
+/**
+ * The default group's name when its usual one ("Všichni" / "Everyone") is held by another non-archived group, which
+ * only the deploy-window safety net can meet; a further clash appends a number.
+ */
+const DEFAULT_GROUP_FALLBACK_NAMES: Readonly<Record<Language, string>> = {
+  [Language.cs]: 'Všichni (výchozí)',
+  [Language.en]: 'Everyone (default)',
+}
 /** Any leap year: 29 February is a valid yearly day (it reads as 28 February in other years). */
 const LEAP_YEAR = 2024
 
@@ -68,6 +77,8 @@ function changedFields(before: AuditedGroup, after: AuditedGroup): [Record<strin
     Object.fromEntries(changed.map((field) => [field, newValues[field]])),
   ]
 }
+
+const VALIDITY_FIELDS = ['validityKind', 'validUntilDate', 'validUntilMmdd', 'validityMonths'] as const
 
 const ORDER_BY: Prisma.CustomerGroupOrderByWithRelationInput[] = [{ sortOrder: 'asc' }, { id: 'asc' }]
 
@@ -107,9 +118,10 @@ const isCalendarMmdd = (mmdd: number): boolean => {
 
 /**
  * Pricing design §2.1 / §4 (400 INVALID_GROUP_VALIDITY): exactly the kind's parameter; `document` only for
- * `desk_verified`; `untilDate` today or later; `untilMmdd` a calendar day; `months` 1–60.
+ * `desk_verified`; `untilDate` today or later (`today` null: not checked, for a rule the request leaves unchanged);
+ * `untilMmdd` a calendar day; `months` 1–60.
  */
-function assertValidRule(rule: GroupValidityRule, joinRule: GroupJoinRule, today: LocalDate): void {
+function assertValidRule(rule: GroupValidityRule, joinRule: GroupJoinRule, today: LocalDate | null): void {
   const params = {
     untilDate: rule.kind === GroupValidityKind.until_date,
     untilMmdd: rule.kind === GroupValidityKind.yearly,
@@ -122,7 +134,7 @@ function assertValidRule(rule: GroupValidityRule, joinRule: GroupJoinRule, today
   if (rule.kind === GroupValidityKind.document && joinRule !== GroupJoinRule.desk_verified) {
     throw invalidValidity('Only a group verified at the desk can follow the document’s expiry.')
   }
-  if (rule.untilDate !== null && rule.untilDate < today) {
+  if (today !== null && rule.untilDate !== null && rule.untilDate < today) {
     throw invalidValidity('The validity end date must be today or later.')
   }
   if (
@@ -139,9 +151,17 @@ function assertValidRule(rule: GroupValidityRule, joinRule: GroupJoinRule, today
 /** A membership the recompute would change: its id, its current and its recomputed `validUntil`. */
 interface Recomputed {
   id: number
+  customerProfileId: string
+  validFrom: LocalDate
   validUntil: LocalDate | null
   recomputed: LocalDate | null
+  /** A non-null `revokedAt` (in the future: still valid today) keeps the row out of the overlap exclusion. */
+  revoked: boolean
 }
+
+/** Two inclusive date windows overlap (`daterange(…, '[]') &&`); null = open-ended. */
+const overlaps = (aFrom: LocalDate, aUntil: LocalDate | null, bFrom: LocalDate, bUntil: LocalDate | null): boolean =>
+  (bUntil === null || aFrom <= bUntil) && (aUntil === null || bFrom <= aUntil)
 
 /** Ends earlier: a permanent membership gets an end, or a dated one an earlier end. */
 const endsEarlier = ({ validUntil, recomputed }: Recomputed): boolean =>
@@ -185,6 +205,7 @@ export class CustomerGroupsService {
   /** Appended last; at most 20 non-archived groups. */
   async create(dto: CreateCustomerGroupDto): Promise<CustomerGroupDto> {
     await this.scope.lock()
+    await this.ensureDefaultGroup()
     const rule = this.mapper.ruleOfDto(dto.validity)
     assertValidRule(rule, this.mapper.joinRuleOfDto(dto.joinRule), this.scope.today())
     await this.assertBelowLimit()
@@ -211,10 +232,14 @@ export class CustomerGroupsService {
   async update(groupId: string, dto: UpdateCustomerGroupDto): Promise<CustomerGroupDto> {
     await this.scope.lock()
     const group = await this.findEditableGroup(groupId)
-    if (dto.validity !== undefined) {
-      assertValidRule(this.mapper.ruleOfDto(dto.validity), group.joinRule, this.scope.today())
-    }
     const settings = this.mapper.patchCustomerGroupFromDto(dto, group)
+    if (dto.validity !== undefined) {
+      // An unchanged rule whose end date has passed does not block a rename; a new rule or a recompute is checked.
+      const [, changed] = changedFields(group, { ...group, ...settings })
+      const ruleChanged = VALIDITY_FIELDS.some((field) => field in changed)
+      const today = ruleChanged || dto.applyToExisting === true ? this.scope.today() : null
+      assertValidRule(this.mapper.ruleOfDto(dto.validity), group.joinRule, today)
+    }
     if (dto.applyToExisting === true && settings.validityKind === GroupValidityKind.document) {
       throw invalidValidity('The document’s expiry cannot be recomputed for existing members.', HttpStatus.CONFLICT)
     }
@@ -248,6 +273,7 @@ export class CustomerGroupsService {
         memberCount: members.length,
         endEarlierCount: 0,
         endedCount: 0,
+        conflictCount: 0,
         uniformValidUntil: null,
         recomputable: false,
       }
@@ -258,6 +284,7 @@ export class CustomerGroupsService {
       memberCount: members.length,
       endEarlierCount: members.filter(endsEarlier).length,
       endedCount: members.filter(({ recomputed }) => recomputed !== null && recomputed < today).length,
+      conflictCount: (await this.conflictsOf(group.id, members)).length,
       uniformValidUntil:
         rule.kind === GroupValidityKind.until_date || rule.kind === GroupValidityKind.yearly ? (uniform ?? null) : null,
       recomputable: true,
@@ -276,7 +303,9 @@ export class CustomerGroupsService {
 
   /**
    * The safety net of a centre without its default group (created by a release older than the pricing migration in
-   * the deploy window): created through `defaultGroupRow` under the configuration lock, so the list always has it.
+   * the deploy window): created through `defaultGroupRow` under the configuration lock, before the list reads and
+   * before a create or restore appends, so it takes sort order 0 ahead of the groups added after it. Its usual name
+   * held by another non-archived group (case-insensitive, as the partial unique compares) → the fallback name.
    */
   private async ensureDefaultGroup(): Promise<void> {
     const where: Prisma.CustomerGroupWhereInput = { joinRule: GroupJoinRule.automatic }
@@ -288,17 +317,31 @@ export class CustomerGroupsService {
       where: { id: centreId },
       select: { defaultLanguage: true },
     })
-    await this.txHost.tx.customerGroup.create({
-      data: { ...defaultGroupRow(centreId, defaultLanguage), updatedBy: this.scope.updatedBy() },
-    })
+    const row = defaultGroupRow(centreId, defaultLanguage)
+    const name = await this.freeName(row.name, DEFAULT_GROUP_FALLBACK_NAMES[defaultLanguage])
+    await this.txHost.tx.customerGroup.create({ data: { ...row, name, updatedBy: this.scope.updatedBy() } })
     this.logger.warn({
       message: 'Default customer group was missing and has been created',
       code: 'DEFAULT_GROUP_CREATED',
+      centreId,
     })
+  }
+
+  /** `name` unless a non-archived group holds it (case-insensitive), else `fallback`, else `fallback` with a number. */
+  private async freeName(name: string, fallback: string): Promise<string> {
+    const taken = async (candidate: string) =>
+      (await this.txHost.tx.customerGroup.count({
+        where: { archivedAt: null, name: { equals: candidate, mode: 'insensitive' } },
+      })) > 0
+    if (!(await taken(name))) return name
+    let candidate = fallback
+    for (let n = 2; await taken(candidate); n++) candidate = `${fallback} ${String(n)}`
+    return candidate
   }
 
   private async setArchived(groupId: string, archived: boolean): Promise<CustomerGroupDto> {
     await this.scope.lock()
+    if (!archived) await this.ensureDefaultGroup()
     const group = await this.findGroup(groupId)
     if (group.joinRule === GroupJoinRule.automatic) {
       if (archived) throw defaultLocked()
@@ -375,15 +418,45 @@ export class CustomerGroupsService {
         source: { not: GroupMembershipSource.membership },
         ...validOn(this.scope.today(), new Date()),
       },
-      select: { id: true, validFrom: true, validUntil: true },
+      select: { id: true, customerProfileId: true, validFrom: true, validUntil: true, revokedAt: true },
       orderBy: { id: 'asc' },
     })
-    return memberships.map(({ id, validFrom, validUntil }) => {
+    return memberships.map(({ id, customerProfileId, validFrom, validUntil, revokedAt }) => {
       const current = validUntil === null ? null : toLocalDate(validUntil)
-      const recomputed =
-        rule.kind === GroupValidityKind.document ? current : defaultValidUntil(rule, toLocalDate(validFrom))
-      return { id, validUntil: current, recomputed }
+      const from = toLocalDate(validFrom)
+      const recomputed = rule.kind === GroupValidityKind.document ? current : defaultValidUntil(rule, from)
+      return { id, customerProfileId, validFrom: from, validUntil: current, recomputed, revoked: revokedAt !== null }
     })
+  }
+
+  /**
+   * The selected memberships whose recomputed window would overlap another non-revoked membership of the same
+   * customer in the group (the recompute would answer 409 GROUP_MEMBERSHIP_OVERLAP); one query for the others.
+   */
+  private async conflictsOf(groupId: string, members: Recomputed[]): Promise<Recomputed[]> {
+    const changed = members.filter((member) => !member.revoked && member.recomputed !== member.validUntil)
+    if (changed.length === 0) return []
+    const others = await this.txHost.tx.customerGroupMembership.findMany({
+      where: {
+        groupId,
+        customerProfileId: { in: changed.map((member) => member.customerProfileId) },
+        revokedAt: null,
+        id: { notIn: changed.map((member) => member.id) },
+      },
+      select: { customerProfileId: true, validFrom: true, validUntil: true },
+    })
+    return changed.filter((member) =>
+      others.some(
+        (other) =>
+          other.customerProfileId === member.customerProfileId &&
+          overlaps(
+            member.validFrom,
+            member.recomputed,
+            toLocalDate(other.validFrom),
+            other.validUntil === null ? null : toLocalDate(other.validUntil),
+          ),
+      ),
+    )
   }
 
   private findGroup(groupId: string): Promise<CustomerGroup> {

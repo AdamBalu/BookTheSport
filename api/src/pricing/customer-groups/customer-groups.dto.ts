@@ -134,7 +134,10 @@ export class UpdateCustomerGroupDto {
 
   @ApiProperty({ required: false, type: GroupValidityDto })
   @ValidateIf((dto: UpdateCustomerGroupDto) => dto.validity !== undefined || dto.applyToExisting === true)
-  @IsDefined({ message: 'validity must be given with applyToExisting.' })
+  @IsDefined({
+    message: ({ value }: { value: unknown }) =>
+      value === null ? 'validity must not be null.' : 'validity must be given with applyToExisting.',
+  })
   @IsObject()
   @ValidateNested()
   @Type(() => GroupValidityDto)
@@ -161,6 +164,10 @@ export class GroupValidityImpactDto {
 
   @ApiProperty()
   endedCount: number
+
+  /** Members whose recomputed end would overlap another membership of theirs in the group: the recompute answers 409. */
+  @ApiProperty()
+  conflictCount: number
 
   @ApiProperty({ type: String, nullable: true, format: 'date' })
   uniformValidUntil: string | null

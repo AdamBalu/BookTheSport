@@ -15,6 +15,8 @@ const G = PRICING_IDS.groups
 const SEEDED_GROUPS = Object.values(G)
 /** Friday 30 October 2026, 10:00 in Prague: the seeded memberships of Studenti (from 1 September) are valid today. */
 const NOW = '2026-10-30T09:00:00Z'
+/** The seeded walk-in Petr Novák (identities seed): a jih profile in no seeded group. */
+const WALK_IN = 'c2000000-0000-4000-8000-000000000201'
 const TODAY = '2026-10-30'
 
 const GROUPS = `/${PRICING_PATH}/${CUSTOMER_GROUPS_PATH}`
@@ -104,6 +106,11 @@ describe('CustomerGroupsController', () => {
       await tx.customerGroupMembership.deleteMany()
       await tx.customerGroup.deleteMany({
         where: { id: { notIn: SEEDED_GROUPS }, joinRule: { not: GroupJoinRule.automatic } },
+      })
+      // A recreated default group may carry the fallback name.
+      await tx.customerGroup.updateMany({
+        where: { centreId: JIH, joinRule: GroupJoinRule.automatic },
+        data: { name: 'Všichni' },
       })
     })
     await seedPricing(ctx.db)
@@ -217,6 +224,54 @@ describe('CustomerGroupsController', () => {
         ]),
       )
       expect(await auditEntries()).toEqual([])
+    })
+
+    it('names the recreated default group around a non-archived group holding its name', async () => {
+      await inJih(async (tx) => {
+        await tx.priceCell.deleteMany({ where: { groupId: defaultId } })
+        await tx.customerGroup.delete({ where: { id: defaultId } })
+        await tx.customerGroup.create({
+          data: {
+            id: UNKNOWN_ID,
+            centreId: JIH,
+            name: 'všichni',
+            sortOrder: 9,
+            joinRule: 'manual',
+            validityKind: 'permanent',
+          },
+        })
+      })
+      const res = await call('get', GROUPS, { identity: 'test-reception' }).expect(200)
+      const created = await defaultGroupIdOf(ctx.db, JIH)
+      expect(res.body).toEqual(
+        page([
+          answer(created, 'Všichni (výchozí)', 0, 'automatic', PERMANENT, profileCount),
+          STUDENTI,
+          CLENOVE,
+          VS_LIGA,
+          SENIORI,
+          answer(UNKNOWN_ID, 'všichni', 9, 'manual', PERMANENT, 0),
+        ]),
+      )
+    })
+
+    it.each([
+      ['a create', () => create(manualGroup('Junioři')).expect(201)],
+      ['a restore', () => call('post', restoreOf(G.vsLiga)).expect(200)],
+    ])('recreates a missing default group before %s, at sort order 0', async (_label, write) => {
+      await inJih(async (tx) => {
+        await tx.priceCell.deleteMany({ where: { groupId: defaultId } })
+        await tx.customerGroup.delete({ where: { id: defaultId } })
+        await tx.customerGroup.update({ where: { id: G.vsLiga }, data: { archivedAt: new Date(NOW) } })
+      })
+      await write()
+      const created = await inJih((tx) =>
+        tx.customerGroup.findFirstOrThrow({
+          where: { centreId: JIH, joinRule: GroupJoinRule.automatic },
+          select: { name: true, sortOrder: true },
+        }),
+      )
+      expect(created).toEqual({ name: 'Všichni', sortOrder: 0 })
     })
 
     it('rejects unknown query parameters (whitelist)', async () => {
@@ -474,11 +529,48 @@ describe('CustomerGroupsController', () => {
     it('409 GROUP_MEMBERSHIP_OVERLAP when a recomputed end reaches a later membership of the same customer', async () => {
       await membership(G.vsLiga, PEOPLE_IDS.evaSvobodova, '2026-10-01', '2026-11-30')
       await membership(G.vsLiga, PEOPLE_IDS.evaSvobodova, '2026-12-01', '2027-01-31')
+      const impact = await call('get', impactOf(G.vsLiga, 'kind=until_date&untilDate=2027-06-30')).expect(200)
+      expect(impact.body).toEqual({
+        memberCount: 1,
+        endEarlierCount: 0,
+        endedCount: 0,
+        conflictCount: 1,
+        uniformValidUntil: '2027-06-30',
+        recomputable: true,
+      })
       const res = await call('patch', group(G.vsLiga), {
         body: { validity: untilDate('2027-06-30'), applyToExisting: true },
       }).expect(409)
       expect(res.body).toEqual(OVERLAP)
       expect(await auditEntries()).toEqual([])
+    })
+
+    it('renames a group whose unchanged until_date rule has passed; a recompute with it is still refused', async () => {
+      await inJih((tx) =>
+        tx.customerGroup.update({ where: { id: G.vsLiga }, data: { validUntilDate: new Date('2026-10-01') } }),
+      )
+      const expired = untilDate('2026-10-01')
+      const renamed = await call('patch', group(G.vsLiga), { body: { name: 'VŠ liga 2026' } }).expect(200)
+      expect(renamed.body).toEqual({ ...VS_LIGA, name: 'VŠ liga 2026', validity: expired })
+      await call('patch', group(G.vsLiga), { body: { name: 'VŠ liga 2025/26', validity: expired } }).expect(200)
+      const recompute = await call('patch', group(G.vsLiga), {
+        body: { validity: expired, applyToExisting: true },
+      }).expect(400)
+      expect(recompute.body).toEqual(DATE_PAST)
+      expect(
+        (await call('patch', group(G.vsLiga), { body: { validity: untilDate('2026-10-29') } }).expect(400)).body,
+      ).toEqual(DATE_PAST)
+    })
+
+    it('400 with its own message for validity: null', async () => {
+      const res = await call('patch', group(G.clenove), { body: { validity: null } }).expect(400)
+      expect(res.body).toEqual(
+        invalid([
+          'validity must not be null.',
+          'validity must be an object',
+          'nested property validity must be either object or array',
+        ]),
+      )
     })
 
     it('409 INVALID_GROUP_VALIDITY for a recompute to the document’s expiry', async () => {
@@ -542,7 +634,7 @@ describe('CustomerGroupsController', () => {
       ['permanent', 'kind=permanent', { endEarlierCount: 0, endedCount: 0, uniformValidUntil: null }],
     ])('counts the Studenti members a recompute to %s changes (seed)', async (_label, query, counts) => {
       const res = await impact(G.studenti, query).expect(200)
-      expect(res.body).toEqual({ memberCount: 2, ...counts, recomputable: true })
+      expect(res.body).toEqual({ memberCount: 2, ...counts, conflictCount: 0, recomputable: true })
     })
 
     it('leaves out pass-granted, revoked and not-yet-valid memberships; a document rule is not recomputable', async () => {
@@ -557,6 +649,7 @@ describe('CustomerGroupsController', () => {
         memberCount: 0,
         endEarlierCount: 0,
         endedCount: 0,
+        conflictCount: 0,
         uniformValidUntil: null,
         recomputable: true,
       })
@@ -565,10 +658,40 @@ describe('CustomerGroupsController', () => {
         memberCount: 2,
         endEarlierCount: 0,
         endedCount: 0,
+        conflictCount: 0,
         uniformValidUntil: null,
         recomputable: false,
       })
       expect(await auditEntries()).toEqual([])
+    })
+
+    it('gives no uniform yearly end when members started in different years', async () => {
+      // Petr from 2025-10-01: the next 30 June is 2026-06-30, already past; the seeded two get 2027-06-30.
+      await membership(G.studenti, WALK_IN, '2025-10-01', null)
+      const res = await impact(G.studenti, 'kind=yearly&untilMmdd=630').expect(200)
+      expect(res.body).toEqual({
+        memberCount: 3,
+        endEarlierCount: 1,
+        endedCount: 1,
+        conflictCount: 0,
+        uniformValidUntil: null,
+        recomputable: true,
+      })
+    })
+
+    it('counts a membership revoked from a future instant as valid today, in the list and the impact', async () => {
+      const tomorrow = new Date('2026-10-31T09:00:00Z')
+      await membership(G.seniori, WALK_IN, '2026-10-01', null, { revokedAt: tomorrow })
+      const res = await impact(G.seniori, 'kind=until_date&untilDate=2026-12-31').expect(200)
+      expect(res.body).toEqual({
+        memberCount: 1,
+        endEarlierCount: 1,
+        endedCount: 0,
+        conflictCount: 0,
+        uniformValidUntil: '2026-12-31',
+        recomputable: true,
+      })
+      expect((await call('get', group(G.seniori)).expect(200)).body).toEqual({ ...SENIORI, memberCount: 1 })
     })
 
     it('400 for an invalid rule or query; 409 for the default and an archived group', async () => {
