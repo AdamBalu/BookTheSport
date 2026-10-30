@@ -89,6 +89,7 @@ export class MyBookingsMapper {
       lines: this.mapLines(row),
       totalMinor,
       payment: {
+        // A total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0).
         state:
           settledMinor >= totalMinor
             ? PaymentStateEnum.PAID

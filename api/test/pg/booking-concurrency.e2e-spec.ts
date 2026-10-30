@@ -6,9 +6,12 @@ import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
+import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
 import { BOOKINGS_PATH } from '../../src/booking/config'
 import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
+import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
 import { readPgSmokeRun } from '../pg-db'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -19,6 +22,8 @@ const JIH = CENTRE_IDS.jih
 const ACT = CATALOGUE_IDS.activities
 const court = (n: number) => `ca7a0000-0000-4000-8000-0000000${String(20000 + n)}`
 const PROFILES = 10
+const DAY = 86_400_000
+
 const SLOT_TAKEN = { statusCode: 409, code: 'SLOT_TAKEN', message: 'Someone else has just booked this time.' }
 
 /**
@@ -77,6 +82,24 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
       .set(getAuthHeader('test-customer', { subject: subjects[i] }))
       .send({ activityId: ACT.squash, resourceId: court(resource), startsAt: jihAt(day, time).toISOString(), minutes })
 
+  const confirm = (i: number, id: string, fingerprint: string) =>
+    request(app.getHttpServer())
+      .post(centreUrl('jih', `/${BOOKINGS_PATH}/${id}/confirm`))
+      .set(getAuthHeader('test-customer', { subject: subjects[i] }))
+      // The racers never signed the centre's terms (version 1): they accept them here.
+      .send({ remainder: 'pay_later', addOns: [], expectedFingerprint: fingerprint, acceptTermsVersion: 1 })
+
+  /** The booking's status and how many events took it out of `held` (exactly one, whoever won). */
+  const stateOf = async (id: string) => {
+    const row = await inCentre(db, JIH, (tx) =>
+      tx.booking.findUniqueOrThrow({
+        where: { id },
+        select: { status: true, events: { where: { fromStatus: 'held' }, select: { id: true } } },
+      }),
+    )
+    return { status: row.status, endings: row.events.length }
+  }
+
   const outcome = (responses: request.Response[]) => ({
     created: responses.filter((res) => res.status === 201).length,
     taken: responses.filter((res) => res.status === 409 && res.body.code === SLOT_TAKEN.code).length,
@@ -116,5 +139,106 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
       tx.booking.findUniqueOrThrow({ where: { id: stale.bookingId }, select: { status: true } }),
     )
     expect(row).toEqual({ status: 'expired' })
+  })
+
+  it('the constraint itself refuses the second of two overlapping inserts in flight: exactly one 23P01', async () => {
+    const window = (profileId: string) => ({
+      centreId: JIH,
+      profileId,
+      activityId: ACT.squash,
+      resourceId: court(4),
+      startsAt: jihAt(day, '19:00'),
+      endsAt: jihAt(day, '20:00'),
+      status: 'confirmed_unpaid' as const,
+    })
+    // Two gates stepping the transactions.
+    let markInserted!: () => void
+    let allowCommit!: () => void
+    const inserted = new Promise<void>((done) => (markInserted = done))
+    const commit = new Promise<void>((done) => (allowCommit = done))
+    // A inserts and waits uncommitted; B's overlapping insert blocks on A's row until A commits, then fails.
+    const first = inCentre(db, JIH, async (tx) => {
+      const created = await ownerBooking(tx, window(profileIds[0] ?? ''))
+      markInserted()
+      await commit
+      return created
+    })
+    await inserted
+    const second = inCentre(db, JIH, (tx) => ownerBooking(tx, window(profileIds[1] ?? ''))).then(
+      () => null,
+      (err: unknown) => exclusionViolation(err),
+    )
+    allowCommit()
+    await first
+    expect(await second).toBe('booking_no_overlap')
+  })
+
+  it('ten parallel holds by one customer on ten windows leave exactly one held (holds run one at a time)', async () => {
+    const windows = [1, 2, 3, 4, 5].flatMap((resource): [number, string][] => [
+      [resource, '10:00'],
+      [resource, '12:00'],
+    ])
+    const responses = await Promise.all(windows.map(([resource, time]) => hold(3, resource, time)))
+    expect(responses.map((res) => res.status)).toEqual(windows.map(() => 201))
+    const rows = await inCentre(db, JIH, (tx) =>
+      tx.booking.findMany({
+        where: { centreId: JIH, bookerProfileId: profileIds[3] ?? '' },
+        select: { status: true, events: { select: { kind: true } } },
+      }),
+    )
+    expect(rows.filter((row) => row.status === 'held')).toHaveLength(1)
+    expect(rows.flatMap((row) => row.events).filter((event) => event.kind === 'hold_released')).toHaveLength(9)
+  })
+
+  it('a confirmation racing the sweep: one of them wins, never both, and the loser says why', async () => {
+    const sweep = () =>
+      app
+        .get(TenantDb)
+        .run(JIH, (tx) =>
+          app.get(HoldExpiryService).expireBatch(tx, { id: JIH, timezone: PRAGUE }, new Date(Date.now() + DAY), 200),
+        )
+    for (const time of ['14:00', '15:00', '16:00']) {
+      const held = await hold(4, 6, time).expect(201)
+      const [confirmed] = await Promise.all([
+        confirm(4, held.body.id as string, held.body.price.fingerprint as string),
+        sweep(),
+      ])
+      const row = await stateOf(held.body.id as string)
+      if (confirmed.status === 200) expect(row.status).toBe('confirmed_unpaid')
+      else {
+        expect({ status: confirmed.status, code: confirmed.body.code }).toEqual({ status: 409, code: 'HOLD_EXPIRED' })
+        expect(row.status).toBe('expired')
+      }
+      expect(row.endings).toBe(1)
+    }
+  })
+
+  it('a confirmation racing a release: one of them wins, never both', async () => {
+    for (const time of ['08:00', '09:00', '11:00']) {
+      const held = await hold(5, 6, time).expect(201)
+      const id = held.body.id as string
+      const [confirmed, released] = await Promise.all([
+        confirm(5, id, held.body.price.fingerprint as string),
+        request(app.getHttpServer())
+          .delete(centreUrl('jih', `/${BOOKINGS_PATH}/${id}/hold`))
+          .set(getAuthHeader('test-customer', { subject: subjects[5] })),
+      ])
+      const row = await stateOf(id)
+      if (confirmed.status === 200) {
+        expect({ released: released.status, code: released.body.code, row: row.status }).toEqual({
+          released: 409,
+          code: 'BOOKING_NOT_HELD',
+          row: 'confirmed_unpaid',
+        })
+      } else {
+        expect({
+          confirmed: confirmed.status,
+          code: confirmed.body.code,
+          released: released.status,
+          row: row.status,
+        }).toEqual({ confirmed: 409, code: 'BOOKING_NOT_HELD', released: 204, row: 'expired' })
+      }
+      expect(row.endings).toBe(1)
+    }
   })
 })

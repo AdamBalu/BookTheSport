@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common'
+import { applyDecorators, Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -6,7 +6,9 @@ import {
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
@@ -18,6 +20,16 @@ import { BookingsService } from './bookings.service'
 
 const BOOKING_ID_PATH = `:${BOOKING_PARAM}`
 
+/** Every booking route can answer 400, 401, 404 (an unknown or another customer's id), 409 and 503 (suspended centre). */
+const BookingErrorResponses = () =>
+  applyDecorators(
+    ApiBadRequestResponse({ type: ErrorDto }),
+    ApiUnauthorizedResponse({ type: ErrorDto }),
+    ApiNotFoundResponse({ type: ErrorDto }),
+    ApiConflictResponse({ type: ErrorDto }),
+    ApiServiceUnavailableResponse({ type: ErrorDto }),
+  )
+
 /** Design §5.2: a customer holds a time, confirms it with pay later, or lets the hold go (BKG-2, BKG-4, XC-12). */
 @Access.signedIn()
 @ApiTags(BOOKINGS_TAG)
@@ -27,9 +39,7 @@ export class BookingsController {
 
   @Post()
   @ApiCreatedResponse({ type: HeldBookingDto })
-  @ApiBadRequestResponse({ type: ErrorDto })
-  @ApiNotFoundResponse({ type: ErrorDto })
-  @ApiConflictResponse({ type: ErrorDto })
+  @BookingErrorResponses()
   @HttpCode(201)
   hold(@Body() body: CreateHoldDto): Promise<HeldBookingDto> {
     return this.bookingsService.hold(body)
@@ -37,9 +47,7 @@ export class BookingsController {
 
   @Post(`${BOOKING_ID_PATH}/${CONFIRM_PATH}`)
   @ApiOkResponse({ type: MyBookingDto })
-  @ApiBadRequestResponse({ type: ErrorDto })
-  @ApiNotFoundResponse({ type: ErrorDto })
-  @ApiConflictResponse({ type: ErrorDto })
+  @BookingErrorResponses()
   @HttpCode(200)
   confirm(
     @Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string,
@@ -50,8 +58,7 @@ export class BookingsController {
 
   @Delete(`${BOOKING_ID_PATH}/${HOLD_PATH}`)
   @ApiNoContentResponse()
-  @ApiNotFoundResponse({ type: ErrorDto })
-  @ApiConflictResponse({ type: ErrorDto })
+  @BookingErrorResponses()
   @HttpCode(204)
   release(@Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string): Promise<void> {
     return this.bookingsService.release(bookingId)

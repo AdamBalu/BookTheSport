@@ -10,6 +10,7 @@ import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.servic
 import { BookingCronModule } from '../../src/booking/cron/booking-cron.module'
 import { BookingHoldsExpireTask } from '../../src/booking/cron/booking-holds-expire.task'
 import { addDays } from '../../src/catalogue/availability/local-time'
+import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestTaskContext } from '../create-app'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
@@ -203,6 +204,60 @@ describe('BookingHoldsExpireTask', () => {
       tx.bookingWatch.findMany({ where: { notifiedAt: { not: null } }, select: { id: true } }),
     )
     expect(notified.map((w) => w.id).sort()).toEqual([evening?.id, allDay?.id].sort())
+  })
+
+  it('tells nobody about a hold for a time that has already begun (review L1)', async () => {
+    const begun = await onJih((tx) =>
+      ownerBooking(tx, {
+        centreId: JIH,
+        profileId: PEOPLE_IDS.jihCustomer,
+        activityId: ACT.squash,
+        resourceId: court(4),
+        startsAt: new Date(NOW.getTime() - 30 * MINUTE),
+        endsAt: new Date(NOW.getTime() + 30 * MINUTE),
+        status: 'held',
+        holdExpiresAt: STALE,
+      }),
+    )
+    await onJih((tx) =>
+      tx.bookingWatch.create({
+        data: {
+          centreId: JIH,
+          customerProfileId: PEOPLE_IDS.jihWatch,
+          activityId: ACT.squash,
+          date: new Date('2026-11-10T00:00:00.000Z'),
+          part: 'all_day',
+        },
+      }),
+    )
+    await task.run(NOW)
+    expect((await state(JIH, begun.bookingId)).status).toBe('expired')
+    expect(await outbox(JIH)).toEqual([])
+  })
+
+  it('logs a failing centre, goes on with the others and fails the run at the end', async () => {
+    const jih = await squashHold(5, '19:00', STALE)
+    const holds = context.get(HoldExpiryService)
+    const expireBatch = holds.expireBatch.bind(holds)
+    const spy = jest.spyOn(holds, 'expireBatch').mockImplementation((tx, centre, now, limit) => {
+      if (centre.id === CENTRE_IDS.jih) return Promise.reject(new TypeError('boom'))
+      return expireBatch(tx, centre, now, limit)
+    })
+    const errors = jest.spyOn(context.get(CustomLogger), 'error').mockImplementation(() => undefined)
+    await expect(task.run(NOW)).rejects.toThrow('Stale holds could not be expired in 1 centre(s).')
+    expect(errors.mock.calls).toEqual([
+      [
+        {
+          message: 'Stale holds of a centre could not be expired',
+          code: 'BOOKING_HOLDS_EXPIRE_FAILED',
+          centreId: CENTRE_IDS.jih,
+          reason: 'TypeError',
+        },
+      ],
+    ])
+    // The other centres ran (skript after jih, by slug), and jih's hold waits for the next run.
+    expect(spy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: CENTRE_IDS.skript }), NOW, 200)
+    expect((await state(JIH, jih.bookingId)).status).toBe('held')
   })
 
   it('works in batches of 200 until a batch is short, and skips suspended centres', async () => {

@@ -421,6 +421,22 @@ describe('Booking foundations (customer-booking T1)', () => {
         await tx.orderDuePart.count({ where: { orderId } }),
       ])
       expect(counts).toEqual([1, 1])
+      // An ended hold (expired) never had a confirmed price either (review L3); a cancelled booking may take its fee.
+      const ended = await inJih((tx) =>
+        bookingOrder(tx, CUSTOMER, [at('05T16:00'), at('05T17:00')], (id) => [courtLine(id, 40_000)]),
+      )
+      await inJih((tx) => tx.booking.update({ where: { id: ended.bookingId }, data: { status: 'expired' } }))
+      await expect(
+        inJih((tx) =>
+          orders.addFee(tx, ended.orderId, { line: feeLine(ended.bookingId, 1_000), part: null, updatedBy: null }),
+        ),
+      ).rejects.toMatchObject({ code: ErrorCodeEnum.CONFLICT })
+      await inJih((tx) => tx.booking.update({ where: { id: ended.bookingId }, data: { status: 'cancelled' } }))
+      await expect(
+        inJih((tx) =>
+          orders.addFee(tx, ended.orderId, { line: feeLine(ended.bookingId, 1_000), part: null, updatedBy: null }),
+        ),
+      ).resolves.toEqual({ duePartId: null })
     })
 
     it('addFee adds the fee line and the next due part (or none); cancel closes an open order only', async () => {

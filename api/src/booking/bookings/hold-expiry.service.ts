@@ -80,7 +80,7 @@ export class HoldExpiryService {
    * order, `booking_expired` e-mail and the watch rows of the freed time. Returns how many it found, so the task loops
    * until a batch is short.
    */
-  async expireBatch(tx: TenantTx, centre: { timezone: string }, now: Date, limit: number): Promise<number> {
+  async expireBatch(tx: TenantTx, centre: { id: string; timezone: string }, now: Date, limit: number): Promise<number> {
     const stale = await tx.booking.findMany({
       where: { status: BookingStatus.held, holdExpiresAt: { lte: now }, deletedAt: null },
       select: HOLD_SELECT,
@@ -123,12 +123,14 @@ export class HoldExpiryService {
       where: { id: hold.orderId, status: OrderStatus.open },
       data: { status: OrderStatus.cancelled, updatedBy: how.actorAccountId },
     })
-    if (how.emailBooker)
+    // A hold for a time that has already begun frees nothing anyone can still book: nobody is told (review L1).
+    const started = hold.startsAt.getTime() <= now.getTime()
+    if (how.emailBooker && !started)
       await tx.notificationOutbox.createMany({
         data: [expiredRow(hold, now)],
         skipDuplicates: true,
       })
-    if (how.watchTimezone !== null) await this.notifyWatchers(tx, hold, how.watchTimezone, now)
+    if (how.watchTimezone !== null && !started) await this.notifyWatchers(tx, hold, how.watchTimezone, now)
     return true
   }
 

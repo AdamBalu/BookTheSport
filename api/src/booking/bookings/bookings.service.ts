@@ -23,9 +23,10 @@ import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ConsentService } from '../../customer/consent.service'
+import type { Quote } from '../../pricing/engine/pricing.types'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { linesFromQuote, OrdersService } from '../../sales/orders/orders.service'
+import { DuePartDraft, linesFromQuote, OrdersService } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { MyBookingDto } from '../me/my-bookings.dto'
@@ -67,11 +68,17 @@ const invalidLength = (message: string) =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_BOOKING_LENGTHS, message)
 const archived = (message: string) => conflict(ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, message)
 
-/** A version-checked update that matched nothing lost a race: 409, never the global P2025 → 404 (design §6). */
-function rethrowLostRace(error: unknown): never {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw notHeld()
-  throw error
-}
+const profileNotFound = () => conflict(ErrorCodeEnum.PROFILE_NOT_FOUND, 'You have no profile at this centre yet.')
+const holdExpired = () =>
+  conflict(ErrorCodeEnum.HOLD_EXPIRED, 'The time held for this booking ran out; choose the time again.')
+
+/**
+ * A confirmation that lost a race: the version-checked update matched nothing (P2025, never the global 404) or the
+ * draft was no longer a live hold when it was replaced (`replaceDraft`'s BOOKING_NOT_HELD). Anything else is not one.
+ */
+const isLostRace = (error: unknown): boolean =>
+  (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') ||
+  (error instanceof AppException && error.code === ErrorCodeEnum.BOOKING_NOT_HELD)
 
 /**
  * Holds, confirmation and release (design §5.2; BKG-2, BKG-4, XC-7, XC-12, PRC-7). Everything runs
@@ -104,6 +111,9 @@ export class BookingsService {
     const now = new Date()
     const centre = this.centre()
     const caller = await this.requireCaller()
+    // One live hold per customer (architect's call 9): holds of one profile run one at a time, so a parallel second
+    // hold waits here and then releases the first (step 6) instead of both committing. Row lock, released at commit.
+    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profile.id}::uuid FOR UPDATE`
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     const startsAt = new Date(body.startsAt)
     const endsAt = new Date(startsAt.getTime() + body.minutes * MINUTE_MS)
@@ -213,9 +223,7 @@ export class BookingsService {
     const now = new Date()
     const caller = await this.requireCaller()
     const booking = await this.ownBooking(caller, bookingId)
-    if (booking.status !== BookingStatus.held) throw notHeld()
-    if (effectiveStatus(booking, now) === BookingStatus.expired)
-      throw conflict(ErrorCodeEnum.HOLD_EXPIRED, 'The time held for this booking ran out; choose the time again.')
+    if (effectiveStatus(booking, now) !== BookingStatus.held) throw await this.whyNotHeld(booking.id, now)
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     const checkout = await this.checkoutOf(caller.profile, booking.activityId, booking.startsAt, now)
     if (!checkout.remainderMethods.includes(body.remainder))
@@ -243,28 +251,12 @@ export class BookingsService {
 
     const updatedBy = caller.accountId
     const part = { purpose: DuePartPurpose.charge, amountMinor: quote.totalMinor, dueAt: booking.endsAt }
-    await this.orders.replaceDraft(tx, booking.orderId, {
-      lines: linesFromQuote(quote, booking.id),
-      part,
-      updatedBy,
-      now,
+    // The version check makes the draft replacement safe: a concurrent confirmation, release or sweep that won changed
+    // the version, the update matches nothing, and the whole transaction rolls back with the reason it lost (409).
+    await this.freeze(booking, quote, part, updatedBy, now).catch(async (err: unknown) => {
+      if (isLostRace(err)) throw await this.whyNotHeld(booking.id, now)
+      throw err
     })
-    // The version check makes the draft replacement above safe: a concurrent confirmation, release or sweep that won
-    // changed the version, this update matches nothing, and the whole transaction rolls back (409).
-    await tx.booking
-      .update({
-        where: { id: booking.id, version: booking.version, status: BookingStatus.held },
-        data: {
-          status: BookingStatus.confirmed_unpaid,
-          payLater: true,
-          holdExpiresAt: null,
-          version: { increment: 1 },
-          pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
-          updatedBy,
-        },
-        select: { id: true },
-      })
-      .catch(rethrowLostRace)
     await tx.bookingEvent.create({
       data: {
         centreId: caller.profile.centreId,
@@ -282,6 +274,63 @@ export class BookingsService {
     })
     await this.settlement.bookingConfirmed(tx, { orderId: booking.orderId, totalMinor: quote.totalMinor })
     return this.myBooking(booking.id, now)
+  }
+
+  /**
+   * Confirmation's writes: the draft becomes the confirmed quote, then the booking leaves `held` with the version it
+   * was read at. Either step refuses (BOOKING_NOT_HELD / P2025) when another writer got there first.
+   */
+  private async freeze(
+    booking: { id: string; orderId: string; version: number },
+    quote: Quote,
+    part: DuePartDraft,
+    updatedBy: string,
+    now: Date,
+  ): Promise<void> {
+    const tx = this.txHost.tx
+    await this.orders.replaceDraft(tx, booking.orderId, {
+      lines: linesFromQuote(quote, booking.id),
+      part,
+      updatedBy,
+      now,
+    })
+    await tx.booking.update({
+      where: { id: booking.id, version: booking.version, status: BookingStatus.held },
+      data: {
+        status: BookingStatus.confirmed_unpaid,
+        payLater: true,
+        holdExpiresAt: null,
+        version: { increment: 1 },
+        pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
+        updatedBy,
+      },
+      select: { id: true },
+    })
+  }
+
+  /**
+   * Why a booking cannot be confirmed (design §5.2), read as it is now (also after a lost race): a hold whose time ran
+   * out is HOLD_EXPIRED whether or not the sweep already wrote it `expired`; a released hold or a confirmed booking is
+   * BOOKING_NOT_HELD.
+   */
+  private async whyNotHeld(bookingId: string, now: Date): Promise<AppException> {
+    const row = await this.txHost.tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      select: {
+        status: true,
+        holdExpiresAt: true,
+        events: {
+          where: { toStatus: BookingStatus.expired },
+          select: { kind: true },
+          orderBy: { id: 'desc' },
+          take: 1,
+        },
+      },
+    })
+    if (row.status === BookingStatus.held)
+      return effectiveStatus(row, now) === BookingStatus.expired ? holdExpired() : notHeld()
+    if (row.status !== BookingStatus.expired) return notHeld()
+    return row.events[0]?.kind === BookingEventKind.hold_released ? notHeld() : holdExpired()
   }
 
   /** `DELETE /bookings/:bookingId/hold`: idempotent; a confirmed booking → 409 BOOKING_NOT_HELD. */
@@ -442,7 +491,8 @@ export class BookingsService {
 
   private selfPersonId(profile: CallerProfile): string {
     const self = profile.people[0]
-    if (!self) throw new Error(`Customer profile ${profile.id} has no self person.`)
+    // A profile without its self person cannot book until it is completed (onboarding), never a 500.
+    if (!self) throw profileNotFound()
     return self.id
   }
 
@@ -461,7 +511,7 @@ export class BookingsService {
   /** Customer actions always act for the caller's own profile; none → 409 PROFILE_NOT_FOUND (the web onboards). */
   private async requireCaller(): Promise<Caller> {
     const caller = await this.findCaller()
-    if (!caller) throw conflict(ErrorCodeEnum.PROFILE_NOT_FOUND, 'You have no profile at this centre yet.')
+    if (!caller) throw profileNotFound()
     return caller
   }
 

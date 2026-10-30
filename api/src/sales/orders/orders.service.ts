@@ -19,6 +19,9 @@ export interface DuePartDraft {
 /** The lines `addFee` writes (design §2.3): a late cancellation's or a no-show's fee. */
 const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 
+/** The bookings whose order takes no fee: holds, live or ended (T3 review L3). */
+const NO_FEE_STATUSES: readonly BookingStatus[] = [BookingStatus.held, BookingStatus.expired]
+
 /** The actor's `UserAccount` id for the audit column; null for the system (the hold sweep). */
 type UpdatedBy = string | null
 
@@ -95,8 +98,8 @@ export class OrdersService {
   /**
    * A fee on a confirmed booking (a late cancellation; a no-show at the desk): one more line, and the due part for what
    * the settlement does not cover (null when it covers all of it). Returns the new due part's id, or null. Only a
-   * `cancellation_fee` or `no_show_fee` line, and only on the order of a booking that is no longer held (409
-   * `CONFLICT` otherwise): the draft of a hold is `replaceDraft`'s, and the price lines are frozen at confirmation.
+   * `cancellation_fee` or `no_show_fee` line, and only on the order of a booking that was confirmed (neither `held`
+   * nor `expired`; 409 `CONFLICT` otherwise): the draft of a hold is `replaceDraft`'s, and the price lines are frozen at confirmation.
    */
   async addFee(
     tx: TenantTx,
@@ -117,7 +120,8 @@ export class OrdersService {
         dueParts: { select: { seq: true }, orderBy: { seq: 'desc' }, take: 1 },
       },
     })
-    if (order.bookings.length === 0 || order.bookings.some((b) => b.status === BookingStatus.held))
+    // A hold (live or ended: `expired`) never had a confirmed price to charge a fee on; `cancelled` and later are fine.
+    if (order.bookings.length === 0 || order.bookings.some((b) => NO_FEE_STATUSES.includes(b.status)))
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.CONFLICT,

@@ -7,11 +7,13 @@ import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { rethrowBookingOverlap } from '../../src/booking/bookings/booking-overlap'
+import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
 import { BOOKING_PATH, BOOKINGS_PATH, CONFIRM_PATH, HOLD_PATH, PRICE_PATH } from '../../src/booking/config'
 import { addDays } from '../../src/catalogue/availability/local-time'
 import { PRICE_LISTS_PATH, PRICING_PATH, PUBLISH_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { OrdersService } from '../../src/sales/orders/orders.service'
+import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
@@ -33,6 +35,7 @@ const BADMINTON_KURT_1 = court(7)
 const RAKETA = 'ca7a0000-0000-4000-8000-000000030001'
 const MICE = 'ca7a0000-0000-4000-8000-000000030002'
 const SEVER_COURT = court(101)
+const SEVER_ADD_ON = 'ca7a0000-0000-4000-8000-000000039201'
 const HEX_64 = /^[0-9a-f]{64}$/
 /** Tuesday 10 November 2026, 10:00 at jih (CET): the clock of every test unless it moves it. */
 const NOW = '2026-11-10T09:00:00.000Z'
@@ -40,6 +43,16 @@ const TODAY = '2026-11-10'
 /** Thursday: Squash costs 400 an hour from 15:00, Členové 320 (prisma/seed/pricing.seed.ts). */
 const D = '2026-11-12'
 const MINUTE = 60_000
+const HOLD_EXPIRED = {
+  statusCode: 409,
+  code: 'HOLD_EXPIRED',
+  message: 'The time held for this booking ran out; choose the time again.',
+}
+const NOT_HELD = {
+  statusCode: 409,
+  code: 'BOOKING_NOT_HELD',
+  message: 'The booking is no longer held: it was confirmed or released.',
+}
 /** Where `squash(1, '19:00')` lies, as every booking answer shows it. */
 const KURT_1_AT_19 = {
   activity: { id: ACT.squash, name: 'Squash' },
@@ -167,6 +180,20 @@ describe('BookingsController', () => {
       await tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { payLaterAllowed: true } })
       await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihTrusted }, data: { trustedPayLater: true } })
     })
+    // A sever add-on: a foreign id in a jih confirmation (XC-3); the seed gives sever none.
+    await inCentre(db, CENTRE_IDS.sever, (tx) =>
+      tx.addOn.create({
+        data: {
+          id: SEVER_ADD_ON,
+          centreId: CENTRE_IDS.sever,
+          activityId: ACT.severTennis,
+          name: 'Balls',
+          priceMinor: 300,
+          unit: 'per_booking',
+          sortOrder: 0,
+        },
+      }),
+    )
   })
 
   beforeEach(() => {
@@ -253,7 +280,19 @@ describe('BookingsController', () => {
     })
 
     it('rejects undeclared fields: no client status, price, profile, token or expiry (400)', async () => {
-      const fields = ['bookerProfileId', 'status', 'holdExpiresAt', 'payLater', 'priceMinor', 'totalMinor', 'qrToken']
+      const fields = [
+        'bookerProfileId',
+        'status',
+        'holdExpiresAt',
+        'payLater',
+        'priceMinor',
+        'totalMinor',
+        'amountMinor',
+        'qrToken',
+        'origin',
+        'source',
+        'cancellationPolicyId',
+      ]
       const res = await hold('test-customer', {
         ...squash(1, '19:00'),
         ...Object.fromEntries(fields.map((field) => [field, 1])),
@@ -270,6 +309,23 @@ describe('BookingsController', () => {
         'minutes must not be less than 1',
         'minutes must be an integer number',
       ])
+    })
+
+    it('answers 409 PROFILE_NOT_FOUND to a profile without its self person (onboarding unfinished), not a 500', async () => {
+      const subject = '00000000-0000-4000-8000-00000000f002'
+      const account = await db.userAccount.create({ data: { keycloakSubject: subject, email: 'no-self@example.com' } })
+      await onJih((tx) =>
+        tx.customerProfile.create({
+          data: { centreId: JIH, userAccountId: account.id, language: 'cs', trustedPayLater: true },
+        }),
+      )
+      const res = await request(server())
+        .post(url(BOOKINGS))
+        .set(getAuthHeader('test-customer', { subject }))
+        .send(squash(6, '20:00'))
+        .expect(409)
+      expect(res.body).toEqual(error(409, 'PROFILE_NOT_FOUND', 'You have no profile at this centre yet.'))
+      expect(await onJih((tx) => tx.booking.count({ where: { centreId: JIH, status: 'held' } }))).toBe(0)
     })
 
     it('answers 409 PROFILE_NOT_FOUND to a signed-in caller without a profile at this centre', async () => {
@@ -603,18 +659,45 @@ describe('BookingsController', () => {
         const res = await confirm(identity, id, confirmBody(heldBooking.price.fingerprint)).expect(404)
         expect(res.body).toEqual(error(404, 'NOT_FOUND', 'The booking was not found.'))
       }
+      // Another centre's host with this booking's id: the caller's sever profile has no such booking (RLS).
+      const sever = (method: 'post' | 'delete', path: string) =>
+        request(server())[method](centreUrl('sever', path)).set(getAuthHeader('test-customer'))
+      const foreign = await sever('post', confirmOf(heldBooking.id))
+        .send(confirmBody(heldBooking.price.fingerprint))
+        .expect(404)
+      expect(foreign.body).toEqual(error(404, 'NOT_FOUND', 'The booking was not found.'))
+      await sever('delete', holdOf(heldBooking.id)).expect(404)
+      // A foreign add-on in the body is as unknown as a made-up one.
+      const addOn = await confirm(
+        'test-customer',
+        heldBooking.id,
+        confirmBody(heldBooking.price.fingerprint, { addOns: [{ addOnId: SEVER_ADD_ON, quantity: 1 }] }),
+      ).expect(404)
+      expect(addOn.body).toEqual(error(404, 'NOT_FOUND', 'An add-on of the quote was not found.'))
+      expect((await booking(heldBooking.id)).status).toBe('held')
     })
 
     it('rejects undeclared fields and a malformed fingerprint (400)', async () => {
+      const fields = [
+        'totalMinor',
+        'status',
+        'bookerProfileId',
+        'holdExpiresAt',
+        'payLater',
+        'priceMinor',
+        'amountMinor',
+        'qrToken',
+        'origin',
+        'source',
+        'cancellationPolicyId',
+      ]
       const res = await confirm('test-customer', UNKNOWN_ID, {
         ...confirmBody('nope'),
-        totalMinor: 1,
-        status: 'confirmed_paid',
+        ...Object.fromEntries(fields.map((field) => [field, 1])),
       }).expect(400)
       expect(res.body).toEqual(
         invalid([
-          'property totalMinor should not exist',
-          'property status should not exist',
+          ...fields.map((field) => `property ${field} should not exist`),
           'expectedFingerprint must be 64 lower-case hex digits.',
         ]),
       )
@@ -626,9 +709,25 @@ describe('BookingsController', () => {
       const heldBooking = await held('test-customer', squash(1, '19:00'))
       freezeDate(new Date(Date.parse(NOW) + 15 * MINUTE).toISOString())
       const res = await confirm('test-customer', heldBooking.id, confirmBody(heldBooking.price.fingerprint)).expect(409)
-      expect(res.body).toEqual(
-        error(409, 'HOLD_EXPIRED', 'The time held for this booking ran out; choose the time again.'),
-      )
+      expect(res.body).toEqual(HOLD_EXPIRED)
+    })
+
+    it('answers 409 HOLD_EXPIRED after the sweep wrote it, and BOOKING_NOT_HELD for a released hold', async () => {
+      const timedOut = await held('test-customer', squash(1, '19:00'))
+      const later = new Date(Date.parse(NOW) + 16 * MINUTE)
+      await app
+        .get(TenantDb)
+        .run(JIH, (tx) =>
+          app.get(HoldExpiryService).expireBatch(tx, { id: JIH, timezone: 'Europe/Prague' }, later, 200),
+        )
+      expect((await booking(timedOut.id)).status).toBe('expired')
+      const swept = await confirm('test-customer', timedOut.id, confirmBody(timedOut.price.fingerprint)).expect(409)
+      expect(swept.body).toEqual(HOLD_EXPIRED)
+      const released = await held('test-customer', squash(2, '19:00'))
+      await release('test-customer', released.id).expect(204)
+      const gone = await confirm('test-customer', released.id, confirmBody(released.price.fingerprint)).expect(409)
+      expect(gone.body).toEqual(NOT_HELD)
+      await onJih((tx) => tx.notificationOutbox.deleteMany())
     })
 
     it('answers 409 PAYMENT_METHOD_UNAVAILABLE when pay later no longer applies at confirmation', async () => {
@@ -719,9 +818,7 @@ describe('BookingsController', () => {
         heldBooking.id,
         confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
       ).expect(409)
-      expect(raced.body).toEqual(
-        error(409, 'BOOKING_NOT_HELD', 'The booking is no longer held: it was confirmed or released.'),
-      )
+      expect(raced.body).toEqual(NOT_HELD)
       expect(await booking(heldBooking.id)).toMatchObject({
         status: 'held',
         version: 0,
@@ -729,6 +826,27 @@ describe('BookingsController', () => {
         events: [{ kind: 'created' }],
       })
       expect(await outbox()).toEqual([])
+      // A sweep that expired it in between: the loser re-reads the row and says why (HOLD_EXPIRED, not NOT_HELD).
+      jest.spyOn(orders, 'replaceDraft').mockImplementationOnce(async (tx, orderId, input) => {
+        await tx.booking.updateMany({ where: { orderId }, data: { status: 'expired', version: { increment: 1 } } })
+        await tx.bookingEvent.create({
+          data: {
+            centreId: JIH,
+            bookingId: heldBooking.id,
+            kind: 'status_changed',
+            fromStatus: 'held',
+            toStatus: 'expired',
+            actorKind: 'system',
+          },
+        })
+        return replaceDraft(tx, orderId, input)
+      })
+      const swept = await confirm(
+        'test-customer',
+        heldBooking.id,
+        confirmBody(priced.body.fingerprint as string, { addOns: [{ addOnId: RAKETA, quantity: 1 }] }),
+      ).expect(409)
+      expect(swept.body).toEqual(HOLD_EXPIRED)
     })
 
     it('answers 409 PRICE_CHANGED after a superseding list, and keeps a confirmed booking at its price (PRC-7)', async () => {
