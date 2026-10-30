@@ -1321,6 +1321,9 @@
               }
             ]
           },
+          "suspended": {
+            "type": "boolean"
+          },
           "currency": {
             "allOf": [
               {
@@ -1353,6 +1356,7 @@
           "slug",
           "name",
           "status",
+          "suspended",
           "currency",
           "defaultLanguage",
           "timezone",
