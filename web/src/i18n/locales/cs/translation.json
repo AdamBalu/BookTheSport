@@ -140,6 +140,9 @@
     },
     "shown": "Zobrazeno {{shown}} z {{total}}."
   },
+  "boot": {
+    "suspended": "Rezervace v tomto centru jsou nyní nedostupné."
+  },
   "centre": {
     "notFound": {
       "title": "Centrum nenalezeno",

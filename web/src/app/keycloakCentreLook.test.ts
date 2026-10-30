@@ -35,6 +35,7 @@ const sever = (): CentreContextDto => ({
   slug: 'sever',
   name: 'Sportcentrum Sever',
   status: 'active',
+  suspended: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',

@@ -7,6 +7,7 @@ export const jihCentre: CentreContextDto = {
   slug: 'jih',
   name: 'Sportcentrum Jih',
   status: 'active',
+  suspended: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
@@ -70,4 +71,38 @@ export const severCentre: CentreContextDto = {
   defaultLanguage: 'en',
   timezone: 'Europe/Bratislava',
   look: severLook,
+}
+
+// Mirrors the seed's suspended zapad (PLT-2): its own terracotta accent, no logo.
+export const zapadCentre: CentreContextDto = {
+  ...jihCentre,
+  id: 'a1b2c3d4-0000-4000-8000-000000000004',
+  slug: 'zapad',
+  name: 'Sportcentrum Západ',
+  status: 'suspended',
+  suspended: true,
+  look: {
+    fontPair: 'manrope',
+    logo: null,
+    palette: {
+      light: {
+        accent: '#B4532A',
+        onAccent: '#FFFFFF',
+        accentTint: '#FBF3F0',
+        accentStrong: '#8A3F20',
+        accentInk: '#B4532A',
+        secondary: '#1F2933',
+        onSecondary: '#FFFFFF',
+      },
+      dark: {
+        accent: '#D9805A',
+        onAccent: '#2A1006',
+        accentTint: '#3A2219',
+        accentStrong: '#F0B49A',
+        accentInk: '#D9805A',
+        secondary: '#1F2933',
+        onSecondary: '#FFFFFF',
+      },
+    },
+  },
 }

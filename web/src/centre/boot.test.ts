@@ -1,5 +1,5 @@
 import { tokens } from 'src/app/tokens'
-import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, severCentre, zapadCentre } from 'src/test/fixtures/centre-context'
 
 import { boot } from './boot'
 
@@ -41,5 +41,17 @@ describe('boot', () => {
     expect(context.kind).toBe('notFound')
     expect(fontPair).toBe('manrope')
     expect(theme.colorSchemes.light?.palette.primary.main).toBe(tokens.color.light.accent)
+  })
+
+  it("stops a suspended centre before the app, in the centre's own look and language", () => {
+    const { context, theme, language } = bootWith(zapadCentre)
+
+    expect(context).toEqual({ kind: 'suspended', centre: zapadCentre })
+    expect(theme.colorSchemes.light?.palette.primary.main).toBe('#B4532A')
+    expect(language).toBe('cs')
+  })
+
+  it('boots the app for a centre that is not suspended', () => {
+    expect(bootWith(jihCentre).context).toEqual({ kind: 'ok', centre: jihCentre })
   })
 })

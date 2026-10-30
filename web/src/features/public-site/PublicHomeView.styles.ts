@@ -7,7 +7,7 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 import { SignInButton } from 'src/auth/SignInButton'
 import { ListSurface } from 'src/components/ListSurface.styles'
 
-const { space, type } = mockupTokens
+const { space } = mockupTokens
 
 export const BarSignIn = styled(SignInButton)({ marginLeft: 'auto' })
 
@@ -47,30 +47,6 @@ export const Identity = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
   minWidth: 0,
 }))
-
-// Mockup .cu-logo-lg: the uploaded logo, or the initials on the accent.
-export const HeroMark = styled('span')(({ theme }) => ({
-  flex: '0 0 auto',
-  width: space.heroLogo,
-  height: space.heroLogo,
-  borderRadius: tokens.space.radius,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  backgroundColor: theme.vars.palette.primary.main,
-  color: theme.vars.palette.primary.contrastText,
-  fontSize: type.heroLogo.size,
-  fontWeight: type.heroLogo.weight,
-  lineHeight: type.heroLogo.lineHeight,
-}))
-
-export const HeroLogoImage = styled('img')({
-  flex: '0 0 auto',
-  width: 'auto',
-  height: space.heroLogo,
-  borderRadius: tokens.space.radius,
-  objectFit: 'contain',
-})
 
 // Phone: the cards under each other; desktop (mockup .grid3): side by side.
 // Address and contacts side by side until the opening-hours card joins them (mockup .grid3).

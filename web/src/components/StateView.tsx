@@ -4,9 +4,10 @@ import { Badge, Block, InlinePage, Page } from './StateView.styles'
 
 import type { ReactNode } from 'react'
 
-type StateViewProps = {
-  tone: 'accent' | 'warning'
-  icon: ReactNode
+// An icon on a tinted badge, or a mark of its own (the centre's logo on screen-centre-suspended).
+type StateVisual = { tone: 'accent' | 'warning'; icon: ReactNode } | { mark: ReactNode }
+
+type StateViewProps = StateVisual & {
   title: string
   message: string
   action?: ReactNode
@@ -14,12 +15,12 @@ type StateViewProps = {
 }
 
 // A full-page state before or instead of the app (screen-centre-not-found): badge, page title, caption, action.
-export const StateView = ({ tone, icon, title, message, action, inline = false }: StateViewProps) => {
+export const StateView = ({ title, message, action, inline = false, ...visual }: StateViewProps) => {
   const Frame = inline ? InlinePage : Page
   return (
     <Frame>
       <Block>
-        <Badge tone={tone}>{icon}</Badge>
+        {'mark' in visual ? visual.mark : <Badge tone={visual.tone}>{visual.icon}</Badge>}
         <Typography variant="h1">{title}</Typography>
         <Typography variant="caption" component="p">
           {message}

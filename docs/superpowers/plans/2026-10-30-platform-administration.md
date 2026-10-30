@@ -208,6 +208,8 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
   - A new invariant asserts that bts_app has no table- or column-level (`has_any_column_privilege`) privilege on any `platform_*` table with a `centre_id`.
   - Both `*_one_running` partial uniques are tested in `snapshots.e2e-spec.ts`.
   - The advisory lock is taken in `claim`.
+- T9: `boot()` maps `suspended: true` to `{ kind: 'suspended', centre }` (`BootContext` in `web/src/centre/boot.ts`) and keeps the centre's language, theme and font pair. `main.tsx` renders it inside `ShellProviders` (no `AuthProvider`, no `QueryClient`), so `/centre-context.js` is the only api request; observed on the real stack.
+- T9: the mockup's `.cu-logo-lg` now appears twice (public-home hero, suspended view), so it moved to `web/src/components/CentreLogoMark.tsx` (second occurrence promotes). `StateView` takes either `tone` + `icon` (the badge) or a `mark`.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -225,6 +227,8 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
   - a shared `storeDirectory()` Joi helper in `schema.ts`, which `DOCUMENT_STORE_DIR` now uses too.
 - T5: `customer_consent` stays deletable by bts_platform, so re-keying is accepted. Revoking DELETE would make it append-only for restore. But its FK `(centre_id, customer_profile_id) → customer_profile` would then block deleting profiles, which is exactly what the widened invariant 1 forbids, and a restore could never replace a centre's profiles. A restore therefore deletes the centre's consent rows and re-inserts the snapshot's with new ids. There is no migration and no schema change, so the ERD is unchanged.
 - T5: the real-runtime suspend and reactivate of jih used the psql fallback, because T3a's endpoints were not committed yet.
+- T9: the dispatch named `CentreLogo`, which is the app-bar logo (32 px mark plus the name). The mockup draws `.cu-logo-lg` (56 px, no name, the name is the `h1`), so the view uses `CentreLogoMark`.
+- T9: the accent shows on the logo mark, as drawn; the sentence keeps the `.cap` text-secondary colour of `screen-centre-suspended`, not the accent.
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
@@ -236,6 +240,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T5: the whole centre (rows plus base64 document bytes) is held in memory during an export and a restore, and a restore is one transaction. Chunking is deferred to the XC-27 tooling (design §14). The real jih archive is 495 KB.
 - T5: a restore loses consent rows given or withdrawn after the snapshot, like GDPR erasures made after a snapshot (design §13, owner customer-data-gdpr).
 - T5: in the PGlite tests both clients share one mutex, so the advisory lock is never contended there. Exclusion is proven by the claim check and the partial uniques; the real-runtime run used real PostgreSQL.
+- T9: "`suspended: false` gives the normal app" is pinned at `boot()` level (kind `ok`, which `main.tsx` renders as `App`); the `main.tsx` branch itself is not unit-testable (top-level await, the real `AuthProvider`).
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -251,3 +256,4 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T3b: the shared tree failed `ts:check` on T3a's half-done `keycloak-admin` files, so `npm run verify` ran green in an isolated worktree (HEAD `cb2dc64` plus T3b only). The real-runtime api also ran from that worktree.
 - T3a: PGlite sorts the list in C collation (`Sportcentrum <script>…` first); real PostgreSQL may order names differently. No spec depends on the dev order.
 - T5 → dev environment (`/wiki-sync`): the api no longer boots without `SNAPSHOT_ENCRYPTION_KEY` and `SNAPSHOT_ENCRYPTION_KEY_ID` (Joi). A developer's `api/.env` must copy them from `.example.env`. The archives live in `api/.data/snapshots`.
+- T9: the shared tree's uncommitted `api/openapi.json` drops `CentreContextDto.suspended` against HEAD (055fb0a and later). Whoever regenerates it must keep `suspended`, or the web's `generate-api` breaks `ts:check`. T9's `verify` and real runtime therefore ran in a worktree of HEAD 055fb0a.

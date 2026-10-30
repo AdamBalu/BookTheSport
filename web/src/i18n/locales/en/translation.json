@@ -138,6 +138,9 @@
     },
     "shown": "Showing {{shown}} of {{total}}."
   },
+  "boot": {
+    "suspended": "Bookings at this centre are not available right now."
+  },
   "centre": {
     "notFound": {
       "title": "Centre not found",

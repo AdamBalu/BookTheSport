@@ -25,7 +25,7 @@ if (!root) throw new Error('index.html has no #root element')
 
 const { context, language, i18n, theme, fontPair } = boot()
 document.documentElement.lang = language
-if (context.kind === 'ok') document.title = context.centre.name
+if (context.kind === 'ok' || context.kind === 'suspended') document.title = context.centre.name
 
 await waitForFonts(fontPair)
 
@@ -35,7 +35,7 @@ createRoot(root).render(
       <App theme={theme} i18n={i18n} centre={context.centre} />
     ) : (
       <ShellProviders theme={theme} i18n={i18n}>
-        <BootFallbackView kind={context.kind} />
+        <BootFallbackView context={context} />
       </ShellProviders>
     )}
   </StrictMode>,
