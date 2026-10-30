@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common'
 
 import { SalesModule } from '../sales/sales.module'
+import { TenancyModule } from '../tenancy/tenancy.module'
+import { BookingEligibilityService } from './bookings/eligibility.service'
 
 /**
  * Customer booking (customer-booking design: BKG-1–18, XC-7, XC-12, PRC-7). T1 lands the foundations: the schema, the
@@ -10,6 +12,7 @@ import { SalesModule } from '../sales/sales.module'
  * reachable (depcruise `booking-public-surface`).
  */
 @Module({
-  imports: [SalesModule],
+  imports: [SalesModule, TenancyModule],
+  providers: [BookingEligibilityService],
 })
 export class BookingModule {}
