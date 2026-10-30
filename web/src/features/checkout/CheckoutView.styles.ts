@@ -51,7 +51,7 @@ export const SideCard = styled('section')(({ theme }) => ({
     padding: theme.spacing(layout.section),
     borderRadius: tokens.space.radius,
     backgroundColor: theme.vars.palette.background.paper,
-    boxShadow: theme.vars.palette.shadow.card,
+    boxShadow: theme.vars.palette.shadow.container,
   },
 }))
 

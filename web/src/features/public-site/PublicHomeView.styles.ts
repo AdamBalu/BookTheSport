@@ -135,7 +135,7 @@ export const TextLinks = styled(ListSurface)(({ theme }) => ({
     backgroundColor: 'transparent',
     boxShadow: 'none',
     overflow: 'visible',
-    '& > * + *': { borderTop: 'none' },
+    '& > * + *': { boxShadow: 'none' },
   },
 }))
 

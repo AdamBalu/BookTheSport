@@ -39,7 +39,7 @@ export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'inv
       ? `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.error.main}`
       : flat
         ? 'none'
-        : theme.vars.palette.shadow.card,
+        : theme.vars.palette.shadow.container,
     ...selectableStates(theme, space.focusRing),
     '&:has(input:disabled)': { opacity: space.disabledOpacity, pointerEvents: 'none' },
   }),

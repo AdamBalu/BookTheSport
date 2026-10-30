@@ -10,7 +10,7 @@ export const TableFrame = styled('div')(({ theme }) => ({
   overflowX: 'auto',
   borderRadius: tokens.space.radius,
   backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: theme.vars.palette.shadow.card,
+  boxShadow: theme.vars.palette.shadow.container,
 }))
 
 export const DataTable = styled('table')(({ theme }) => ({

@@ -58,7 +58,7 @@ export const Body = styled('div', { shouldForwardProp: (prop) => prop !== 'sever
       padding: theme.spacing(layout.section),
       borderRadius: theme.shape.borderRadius,
       backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: theme.vars.palette.shadow.card,
+      boxShadow: theme.vars.palette.shadow.container,
     },
   }),
 )

@@ -7,7 +7,7 @@ import { mockupTokens, tokens } from './tokens'
 
 import type { CentreLookDto, SchemePaletteDto } from 'src/api/model'
 
-type Shadows = { card: string; popover: string }
+type Shadows = { card: string; container: string; popover: string }
 type TypeScale = { size: number; weight: number; lineHeight: number; letterSpacing?: string }
 
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- MUI theme augmentation merges only through interfaces */
@@ -107,6 +107,12 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       stripe: mockupTokens.stripe[mode],
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,
+        // Cards, lists and tables: in light mode the card shadow alone barely parts white from the canvas (owner), so
+        // they also take a hairline edge in the border colour.
+        container:
+          mode === 'light'
+            ? `0 0 0 ${px(mockupTokens.space.hairline)} ${color.border}, ${tokens.shadow.cardLight}`
+            : tokens.shadow.cardDark,
         popover: `${mockupTokens.shadow.popover}, ${mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark}`,
       },
     },
@@ -231,7 +237,7 @@ export const createAppTheme = (
         styleOverrides: {
           root: ({ theme }) => ({
             border: 'none',
-            boxShadow: theme.vars.palette.shadow.card,
+            boxShadow: theme.vars.palette.shadow.container,
             padding: theme.spacing(layout.card),
           }),
         },

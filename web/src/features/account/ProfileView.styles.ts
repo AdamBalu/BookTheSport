@@ -48,7 +48,7 @@ export const SettingsCard = styled('div')(({ theme }) => ({
     padding: theme.spacing(layout.card),
     borderRadius: tokens.space.radius,
     backgroundColor: theme.vars.palette.background.paper,
-    boxShadow: theme.vars.palette.shadow.card,
+    boxShadow: theme.vars.palette.shadow.container,
     [`& .${SEGMENTED_TRACK_CLASS}`]: segmentedOnSurface(theme),
   },
 }))

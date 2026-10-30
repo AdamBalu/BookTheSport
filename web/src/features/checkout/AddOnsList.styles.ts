@@ -21,7 +21,7 @@ export const AddOnCard = styled('div')(({ theme }) => ({
   padding: theme.spacing(layout.card),
   borderRadius: tokens.space.radius,
   backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: theme.vars.palette.shadow.card,
+  boxShadow: theme.vars.palette.shadow.container,
   ...selectableStates(theme, space.focusRing),
   cursor: 'default',
 }))

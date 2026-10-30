@@ -7,13 +7,17 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 
 const { space } = mockupTokens
 
-// Mockup .list: rows on one paper surface, separated by hairlines.
+// Mockup .list: rows on one paper surface, separated by hairlines. The hairline is an inset shadow, not a border:
+// ButtonBase rows reset `border`, and a selected row's ring replaces it instead of sitting under it.
 export const ListSurface = styled('div')(({ theme }) => ({
   borderRadius: tokens.space.radius,
   backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: theme.vars.palette.shadow.card,
+  boxShadow: theme.vars.palette.shadow.container,
   overflow: 'hidden',
-  '& > * + *': { borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}` },
+  '& > * + *': { boxShadow: `inset 0 ${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
+  '& > :has(input:checked) + *': { boxShadow: 'none' },
+  '& > :first-child': { borderTopLeftRadius: 'inherit', borderTopRightRadius: 'inherit' },
+  '& > :last-child': { borderBottomLeftRadius: 'inherit', borderBottomRightRadius: 'inherit' },
 }))
 
 const itemBase = {
