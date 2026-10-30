@@ -259,7 +259,8 @@
       "days_few": "{{count}} dny",
       "days_many": "{{count}} dne",
       "days_other": "{{count}} dní",
-      "apply": "Použít"
+      "apply": "Použít",
+      "choose": "Vyberte datum"
     },
     "discard": {
       "title": "Zahodit neuložené změny?",
@@ -834,8 +835,11 @@
       "resource": "Kurt",
       "from": "Od",
       "to": "Do",
-      "placeholder": "např. 3. 11. 2026 7:00",
-      "dateTimeFormat": "Zadejte datum a čas jako 3. 11. 2026 7:00.",
+      "fromDate": "Od – datum",
+      "fromTime": "Od – čas",
+      "toDate": "Do – datum",
+      "toTime": "Do – čas",
+      "dayEndHint": "Do konce dne zadejte 24:00.",
       "reason": "Důvod",
       "reasonText": "Popis důvodu",
       "affected_one": "V tomto čase je {{count}} rezervace. Zůstane platná a recepce ji uvidí k přesunutí.",

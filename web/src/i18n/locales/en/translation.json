@@ -255,7 +255,8 @@
       "show": "Show {{date}}",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
-      "apply": "Apply"
+      "apply": "Apply",
+      "choose": "Choose a date"
     },
     "discard": {
       "title": "Discard unsaved changes?",
@@ -822,8 +823,11 @@
       "resource": "Court",
       "from": "From",
       "to": "To",
-      "placeholder": "e.g. 3/11/2026 7:00",
-      "dateTimeFormat": "Enter the date and time as 3/11/2026 7:00.",
+      "fromDate": "From – date",
+      "fromTime": "From – time",
+      "toDate": "To – date",
+      "toTime": "To – time",
+      "dayEndHint": "For the end of the day, enter 24:00.",
       "reason": "Reason",
       "reasonText": "Reason description",
       "affected_one": "There is {{count}} booking at this time. It stays valid and reception will see it to move it.",

@@ -8,16 +8,17 @@ import {
   useResourceClosuresDelete,
   useResourceClosuresUpdate,
 } from 'src/api/endpoints/resource-closures/resource-closures'
+import { useCentre } from 'src/centre/useCentre'
 import { AdminNote } from 'src/components/AdminNote'
 import { AppDialog } from 'src/components/AppDialog'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { FormChipField } from 'src/components/form/FormChipField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
 import { FormTextField } from 'src/components/form/FormTextField'
-import { Grid2 } from 'src/components/Grid2'
 import { AlertIcon } from 'src/components/icons/icons'
 
 import { closureBody, closureSchema, type ClosureValues, closureWindow, toClosureValues } from './closure.schema'
+import { ClosureMomentField } from './ClosureMomentField'
 import { useClosureImpact } from './useClosureImpact'
 import { useDialogFeedback } from './useDialogFeedback'
 import { useHoursRefresh } from './useHoursRefresh'
@@ -29,6 +30,7 @@ type ClosureDialogProps = {
   open: boolean
   closure: ResourceClosureDto | null
   resourceChoices: readonly AppSelectOption[]
+  today: string
   onClose: () => void
 }
 
@@ -38,16 +40,23 @@ const REASON_KINDS = ['repair', 'tournament', 'other'] as const satisfies Closur
 const FIELD_ERRORS = { RESOURCE_CLOSURE_OVERLAP: 'startsAt', INVALID_TIME_WINDOW: 'endsAt' } as const
 
 // screen-admin-opening-hours second state "Uzavřít kurt", and G9 "Uzavření kurtu" (edit, "Odstranit uzavření"):
-// the court, Od and Do as centre-local "D. M. YYYY H:MM", the reason; the banner only when bookings are affected.
-export const ClosureDialog = ({ open, closure, resourceChoices, onClose }: ClosureDialogProps) => {
-  const { t, i18n } = useTranslation()
+// the court, Od and Do as a centre-local day (the range picker, from the centre's today) and a time, the reason; the
+// banner only when bookings are affected.
+export const ClosureDialog = ({ open, closure, resourceChoices, today, onClose }: ClosureDialogProps) => {
+  const { t } = useTranslation()
+  const { timezone } = useCentre()
   const refresh = useHoursRefresh()
-  const { control, handleSubmit, reset, setError } = useForm<ClosureValues>({
+  const { control, handleSubmit, reset, setError, setValue, trigger, formState } = useForm<ClosureValues>({
     resolver: zodResolver(closureSchema),
-    values: toClosureValues(closure, resourceChoices[0]?.value ?? '', i18n.language),
+    values: toClosureValues(closure, resourceChoices[0]?.value ?? '', today),
   })
-  const [resourceId, startsAt, endsAt] = useWatch({ control, name: ['resourceId', 'startsAt', 'endsAt'] })
-  const affected = useClosureImpact(open ? closureWindow(resourceId, startsAt, endsAt, closure?.id) : null)
+  const [resourceId, startsOn, startsAt, endsOn, endsAt] = useWatch({
+    control,
+    name: ['resourceId', 'startsOn', 'startsAt', 'endsOn', 'endsAt'],
+  })
+  const affected = useClosureImpact(
+    open ? closureWindow({ resourceId, startsOn, startsAt, endsOn, endsAt }, closure?.id) : null,
+  )
   const create = useResourceClosuresCreate()
   const update = useResourceClosuresUpdate()
   const remove = useResourceClosuresDelete()
@@ -61,6 +70,11 @@ export const ClosureDialog = ({ open, closure, resourceChoices, onClose }: Closu
       setError(FIELD_ERRORS[code], { message: `errors.${code}` })
     }
   })
+  const changeDates = (start: string, end: string) => {
+    setValue('startsOn', start, { shouldDirty: true })
+    setValue('endsOn', end, { shouldDirty: true })
+    if (formState.isSubmitted) void trigger(['startsAt', 'endsAt'])
+  }
   const onSubmit = handleSubmit((values) => {
     const data = closureBody(values)
     if (closure) {
@@ -106,24 +120,18 @@ export const ClosureDialog = ({ open, closure, resourceChoices, onClose }: Closu
         options={resourceChoices}
         onSurface
       />
-      <Grid2 stackOnPhone>
-        <FormTextField
+      {(['start', 'end'] as const).map((edge) => (
+        <ClosureMomentField
+          key={edge}
           control={control}
-          name="startsAt"
-          label={t('openingHours.closure.from')}
-          placeholder={t('openingHours.closure.placeholder')}
-          autoComplete="off"
-          onSurface
+          edge={edge}
+          start={startsOn}
+          end={endsOn}
+          onDates={changeDates}
+          today={today}
+          timezone={timezone}
         />
-        <FormTextField
-          control={control}
-          name="endsAt"
-          label={t('openingHours.closure.to')}
-          placeholder={t('openingHours.closure.placeholder')}
-          autoComplete="off"
-          onSurface
-        />
-      </Grid2>
+      ))}
       <FormChipField
         control={control}
         name="reasonKind"

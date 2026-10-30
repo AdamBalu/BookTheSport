@@ -190,6 +190,7 @@ export const mockupTokens = {
     cellRadius: 12,
     validFromWidth: 164,
     exceptionDialogWidth: 560,
+    closureTimeWidth: 112,
     rowTextBasis: 120,
   },
   // The toast (screen-component-toast): its width from the sm breakpoint on, the auto-hide delay and the stack size.

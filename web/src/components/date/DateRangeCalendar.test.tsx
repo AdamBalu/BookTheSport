@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from 'src/test/render'
 
-import { type DateRange, DateRangeCalendar } from './DateRangeCalendar'
+import { DateRangeCalendar } from './DateRangeCalendar'
 import { dayjs } from './dayjs'
+
+import type { DateRange } from './dateRange'
 
 const Harness = ({ onApply }: { onApply: () => void }) => {
   const [range, setRange] = useState<DateRange>([null, null])

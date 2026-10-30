@@ -4,7 +4,7 @@ import { useColorScheme } from '@mui/material/styles'
 
 import { AvailabilityDatePicker } from 'src/components/date/AvailabilityDatePicker'
 import { formatDate } from 'src/components/date/dateFormat'
-import { type DateRange, DateRangeCalendar } from 'src/components/date/DateRangeCalendar'
+import { DateRangeCalendar } from 'src/components/date/DateRangeCalendar'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
@@ -13,6 +13,8 @@ import { Anchor, Page, Section, Stage, Toolbar } from './ComponentShowcase.style
 import { customerOptions, SHOWCASE_TIMEZONE, showcaseAvailability } from './showcase.data'
 import { CarpetIcon, ClayIcon, CourtIcon, HardIcon, IndoorIcon, SunIcon } from './showcaseIcons'
 import { useShowcaseTranslation } from './useShowcaseTranslation'
+
+import type { DateRange } from 'src/components/date/dateRange'
 
 type Scheme = 'system' | 'light' | 'dark'
 type Language = 'cs' | 'en'

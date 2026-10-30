@@ -6,37 +6,32 @@ import {
   resourceClosuresCreateBodyReasonMax,
   resourceClosuresCreateBodyStartsAtMinuteMax,
 } from 'src/api/zod/resource-closures/resource-closures.zod'
-import { parseLocalDateTime } from 'src/utils/localTime'
+import { formatMinute, parseMinute } from 'src/utils/localTime'
 
-import { closureEnd, formatDateTime } from './openingHours.format'
+import { closureEnd } from './openingHours.format'
 
 import type { ResourceClosureDto, ResourceClosuresGetImpactParams, SaveResourceClosureDto } from 'src/api/model'
 
-// The api's calendar bound for local dates (IsLocalDate).
-const FIRST_YEAR = 2000
-const LAST_YEAR = 2100
+const TIME_MESSAGE = 'openingHours.validation.time'
 
-const FORMAT_MESSAGE = 'openingHours.closure.dateTimeFormat'
-
-const localPoint = (text: string) => {
-  const point = parseLocalDateTime(text)
-  if (!point) return null
-  const year = Number(point.date.slice(0, 4))
-  return year >= FIRST_YEAR && year <= LAST_YEAR ? point : null
+const startMinute = (text: string) => {
+  const minute = parseMinute(text)
+  return minute !== null && minute <= resourceClosuresCreateBodyStartsAtMinuteMax ? minute : null
 }
 
-const startPoint = (text: string) => {
-  const point = localPoint(text)
-  return point && point.minute <= resourceClosuresCreateBodyStartsAtMinuteMax ? point : null
+type Window = { startsOn: string; startsAt: string; endsOn: string; endsAt: string }
+
+// The window as the api's local parts, or null while a time cannot be read or the end is not after the start.
+const localParts = ({ startsOn, startsAt, endsOn, endsAt }: Window) => {
+  const startsAtMinute = startMinute(startsAt)
+  const endsAtMinute = parseMinute(endsAt)
+  if (startsAtMinute === null || endsAtMinute === null) return null
+  const after = endsOn > startsOn || (endsOn === startsOn && endsAtMinute > startsAtMinute)
+  return after ? { startsOn, startsAtMinute, endsOn, endsAtMinute } : null
 }
 
-type LocalPoint = { date: string; minute: number }
-const isAfter = (end: LocalPoint, start: LocalPoint) =>
-  end.date > start.date || (end.date === start.date && end.minute > start.minute)
-
-// Derived from the generated body: "Od" and "Do" are one "D. M. YYYY H:MM" text each, split on submit; Do may be
-// 24:00, Od may not.
-export const closureSchema = ResourceClosuresCreateBody.pick({ reasonKind: true })
+// Derived from the generated body: Od and Do are each a picked day and a typed time ("7:00"); Do may be 24:00, Od not.
+export const closureSchema = ResourceClosuresCreateBody.pick({ reasonKind: true, startsOn: true, endsOn: true })
   .extend({
     resourceId: z.string().min(1, 'validation.required'),
     startsAt: z.string(),
@@ -47,36 +42,41 @@ export const closureSchema = ResourceClosuresCreateBody.pick({ reasonKind: true 
       .min(1, 'validation.required')
       .max(resourceClosuresCreateBodyReasonMax, 'validation.tooLong'),
   })
-  .superRefine(({ startsAt, endsAt }, context) => {
-    const start = startPoint(startsAt)
-    const end = localPoint(endsAt)
-    if (!start) {
+  .superRefine((values, context) => {
+    const start = startMinute(values.startsAt)
+    const end = parseMinute(values.endsAt)
+    if (start === null) {
       // "24:00" ends a day; a closure starting then starts at the next day's 0:00.
-      const midnight = localPoint(startsAt)?.minute === resourceClosuresCreateBodyEndsAtMinuteMax
+      const midnight = parseMinute(values.startsAt) === resourceClosuresCreateBodyEndsAtMinuteMax
       context.addIssue({
         code: 'custom',
         path: ['startsAt'],
-        message: midnight ? 'openingHours.closure.startAtDayEnd' : FORMAT_MESSAGE,
+        message: midnight ? 'openingHours.closure.startAtDayEnd' : TIME_MESSAGE,
       })
     }
-    if (!end) context.addIssue({ code: 'custom', path: ['endsAt'], message: FORMAT_MESSAGE })
-    if (start && end && !isAfter(end, start)) {
+    if (end === null) context.addIssue({ code: 'custom', path: ['endsAt'], message: TIME_MESSAGE })
+    if (start !== null && end !== null && !localParts(values)) {
       context.addIssue({ code: 'custom', path: ['endsAt'], message: 'openingHours.validation.order' })
     }
   })
 export type ClosureValues = z.infer<typeof closureSchema>
 
+// A new closure starts on the centre's today with the times still to type.
 export const toClosureValues = (
   closure: ResourceClosureDto | null,
   resourceId: string,
-  language: string,
+  today: string,
 ): ClosureValues => {
-  if (!closure) return { resourceId, startsAt: '', endsAt: '', reasonKind: 'repair', reason: '' }
+  if (!closure) {
+    return { resourceId, startsOn: today, startsAt: '', endsOn: today, endsAt: '', reasonKind: 'repair', reason: '' }
+  }
   const end = closureEnd(closure)
   return {
     resourceId: closure.resourceId,
-    startsAt: formatDateTime(closure.startsOn, closure.startsAtMinute, language),
-    endsAt: formatDateTime(end.date, end.minute, language),
+    startsOn: closure.startsOn,
+    startsAt: formatMinute(closure.startsAtMinute),
+    endsOn: end.date,
+    endsAt: formatMinute(end.minute),
     reasonKind: closure.reasonKind,
     reason: closure.reason,
   }
@@ -84,33 +84,23 @@ export const toClosureValues = (
 
 // The window as local parts (the api converts them), or null while it is not a valid window yet.
 export const closureWindow = (
-  resourceId: string,
-  startsAt: string,
-  endsAt: string,
+  values: Window & { resourceId: string },
   excludeClosureId?: string,
 ): ResourceClosuresGetImpactParams | null => {
-  const start = startPoint(startsAt)
-  const end = localPoint(endsAt)
-  if (!resourceId || !start || !end || !isAfter(end, start)) return null
-  return {
-    resourceId,
-    startsOn: start.date,
-    startsAtMinute: start.minute,
-    endsOn: end.date,
-    endsAtMinute: end.minute,
-    ...(excludeClosureId && { excludeClosureId }),
-  }
+  const parts = localParts(values)
+  if (!values.resourceId || !parts) return null
+  return { resourceId: values.resourceId, ...parts, ...(excludeClosureId && { excludeClosureId }) }
 }
 
 // Only called on values that passed closureSchema.
 export const closureBody = (values: ClosureValues): SaveResourceClosureDto => {
-  const window = closureWindow(values.resourceId, values.startsAt, values.endsAt)
+  const parts = localParts(values)
   return {
     resourceId: values.resourceId,
-    startsOn: window?.startsOn ?? '',
-    startsAtMinute: window?.startsAtMinute ?? 0,
-    endsOn: window?.endsOn ?? '',
-    endsAtMinute: window?.endsAtMinute ?? 0,
+    startsOn: values.startsOn,
+    startsAtMinute: parts?.startsAtMinute ?? 0,
+    endsOn: values.endsOn,
+    endsAtMinute: parts?.endsAtMinute ?? 0,
     reasonKind: values.reasonKind,
     reason: values.reason,
   }

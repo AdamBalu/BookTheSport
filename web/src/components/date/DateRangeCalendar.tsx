@@ -4,12 +4,8 @@ import { Button, Typography } from '@mui/material'
 
 import { AppDateCalendar } from './AppDateCalendar'
 import { formatDate } from './dateFormat'
+import { type DateRange, nextRange, rangeDays, rangePosition } from './dateRange'
 import { Card, Field, Fields, Footer, RangeInput, Root } from './DateRangeCalendar.styles'
-
-import type { RangePosition } from './dayDecoration'
-import type { Dayjs } from './dayjs'
-
-export type DateRange = readonly [Dayjs | null, Dayjs | null]
 
 type DateRangeCalendarProps = {
   value: DateRange
@@ -18,19 +14,6 @@ type DateRangeCalendarProps = {
   endLabel: string
   timezone?: string
   onApply?: () => void
-}
-
-const nextRange = ([start, end]: DateRange, day: Dayjs): DateRange => {
-  if (!start || end || day.isBefore(start, 'day')) return [day, null]
-  return [start, day]
-}
-
-const position = ([start, end]: DateRange, day: Dayjs): RangePosition | undefined => {
-  if (!start) return undefined
-  if (!end || start.isSame(end, 'day')) return day.isSame(start, 'day') ? 'single' : undefined
-  if (day.isSame(start, 'day')) return 'start'
-  if (day.isSame(end, 'day')) return 'end'
-  return day.isAfter(start, 'day') && day.isBefore(end, 'day') ? 'middle' : undefined
 }
 
 export const DateRangeCalendar = ({
@@ -46,7 +29,7 @@ export const DateRangeCalendar = ({
   const endId = useId()
   const [start, end] = value
   const pickingEnd = start !== null && end === null
-  const days = start && end ? end.diff(start, 'day') + 1 : null
+  const days = rangeDays(value)
 
   return (
     <Root>
@@ -73,7 +56,7 @@ export const DateRangeCalendar = ({
           onChange={(day) => {
             onChange(nextRange(value, day))
           }}
-          decorate={(day) => ({ range: position(value, day) })}
+          decorate={(day) => ({ range: rangePosition(value, day) })}
         />
         {onApply && (
           <Footer>

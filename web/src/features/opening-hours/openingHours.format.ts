@@ -100,7 +100,3 @@ export const closureWhen = (closure: ResourceClosureDto, context: DateContext, t
     }),
   })
 }
-
-// The closure dialog's "D. M. YYYY H:MM" text for a local date and minute.
-export const formatDateTime = (date: string, minute: number, language: string) =>
-  `${formatLocalDate(date, language, true)} ${formatMinute(minute)}`

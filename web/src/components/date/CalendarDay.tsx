@@ -69,7 +69,7 @@ export const CalendarDay = (props: PickerDayProps) => {
   const { t, i18n } = useTranslation()
   const decorate = use(DayDecorationContext)
   const { day } = props
-  const { range, ...decoration } = decorate(day)
+  const { range, today = props.today, ...decoration } = decorate(day)
   const availability = props.disabled ? undefined : decoration.availability
   const label = formatDayLabel(day, i18n.language)
   const ariaLabel = availability
@@ -77,7 +77,14 @@ export const CalendarDay = (props: PickerDayProps) => {
     : label
   if (props.outsideCurrentMonth) return <Day {...props} />
   return (
-    <Day {...props} aria-label={ariaLabel} data-availability={availability} data-range={range}>
+    <Day
+      {...props}
+      today={today}
+      aria-current={today ? 'date' : undefined}
+      aria-label={ariaLabel}
+      data-availability={availability}
+      data-range={range}
+    >
       {day.date()}
       {'availability' in decoration && <span className="dot" />}
     </Day>

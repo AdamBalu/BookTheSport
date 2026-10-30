@@ -6,7 +6,6 @@ import {
   formatMmdd,
   formatShortMinute,
   minuteOfDay,
-  parseLocalDateTime,
   parseMinute,
   parseMmdd,
   wallClock,
@@ -100,21 +99,6 @@ describe('addDays', () => {
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
     expect(addDays('2026-10-25', 1)).toBe('2026-10-26')
   })
-})
-
-describe('parseLocalDateTime', () => {
-  it('reads the Czech and the English way of writing a local date and time', () => {
-    expect(parseLocalDateTime('3. 11. 2026 7:00')).toEqual({ date: '2026-11-03', minute: 420 })
-    expect(parseLocalDateTime('3.11.2026  22:30')).toEqual({ date: '2026-11-03', minute: 1350 })
-    expect(parseLocalDateTime('03/11/2026 24:00')).toEqual({ date: '2026-11-03', minute: 1440 })
-  })
-
-  it.each(['31. 11. 2026 7:00', '29. 2. 2027 7:00', '3. 11. 2026', '3. 11. 2026 25:00', 'zítra 7:00'])(
-    'refuses %j',
-    (text) => {
-      expect(parseLocalDateTime(text)).toBeNull()
-    },
-  )
 })
 
 describe('formatLocalDate', () => {

@@ -99,6 +99,7 @@ export const ClosuresCard = ({ courts, today }: { courts: Courts; today: string 
         open={dialog.open}
         closure={dialog.open ? dialog.closure : null}
         resourceChoices={courtChoices(courts, dialog.open ? (dialog.closure?.resourceId ?? null) : null)}
+        today={today}
         onClose={() => {
           setDialog({ open: false })
         }}

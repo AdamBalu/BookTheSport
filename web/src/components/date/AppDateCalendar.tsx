@@ -5,13 +5,14 @@ import { DateCalendar } from '@mui/x-date-pickers/DateCalendar'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 
 import { mockupTokens } from 'src/app/tokens'
+import { centreToday } from 'src/utils/localTime'
 
 import { CalendarDay } from './CalendarDay'
 import { CalendarHeader } from './CalendarHeader'
 import { DAYS_PER_WEEK } from './calendarLayout'
-import { formatWeekday } from './dateFormat'
+import { formatWeekday, isoDate } from './dateFormat'
 import { type DayDecoration, DayDecorationContext } from './dayDecoration'
-import { dateLocale, type Dayjs } from './dayjs'
+import { dateLocale, type Dayjs, dayjs } from './dayjs'
 
 const { space } = mockupTokens
 const Calendar = styled(DateCalendar)(({ theme }) => ({
@@ -49,13 +50,34 @@ type AppDateCalendarProps = {
   onMonthChange?: (month: Dayjs) => void
 }
 
-export const AppDateCalendar = ({ onChange, decorate, onMonthChange, ...props }: AppDateCalendarProps) => {
+// The days are zone-free wall-clock dates; only today (and so the past) is the centre's.
+const calendarDay = (day: Dayjs) => dayjs(isoDate(day))
+
+// A zone handed to the MUI calendar makes it convert every day it touches (dayjs `tz`, one `Intl` formatter per call),
+// which cost about 75 ms per open; the centre's today is marked through the day decoration instead.
+export const AppDateCalendar = ({
+  value,
+  onChange,
+  decorate,
+  timezone,
+  disablePast,
+  minDate,
+  referenceDate,
+  onMonthChange,
+}: AppDateCalendarProps) => {
   const { i18n } = useTranslation()
+  const today = timezone === undefined ? undefined : dayjs(centreToday(timezone))
+  const earliest = disablePast && today && !minDate?.isAfter(today, 'day') ? today : minDate
+  const decorateDay = today ? (day: Dayjs) => ({ ...decorate(day), today: day.isSame(today, 'day') }) : decorate
+  const reference = referenceDate ?? today
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={dateLocale(i18n.language)}>
-      <DayDecorationContext value={decorate}>
+      <DayDecorationContext value={decorateDay}>
         <Calendar
-          {...props}
+          value={value && calendarDay(value)}
+          minDate={earliest && calendarDay(earliest)}
+          referenceDate={reference && calendarDay(reference)}
+          disablePast={today ? undefined : disablePast}
           views={['day']}
           reduceAnimations
           slots={{ calendarHeader: CalendarHeader, day: CalendarDay }}

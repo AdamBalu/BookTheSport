@@ -42,7 +42,6 @@ export const minuteOfDay = (iso: string, timeZone: string, date: string) => {
 }
 
 const TIME_PATTERN = /^(\d{1,2})(?:[:.](\d{2}))?$/
-const DATE_TIME_PATTERN = /^(\d{1,2})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{4})\s+(\S+)$/
 
 // "7:00", "7.30" or "7" as a minute of the day; "24:00" is the day's end. Anything else is null.
 export const parseMinute = (text: string) => {
@@ -65,18 +64,6 @@ export const addDays = (date: string, days: number) => {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
   const next = new Date(Date.UTC(year, month - 1, day + days))
   return isoOf(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate())
-}
-
-// "3. 11. 2026 7:00" (or "3/11/2026 7:00") as the centre-local date and minute the api converts; null when it is
-// not a calendar day and a time.
-export const parseLocalDateTime = (text: string) => {
-  const match = DATE_TIME_PATTERN.exec(text.trim())
-  if (!match) return null
-  const [, day, month, year, time] = match
-  const minute = parseMinute(time ?? '')
-  const date = isoOf(Number(year), Number(month), Number(day))
-  if (minute === null || addDays(date, 0) !== date) return null
-  return { date, minute }
 }
 
 const NOON = 12
