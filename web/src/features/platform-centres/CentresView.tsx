@@ -5,6 +5,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 
 import { usePlatformCentresGetAll, usePlatformCentresGetSummary } from 'src/api/endpoints/platform/platform'
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
+import { AdminNote } from 'src/components/AdminNote'
 import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon, ShieldIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { Chips, PillChip } from 'src/components/PillChip.styles'
@@ -13,7 +14,7 @@ import { StateView } from 'src/components/StateView'
 import { CentresStats } from './CentresStats'
 import { CentresTable } from './CentresTable'
 import { CentresTableSkeleton } from './CentresTableSkeleton'
-import { PrivacyNote, SearchField, Toolbar } from './CentresView.styles'
+import { SearchField, Toolbar } from './CentresView.styles'
 import { CreateCentreDialog } from './CreateCentreDialog'
 import { InviteAdminDialog } from './InviteAdminDialog'
 import { RestoreDialog } from './RestoreDialog'
@@ -135,10 +136,10 @@ export const CentresView = () => {
         ) : (
           <CentresTable centres={centres.data.data} onInvite={setInviting} onRestore={setRestoring} />
         ))}
-      <PrivacyNote tone="accent">
+      <AdminNote tone="accent">
         <ShieldIcon />
         {t('platform.centres.privacyNote')}
-      </PrivacyNote>
+      </AdminNote>
       <CreateCentreDialog
         open={creating}
         onClose={() => {

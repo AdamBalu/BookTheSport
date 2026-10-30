@@ -4,14 +4,14 @@ import { Outlet } from 'react-router'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
-import { CourtIcon, PaletteIcon, UserIcon } from 'src/components/icons/icons'
+import { ClockIcon, CourtIcon, PaletteIcon, UserIcon } from 'src/components/icons/icons'
 import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 import { SidebarWho } from 'src/components/SidebarWho'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
-import { ADMIN_LOOK_ROUTE, ADMIN_RESOURCES_ROUTE, ADMIN_STAFF_ROUTE } from './routes'
+import { ADMIN_LOOK_ROUTE, ADMIN_OPENING_HOURS_ROUTE, ADMIN_RESOURCES_ROUTE, ADMIN_STAFF_ROUTE } from './routes'
 import { NavCaption, SidebarLogo } from './StaffLayout.styles'
 
 // Staff shell (screen-admin-staff): sidebar with the sections the role may open, who is signed in, sign-out.
@@ -31,6 +31,10 @@ export const StaffLayout = () => {
             <SideNavLink to={ADMIN_RESOURCES_ROUTE}>
               <CourtIcon />
               {t('nav.resources')}
+            </SideNavLink>
+            <SideNavLink to={ADMIN_OPENING_HOURS_ROUTE}>
+              <ClockIcon />
+              {t('nav.openingHours')}
             </SideNavLink>
             <SideNavLink to={ADMIN_LOOK_ROUTE}>
               <PaletteIcon />

@@ -179,6 +179,18 @@ export const mockupTokens = {
     linkUnderline: 1.5,
     linkPressedOpacity: 0.7,
   },
+  // The opening-hours editor (screen-admin-opening-hours): the .ad-rg day row and its .ad-cell times, the
+  // "Platí od" field and the exception dialog.
+  hoursEditor: {
+    dayColumn: 110,
+    toggleColumn: 56,
+    timeColumn: 96,
+    dashColumn: 12,
+    cellMinWidth: 72,
+    cellRadius: 12,
+    validFromWidth: 164,
+    exceptionDialogWidth: 560,
+  },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
 } as const

@@ -25,6 +25,7 @@ const TriggerRoot = styled(ButtonBase, {
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
   '& .lead': { display: 'inline-flex', color: theme.vars.palette.accentInk },
   '& .chevron': { color: theme.vars.palette.text.secondary, fontSize: space.chevron },
+  '& .end': { display: 'inline-flex', color: theme.vars.palette.text.secondary },
   '&.Mui-focusVisible': {
     outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(space.focusRing),
@@ -45,6 +46,7 @@ const TriggerRoot = styled(ButtonBase, {
 
 type SurfaceTriggerProps = Omit<ButtonBaseProps, 'children'> & {
   icon?: ReactNode
+  endIcon?: ReactNode
   text: ReactNode
   expanded: boolean
   field?: boolean
@@ -53,6 +55,7 @@ type SurfaceTriggerProps = Omit<ButtonBaseProps, 'children'> & {
 
 export const SurfaceTrigger = ({
   icon,
+  endIcon,
   text,
   expanded,
   field = false,
@@ -62,6 +65,6 @@ export const SurfaceTrigger = ({
   <TriggerRoot aria-expanded={expanded} field={field} onSurface={onSurface} {...props}>
     {icon && <span className="lead">{icon}</span>}
     {text}
-    <ChevronDownIcon className="chevron" />
+    {endIcon ? <span className="end">{endIcon}</span> : <ChevronDownIcon className="chevron" />}
   </TriggerRoot>
 )

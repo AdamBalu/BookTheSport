@@ -44,6 +44,7 @@ type AppDateCalendarProps = {
   decorate: (day: Dayjs) => DayDecoration
   timezone?: string
   disablePast?: boolean
+  minDate?: Dayjs
   referenceDate?: Dayjs
   onMonthChange?: (month: Dayjs) => void
 }

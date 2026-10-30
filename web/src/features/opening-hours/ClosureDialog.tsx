@@ -1,0 +1,152 @@
+import { useForm, useWatch } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Typography } from '@mui/material'
+
+import {
+  useResourceClosuresCreate,
+  useResourceClosuresDelete,
+  useResourceClosuresUpdate,
+} from 'src/api/endpoints/resource-closures/resource-closures'
+import { AdminNote } from 'src/components/AdminNote'
+import { AppDialog } from 'src/components/AppDialog'
+import { DangerTextButton } from 'src/components/DangerTextButton'
+import { FormChipField } from 'src/components/form/FormChipField'
+import { FormSelectField } from 'src/components/form/FormSelectField'
+import { FormTextField } from 'src/components/form/FormTextField'
+import { Grid2 } from 'src/components/Grid2'
+import { AlertIcon } from 'src/components/icons/icons'
+
+import { closureBody, closureSchema, type ClosureValues, closureWindow, toClosureValues } from './closure.schema'
+import { useClosureImpact } from './useClosureImpact'
+import { useDialogFeedback } from './useDialogFeedback'
+import { useHoursRefresh } from './useHoursRefresh'
+
+import type { ClosureReasonKind, ResourceClosureDto } from 'src/api/model'
+import type { AppSelectOption } from 'src/components/select/selectOption'
+
+type ClosureDialogProps = {
+  open: boolean
+  closure: ResourceClosureDto | null
+  resourceChoices: readonly AppSelectOption[]
+  onClose: () => void
+}
+
+const REASON_KINDS = ['repair', 'tournament', 'other'] as const satisfies ClosureReasonKind[]
+
+// Where the api's answer belongs on the form; every error is also a toast.
+const FIELD_ERRORS = { RESOURCE_CLOSURE_OVERLAP: 'startsAt', INVALID_TIME_WINDOW: 'endsAt' } as const
+
+// screen-admin-opening-hours second state "Uzavřít kurt", and G9 "Uzavření kurtu" (edit, "Odstranit uzavření"):
+// the court, Od and Do as centre-local "D. M. YYYY H:MM", the reason; the banner only when bookings are affected.
+export const ClosureDialog = ({ open, closure, resourceChoices, onClose }: ClosureDialogProps) => {
+  const { t, i18n } = useTranslation()
+  const refresh = useHoursRefresh()
+  const { control, handleSubmit, reset, setError } = useForm<ClosureValues>({
+    resolver: zodResolver(closureSchema),
+    values: toClosureValues(closure, resourceChoices[0]?.value ?? '', i18n.language),
+  })
+  const [resourceId, startsAt, endsAt] = useWatch({ control, name: ['resourceId', 'startsAt', 'endsAt'] })
+  const affected = useClosureImpact(open ? closureWindow(resourceId, startsAt, endsAt, closure?.id) : null)
+  const create = useResourceClosuresCreate()
+  const update = useResourceClosuresUpdate()
+  const remove = useResourceClosuresDelete()
+
+  const close = () => {
+    reset()
+    onClose()
+  }
+  const { onError, done } = useDialogFeedback(close, (code) => {
+    if (code === 'RESOURCE_CLOSURE_OVERLAP' || code === 'INVALID_TIME_WINDOW') {
+      setError(FIELD_ERRORS[code], { message: `errors.${code}` })
+    }
+  })
+  const onSubmit = handleSubmit((values) => {
+    const data = closureBody(values)
+    if (closure) {
+      update.mutate(
+        { closureId: closure.id, data },
+        { onSuccess: done('openingHours.closure.saved'), onError, onSettled: refresh.closures },
+      )
+    } else {
+      create.mutate({ data }, { onSuccess: done('openingHours.closure.created'), onError, onSettled: refresh.closures })
+    }
+  })
+
+  return (
+    <AppDialog
+      open={open}
+      onClose={close}
+      title={t(closure ? 'openingHours.closure.editTitle' : 'openingHours.closure.createTitle')}
+      onSubmit={(event) => void onSubmit(event)}
+      submitLabel={t(closure ? 'common.action.save' : 'openingHours.closure.create')}
+      submitting={create.isPending || update.isPending}
+      extraAction={
+        closure && (
+          <DangerTextButton
+            variant="text"
+            size="small"
+            loading={remove.isPending}
+            onClick={() => {
+              remove.mutate(
+                { closureId: closure.id },
+                { onSuccess: done('openingHours.closure.deleted'), onError, onSettled: refresh.closures },
+              )
+            }}
+          >
+            {t('openingHours.closure.delete')}
+          </DangerTextButton>
+        )
+      }
+    >
+      <FormSelectField
+        control={control}
+        name="resourceId"
+        label={t('openingHours.closure.resource')}
+        options={resourceChoices}
+        onSurface
+      />
+      <Grid2 stackOnPhone>
+        <FormTextField
+          control={control}
+          name="startsAt"
+          label={t('openingHours.closure.from')}
+          placeholder={t('openingHours.closure.placeholder')}
+          autoComplete="off"
+          onSurface
+        />
+        <FormTextField
+          control={control}
+          name="endsAt"
+          label={t('openingHours.closure.to')}
+          placeholder={t('openingHours.closure.placeholder')}
+          autoComplete="off"
+          onSurface
+        />
+      </Grid2>
+      <FormChipField
+        control={control}
+        name="reasonKind"
+        label={t('openingHours.closure.reason')}
+        options={REASON_KINDS.map((value) => ({ value, label: t(`openingHours.closure.kinds.${value}`) }))}
+      >
+        <FormTextField
+          control={control}
+          name="reason"
+          label={t('openingHours.closure.reasonText')}
+          hiddenLabel
+          autoComplete="off"
+          onSurface
+        />
+      </FormChipField>
+      {affected > 0 && (
+        <AdminNote tone="warning" role="status">
+          <AlertIcon />
+          <Typography variant="inherit" component="p">
+            {t('openingHours.closure.affected', { count: affected })}
+          </Typography>
+        </AdminNote>
+      )}
+    </AppDialog>
+  )
+}

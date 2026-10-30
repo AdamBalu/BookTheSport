@@ -8,7 +8,8 @@
     "settings": "Settings",
     "resources": "Sports and courts",
     "look": "Look",
-    "admin": "Admin"
+    "admin": "Admin",
+    "openingHours": "Opening hours"
   },
   "languages": {
     "cs": "Čeština",
@@ -222,7 +223,14 @@
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
     "INVALID_BOOKING_LENGTHS": "Booking lengths must be multiples of the slot, and the offered lengths must lie between the shortest and the longest.",
     "PICK_MODE_DISABLED": "The default view must be allowed.",
-    "INVALID_SEASON": "The season needs a valid start and end that are not the same day."
+    "INVALID_SEASON": "The season needs a valid start and end that are not the same day.",
+    "OPENING_HOURS_INVALID": "The opening hours are not valid: the start must be before the end.",
+    "OPENING_SCHEDULE_PAST": "A schedule that already applied cannot be changed or deleted. Choose today or a later day.",
+    "INVALID_TIME_WINDOW": "The end must be after the start, in the future and at most a year after the start.",
+    "OPENING_EXCEPTION_OVERLAP": "Another exception already applies to the same scope on these days.",
+    "OPENING_EXCEPTION_PAST": "An exception that has ended cannot be changed.",
+    "RESOURCE_CLOSURE_OVERLAP": "The court is already closed at this time.",
+    "RESOURCE_CLOSURE_PAST": "A closure that has ended cannot be changed."
   },
   "components": {
     "select": {
@@ -706,6 +714,115 @@
       "submitting": "Restoring…",
       "completed": "{{name}}'s data is restored. The centre stays suspended.",
       "failed": "The restore failed. {{reason}}"
+    }
+  },
+  "openingHours": {
+    "title": "Opening hours",
+    "caption": "Applies to online and desk bookings",
+    "save": "Save changes",
+    "loadError": "The opening hours could not be loaded.",
+    "scope": {
+      "label": "Opening hours for",
+      "centre": "Whole centre"
+    },
+    "weekday": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "hours": {
+      "from": "{{day}} from",
+      "to": "{{day}} to"
+    },
+    "week": {
+      "title": "Weekly schedule",
+      "upcoming": "Upcoming",
+      "validFrom": "Valid from",
+      "upcomingFrom": "A new schedule applies from {{date}}",
+      "show": "Show",
+      "currentUntil": "The current schedule applies until {{date}}",
+      "showCurrent": "Show current",
+      "footnote": "A change applies from the chosen day. Earlier days and existing bookings stay as they are.",
+      "deleteUpcoming": "Delete upcoming schedule",
+      "ownHours": "Own opening hours",
+      "followsCentre": "Follows the centre's opening hours",
+      "loadError": "The schedule could not be loaded."
+    },
+    "toast": {
+      "saved": "The schedule is saved.",
+      "upcomingDeleted": "The upcoming schedule is deleted."
+    },
+    "validation": {
+      "time": "Enter a time, e.g. 7:00 (the end of the day is 24:00).",
+      "order": "The end must be after the start.",
+      "dateOrder": "The end date cannot be before the start date."
+    },
+    "dates": {
+      "sameMonth": "{{fromDay}}–{{to}}",
+      "range": "{{from}}–{{to}}"
+    },
+    "exception": {
+      "title": "Exceptions",
+      "add": "Add exception",
+      "empty": "No exceptions from today on.",
+      "loadError": "The exceptions could not be loaded.",
+      "row": "{{dates}} · {{reason}}",
+      "changedHours": "Changed hours {{hours}}",
+      "scoped": "{{scope}} · {{hours}}",
+      "closed": "Closed",
+      "addTitle": "Add exception",
+      "editTitle": "Edit exception",
+      "dateFrom": "Date from",
+      "dateTo": "Date to",
+      "scope": "Applies to",
+      "kind": "Type",
+      "kinds": {
+        "public_holiday": "Public holiday",
+        "closed_day": "Closed",
+        "changed_hours": "Changed hours"
+      },
+      "holidayHint": "A public holiday applies to the whole centre.",
+      "holidayScope": "A public holiday applies to the whole centre only.",
+      "open": "Open",
+      "name": "Name",
+      "delete": "Delete",
+      "saved": "The exception is saved.",
+      "deleted": "The exception is deleted."
+    },
+    "closure": {
+      "title": "Court closures",
+      "empty": "No court is closed.",
+      "loadError": "The court closures could not be loaded.",
+      "caption": "{{when}} · {{reason}}",
+      "wholeDays": "{{dates}} all day",
+      "sameDay": "{{date}} {{range}}",
+      "at": "{{date}} {{time}}",
+      "span": "{{from}} – {{to}}",
+      "kinds": {
+        "repair": "Repair",
+        "tournament": "Tournament",
+        "other": "Other"
+      },
+      "createTitle": "Close a court",
+      "editTitle": "Court closure",
+      "create": "Close court",
+      "resource": "Court",
+      "from": "From",
+      "to": "To",
+      "placeholder": "e.g. 3/11/2026 7:00",
+      "dateTimeFormat": "Enter the date and time as 3/11/2026 7:00.",
+      "reason": "Reason",
+      "reasonText": "Reason description",
+      "affected_one": "There is {{count}} booking at this time. It stays valid and reception will see it to move it.",
+      "affected_other": "There are {{count}} bookings at this time. They stay valid and reception will see them to move them.",
+      "delete": "Remove closure",
+      "created": "The court is closed.",
+      "saved": "The closure is saved.",
+      "deleted": "The closure is removed."
     }
   }
 }

@@ -8,7 +8,8 @@
     "settings": "Nastavení",
     "resources": "Sporty a kurty",
     "look": "Vzhled",
-    "admin": "Správa"
+    "admin": "Správa",
+    "openingHours": "Otevírací doba"
   },
   "languages": {
     "cs": "Čeština",
@@ -224,7 +225,14 @@
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
     "INVALID_BOOKING_LENGTHS": "Délky rezervací musí být násobky slotu a nabízené délky musí ležet mezi nejkratší a nejdelší.",
     "PICK_MODE_DISABLED": "Výchozí zobrazení musí být povolené.",
-    "INVALID_SEASON": "Sezóna potřebuje platný začátek a konec, které nejsou stejný den."
+    "INVALID_SEASON": "Sezóna potřebuje platný začátek a konec, které nejsou stejný den.",
+    "OPENING_HOURS_INVALID": "Otevírací doba není platná: začátek musí být před koncem.",
+    "OPENING_SCHEDULE_PAST": "Rozvrh, který už platil, nejde změnit ani smazat. Zvolte dnešek nebo pozdější den.",
+    "INVALID_TIME_WINDOW": "Konec musí být po začátku, v budoucnu a nejvýš rok od začátku.",
+    "OPENING_EXCEPTION_OVERLAP": "V tomto termínu už pro stejný rozsah platí jiná výjimka.",
+    "OPENING_EXCEPTION_PAST": "Výjimku, která už skončila, nejde změnit.",
+    "RESOURCE_CLOSURE_OVERLAP": "Kurt je v tomto čase už uzavřený.",
+    "RESOURCE_CLOSURE_PAST": "Uzavření, které už skončilo, nejde změnit."
   },
   "components": {
     "select": {
@@ -718,6 +726,117 @@
       "submitting": "Obnovuji…",
       "completed": "Data centra {{name}} jsou obnovená. Centrum zůstává pozastavené.",
       "failed": "Obnovení se nepodařilo. {{reason}}"
+    }
+  },
+  "openingHours": {
+    "title": "Otevírací doba",
+    "caption": "Platí pro rezervace online i na recepci",
+    "save": "Uložit změny",
+    "loadError": "Otevírací dobu se nepodařilo načíst.",
+    "scope": {
+      "label": "Otevírací doba pro",
+      "centre": "Celé centrum"
+    },
+    "weekday": {
+      "1": "Pondělí",
+      "2": "Úterý",
+      "3": "Středa",
+      "4": "Čtvrtek",
+      "5": "Pátek",
+      "6": "Sobota",
+      "7": "Neděle"
+    },
+    "hours": {
+      "from": "{{day}} od",
+      "to": "{{day}} do"
+    },
+    "week": {
+      "title": "Týdenní rozvrh",
+      "upcoming": "Nadcházející",
+      "validFrom": "Platí od",
+      "upcomingFrom": "Od {{date}} platí nový rozvrh",
+      "show": "Zobrazit",
+      "currentUntil": "Do {{date}} platí současný rozvrh",
+      "showCurrent": "Zobrazit současný",
+      "footnote": "Změna platí od zvoleného dne. Dřívější dny ani existující rezervace se nemění.",
+      "deleteUpcoming": "Smazat nadcházející rozvrh",
+      "ownHours": "Vlastní otevírací doba",
+      "followsCentre": "Řídí se otevírací dobou centra",
+      "loadError": "Rozvrh se nepodařilo načíst."
+    },
+    "toast": {
+      "saved": "Rozvrh je uložený.",
+      "upcomingDeleted": "Nadcházející rozvrh je smazaný."
+    },
+    "validation": {
+      "time": "Zadejte čas, např. 7:00 (konec dne je 24:00).",
+      "order": "Konec musí být po začátku.",
+      "dateOrder": "Datum do nesmí být před datem od."
+    },
+    "dates": {
+      "sameMonth": "{{fromDay}}.–{{to}}",
+      "range": "{{from}}–{{to}}"
+    },
+    "exception": {
+      "title": "Výjimky",
+      "add": "Přidat výjimku",
+      "empty": "Žádné výjimky od dneška dál.",
+      "loadError": "Výjimky se nepodařilo načíst.",
+      "row": "{{dates}} · {{reason}}",
+      "changedHours": "Změněná doba {{hours}}",
+      "scoped": "{{scope}} · {{hours}}",
+      "closed": "Zavřeno",
+      "addTitle": "Přidat výjimku",
+      "editTitle": "Upravit výjimku",
+      "dateFrom": "Datum od",
+      "dateTo": "Datum do",
+      "scope": "Platí pro",
+      "kind": "Typ",
+      "kinds": {
+        "public_holiday": "Státní svátek",
+        "closed_day": "Zavřeno",
+        "changed_hours": "Změněná doba"
+      },
+      "holidayHint": "Svátek platí pro celé centrum.",
+      "holidayScope": "Státní svátek platí jen pro celé centrum.",
+      "open": "Otevřeno",
+      "name": "Název",
+      "delete": "Smazat",
+      "saved": "Výjimka je uložená.",
+      "deleted": "Výjimka je smazaná."
+    },
+    "closure": {
+      "title": "Uzavření kurtů",
+      "empty": "Žádný kurt není uzavřený.",
+      "loadError": "Uzavření kurtů se nepodařilo načíst.",
+      "caption": "{{when}} · {{reason}}",
+      "wholeDays": "{{dates}} celý den",
+      "sameDay": "{{date}} {{range}}",
+      "at": "{{date}} {{time}}",
+      "span": "{{from}} – {{to}}",
+      "kinds": {
+        "repair": "Oprava",
+        "tournament": "Turnaj",
+        "other": "Jiné"
+      },
+      "createTitle": "Uzavřít kurt",
+      "editTitle": "Uzavření kurtu",
+      "create": "Uzavřít kurt",
+      "resource": "Kurt",
+      "from": "Od",
+      "to": "Do",
+      "placeholder": "např. 3. 11. 2026 7:00",
+      "dateTimeFormat": "Zadejte datum a čas jako 3. 11. 2026 7:00.",
+      "reason": "Důvod",
+      "reasonText": "Popis důvodu",
+      "affected_one": "V tomto čase je {{count}} rezervace. Zůstane platná a recepce ji uvidí k přesunutí.",
+      "affected_few": "V tomto čase jsou {{count}} rezervace. Zůstanou platné a recepce je uvidí k přesunutí.",
+      "affected_many": "V tomto čase je {{count}} rezervace. Zůstanou platné a recepce je uvidí k přesunutí.",
+      "affected_other": "V tomto čase je {{count}} rezervací. Zůstanou platné a recepce je uvidí k přesunutí.",
+      "delete": "Odstranit uzavření",
+      "created": "Kurt je uzavřený.",
+      "saved": "Uzavření je uložené.",
+      "deleted": "Uzavření je odstraněné."
     }
   }
 }

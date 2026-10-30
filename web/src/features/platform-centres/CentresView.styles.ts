@@ -3,11 +3,8 @@ import { styled } from '@mui/material/styles'
 
 import { staggerChildren } from 'src/app/motion'
 import { layout } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
-import { InfoNote } from 'src/components/InfoNote'
+import { mockupTokens } from 'src/app/tokens'
 import { StaggerGroup } from 'src/components/motion/StaggerGroup'
-
-const { type } = mockupTokens
 
 // Mockup .grid3 of .stat tiles, rising one after another on the first paint.
 export const StatGrid = styled(StaggerGroup)(({ theme }) => ({
@@ -57,10 +54,3 @@ export const StaggerBody = styled('tbody', { shouldForwardProp: (prop) => prop !
 export const TwoLines = styled('div')({ display: 'flex', flexDirection: 'column', minWidth: 0 })
 
 export const RowActions = styled('div')({ display: 'flex', alignItems: 'center' })
-
-// Mockup .ad-note: the shield on the accent tint, in 14 px text.
-export const PrivacyNote = styled(InfoNote)(({ theme }) => ({
-  padding: theme.spacing(7, layout.card),
-  fontSize: type.segment.size,
-  lineHeight: tokens.type.body.lineHeight,
-}))

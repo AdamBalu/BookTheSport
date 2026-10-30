@@ -140,6 +140,13 @@ export const CourtIcon = createOutlineIcon(
   </>,
   'CourtIcon',
 )
+export const LockIcon = createOutlineIcon(
+  <>
+    <rect x="5" y="10" width="14" height="10" rx="2.5" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+  </>,
+  'LockIcon',
+)
 export const TagIcon = createOutlineIcon(
   <>
     <path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z" />
