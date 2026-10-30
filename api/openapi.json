@@ -3164,6 +3164,938 @@
         ]
       }
     },
+    "/pricing/customer-groups": {
+      "get": {
+        "operationId": "CustomerGroups_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupPage"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      },
+      "post": {
+        "operationId": "CustomerGroups_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}": {
+      "get": {
+        "operationId": "CustomerGroups_get",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      },
+      "patch": {
+        "operationId": "CustomerGroups_update",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}/impact": {
+      "get": {
+        "operationId": "CustomerGroups_impact",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GroupValidityKind"
+            }
+          },
+          {
+            "name": "untilDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "untilMmdd",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 101,
+              "maximum": 1231,
+              "example": 630,
+              "type": "number"
+            }
+          },
+          {
+            "name": "months",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupValidityImpactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}/archive": {
+      "post": {
+        "operationId": "CustomerGroups_archive",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}/restore": {
+      "post": {
+        "operationId": "CustomerGroups_restore",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/quotes": {
+      "post": {
+        "operationId": "Quotes_quote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
+    "/pricing/desk-quotes": {
+      "post": {
+        "operationId": "Quotes_deskQuote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskQuoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
+    "/pricing/price-lists": {
+      "get": {
+        "operationId": "PriceLists_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListSummaryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      },
+      "post": {
+        "operationId": "PriceLists_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/{priceListId}": {
+      "get": {
+        "operationId": "PriceLists_get",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      },
+      "put": {
+        "operationId": "PriceLists_replace",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePriceListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      },
+      "delete": {
+        "operationId": "PriceLists_delete",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/{priceListId}/publish": {
+      "post": {
+        "operationId": "PriceLists_publish",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/{priceListId}/archive": {
+      "post": {
+        "operationId": "PriceLists_archive",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
     "/site": {
       "get": {
         "operationId": "Site_get",
@@ -3785,7 +4717,25 @@
           "OPENING_EXCEPTION_PAST",
           "RESOURCE_CLOSURE_OVERLAP",
           "RESOURCE_CLOSURE_PAST",
-          "INVALID_TIME_WINDOW"
+          "INVALID_TIME_WINDOW",
+          "GROUP_NAME_TAKEN",
+          "DEFAULT_GROUP_LOCKED",
+          "CUSTOMER_GROUP_ARCHIVED",
+          "INVALID_GROUP_VALIDITY",
+          "GROUP_MEMBERSHIP_OVERLAP",
+          "PRICING_LIMIT_REACHED",
+          "INVALID_VAT_RATE",
+          "INVALID_PRICE_BAND",
+          "PRICE_ROWS_OVERLAP",
+          "PRICE_LIST_INCOMPLETE",
+          "PRICE_LIST_PUBLISHED",
+          "PRICE_LIST_DRAFT_EXISTS",
+          "PRICE_LIST_SUPERSEDED",
+          "PRICE_LIST_PAST",
+          "PRICE_LIST_OVERLAP",
+          "PRICE_UNAVAILABLE",
+          "RESOURCE_NOT_FOR_ACTIVITY",
+          "ADD_ON_NOT_OFFERED"
         ]
       },
       "ErrorDto": {
@@ -5995,6 +6945,1236 @@
           "failureCode",
           "createdAt",
           "finishedAt"
+        ]
+      },
+      "GroupJoinRule": {
+        "type": "string",
+        "enum": [
+          "automatic",
+          "manual",
+          "desk_verified"
+        ]
+      },
+      "GroupValidityKind": {
+        "type": "string",
+        "enum": [
+          "permanent",
+          "until_date",
+          "yearly",
+          "months",
+          "document"
+        ]
+      },
+      "GroupValidityDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupValidityKind"
+              }
+            ]
+          },
+          "untilDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "untilMmdd": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 101,
+            "maximum": 1231,
+            "example": 630
+          },
+          "months": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "kind",
+          "untilDate",
+          "untilMmdd",
+          "months"
+        ]
+      },
+      "CustomerGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "joinRule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupJoinRule"
+              }
+            ]
+          },
+          "validity": {
+            "$ref": "#/components/schemas/GroupValidityDto"
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isDefault",
+          "joinRule",
+          "validity",
+          "memberCount",
+          "sortOrder",
+          "archivedAt"
+        ]
+      },
+      "CustomerGroupPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerGroupDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "CreatableGroupJoinRule": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "desk_verified"
+        ]
+      },
+      "CreateCustomerGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "joinRule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreatableGroupJoinRule"
+              }
+            ]
+          },
+          "validity": {
+            "$ref": "#/components/schemas/GroupValidityDto"
+          }
+        },
+        "required": [
+          "name",
+          "joinRule",
+          "validity"
+        ]
+      },
+      "UpdateCustomerGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "validity": {
+            "$ref": "#/components/schemas/GroupValidityDto"
+          },
+          "applyToExisting": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "GroupValidityImpactDto": {
+        "type": "object",
+        "properties": {
+          "memberCount": {
+            "type": "number"
+          },
+          "endEarlierCount": {
+            "type": "number"
+          },
+          "endedCount": {
+            "type": "number"
+          },
+          "uniformValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "recomputable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memberCount",
+          "endEarlierCount",
+          "endedCount",
+          "uniformValidUntil",
+          "recomputable"
+        ]
+      },
+      "QuoteBandDto": {
+        "type": "object",
+        "properties": {
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "publicHoliday": {
+            "type": "boolean"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekdays",
+          "publicHoliday",
+          "startMinute",
+          "endMinute"
+        ]
+      },
+      "PriceUnit": {
+        "type": "string",
+        "enum": [
+          "per_hour",
+          "per_slot"
+        ]
+      },
+      "CourtTimeLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "court_time"
+            ]
+          },
+          "priceListId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceRowId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "band": {
+            "$ref": "#/components/schemas/QuoteBandDto"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceUnit"
+              }
+            ]
+          },
+          "unitPriceMinor": {
+            "type": "integer"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "vatRateBp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "priceListId",
+          "priceRowId",
+          "groupId",
+          "band",
+          "startsAt",
+          "endsAt",
+          "minutes",
+          "unit",
+          "unitPriceMinor",
+          "amountMinor",
+          "vatRateBp"
+        ]
+      },
+      "SurchargeLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "surcharge"
+            ]
+          },
+          "priceListId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "surchargeId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChargeUnit"
+              }
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "unitPriceMinor": {
+            "type": "integer"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "vatRateBp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "priceListId",
+          "surchargeId",
+          "name",
+          "unit",
+          "minutes",
+          "unitPriceMinor",
+          "amountMinor",
+          "vatRateBp"
+        ]
+      },
+      "AddOnLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "add_on"
+            ]
+          },
+          "addOnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChargeUnit"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unitPriceMinor": {
+            "type": "integer"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "vatRateBp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "addOnId",
+          "name",
+          "unit",
+          "quantity",
+          "unitPriceMinor",
+          "amountMinor",
+          "vatRateBp"
+        ]
+      },
+      "QuoteAddOnReqDto": {
+        "type": "object",
+        "properties": {
+          "addOnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "addOnId",
+          "quantity"
+        ]
+      },
+      "QuoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAddOnReqDto"
+            }
+          }
+        },
+        "required": [
+          "activityId",
+          "resourceId",
+          "startsAt",
+          "minutes",
+          "addOns"
+        ]
+      },
+      "QuoteAppliedGroupDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId",
+          "name"
+        ]
+      },
+      "QuoteVatDto": {
+        "type": "object",
+        "properties": {
+          "rateBp": {
+            "type": "integer"
+          },
+          "grossMinor": {
+            "type": "integer"
+          },
+          "vatMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rateBp",
+          "grossMinor",
+          "vatMinor"
+        ]
+      },
+      "QuoteSlotDto": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt",
+          "amountMinor",
+          "groupId"
+        ]
+      },
+      "QuoteDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "regularTotalMinor": {
+            "type": "integer"
+          },
+          "appliedGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAppliedGroupDto"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CourtTimeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/SurchargeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/AddOnLineDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "court_time": "#/components/schemas/CourtTimeLineDto",
+                  "surcharge": "#/components/schemas/SurchargeLineDto",
+                  "add_on": "#/components/schemas/AddOnLineDto"
+                }
+              }
+            }
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteVatDto"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteSlotDto"
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "quotedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "totalMinor",
+          "regularTotalMinor",
+          "appliedGroups",
+          "lines",
+          "vat",
+          "slots",
+          "fingerprint",
+          "quotedAt"
+        ]
+      },
+      "DeskQuoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAddOnReqDto"
+            }
+          },
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "activityId",
+          "resourceId",
+          "startsAt",
+          "minutes",
+          "addOns",
+          "customerProfileId"
+        ]
+      },
+      "PriceListStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "published",
+          "archived"
+        ]
+      },
+      "PriceListSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "activityId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceListStatus"
+              }
+            ]
+          },
+          "supersedesId": {
+            "type": "string",
+            "nullable": true
+          },
+          "supersededById": {
+            "type": "string",
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceUnit"
+              }
+            ]
+          },
+          "vatRateBp": {
+            "type": "number"
+          },
+          "surfaceFilter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoorFilter": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "activityId",
+          "name",
+          "status",
+          "supersedesId",
+          "supersededById",
+          "validFrom",
+          "validTo",
+          "unit",
+          "vatRateBp",
+          "surfaceFilter",
+          "indoorFilter"
+        ]
+      },
+      "PriceListSummaryPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceListSummaryDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "PriceCellDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "groupId",
+          "amountMinor"
+        ]
+      },
+      "PriceRowDto": {
+        "type": "object",
+        "properties": {
+          "weekdays": {
+            "minItems": 0,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "publicHoliday": {
+            "type": "boolean"
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1425
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 1440
+          },
+          "cells": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceCellDto"
+            }
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekdays",
+          "publicHoliday",
+          "startMinute",
+          "endMinute",
+          "cells",
+          "id"
+        ]
+      },
+      "SurchargeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChargeUnit"
+              }
+            ]
+          },
+          "weekdays": {
+            "minItems": 1,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "fromMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "toMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "appliesIndoor": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "appliesFloodlit": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "appliesSurface": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "id": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "amountMinor",
+          "unit",
+          "weekdays",
+          "fromMinute",
+          "toMinute",
+          "appliesIndoor",
+          "appliesFloodlit",
+          "appliesSurface",
+          "id"
+        ]
+      },
+      "PriceListDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "activityId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceListStatus"
+              }
+            ]
+          },
+          "supersedesId": {
+            "type": "string",
+            "nullable": true
+          },
+          "supersededById": {
+            "type": "string",
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceUnit"
+              }
+            ]
+          },
+          "vatRateBp": {
+            "type": "number"
+          },
+          "surfaceFilter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoorFilter": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRowDto"
+            }
+          },
+          "surcharges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SurchargeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "activityId",
+          "name",
+          "status",
+          "supersedesId",
+          "supersededById",
+          "validFrom",
+          "validTo",
+          "unit",
+          "vatRateBp",
+          "surfaceFilter",
+          "indoorFilter",
+          "rows",
+          "surcharges"
+        ]
+      },
+      "SavePriceRowDto": {
+        "type": "object",
+        "properties": {
+          "weekdays": {
+            "minItems": 0,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "publicHoliday": {
+            "type": "boolean"
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1425
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 1440
+          },
+          "cells": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceCellDto"
+            }
+          }
+        },
+        "required": [
+          "weekdays",
+          "publicHoliday",
+          "startMinute",
+          "endMinute",
+          "cells"
+        ]
+      },
+      "SaveSurchargeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChargeUnit"
+              }
+            ]
+          },
+          "weekdays": {
+            "minItems": 1,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "fromMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "toMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "appliesIndoor": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "appliesFloodlit": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "appliesSurface": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "amountMinor",
+          "unit",
+          "weekdays",
+          "fromMinute",
+          "toMinute",
+          "appliesIndoor",
+          "appliesFloodlit",
+          "appliesSurface"
+        ]
+      },
+      "CreatePriceListDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceUnit"
+              }
+            ]
+          },
+          "vatRateBp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "surfaceFilter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoorFilter": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "rows": {
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavePriceRowDto"
+            }
+          },
+          "surcharges": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveSurchargeDto"
+            }
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supersedesId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "validFrom",
+          "validTo",
+          "unit",
+          "vatRateBp",
+          "surfaceFilter",
+          "indoorFilter",
+          "rows",
+          "surcharges",
+          "activityId",
+          "supersedesId"
+        ]
+      },
+      "SavePriceListDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceUnit"
+              }
+            ]
+          },
+          "vatRateBp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "surfaceFilter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoorFilter": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "rows": {
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavePriceRowDto"
+            }
+          },
+          "surcharges": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveSurchargeDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "validFrom",
+          "validTo",
+          "unit",
+          "vatRateBp",
+          "surfaceFilter",
+          "indoorFilter",
+          "rows",
+          "surcharges"
         ]
       },
       "ColourSuggestionDto": {
