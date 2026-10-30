@@ -203,6 +203,34 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
     }
   })
 
+  it('{K5@18} against {K5@18, K6@19} in parallel: exactly one wins, the loser writes nothing (each court its own time)', async () => {
+    const at = (resource: number, time: string) => ({
+      resourceId: court(resource),
+      startsAt: jihAt(day, time).toISOString(),
+      minutes: 60,
+    })
+    const itemsHold = (i: number, items: object[]) =>
+      request(app.getHttpServer())
+        .post(centreUrl('jih', `/${BOOKINGS_PATH}`))
+        .set(getAuthHeader('test-customer', { subject: subjects[i] }))
+        .send({ activityId: ACT.squash, items })
+    const ordersOf = (i: number) =>
+      inCentre(db, JIH, (tx) => tx.order.count({ where: { customerProfileId: profileIds[i] ?? '' } }))
+    const before = [await ordersOf(0), await ordersOf(1)]
+    const responses = await Promise.all([
+      itemsHold(0, [at(5, '18:00')]),
+      itemsHold(1, [at(5, '18:00'), at(6, '19:00')]),
+    ])
+    expect(outcome(responses)).toEqual({ created: 1, taken: 1, other: [] })
+    const loser = responses.findIndex((res) => res.status === 409)
+    expect(responses[loser]?.body).toEqual({ ...SLOT_TAKEN, details: [court(5)] })
+    expect(await ordersOf(loser)).toBe(before[loser])
+    const k2 = await inCentre(db, JIH, (tx) =>
+      tx.booking.count({ where: { resourceId: court(6), startsAt: jihAt(day, '19:00'), status: 'held' } }),
+    )
+    expect(k2).toBe(loser === 1 ? 0 : 1)
+  })
+
   it('two overlapping (not equal) windows in parallel: one 201', async () => {
     const responses = await Promise.all([hold(0, 2, '18:00', 90), hold(1, 2, '19:00', 60)])
     expect(outcome(responses)).toEqual({ created: 1, taken: 1, other: [] })

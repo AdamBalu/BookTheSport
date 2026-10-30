@@ -76,13 +76,18 @@ export class BookingsMapper {
     const quotes: CourtQuote[] = rows.map((row, i) => {
       const quote = extra.quotes[i]
       if (!quote) throw new Error(`Booking ${row.id} has no quote.`)
-      return { resourceId: row.resource.id, quote }
+      return {
+        resourceId: row.resource.id,
+        startsAt: row.startsAt,
+        minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
+        quote,
+      }
     })
     return {
       orderId,
       status: BookingStatusEnum.HELD,
       ...this.mapSpan(first, extra.timezone),
-      bookings: rows.map((row) => ({ id: row.id, resource: this.mapResource(row.resource) })),
+      bookings: rows.map((row) => this.mapBookingWhen(row, extra.timezone)),
       holdExpiresAt: extra.holdExpiresAt,
       serverNow: extra.serverNow,
       price: this.availability.mapPriceToDto(quotes, { checkout: extra.checkout }),

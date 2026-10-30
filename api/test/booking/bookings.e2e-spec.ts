@@ -260,14 +260,14 @@ describe('BookingsController', () => {
 
     it('holds the time as a draft order: lines, charge part until the hold ends, participant, event (201)', async () => {
       const res = await hold('test-customer', squash(1, '19:00')).expect(201)
-      const { resource, ...span } = KURT_1_AT_19
+      const { resource: _resource, ...span } = KURT_1_AT_19
       const bookingId = (res.body as { bookings: { id: string }[] }).bookings[0]?.id ?? ''
       const line = courtLine(court(1), 32000)
       expect(res.body).toEqual({
         orderId: expect.any(String),
         status: 'held',
         ...span,
-        bookings: [{ id: expect.any(String), resource }],
+        bookings: [{ id: expect.any(String), ...KURT_1_AT_19 }],
         holdExpiresAt: '2026-11-10T09:15:00.000Z',
         serverNow: NOW,
         price: {
@@ -346,9 +346,9 @@ describe('BookingsController', () => {
         'startsAt and its end must lie in the years 2000-2100.',
         'startsAt must name its offset (Z or ±hh:mm).',
         'startsAt must be a valid ISO 8601 date string',
-        'minutes must not be greater than 480',
-        'minutes must not be less than 1',
         'minutes must be an integer number',
+        'minutes must not be less than 1',
+        'minutes must not be greater than 480',
       ])
     })
 
@@ -1219,6 +1219,112 @@ describe('BookingsController', () => {
       } finally {
         await onJih((tx) => tx.customerGroupMembership.delete({ where: { id: membership.id } }))
       }
+    })
+
+    describe('each court at its own time (owner 2026-10-30)', () => {
+      const item = (n: number, time: string, minutes = 60, date = D) => ({
+        resourceId: court(n),
+        startsAt: jihAt(date, time).toISOString(),
+        minutes,
+      })
+      const itemsHold = (identity: TestUsername, items: object[]) => hold(identity, { activityId: ACT.squash, items })
+
+      it('holds K2 at 19:00 for 90 min and K3 at 18:00 as one order; the price check agrees; confirm is due at the last end', async () => {
+        const res = await itemsHold('test-customer', [item(3, '18:00'), item(2, '19:00', 90)]).expect(201)
+        const body = res.body as {
+          orderId: string
+          bookings: { id: string; resource: { id: string }; startsAt: string; minutes: number }[]
+          price: { totalMinor: number; fingerprint: string }
+        }
+        expect(body.bookings.map((b) => [b.resource.id, b.startsAt, b.minutes])).toEqual([
+          [court(2), jihAt(D, '19:00').toISOString(), 90],
+          [court(3), jihAt(D, '18:00').toISOString(), 60],
+        ])
+        expect(body.price.totalMinor).toBe(48000 + 32000)
+        const priced = await request(server())
+          .post(url(PRICE))
+          .set(as('test-customer'))
+          .send({
+            activityId: ACT.squash,
+            startsAt: jihAt(D, '18:00').toISOString(),
+            minutes: 60,
+            courts: [
+              { resourceId: court(3), addOns: [] },
+              { resourceId: court(2), addOns: [], startsAt: jihAt(D, '19:00').toISOString(), minutes: 90 },
+            ],
+          })
+          .expect(200)
+        expect({ total: priced.body.totalMinor, fingerprint: priced.body.fingerprint }).toEqual({
+          total: body.price.totalMinor,
+          fingerprint: body.price.fingerprint,
+        })
+        // The same courts at one time are another order fingerprint: each court's time is covered.
+        const sameTime = await request(server())
+          .post(url(PRICE))
+          .set(as('test-customer'))
+          .send({
+            activityId: ACT.squash,
+            startsAt: jihAt(D, '18:00').toISOString(),
+            minutes: 60,
+            courts: [
+              { resourceId: court(2), addOns: [] },
+              { resourceId: court(3), addOns: [] },
+            ],
+          })
+          .expect(200)
+        expect(sameTime.body.fingerprint).not.toBe(body.price.fingerprint)
+        const confirmed = await confirm('test-customer', body.orderId, confirmBody(body.price.fingerprint)).expect(200)
+        expect(confirmed.body.totalMinor).toBe(80000)
+        // My bookings: each court its own card and time, naming the other court of the order (§18.6).
+        const [k2, k3] = body.bookings.map((b) => b.id)
+        const detail = await request(server())
+          .get(url(`/${MY_BOOKINGS_PATH}/${k2 ?? ''}`))
+          .set(as('test-customer'))
+          .expect(200)
+        expect({ minutes: detail.body.minutes, siblings: detail.body.siblings }).toEqual({
+          minutes: 90,
+          siblings: [{ id: k3, resourceName: 'Kurt 3' }],
+        })
+        expect((await order(body.orderId)).dueParts).toEqual([
+          { seq: 1, purpose: 'charge', amountMinor: 80000, dueAt: jihAt(D, '20:30') },
+        ])
+      })
+
+      it('validates each court on its own: taken, unbookable, length, grid, one day, one form', async () => {
+        await held('test-customer-trusted', squash(2, '19:00'))
+        const before = await counts()
+        const taken = await itemsHold('test-customer', [item(3, '19:00'), item(2, '18:30')]).expect(409)
+        expect(taken.body).toEqual(error(409, 'SLOT_TAKEN', 'Someone else has just booked this time.', [court(2)]))
+        const closed = await itemsHold('test-customer', [item(3, '21:30'), item(4, '20:00')]).expect(409)
+        expect(closed.body).toEqual(error(409, 'SLOT_UNAVAILABLE', 'This time cannot be booked online.', [court(3)]))
+        const length = await itemsHold('test-customer', [item(3, '19:00'), item(4, '19:00', 45)]).expect(400)
+        expect(length.body.code).toBe('INVALID_BOOKING_LENGTHS')
+        const grid = await itemsHold('test-customer', [item(3, '19:15')]).expect(400)
+        expect(grid.body.code).toBe('INVALID_BOOKING_LENGTHS')
+        const days = await itemsHold('test-customer', [item(3, '19:00'), item(4, '19:00', 60, addDays(D, 1))]).expect(
+          400,
+        )
+        expect(days.body).toEqual(
+          error(400, 'VALIDATION_FAILED', 'Every court of one order is booked on the same day.'),
+        )
+        const both = await hold('test-customer', { ...squash(3, '19:00'), items: [item(4, '19:00')] }).expect(400)
+        expect(both.body).toEqual(invalid(['items must be sent without resourceIds, startsAt and minutes.']))
+        const dup = await itemsHold('test-customer', [item(3, '18:00'), item(3, '20:00')]).expect(400)
+        expect(dup.body).toEqual(invalid(["All items's elements must be unique"]))
+        expect(await counts()).toEqual(before)
+        // A court free at its own time is held even though another court is taken at a different time.
+        await itemsHold('test-customer', [item(2, '20:00'), item(3, '19:00')]).expect(201)
+      })
+
+      it('counts every item as a court against the limit', async () => {
+        await setLimits(2, {})
+        const res = await itemsHold('test-customer-trusted', [
+          item(1, '18:00'),
+          item(2, '19:00'),
+          item(3, '20:00'),
+        ]).expect(409)
+        expect(res.body).toEqual(limitReached(2))
+      })
     })
 
     it('rejects duplicate, too many and no courts, and the removed resourceId (400)', async () => {

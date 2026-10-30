@@ -130,6 +130,9 @@ export interface DayExtra {
 /** One court's quote of a price check or an order, in display order. */
 export interface CourtQuote {
   resourceId: string
+  /** The court's own window (owner 2026-10-30). */
+  startsAt: Date
+  minutes: number
   quote: Quote
 }
 
@@ -255,6 +258,13 @@ export class BookingAvailabilityMapper {
       fingerprint: quote.fingerprint,
       lines: this.mapQuoteLines(resourceId, quote),
     }))
+    const refs = courts.map(({ resourceId, startsAt, minutes, quote }) => ({
+      resourceId,
+      startsAt,
+      minutes,
+      fingerprint: quote.fingerprint,
+      totalMinor: quote.totalMinor,
+    }))
     const vat = new Map<number, { rateBp: number; grossMinor: number; vatMinor: number }>()
     for (const { quote } of courts)
       for (const { rateBp, grossMinor, vatMinor } of quote.vat) {
@@ -266,7 +276,7 @@ export class BookingAvailabilityMapper {
       totalMinor: perCourt.reduce((total, court) => total + court.totalMinor, 0),
       lines: perCourt.flatMap((court) => court.lines),
       vat: [...vat.values()],
-      fingerprint: orderFingerprint(first.quote.currency, perCourt),
+      fingerprint: orderFingerprint(first.quote.currency, refs),
       courts: perCourt,
       checkout:
         extra.checkout === null

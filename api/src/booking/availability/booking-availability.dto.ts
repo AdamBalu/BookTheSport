@@ -426,6 +426,20 @@ export class BookingCourtReqDto {
 
   @AddOnsProperty(true)
   addOns: BookingAddOnReqDto[]
+
+  /** This court's own start (owner 2026-10-30); the top-level `startsAt` when absent. */
+  @ApiProperty({ format: 'date-time', required: false })
+  @NotRequired()
+  @IsBookingStart()
+  startsAt?: string
+
+  /** This court's own length; the top-level `minutes` when absent. */
+  @ApiProperty({ minimum: 1, maximum: MINUTES_MAX, type: 'integer', required: false })
+  @NotRequired()
+  @IsInt()
+  @Min(1)
+  @Max(MINUTES_MAX)
+  minutes?: number
 }
 
 /** `courts` replaces the single form: it goes without the top-level `resourceId` and `addOns`. */

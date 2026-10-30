@@ -7438,6 +7438,15 @@
             "items": {
               "$ref": "#/components/schemas/BookingAddOnReqDto"
             }
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
           }
         },
         "required": [
@@ -7701,6 +7710,29 @@
           "checkout"
         ]
       },
+      "HoldItemDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          }
+        },
+        "required": [
+          "resourceId",
+          "startsAt",
+          "minutes"
+        ]
+      },
       "CreateHoldDto": {
         "type": "object",
         "properties": {
@@ -7726,13 +7758,18 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 480
+          },
+          "items": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoldItemDto"
+            }
           }
         },
         "required": [
-          "activityId",
-          "resourceIds",
-          "startsAt",
-          "minutes"
+          "activityId"
         ]
       },
       "BookingActivityRefDto": {
@@ -7780,9 +7817,33 @@
           "indoor"
         ]
       },
-      "HeldOrderBookingDto": {
+      "BookingWhenDto": {
         "type": "object",
         "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/BookingActivityRefDto"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -7792,6 +7853,13 @@
           }
         },
         "required": [
+          "activity",
+          "date",
+          "startMinute",
+          "endMinute",
+          "startsAt",
+          "endsAt",
+          "minutes",
           "id",
           "resource"
         ]
@@ -7882,7 +7950,7 @@
           "bookings": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/HeldOrderBookingDto"
+              "$ref": "#/components/schemas/BookingWhenDto"
             }
           },
           "holdExpiresAt": {

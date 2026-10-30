@@ -12,6 +12,7 @@ import {
   Matches,
   Max,
   Min,
+  ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator'
@@ -49,36 +50,98 @@ const AddOnsProperty = () =>
     Type(() => OrderAddOnReqDto),
   )
 
+/** A start on the activity's slot grid from local midnight, taken from the api's slot data. */
+const StartProperty = (required: boolean) =>
+  applyDecorators(ApiProperty({ format: 'date-time', required }), IsBookingStart())
+/** One of the activity's `offeredMinutes` (else 400 INVALID_BOOKING_LENGTHS). */
+const MinutesProperty = (required: boolean) =>
+  applyDecorators(
+    ApiProperty({ minimum: 1, maximum: MINUTES_MAX, type: 'integer', required }),
+    IsInt(),
+    Min(1),
+    Max(MINUTES_MAX),
+  )
+
+/** One court of a hold with its own start and length (owner 2026-10-30: free blocks per court in the calendar). */
+export class HoldItemDto {
+  @ApiProperty({ format: 'uuid' })
+  @Transform(({ value }: { value: unknown }) => lowerCase(value))
+  @IsUUID()
+  resourceId: string
+
+  @StartProperty(true)
+  startsAt: string
+
+  @MinutesProperty(true)
+  minutes: number
+}
+
+/** `items` replaces the one-time shorthand: it goes without `resourceIds`, `startsAt` and `minutes`. */
+const WithoutShorthand = () =>
+  ValidateBy({
+    name: 'withoutShorthand',
+    validator: {
+      validate: (_value: unknown, args) => {
+        const dto = args?.object as CreateHoldDto | undefined
+        return dto?.resourceIds === undefined && dto?.startsAt === undefined && dto?.minutes === undefined
+      },
+      defaultMessage: () => 'items must be sent without resourceIds, startsAt and minutes.',
+    },
+  })
+
+/** The shorthand's fields are validated unless `items` alone is sent. */
+const inShorthand = (dto: CreateHoldDto, value: unknown) => dto.items === undefined || value !== undefined
+
 /**
- * `POST /bookings`: the time to hold on 1–8 distinct courts (design §18.1; the caller's court limit bounds it further,
- * 409 HOLD_LIMIT_REACHED). No price, no status, no profile: the server decides them (XC-8).
+ * `POST /bookings`: the courts to hold, 1–8 distinct ones on one day (design §18.1; the caller's court limit bounds
+ * them further, 409 HOLD_LIMIT_REACHED). Either `items`, each court with its own start and length, or the shorthand
+ * `resourceIds` + `startsAt` + `minutes` for one time on every court. No price, no status, no profile: the server decides
+ * them (XC-8).
  */
 export class CreateHoldDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   activityId: string
 
-  /** Distinct courts that serve the activity; the order lists them in display order. */
-  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: COURT_LIMIT_MAX, uniqueItems: true })
+  /** The shorthand: distinct courts that serve the activity, all at `startsAt` for `minutes`. */
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: COURT_LIMIT_MAX,
+    uniqueItems: true,
+    required: false,
+  })
+  @ValidateIf(inShorthand)
   @Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value.map(lowerCase) : value))
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(COURT_LIMIT_MAX)
   @ArrayUnique()
   @IsUUID('all', { each: true })
-  resourceIds: string[]
+  resourceIds?: string[]
 
-  /** On the activity's slot grid from local midnight; taken from the api's slot data, never built by the client. */
-  @ApiProperty({ format: 'date-time' })
-  @IsBookingStart()
-  startsAt: string
+  /** The shorthand's start. */
+  @ValidateIf(inShorthand)
+  @StartProperty(false)
+  startsAt?: string
 
-  /** One of the activity's `offeredMinutes` (else 400 INVALID_BOOKING_LENGTHS). */
-  @ApiProperty({ minimum: 1, maximum: MINUTES_MAX, type: 'integer' })
-  @IsInt()
-  @Min(1)
-  @Max(MINUTES_MAX)
-  minutes: number
+  /** The shorthand's length. */
+  @ValidateIf(inShorthand)
+  @MinutesProperty(false)
+  minutes?: number
+
+  /** Distinct courts, each with its own start and length on the same day; instead of the shorthand. */
+  @ApiProperty({ type: [HoldItemDto], required: false, minItems: 1, maxItems: COURT_LIMIT_MAX })
+  @ValidateIf((dto: CreateHoldDto) => dto.items !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(COURT_LIMIT_MAX)
+  @ArrayUnique((item: HoldItemDto | null) => item?.resourceId)
+  @ValidateNested({ each: true })
+  @Type(() => HoldItemDto)
+  @WithoutShorthand()
+  items?: HoldItemDto[]
 }
 
 /**
@@ -187,16 +250,10 @@ export class BookingWhenDto extends BookingSpanDto {
   resource: BookingResourceRefDto
 }
 
-/** One held court of an order. */
-export class HeldOrderBookingDto {
-  @ApiProperty({ format: 'uuid' })
-  id: string
-
-  @ApiProperty({ type: BookingResourceRefDto })
-  resource: BookingResourceRefDto
-}
-
-/** `POST /bookings`, `GET /bookings/orders/:orderId`: the held order and what the checkout needs (design §18.3). */
+/**
+ * `POST /bookings`, `GET /bookings/orders/:orderId`: the held order and what the checkout needs (design §18.3). The span
+ * fields are the first court's (display order); with times per court, read each booking's own.
+ */
 export class HeldOrderDto extends BookingSpanDto {
   @ApiProperty({ format: 'uuid' })
   orderId: string
@@ -204,9 +261,9 @@ export class HeldOrderDto extends BookingSpanDto {
   @ApiProperty({ enum: [BookingStatusEnum.HELD] })
   status: BookingStatusEnum.HELD
 
-  /** In court display order. */
-  @ApiProperty({ type: [HeldOrderBookingDto] })
-  bookings: HeldOrderBookingDto[]
+  /** In court display order, each with its own court and time (the order's span is its first court's). */
+  @ApiProperty({ type: [BookingWhenDto] })
+  bookings: BookingWhenDto[]
 
   @ApiProperty({ type: Date })
   holdExpiresAt: Date

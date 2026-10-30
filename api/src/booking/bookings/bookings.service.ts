@@ -109,10 +109,42 @@ const fingerprintOf = (priced: readonly PricedBooking[]): string =>
     priced[0]?.quote.currency ?? '',
     priced.map(({ row, quote }) => ({
       resourceId: row.resource.id,
+      startsAt: row.startsAt,
+      minutes: minutesOf(row),
       fingerprint: quote.fingerprint,
       totalMinor: quote.totalMinor,
     })),
   )
+
+/** One court of a hold with its own window (owner 2026-10-30: each court of an order may have its own time). */
+interface HoldWindow {
+  resourceId: string
+  startsAt: Date
+  endsAt: Date
+  minutes: number
+}
+
+const minutesOf = (row: { startsAt: Date; endsAt: Date }): number =>
+  Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS)
+
+/** The latest end of the windows: the confirmed order's charge is due when its last court ends. */
+const lastEndOf = (rows: readonly { endsAt: Date }[]): Date =>
+  new Date(Math.max(...rows.map((row) => row.endsAt.getTime())))
+
+/** The hold's courts as windows: `items`, or the shorthand of one time on `resourceIds` (the DTO allows one form). */
+function windowsOf(body: CreateHoldDto): HoldWindow[] {
+  const items =
+    body.items ??
+    (body.resourceIds ?? []).map((resourceId) => ({
+      resourceId,
+      startsAt: body.startsAt ?? '',
+      minutes: body.minutes ?? 0,
+    }))
+  return items.map(({ resourceId, startsAt, minutes }) => {
+    const start = new Date(startsAt)
+    return { resourceId, startsAt: start, endsAt: new Date(start.getTime() + minutes * MINUTE_MS), minutes }
+  })
+}
 
 /**
  * Holds, confirmation and release of an order of 1–`courtLimit` courts (design §5.2, §18.4; BKG-2, BKG-4, XC-7, XC-12,
@@ -151,24 +183,27 @@ export class BookingsService {
     // instead of both passing the court limit (step 5). Row lock, released at commit.
     await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profile.id}::uuid FOR UPDATE`
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
-    const startsAt = new Date(body.startsAt)
-    const endsAt = new Date(startsAt.getTime() + body.minutes * MINUTE_MS)
-    const courts = await this.assertBookable(body, { startsAt, endsAt }, now)
+    const requested = windowsOf(body)
+    const courts = await this.assertBookable(body.activityId, requested, now)
+    const [first] = courts
+    if (!first) throw new Error('A hold has at least one court (validated by CreateHoldDto).')
 
-    const checkout = await this.checkoutOf(caller.profile, body.activityId, startsAt, now)
+    const checkout = await this.checkoutOf(caller.profile, body.activityId, first.startsAt, now)
     if (checkout.remainderMethods.length === 0)
       throw conflict(
         ErrorCodeEnum.ONLINE_PAYMENT_UNAVAILABLE,
         'This booking must be paid in advance, and online payment is not available yet; book at the reception.',
       )
-    await this.assertCourtsLeft(caller, courts.length, startsAt, now)
+    await this.assertCourtsLeft(caller, courts.length, first.startsAt, now)
 
-    for (const resourceId of courts) await this.holds.expireStale(tx, { resourceId, startsAt, endsAt }, now)
+    for (const court of courts) await this.holds.expireStale(tx, court, now)
     const taken = await tx.booking.findMany({
       where: {
-        resourceId: { in: courts },
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
+        OR: courts.map(({ resourceId, startsAt, endsAt }) => ({
+          resourceId,
+          startsAt: { lt: endsAt },
+          endsAt: { gt: startsAt },
+        })),
         status: { notIn: [...INACTIVE_STATUSES] },
         origin: { not: BookingOrigin.imported_history },
         deletedAt: null,
@@ -178,23 +213,23 @@ export class BookingsService {
       orderBy: { resourceId: 'asc' },
     })
     const takenIds = new Set(taken.map((booking) => booking.resourceId))
-    if (takenIds.size > 0) throw slotTaken(body.resourceIds.filter((id) => takenIds.has(id)))
+    if (takenIds.size > 0) throw slotTaken(requested.map((court) => court.resourceId).filter((id) => takenIds.has(id)))
 
-    const quotes: { resourceId: string; quote: Quote }[] = []
-    for (const resourceId of courts) {
+    const quotes: (HoldWindow & { quote: Quote })[] = []
+    for (const court of courts) {
       const { quote } = await this.pricing.quote(
         {
           activityId: body.activityId,
-          resourceId,
-          startsAt,
-          minutes: body.minutes,
+          resourceId: court.resourceId,
+          startsAt: court.startsAt,
+          minutes: court.minutes,
           addOns: [],
           customerProfileId: caller.profile.id,
           onlineOnly: true,
         },
         now,
       )
-      quotes.push({ resourceId, quote })
+      quotes.push({ ...court, quote })
     }
     const settings = await tx.centreSettings.findFirstOrThrow({ select: { holdMinutes: true } })
     const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { archivedAt: null }, select: { id: true } })
@@ -211,7 +246,7 @@ export class BookingsService {
       updatedBy,
     })
     const priced: PricedBooking[] = []
-    for (const { resourceId, quote } of quotes) {
+    for (const { resourceId, startsAt, endsAt, quote } of quotes) {
       const row = await tx.booking
         .create({
           data: {
@@ -281,12 +316,7 @@ export class BookingsService {
     const caller = await this.requireCaller()
     const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
-    await this.assertWindowsBookable(
-      first.activityId,
-      rows.map((row) => row.resourceId),
-      first,
-      now,
-    )
+    await this.assertWindowsBookable(first.activityId, rows, now)
     const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, now)
     if (!checkout.remainderMethods.includes(body.remainder))
       throw conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This payment method is not available for this booking.')
@@ -304,7 +334,7 @@ export class BookingsService {
       ])
 
     const updatedBy = caller.accountId
-    const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: first.endsAt }
+    const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: lastEndOf(rows) }
     // The version checks make the draft replacement safe: a concurrent confirmation, release or sweep that won changed
     // a version, an update matches nothing, and the whole transaction (every court) rolls back with the reason (409).
     await this.freeze(orderId, rows, priced, part, updatedBy, now).catch(async (err: unknown) => {
@@ -395,7 +425,7 @@ export class BookingsService {
           activityId: row.activityId,
           resourceId: row.resourceId,
           startsAt: row.startsAt,
-          minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
+          minutes: minutesOf(row),
           addOns: addOns
             .filter((addOn) => addOn.bookingId.toLowerCase() === row.id)
             .map(({ addOnId, quantity }) => ({ addOnId, quantity })),
@@ -494,26 +524,23 @@ export class BookingsService {
   }
 
   /**
-   * Design §18.4 steps 2–3: the activity live; every court live and serving it (in request order); an offered length
-   * on the slot grid from local midnight; every window inside its court's customer-bookable time on its local date (one
-   * `resolve`), else 409 SLOT_UNAVAILABLE naming those courts. A window crossing local midnight is never inside one
-   * day's bookable time. Returns the courts in display order (sort order, then id).
+   * Design §18.4 steps 2–3, per court (owner 2026-10-30: each court has its own time): the activity live; every court
+   * live and serving it (in request order); each length offered and each start on the slot grid from local midnight;
+   * every court on one local date (the order's date of play: pay later, prices and the court limit are decided for it,
+   * else 400 VALIDATION_FAILED); every window inside its court's customer-bookable time (one `resolve`), else 409
+   * SLOT_UNAVAILABLE naming those courts. Returns the windows in court display order (sort order, then id).
    */
-  private async assertBookable(
-    body: CreateHoldDto,
-    window: { startsAt: Date; endsAt: Date },
-    now: Date,
-  ): Promise<string[]> {
+  private async assertBookable(activityId: string, requested: readonly HoldWindow[], now: Date): Promise<HoldWindow[]> {
     const tx = this.txHost.tx
     const activity = await tx.activity.findUniqueOrThrow({
-      where: { id: body.activityId },
+      where: { id: activityId },
       select: { id: true, slotMinutes: true, offeredMinutes: true, archivedAt: true },
     })
     if (activity.archivedAt) throw archived('The activity is archived.')
-    const resources: { id: string; sortOrder: number }[] = []
-    for (const resourceId of body.resourceIds) {
+    const courts: (HoldWindow & { id: string; sortOrder: number })[] = []
+    for (const court of requested) {
       const resource = await tx.resource.findUniqueOrThrow({
-        where: { id: resourceId },
+        where: { id: court.resourceId },
         select: {
           id: true,
           sortOrder: true,
@@ -528,41 +555,58 @@ export class BookingsService {
           ErrorCodeEnum.RESOURCE_NOT_FOR_ACTIVITY,
           'The resource does not serve this activity.',
         )
-      resources.push({ id: resource.id, sortOrder: resource.sortOrder })
+      courts.push({ ...court, id: resource.id, sortOrder: resource.sortOrder })
     }
-    if (!activity.offeredMinutes.includes(body.minutes))
-      throw invalidLength('The length is not one this activity offers online.')
-    const start = localPartsOf(window.startsAt, this.centre().timezone)
-    if (window.startsAt.getTime() % MINUTE_MS !== 0 || start.minute % activity.slotMinutes !== 0)
-      throw invalidLength(`The start must be on the activity's ${String(activity.slotMinutes)}-minute grid.`)
-    await this.assertWindowsBookable(activity.id, body.resourceIds, window, now)
-    return resources.sort(byDisplayOrder).map((resource) => resource.id)
+    const timezone = this.centre().timezone
+    for (const court of requested) {
+      if (!activity.offeredMinutes.includes(court.minutes))
+        throw invalidLength('The length is not one this activity offers online.')
+      const start = localPartsOf(court.startsAt, timezone)
+      if (court.startsAt.getTime() % MINUTE_MS !== 0 || start.minute % activity.slotMinutes !== 0)
+        throw invalidLength(`The start must be on the activity's ${String(activity.slotMinutes)}-minute grid.`)
+    }
+    if (new Set(requested.map((court) => localPartsOf(court.startsAt, timezone).date)).size > 1)
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.VALIDATION_FAILED,
+        'Every court of one order is booked on the same day.',
+      )
+    await this.assertWindowsBookable(activity.id, requested, now)
+    return courts.sort(byDisplayOrder).map(({ resourceId, startsAt, endsAt, minutes }) => ({
+      resourceId,
+      startsAt,
+      endsAt,
+      minutes,
+    }))
   }
 
   /**
-   * Every court's window inside its customer-bookable time on the start's local date (one `resolve`), else 409
-   * SLOT_UNAVAILABLE naming those courts in the given order: the hold checks it, and the confirmation again (a closure
-   * or new hours may have landed on a held court meanwhile; the hold reserves the time, not its bookability).
+   * Every court's window inside its customer-bookable time on its local date (one `resolve` over the windows' dates),
+   * else 409 SLOT_UNAVAILABLE naming those courts in the given order: the hold checks it, and the confirmation again (a
+   * closure or new hours may have landed on a held court meanwhile; the hold reserves the time, not its bookability).
    */
   private async assertWindowsBookable(
     activityId: string,
-    resourceIds: readonly string[],
-    window: { startsAt: Date; endsAt: Date },
+    windows: readonly { resourceId: string; startsAt: Date; endsAt: Date }[],
     now: Date,
   ): Promise<void> {
-    const date = localPartsOf(window.startsAt, this.centre().timezone).date
+    const timezone = this.centre().timezone
+    const dates = windows.map((window) => localPartsOf(window.startsAt, timezone).date).sort()
     const days = await this.availability.resolve(this.txHost.tx, {
-      from: date,
-      to: date,
+      from: dates[0] ?? '',
+      to: dates[dates.length - 1] ?? '',
       activityId,
-      resourceIds: [...resourceIds],
+      resourceIds: [...new Set(windows.map((window) => window.resourceId))],
       audience: AvailabilityAudienceEnum.CUSTOMER,
       now,
     })
-    const unavailable = resourceIds.filter((resourceId) => {
-      const bookable = days.find((day) => day.resourceId === resourceId)?.bookable ?? []
-      return !bookable.some((range) => range.startsAt <= window.startsAt && window.endsAt <= range.endsAt)
-    })
+    const unavailable = windows
+      .filter((window) => {
+        const date = localPartsOf(window.startsAt, timezone).date
+        const bookable = days.find((day) => day.resourceId === window.resourceId && day.date === date)?.bookable ?? []
+        return !bookable.some((range) => range.startsAt <= window.startsAt && window.endsAt <= range.endsAt)
+      })
+      .map((window) => window.resourceId)
     if (unavailable.length > 0)
       throw conflict(ErrorCodeEnum.SLOT_UNAVAILABLE, 'This time cannot be booked online.', unavailable)
   }

@@ -27,6 +27,7 @@ import { BookingEligibilityService } from '../bookings/eligibility.service'
 import { nearestStartsOf, spaceOf } from './alternatives'
 import {
   BookingActivityDto,
+  BookingAddOnReqDto,
   BookingDayDto,
   BookingDayQuery,
   BookingDaysDto,
@@ -214,8 +215,14 @@ export class BookingAvailabilityService {
     const calendar = this.calendar()
     const profileId = await this.callerProfileId()
     const startsAt = new Date(body.startsAt)
-    const requested =
+    // Each court at its own time, or the top-level one (owner 2026-10-30).
+    const requested = (
       body.courts ?? (body.resourceId === undefined ? [] : [{ resourceId: body.resourceId, addOns: body.addOns ?? [] }])
+    ).map((court: { resourceId: string; addOns: BookingAddOnReqDto[]; startsAt?: string; minutes?: number }) => ({
+      ...court,
+      startsAt: court.startsAt === undefined ? startsAt : new Date(court.startsAt),
+      minutes: court.minutes ?? body.minutes,
+    }))
     const order = await this.txHost.tx.resource.findMany({
       where: { id: { in: requested.map((court) => court.resourceId) } },
       select: { id: true, sortOrder: true },
@@ -232,15 +239,15 @@ export class BookingAvailabilityService {
         {
           activityId: body.activityId,
           resourceId: court.resourceId,
-          startsAt,
-          minutes: body.minutes,
+          startsAt: court.startsAt,
+          minutes: court.minutes,
           addOns: court.addOns.map(({ addOnId, quantity }) => ({ addOnId, quantity })),
           customerProfileId: profileId,
           onlineOnly: true,
         },
         calendar.now,
       )
-      quotes.push({ resourceId: court.resourceId, quote })
+      quotes.push({ resourceId: court.resourceId, startsAt: court.startsAt, minutes: court.minutes, quote })
     }
     const checkout =
       profileId === null
