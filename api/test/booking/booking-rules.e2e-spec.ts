@@ -427,7 +427,6 @@ describe('BookingRulesController', () => {
           'payLater must be an object',
           'cancellation must be an object',
           'lateCancel must be an object',
-          'courtLimit must be an object',
         ]),
       )
     })
@@ -706,6 +705,15 @@ describe('BookingRulesController', () => {
         const again = await call('put', { body: withLimit(2, [{ groupId: G.clenove, limit: 4 }]) }).expect(200)
         expect(again.body.courtLimit).toEqual({ centre: 2, groups: [{ groupId: G.clenove, limit: 4 }] })
         expect(await auditEntries()).toEqual([group(G.studenti, null, 3)])
+      })
+
+      it('keeps the court limit when the form leaves courtLimit out (a form without the card keeps saving)', async () => {
+        await call('put', { body: withLimit(2, [{ groupId: G.clenove, limit: 4 }]) }).expect(200)
+        await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
+        const { courtLimit: _courtLimit, ...withoutCard } = { ...DEFAULT_BODY, holdMinutes: 20 }
+        const res = await call('put', { body: withoutCard }).expect(200)
+        expect(res.body.courtLimit).toEqual({ centre: 2, groups: [{ groupId: G.clenove, limit: 4 }] })
+        expect((await auditEntries()).map((entry) => entry.newValues)).toEqual([{ holdMinutes: 20 }])
       })
 
       it('400 INVALID_COURT_LIMIT for an override not above the centre value, naming the rows; nothing is written', async () => {

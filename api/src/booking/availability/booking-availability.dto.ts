@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common'
 import { ApiProperty } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -420,6 +420,7 @@ const AddOnsProperty = (required: boolean) =>
 /** One court of a multi-court price check, with its own add-ons (design §18.3). */
 export class BookingCourtReqDto {
   @ApiProperty({ format: 'uuid' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.toLowerCase() : value))
   @IsUUID()
   resourceId: string
 
@@ -477,9 +478,7 @@ export class BookingPriceRequestDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(COURT_LIMIT_MAX)
-  @ArrayUnique((court: BookingCourtReqDto | null) =>
-    typeof court?.resourceId === 'string' ? court.resourceId.toLowerCase() : court?.resourceId,
-  )
+  @ArrayUnique((court: BookingCourtReqDto | null) => court?.resourceId)
   @ValidateNested({ each: true })
   @Type(() => BookingCourtReqDto)
   @WithoutSingleCourt()

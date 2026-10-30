@@ -11,8 +11,10 @@ import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.servic
 import {
   BOOKING_PATH,
   BOOKINGS_PATH,
+  CANCEL_PATH,
   CONFIRM_PATH,
   HOLD_PATH,
+  MY_BOOKINGS_PATH,
   MY_ORDERS_PATH,
   ORDERS_PATH,
   PRICE_PATH,
@@ -1169,6 +1171,34 @@ describe('BookingsController', () => {
       expect(await onJih((tx) => tx.booking.count({ where: { status: 'held' } }))).toBe(6)
     })
 
+    it('ignores the override of an archived group and of a revoked membership', async () => {
+      await setLimits(2, { [PRICING_IDS.groups.clenove]: 4 })
+      const three = squashOn([1, 2, 3], '19:00')
+      const trusted = (trustedPayLater: boolean) =>
+        onJih((tx) => tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihCustomer }, data: { trustedPayLater } }))
+      // Pay later by trust, so the Členové group's own pay later does not decide the answer.
+      await trusted(true)
+      await onJih((tx) =>
+        tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { archivedAt: new Date(NOW) } }),
+      )
+      try {
+        expect((await hold('test-customer', three).expect(409)).body).toEqual(limitReached(2))
+      } finally {
+        await onJih((tx) =>
+          tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { archivedAt: null } }),
+        )
+      }
+      const where = { customerProfileId: PEOPLE_IDS.jihCustomer, groupId: PRICING_IDS.groups.clenove }
+      await onJih((tx) => tx.customerGroupMembership.updateMany({ where, data: { revokedAt: new Date(NOW) } }))
+      try {
+        expect((await hold('test-customer', three).expect(409)).body).toEqual(limitReached(2))
+      } finally {
+        await onJih((tx) => tx.customerGroupMembership.updateMany({ where, data: { revokedAt: null } }))
+        await trusted(false)
+      }
+      await held('test-customer', three)
+    })
+
     it('counts only memberships valid on the date of play', async () => {
       await setLimits(2, { [PRICING_IDS.groups.studenti]: 3 })
       const membership = await onJih((tx) =>
@@ -1205,6 +1235,30 @@ describe('BookingsController', () => {
       ])
       await expectDetails({ ...body, resourceIds: [] }, ['resourceIds must contain at least 1 elements'])
       await expectDetails({ ...body, resourceId: court(1) }, ['property resourceId should not exist'])
+    })
+
+    it('leaves a cancelled court out of the order totals; the order stays open while its sibling is active', async () => {
+      const heldOrder = await held('test-customer', squashOn([2, 3], '19:00'))
+      await confirm('test-customer', heldOrder.orderId, confirmBody(heldOrder.price.fingerprint)).expect(200)
+      await request(server())
+        .post(url(`/${MY_BOOKINGS_PATH}/${heldOrder.id}/${CANCEL_PATH}`))
+        .set(as('test-customer'))
+        .send({ expectedFeeMinor: 0 })
+        .expect(200)
+      const page = await request(server())
+        .get(url(myOrderOf(heldOrder.orderId)))
+        .set(as('test-customer'))
+        .expect(200)
+      expect({
+        statuses: (page.body.bookings as { status: string }[]).map((b) => b.status),
+        totalMinor: page.body.totalMinor,
+        payment: page.body.payment,
+      }).toEqual({
+        statuses: ['cancelled', 'confirmed_unpaid'],
+        totalMinor: 32000,
+        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 32000 },
+      })
+      expect((await order(heldOrder.orderId)).status).toBe('open')
     })
 
     it('confirms an order with add-ons per booking against the order fingerprint: both courts, one part, one e-mail', async () => {

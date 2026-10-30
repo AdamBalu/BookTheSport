@@ -8423,8 +8423,7 @@
           "holdMinutes",
           "payLater",
           "cancellation",
-          "lateCancel",
-          "courtLimit"
+          "lateCancel"
         ]
       },
       "MyBookingsScope": {

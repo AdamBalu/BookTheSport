@@ -128,6 +128,9 @@ interface Money {
   fee: BookingFeeDto | null
 }
 
+/** A booking that no longer takes place: not counted in its order's totals. */
+const ENDED_STATUSES: readonly BookingStatusEnum[] = [BookingStatusEnum.CANCELLED, BookingStatusEnum.EXPIRED]
+
 /** What is settled of a price; a total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0). */
 const paymentOf = (totalMinor: number, settled: number, payLater: boolean): BookingPaymentDto => {
   const settledMinor = Math.min(settled, totalMinor)
@@ -199,10 +202,14 @@ export class MyBookingsMapper {
     }
   }
 
-  /** An order's bookings (display order) as one answer (design §18.3): the totals are Σ the bookings'. */
+  /**
+   * An order's bookings (display order) as one answer (design §18.3): the totals are Σ the bookings that still take
+   * place or took place; a cancelled or expired court owes nothing of the order's price (§18.5).
+   */
   mapMyOrderToDto(orderId: string, bookings: MyBookingDto[], extra: { emailQueued: boolean }): MyOrderDto {
-    const totalMinor = bookings.reduce((total, booking) => total + booking.totalMinor, 0)
-    const settled = bookings.reduce((total, booking) => total + booking.payment.settledMinor, 0)
+    const counted = bookings.filter((booking) => !ENDED_STATUSES.includes(booking.status))
+    const totalMinor = counted.reduce((total, booking) => total + booking.totalMinor, 0)
+    const settled = counted.reduce((total, booking) => total + booking.payment.settledMinor, 0)
     const payLater = bookings.every((booking) => booking.payment.payLater)
     return {
       orderId,

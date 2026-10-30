@@ -9,8 +9,8 @@ import { MyOrderDto } from './my-bookings.dto'
 import { MyBookingsMapper } from './my-bookings.mapper'
 import { MyBookingsService, orderNotFound } from './my-bookings.service'
 
-/** An order's bookings in court display order (sort order, then id), as every order answer lists them. */
-export const BY_COURT_DISPLAY_ORDER = [{ resource: { sortOrder: 'asc' as const } }, { id: 'asc' as const }]
+/** An order's bookings in court display order (the court's sort order, then its id), as every order answer lists them. */
+export const BY_COURT_DISPLAY_ORDER = [{ resource: { sortOrder: 'asc' as const } }, { resourceId: 'asc' as const }]
 
 /**
  * `GET /me/orders/:orderId` and the confirmation's answer (customer-booking design §18.3): the caller's own order with

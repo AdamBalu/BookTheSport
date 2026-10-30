@@ -16,6 +16,7 @@ import {
 } from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { NotRequired } from '../../common/validation/not-required.decorator'
 import { COURT_LIMIT_MAX, COURT_LIMIT_MIN } from '../bookings/court-limit'
 import { FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
 
@@ -330,9 +331,14 @@ export class SaveBookingRulesDto {
   @Type(() => SaveLateCancelDto)
   lateCancel: SaveLateCancelDto
 
-  @ApiProperty({ type: SaveCourtLimitDto })
+  /**
+   * Design §18.2. Optional: absent leaves the centre's court limit and every group override unchanged (a rules form
+   * without the court-limit card keeps saving); present, it is the whole court-limit card.
+   */
+  @ApiProperty({ type: SaveCourtLimitDto, required: false })
+  @NotRequired()
   @IsObject()
   @ValidateNested()
   @Type(() => SaveCourtLimitDto)
-  courtLimit: SaveCourtLimitDto
+  courtLimit?: SaveCourtLimitDto
 }

@@ -55,7 +55,7 @@ const notFound = (message: string) => new AppException(HttpStatus.NOT_FOUND, Err
  * 400 INVALID_COURT_LIMIT (design §18.3): an override sits above the centre's value, or it would never apply. `details`
  * names the 0-based positions of the offending `courtLimit.groups` rows.
  */
-function assertValidCourtLimit(courtLimit: SaveBookingRulesDto['courtLimit']): void {
+function assertValidCourtLimit(courtLimit: NonNullable<SaveBookingRulesDto['courtLimit']>): void {
   const rows = courtLimit.groups.flatMap((group, index) => (group.limit <= courtLimit.centre ? [String(index)] : []))
   if (rows.length > 0)
     throw new AppException(
@@ -151,7 +151,7 @@ export class BookingRulesService {
       dto.cancellation.tiers.map((tier) => this.mapper.mapTierFromDto(tier)),
       content.noShow,
     )
-    assertValidCourtLimit(dto.courtLimit)
+    if (dto.courtLimit) assertValidCourtLimit(dto.courtLimit)
     if (content.refundTarget !== RefundTarget.credit) {
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -160,16 +160,18 @@ export class BookingRulesService {
       )
     }
     await this.assertPayLaterIds(dto.payLater.activityIds, dto.payLater.groupIds)
-    await this.assertGroups(
-      dto.courtLimit.groups.map((group) => group.groupId),
-      {
-        archived: 'An archived customer group cannot allow more courts at once.',
-        isDefault: "The centre's court limit applies to everyone; set it there, not on the default customer group.",
-      },
-    )
-    await this.saveSettings(this.mapper.createBookingSettingsFromDto(dto))
+    const courtLimitGroups = dto.courtLimit?.groups ?? null
+    if (courtLimitGroups)
+      await this.assertGroups(
+        courtLimitGroups.map((group) => group.groupId),
+        {
+          archived: 'An archived customer group cannot allow more courts at once.',
+          isDefault: "The centre's court limit applies to everyone; set it there, not on the default customer group.",
+        },
+      )
+    await this.saveSettings(dto)
     await this.savePayLater(dto.payLater.activityIds, dto.payLater.groupIds)
-    await this.saveGroupCourtLimits(dto.courtLimit.groups)
+    if (courtLimitGroups) await this.saveGroupCourtLimits(courtLimitGroups)
     await this.savePolicy(content)
     return this.get()
   }
@@ -234,9 +236,10 @@ export class BookingRulesService {
   }
 
   /** Live values (ADR-0006 (d)): a hold created after the change gets the new hold time, an existing one keeps its own. */
-  private async saveSettings(fields: BookingSettingsFields): Promise<void> {
+  private async saveSettings(dto: SaveBookingRulesDto): Promise<void> {
     const centreId = this.scope.centreId()
     const settings = await this.txHost.tx.centreSettings.findUniqueOrThrow({ where: { centreId } })
+    const fields = this.mapper.createBookingSettingsFromDto(dto, settings)
     const changed = SETTINGS_FIELDS.filter((field) => settings[field] !== fields[field])
     if (changed.length === 0) return
     await this.txHost.tx.centreSettings.update({

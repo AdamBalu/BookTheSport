@@ -172,13 +172,14 @@ export class BookingRulesMapper {
     }
   }
 
-  createBookingSettingsFromDto(dto: SaveBookingRulesDto): BookingSettingsFields {
+  /** The saved form's settings; an absent `courtLimit` keeps the current `maxCourtsAtOnce`. */
+  createBookingSettingsFromDto(dto: SaveBookingRulesDto, extra: { maxCourtsAtOnce: number }): BookingSettingsFields {
     return {
       holdMinutes: dto.holdMinutes,
       lateCancelLimitCount: dto.lateCancel.count,
       lateCancelPeriodDays: dto.lateCancel.periodDays,
       lateCancelDepositMinor: dto.lateCancel.depositMinor,
-      maxCourtsAtOnce: dto.courtLimit.centre,
+      maxCourtsAtOnce: dto.courtLimit?.centre ?? extra.maxCourtsAtOnce,
     }
   }
 

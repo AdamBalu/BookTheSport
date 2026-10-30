@@ -131,6 +131,9 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
 
   it('{Kurt 4, Kurt 5} against {Kurt 5, Kurt 6} in parallel: exactly one order wins, the loser writes nothing', async () => {
     for (const time of ['20:00', '21:00']) {
+      const ordersOf = (i: number) =>
+        inCentre(db, JIH, (tx) => tx.order.count({ where: { customerProfileId: profileIds[i] ?? '' } }))
+      const before = [await ordersOf(6), await ordersOf(7)]
       const responses = await Promise.all([holdOn(6, [4, 5], time), holdOn(7, [5, 6], time)])
       expect(outcome(responses)).toEqual({ created: 1, taken: 1, other: [] })
       const loser = responses.findIndex((res) => res.status === 409)
@@ -145,10 +148,58 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
       const winner = profileIds[loser === 0 ? 7 : 6] ?? ''
       expect(rows.map((row) => row.bookerProfileId)).toEqual([winner, winner])
       expect(new Set(rows.map((row) => row.orderId)).size).toBe(1)
-      const loserOrders = await inCentre(db, JIH, (tx) =>
-        tx.order.count({ where: { customerProfileId: profileIds[loser === 0 ? 6 : 7] ?? '' } }),
+      // The loser's transaction rolled back: no new order for it.
+      expect(await ordersOf(loser === 0 ? 6 : 7)).toBe(before[loser])
+    }
+  })
+
+  it('one customer sends two 3-court holds at once against a limit of 4: exactly one is held', async () => {
+    const responses = await Promise.all([holdOn(8, [1, 2, 3], '20:00'), holdOn(8, [1, 2, 3], '21:00')])
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 409])
+    expect(responses.find((res) => res.status === 409)?.body).toMatchObject({
+      code: 'HOLD_LIMIT_REACHED',
+      details: [String(COURT_LIMIT)],
+    })
+    const held = await inCentre(db, JIH, (tx) =>
+      tx.booking.count({
+        where: {
+          centreId: JIH,
+          bookerProfileId: profileIds[8] ?? '',
+          status: 'held',
+          startsAt: { in: [jihAt(day, '20:00'), jihAt(day, '21:00')] },
+        },
+      }),
+    )
+    expect(held).toBe(3)
+  })
+
+  it('a release racing the sweep on a stale 2-court order: both courts expire and the order is cancelled', async () => {
+    const sweep = () =>
+      app
+        .get(TenantDb)
+        .run(JIH, (tx) =>
+          app.get(HoldExpiryService).expireBatch(tx, { id: JIH, timezone: PRAGUE }, new Date(Date.now() + DAY), 1),
+        )
+    for (const time of ['13:00', '13:30', '14:30']) {
+      const res = await holdOn(9, [1, 2], time).expect(201)
+      const orderId = res.body.orderId as string
+      await inCentre(db, JIH, (tx) =>
+        tx.booking.updateMany({ where: { orderId }, data: { holdExpiresAt: new Date(Date.now() - 1000) } }),
       )
-      expect(loserOrders).toBe(0)
+      const [released] = await Promise.all([
+        request(app.getHttpServer())
+          .delete(centreUrl('jih', orderPath(orderId, HOLD_PATH)))
+          .set(getAuthHeader('test-customer', { subject: subjects[9] })),
+        sweep(),
+      ])
+      expect(released.status).toBe(204)
+      const order = await inCentre(db, JIH, (tx) =>
+        tx.order.findUniqueOrThrow({
+          where: { id: orderId },
+          select: { status: true, bookings: { select: { status: true } } },
+        }),
+      )
+      expect(order).toEqual({ status: 'cancelled', bookings: [{ status: 'expired' }, { status: 'expired' }] })
     }
   })
 

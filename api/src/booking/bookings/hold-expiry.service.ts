@@ -103,6 +103,9 @@ export class HoldExpiryService {
   }
 
   private async end(tx: TenantTx, hold: HoldRow, how: HoldEnd, now: Date): Promise<boolean> {
+    // The order row first (the cancellation's lock order): two transactions ending the last two courts of one order
+    // run one after the other, so the second sees the first's court ended and cancels the order (never stranded open).
+    await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${hold.orderId}::uuid FOR UPDATE`
     const { count } = await tx.booking.updateMany({
       where: {
         id: hold.id,
