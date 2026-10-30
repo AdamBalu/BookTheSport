@@ -752,6 +752,47 @@ describe('Pricing constraints (pricing)', () => {
         ],
       })
     })
+
+    it('restores a revoked seeded membership by revoking a later live one that overlaps it', async () => {
+      await seedPricing(seedDb)
+      const jana = { centreId: JIH, groupId: STUDENTI, customerProfileId: PEOPLE_IDS.jihCustomer }
+      const memberships = () =>
+        inJihSeed((tx) =>
+          tx.customerGroupMembership.findMany({
+            where: jana,
+            orderBy: { id: 'asc' },
+            select: { id: true, validFrom: true, validUntil: true, revokedAt: true },
+          }),
+        )
+      const [seeded] = await memberships()
+      if (!seeded) throw new Error('The pricing seed did not create Jana’s Studenti membership.')
+      // A test run: revoke the seeded row, grant a newer one overlapping it and one after it.
+      const { overlapping, after } = await inJihSeed(async (tx) => {
+        await tx.customerGroupMembership.update({ where: { id: seeded.id }, data: { revokedAt: new Date() } })
+        const grant = (validFrom: string, validUntil: string | null) =>
+          tx.customerGroupMembership.create({
+            data: {
+              ...jana,
+              source: 'desk_verified',
+              validFrom: day(validFrom),
+              validUntil: validUntil === null ? null : day(validUntil),
+            },
+            select: { id: true },
+          })
+        return { overlapping: await grant('2026-10-30', '2027-10-29'), after: await grant('2027-11-01', null) }
+      })
+      await seedPricing(seedDb)
+      expect(await memberships()).toEqual([
+        { id: seeded.id, validFrom: day('2026-09-01'), validUntil: day('2027-06-30'), revokedAt: null },
+        {
+          id: overlapping.id,
+          validFrom: day('2026-10-30'),
+          validUntil: day('2027-10-29'),
+          revokedAt: expect.any(Date),
+        },
+        { id: after.id, validFrom: day('2027-11-01'), validUntil: null, revokedAt: null },
+      ])
+    })
   })
 
   async function seededCounts(client: ExtendedPrismaClient) {

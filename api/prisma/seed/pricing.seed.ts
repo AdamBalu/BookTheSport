@@ -398,7 +398,25 @@ async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: stri
       validUntil: validUntil === null ? null : fromLocalDate(validUntil),
       revokedAt: null,
     }
-    const found = await tx.customerGroupMembership.findFirst({ where: { centreId, ...m }, select: { id: true } })
+    const found = await tx.customerGroupMembership.findFirst({
+      where: { centreId, ...m },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    })
+    // A later live row of the same profile and group (a test grant after a revoke) is revoked where it overlaps the
+    // seeded window, so restoring the seeded row fits pricing_group_membership_no_overlap again.
+    await tx.customerGroupMembership.updateMany({
+      where: {
+        centreId,
+        groupId: m.groupId,
+        customerProfileId: m.customerProfileId,
+        revokedAt: null,
+        ...(found ? { id: { not: found.id } } : {}),
+        ...(values.validUntil === null ? {} : { validFrom: { lte: values.validUntil } }),
+        OR: [{ validUntil: null }, { validUntil: { gte: values.validFrom } }],
+      },
+      data: { revokedAt: new Date() },
+    })
     if (found) await tx.customerGroupMembership.update({ where: { id: found.id }, data: values })
     else await tx.customerGroupMembership.create({ data: { centreId, ...m, ...values } })
   }
@@ -413,7 +431,8 @@ async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: stri
  * per centre, because FORCE row level security applies to the owner too (ADR-0010).
  *
  * A re-seed fails with 23P01 when someone published a list overlapping a seeded Squash, Tenis or Nohejbal list (same
- * filter) or granted a membership overlapping a seeded one; QE therefore uses Badminton, which the seed leaves unpriced.
+ * filter); QE therefore uses Badminton, which the seed leaves unpriced. A live membership overlapping a seeded one is
+ * revoked instead, so the seeded row can be restored.
  */
 export async function seedPricing(client: ExtendedPrismaClient): Promise<void> {
   const seeds: Record<string, PricingSeed | undefined> = { [CENTRE_IDS.jih]: JIH, [CENTRE_IDS.sever]: SEVER }
