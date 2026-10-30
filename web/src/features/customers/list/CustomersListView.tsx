@@ -28,7 +28,8 @@ const carriedQuery = (state: unknown) =>
   typeof state === 'object' && state !== null && 'query' in state && typeof state.query === 'string' ? state.query : ''
 
 // screen-admin-customers (D5): the centre's customers by name, narrowed by the search (2+ characters) and a group,
-// the possible duplicates above them for staff, and the audit line under them.
+// the possible duplicates above them for staff, and the audit line under them. Platform support (G-S3) gets the
+// search and the rows only: the groups list is not one of its four reads.
 export const CustomersListView = () => {
   const { t } = useTranslation()
   const location = useLocation()
@@ -37,8 +38,8 @@ export const CustomersListView = () => {
   const settled = useDebouncedValue(searchQueryOf(text), LIST_DEBOUNCE_MS)
   const query = isSearchable(settled) ? settled : undefined
   const rows = useCustomerRows({ q: query, groupId: groupId ?? undefined })
-  const groups = useFilterGroups()
   const staff = useMe().data?.staff ?? null
+  const groups = useFilterGroups(staff !== null)
   const merge = useItemDialog<MergePair>()
   const centreTotal = rows.data?.pages[0]?.centreTotal
 
@@ -56,7 +57,7 @@ export const CustomersListView = () => {
       </PageHeader>
       <FilterRow>
         <ListSearchField value={text} onChange={setText} />
-        <GroupFilter groups={groups} value={groupId} onChange={setGroupId} />
+        {staff && <GroupFilter groups={groups} value={groupId} onChange={setGroupId} />}
       </FilterRow>
       {staff && (
         <DuplicatesBanner
@@ -75,7 +76,7 @@ export const CustomersListView = () => {
       />
       <CaptionNote>
         <LockIcon />
-        <span>{t('customersList.audit')}</span>
+        <span>{t(staff ? 'customersList.audit' : 'customersList.supportAudit')}</span>
       </CaptionNote>
       {staff && <MergeDialog open={merge.open} pair={merge.item} onClose={merge.close} />}
     </PageStack>

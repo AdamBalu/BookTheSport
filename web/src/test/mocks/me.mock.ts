@@ -49,6 +49,16 @@ export const staffMe = (role: 'reception' | 'centre_admin', twoFactor = true): M
   twoFactor,
 })
 
+// Platform support at the centre with an active grant (XC-20): no staff membership, no customer profile.
+export const supportMe: MeDto = {
+  ...customerMe,
+  account: { ...customerMe.account, firstName: 'Lukáš', lastName: 'Horák', email: 'lukas.horak@bookthesport.test' },
+  profile: null,
+  platformAdmin: true,
+  twoFactor: true,
+  support: { grantId: 'c5000000-0000-4000-8000-000000000002', validUntil: '2026-11-01T13:00:00.000Z' },
+}
+
 const isAuthorized = (request: Request) => request.headers.get('Authorization') === 'Bearer test-access-token'
 const unauthorized = () => new HttpResponse(null, { status: 401 })
 

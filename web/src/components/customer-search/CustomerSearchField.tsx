@@ -4,6 +4,7 @@ import { generatePath, useNavigate } from 'react-router'
 import { ClickAwayListener } from '@mui/material'
 
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { useMe } from 'src/auth/useMe'
 import { SearchIcon } from 'src/components/icons/icons'
 
 import { Anchor, Kbd, SearchInput } from './CustomerSearchField.styles'
@@ -33,9 +34,11 @@ export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = 
   const [active, setActive] = useState(0)
   const [creating, setCreating] = useState<string | null>(null)
   const { query, enabled, search, settling } = useCustomerSearch(text)
+  // Platform support reads the desk without staff: no new customer from the search (G-S3).
+  const canCreate = (useMe().data?.staff ?? null) !== null
   const visible = open && isSearchable(searchQueryOf(text)) && enabled
   const items = search.data?.items ?? []
-  const last = items.length
+  const last = canCreate ? items.length : Math.max(0, items.length - 1)
   const optionId = (index: number) => `${listboxId}-${index.toString()}`
 
   const close = () => {
@@ -53,7 +56,7 @@ export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = 
       return
     }
     close()
-    setCreating(query)
+    if (canCreate) setCreating(query)
   }
   const move = (index: number) => {
     const next = Math.max(0, Math.min(index, last))
@@ -123,6 +126,7 @@ export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = 
               failed={search.isError}
               activeIndex={Math.min(active, last)}
               showFullList={mode === 'navigate'}
+              showNewCustomer={canCreate}
               onRetry={() => void search.refetch()}
               onChoose={chooseIndex}
               onHover={setActive}

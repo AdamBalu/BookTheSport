@@ -25,8 +25,10 @@ import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
+import { SupportAccessView } from 'src/features/support-access/SupportAccessView'
 
 import { CustomerLayout } from './CustomerLayout'
+import { DeskShell } from './DeskShell'
 import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
@@ -39,6 +41,7 @@ import {
   ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
+  ADMIN_SUPPORT_ACCESS_ROUTE,
   BOOK_ACTIVITY_ROUTE,
   BOOK_ROUTE,
   BOOKING_CONFIRMED_ROUTE,
@@ -58,7 +61,6 @@ import {
   TERMS_ROUTE,
 } from './routes'
 import { StaffHomeView } from './StaffHomeView'
-import { StaffLayout } from './StaffLayout'
 
 export const router = createBrowserRouter([
   {
@@ -146,13 +148,18 @@ export const router = createBrowserRouter([
       {
         element: (
           <RequireSignIn>
-            <RequireStaff minRole="reception">
-              <StaffLayout />
-            </RequireStaff>
+            <DeskShell />
           </RequireSignIn>
         ),
         children: [
-          { path: STAFF_HOME_ROUTE, element: <StaffHomeView /> },
+          {
+            path: STAFF_HOME_ROUTE,
+            element: (
+              <RequireStaff minRole="reception">
+                <StaffHomeView />
+              </RequireStaff>
+            ),
+          },
           { path: CUSTOMERS_ROUTE, element: <CustomersListView /> },
           { path: CUSTOMER_ROUTE, element: <CustomerCardView /> },
           {
@@ -216,6 +223,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <StaffView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_SUPPORT_ACCESS_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <SupportAccessView />
               </RequireStaff>
             ),
           },

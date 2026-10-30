@@ -1,12 +1,12 @@
 import { Route, Routes, useLocation } from 'react-router'
 import { screen } from '@testing-library/react'
 
-import { customerMe, meHandler, newcomerMe, staffMe } from 'src/test/mocks/me.mock'
+import { customerMe, meHandler, newcomerMe, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { IndexRedirect } from './IndexRedirect'
-import { ADMIN_STAFF_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
+import { ADMIN_STAFF_ROUTE, CUSTOMERS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
 
 import type { MeDto } from 'src/api/model'
 
@@ -36,6 +36,12 @@ describe('IndexRedirect', () => {
     renderAt(newcomerMe)
 
     expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_ROUTE)
+  })
+
+  it('sends platform support with a grant here to the customers (G-S3)', async () => {
+    renderAt(supportMe)
+
+    expect(await screen.findByRole('status')).toHaveTextContent(CUSTOMERS_ROUTE)
   })
 
   it('sends a centre admin to the staff administration', async () => {

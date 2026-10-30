@@ -18,7 +18,8 @@
     "myBookingsTab": "Bookings",
     "book": "Book",
     "desk": "Front desk",
-    "customers": "Customers"
+    "customers": "Customers",
+    "supportAccess": "Support access"
   },
   "languages": {
     "cs": "Čeština",
@@ -177,6 +178,15 @@
     "notFound": {
       "title": "Page not found",
       "body": "This page is not here. Check the address."
+    },
+    "instant": {
+      "today": "today {{time}}",
+      "todayStart": "Today {{time}}",
+      "yesterday": "yesterday {{time}}",
+      "yesterdayStart": "Yesterday {{time}}",
+      "tomorrow": "tomorrow at {{time}}",
+      "tomorrowStart": "Tomorrow at {{time}}",
+      "date": "{{date}} {{time}}"
     }
   },
   "errors": {
@@ -288,7 +298,10 @@
     "MERGE_SAME_PROFILE": "A profile cannot be merged with itself.",
     "MERGE_BOTH_SIGNED_IN": "Both profiles have their own account, so they cannot be merged.",
     "MERGE_ACCOUNT_ON_DUPLICATE": "A profile with an account cannot be merged into one without.",
-    "NOT_A_DUPLICATE_PAIR": "These profiles no longer share a phone number."
+    "NOT_A_DUPLICATE_PAIR": "These profiles no longer share a phone number.",
+    "SUPPORT_REQUEST_OPEN": "You already have an open request or an active access at this centre.",
+    "SUPPORT_GRANT_NOT_PENDING": "Someone else answered this request meanwhile, or it lapsed.",
+    "SUPPORT_GRANT_NOT_ACTIVE": "This access has already ended."
   },
   "components": {
     "select": {
@@ -727,7 +740,8 @@
     "role": "Platform administrator",
     "nav": {
       "label": "Platform navigation",
-      "centres": "Centres"
+      "centres": "Centres",
+      "supportRequests": "My requests"
     },
     "centres": {
       "title": "Centres",
@@ -774,7 +788,8 @@
         "export": "Export data",
         "restore": "Restore from backup",
         "restoreHint": "Suspend the centre first",
-        "invite": "Invite an administrator"
+        "invite": "Invite an administrator",
+        "requestSupport": "Request access to customers"
       },
       "toast": {
         "suspended": "{{name}} is suspended.",
@@ -840,6 +855,42 @@
       "submitting": "Restoring…",
       "completed": "{{name}}'s data is restored. The centre stays suspended.",
       "failed": "The restore failed. {{reason}}"
+    },
+    "supportRequest": {
+      "title": "Request access to customers",
+      "reason": "Reason",
+      "reasonTooShort": "Describe the reason in at least ten characters.",
+      "note": "The centre admin sees the reason. They approve access for 24, 48 or 72 hours, read-only: the customer search, list and cards.",
+      "submit": "Send request",
+      "done": "Sent",
+      "sent": "The request waits for the admin of {{name}} to approve it."
+    },
+    "supportRequests": {
+      "title": "My requests",
+      "subtitle": "Access to a centre's customers · read-only",
+      "column": {
+        "centre": "Centre",
+        "reason": "Reason",
+        "requested": "Requested",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "state": {
+        "active": "Approved",
+        "pending": "Awaiting approval",
+        "declined": "Declined",
+        "expired": "Expired",
+        "lapsed": "No answer",
+        "revoked": "Revoked by the centre"
+      },
+      "validUntil": "valid until {{when}}",
+      "lapses": "lapses {{when}}",
+      "open": "Open centre",
+      "loadError": "The requests could not be loaded.",
+      "empty": {
+        "title": "No requests yet",
+        "body": "Ask for access to a centre's customers from the centre's ⋯ menu."
+      }
     }
   },
   "openingHours": {
@@ -1960,7 +2011,8 @@
     "forQuery_one": "{{count, number}} customer for “{{query}}”",
     "forQuery_other": "{{count, number}} customers for “{{query}}”",
     "loadError": "The customer list could not be loaded.",
-    "audit": "Every time a customer card is opened, it is written to the audit log."
+    "audit": "Every time a customer card is opened, it is written to the audit log.",
+    "supportAudit": "Every customer view is recorded."
   },
   "customerMerge": {
     "title": "Merge profiles",
@@ -2003,5 +2055,79 @@
     },
     "done": "{{duplicate}} is merged into {{survivor}}.",
     "loadError": "The merge preview could not be loaded."
+  },
+  "supportAccess": {
+    "title": "Support access",
+    "subtitle": "BookTheSport support sees your customers only with your consent and read-only",
+    "pending": {
+      "label": "Waiting for you"
+    },
+    "active": {
+      "label": "Active access"
+    },
+    "grantee": "{{name}} · BookTheSport support",
+    "deletedAccount": "Deleted account",
+    "requested": "requested {{when}}",
+    "approved": "approved",
+    "approvedBy": "approved · {{name}}",
+    "reason": "“{{reason}}”",
+    "badge": {
+      "pending": "Awaiting approval",
+      "activeUntil": "Valid until {{when}}"
+    },
+    "duration": {
+      "label": "Access for",
+      "aria": "Access duration",
+      "option": "{{hours}} h"
+    },
+    "decline": "Decline",
+    "approve": {
+      "open": "Approve",
+      "title": "Approve support access",
+      "body": "{{name}} will see the customer search, list and cards for {{hours}} h, until {{until}}, read-only. Every view is recorded. You can revoke the access at any time.",
+      "submit": "Approve for {{hours}} h",
+      "done": "Approved"
+    },
+    "lapseNote": "Without an answer the request lapses after 24 hours.",
+    "activeNote": "Sees the customer search, list and cards, changes nothing. Every view is recorded.",
+    "revoke": "Revoke access",
+    "revoked": "Revoked",
+    "history": {
+      "label": "History",
+      "column": {
+        "who": "Who",
+        "reason": "Reason",
+        "requested": "Requested",
+        "state": "Status"
+      },
+      "validUntil": "valid until {{when}}",
+      "lapsedAt": "lapsed {{when}}"
+    },
+    "state": {
+      "expired": "Expired",
+      "declined": "Declined",
+      "revoked": "Revoked",
+      "lapsed": "No answer",
+      "pending": "Awaiting approval",
+      "active": "Active"
+    },
+    "empty": "Support has not asked for access yet.",
+    "loadError": "Support access could not be loaded.",
+    "toast": {
+      "approved": "Access for {{name}} is approved.",
+      "declined": "The request is declined.",
+      "revoked": "Support access is revoked."
+    }
+  },
+  "supportSession": {
+    "role": "BookTheSport support",
+    "banner": {
+      "title": "Support access",
+      "rest": " · read-only · until {{until}}"
+    },
+    "ended": {
+      "title": "Support access has ended",
+      "body": "It was valid until {{until}}. Ask for new access in the platform console."
+    }
   }
 }

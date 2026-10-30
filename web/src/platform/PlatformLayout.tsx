@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { Mark, Name } from 'src/components/CentreLogo.styles'
-import { BuildingIcon } from 'src/components/icons/icons'
+import { BuildingIcon, ShieldIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 import { SidebarWho } from 'src/components/SidebarWho'
@@ -10,10 +10,11 @@ import { personInitials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
 import { BrandLogo } from './PlatformLayout.styles'
-import { PLATFORM_CENTRES_ROUTE } from './platformRoutes'
+import { PLATFORM_CENTRES_ROUTE, PLATFORM_SUPPORT_REQUESTS_ROUTE } from './platformRoutes'
 import { usePlatformMe } from './usePlatformMe'
 
-// The platform console's own minimal sidebar (screen-platform-centres): the product mark, Centra, who is signed in.
+// The platform console's own minimal sidebar (screen-platform-centres, G-S2): the product mark, Centra, Moje žádosti,
+// who is signed in.
 export const PlatformLayout = () => {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
@@ -29,6 +30,10 @@ export const PlatformLayout = () => {
           <SideNavLink to={PLATFORM_CENTRES_ROUTE}>
             <BuildingIcon />
             {t('platform.nav.centres')}
+          </SideNavLink>
+          <SideNavLink to={PLATFORM_SUPPORT_REQUESTS_ROUTE}>
+            <ShieldIcon />
+            {t('platform.nav.supportRequests')}
           </SideNavLink>
         </SideNav>
         {me && (

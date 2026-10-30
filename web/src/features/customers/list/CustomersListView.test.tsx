@@ -24,7 +24,7 @@ import {
   tomasAccount,
   tomasDesk,
 } from 'src/test/mocks/customersList.mock'
-import { customerMe, meHandler, staffMe } from 'src/test/mocks/me.mock'
+import { meHandler, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
@@ -34,12 +34,6 @@ import { CustomersListView } from './CustomersListView'
 import type { CustomerListQueryDto, MeDto } from 'src/api/model'
 
 const Card = () => <p>Card {useParams().customerId}</p>
-
-const supportMe: MeDto = {
-  ...customerMe,
-  profile: null,
-  support: { grantId: 'f0000000-0000-4000-8000-000000000001', validUntil: '2026-10-31T14:00:00.000Z' },
-}
 
 const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: { me?: MeDto; route?: string } = {}) => {
   server.use(
@@ -178,7 +172,7 @@ describe('CustomersListView', () => {
     ).toBeInTheDocument()
   })
 
-  it('hides the duplicates banner in a support session', async () => {
+  it('gives a support session the search and the rows only, under its own audit line (G-S3)', async () => {
     server.use(
       listHandler(),
       duplicatesHandler(() => pairs(1)),
@@ -186,6 +180,9 @@ describe('CustomersListView', () => {
     renderList({ me: supportMe })
     await table()
     expect(screen.queryByRole('region', { name: 'Possible duplicates' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Customer group/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Every customer view is recorded.')).toBeInTheDocument()
+    expect(screen.queryByText(/written to the audit log/)).not.toBeInTheDocument()
   })
 
   it('dismisses a pair with a toast and moves on to the next one', async () => {

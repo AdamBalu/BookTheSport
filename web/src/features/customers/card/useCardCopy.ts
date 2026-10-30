@@ -5,20 +5,11 @@ import { useMoney } from 'src/centre/useMoney'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 import { centreToday, formatLocalDate, wallClock } from 'src/utils/localTime'
 import { formatPercent } from 'src/utils/percent'
+import { shortStaffName } from 'src/utils/shortName'
 
 import type { DebtItemDto } from 'src/api/model'
 
 const SEPARATOR = ' · '
-
-const NO_BREAK_SPACE = ' '
-
-// "Petra K." for a staff member's full name (mockup screen-reception-customer-card, kept on one line); a single word
-// stays as it is.
-const shortStaffName = (name: string) => {
-  const words = name.trim().split(/\s+/)
-  const last = words.at(-1)
-  return words.length > 1 && last ? `${words.slice(0, -1).join(' ')}${NO_BREAK_SPACE}${last.charAt(0)}.` : name
-}
 
 // How the card writes days, dates, instants, money and staff names: in the centre's calendar and zone, "Dnes" for its
 // today.

@@ -35,6 +35,7 @@ type SearchPanelProps = {
   failed: boolean
   activeIndex: number
   showFullList: boolean
+  showNewCustomer: boolean
   onRetry: () => void
   onChoose: (index: number) => void
   onHover: (index: number) => void
@@ -61,7 +62,8 @@ const keepFocus = (event: { preventDefault: () => void }) => {
 }
 
 // The floating results (screen-reception-customer-search, G-Q1–G-Q5): skeleton rows on the first load, the previous
-// rows under a progress line on later keystrokes, the hits, the footer and the "Nový zákazník" row.
+// rows under a progress line on later keystrokes, the hits, the footer and, for staff, the "Nový zákazník" row (support
+// reads only, G-S3).
 export const SearchPanel = ({
   listboxId,
   optionId,
@@ -72,6 +74,7 @@ export const SearchPanel = ({
   failed,
   activeIndex,
   showFullList,
+  showNewCustomer,
   onRetry,
   onChoose,
   onHover,
@@ -156,24 +159,26 @@ export const SearchPanel = ({
           )}
         </Footer>
       )}
-      <Divider role="presentation" />
-      <NewRow
-        id={optionId(newIndex)}
-        role="option"
-        aria-selected={activeIndex === newIndex}
-        data-active={activeIndex === newIndex}
-        onMouseDown={keepFocus}
-        onClick={() => {
-          onChoose(newIndex)
-        }}
-        onMouseMove={() => {
-          onHover(newIndex)
-        }}
-      >
-        <PlusIcon />
-        <RowText>{t('customers.search.newCustomer')}</RowText>
-        <span className="caption">{t('customers.search.newCustomerHint')}</span>
-      </NewRow>
+      {showNewCustomer && <Divider role="presentation" />}
+      {showNewCustomer && (
+        <NewRow
+          id={optionId(newIndex)}
+          role="option"
+          aria-selected={activeIndex === newIndex}
+          data-active={activeIndex === newIndex}
+          onMouseDown={keepFocus}
+          onClick={() => {
+            onChoose(newIndex)
+          }}
+          onMouseMove={() => {
+            onHover(newIndex)
+          }}
+        >
+          <PlusIcon />
+          <RowText>{t('customers.search.newCustomer')}</RowText>
+          <span className="caption">{t('customers.search.newCustomerHint')}</span>
+        </NewRow>
+      )}
     </Panel>
   )
 }

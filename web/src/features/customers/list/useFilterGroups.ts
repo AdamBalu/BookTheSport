@@ -9,8 +9,8 @@ export type FilterGroup = Pick<CustomerGroupDto, 'id' | 'name'>
 
 // The groups the list filters by, in their order. The default group is left out: it holds everyone, so as a filter it
 // would change nothing.
-export const useFilterGroups = (): FilterGroup[] => {
-  const groups = useCustomerGroupsGetAll(GROUP_LIST)
+export const useFilterGroups = (enabled: boolean): FilterGroup[] => {
+  const groups = useCustomerGroupsGetAll(GROUP_LIST, { query: { enabled } })
   return (groups.data?.data ?? [])
     .filter((group) => !group.isDefault && group.archivedAt === null)
     .sort((left, right) => left.sortOrder - right.sortOrder)

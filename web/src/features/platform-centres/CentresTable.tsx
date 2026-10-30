@@ -18,6 +18,9 @@ type CentresTableProps = {
   centres: PlatformCentreDto[]
   onInvite: (centre: PlatformCentreDto) => void
   onRestore: (centre: PlatformCentreDto) => void
+  onRequestSupport: (centre: PlatformCentreDto) => void
+  // Centres where the caller already has a pending request or an active grant: no second request (409).
+  openRequestCentreIds: ReadonlySet<string>
 }
 
 const Status = ({ centre }: { centre: PlatformCentreDto }) => {
@@ -40,7 +43,13 @@ const Status = ({ centre }: { centre: PlatformCentreDto }) => {
 }
 
 // The centres of screen-platform-centres: name with its configuration, booking domain, status, actions.
-export const CentresTable = ({ centres, onInvite, onRestore }: CentresTableProps) => {
+export const CentresTable = ({
+  centres,
+  onInvite,
+  onRestore,
+  onRequestSupport,
+  openRequestCentreIds,
+}: CentresTableProps) => {
   const { t } = useTranslation()
   const exportCentre = useCentreExport()
   const settled = useSettled()
@@ -89,6 +98,13 @@ export const CentresTable = ({ centres, onInvite, onRestore }: CentresTableProps
                     onInvite={() => {
                       onInvite(centre)
                     }}
+                    onRequestSupport={
+                      centre.status === 'active' && !openRequestCentreIds.has(centre.id)
+                        ? () => {
+                            onRequestSupport(centre)
+                          }
+                        : undefined
+                    }
                   />
                 </RowActions>
               </td>

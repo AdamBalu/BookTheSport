@@ -5,6 +5,7 @@ export const CloseIcon = createOutlineIcon(<path d="M6 6l12 12M18 6L6 18" />, 'C
 export const ChevronDownIcon = createOutlineIcon(<path d="M6 9l6 6 6-6" />, 'ChevronDownIcon')
 export const ChevronLeftIcon = createOutlineIcon(<path d="M15 6l-6 6 6 6" />, 'ChevronLeftIcon')
 export const ChevronRightIcon = createOutlineIcon(<path d="M9 6l6 6-6 6" />, 'ChevronRightIcon')
+export const ArrowRightIcon = createOutlineIcon(<path d="M5 12h14M13 6l6 6-6 6" />, 'ArrowRightIcon')
 export const SearchIcon = createOutlineIcon(
   <>
     <circle cx="11" cy="11" r="6.5" />

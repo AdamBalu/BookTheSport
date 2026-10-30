@@ -178,9 +178,15 @@ export const mockupTokens = {
   },
   // The sports-and-courts editor (screen-admin-resources): the .ad-split list column and the dialogs it sizes itself.
   catalogue: { listColumnWidth: 300, menuWidth: 240, newActivityDialogWidth: 480, resourceDialogWidth: 560 },
-  // The platform console (screen-platform-centres): the search field, the row menu, the subdomain input and the
-  // restore dialog.
-  console: { searchMaxWidth: 420, menuWidth: 280, subdomainMaxWidth: 260, restoreDialogWidth: 560 },
+  // The platform console (screen-platform-centres): the search field, the row menu (320 px since it carries
+  // "Požádat o přístup k zákazníkům", G-S2), the subdomain input, the restore and support request dialogs.
+  console: {
+    searchMaxWidth: 420,
+    menuWidth: 320,
+    subdomainMaxWidth: 260,
+    restoreDialogWidth: 560,
+    requestDialogWidth: 560,
+  },
   // The centre home (screen-public-home H1–H11): the sport tiles per size (phone, from 1280 px, from 1800 px; the
   // calendar's breakpoints), the photo per size, its counter, the map thumbnails and the info rows; tablets from 768 px.
   publicHome: {

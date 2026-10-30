@@ -18,7 +18,8 @@
     "myBookingsTab": "Moje",
     "book": "Rezervace",
     "desk": "Recepce",
-    "customers": "Zákazníci"
+    "customers": "Zákazníci",
+    "supportAccess": "Přístup podpory"
   },
   "languages": {
     "cs": "Čeština",
@@ -179,6 +180,15 @@
     "notFound": {
       "title": "Stránka nenalezena",
       "body": "Tahle stránka tu není. Zkontrolujte adresu."
+    },
+    "instant": {
+      "today": "dnes {{time}}",
+      "todayStart": "Dnes {{time}}",
+      "yesterday": "včera {{time}}",
+      "yesterdayStart": "Včera {{time}}",
+      "tomorrow": "zítra v {{time}}",
+      "tomorrowStart": "Zítra v {{time}}",
+      "date": "{{date}} {{time}}"
     }
   },
   "errors": {
@@ -291,7 +301,10 @@
     "MERGE_SAME_PROFILE": "Profil nejde sloučit sám se sebou.",
     "MERGE_BOTH_SIGNED_IN": "Oba profily mají vlastní účet, sloučit je nejde.",
     "MERGE_ACCOUNT_ON_DUPLICATE": "Profil s účtem nejde sloučit do profilu bez účtu.",
-    "NOT_A_DUPLICATE_PAIR": "Tyto profily už nemají stejné telefonní číslo."
+    "NOT_A_DUPLICATE_PAIR": "Tyto profily už nemají stejné telefonní číslo.",
+    "SUPPORT_REQUEST_OPEN": "U tohoto centra už máte otevřenou žádost nebo platný přístup.",
+    "SUPPORT_GRANT_NOT_PENDING": "Žádost mezitím vyřídil někdo jiný, nebo propadla.",
+    "SUPPORT_GRANT_NOT_ACTIVE": "Přístup mezitím skončil."
   },
   "components": {
     "select": {
@@ -740,7 +753,8 @@
     "role": "Správce platformy",
     "nav": {
       "label": "Navigace platformy",
-      "centres": "Centra"
+      "centres": "Centra",
+      "supportRequests": "Moje žádosti"
     },
     "centres": {
       "title": "Centra",
@@ -791,7 +805,8 @@
         "export": "Exportovat data",
         "restore": "Obnovit ze zálohy",
         "restoreHint": "Nejprve pozastavte centrum",
-        "invite": "Pozvat správce"
+        "invite": "Pozvat správce",
+        "requestSupport": "Požádat o přístup k zákazníkům"
       },
       "toast": {
         "suspended": "Centrum {{name}} je pozastavené.",
@@ -857,6 +872,42 @@
       "submitting": "Obnovuji…",
       "completed": "Data centra {{name}} jsou obnovená. Centrum zůstává pozastavené.",
       "failed": "Obnovení se nepodařilo. {{reason}}"
+    },
+    "supportRequest": {
+      "title": "Požádat o přístup k zákazníkům",
+      "reason": "Důvod",
+      "reasonTooShort": "Popište důvod aspoň deseti znaky.",
+      "note": "Důvod uvidí správce centra. Přístup schvaluje na 24, 48 nebo 72 hodin a jen pro čtení: vyhledávání, seznam a karty zákazníků.",
+      "submit": "Odeslat žádost",
+      "done": "Odesláno",
+      "sent": "Žádost čeká na schválení správcem centra {{name}}."
+    },
+    "supportRequests": {
+      "title": "Moje žádosti",
+      "subtitle": "Přístup k zákazníkům centra · jen pro čtení",
+      "column": {
+        "centre": "Centrum",
+        "reason": "Důvod",
+        "requested": "Požádáno",
+        "state": "Stav",
+        "actions": "Akce"
+      },
+      "state": {
+        "active": "Schváleno",
+        "pending": "Čeká na schválení",
+        "declined": "Zamítnuto",
+        "expired": "Vypršelo",
+        "lapsed": "Bez odpovědi",
+        "revoked": "Zrušeno centrem"
+      },
+      "validUntil": "platí do {{when}}",
+      "lapses": "propadne {{when}}",
+      "open": "Otevřít centrum",
+      "loadError": "Žádosti se nepodařilo načíst.",
+      "empty": {
+        "title": "Zatím žádné žádosti",
+        "body": "O přístup k zákazníkům centra požádáte v nabídce ⋯ u centra."
+      }
     }
   },
   "openingHours": {
@@ -2024,7 +2075,8 @@
     "forQuery_many": "{{count, number}} zákazníků pro „{{query}}“",
     "forQuery_other": "{{count, number}} zákazníků pro „{{query}}“",
     "loadError": "Seznam zákazníků se nepodařilo načíst.",
-    "audit": "Každé otevření karty zákazníka se zapisuje do audit logu."
+    "audit": "Každé otevření karty zákazníka se zapisuje do audit logu.",
+    "supportAudit": "Každé zobrazení zákazníka zaznamenáváme."
   },
   "customerMerge": {
     "title": "Sloučit profily",
@@ -2069,5 +2121,79 @@
     },
     "done": "Profil {{duplicate}} je sloučený do profilu {{survivor}}.",
     "loadError": "Náhled sloučení se nepodařilo načíst."
+  },
+  "supportAccess": {
+    "title": "Přístup podpory",
+    "subtitle": "Podpora BookTheSport vidí vaše zákazníky jen s vaším souhlasem a jen pro čtení",
+    "pending": {
+      "label": "Čeká na vás"
+    },
+    "active": {
+      "label": "Aktivní přístup"
+    },
+    "grantee": "{{name}} · podpora BookTheSport",
+    "deletedAccount": "Smazaný účet",
+    "requested": "žádost {{when}}",
+    "approved": "schváleno",
+    "approvedBy": "schváleno · {{name}}",
+    "reason": "„{{reason}}“",
+    "badge": {
+      "pending": "Čeká na schválení",
+      "activeUntil": "Platí do {{when}}"
+    },
+    "duration": {
+      "label": "Přístup na",
+      "aria": "Délka přístupu",
+      "option": "{{hours}} h"
+    },
+    "decline": "Zamítnout",
+    "approve": {
+      "open": "Schválit",
+      "title": "Schválit přístup podpory",
+      "body": "{{name}} uvidí na {{hours}} h, do {{until}}, vyhledávání, seznam a karty zákazníků, jen pro čtení. Každé zobrazení zaznamenáme. Přístup můžete kdykoli zrušit.",
+      "submit": "Schválit na {{hours}} h",
+      "done": "Schváleno"
+    },
+    "lapseNote": "Bez odpovědi žádost po 24 hodinách propadne.",
+    "activeNote": "Vidí vyhledávání, seznam a karty zákazníků, nic nemění. Každé zobrazení zaznamenáváme.",
+    "revoke": "Zrušit přístup",
+    "revoked": "Zrušeno",
+    "history": {
+      "label": "Historie",
+      "column": {
+        "who": "Kdo",
+        "reason": "Důvod",
+        "requested": "Požádáno",
+        "state": "Stav"
+      },
+      "validUntil": "platilo do {{when}}",
+      "lapsedAt": "propadlo {{when}}"
+    },
+    "state": {
+      "expired": "Vypršelo",
+      "declined": "Zamítnuto",
+      "revoked": "Zrušeno",
+      "lapsed": "Bez odpovědi",
+      "pending": "Čeká na schválení",
+      "active": "Aktivní"
+    },
+    "empty": "Podpora zatím o přístup nežádala.",
+    "loadError": "Přístup podpory se nepodařilo načíst.",
+    "toast": {
+      "approved": "Přístup pro {{name}} je schválený.",
+      "declined": "Žádost je zamítnutá.",
+      "revoked": "Přístup podpory je zrušený."
+    }
+  },
+  "supportSession": {
+    "role": "Podpora BookTheSport",
+    "banner": {
+      "title": "Přístup podpory",
+      "rest": " · jen čtení · do {{until}}"
+    },
+    "ended": {
+      "title": "Přístup podpory skončil",
+      "body": "Platil do {{until}}. O nový přístup požádejte v konzoli platformy."
+    }
   }
 }

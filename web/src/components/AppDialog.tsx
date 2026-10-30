@@ -4,17 +4,9 @@ import { Button, IconButton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
-import {
-  Actions,
-  ConfirmLabels,
-  DangerButton,
-  ExtraAction,
-  Frame,
-  Header,
-  SecondaryButton,
-  Surface,
-} from './AppDialog.styles'
-import { CheckIcon, CloseIcon } from './icons/icons'
+import { Actions, DangerButton, ExtraAction, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
+import { ConfirmLabel } from './ConfirmLabel'
+import { CloseIcon } from './icons/icons'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
 
@@ -103,13 +95,7 @@ export const AppDialog = ({
                 submitLabel
               )
             ) : (
-              <ConfirmLabels>
-                <span aria-hidden={done}>{submitLabel}</span>
-                <span className="done" aria-hidden={!done}>
-                  <CheckIcon />
-                  {doneLabel}
-                </span>
-              </ConfirmLabels>
+              <ConfirmLabel label={submitLabel} doneLabel={doneLabel} done={done} />
             )}
           </Submit>
         </Actions>

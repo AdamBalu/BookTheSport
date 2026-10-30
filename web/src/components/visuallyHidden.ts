@@ -1,4 +1,4 @@
-import type { CSSObject } from '@mui/material/styles'
+import { type CSSObject, styled } from '@mui/material/styles'
 
 // Kept in the accessibility tree, never painted.
 export const visuallyHidden: CSSObject = {
@@ -12,3 +12,6 @@ export const visuallyHidden: CSSObject = {
   whiteSpace: 'nowrap',
   border: 0,
 }
+
+// A text for screen readers only (a table's unlabelled action column).
+export const HiddenText = styled('span')(visuallyHidden)

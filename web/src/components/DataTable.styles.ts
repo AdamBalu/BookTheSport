@@ -37,3 +37,6 @@ export const DataTable = styled('table')(({ theme }) => ({
   '& td.tnum': { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
   '& td.muted': { color: theme.vars.palette.text.secondary, whiteSpace: 'nowrap' },
 }))
+
+// A cell of free text (a reason, a note) that wraps, where the table's other cells stay on one line.
+export const WrapCell = styled('td')({ '&&': { whiteSpace: 'normal' } })

@@ -1,5 +1,5 @@
 import { Button, Dialog } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { styled, type Theme } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
 import { layout } from 'src/app/theme'
@@ -20,15 +20,18 @@ export const Header = styled('div')(({ theme }) => ({
   margin: theme.spacing(-3, -3, 0, 0),
 }))
 
+// The confirm interaction's done state: the button calms into the success tint and takes no second press.
+const confirmed = (theme: Theme) => ({
+  backgroundColor: theme.vars.palette.successTint,
+  color: theme.vars.palette.accentStrong,
+  pointerEvents: 'none' as const,
+})
+
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   justifyContent: 'flex-end',
   gap: theme.spacing(layout.gap),
-  '& [data-done="true"]': {
-    backgroundColor: theme.vars.palette.successTint,
-    color: theme.vars.palette.accentStrong,
-    pointerEvents: 'none',
-  },
+  '& [data-done="true"]': confirmed(theme),
 }))
 
 // The confirm interaction's two labels in one grid cell, so the button keeps the wider one's width: the first fades
@@ -68,3 +71,8 @@ export const DangerButton = styled(Button)(({ theme }) => ({
 export const Frame = styled(Dialog, { shouldForwardProp: (prop) => prop !== 'paperWidth' })<{ paperWidth?: number }>(
   ({ paperWidth }) => (paperWidth === undefined ? {} : { '& .MuiDialog-paper': { maxWidth: paperWidth } }),
 )
+
+// A secondary action that confirms in place outside a dialog (mockup data-confirm on a card's .btn.secondary).
+export const ConfirmSecondaryButton = styled(SecondaryButton)(({ theme }) => ({
+  '&[data-done="true"]': confirmed(theme),
+}))

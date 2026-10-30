@@ -14,15 +14,19 @@ import {
   walkInFailsHandler,
   walkInHandler,
 } from 'src/test/mocks/customers.mock'
+import { meHandler, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { CustomerSearchField } from './CustomerSearchField'
 
+import type { MeDto } from 'src/api/model'
+
 const Card = () => <p>Card {useLocation().pathname.split('/').pop()}</p>
 const List = () => <p>List {String((useLocation().state as { query?: string } | null)?.query)}</p>
 
-const renderSearch = () => {
+const renderSearch = (me: MeDto = staffMe('reception')) => {
+  server.use(meHandler(() => me))
   const user = userEvent.setup()
   renderWithProviders(
     <Routes>
@@ -120,6 +124,16 @@ describe('CustomerSearchField', () => {
 
     expect(await screen.findByText('No one found for “xyz123”')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /New customer/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('offers platform support no new customer (G-S3)', async () => {
+    server.use(searchHandler(noHits))
+    const { user, field } = renderSearch(supportMe)
+
+    await user.type(field, 'xyz123')
+
+    expect(await screen.findByText('No one found for “xyz123”')).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /New customer/ })).not.toBeInTheDocument()
   })
 
   it('shows a failed search with a retry', async () => {

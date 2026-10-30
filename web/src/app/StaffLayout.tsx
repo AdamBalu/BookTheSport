@@ -11,6 +11,7 @@ import {
   CourtIcon,
   ListIcon,
   PaletteIcon,
+  ShieldIcon,
   StudentIcon,
   TagIcon,
   UserIcon,
@@ -31,6 +32,7 @@ import {
   ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
+  ADMIN_SUPPORT_ACCESS_ROUTE,
   CUSTOMERS_ROUTE,
 } from './routes'
 import { NavCaption, SidebarLogo } from './StaffLayout.styles'
@@ -93,6 +95,10 @@ export const StaffLayout = () => {
             <SideNavLink to={ADMIN_STAFF_ROUTE}>
               <UserIcon />
               {t('nav.staff')}
+            </SideNavLink>
+            <SideNavLink to={ADMIN_SUPPORT_ACCESS_ROUTE}>
+              <ShieldIcon />
+              {t('nav.supportAccess')}
             </SideNavLink>
           </SideNav>
         )}

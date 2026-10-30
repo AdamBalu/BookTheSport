@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
-import { usePlatformCentresGetAll, usePlatformCentresGetSummary } from 'src/api/endpoints/platform/platform'
+import {
+  usePlatformCentresGetAll,
+  usePlatformCentresGetSummary,
+  useSupportRequestsGetMine,
+} from 'src/api/endpoints/platform/platform'
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
 import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -17,6 +21,7 @@ import { SearchField, Toolbar } from './CentresView.styles'
 import { CreateCentreDialog } from './CreateCentreDialog'
 import { InviteAdminDialog } from './InviteAdminDialog'
 import { RestoreDialog } from './RestoreDialog'
+import { SupportRequestDialog } from './SupportRequestDialog'
 
 import type { CentreStatus, PlatformCentreDto } from 'src/api/model'
 
@@ -35,6 +40,7 @@ export const CentresView = () => {
   const [creating, setCreating] = useState(false)
   const [inviting, setInviting] = useState<PlatformCentreDto | null>(null)
   const [restoring, setRestoring] = useState<PlatformCentreDto | null>(null)
+  const [requesting, setRequesting] = useState<PlatformCentreDto | null>(null)
   const query = search.trim()
   const centres = usePlatformCentresGetAll(
     {
@@ -45,6 +51,11 @@ export const CentresView = () => {
     { query: { placeholderData: keepPreviousData } },
   )
   const summary = usePlatformCentresGetSummary().data
+  const openRequestCentreIds = new Set(
+    (useSupportRequestsGetMine().data ?? [])
+      .filter((request) => request.state === 'pending' || request.state === 'active')
+      .map((request) => request.centre.id),
+  )
 
   return (
     <>
@@ -132,7 +143,13 @@ export const CentresView = () => {
             message={t('platform.centres.empty.body')}
           />
         ) : (
-          <CentresTable centres={centres.data.data} onInvite={setInviting} onRestore={setRestoring} />
+          <CentresTable
+            centres={centres.data.data}
+            onInvite={setInviting}
+            onRestore={setRestoring}
+            onRequestSupport={setRequesting}
+            openRequestCentreIds={openRequestCentreIds}
+          />
         ))}
       <CreateCentreDialog
         open={creating}
@@ -150,6 +167,12 @@ export const CentresView = () => {
         centre={restoring}
         onClose={() => {
           setRestoring(null)
+        }}
+      />
+      <SupportRequestDialog
+        centre={requesting}
+        onClose={() => {
+          setRequesting(null)
         }}
       />
     </>

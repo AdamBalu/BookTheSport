@@ -128,6 +128,11 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 
 - [ ] List of centres, suspend and reactivate a centre, create a centre.
 - [ ] The suspended centre `zapad` shows its "not available" page to customers.
+- [ ] **Support access** (platform console, then `jih` as `test-centre-admin`, then `jih` as `test-platform-admin`):
+  - Sportcentrum Jih's ⋯ → "Požádat o přístup k zákazníkům", a reason of 10+ characters, "Odeslat žádost" turns into "Odesláno"; "Moje žádosti" shows it "Čeká na schválení" with when it lapses. The ⋯ item is gone for jih now, and never shown on a suspended centre.
+  - `http://jih.localhost:4173/admin/support-access` (Nastavení › Přístup podpory): the request under "Čeká na vás"; pick 24 / 48 / 72 h, "Schválit" opens a confirm dialog, "Schválit na 24 h". The grant moves to "Aktivní přístup" with "Platí do …".
+  - Back in "Moje žádosti" the request reads "Schváleno" with "Otevřít centrum". Open `http://jih.localhost:4173/customers` and sign in as `test-platform-admin`: the banner "Přístup podpory · jen čtení · do …", only "Zákazníci" in the sidebar, no group filter, no duplicates, no "Nový zákazník". Search `svobodova`, open Eva: no edit, ⋯, add or verify controls.
+  - As the centre admin, "Zrušit přístup" turns into "Zrušeno" and the grant moves to Historie. Support's next search shows "Přístup podpory skončil".
 
 ## 3. Coming next (not testable yet)
 
