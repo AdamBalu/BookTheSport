@@ -66,5 +66,3 @@ export const lengthsBetween = (slot: number, from: number, to = activitiesUpdate
 }
 
 export const horizonChoices = (current: number) => [...new Set([...HORIZON_DAYS, current])].sort((a, b) => a - b)
-
-export const capitalize = (text: string, locale: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)

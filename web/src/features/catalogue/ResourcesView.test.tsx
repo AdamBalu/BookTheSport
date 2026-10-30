@@ -87,6 +87,64 @@ describe('ResourcesView', () => {
     expect(tenis.getByText(/A multi-purpose court belongs to several sports/)).toBeInTheDocument()
   })
 
+  it('paints the badges, the pressed lengths and the online toggle from the theme’s variables', async () => {
+    const { user } = renderResources()
+    await page()
+
+    expect(within(card('Booking length and horizon')).getByRole('button', { name: '30 min' })).toHaveStyle({
+      backgroundColor: 'var(--mui-palette-primary-main)',
+      color: 'var(--mui-palette-primary-contrastText)',
+    })
+    const toggle = await within(card('Add-ons')).findByRole('switch', { name: 'Offer online: Míče' })
+    expect(toggle).toBeChecked()
+    expect(toggle.closest('.MuiSwitch-root')?.querySelector('.MuiSwitch-track')).toHaveStyle({
+      backgroundColor: 'var(--mui-palette-primary-main)',
+    })
+
+    await user.click(sport('Tenis'))
+    expect(within(card('Courts for tenis')).getByText('Nohejbal')).toHaveStyle({
+      backgroundColor: 'var(--mui-palette-accentTint)',
+      color: 'var(--mui-palette-accentStrong)',
+    })
+    await user.click(sport('Beach volejbal'))
+    expect(within(card('Courts for beach volejbal')).getAllByText('Seasonal')[0]).toHaveStyle({
+      backgroundColor: 'var(--mui-palette-background-default)',
+      color: 'var(--mui-palette-text-secondary)',
+    })
+  })
+
+  it('asks before archiving the default-selected sport with unsaved changes and keeps it selected', async () => {
+    const { user, store } = renderResources()
+    await page()
+    await pick(user, /^Book ahead: 14 days/, '21 days')
+
+    await user.click(screen.getByRole('button', { name: 'More actions: Squash' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Archive' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(store.writes('POST', `/api/catalogue/activities/${SQUASH}/archive`)).toEqual([])
+    expect(screen.getByRole('button', { name: 'Book ahead: 21 days' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'More actions: Squash' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Archive' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }))
+
+    expect(await screen.findByText('Squash is archived.')).toBeInTheDocument()
+    expect(store.writes('POST', `/api/catalogue/activities/${SQUASH}/archive`)).toHaveLength(1)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Archived (1)' })).toHaveAttribute('aria-expanded', 'true')
+    })
+    expect(sport('Squash')).toBeChecked()
+    expect(sport('Squash')).toHaveAccessibleName(/Archived$/)
+    expect(screen.getByRole('heading', { name: 'Squash', level: 2 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Book ahead: 14 days' })).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+  })
+
   it('is for centre admins only: reception gets the forbidden page, an admin the editor', async () => {
     renderResources({ role: 'reception' })
     expect(await screen.findByText('You do not have access to this page.')).toBeInTheDocument()

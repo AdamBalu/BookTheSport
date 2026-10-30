@@ -1,4 +1,4 @@
-import { minuteOfDay, wallClock } from './localTime'
+import { formatMmdd, minuteOfDay, parseMmdd, wallClock } from './localTime'
 
 describe('minuteOfDay', () => {
   it("reads an instant on the centre's clock, whatever the browser's zone", () => {
@@ -24,5 +24,36 @@ describe('wallClock', () => {
   it("gives the centre's calendar day, not the browser's", () => {
     expect(wallClock('2026-10-29T23:30:00.000Z', 'Europe/Prague')).toEqual({ date: '2026-10-30', minute: 30 })
     expect(new Date('2026-10-29T23:30:00.000Z').getDate()).toBe(29)
+  })
+})
+
+describe('season days (MMDD)', () => {
+  it.each([
+    ['1. 5.', 501],
+    ['30. 9.', 930],
+    ['1.5', 501],
+    ['1/10', 1001],
+    [' 31. 12. ', 1231],
+    ['29. 2.', 229],
+    ['0. 5.', null],
+    ['32. 1.', null],
+    ['31. 4.', null],
+    ['30. 2.', null],
+    ['1/13', null],
+    ['1. 0.', null],
+    ['1. 5. 2026', null],
+    ['', null],
+  ])('reads %j as %j', (text, mmdd) => {
+    expect(parseMmdd(text)).toBe(mmdd)
+  })
+
+  it.each([
+    [501, '1. 5.'],
+    [930, '30. 9.'],
+    [1231, '31. 12.'],
+    [229, '29. 2.'],
+  ])('writes %j as %j and reads it back', (mmdd, text) => {
+    expect(formatMmdd(mmdd)).toBe(text)
+    expect(parseMmdd(formatMmdd(mmdd))).toBe(mmdd)
   })
 })

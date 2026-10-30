@@ -21,10 +21,11 @@ import { Grid2 } from 'src/components/Grid2'
 import { CourtIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
+import { capitalize } from 'src/utils/capitalize'
 import { resourceLabel } from 'src/utils/resourceLabel'
 
 import { ArchiveButton } from './ArchiveButton'
-import { capitalize, isOutdoorActivity } from './catalogue.format'
+import { isOutdoorActivity } from './catalogue.format'
 import {
   NO_SURFACE,
   resourceBody,

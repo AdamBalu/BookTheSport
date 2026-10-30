@@ -57,7 +57,9 @@ export const ActivityList = ({ activities, archived, resources, selectedId, onSe
   return (
     <ListColumn role="radiogroup" aria-label={t('catalogue.listLabel')}>
       <ListSurface>{activities.map(row)}</ListSurface>
-      <ArchivedTail count={archived.length}>{archived.map(row)}</ArchivedTail>
+      <ArchivedTail count={archived.length} holdsSelection={archived.some((activity) => activity.id === selectedId)}>
+        {archived.map(row)}
+      </ArchivedTail>
     </ListColumn>
   )
 }

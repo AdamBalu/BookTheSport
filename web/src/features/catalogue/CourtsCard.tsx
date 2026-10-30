@@ -93,7 +93,11 @@ export const CourtsCard = ({ activity, activities, resources, onOpen }: CourtsCa
       ) : (
         <ListSurface>{courts.map(row)}</ListSurface>
       )}
-      <ArchivedTail count={archived.length}>{archived.map(row)}</ArchivedTail>
+      {withArchived.isError ? (
+        <EmptyNote role="alert">{t('catalogue.courts.archivedError')}</EmptyNote>
+      ) : (
+        <ArchivedTail count={archived.length}>{archived.map(row)}</ArchivedTail>
+      )}
       {courts.some(isMultiPurpose) && (
         <Typography variant="caption" component="p">
           {t('catalogue.courts.multiNote')}

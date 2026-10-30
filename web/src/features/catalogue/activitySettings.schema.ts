@@ -13,8 +13,13 @@ import type { ActivityDto, UpdateActivityDto, UpdateActivityDtoSlotMinutes } fro
 
 const SLOT_VALUE = { '15': 15, '30': 30, '60': 60 } as const satisfies Record<SlotMinutes, UpdateActivityDtoSlotMinutes>
 
-// A sport's, court's or add-on's name: plain text of the generated length, not blank (the api trims it).
-export const catalogueName = (max: number) => plainText(max).refine((name) => name.trim() !== '', 'validation.required')
+// A sport's, court's or add-on's name measured as the api stores it (NFC, trimmed): plain text of the generated
+// length, not blank.
+export const catalogueName = (max: number) =>
+  z
+    .string()
+    .transform((name) => name.normalize('NFC').trim())
+    .pipe(plainText(max).refine((name) => name !== '', 'validation.required'))
 
 export const newActivitySchema = z.object({
   name: catalogueName(activitiesCreateBodyNameMax),

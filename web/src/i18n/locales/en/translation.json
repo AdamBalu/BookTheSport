@@ -526,7 +526,8 @@
       "outdoor": "Outdoor",
       "indoor": "Indoor",
       "floodlights": "floodlights",
-      "allYear": "all year"
+      "allYear": "all year",
+      "archivedError": "The archived courts could not be loaded."
     },
     "surface": {
       "clay": "clay",
@@ -545,6 +546,7 @@
       "activities": "Sports",
       "activitiesHeading": "A court can serve several sports",
       "activitiesRequired": "Choose at least one sport.",
+      "activitiesTooMany": "A court can serve at most 10 sports.",
       "surface": "Surface",
       "surfaceNone": "Not stated",
       "placement": "Location",

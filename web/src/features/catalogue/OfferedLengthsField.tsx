@@ -13,7 +13,8 @@ import { LengthChips } from './ResourcesView.styles'
 import type { ActivitySettingsValues } from './activitySettings.schema'
 
 // G1 "Nabízené délky": one pill per slot multiple from the shortest to the longest booking, several may be marked
-// (a short fixed set, so chips). At the api's maximum the unmarked ones rest disabled.
+// (a short fixed set, so chips), kept sorted so marking a length off and on again is no change. At the api's
+// maximum the unmarked ones rest disabled.
 export const OfferedLengthsField = ({ control }: { control: Control<ActivitySettingsValues> }) => {
   const { t } = useTranslation()
   const labelId = useId()
@@ -41,7 +42,11 @@ export const OfferedLengthsField = ({ control }: { control: Control<ActivitySett
                     aria-pressed={on}
                     disabled={!on && full}
                     onClick={() => {
-                      field.onChange(on ? field.value.filter((value) => value !== length) : [...field.value, length])
+                      field.onChange(
+                        on
+                          ? field.value.filter((value) => value !== length)
+                          : [...field.value, length].sort((a, b) => a - b),
+                      )
                     }}
                   >
                     {t('catalogue.minutes', { count: length })}

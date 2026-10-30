@@ -1,3 +1,5 @@
+import { capitalize } from 'src/utils/capitalize'
+
 import { dateLocale, type Dayjs } from './dayjs'
 
 const NOON = 12
@@ -7,8 +9,6 @@ const asCalendarDate = (day: Dayjs) => new Date(Date.UTC(day.year(), day.month()
 
 const format = (locale: string, options: Intl.DateTimeFormatOptions) => (day: Dayjs) =>
   new Intl.DateTimeFormat(dateLocale(locale), { ...options, timeZone: 'UTC' }).format(asCalendarDate(day))
-
-const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 
 export const isoDate = (day: Dayjs) => day.format('YYYY-MM-DD')
 

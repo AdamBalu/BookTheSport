@@ -8,29 +8,32 @@ import { ArchivedButton } from './ResourcesView.styles'
 
 import type { ReactNode } from 'react'
 
-type ArchivedTailProps = { count: number; children: ReactNode }
+type ArchivedTailProps = { count: number; holdsSelection?: boolean; children: ReactNode }
 
-// G5: archived items stay behind "Archivované (N)" (collapsed at first); they are never deleted.
-export const ArchivedTail = ({ count, children }: ArchivedTailProps) => {
+// G5: archived items stay behind "Archivované (N)" (collapsed at first); they are never deleted. A tail holding the
+// selected item stays open, so the selection never hides.
+export const ArchivedTail = ({ count, holdsSelection = false, children }: ArchivedTailProps) => {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const listId = useId()
+  const shown = open || holdsSelection
   if (count === 0) return null
   return (
     <>
       <ArchivedButton
         variant="text"
         size="small"
-        aria-expanded={open}
+        aria-expanded={shown}
         aria-controls={listId}
         endIcon={<ChevronDownIcon />}
+        disabled={holdsSelection}
         onClick={() => {
           setOpen((current) => !current)
         }}
       >
         {t('catalogue.archived', { count })}
       </ArchivedButton>
-      {open && <ListSurface id={listId}>{children}</ListSurface>}
+      {shown && <ListSurface id={listId}>{children}</ListSurface>}
     </>
   )
 }

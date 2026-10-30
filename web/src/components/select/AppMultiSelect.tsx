@@ -18,7 +18,6 @@ type AppMultiSelectProps<V extends string> = {
   options: readonly AppSelectOption<V>[]
   heading?: string
   sheetTitle: string
-  placeholder?: string
   field?: boolean
   onSurface?: boolean
 }
@@ -35,7 +34,6 @@ export const AppMultiSelect = <V extends string>({
   options,
   heading,
   sheetTitle,
-  placeholder,
   field = false,
   onSurface = false,
 }: AppMultiSelectProps<V>) => {
@@ -92,11 +90,11 @@ export const AppMultiSelect = <V extends string>({
     <>
       <SurfaceTrigger
         aria-haspopup="listbox"
-        aria-label={t('components.select.trigger', { label, value: text || (placeholder ?? '') })}
+        aria-label={t('components.select.trigger', { label, value: text })}
         expanded={anchorEl !== null}
         field={field}
         onSurface={onSurface}
-        text={text || placeholder}
+        text={text}
         onClick={open}
       />
       <ResponsiveSurface

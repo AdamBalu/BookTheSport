@@ -240,5 +240,9 @@ describe('the add-ons', () => {
     await user.click(await card('Add-ons').findByRole('button', { name: 'Archived (1)' }))
     expect(card('Add-ons').getByRole('button', { name: /^Míče .*CZK\s?30.*Archived/ })).toBeInTheDocument()
     expect(card('Add-ons').queryByRole('switch', { name: 'Offer online: Míče' })).not.toBeInTheDocument()
+    expect(card('Add-ons').getByText('Archived')).toHaveStyle({
+      backgroundColor: 'var(--mui-palette-background-default)',
+      color: 'var(--mui-palette-text-secondary)',
+    })
   })
 })

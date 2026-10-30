@@ -27,6 +27,7 @@ import { NewActivityDialog } from './NewActivityDialog'
 import { PickModeCard } from './PickModeCard'
 import { ResourceDialog } from './ResourceDialog'
 import { Split } from './ResourcesView.styles'
+import { useActivityArchive } from './useActivityArchive'
 import { useCatalogueRefresh } from './useCatalogueRefresh'
 import { useItemDialog } from './useItemDialog'
 
@@ -42,7 +43,7 @@ type ActivityEditorProps = {
 }
 
 // The selected sport's settings save together with "Uložit změny"; courts, add-ons and the sport's name save in
-// their dialogs. Switching sports with unsaved settings asks first (D6).
+// their dialogs. Switching or archiving a sport with unsaved settings asks first (D6).
 export const ActivityEditor = ({
   summary,
   activities,
@@ -58,7 +59,9 @@ export const ActivityEditor = ({
   const nameDialog = useItemDialog<ActivityDto>()
   const resourceDialog = useItemDialog<ResourceDto>()
   const addOnDialog = useItemDialog<AddOnDto>()
-  const [pendingSwitch, setPendingSwitch] = useState<string | null>(null)
+  const archiveToggle = useActivityArchive()
+  // What waits for "Zahodit" while the settings have unsaved changes (D6).
+  const [pending, setPending] = useState<(() => void) | null>(null)
   const everyActivity = [...activities, ...archived]
   const form = useForm<ActivitySettingsValues>({
     resolver: zodResolver(activitySettingsSchema),
@@ -66,10 +69,26 @@ export const ActivityEditor = ({
   })
   const { control, getValues, setValue, setError, handleSubmit, reset, trigger, formState } = form
 
+  const guarded = (action: () => void) => {
+    if (formState.isDirty) setPending(() => action)
+    else action()
+  }
   const select = (activityId: string) => {
     if (activityId === selected.id) return
-    if (formState.isDirty) setPendingSwitch(activityId)
-    else onSelect(activityId)
+    guarded(() => {
+      // Two sports may share every setting, so the form is reset explicitly, not by the new `values`.
+      const next = everyActivity.find((activity) => activity.id === activityId)
+      reset(next ? toSettingsValues(next) : undefined)
+      onSelect(activityId)
+    })
+  }
+  // The selection is pinned first: the default (first active) sport would otherwise change under an archive.
+  const toggleArchive = () => {
+    guarded(() => {
+      reset()
+      onSelect(selected.id)
+      archiveToggle(selected)
+    })
   }
   // A new slot snaps the lengths up to its multiples; the offered lengths keep only those still in range.
   const adjustLengths = () => {
@@ -129,6 +148,7 @@ export const ActivityEditor = ({
             onRename={() => {
               nameDialog.show(selected)
             }}
+            onArchiveToggle={toggleArchive}
           />
           <CourtsCard
             activity={selected}
@@ -159,16 +179,13 @@ export const ActivityEditor = ({
       />
       <AddOnDialog open={addOnDialog.open} addOn={addOnDialog.item} activity={selected} onClose={addOnDialog.close} />
       <DiscardChangesDialog
-        open={pendingSwitch !== null}
+        open={pending !== null}
         onKeep={() => {
-          setPendingSwitch(null)
+          setPending(null)
         }}
         onDiscard={() => {
-          // Two sports may share every setting, so the form is reset explicitly, not by the new `values`.
-          const next = everyActivity.find((activity) => activity.id === pendingSwitch)
-          reset(next ? toSettingsValues(next) : undefined)
-          if (pendingSwitch !== null) onSelect(pendingSwitch)
-          setPendingSwitch(null)
+          pending?.()
+          setPending(null)
         }}
       />
     </>

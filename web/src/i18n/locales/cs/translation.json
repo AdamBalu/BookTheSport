@@ -536,7 +536,8 @@
       "outdoor": "Venkovní",
       "indoor": "Krytý",
       "floodlights": "osvětlení",
-      "allYear": "celoročně"
+      "allYear": "celoročně",
+      "archivedError": "Archivované kurty se nepodařilo načíst."
     },
     "surface": {
       "clay": "antuka",
@@ -555,6 +556,7 @@
       "activities": "Sporty",
       "activitiesHeading": "Kurt může sloužit více sportům",
       "activitiesRequired": "Vyberte aspoň jeden sport.",
+      "activitiesTooMany": "Kurt může sloužit nejvýš 10 sportům.",
       "surface": "Povrch",
       "surfaceNone": "Neuvedeno",
       "placement": "Umístění",

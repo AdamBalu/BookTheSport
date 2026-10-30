@@ -25,7 +25,7 @@ export const resourceSchema = ResourcesCreateBody.pick({ floodlights: true })
     activityIds: z
       .array(z.string())
       .min(1, 'catalogue.resource.activitiesRequired')
-      .max(resourcesCreateBodyActivityIdsMax, 'catalogue.resource.activitiesRequired'),
+      .max(resourcesCreateBodyActivityIdsMax, 'catalogue.resource.activitiesTooMany'),
     surface: z.enum(SURFACE_CHOICES),
     placement: z.enum(PLACEMENTS),
     seasonal: z.boolean(),
