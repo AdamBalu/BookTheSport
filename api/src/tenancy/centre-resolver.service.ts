@@ -44,6 +44,12 @@ export class CentreResolver {
   private readonly hits = new Map<string, CacheEntry<CentreRow>>()
   /** Insertion order = recency (a hit is re-inserted); the oldest entry goes first when full. */
   private readonly misses = new Map<string, CacheEntry<null>>()
+  /**
+   * Bumped by `invalidate` per key: a lookup already in flight when its key is invalidated answers what it read, but
+   * never writes that (possibly stale) answer into the cache. Only invalidated keys are kept, so it is bounded by the
+   * centres' slugs and domains, never by attacker-chosen Host headers.
+   */
+  private readonly generations = new Map<string, number>()
 
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
@@ -72,10 +78,12 @@ export class CentreResolver {
     }
 
     beforeLookup?.()
+    const generation = this.generations.get(key) ?? 0
     const centre = await this.txHost.tx.centre.findFirst({
       where: { ...lookup, deletedAt: null },
       select: { id: true, slug: true, timezone: true, currency: true, status: true },
     })
+    if ((this.generations.get(key) ?? 0) !== generation) return centre
     const expiresAt = now + CACHE_TTL_MS
     this.hits.delete(key)
     this.misses.delete(key)
@@ -90,9 +98,22 @@ export class CentreResolver {
 
   /** Drops the cached answer for a slug or a domain, e.g. after a centre or its custom domain changed. */
   invalidate(slugOrDomain: string): void {
-    for (const key of [`slug:${slugOrDomain}`, `domain:${slugOrDomain}`]) {
+    this.drop([`slug:${slugOrDomain}`, `domain:${slugOrDomain}`])
+  }
+
+  /** Drops both cache keys of one centre, its slug and its custom domain (suspend, reactivate). */
+  invalidateCentre(centre: { slug: string; customDomain: string | null }): void {
+    this.drop([
+      cacheKey({ slug: centre.slug }),
+      ...(centre.customDomain === null ? [] : [cacheKey({ customDomain: centre.customDomain })]),
+    ])
+  }
+
+  private drop(keys: string[]): void {
+    for (const key of keys) {
       this.hits.delete(key)
       this.misses.delete(key)
+      this.generations.set(key, (this.generations.get(key) ?? 0) + 1)
     }
   }
 

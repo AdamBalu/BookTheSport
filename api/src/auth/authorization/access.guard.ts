@@ -76,7 +76,9 @@ export class AccessGuard implements CanActivate {
   private checkPlatformAdmin(context: ExecutionContext): true {
     const req = context.switchToHttp().getRequest<Request & { user: AuthenticatedUser }>()
     const { user } = req
-    if (req.hostname !== this.config.platformHost || !user.roles.includes(PLATFORM_ADMIN_ROLE)) {
+    // Host names compare case-insensitively; Express 5 answers undefined for a request without a Host header.
+    const host = (req.hostname as string | undefined)?.toLowerCase()
+    if (host !== this.config.platformHost.toLowerCase() || !user.roles.includes(PLATFORM_ADMIN_ROLE)) {
       throw new NotFoundException(`Cannot ${req.method} ${req.originalUrl}`)
     }
     if (!user.amr.includes(OTP_METHOD)) {

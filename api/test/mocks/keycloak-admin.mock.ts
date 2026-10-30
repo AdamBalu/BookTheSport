@@ -12,8 +12,32 @@ const ADMIN = `${BASE}/admin/realms/${REALM}`
 const CLIENT_ID = 'test-api-admin'
 const CLIENT_SECRET = 'test-api-admin-secret'
 const WEB_CLIENT_ID = 'test-web'
-/** The web client's registered redirect URIs (PUBLIC_WEB_SCHEME / PUBLIC_WEB_PORT in .env.test). */
-const REGISTERED_REDIRECTS = ['http://jih.bookthesport.test/', 'http://sever.bookthesport.test/']
+
+/** The realm's clients the api may see: the web client it writes, and one it must never write (design §12). */
+const WEB_CLIENT_UUID = 'client-uuid-web'
+const MOBILE_CLIENT_UUID = 'client-uuid-mobile'
+const POST_LOGOUT = 'post.logout.redirect.uris'
+const initialClients = (): Record<string, FakeClient> => ({
+  [WEB_CLIENT_UUID]: {
+    id: WEB_CLIENT_UUID,
+    clientId: WEB_CLIENT_ID,
+    publicClient: true,
+    redirectUris: ['http://jih.bookthesport.test/*', 'http://sever.bookthesport.test/*'],
+    webOrigins: ['+'],
+    attributes: {
+      [POST_LOGOUT]: 'http://jih.bookthesport.test/*##http://sever.bookthesport.test/*',
+      'pkce.code.challenge.method': 'S256',
+    },
+  },
+  [MOBILE_CLIENT_UUID]: {
+    id: MOBILE_CLIENT_UUID,
+    clientId: 'test-mobile',
+    publicClient: true,
+    redirectUris: ['bookthesport://*'],
+    webOrigins: [],
+    attributes: {},
+  },
+})
 
 const STAFF_ROLE = { id: 'role-staff', name: 'staff' }
 const PLATFORM_ADMIN_ROLE = { id: 'role-platform-admin', name: 'platform_admin' }
@@ -29,6 +53,15 @@ interface FakeUser {
   enabled: boolean
   credentials: string[]
   realmRoles: string[]
+}
+
+interface FakeClient {
+  id: string
+  clientId: string
+  publicClient: boolean
+  redirectUris: string[]
+  webOrigins: string[]
+  attributes: Record<string, string>
 }
 
 /** One admin API call as the api made it; `txActive` is what `txProbe` answered while the handler ran. */
@@ -60,12 +93,15 @@ class KeycloakAdminFake {
   failSetupEmail = false
   /** The next `createUser` finds the e-mail taken by a concurrent creation: the user appears, the answer is 409. */
   raceCreate = false
-  /** Redirect URIs `execute-actions-email` accepts, like the client's registered list in Keycloak. */
-  registeredRedirects = [...REGISTERED_REDIRECTS]
   deletedCredentials: string[] = []
   /** Bumped by `revokeTokens()`: tokens of an earlier generation answer 401. */
   tokenGeneration = 1
   txProbe: (() => boolean) | null = null
+  clients: Record<string, FakeClient> = initialClients()
+  /** Every `PUT /clients/{id}` the api made, with the body as sent. */
+  clientWrites: { id: string; body: FakeClient }[] = []
+  /** Only `PUT /clients/{id}` answers 500. */
+  failClientUpdate = false
 
   constructor() {
     this.reset()
@@ -79,9 +115,11 @@ class KeycloakAdminFake {
     this.down = false
     this.failSetupEmail = false
     this.raceCreate = false
-    this.registeredRedirects = [...REGISTERED_REDIRECTS]
     this.deletedCredentials = []
     this.txProbe = null
+    this.clients = initialClients()
+    this.clientWrites = []
+    this.failClientUpdate = false
     for (const [username, { subject, email }] of Object.entries(TEST_IDENTITIES) as [
       TestUsername,
       { subject: string; email: string },
@@ -138,6 +176,16 @@ class KeycloakAdminFake {
       // No CLS context reached the handler: the probe cannot tell, and the spec's control case fails.
     }
     this.calls.push({ operation, txActive })
+  }
+
+  /**
+   * Keycloak checks the link target against the web client's registered redirect URIs (PUBLIC_WEB_SCHEME /
+   * PUBLIC_WEB_PORT in .env.test); a trailing `*` is a prefix wildcard.
+   */
+  isWebRedirect(uri: string): boolean {
+    return (this.clients[WEB_CLIENT_UUID]?.redirectUris ?? []).some((pattern) =>
+      pattern.endsWith('*') ? uri.startsWith(pattern.slice(0, -1)) : uri === pattern,
+    )
   }
 
   /** Effective roles: platform_admin is a composite of staff (T1). */
@@ -292,7 +340,7 @@ export const keycloakAdminHandlers = [
         // Keycloak checks the link target against the client's registered redirect URIs.
         if (
           url.searchParams.get('client_id') !== WEB_CLIENT_ID ||
-          !keycloakAdminFake.registeredRedirects.includes(url.searchParams.get('redirect_uri') ?? '')
+          !keycloakAdminFake.isWebRedirect(url.searchParams.get('redirect_uri') ?? '')
         ) {
           return HttpResponse.json({ errorMessage: 'Invalid redirect uri.' }, { status: HttpStatus.BAD_REQUEST })
         }
@@ -306,5 +354,36 @@ export const keycloakAdminHandlers = [
         return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
       }),
     ),
+  ),
+
+  http.get(
+    `${ADMIN}/clients`,
+    admin('ensureWebRedirectHosts', (request) => {
+      const clientId = new URL(request.url).searchParams.get('clientId')
+      return HttpResponse.json(
+        Object.values(keycloakAdminFake.clients).filter((client) => client.clientId === clientId),
+      )
+    }),
+  ),
+
+  http.get(
+    `${ADMIN}/clients/:id`,
+    admin('ensureWebRedirectHosts', (_request, id) => {
+      const client = id ? keycloakAdminFake.clients[id] : undefined
+      return client ? HttpResponse.json(client) : new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
+    }),
+  ),
+
+  http.put(
+    `${ADMIN}/clients/:id`,
+    admin('ensureWebRedirectHosts', async (request, id) => {
+      if (keycloakAdminFake.failClientUpdate)
+        return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
+      if (!id || !keycloakAdminFake.clients[id]) return new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
+      const body = (await request.json()) as FakeClient
+      keycloakAdminFake.clientWrites.push({ id, body })
+      keycloakAdminFake.clients[id] = body
+      return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+    }),
   ),
 ]

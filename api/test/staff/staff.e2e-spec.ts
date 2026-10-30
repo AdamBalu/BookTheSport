@@ -368,7 +368,8 @@ describe('StaffController', () => {
     })
 
     it('links the setup e-mail to the resolved centre: a target Keycloak rejects answers invitationSentAt null', async () => {
-      keycloakAdminFake.registeredRedirects = []
+      const web = keycloakAdminFake.clients['client-uuid-web']
+      if (web) web.redirectUris = []
       const res = await api().post(jih(STAFF)).set(admin()).send(invitation)
       expect(res.status).toBe(201)
       expect(res.body.invitationSentAt).toBeNull()
@@ -625,8 +626,12 @@ describe('StaffController', () => {
 
     it('sends the setup e-mail again to a member who never signed in with 2FA (no transaction open)', async () => {
       const { id } = await memberOf('test-invited-reception')
+      // A reconciler may have revoked `staff` since the invitation (ADR-0035 draft): the resend grants it again.
+      const user = keycloakAdminFake.users.get(TEST_IDENTITIES['test-invited-reception'].subject)
+      if (user) user.realmRoles = []
       const res = await api().post(invitationOf(id)).set('Host', JIH_HOST).set(admin())
       expect(res.status).toBe(204)
+      expect(user?.realmRoles).toEqual(['staff'])
       // No password and no OTP yet (realm export): both are set up.
       expect(keycloakAdminFake.setupEmails).toEqual([
         {

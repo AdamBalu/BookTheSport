@@ -96,11 +96,16 @@ describe('Platform access (design §2, §12)', () => {
     })
 
     it('answers a valid platform token on any other host with 404 (host pinning)', async () => {
+      const otherHosts: Record<string, string>[] = [
+        ...[CENTRE_HOST, 'sportcentrum-jih.test', 'localhost', `x.${platformHost}`].map((host) => ({ Host: host })),
+        // T2 review: X-Forwarded-Host is not trusted from an untrusted hop (TRUST_PROXY), so it cannot spoof the host.
+        { Host: CENTRE_HOST, 'X-Forwarded-Host': platformHost },
+      ]
       for (const { method, url } of platformRoutes()) {
-        for (const host of [CENTRE_HOST, 'sportcentrum-jih.test', 'localhost', `x.${platformHost}`]) {
+        for (const host of otherHosts) {
           const res = await api()
             [method](url)
-            .set({ Host: host, ...platformAdminToken() })
+            .set({ ...host, ...platformAdminToken() })
           expect({ host, url, status: res.status, body: res.body }).toEqual({
             host,
             url,
@@ -110,6 +115,13 @@ describe('Platform access (design §2, §12)', () => {
         }
       }
     })
+  })
+
+  it('compares the platform host case-insensitively', async () => {
+    const res = await api()
+      .get(ME_URL)
+      .set({ Host: platformHost.toUpperCase(), ...platformAdminToken() })
+    expect(res.status).toBe(200)
   })
 
   describe(`[GET] ${ME_URL}`, () => {
@@ -172,6 +184,23 @@ describe('Platform access (design §2, §12)', () => {
       await expect(
         inCls(() => app.get(PlatformDb).run(() => app.get(PlatformDb).run(() => Promise.resolve(1)))),
       ).rejects.toThrow('PlatformDb.run cannot be nested in another transaction.')
+    })
+
+    it('keeps both kinds working in the same CLS context after a caught rejecting PlatformDb.run (T2 review)', async () => {
+      const result = await inCls(async () => {
+        const failed = await app
+          .get(PlatformDb)
+          .run(() => Promise.reject(new Error('step failed')))
+          .catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
+        const jih = await app.get(TenantDb).run(CENTRE_IDS.jih, (tx) => tx.staffMember.count())
+        const all = await app.get(PlatformDb).run((tx) => tx.staffMember.count())
+        return [failed, jih, all]
+      })
+      expect(result).toEqual([
+        'step failed',
+        await db.staffMember.count({ where: { centreId: CENTRE_IDS.jih } }),
+        await db.staffMember.count(),
+      ])
     })
 
     it('runs the steps of one sequence one after another, either kind', async () => {

@@ -1,9 +1,20 @@
 import { Injectable } from '@nestjs/common'
 
-import { KeycloakUser, KeycloakUserRepresentation, NewKeycloakUser } from './keycloak-admin.dto'
+import {
+  KeycloakClientRepresentation,
+  KeycloakUser,
+  KeycloakUserRepresentation,
+  NewKeycloakUser,
+} from './keycloak-admin.dto'
 
 /** Keycloak answers '' or omits a name it does not have. */
 const nonEmpty = (value: string | undefined): string | null => (value === undefined || value === '' ? null : value)
+
+/** Keycloak keeps a client's post-logout redirect URIs in one attribute, `##`-separated. */
+const POST_LOGOUT_REDIRECT_URIS = 'post.logout.redirect.uris'
+const URI_SEPARATOR = '##'
+/** The attribute value "the same as the redirect URIs". */
+const SAME_AS_REDIRECTS = '+'
 
 @Injectable()
 export class KeycloakAdminMapper {
@@ -25,9 +36,34 @@ export class KeycloakAdminMapper {
       username: user.email,
       email: user.email,
       emailVerified: false,
-      firstName: user.firstName,
-      lastName: user.lastName,
+      ...(user.firstName === null ? {} : { firstName: user.firstName }),
+      ...(user.lastName === null ? {} : { lastName: user.lastName }),
       enabled: true,
+    }
+  }
+
+  /**
+   * The client with `uris` added to its redirect and post-logout redirect URIs, every other field as read; null when
+   * nothing is missing. Only ever adds: a URI the realm has is never removed or reordered.
+   */
+  mergeWebClientRedirectUris(
+    client: KeycloakClientRepresentation,
+    uris: string[],
+  ): KeycloakClientRepresentation | null {
+    const redirectUris = client.redirectUris ?? []
+    const attributes = client.attributes ?? {}
+    const logoutValue = attributes[POST_LOGOUT_REDIRECT_URIS] ?? ''
+    const logoutUris = logoutValue === '' ? [] : logoutValue.split(URI_SEPARATOR)
+    const missingRedirects = uris.filter((uri) => !redirectUris.includes(uri))
+    const missingLogouts = logoutValue === SAME_AS_REDIRECTS ? [] : uris.filter((uri) => !logoutUris.includes(uri))
+    if (missingRedirects.length === 0 && missingLogouts.length === 0) return null
+    return {
+      ...client,
+      redirectUris: [...redirectUris, ...missingRedirects],
+      attributes:
+        missingLogouts.length === 0
+          ? attributes
+          : { ...attributes, [POST_LOGOUT_REDIRECT_URIS]: [...logoutUris, ...missingLogouts].join(URI_SEPARATOR) },
     }
   }
 }

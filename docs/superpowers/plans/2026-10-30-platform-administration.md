@@ -172,6 +172,16 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T3b: `@AvailableWhenSuspended()` sits on the class of `CentreContextController` (JSON and `.js`) and `FilesController`. The check runs in `CentreGuard` only once a centre resolved, so `CentreScope('none')` routes (platform, health) never see it. It also runs before the rate limiter, so a suspended centre's requests are not counted.
 - T3b: `route-access-inventory.e2e-spec.ts` pins the allowlist as `<Controller>.<handler>` names (`CentreContextController.get`, `CentreContextController.getScript`, `FilesController.get`), using its own small walker in the spec, because `test/utils/route-inventory.utils.ts` is T3a's.
 - T3b: `CentreContextDto.suspended` is derived (`status === suspended`); `status` stays as it was.
+- T3a: `adminStatus` is `active` once an active `centre_admin` signed in with 2FA, `invited` while one has an invitation out (`invitationSentAt` set), else `none`. A pending membership whose setup e-mail failed counts as `none`, so the row offers "Pozvat správce" (Review Focus 4), and `admin-invitation` resends to that same member.
+- T3a: the platform reaches Keycloak only through `StaffService` (`registerCentreWebHosts`, `invite`, `resendInvitationAt`), so `keycloak-admin-only-from-staff` stays as it is. `StaffModule` now exports `StaffService`.
+- T3a: `admin-invitation` answers its errors (503 `IDENTITY_UNAVAILABLE` when Keycloak or the e-mail fails, 429 within the resend cooldown, 409 `STAFF_EXISTS` for a pending reception with that e-mail). Only `create` swallows the step 2/3 failure.
+- T3a: a new centre's `secondaryColor` is `BASE_DESIGN.light.accentStrong` (`#0B5E54`); the base design defines no secondary colour. The accent is the base accent.
+- T3a: `customDomain` accepts two labels or more, each 1–63 of `[a-z0-9-]`, a subset of the resolver's DOMAIN_FORMAT, so every accepted domain resolves. Besides the base domains and the platform host, a domain under the platform host is refused too.
+- T3a: suspend/reactivate use a conditional `updateMany` (`status <> target`), so two concurrent calls change and audit once. The resolver is invalidated on every call, changed or not. Audit `old/newValues` hold `status` and `suspendedAt`; create audits the configuration columns.
+- T3a: the list orders by name, then id; `search` is a case-insensitive `contains` over name, slug and custom domain, and a blank search is no filter.
+- T3a: `webOriginOf` (`src/utils/web-origin.utils.ts`) builds every centre origin (StaffService, KeycloakAdminService, platform). The Keycloak fake's web-client `redirectUris` is now the only redirect check of `execute-actions-email` (`registeredRedirects` removed; one staff spec case adjusted).
+- T3a (T2 review): the route inventory flags a non-`platformAdmin` route under `/platform` and `platformAdmin` outside it; the guard lower-cases `req.hostname`; the spoofing and rejected-step cases are pinned in `platform-access.e2e-spec.ts`.
+- T3a (T3b review): `CentreResolver` keeps a per-key generation that `invalidate`/`invalidateCentre` bump; a lookup in flight across an invalidation answers what it read but never caches it. `invalidateCentre({ slug, customDomain })` drops both keys and runs after the `PlatformDb` commit. A `CENTRE_SUSPENDED` 503 is logged at warn (`code: CENTRE_SUSPENDED`), no longer as an unhandled error.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -179,6 +189,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T2: test env `PLATFORM_HOST=platform.bookthesport.test` (the test base domain), and the "centre host" in the spec is `jih.bookthesport.test`, not `jih.localhost`; the dev evidence uses `platform.localhost` / `jih.localhost`.
 - T3b: `AllExceptionsFilter` (not in the §10 T3b file list) counts `CENTRE_SUSPENDED` as a deliberate 503: it is logged, not captured. Otherwise every page view of a suspended centre would be a Sentry event.
 - T3b: the 503 body is `{ statusCode: 503, code: 'CENTRE_SUSPENDED', message: 'Service unavailable.' }`, the same generic wording as `IDENTITY_UNAVAILABLE` (ADR-0014).
+- T3a: besides the §10 T3a files, `src/platform/centres/` has `platform-centres.module.ts`, `config.ts` and `platform-centre.enum.ts`, and `site-details.dto.ts` exports its address length limits for `CreateCentreDto`.
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
@@ -186,6 +197,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T2: the regenerated `ErrorCode` enum gains 11 codes; if the web keeps an exhaustive cs/en map, its `verify` needs their copy at the next `generate-api` (T7).
 - T3b: without `invalidate`, a status change shows only after the 60 s resolver cache expires (pinned by a spec case). On the real stack, a psql flip of zapad still answered 503 until the restart.
 - T3b: the 503 is not documented per route in the OpenAPI (it can come from any centre-scoped route); the web handles it through `ErrorCode.CENTRE_SUSPENDED`.
+- T3a: `ensureWebRedirectHosts` serialises in-process only; two replicas creating centres at the same moment can still lose one URI in Keycloak. Every `admin-invitation` re-registers the hosts, so the console repairs it.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -199,3 +211,4 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T1 review → T5 / architect: `customer_consent` is append-only for bts_app, but bts_platform can delete it, so a restore re-keys consent rows. Either revoke DELETE from bts_platform or accept the re-keying and record why.
 - T1 review (LOW): the migration adds the CHECK without backfilling. This is safe today, because every existing row is active.
 - T3b: the shared tree failed `ts:check` on T3a's half-done `keycloak-admin` files, so `npm run verify` ran green in an isolated worktree (HEAD `cb2dc64` plus T3b only). The real-runtime api also ran from that worktree.
+- T3a: PGlite sorts the list in C collation (`Sportcentrum <script>…` first); real PostgreSQL may order names differently. No spec depends on the dev order.

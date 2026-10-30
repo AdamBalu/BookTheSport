@@ -7,7 +7,9 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { AppConfigService } from '../../config/app-config.service'
 import { CustomLogger } from '../../logging/logger.service'
+import { webOriginOf } from '../../utils/web-origin.utils'
 import {
+  KeycloakClientRepresentation,
   KeycloakCredentialRepresentation,
   KeycloakRequiredActionEnum,
   KeycloakRoleRepresentation,
@@ -40,6 +42,9 @@ interface CallOptions {
  */
 @Injectable()
 export class KeycloakAdminService {
+  /** Serialises the read-merge-write of the web client in this process (two creates must not drop each other's URIs). */
+  private webClientWrite: Promise<void> = Promise.resolve()
+
   constructor(
     private readonly http: HttpService,
     private readonly auth: KeycloakAdminAuthService,
@@ -139,6 +144,34 @@ export class KeycloakAdminService {
       },
       data: actions,
     })
+  }
+
+  /**
+   * Design §4 (ADR-0032 draft): adds `<origin>/*` of every host to the web client's redirect and post-logout redirect
+   * URIs (`webOrigins` stays `+`). Read and written under an in-process mutex, the read right before the `PUT`, and
+   * written only when a URI is missing; it never removes one, so a retry is always safe.
+   */
+  ensureWebRedirectHosts(hosts: string[]): Promise<void> {
+    const uris = hosts.map((host) => `${webOriginOf(this.config.publicWeb, host)}/*`)
+    const write = this.webClientWrite.then(() => this.addWebClientRedirectUris(uris))
+    this.webClientWrite = write.catch(() => undefined)
+    return write
+  }
+
+  private async addWebClientRedirectUris(uris: string[]): Promise<void> {
+    const operation = 'ensureWebRedirectHosts'
+    const { webClientId } = this.config.keycloakAdmin
+    const { data: clients } = await this.call<KeycloakClientRepresentation[]>(operation, {
+      method: 'get',
+      url: '/clients',
+      params: { clientId: webClientId },
+    })
+    const listed = clients.find((client) => client.clientId === webClientId)
+    if (!listed) throw this.unavailable(operation, 'the realm has no web client')
+    const url = `/clients/${encodeURIComponent(listed.id)}`
+    const { data: client } = await this.call<KeycloakClientRepresentation>(operation, { method: 'get', url })
+    const merged = this.mapper.mergeWebClientRedirectUris(client, uris)
+    if (merged) await this.call<unknown>(operation, { method: 'put', url, data: merged })
   }
 
   private async call<T>(

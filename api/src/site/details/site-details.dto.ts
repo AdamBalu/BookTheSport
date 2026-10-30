@@ -14,9 +14,9 @@ import { ImageDto } from '../../documents/image.dto'
  */
 const TAGLINE_MAX = 120
 const DESCRIPTION_MAX = 600
-const STREET_MAX = 120
-const POSTAL_CODE_MAX = 12
-const CITY_MAX = 80
+export const STREET_MAX = 120
+export const POSTAL_CODE_MAX = 12
+export const CITY_MAX = 80
 const ADDRESS_NOTE_MAX = 120
 const EMAIL_MAX = 254
 const TEXT_MAX = 50_000

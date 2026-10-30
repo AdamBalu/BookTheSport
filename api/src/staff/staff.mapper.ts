@@ -6,6 +6,9 @@ import { InviteStaffDto, StaffMemberDto, UpdateStaffDto } from './staff.dto'
 
 type StaffMemberWithAccount = StaffMember & { userAccount: UserAccount }
 
+/** What an invitation grants; the names never reach the membership. */
+type StaffGrant = Pick<InviteStaffDto, 'role' | 'canRefund' | 'canExport'>
+
 interface StaffMemberExtra {
   centreId: string
   userAccountId: string
@@ -65,7 +68,7 @@ export class StaffMapper {
     return STAFF_ROLES[role]
   }
 
-  createStaffMemberFromDto(dto: InviteStaffDto, extra: StaffMemberExtra): Prisma.StaffMemberUncheckedCreateInput {
+  createStaffMemberFromDto(dto: StaffGrant, extra: StaffMemberExtra): Prisma.StaffMemberUncheckedCreateInput {
     return {
       centreId: extra.centreId,
       userAccountId: extra.userAccountId,
@@ -78,7 +81,7 @@ export class StaffMapper {
 
   /** A deactivated member invited again: the new role and permissions, active, the setup e-mail still to be sent. */
   reactivateStaffMemberFromDto(
-    dto: InviteStaffDto,
+    dto: StaffGrant,
     extra: Pick<StaffMemberExtra, 'updatedBy'>,
   ): Prisma.StaffMemberUpdateInput {
     return {

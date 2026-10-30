@@ -2,8 +2,10 @@ import { Controller, Get, INestApplication, Module } from '@nestjs/common'
 import { PATH_METADATA } from '@nestjs/common/constants'
 import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core'
 
+import { Public } from '../../src/auth/authentication/public.decorator'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { PLATFORM_TAG } from '../../src/platform/config'
 import { isAvailableWhenSuspendedOf } from '../../src/tenancy/available-when-suspended.decorator'
 import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
 import { createTestApp } from '../create-app'
@@ -54,8 +56,43 @@ class ScopedPlatformController {
   }
 }
 
+/** T2 review: a `/platform` controller that opens one route with `@Public()` (the class rule is overridden). */
+@CentreScope('none')
+@Access.platformAdmin()
+@Controller(`${PLATFORM_TAG}/inventory-probe`)
+class PlatformPublicProbeController {
+  @Get()
+  get(): string {
+    return 'reached'
+  }
+
+  @Public()
+  @Get('public')
+  open(): string {
+    return 'reached'
+  }
+}
+
+/** The reverse: `Access.platformAdmin()`, correctly unscoped, outside `/platform`. */
+@CentreScope('none')
+@Access.platformAdmin()
+@Controller('inventory-platform-elsewhere')
+class PlatformElsewhereController {
+  @Get()
+  get(): string {
+    return 'reached'
+  }
+}
+
 @Module({
-  controllers: [UndeclaredController, InheritingController, UnscopedStaffController, ScopedPlatformController],
+  controllers: [
+    UndeclaredController,
+    InheritingController,
+    UnscopedStaffController,
+    ScopedPlatformController,
+    PlatformPublicProbeController,
+    PlatformElsewhereController,
+  ],
 })
 class InventoryProbeModule {}
 
@@ -71,6 +108,8 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
           { route: 'GET /health', access: 'public' },
           { route: 'GET /centre-context', access: 'public' },
           { route: 'GET /platform/me', access: 'platformAdmin' },
+          { route: 'GET /platform/centres', access: 'platformAdmin' },
+          { route: 'POST /platform/centres/:centreId/admin-invitation', access: 'platformAdmin' },
         ]),
       )
       expect(problems(routes)).toEqual([])
@@ -79,11 +118,16 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
     }
   })
 
-  it('reports undeclared routes, staff routes without a required centre and platform routes with a scope', async () => {
+  it('reports undeclared, unscoped staff, scoped or misplaced platform, and non-platform routes under /platform', async () => {
     const app = await createTestApp({ imports: [InventoryProbeModule] })
     try {
       expect(problems(inventory(app))).toEqual([
         { route: 'GET /inventory-inherited/inherited', access: 'none', problem: 'undeclared' },
+        {
+          route: 'GET /inventory-platform-elsewhere',
+          access: 'platformAdmin',
+          problem: 'platform route outside /platform',
+        },
         {
           route: 'GET /inventory-scoped-platform',
           access: 'platformAdmin',
@@ -96,6 +140,11 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
         },
         { route: 'GET /inventory-undeclared', access: 'none', problem: 'undeclared' },
         { route: 'GET /inventory-unscoped-staff', access: 'staff', problem: 'staff route without a required centre' },
+        {
+          route: 'GET /platform/inventory-probe/public',
+          access: 'public',
+          problem: 'non-platform route under /platform',
+        },
       ])
     } finally {
       await app.close()

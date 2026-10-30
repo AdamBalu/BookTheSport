@@ -1,0 +1,334 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+
+import { CentreStatus, Prisma, StaffRole } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
+import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
+import { AppConfigService } from '../../config/app-config.service'
+import { normalizeEmail } from '../../identity/user-account.service'
+import { CustomLogger } from '../../logging/logger.service'
+import { InvitationSender, StaffInvitation, StaffService } from '../../staff/staff.service'
+import { CentreResolver } from '../../tenancy/centre-resolver.service'
+import { webOriginOf } from '../../utils/web-origin.utils'
+import { PlatformDb, PlatformTx } from '../db/platform-db.service'
+import { PlatformActor } from '../platform-actor.service'
+import {
+  AdminInvitationDto,
+  CreateCentreDto,
+  PlatformCentreDto,
+  PlatformCentreQueryDto,
+  PlatformCentreSummaryDto,
+} from './platform-centre.dto'
+import { CentreAdminStatusEnum } from './platform-centre.enum'
+import { PlatformCentre, PlatformCentreMapper } from './platform-centre.mapper'
+import { reservedSlugsFor } from './reserved-slugs'
+
+const CENTRE_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  customDomain: true,
+  status: true,
+  suspendedAt: true,
+  currency: true,
+  defaultLanguage: true,
+  timezone: true,
+  createdAt: true,
+} as const satisfies Prisma.CentreSelect
+
+const ORDER_BY: Prisma.CentreOrderByWithRelationInput[] = [{ name: 'asc' }, { id: 'asc' }]
+
+/** The audited columns of a centre (configuration only). */
+const auditedCentre = (centre: PlatformCentre): Record<string, unknown> => ({
+  name: centre.name,
+  slug: centre.slug,
+  customDomain: centre.customDomain,
+  status: centre.status,
+  suspendedAt: centre.suspendedAt,
+  currency: centre.currency,
+  defaultLanguage: centre.defaultLanguage,
+  timezone: centre.timezone,
+})
+
+const centreHasAdmin = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.CENTRE_HAS_ADMIN,
+    'This centre already has an active centre admin.',
+  )
+
+const domainNotAllowed = () =>
+  new AppException(
+    HttpStatus.BAD_REQUEST,
+    ErrorCodeEnum.CENTRE_DOMAIN_NOT_ALLOWED,
+    'This domain cannot be a custom domain of a centre.',
+  )
+
+/**
+ * PLT-1 / PLT-2 (design §7). Every method is a sequence of steps, each one `PlatformDb.run` or a call into
+ * `StaffService` (whose own steps are `TenantDb.run`, with Keycloak calls between them), never one inside another.
+ */
+@Injectable()
+export class PlatformCentresService {
+  constructor(
+    private readonly platformDb: PlatformDb,
+    private readonly actor: PlatformActor,
+    private readonly actors: ActorContextStore,
+    private readonly staff: StaffService,
+    private readonly resolver: CentreResolver,
+    private readonly audit: AuditService,
+    private readonly mapper: PlatformCentreMapper,
+    private readonly config: AppConfigService,
+    private readonly logger: CustomLogger,
+  ) {}
+
+  /** One platform transaction, so the page and the count are one snapshot. */
+  list(query: PlatformCentreQueryDto): Promise<{ data: PlatformCentreDto[]; total: number }> {
+    const search = query.search ? { contains: query.search, mode: 'insensitive' as const } : undefined
+    const where: Prisma.CentreWhereInput = {
+      deletedAt: null,
+      ...(query.status !== undefined ? { status: this.mapper.mapCentreStatusFromDto(query.status) } : {}),
+      ...(search ? { OR: [{ name: search }, { slug: search }, { customDomain: search }] } : {}),
+    }
+    return this.platformDb.run(async (tx) => {
+      const centres = await tx.centre.findMany({
+        where,
+        select: CENTRE_SELECT,
+        orderBy: ORDER_BY,
+        take: query.pageSize,
+        skip: query.pageNumber * query.pageSize,
+      })
+      const total = await tx.centre.count({ where })
+      return { data: await this.mapCentres(tx, centres), total }
+    })
+  }
+
+  summary(): Promise<PlatformCentreSummaryDto> {
+    return this.platformDb.run(async (tx) => {
+      const active = await tx.centre.count({ where: { deletedAt: null, status: CentreStatus.active } })
+      const suspended = await tx.centre.count({ where: { deletedAt: null, status: CentreStatus.suspended } })
+      return { active, suspended }
+    })
+  }
+
+  /**
+   * Design §7, three steps without a request transaction: (1) the centre, its site and the audit entry; (2) its hosts
+   * as Keycloak redirect URIs; (3) the first admin's invitation. A failure of 2 or 3 is logged and still answers 201,
+   * with `adminStatus: 'none'`: the console offers the invitation again (Review Focus 4).
+   */
+  async create(dto: CreateCentreDto): Promise<PlatformCentreDto> {
+    this.checkSlug(dto.slug)
+    if (dto.customDomain !== null) this.checkCustomDomain(dto.customDomain)
+    const actorId = await this.actor.accountId()
+    let centre: PlatformCentre
+    try {
+      centre = await this.platformDb.run(async (tx) => {
+        const created = await tx.centre.create({
+          data: this.mapper.createCentreFromDto(dto, { updatedBy: actorId }),
+          select: CENTRE_SELECT,
+        })
+        await this.audit.recordPlatform(
+          tx,
+          { entityType: 'Centre', entityId: created.id, oldValues: null, newValues: auditedCentre(created) },
+          actorId,
+        )
+        return created
+      })
+    } catch (err: unknown) {
+      const taken = this.takenError(err)
+      if (taken) throw taken
+      throw err
+    }
+    try {
+      await this.staff.registerCentreWebHosts(this.webHostsOf(centre))
+      await this.staff.invite(centre.id, { staff: this.firstAdmin(dto.firstAdminEmail), ...this.senderFor(centre) })
+    } catch (err: unknown) {
+      this.logger.warn({
+        message: 'First centre admin not invited',
+        code: 'CENTRE_ADMIN_INVITE_FAILED',
+        centreId: centre.id,
+        reason: err instanceof Error ? err.message : String(err),
+      })
+    }
+    return this.platformDb.run((tx) => this.read(tx, centre.id))
+  }
+
+  suspend(centreId: string): Promise<PlatformCentreDto> {
+    return this.setStatus(centreId, CentreStatus.suspended)
+  }
+
+  reactivate(centreId: string): Promise<PlatformCentreDto> {
+    return this.setStatus(centreId, CentreStatus.active)
+  }
+
+  /**
+   * 409 CENTRE_HAS_ADMIN while an active centre admin has signed in with 2FA. Otherwise the pending centre-admin
+   * invitation with this e-mail is resent, or a new one goes out; the hosts are registered again first (idempotent).
+   * Unlike `create`, a failed Keycloak call or e-mail answers its error: the console shows it and the row stays.
+   */
+  async inviteAdmin(centreId: string, dto: AdminInvitationDto): Promise<void> {
+    const email = normalizeEmail(dto.email)
+    // Mirrors the caller's account first, so the membership's `updatedBy` is known.
+    await this.actor.accountId()
+    const { centre, pendingId } = await this.platformDb.run(async (tx) => {
+      const found = await tx.centre.findUniqueOrThrow({
+        where: { id: centreId, deletedAt: null },
+        select: CENTRE_SELECT,
+      })
+      const admins = await tx.staffMember.findMany({
+        where: { centreId, role: StaffRole.centre_admin, deactivatedAt: null, deletedAt: null },
+        select: { id: true, activatedAt: true, userAccount: { select: { email: true } } },
+      })
+      if (admins.some((admin) => admin.activatedAt !== null)) throw centreHasAdmin()
+      return { centre: found, pendingId: admins.find((admin) => admin.userAccount.email === email)?.id ?? null }
+    })
+    await this.staff.registerCentreWebHosts(this.webHostsOf(centre))
+    if (pendingId !== null) {
+      await this.staff.resendInvitationAt(centreId, pendingId, this.senderFor(centre))
+      return
+    }
+    const member = await this.staff.invite(centreId, { staff: this.firstAdmin(email), ...this.senderFor(centre) })
+    if (member.invitationSentAt === null) {
+      throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.IDENTITY_UNAVAILABLE, 'Service unavailable.')
+    }
+  }
+
+  /**
+   * Idempotent: a centre already in `status` is answered as it is, with no write and no audit entry. The conditional
+   * update makes two concurrent calls change (and audit) it once. The resolver cache is dropped for the slug and the
+   * custom domain either way (other replicas follow within its 60 s TTL, design §5).
+   */
+  private async setStatus(centreId: string, status: CentreStatus): Promise<PlatformCentreDto> {
+    const actorId = await this.actor.accountId()
+    const result = await this.platformDb.run(async (tx) => {
+      const before = await tx.centre.findUniqueOrThrow({
+        where: { id: centreId, deletedAt: null },
+        select: CENTRE_SELECT,
+      })
+      const suspendedAt = status === CentreStatus.suspended ? new Date() : null
+      const { count } = await tx.centre.updateMany({
+        where: { id: centreId, status: { not: status } },
+        data: { status, suspendedAt, updatedBy: actorId },
+      })
+      if (count === 1) {
+        await this.audit.recordPlatform(
+          tx,
+          {
+            entityType: 'Centre',
+            entityId: centreId,
+            oldValues: { status: before.status, suspendedAt: before.suspendedAt },
+            newValues: { status, suspendedAt },
+          },
+          actorId,
+        )
+      }
+      return { before, dto: await this.read(tx, centreId) }
+    })
+    // After the commit: a lookup between an earlier invalidation and the commit would cache the old status again.
+    this.resolver.invalidateCentre(result.before)
+    return result.dto
+  }
+
+  private async read(tx: PlatformTx, centreId: string): Promise<PlatformCentreDto> {
+    const centre = await tx.centre.findUniqueOrThrow({
+      where: { id: centreId, deletedAt: null },
+      select: CENTRE_SELECT,
+    })
+    const [dto] = await this.mapCentres(tx, [centre])
+    if (!dto) throw new Error('A mapped centre is missing.')
+    return dto
+  }
+
+  private async mapCentres(tx: PlatformTx, centres: PlatformCentre[]): Promise<PlatformCentreDto[]> {
+    const adminStatuses = await this.adminStatuses(
+      tx,
+      centres.map((centre) => centre.id),
+    )
+    return this.mapper.mapArrayPlatformCentreToDto(centres, { adminStatuses, baseDomain: this.baseDomains()[0] ?? '' })
+  }
+
+  /**
+   * Over active `centre_admin` memberships: `active` once one signed in with 2FA, `invited` while one has an
+   * invitation out, else `none` (also for a membership whose setup e-mail failed: it is offered again).
+   */
+  private async adminStatuses(tx: PlatformTx, centreIds: string[]): Promise<Map<string, CentreAdminStatusEnum>> {
+    const admins = await tx.staffMember.findMany({
+      where: { centreId: { in: centreIds }, role: StaffRole.centre_admin, deactivatedAt: null, deletedAt: null },
+      select: { centreId: true, activatedAt: true, invitationSentAt: true },
+    })
+    const statuses = new Map<string, CentreAdminStatusEnum>()
+    for (const admin of admins) {
+      if (admin.activatedAt !== null) {
+        statuses.set(admin.centreId, CentreAdminStatusEnum.ACTIVE)
+      } else if (admin.invitationSentAt !== null && statuses.get(admin.centreId) !== CentreAdminStatusEnum.ACTIVE) {
+        statuses.set(admin.centreId, CentreAdminStatusEnum.INVITED)
+      }
+    }
+    return statuses
+  }
+
+  private firstAdmin(email: string): StaffInvitation {
+    return {
+      email,
+      role: StaffRoleEnum.CENTRE_ADMIN,
+      canRefund: true,
+      canExport: true,
+      firstName: null,
+      lastName: null,
+    }
+  }
+
+  /** The setup link returns to the centre's own web origin (custom domain first), sent by the calling platform admin. */
+  private senderFor(centre: PlatformCentre): InvitationSender {
+    const host = centre.customDomain ?? `${centre.slug}.${this.baseDomains()[0] ?? ''}`
+    return { redirectUri: `${webOriginOf(this.config.publicWeb, host)}/`, actorSubject: this.actors.get().subject }
+  }
+
+  /** Design §4: `<slug>.<every base domain>`, plus the custom domain. */
+  private webHostsOf(centre: PlatformCentre): string[] {
+    const hosts = this.baseDomains().map((domain) => `${centre.slug}.${domain}`)
+    return centre.customDomain === null ? hosts : [...hosts, centre.customDomain]
+  }
+
+  private checkSlug(slug: string): void {
+    if (reservedSlugsFor(this.config.platformHost).has(slug)) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.CENTRE_SLUG_RESERVED,
+        'This slug is reserved for the platform.',
+      )
+    }
+  }
+
+  /**
+   * Review Focus 5, case-insensitive (the DTO lower-cases the domain): never the platform host or under it, never a
+   * centre base domain or under one (that host already resolves by slug, `CentreResolver`).
+   */
+  private checkCustomDomain(domain: string): void {
+    const blocked = [this.config.platformHost, ...this.baseDomains()].map((host) => host.toLowerCase())
+    if (blocked.some((host) => domain === host || domain.endsWith(`.${host}`))) throw domainNotAllowed()
+  }
+
+  private takenError(err: unknown): AppException | null {
+    const fields = uniqueViolationFields(err)
+    if (fields === null) return null
+    if (fields.some((field) => field === 'slug')) {
+      return new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CENTRE_SLUG_TAKEN, 'This slug is already taken.')
+    }
+    if (fields.some((field) => field === 'custom_domain' || field === 'customDomain')) {
+      return new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CENTRE_DOMAIN_TAKEN,
+        'This domain is already used by another centre.',
+      )
+    }
+    return null
+  }
+
+  private baseDomains(): string[] {
+    return this.config.tenancy.centreBaseDomains.map((domain) => domain.toLowerCase())
+  }
+}

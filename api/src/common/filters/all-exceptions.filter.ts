@@ -64,10 +64,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body = this.toErrorDto(exception)
     if (body.statusCode >= 500) {
       const record = { message: 'Unhandled exception', code: 'UNHANDLED_EXCEPTION' }
-      const isDeliberate =
-        isServiceUnavailable || (exception instanceof AppException && exception.code === ErrorCodeEnum.CENTRE_SUSPENDED)
-      if (isDeliberate) this.logger.error(record)
-      else this.logger.errorWithCapture(record, toCapturableError(exception))
+      if (exception instanceof AppException && exception.code === ErrorCodeEnum.CENTRE_SUSPENDED) {
+        // A handled condition on every request to a suspended centre (PLT-2): neither an error nor a Sentry event.
+        this.logger.warn({ message: 'Centre suspended', code: ErrorCodeEnum.CENTRE_SUSPENDED })
+      } else if (isServiceUnavailable) {
+        this.logger.error(record)
+      } else {
+        this.logger.errorWithCapture(record, toCapturableError(exception))
+      }
     }
     return response.status(body.statusCode).json(body)
   }

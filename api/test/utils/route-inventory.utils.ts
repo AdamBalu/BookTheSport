@@ -3,6 +3,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
 import { ModulesContainer, Reflector } from '@nestjs/core'
 
 import { getRouteAccess } from '../../src/auth/route-access'
+import { PLATFORM_TAG } from '../../src/platform/config'
 import { getCentreScopeOf } from '../../src/tenancy/centre-scope.decorator'
 
 export interface RouteEntry {
@@ -10,7 +11,12 @@ export interface RouteEntry {
   route: string
   access: 'public' | 'signedIn' | 'staff' | 'platformAdmin' | 'none'
   /** A declaration the guards would deny or that cannot work; the app must have none. */
-  problem?: 'undeclared' | 'staff route without a required centre' | 'platform route with a centre scope'
+  problem?:
+    | 'undeclared'
+    | 'staff route without a required centre'
+    | 'platform route with a centre scope'
+    | 'non-platform route under /platform'
+    | 'platform route outside /platform'
 }
 
 type ControllerClass = new (...args: never[]) => object
@@ -35,6 +41,14 @@ function scopeProblem(access: RouteEntry['access'], scope: string): RouteEntry['
   return undefined
 }
 
+/** Design §2: `/platform` and everything under it is `Access.platformAdmin()`, and that access is used nowhere else. */
+function pathProblem(access: RouteEntry['access'], path: string): RouteEntry['problem'] {
+  const underPlatform = path === `/${PLATFORM_TAG}` || path.startsWith(`/${PLATFORM_TAG}/`)
+  if (underPlatform && access !== 'platformAdmin') return 'non-platform route under /platform'
+  if (!underPlatform && access === 'platformAdmin') return 'platform route outside /platform'
+  return undefined
+}
+
 /** Every route of the app with what it declares, resolved exactly as JwtAuthGuard and AccessGuard resolve it. */
 export function inventory(app: INestApplication): RouteEntry[] {
   const reflector = app.get(Reflector)
@@ -50,13 +64,14 @@ export function inventory(app: INestApplication): RouteEntry[] {
         const targets = [handler, controller]
         const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod]
         const path = String(Reflect.getMetadata(PATH_METADATA, handler))
-        const route = `${method} /${[prefix, path].filter((p) => p && p !== '/').join('/')}`
+        const url = `/${[prefix, path].filter((p) => p && p !== '/').join('/')}`
+        const route = `${method} ${url}`
         const access = getRouteAccess(reflector, targets)
         if (!access) {
           routes.push({ route, access: 'none', problem: 'undeclared' })
           continue
         }
-        const problem = scopeProblem(access.kind, getCentreScopeOf(reflector, targets))
+        const problem = scopeProblem(access.kind, getCentreScopeOf(reflector, targets)) ?? pathProblem(access.kind, url)
         routes.push(problem ? { route, access: access.kind, problem } : { route, access: access.kind })
       }
     }

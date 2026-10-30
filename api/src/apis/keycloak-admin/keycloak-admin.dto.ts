@@ -33,10 +33,23 @@ export interface KeycloakUser {
   lastName: string | null
 }
 
+/** Names are null for an invitee nobody named (a centre's first admin, PLT-1): Keycloak asks on first sign-in. */
 export interface NewKeycloakUser {
   email: string
-  firstName: string
-  lastName: string
+  firstName: string | null
+  lastName: string | null
+}
+
+/**
+ * Keycloak's `ClientRepresentation`: the api reads and writes the redirect URIs only, and sends every other field
+ * back as it read it (a `PUT` replaces the client).
+ */
+export interface KeycloakClientRepresentation {
+  id: string
+  clientId: string
+  redirectUris?: string[]
+  attributes?: Record<string, string>
+  [field: string]: unknown
 }
 
 /** Keycloak's required-action aliases the invitation e-mail may carry. */

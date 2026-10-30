@@ -9,8 +9,11 @@ import { CentreContextStore } from '../tenancy/centre-context.store'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
+/** A tenant or a platform transaction: an entry is written in the same transaction as its change. */
+type AuditTx = Pick<TenantTx, 'auditLogEntry'>
+
 /** The audited entities; each new one is added here with its card. */
-type AuditedEntity = 'CentreSite' | 'CentrePhoto'
+type AuditedEntity = 'CentreSite' | 'CentrePhoto' | 'Centre' | 'CentreSnapshot' | 'CentreRestore'
 
 type AuditValues = Record<string, unknown>
 
@@ -51,9 +54,31 @@ export class AuditService {
   async record(tx: TenantTx, change: AuditChange): Promise<void> {
     const centre = this.centres.get()
     const { staff } = this.actors.get()
-    // Fail closed: only staff of the resolved centre change its configuration so far.
+    // Fail closed: only staff of the resolved centre change its configuration here.
     if (!centre || !staff) throw new Error('An audited change needs a resolved centre and a staff actor.')
+    await this.write(tx, change, {
+      centreId: centre.id,
+      actorAccountId: staff.userAccountId,
+      actorKind: ActorKind.staff,
+    })
+  }
 
+  /**
+   * A platform admin's change (design §7): no centre (`centreId` null, also for a change of one centre's row), actor
+   * kind `platform_admin`, in the platform step's own transaction. The actor is `PlatformActor.accountId()`.
+   */
+  async recordPlatform(tx: AuditTx, change: AuditChange, actorAccountId: string): Promise<void> {
+    const { platformAdmin } = this.actors.get()
+    // Fail closed: only a route guarded by Access.platformAdmin() sets this.
+    if (!platformAdmin) throw new Error('A platform audit entry needs a platform admin actor.')
+    await this.write(tx, change, { centreId: null, actorAccountId, actorKind: ActorKind.platform_admin })
+  }
+
+  private async write(
+    tx: AuditTx,
+    change: AuditChange,
+    actor: { centreId: string | null; actorAccountId: string; actorKind: ActorKind },
+  ): Promise<void> {
     let oldValues = change.oldValues ? toJsonObject(change.oldValues) : null
     let newValues = change.newValues ? toJsonObject(change.newValues) : null
     if (oldValues && newValues) {
@@ -68,9 +93,7 @@ export class AuditService {
     }
     await tx.auditLogEntry.create({
       data: {
-        centreId: centre.id,
-        actorAccountId: staff.userAccountId,
-        actorKind: ActorKind.staff,
+        ...actor,
         entityType: change.entityType,
         entityId: change.entityId,
         oldValues: nullable(oldValues),

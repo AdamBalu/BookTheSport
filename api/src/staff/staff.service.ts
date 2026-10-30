@@ -16,17 +16,32 @@ import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
+import { webOriginOf } from '../utils/web-origin.utils'
 import { InviteStaffDto, StaffMemberDto, StaffQueryDto, UpdateStaffDto } from './staff.dto'
 import { StaffMapper } from './staff.mapper'
 
 type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
-interface InviteStaffInput {
-  staff: InviteStaffDto
+/**
+ * An invitation as the service takes it: the admin's form (`InviteStaffDto`), or the platform's first centre admin,
+ * whom nobody named (PLT-1). Keycloak 26's user profile asks for missing names on first sign-in, and the list shows
+ * names only after activation anyway (ADR-0023).
+ */
+export type StaffInvitation = Omit<InviteStaffDto, 'firstName' | 'lastName'> & {
+  firstName: string | null
+  lastName: string | null
+}
+
+/** Where the setup e-mail's link returns to, and who sends it. */
+export interface InvitationSender {
   /** The centre's public web origin with a trailing slash: the setup e-mail's link returns there. */
   redirectUri: string
   /** The inviting user's token `sub`; their UserAccount id becomes `updatedBy`. */
   actorSubject: string
+}
+
+interface InviteStaffInput extends InvitationSender {
+  staff: StaffInvitation
 }
 
 /** A membership row as `update` locks it (`SELECT … FOR UPDATE`). */
@@ -89,6 +104,14 @@ export class StaffService {
     return { data: this.mapper.mapArrayStaffMemberToDto(members), total }
   }
 
+  /**
+   * Design §4: the centre's hosts as web-client redirect URIs, before its first admin is invited (PLT-1). Here because
+   * only the staff module talks to the Keycloak admin API (dependency-cruiser `keycloak-admin-only-from-staff`).
+   */
+  registerCentreWebHosts(hosts: string[]): Promise<void> {
+    return this.keycloak.ensureWebRedirectHosts(hosts)
+  }
+
   /** `POST /staff` (`@ManualTenantTransaction()`): an invitation at the request's centre by its admin. */
   create(dto: InviteStaffDto): Promise<StaffMemberDto> {
     const centre = this.centre()
@@ -135,15 +158,23 @@ export class StaffService {
     })
   }
 
-  /**
-   * `POST /staff/{id}/invitation` (`@ManualTenantTransaction()`): only for an active member who never signed in with
-   * 2FA, at most once a minute per member. The send slot is claimed in the database first (so concurrent resends
-   * cannot both mail) and released again when Keycloak fails.
-   */
-  async resendInvitation(staffMemberId: string): Promise<void> {
+  /** `POST /staff/{id}/invitation` (`@ManualTenantTransaction()`), at the request's centre by its admin. */
+  resendInvitation(staffMemberId: string): Promise<void> {
     const centre = this.centre()
-    const centreId = centre.id
-    const { subject } = this.actors.get()
+    return this.resendInvitationAt(centre.id, staffMemberId, {
+      redirectUri: this.centreOrigin(centre),
+      actorSubject: this.actors.get().subject,
+    })
+  }
+
+  /**
+   * Only for an active member who never signed in with 2FA, at most once a minute per member. The send slot is claimed
+   * in the database first (so concurrent resends cannot both mail) and released again when Keycloak fails. The realm
+   * role `staff` is granted again (idempotent): a reconciler may have revoked it since (ADR-0035 draft). No CLS: the
+   * platform module resends a centre's first-admin invitation with it (PLT-1).
+   */
+  async resendInvitationAt(centreId: string, staffMemberId: string, sender: InvitationSender): Promise<void> {
+    const subject = sender.actorSubject
     const now = new Date()
     const claimed = await this.tenantDb.run(centreId, async (tx) => {
       const member = await tx.staffMember.findUniqueOrThrow({
@@ -178,8 +209,10 @@ export class StaffService {
     try {
       const user = await this.keycloak.getUser(claimed.subject)
       if (!user.enabled) throw accountDisabled()
+      // As on invite: untrusted credentials go before the role.
       const actions = this.setupActions(user, await this.trustedCredentials(user))
-      await this.keycloak.sendSetupEmail(user.id, actions, this.centreOrigin(centre))
+      await this.keycloak.grantStaffRole(user.id)
+      await this.keycloak.sendSetupEmail(user.id, actions, sender.redirectUri)
     } catch (err: unknown) {
       await this.tenantDb.run(centreId, (tx) =>
         tx.staffMember.updateMany({
@@ -269,7 +302,7 @@ export class StaffService {
   /** A new user, or the existing one. A user created concurrently (Keycloak 409) is read again. */
   private async findOrCreateUser(
     email: string,
-    staff: InviteStaffDto,
+    staff: StaffInvitation,
   ): Promise<{ user: KeycloakUser; isNew: boolean }> {
     const found = await this.keycloak.findUserByEmail(email)
     if (found) return { user: found, isNew: false }
@@ -404,7 +437,6 @@ export class StaffService {
    * headers): Keycloak's link returns there after the setup.
    */
   private centreOrigin(centre: ResolvedCentre): string {
-    const { scheme, port } = this.config.publicWeb
-    return `${scheme}://${centre.webHost}${port === undefined ? '' : `:${String(port)}`}/`
+    return `${webOriginOf(this.config.publicWeb, centre.webHost)}/`
   }
 }

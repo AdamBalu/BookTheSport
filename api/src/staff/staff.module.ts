@@ -10,13 +10,11 @@ import { StaffController } from './staff.controller'
 import { StaffMapper } from './staff.mapper'
 import { StaffService } from './staff.service'
 
-/**
- * ADM-2 staff management (design §6). PLT-1 will reuse `StaffService.invite` for a centre's first admin: it adds
- * `exports: [StaffService]` then (not exported now, knip would flag it).
- */
+/** ADM-2 staff management (design §6). The platform module reuses `StaffService` for a centre's first admin (PLT-1). */
 @Module({
   imports: [AppConfigModule, AuthModule, IdentityModule, KeycloakAdminModule, LoggingModule, TenancyModule],
   controllers: [StaffController],
   providers: [StaffService, StaffMapper],
+  exports: [StaffService],
 })
 export class StaffModule {}
