@@ -3986,6 +3986,67 @@
         ]
       }
     },
+    "/pricing/price-lists/preview": {
+      "post": {
+        "operationId": "PriceLists_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricePreviewRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
     "/pricing/price-lists/{priceListId}/publish": {
       "post": {
         "operationId": "PriceLists_publish",
@@ -8179,6 +8240,109 @@
           "indoorFilter",
           "rows",
           "surcharges"
+        ]
+      },
+      "PricePreviewRequestDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "list": {
+            "$ref": "#/components/schemas/SavePriceListDto"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "activityId",
+          "list",
+          "resourceId",
+          "date",
+          "startMinute",
+          "minutes",
+          "groupId"
+        ]
+      },
+      "UnpricedReason": {
+        "type": "string",
+        "enum": [
+          "no_price_list",
+          "no_price_row",
+          "no_price"
+        ]
+      },
+      "PricePreviewDto": {
+        "type": "object",
+        "properties": {
+          "priced": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnpricedReason"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CourtTimeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/SurchargeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/AddOnLineDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind"
+              }
+            }
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteVatDto"
+            }
+          }
+        },
+        "required": [
+          "priced",
+          "reason",
+          "totalMinor",
+          "lines",
+          "vat"
         ]
       },
       "ColourSuggestionDto": {
