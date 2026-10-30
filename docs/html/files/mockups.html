@@ -213,34 +213,106 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .avail .c.s{background:var(--primary);color:var(--on-primary);box-shadow:none}
 .dock{background:var(--paper);border-radius:var(--radius-container);box-shadow:0 -10px 30px -24px rgba(20,32,43,.35),var(--shadow-card);padding:16px;display:flex;align-items:center;gap:12px}
 
-/* customer day timeline */
-.tline-wrap{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-.tline{display:grid;position:relative;column-gap:0;row-gap:8px;--lab:64px;--cw:44px;--rh:48px;grid-template-columns:var(--lab) repeat(var(--n),var(--cw));grid-template-rows:22px;grid-auto-rows:var(--rh);width:max-content}
-.tline.desk-tl{--lab:76px;--cw:minmax(0,1fr);width:100%}
-.tline .hh{grid-row:1;font-size:12px;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums;align-self:end;white-space:nowrap;margin-left:-2px}
-.tline .lab{position:sticky;left:0;z-index:4;background:var(--paper);display:flex;align-items:center;font-size:13px;font-weight:700;padding-right:8px}
+/* customer day timeline (hero redesign, 2026-10-30). One grid carries the hour labels, the bands and the cells, so
+   every label sits exactly on its line: a label is centred on the left edge of its hour's first column (the closing
+   time on the right edge of the last column), with a 6 px tick under it. Bands only paint; each half-hour is its own
+   cell button on its own grid column. Desktop: courts are rows, time runs across. Phones and tablets (.vt): time runs
+   down, courts are columns. */
+.tline-wrap{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;position:relative}
+.tline{--lab:112px;--rh:52px;--cmax:96px;--inset:2px;display:grid;position:relative;column-gap:0;row-gap:8px;grid-template-columns:var(--lab) repeat(var(--n),minmax(0,var(--cmax)));grid-template-rows:32px;grid-auto-rows:var(--rh);width:100%;justify-content:start}
+.tline:not(.vt){padding-right:24px;box-sizing:border-box}
+.bk-xl .tline{--lab:136px;--rh:56px;row-gap:var(--gap)}
+.tline.has-attrs{--lab:176px}
+.bk-xl .tline.has-attrs{--lab:200px}
+.tline .hh{grid-row:1;justify-self:start;align-self:end;position:relative;transform:translateX(-50%);padding-bottom:10px;font-size:15px;font-weight:600;line-height:1;color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.tline .hh::after{content:"";position:absolute;left:50%;bottom:0;height:6px;margin-left:-.5px;border-left:1px solid var(--divider)}
+.tline .hh.end{justify-self:end;transform:translateX(50%)}
+.tline .lab{position:sticky;left:0;z-index:4;background:var(--paper);display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;line-height:1.2;padding-right:12px;min-width:0}
+.bk-xl .tline .lab{font-size:18px;font-weight:700}
 .phone .tline .lab{background:var(--bg)}
-.tline .run{margin:0 2px;border-radius:10px;min-width:0}
+.tline .run{margin:0 var(--inset);border-radius:10px;min-width:0;min-height:0}
 .tline .busy{background:var(--stripe)}
 .tline .past{background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,transparent 4px 9px)}
-.tline .free{display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary);overflow:hidden}
-.tline .z{border:none;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--primary);position:relative;transition:background-color var(--state) var(--ease)}
-.tline .z+.z::before{content:"";position:absolute;left:0;top:30%;bottom:30%;border-left:1px solid var(--divider)}
-.tline .z::after{content:"";position:absolute;inset:1.5px 0;border-radius:0;background:transparent;transition:background-color var(--track-out) linear}
-.tline .z .ti{position:relative;z-index:1;width:16px;height:16px;opacity:0;transform:scale(.6);transition:opacity var(--track-out) linear,transform var(--track-out) linear}
-.tline .z:hover .ti{transition-duration:var(--track-in)}
-.tline .z:first-child::after{left:1.5px;border-radius:8.5px 0 0 8.5px}
-.tline .z:last-child::after{right:1.5px;border-radius:0 8.5px 8.5px 0}
-.tline .z:only-child::after{border-radius:8.5px}
+.tline .free{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--primary)}
+.tline .z{position:relative;border:none;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--primary);min-width:0;min-height:0;font:inherit}
+.tline .z::after{content:"";position:absolute;top:1.5px;bottom:1.5px;left:0;right:0;background:transparent;transition:background-color var(--track-out) linear}
+.tline .z.first::after{left:calc(var(--inset) + 1.5px);border-top-left-radius:8.5px;border-bottom-left-radius:8.5px}
+.tline .z.last::after{right:calc(var(--inset) + 1.5px);border-top-right-radius:8.5px;border-bottom-right-radius:8.5px}
+.tline .z:not(.first)::before{content:"";position:absolute;left:0;top:38%;bottom:38%;margin-left:-.5px;border-left:1px solid var(--divider)}
+.tline .z.hr:not(.first)::before{top:26%;bottom:26%}
+.tline .z.sel{box-shadow:none;background:transparent}
+.tline .z.sel::before,.tline .z.sel+.z::before{display:none}
 .tline .z:hover::after{background:var(--primary-tint);transition-duration:var(--track-in)}
-.tline .z.sel::after,.tline .z.sel:hover::after{background:transparent}
-.tline .z:hover .ti{opacity:1;transform:none}
-.tline .z.sel{background:var(--primary);color:var(--on-primary)}
-.tline .z.sel .ti{opacity:1;transform:none}
-.tline .z.sel+.z::before,.tline .z+.z.sel::before{display:none}
+.tline .z.sel::after,.tline .z.sel:hover::after{background:var(--primary);transition:none}
+.tline .z .ti{position:relative;z-index:1;width:16px;height:16px;opacity:0;transform:scale(.6);transition:opacity var(--track-out) linear,transform var(--track-out) linear}
+@media (hover:hover){.tline .z:hover .ti{opacity:1;transform:none;transition-duration:var(--track-in)}}
+.tline .z.sel .ti{display:none}
 .tline .z:focus-visible{outline:2px solid var(--primary);outline-offset:-4px}
-.tline .now{grid-row:1 / -1;z-index:3;pointer-events:none;border-left:2px solid var(--text);position:relative}
+/* the time under the pointer (hover, touch-down, keyboard focus): one small tag above the cell */
+.tline .z .tag{position:absolute;left:50%;bottom:calc(100% + 6px);z-index:30;transform:translate(-50%,4px);background:var(--text);color:var(--bg);font-size:13px;font-weight:600;line-height:1;padding:7px 9px;border-radius:8px;white-space:nowrap;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;transition:opacity var(--track-out) linear,transform var(--track-out) linear}
+.tline .z:hover .tag,.tline .z:active .tag,.tline .z:focus-visible .tag{opacity:1;transform:translate(-50%,0);transition-duration:var(--track-in)}
+.tline .z.sel .tag{display:none}
+.tline .z.er .tag{left:auto;right:0;transform:translate(0,4px)}
+.tline .z.er:hover .tag,.tline .z.er:active .tag,.tline .z.er:focus-visible .tag{transform:none}
+/* the chosen block states its own time */
+.tline .seltag{z-index:2;pointer-events:none;margin:1.5px calc(var(--inset) + 1.5px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:0;overflow:hidden;color:var(--on-primary);font-size:13px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center}
+.tline .seltag .ti{width:16px;height:16px}
+.tline .now{z-index:3;pointer-events:none;border-left:2px solid var(--text);position:relative}
 .tline .now::before{content:"";position:absolute;top:24px;left:-5px;width:8px;height:8px;border-radius:4px;background:var(--text)}
+/* phones and tablets: time runs down, courts are columns; the court names stick to the top, the hours to the left */
+.tline.vt{--tc:52px;--rh:52px;--cmin:44px;--cmax:200px;--inset:2px;row-gap:0;grid-template-columns:var(--tc) repeat(var(--c),minmax(var(--cmin),var(--cmax)));grid-template-rows:auto 14px;padding-bottom:14px}
+.tline.vt .tcol{grid-column:1;position:sticky;left:0;z-index:3;background:var(--bg)}
+.tline.vt .corner{grid-row:1;grid-column:1;position:sticky;top:0;left:0;z-index:6;background:var(--bg)}
+.tline.vt .hh{grid-column:1;justify-self:end;align-self:start;position:sticky;left:0;z-index:4;transform:translateY(-50%);padding:0 12px 0 0}
+.tline.vt .hh::after{left:auto;right:0;top:50%;bottom:auto;height:0;width:6px;margin:-.5px 0 0;border-left:0;border-top:1px solid var(--divider)}
+.tline.vt .hh.end{align-self:end;transform:translateY(50%)}
+.tline.vt .lab{grid-row:1;position:sticky;top:0;left:auto;z-index:5;flex-direction:column;justify-content:center;text-align:center;padding:8px 2px 10px;gap:4px;overflow-wrap:break-word;min-height:var(--min-target)}
+.tline.vt .lab .attrs{margin-left:0}
+.tline.vt .run{margin:var(--inset) 3px}
+.tline.vt .z::after{top:0;bottom:0;left:4.5px;right:4.5px;border-radius:0}
+.tline.vt .z.first::after{top:calc(var(--inset) + 1.5px);left:4.5px;border-radius:8.5px 8.5px 0 0}
+.tline.vt .z.last::after{bottom:calc(var(--inset) + 1.5px);right:4.5px;border-radius:0 0 8.5px 8.5px}
+.tline.vt .z.first.last::after{border-radius:8.5px}
+.tline.vt .z:not(.first)::before{left:38%;right:38%;top:0;bottom:auto;margin:-.5px 0 0;border-left:0;border-top:1px solid var(--divider)}
+.tline.vt .z.hr:not(.first)::before{left:26%;right:26%}
+.tline.vt .seltag{margin:calc(var(--inset) + 1.5px) 3px}
+.tline.vt .now{border-left:0;border-top:2px solid var(--text);margin:-1px 0 0;height:0;align-self:start}
+.tline.vt .now::before{top:-5px;left:-5px}
+.tline-wrap.vt.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
+/* mockup frames: the phone screen keeps its height and scrolls like the product page: the title, the date chips and the
+   toggle scroll away, the court names stick to the top, the dock sticks to the bottom above the tab bar */
+.phone:has(.tline-wrap.vt){height:780px}
+.phone.w768:has(.tline-wrap.vt){height:1000px}
+.phone .content:has(.tline-wrap.vt){min-height:0;overflow-y:auto;scrollbar-width:none}
+.tline-wrap.vt{overflow:visible}
+.phone .content:has(.tline-wrap.vt)>.dock{position:sticky;bottom:0;z-index:6}
+/* more courts than fit at 44 px: the grid becomes its own box, as tall as the screen between the app bar and
+   the dock, scrolling both ways with the court names and the hours sticky inside it; the page scrolls it into place */
+.tline-wrap.vt.wide{overflow:auto;max-height:520px}
+/* a narrow court column (under 56 px) breaks every court name at its spaces, so all names wrap alike */
+.tline.vt .lab{container-type:inline-size}
+@container (max-width:55px){.tline.vt .lab>span:first-child{width:min-content}}
+.phone .dock .btn.sm{height:var(--btn-h);font-size:16px;padding:0 22px;border-radius:var(--radius)}
+.phone.w360{width:360px}.phone.w414{width:414px}.phone.w768{width:768px;border-radius:28px}
+.screen[id^="screen-booking"] .legend{font-size:13px}
+/* the booking page breaks out of the 1120 px customer column (calendar, time slots, sold-out day alike) */
+.cd-body.bk-page{max-width:2080px}
+.bk-split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--section);align-items:start}
+.bkw-fit{width:100%;overflow:hidden}
+.desktop.bkw{max-width:none;min-width:0;min-height:0}
+/* the selection as blocks, one per court (owner, 2026-10-30): a 44 px row each, "Kurt 2 · 18:00–19:00", its price, × */
+.bk-blocks{display:flex;flex-direction:column;min-width:0}
+.bk-block{display:flex;align-items:center;gap:8px;min-height:var(--min-target);min-width:0}
+.bk-block+.bk-block{box-shadow:0 -1px 0 var(--divider)}
+.bk-block>.lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.bk-block>.px{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bk-block>.rm{flex:0 0 auto;width:var(--min-target);height:var(--min-target);margin-right:-10px;border:none;border-radius:14px;background:transparent;color:var(--text-secondary);display:grid;place-items:center;cursor:pointer;transition:background-color var(--state) var(--ease)}
+.bk-block>.rm:hover{background:var(--primary-tint)}
+.bk-block>.rm .ti{width:18px;height:18px}
+.bk-total{display:flex;align-items:center;gap:12px;min-width:0}
+.bk-total>.grow{min-width:0}
+.dock .bk-blocks.cols2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:28px}
+.dock .bk-blocks.cols2>.bk-block+.bk-block{box-shadow:none}
 .variants{display:flex;flex-direction:column;gap:var(--section);width:100%;max-width:1320px;min-width:1100px}
 .variants>.cap{margin-bottom:-10px}
 /* time slots mode: start-time chips */
@@ -266,8 +338,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .attr::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translate(-50%,4px);background:var(--text);color:var(--bg);font-size:12px;font-weight:600;padding:6px 9px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;z-index:20;transition:opacity var(--track-out) linear,transform var(--track-out) linear}
 .attr:hover::after,.attr:focus-visible::after{opacity:1;transform:translate(-50%,0);transition-duration:var(--track-in)}
 .tline .lab:has(.attrs){overflow:visible}
-.tline.has-attrs{--lab:150px}
-.tline.has-attrs.desk-tl{--lab:150px}
 /* toggles on surfaces: canvas background so they read on white */
 .card .seg,.dialog .seg,.sheet .seg,.dock .seg,.hovercard .seg{background:var(--bg);box-shadow:none}
 /* white controls on white surfaces: canvas fill so their edge always reads */
@@ -446,9 +516,14 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .bk-sk.line{height:13px;border-radius:7px}
 .bk-sk.tch{height:52px}
 .card .bk-sk{background:var(--stripe)}
-.bk-sk-tl{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px 10px;align-items:center}
+.bk-sk-tl{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px 10px;align-items:center}
+.bk-sk-vt{display:grid;grid-template-columns:52px repeat(6,minmax(0,1fr));gap:10px 6px}
+.bk-sk-vt .lab{height:15px;border-radius:8px;margin:14px 6px 4px}
+.bk-sk-vt .tm-col{display:flex;flex-direction:column;align-items:flex-end;gap:90px;padding-right:12px}
+.bk-sk-vt .tm{height:13px;width:34px;border-radius:7px}
+.bk-sk-vt .col{height:500px;border-radius:10px}
 .bk-sk-tl .lab{height:13px;width:44px;border-radius:7px}
-.bk-sk-tl .run{height:48px;border-radius:10px}
+.bk-sk-tl .run{height:52px;border-radius:10px}
 @media (prefers-reduced-motion:reduce){.bk-sk{animation:none}.bk-overlay .sheet{animation:fadeFrom calc(var(--enter)/2) linear backwards}}
 
 
@@ -845,7 +920,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-1, BKG-14, PRC-2, RES-4</span>
       <h3>Booking — calendar mode</h3>
-      <p>A horizontal timeline: courts are rows and time runs across the whole opening day (7:00–22:00), so the full day stays visible. Time is drawn as runs, not cells: each continuous free stretch is one white band with a single accent outline and faint half-hour ticks (a "+" appears only under the pointer; chosen half-hours fill with the accent), booked time is one quiet grey band, past time is faintly hatched, and a line marks now. This stays calm whether a day is sold out, half free or almost empty (see the variants under the frames). Phone: scrolls sideways with 44 px targets and opens at the current time. Desktop: the whole day fits the width with no scrolling; hovering a free cell shows time and price. The dock shows the running selection and price. The toggle switches to time slots mode (screen-booking-timeslots); the admin sets the default per activity. Desktop: the grid widens to all six courts and the whole afternoon, and a summary card on the right replaces the phone dock. Gap states for the customer booking card (design §9.2), drawn below the variants: a guest selection with "Přihlásit se a pokračovat" and the selection restored after sign-in (G1); a selection shorter than the shortest offered length or of a length not offered, with the button disabled (G2); an unpriced selection, "Bez ceny", button disabled, hover title without a price (G3); date chips and the month picker at the 14-day horizon (G5); loading skeletons and the error state (G9); blocked and refused states above the grid or in the dock: debt, repeat late cancels, prepayment required, the time just taken, onboarding needed (G12). Multi-court gap states (design §18.8), drawn last: two courts selected in one column with the refusal toast for an add or extension that is not free (G34); the court-limit toast and HOLD_LIMIT_REACHED in the dock (G35).</p>
+      <p><b>Redrawn 2026-10-30 (the calendar is the hero):</b> frames C1–C9 below supersede the first phone and desktop frames's sizes (kept above as the 390 px phone and the 1280 px desktop, now drawn with the new renderer), and every gap frame G1–G3, G5, G9 and G12 is redrawn by the same renderer. Multi-court selection is now free blocks per court (owner, 2026-10-30): each court gets its own block at its own time; the redrawn G34 and G35 (and C2, C9) supersede the §18.7 drawings where all courts shared one start; time slots mode keeps "Počet kurtů" (G32, G33, G36, G37 unchanged). Phones and tablets below 1280 px: time runs down and courts are columns (no sideways scroll up to six courts at 360 px); the page scrolls, the court names stick to the top, the dock with its 52 px "Pokračovat" sticks above the tab bar. From 1280 px: courts are rows and time runs across one grid; the summary is the dock under the calendar up to 1799 px and the "Vaše rezervace" card beside it from 1800 px; the booking page may grow to 2080 px and is centred. Today starts at the full hour before now (at most an hour of hatched past); other days show their whole opening hours. Every hour label is centred exactly on its line; hovering or touching a free half-hour shows one tag with its exact time and price; every chosen block shows its own start–end time on itself. Earlier text: A horizontal timeline: courts are rows and time runs across the whole opening day (7:00–22:00), so the full day stays visible. Time is drawn as runs, not cells: each continuous free stretch is one white band with a single accent outline and faint half-hour ticks (a "+" appears only under the pointer; chosen half-hours fill with the accent), booked time is one quiet grey band, past time is faintly hatched, and a line marks now. This stays calm whether a day is sold out, half free or almost empty (see the variants under the frames). Phone: scrolls sideways with 44 px targets and opens at the current time. Desktop: the whole day fits the width with no scrolling; hovering a free cell shows time and price. The dock shows the running selection and price. The toggle switches to time slots mode (screen-booking-timeslots); the admin sets the default per activity. Desktop: the grid widens to all six courts and the whole afternoon, and a summary card on the right replaces the phone dock. Gap states for the customer booking card (design §9.2), drawn below the variants: a guest selection with "Přihlásit se a pokračovat" and the selection restored after sign-in (G1); a selection shorter than the shortest offered length or of a length not offered, with the button disabled (G2); an unpriced selection, "Bez ceny", button disabled, hover title without a price (G3); date chips and the month picker at the 14-day horizon (G5); loading skeletons and the error state (G9); blocked and refused states above the grid or in the dock: debt, repeat late cancels, prepayment required, the time just taken, onboarding needed (G12). Multi-court gap states (design §18.8), drawn last: two courts selected in one column with the refusal toast for an add or extension that is not free (G34); the court-limit toast and HOLD_LIMIT_REACHED in the dock (G35).</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -873,16 +948,16 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       <div class="desktop no-side">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
                 <div class="row between wrap"><div class="chips" data-enter><button class="chip on">Čt<b>30</b><small>4 volné</small></button><a class="chip full" href="#screen-booking-full-day" style="text-decoration:none">Pá<b>31</b><small>plno</small></a><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button><button class="chip">Út<b>4</b><small>5 volných</small></button><button class="chip full">St<b>5</b><small>plno</small></button></div><div class="seg"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div></div>
               </div>
               <div class="card stack" style="padding:20px">
-                <div class="row between wrap"><p class="lbl">Čtvrtek 30. října · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
                 <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;sel&quot;:[2,22,2],&quot;price&quot;:185}"></div></div>
-                <p class="cap">Klikněte na volné políčko pro začátek, dalším políčkem rezervaci prodloužíte. Najetím myši uvidíte čas a cenu.</p>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
               </div>
               <div class="dock" style="padding:16px 20px">
                 <div class="grow" style="min-width:0"><p class="lbl tnum">Čt 30. 10. · 18:00–19:00 · Kurt 2</p><p class="cap">Squash · 60 min</p></div>
@@ -894,6 +969,182 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
         </div>
       
+      <!--calendar hero sizes (2026-10-30)-->
+      <div class="variants" data-gap-block="calendar-sizes" style="max-width:none">
+        <p class="cap">Sizes per screen width (owner, 2026-10-30: the calendar is the hero). These frames supersede the earlier phone and desktop calendar drawings; the gap states below use the same renderer, so they show the new sizes too. Phones and tablets up to 1279 px: time runs down, courts are columns. From 1280 px: courts are rows, time runs across; from 1800 px the summary card sits beside the calendar. Today starts at the full hour before now. Hover (or touch) a free half-hour to see its exact time; a chosen block states its time:</p>
+        <div class="row wrap" style="align-items:flex-start;gap:28px">
+          <div class="stack"><p class="lbl">C1 · 360 px · today from 15:00 (now 15:40), one court chosen, scrolled down a little</p><div class="phone w360">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip on">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
+          </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;price&quot;:185,&quot;sel&quot;:[2,22,2],&quot;scrollTo&quot;:17}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          <div class="dock"><div class="grow" style="min-width:0"><p class="lbl tnum" style="white-space:nowrap">18:00–19:00 · Kurt 2</p><p class="cap tnum">Čt 30. 10. · 60 min · 370&nbsp;Kč</p></div><button class="btn sm">Pokračovat</button></div>
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div></div>
+          <div class="stack"><p class="lbl">C2 · 360 px · two courts, each its own time (one block per court)</p><div class="phone w360">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip on">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
+          </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[5,26,2]],&quot;scrollTo&quot;:21}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          <div class="dock bk-dock-col"><div class="bk-blocks"><div class="bk-block"><p class="lbl">Kurt 2 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 20:00–21:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><div class="bk-total"><div class="grow"><p class="cap">Celkem · Ne 2. 11.</p><p class="t-card tnum">800 Kč</p></div><button class="btn">Pokračovat</button></div></div>
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div></div>
+          <div class="stack"><p class="lbl">C3 · 390 px · another day: the full opening hours, scrolled to the afternoon</p><div class="phone">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
+          </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[[1,0,6],[1,14,4],[1,26,4],[2,2,8],[2,20,2],[3,0,12],[3,24,6],[4,6,6],[4,18,4],[5,0,4],[5,10,10],[6,4,10],[6,28,2]],&quot;sel&quot;:[3,24,4],&quot;scrollTo&quot;:21}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          <div class="dock"><div class="grow" style="min-width:0"><p class="lbl tnum" style="white-space:nowrap">19:00–21:00 · Kurt 3</p><p class="cap tnum">Út 4. 11. · 120 min · 740&nbsp;Kč</p></div><button class="btn sm">Pokračovat</button></div>
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div></div>
+          <div class="stack"><p class="lbl">C4 · 414 px · nothing chosen yet: no dock</p><div class="phone w414">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
+          </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[[1,0,6],[1,14,4],[1,26,4],[2,2,8],[2,20,2],[3,0,12],[3,24,6],[4,6,6],[4,18,4],[5,0,4],[5,10,10],[6,4,10],[6,28,2]],&quot;scrollTo&quot;:15}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div></div>
+          <div class="stack"><p class="lbl">C5 · 360 px · eight courts: the court row scrolls sideways under a sticky hour column; the cut column and the fading edge show there is more</p><div class="phone w360">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Tenis</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Tenis<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
+          </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:8,&quot;price&quot;:230,&quot;free&quot;:[[1,20,4],[2,22,6],[3,18,2],[3,24,4],[4,20,8],[5,26,4],[6,22,2],[7,20,6],[8,24,6]],&quot;sel&quot;:[4,22,4],&quot;scrollTo&quot;:20}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          <div class="dock"><div class="grow" style="min-width:0"><p class="lbl tnum" style="white-space:nowrap">18:00–20:00 · Kurt 4</p><p class="cap tnum">Út 4. 11. · 120 min · 920&nbsp;Kč</p></div><button class="btn sm">Pokračovat</button></div>
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div></div>
+          <div class="stack"><p class="lbl">C6 · 768 px (tablet) · same pattern, wider columns (capped at 200 px)</p><div class="phone w768">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button><button class="chip on">Út<b>4</b><small>5 volných</small></button><button class="chip full">St<b>5</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
+          </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[[1,0,6],[1,14,4],[1,26,4],[2,2,8],[2,20,2],[3,0,12],[3,24,6],[4,6,6],[4,18,4],[5,0,4],[5,10,10],[6,4,10],[6,28,2]],&quot;sel&quot;:[5,18,2],&quot;scrollTo&quot;:15}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          <div class="dock"><div class="grow" style="min-width:0"><p class="lbl tnum" style="white-space:nowrap">16:00–17:00 · Kurt 5</p><p class="cap tnum">Út 4. 11. · 60 min · 370&nbsp;Kč</p></div><button class="btn sm">Pokračovat</button></div>
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div></div>
+        </div>
+        <div class="stack" style="width:100%"><p class="lbl">C7 · 1440 px · another day, the full opening hours; the summary is the dock under the calendar · drawn at 1440 px, shown at <span class="bkw-z">100 %</span></p><div class="bkw-fit"><div class="desktop no-side bkw" style="width:1440px">
+        <div class="cd-page">
+          <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
+          <div class="cd-body bk-page">
+            <div class="stack-s">
+              <div class="stack">
+                <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+                <div class="row between wrap"><div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button><button class="chip on">Út<b>4</b><small>5 volných</small></button><button class="chip full">St<b>5</b><small>plno</small></button></div><div class="seg"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div></div>
+              </div>
+              <div class="card stack" style="padding:20px">
+                <div class="row between wrap"><p class="lbl">Úterý 4. listopadu · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:185,&quot;free&quot;:[[1,0,6],[1,14,4],[1,26,4],[2,2,8],[2,20,2],[3,0,12],[3,24,6],[4,6,6],[4,18,4],[5,0,4],[5,10,10],[6,4,10],[6,28,2]],&quot;sel&quot;:[5,12,2]}"></div></div>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
+              </div><div class="dock" style="padding:16px 20px"><div class="grow" style="min-width:0"><p class="lbl tnum">Út 4. 11. · 13:00–14:00 · Kurt 5</p><p class="cap">Squash · 60 min</p></div><p class="t-card tnum">370 Kč</p><button class="btn">Pokračovat</button></div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+        <div class="stack" style="width:100%"><p class="lbl">C8 · 1920 px · today from 15:00, so each half-hour gets about 80 px; the summary card beside · drawn at 1920 px, shown at <span class="bkw-z">100 %</span></p><div class="bkw-fit"><div class="desktop no-side bkw bk-xl" style="width:1920px">
+        <div class="cd-page">
+          <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
+          <div class="cd-body bk-page">
+            <div class="stack-s">
+              <div class="stack">
+                <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+                <div class="row between wrap"><div class="chips" data-enter><button class="chip on">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button><button class="chip">Út<b>4</b><small>5 volných</small></button><button class="chip full">St<b>5</b><small>plno</small></button></div><div class="seg"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div></div>
+              </div>
+              <div class="bk-split"><div class="card stack" style="padding:20px">
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;price&quot;:185,&quot;sel&quot;:[2,22,2]}"></div></div>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
+              </div><div class="card stack cd-side" style="padding:20px">
+                <p class="cap">Vaše rezervace</p>
+                <div class="stack" style="gap:8px"><p class="t-card tnum">Čt 30. 10. · 18:00–19:00</p><p class="cap">Squash · Kurt 2 · 60 min</p></div>
+                <div class="divider"></div>
+                <div class="row between"><span class="lbl">Cena</span><span class="t-fig">370 Kč</span></div>
+                <button class="btn block">Pokračovat</button>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+        <div class="stack" style="width:100%"><p class="lbl">C9 · 2560 px · the page stops at 2080 px and is centred; three blocks on three courts · drawn at 2560 px, shown at <span class="bkw-z">100 %</span></p><div class="bkw-fit"><div class="desktop no-side bkw bk-xl" style="width:2560px">
+        <div class="cd-page">
+          <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
+          <div class="cd-body bk-page">
+            <div class="stack-s">
+              <div class="stack">
+                <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+                <div class="row between wrap"><div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip on">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button><button class="chip">Út<b>4</b><small>5 volných</small></button><button class="chip full">St<b>5</b><small>plno</small></button></div><div class="seg"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div></div>
+              </div>
+              <div class="bk-split"><div class="card stack" style="padding:20px">
+                <div class="row between wrap"><p class="lbl">Neděle 2. listopadu · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[3,4,4],[2,20,4],[5,22,2]]}"></div></div>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
+              </div><div class="card stack cd-side" style="padding:20px">
+                <p class="cap">Vaše rezervace</p>
+                <p class="t-card tnum">Ne 2. 11. · Squash</p>
+                <div class="bk-blocks"><div class="bk-block"><p class="lbl">Kurt 3 · 9:00–11:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 3"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–19:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div>
+                <div class="divider"></div>
+                <div class="row between"><span class="lbl">Celkem</span><span class="t-fig">2 000 Kč</span></div>
+                <button class="btn block">Pokračovat</button>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+      </div>
+
       <div class="variants">
         <p class="cap">Same calendar on other days (state variants for developers; not separate screens):</p>
         <div class="card stack" style="padding:20px"><div class="row between wrap"><div><p class="lbl">Tenis · Sobota 1. listopadu · smíšené povrchy</p><p class="cap">court attributes as icons; hover (or tap on a phone) shows what each means</p></div></div><div class="tline-wrap" style="overflow:visible"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:4,&quot;price&quot;:230,&quot;free&quot;:[[1,4,4],[2,16,6],[3,2,2],[3,20,4],[4,8,10],[4,24,4]],&quot;info&quot;:[[[&quot;clay&quot;,&quot;Antuka&quot;],[&quot;sun&quot;,&quot;Venkovní kurt&quot;],[&quot;bulb&quot;,&quot;Osvětlení (+50 Kč/h po 18:00)&quot;]],[[&quot;clay&quot;,&quot;Antuka&quot;],[&quot;sun&quot;,&quot;Venkovní kurt&quot;]],[[&quot;carpet&quot;,&quot;Koberec&quot;],[&quot;indoor&quot;,&quot;Hala&quot;]],[[&quot;hard&quot;,&quot;Beton&quot;],[&quot;indoor&quot;,&quot;Hala&quot;]]]}"></div></div></div>
@@ -1043,7 +1294,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="chips" aria-hidden="true"><span class="bk-sk chipd"></span><span class="bk-sk chipd"></span><span class="bk-sk chipd"></span><span class="bk-sk chipd"></span><span class="bk-sk chipd"></span></div>
             <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
           </div>
-          <div class="stack"><span class="bk-sr" role="status">Načítám volné časy…</span><div class="bk-sk-tl" aria-hidden="true"><span class="bk-sk lab"></span><span class="bk-sk run" style="opacity:1.00"></span><span class="bk-sk lab"></span><span class="bk-sk run" style="opacity:0.94"></span><span class="bk-sk lab"></span><span class="bk-sk run" style="opacity:0.88"></span><span class="bk-sk lab"></span><span class="bk-sk run" style="opacity:0.82"></span><span class="bk-sk lab"></span><span class="bk-sk run" style="opacity:0.76"></span><span class="bk-sk lab"></span><span class="bk-sk run" style="opacity:0.70"></span></div></div>
+          <div class="stack"><span class="bk-sr" role="status">Načítám volné časy…</span><div class="bk-sk-vt" aria-hidden="true"><span></span><span class="bk-sk lab"></span><span class="bk-sk lab"></span><span class="bk-sk lab"></span><span class="bk-sk lab"></span><span class="bk-sk lab"></span><span class="bk-sk lab"></span><span class="tm-col"><span class="bk-sk tm"></span><span class="bk-sk tm"></span><span class="bk-sk tm"></span><span class="bk-sk tm"></span><span class="bk-sk tm"></span></span><span class="bk-sk col" style="opacity:1.00"></span><span class="bk-sk col" style="opacity:0.94"></span><span class="bk-sk col" style="opacity:0.88"></span><span class="bk-sk col" style="opacity:0.82"></span><span class="bk-sk col" style="opacity:0.76"></span><span class="bk-sk col" style="opacity:0.70"></span></div></div>
         </div>
         <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
       </div></div>
@@ -1159,7 +1410,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">G1 · Guest selection · desktop</p><div class="desktop no-side" data-gap="G1" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1167,7 +1418,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               
               <div class="card stack" style="padding:20px">
-                <div class="row between wrap"><p class="lbl">Čtvrtek 30. října · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
                 <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;price&quot;:185,&quot;sel&quot;:[2,22,2]}"></div></div>
               </div>
               <div class="dock" style="padding:16px 20px">
@@ -1182,7 +1433,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G2 · Too short · desktop</p><div class="desktop no-side" data-gap="G2" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Badminton</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Badminton<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1190,7 +1441,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               
               <div class="card stack" style="padding:20px">
-                <div class="row between wrap"><p class="lbl">Čtvrtek 30. října · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
                 <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:2,&quot;now&quot;:15.67,&quot;free&quot;:[[1,18,8],[2,24,4]],&quot;price&quot;:150,&quot;sel&quot;:[1,22,1]}"></div></div>
               </div>
               <div class="dock" style="padding:16px 20px">
@@ -1205,7 +1456,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G3 · Unpriced · desktop</p><div class="desktop no-side" data-gap="G3" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1213,7 +1464,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               
               <div class="card stack" style="padding:20px">
-                <div class="row between wrap"><p class="lbl">Čtvrtek 30. října · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
                 <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;price&quot;:null,&quot;sel&quot;:[2,22,2]}"></div></div>
               </div>
               <div class="dock" style="padding:16px 20px">
@@ -1228,7 +1479,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G5 · Horizon chips and the month picker (past days faded) · desktop</p><div class="desktop no-side" data-gap="G5" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1246,7 +1497,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G9 · Loading · desktop</p><div class="desktop no-side" data-gap="G9" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1260,7 +1511,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G12 · Blocked: debt · desktop</p><div class="desktop no-side" data-gap="G12-debt" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1268,7 +1519,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               <div class="bk-note warn"><span class="ti"><svg><use href="#i-alert"/></svg></span><p>Dlužíte 150 Kč. Online rezervovat můžete po zaplacení na recepci.</p></div>
               <div class="card stack" style="padding:20px">
-                <div class="row between wrap"><p class="lbl">Čtvrtek 30. října · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
                 <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;price&quot;:185}"></div></div>
               </div>
               
@@ -1279,7 +1530,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G12 · Refused in the summary: prepayment required · desktop</p><div class="desktop no-side" data-gap="G12-prepay" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1287,7 +1538,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               
               <div class="card stack" style="padding:20px">
-                <div class="row between wrap"><p class="lbl">Čtvrtek 30. října · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
+                <div class="row between wrap"><p class="lbl">Dnes, čtvrtek 30. října · 15:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
                 <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;now&quot;:15.67,&quot;free&quot;:[[4,18,2],[2,22,2],[5,26,1],[1,29,1]],&quot;price&quot;:185,&quot;sel&quot;:[2,22,2]}"></div></div>
               </div>
               <div class="dock" style="padding:16px 20px">
@@ -1301,11 +1552,11 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
       </div>
     
-      <!--multi-court §18.8-->
+      <!--multi-court §18.8, redrawn 2026-10-30: free blocks per court-->
       <div class="variants" data-gap-block="customer-booking">
-        <p class="cap">Multi-court gap states (customer booking design §18.8, picker before T7). A tap on a free cell of another court in the selection's start column adds that court when it is free for the whole window; a tap in another column starts a new selection; extending extends every selected court. The dock lists the courts, each with a remove ×. Squash on Ne 2. 11., 400 Kč per court and hour. Phones, then desktop:</p>
+        <p class="cap">Multi-court gap states (customer booking design §18.8), redrawn 2026-10-30 for free blocks per court (owner: every court may have its own time). These frames supersede the earlier G34 and G35 drawings, where every court shared one start and length. A tap on a free cell of a court with no block starts a block there; on a court with a block, a tap on its start removes it, inside it ends the block there, and after or before it extends the block when every half-hour between is free (G34 otherwise). One block per court. Each block counts as one court against the limit (G35). The dock lists every block with its price and ×, then the total and one "Pokračovat"; from three blocks the phone dock folds into one line with "Zobrazit výběr". Squash on Ne 2. 11., 400 Kč per court and hour. Phones, then desktop:</p>
         <div class="row wrap" style="align-items:flex-start;gap:28px">
-          <div class="stack"><p class="lbl">G34 · Two courts in one column; an extension refused (Kurt 5 is taken at 19:00)</p><div class="phone" data-gap="G34">
+          <div class="stack"><p class="lbl">G34 · Two blocks at different times; extending Kurt 5 to 20:00 is refused (19:00 is taken)</p><div class="phone" data-gap="G34">
         <div class="bar-status"><span>9:41</span><span>●●●</span></div>
         <div class="content">
           <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
@@ -1315,17 +1566,14 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
           </div>
           <div class="stack">
-            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[5,22,2]],&quot;scrollTo&quot;:20}"></div></div>
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,4],[5,22,2]],&quot;scrollTo&quot;:19}"></div></div>
             <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
           </div>
-          <div class="dock">
-            <div class="grow stack" style="gap:8px;min-width:0"><p class="lbl tnum">18:00–19:00</p><div class="row wrap" style="gap:6px"><button class="chip pill" aria-label="Odebrat Kurt 2">Kurt 2<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 5">Kurt 5<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button></div><p class="cap tnum">2 kurty · 60 min · 800 Kč</p></div>
-            <button class="btn sm">Pokračovat</button>
-          </div>
+          <div class="dock bk-dock-col"><div class="bk-blocks"><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–19:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><div class="bk-total"><div class="grow"><p class="cap">Celkem · Ne 2. 11.</p><p class="t-card tnum">1 200 Kč</p></div><button class="btn">Pokračovat</button></div></div>
         </div>
-        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><div class="toast-layer" style="bottom:268px"><div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Kurt 5 v 19:00 už volný není.</p></div></div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><div class="toast-layer" data-auto><div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Kurt 5 v 19:00 už volný není.</p></div></div>
       </div></div>
-          <div class="stack"><p class="lbl">G35 · At the court limit (4): a fifth add is refused</p><div class="phone" data-gap="G35">
+          <div class="stack"><p class="lbl">G35 · At the court limit (4 blocks): a fifth court is refused; the dock folds into one line</p><div class="phone" data-gap="G35">
         <div class="bar-status"><span>9:41</span><span>●●●</span></div>
         <div class="content">
           <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
@@ -1335,17 +1583,14 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
           </div>
           <div class="stack">
-            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[3,22,2],[4,22,2],[5,22,2]],&quot;scrollTo&quot;:20}"></div></div>
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,2],[3,22,2],[4,22,4],[5,26,2]],&quot;scrollTo&quot;:19}"></div></div>
             <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
           </div>
-          <div class="dock">
-            <div class="grow stack" style="gap:8px;min-width:0"><p class="lbl tnum">18:00–19:00</p><div class="row wrap" style="gap:6px"><button class="chip pill" aria-label="Odebrat Kurt 2">Kurt 2<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 3">Kurt 3<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 4">Kurt 4<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 5">Kurt 5<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button></div><p class="cap tnum">4 kurty · 60 min · 1 600 Kč</p></div>
-            <button class="btn sm">Pokračovat</button>
-          </div>
+          <div class="dock"><div class="grow" style="min-width:0"><p class="lbl tnum">4 kurty · 2 000 Kč</p><button class="btn text sm" style="margin-left:-12px" aria-haspopup="dialog">Zobrazit výběr</button></div><button class="btn sm">Pokračovat</button></div>
         </div>
-        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><div class="toast-layer" style="bottom:268px"><div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Najednou můžete vybrat nejvýš 4 kurty.</p></div></div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><div class="toast-layer" data-auto><div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Najednou můžete vybrat nejvýš 4 kurty.</p></div></div>
       </div></div>
-          <div class="stack"><p class="lbl">G35 · "Pokračovat" answered HOLD_LIMIT_REACHED (other courts still held elsewhere); the button stays enabled for a retry</p><div class="phone" data-gap="G35-hold">
+          <div class="stack"><p class="lbl">G35 · "Zobrazit výběr": the blocks in a bottom sheet, each with ×</p><div class="phone" data-gap="G35-sheet">
         <div class="bar-status"><span>9:41</span><span>●●●</span></div>
         <div class="content">
           <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
@@ -1355,21 +1600,35 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
           </div>
           <div class="stack">
-            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[5,22,2]],&quot;scrollTo&quot;:20}"></div></div>
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,2],[3,22,2],[4,22,4],[5,26,2]],&quot;scrollTo&quot;:19}"></div></div>
             <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
           </div>
-          <div class="dock bk-dock-col">
-            <div class="stack" style="gap:8px;min-width:0"><p class="lbl tnum">18:00–19:00</p><div class="row wrap" style="gap:6px"><button class="chip pill" aria-label="Odebrat Kurt 2">Kurt 2<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 5">Kurt 5<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button></div><p class="cap tnum">2 kurty · 60 min · 800 Kč</p></div>
-            <p class="cap bk-hint">Najednou můžete mít rozpracované nejvýš 4 kurty. Dokončete nebo zrušte předchozí výběr.</p><button class="btn block">Pokračovat</button>
+          <div class="dock"><div class="grow" style="min-width:0"><p class="lbl tnum">4 kurty · 2 000 Kč</p><button class="btn text sm" style="margin-left:-12px" aria-haspopup="dialog">Zobrazit výběr</button></div><button class="btn sm">Pokračovat</button></div>
+        </div>
+        <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><div class="bk-overlay"><div class="sheet" role="dialog" aria-label="Váš výběr"><div class="grabber"></div><div class="row between"><p class="t-card">Váš výběr · Ne 2. 11.</p></div><div class="bk-blocks"><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–18:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 3 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 3"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 4 · 18:00–20:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 4"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 20:00–21:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><div class="bk-total"><div class="grow"><p class="cap">Celkem</p><p class="t-card tnum">2 000 Kč</p></div><button class="btn">Pokračovat</button></div></div></div>
+      </div></div>
+          <div class="stack"><p class="lbl">G35 · "Pokračovat" answered HOLD_LIMIT_REACHED; the button stays enabled for a retry</p><div class="phone" data-gap="G35-hold">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><div class="logo"><i>SJ</i>Sportcentrum Jih</div><span class="grow"></span><button class="icon-btn" aria-label="Účet"><span class="ti"><svg><use href="#i-user"/></svg></span></button></div>
+          <div class="stack">
+            <div class="row between"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
+            <div class="chips" data-enter><button class="chip">Čt<b>30</b><small>4 volné</small></button><button class="chip full">Pá<b>31</b><small>plno</small></button><button class="chip full">So<b>1</b><small>plno</small></button><button class="chip on">Ne<b>2</b><small>5 volných</small></button><button class="chip full">Po<b>3</b><small>plno</small></button></div>
+            <div class="seg full"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-grid"/></svg></span>Kalendář</a><a href="#screen-booking-timeslots"><span class="ti"><svg><use href="#i-list"/></svg></span>Časy</a></div>
           </div>
+          <div class="stack">
+            <div class="tline-wrap" data-tline-scroll><div class="tline phone-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,4],[5,22,2]],&quot;scrollTo&quot;:19}"></div></div>
+            <div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div>
+          </div>
+          <div class="dock bk-dock-col"><div class="bk-blocks"><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–19:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><p class="cap bk-hint">Najednou můžete mít rozpracované nejvýš 4 kurty. Dokončete nebo zrušte předchozí výběr.</p><div class="bk-total"><div class="grow"><p class="cap">Celkem · Ne 2. 11.</p><p class="t-card tnum">1 200 Kč</p></div><button class="btn">Pokračovat</button></div></div>
         </div>
         <nav class="tabbar"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
       </div></div>
         </div>
-        <p class="lbl" style="margin-top:12px">G34 · Two courts in one column, the extension refused · desktop</p><div class="desktop no-side toast-host" data-gap="G34" style="min-height:0">
+        <p class="lbl" style="margin-top:12px">G34 · Two blocks at different times, the extension refused · desktop (1280 px)</p><div class="desktop no-side toast-host" data-gap="G34" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1377,22 +1636,18 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               <div class="card stack" style="padding:20px">
                 <div class="row between wrap"><p class="lbl">Neděle 2. listopadu · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
-                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[5,22,2]]}"></div></div>
-                <p class="cap">Klikněte na volné políčko pro začátek, dalším políčkem rezervaci prodloužíte. Najetím myši uvidíte čas a cenu.</p>
+                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,4],[5,22,2]]}"></div></div>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
               </div>
-              <div class="dock" style="padding:16px 20px">
-                <div class="grow stack" style="gap:8px;min-width:0"><p class="lbl tnum">Ne 2. 11. · 18:00–19:00</p><div class="row wrap" style="gap:6px"><button class="chip pill" aria-label="Odebrat Kurt 2">Kurt 2<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 5">Kurt 5<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button></div><p class="cap">Squash · 2 kurty · 60 min</p></div>
-                <p class="t-card tnum">800 Kč</p>
-                <button class="btn">Pokračovat</button>
-              </div>
+              <div class="dock bk-dock-col" style="padding:16px 20px"><p class="lbl">Ne 2. 11. · Squash</p><div class="bk-blocks cols2"><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–19:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><div class="bk-total"><span class="grow"></span><p class="cap">Celkem</p><p class="t-card tnum">1 200 Kč</p><button class="btn">Pokračovat</button></div></div>
             </div>
           </div>
         </div><div class="toast-layer"><div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Kurt 5 v 19:00 už volný není.</p></div></div>
       </div>
-<p class="lbl" style="margin-top:12px">G35 · Court limit toast · desktop</p><div class="desktop no-side toast-host" data-gap="G35" style="min-height:0">
+        <p class="lbl" style="margin-top:12px">G35 · Court limit toast · desktop (1280 px)</p><div class="desktop no-side toast-host" data-gap="G35" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1400,22 +1655,18 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               <div class="card stack" style="padding:20px">
                 <div class="row between wrap"><p class="lbl">Neděle 2. listopadu · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
-                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[3,22,2],[4,22,2],[5,22,2]]}"></div></div>
-                <p class="cap">Klikněte na volné políčko pro začátek, dalším políčkem rezervaci prodloužíte. Najetím myši uvidíte čas a cenu.</p>
+                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,2],[3,22,2],[4,22,4],[5,26,2]]}"></div></div>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
               </div>
-              <div class="dock" style="padding:16px 20px">
-                <div class="grow stack" style="gap:8px;min-width:0"><p class="lbl tnum">Ne 2. 11. · 18:00–19:00</p><div class="row wrap" style="gap:6px"><button class="chip pill" aria-label="Odebrat Kurt 2">Kurt 2<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 3">Kurt 3<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 4">Kurt 4<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 5">Kurt 5<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button></div><p class="cap">Squash · 4 kurty · 60 min</p></div>
-                <p class="t-card tnum">1 600 Kč</p>
-                <button class="btn">Pokračovat</button>
-              </div>
+              <div class="dock bk-dock-col" style="padding:16px 20px"><p class="lbl">Ne 2. 11. · Squash</p><div class="bk-blocks cols2"><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–18:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 3 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 3"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 4 · 18:00–20:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 4"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 20:00–21:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><div class="bk-total"><span class="grow"></span><p class="cap">Celkem</p><p class="t-card tnum">2 000 Kč</p><button class="btn">Pokračovat</button></div></div>
             </div>
           </div>
         </div><div class="toast-layer"><div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Najednou můžete vybrat nejvýš 4 kurty.</p></div></div>
       </div>
-<p class="lbl" style="margin-top:12px">G35 · HOLD_LIMIT_REACHED in the summary · desktop</p><div class="desktop no-side" data-gap="G35-hold" style="min-height:0">
+        <p class="lbl" style="margin-top:12px">G35 · HOLD_LIMIT_REACHED in the summary · desktop (1280 px)</p><div class="desktop no-side" data-gap="G35-hold" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                 <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -1423,19 +1674,16 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               </div>
               <div class="card stack" style="padding:20px">
                 <div class="row between wrap"><p class="lbl">Neděle 2. listopadu · 7:00–22:00</p><div class="legend"><span><i style="box-shadow:inset 0 0 0 1.5px var(--primary);background:var(--paper)"></i>Volné</span><span><i style="background:var(--stripe)"></i>Obsazené</span><span><i style="background:var(--primary)"></i>Vybrané</span><span><i style="width:2px;border-radius:0;background:var(--text)"></i>Teď</span></div></div>
-                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,22,2],[5,22,2]]}"></div></div>
-                <p class="cap">Klikněte na volné políčko pro začátek, dalším políčkem rezervaci prodloužíte. Najetím myši uvidíte čas a cenu.</p>
+                <div class="tline-wrap"><div class="tline desk-tl" data-tline="{&quot;from&quot;:7,&quot;to&quot;:22,&quot;courts&quot;:6,&quot;price&quot;:200,&quot;free&quot;:[[1,0,6],[1,14,4],[2,20,6],[3,4,8],[3,22,2],[4,10,4],[4,22,4],[5,22,2],[5,26,4],[6,2,6],[6,18,8]],&quot;sels&quot;:[[2,20,4],[5,22,2]]}"></div></div>
+                <p class="cap">Klikněte na volný čas. Dalším klepnutím na stejném kurtu rezervaci prodloužíte nebo zkrátíte, klepnutím na začátek ji zrušíte. Na jiném kurtu začnete další, i v jiný čas.</p>
               </div>
-              <div class="dock" style="padding:16px 20px">
-                <div class="grow stack" style="gap:8px;min-width:0"><p class="lbl tnum">Ne 2. 11. · 18:00–19:00</p><div class="row wrap" style="gap:6px"><button class="chip pill" aria-label="Odebrat Kurt 2">Kurt 2<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button><button class="chip pill" aria-label="Odebrat Kurt 5">Kurt 5<span class="ti" style="width:16px;height:16px;margin-left:6px;color:var(--text-secondary)"><svg><use href="#i-x"/></svg></span></button></div><p class="cap">Squash · 2 kurty · 60 min</p><p class="cap bk-hint">Najednou můžete mít rozpracované nejvýš 4 kurty. Dokončete nebo zrušte předchozí výběr.</p></div>
-                <p class="t-card tnum">800 Kč</p>
-                <button class="btn">Pokračovat</button>
-              </div>
+              <div class="dock bk-dock-col" style="padding:16px 20px"><p class="lbl">Ne 2. 11. · Squash</p><div class="bk-blocks cols2"><div class="bk-block"><p class="lbl">Kurt 2 · 17:00–19:00</p><span class="px">800 Kč</span><button class="rm" aria-label="Odebrat Kurt 2"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><div class="bk-block"><p class="lbl">Kurt 5 · 18:00–19:00</p><span class="px">400 Kč</span><button class="rm" aria-label="Odebrat Kurt 5"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div></div><p class="cap bk-hint">Najednou můžete mít rozpracované nejvýš 4 kurty. Dokončete nebo zrušte předchozí výběr.</p><div class="bk-total"><span class="grow"></span><p class="cap">Celkem</p><p class="t-card tnum">1 200 Kč</p><button class="btn">Pokračovat</button></div></div>
             </div>
           </div>
         </div>
       </div>
       </div>
+
     </div>
     
   </section>
@@ -1478,7 +1726,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       <div class="desktop no-side">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -1635,7 +1883,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">G4 · Closed day · desktop</p><div class="desktop no-side" data-gap="G4" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -1667,7 +1915,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G8 · Watching · desktop</p><div class="desktop no-side" data-gap="G8-watching" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -1760,7 +2008,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       <div class="desktop no-side">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols" data-glide-scope>
               <div class="stack-s">
                 <div class="stack">
@@ -1875,7 +2123,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">Téměř obsazeno · desktop</p><div class="desktop no-side">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols" data-glide-scope>
               <div class="stack-s">
                 <div class="stack">
@@ -1899,7 +2147,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">Zhruba polovina volná · desktop</p><div class="desktop no-side">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols" data-glide-scope>
               <div class="stack-s">
                 <div class="stack">
@@ -1923,7 +2171,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">Vše volné · desktop</p><div class="desktop no-side">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols" data-glide-scope>
               <div class="stack-s">
                 <div class="stack">
@@ -2092,7 +2340,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">G6 · Today · desktop</p><div class="desktop no-side" data-gap="G6-today" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -2117,7 +2365,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G7 · "změnit kurt" open · desktop (shared dropdown, content width, at least 260 px)</p><div class="desktop no-side" data-gap="G7" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -2147,7 +2395,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G9 · Chip grid loading · desktop</p><div class="desktop no-side" data-gap="G9" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -2169,7 +2417,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G10 · One mode off · desktop</p><div class="desktop no-side" data-gap="G10-onemode" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -2193,7 +2441,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G10 · No bookable activity · desktop</p><div class="desktop no-side" data-gap="G10-empty" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <h1 class="t-page">Rezervace</h1>
             <div class="card empty cd-narrow">
               <p class="lbl">Online tu zatím nic rezervovat nejde.</p>
@@ -2297,7 +2545,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <p class="lbl" style="margin-top:12px">G32 · "Počet kurtů" at 2 · desktop</p><div class="desktop no-side" data-gap="G32" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -2321,7 +2569,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G33 · "změnit kurty" open with 2 chosen · desktop (shared dropdown, content width, at least 260 px)</p><div class="desktop no-side" data-gap="G33" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="cols">
               <div class="stack-s">
                 <div class="stack">
@@ -2352,7 +2600,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G36 · Nothing for 2 courts · desktop</p><div class="desktop no-side" data-gap="G36" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                   <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -2370,7 +2618,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <p class="lbl" style="margin-top:12px">G37 · SLOT_TAKEN on a 2-court hold · desktop (no selection, so no summary card)</p><div class="desktop no-side toast-host" data-gap="G37" style="min-height:0">
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a class="on" href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="icon-btn" href="#screen-account-profile" aria-label="Účet"><span class="avatar">JN</span></a></header>
-          <div class="cd-body">
+          <div class="cd-body bk-page">
             <div class="stack-s">
               <div class="stack">
                   <div class="row between wrap"><h1 class="t-page">Squash</h1><button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button></div>
@@ -14448,8 +14696,8 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
   document.querySelectorAll('[data-enter]').forEach(function(el){io.observe(el)});
   var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io2.unobserve(e.target)}})},{threshold:.1});
   document.querySelectorAll('[data-enter-self]').forEach(function(el){io2.observe(el)});
-  window.__groupEnter=function(root,keyFn){var items=[].slice.call(root.querySelectorAll('.bk,.tline .run,.tline .lab'));if(!items.length)return;items.forEach(function(b){b.classList.add('ld')});
-    var io3=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;items.forEach(function(b){var k=Math.min(keyFn(b),8);b.style.animationDelay=(k*45)+'ms';b.classList.add('in')});io3.disconnect()})},{threshold:.1});io3.observe(root)};
+  window.__groupEnter=function(root,keyFn){var items=[].slice.call(root.querySelectorAll('.bk,.tline .run,.tline .lab,.tline .z,.tline .seltag'));if(!items.length)return;items.forEach(function(b){b.classList.add('ld')});
+    var io3=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;items.forEach(function(b){var k=Math.min(keyFn(b),8);b.style.animationDelay=(k*45)+'ms';b.classList.add('in')});io3.disconnect()})},{threshold:root.classList.contains('tline')?0:.1});io3.observe(root)};
 
   document.addEventListener('click',function(ev){
     var s=ev.target.closest('[data-select-group] .selectable');
@@ -14486,29 +14734,77 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
     for(var y=0;y<n;y++)for(var x=0;x<n;x++){if((x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12))continue;if(rnd()>.52)out+='<rect x="'+x+'" y="'+y+'" width="1" height="1" rx=".25"/>'}
     el.innerHTML=out+'</svg>'});
 
+  function tlHM(d,q){var t=d.from*60+q*30;return Math.floor(t/60)+':'+(t%60?'30':'00')}
+  window.__tlTags=function(el){
+    el.querySelectorAll('.seltag').forEach(function(x){x.remove()});
+    var vt=el.classList.contains('vt'),off=+el.dataset.off,groups=[];
+    el.querySelectorAll('.z.sel').forEach(function(z){var c=+z.dataset.c,q=+z.dataset.q,g=groups[groups.length-1];if(g&&g.c===c&&g.e===q)g.e=q+1;else groups.push({c:c,s:q,e:q+1,a:z.dataset.s,k:z.dataset.k})});
+    groups.forEach(function(g){var last=el.querySelector('.z[data-c="'+g.c+'"][data-q="'+(g.e-1)+'"]'),b=last.dataset.e,t=document.createElement('span'),span=g.e-g.s;
+      t.className='seltag';t.setAttribute('aria-hidden','true');t.dataset.k=g.k;
+      t.style.cssText=vt?'grid-column:'+(g.c+1)+';grid-row:'+(g.s-off+3)+' / span '+span:'grid-row:'+(g.c+1)+';grid-column:'+(g.s-off+2)+' / span '+span;
+      el.appendChild(t);
+      var tries=vt?['<span>'+g.a+'</span><span>'+b+'</span>','<span>'+g.a+'</span>']:[g.a+'–'+b,'<span>'+g.a+'</span><span>'+b+'</span>',g.a];
+      for(var i=0;i<tries.length;i++){t.innerHTML=tries[i];if(t.scrollWidth<=t.clientWidth+.5&&t.scrollHeight<=t.clientHeight+.5)return}
+      t.innerHTML='<span class="ti"><svg><use href="#i-check"/></svg></span>'})};
   document.querySelectorAll('[data-tline]').forEach(function(el){
-    var d=JSON.parse(el.getAttribute('data-tline')),n=(d.to-d.from)*2,h='';el.style.setProperty('--n',n);
-    for(var k=0;k<n;k+=2)h+='<span class="hh" style="grid-column:'+(k+2)+' / span 2">'+(d.from+k/2)+':00</span>';
-    var nowIdx=d.now==null?0:Math.ceil((d.now-d.from)*2);
-    for(var c=1;c<=d.courts;c++){var row=c+1,cells=[],i;var info=d.info&&d.info[c-1],ic='';if(info){el.classList.add('has-attrs');ic='<span class="attrs">'+info.map(function(a){return '<span class="attr" tabindex="0" data-tip="'+a[1]+'" aria-label="'+a[1]+'"><svg><use href="#i-'+a[0]+'"/></svg></span>'}).join('')+'</span>'}
-      h+='<span class="lab" style="grid-row:'+row+';grid-column:1">Kurt '+c+ic+'</span>';
-      var base=d.busy?'f':'b';for(i=0;i<n;i++)cells[i]=base;
+    var d=JSON.parse(el.getAttribute('data-tline')),vt=el.classList.contains('phone-tl'),wrap=el.parentNode;
+    var N=(d.to-d.from)*2,nowIdx=d.now==null?0:Math.ceil((d.now-d.from)*2);
+    // today: start at the full hour before now (at most an hour of hatched past), never before opening
+    var off=d.now==null?0:Math.max(0,(Math.floor(d.now)-d.from)*2),n=N-off,h='';
+    el.dataset.off=off;el.classList.toggle('vt',vt);wrap.classList.toggle('vt',vt);
+    el.style.setProperty('--n',n);el.style.setProperty('--c',d.courts);
+    var sels=d.sels||(d.sel?[d.sel]:[]);
+    if(vt)h+='<span class="corner"></span><span class="tcol" style="grid-row:2 / span '+(n+1)+'"></span>';
+    else el.style.gridTemplateRows='32px repeat('+d.courts+',var(--rh))';
+    for(var k=0;k<=n;k+=2){var end=k===n,lab=tlHM(d,off+k);
+      if(vt)h+='<span class="hh'+(end?' end':'')+'" style="grid-row:'+(end?k+2:k+3)+'">'+lab+'</span>';
+      else h+='<span class="hh'+(end?' end':'')+'" style="grid-column:'+(end?k+1:k+2)+'">'+lab+'</span>'}
+    for(var c=1;c<=d.courts;c++){(function(c){var cells=[],i,info=d.info&&d.info[c-1],ic='';
+      if(info){el.classList.add('has-attrs');ic='<span class="attrs">'+info.map(function(a){return '<span class="attr" tabindex="0" data-tip="'+a[1]+'" aria-label="'+a[1]+'"><svg><use href="#i-'+a[0]+'"/></svg></span>'}).join('')+'</span>'}
+      var name=(d.names&&d.names[c-1])||('Kurt '+c),key=c-1;
+      h+='<span class="lab" data-k="'+key+'" style="'+(vt?'grid-column:'+(c+1):'grid-row:'+(c+1)+';grid-column:1')+'"><span>'+name+'</span>'+ic+'</span>';
+      var base=d.busy?'f':'b';for(i=0;i<N;i++)cells[i]=base;
       (d.free||[]).forEach(function(f){if(f[0]!==c)return;for(var j=f[1];j<f[1]+f[2];j++)cells[j]='f'});
       (d.busy||[]).forEach(function(f){if(f[0]!==c)return;for(var j=f[1];j<f[1]+f[2];j++)cells[j]='b'});
       for(i=0;i<nowIdx;i++)cells[i]='p';
-      i=0;while(i<n){var kind=cells[i],j2=i;while(j2<n&&cells[j2]===kind)j2++;var span=j2-i;
-        if(kind==='f'){var z='';for(var q=i;q<j2;q++){var sel=(d.sels||(d.sel?[d.sel]:[])).some(function(s){return s[0]===c&&q>=s[1]&&q<s[1]+s[2]}),hr=d.from+Math.floor(q/2),mm=q%2?'30':'00';
-            z+='<button class="z'+(sel?' sel':'')+'" title="'+hr+':'+mm+' · Kurt '+c+(d.price!=null?' · '+d.price+' Kč / 30 min':'')+'" aria-label="Volno '+hr+':'+mm+', kurt '+c+'"><span class="ti"><svg><use href="#i-'+(sel?'check':'plus')+'"/></svg></span></button>'}
-          h+='<div class="run free" style="--k:'+span+';grid-row:'+row+';grid-column:'+(i+2)+' / span '+span+'">'+z+'</div>'}
-        else h+='<span class="run '+(kind==='p'?'past':'busy')+'" style="grid-row:'+row+';grid-column:'+(i+2)+' / span '+span+'"></span>';
-        i=j2}}
-    if(d.now!=null){var fr=(d.now-d.from)*2,col=Math.floor(fr);h+='<span class="now" style="grid-column:'+(col+2)+';margin-left:calc('+(fr-col).toFixed(3)+' * 100%)"></span>'}
-    el.innerHTML=h;
-    var wrap=el.parentNode;
-    if(wrap.hasAttribute('data-tline-scroll')){setTimeout(function(){var nw=el.querySelector('.now');if(nw)wrap.scrollLeft=Math.max(0,nw.offsetLeft-64-44)},60)}
-    if(wrap.hasAttribute('data-tline-scroll')&&d.scrollTo!=null){setTimeout(function(){wrap.scrollLeft=Math.max(0,(d.scrollTo-1)*44)},60)}
+      var area=function(a,span){return vt?'grid-column:'+(c+1)+';grid-row:'+(a-off+3)+(span?' / span '+span:''):'grid-row:'+(c+1)+';grid-column:'+(a-off+2)+(span?' / span '+span:'')};
+      i=off;while(i<N){var kind=cells[i],j2=i;while(j2<N&&cells[j2]===kind)j2++;
+        h+='<span class="run '+(kind==='f'?'free':kind==='p'?'past':'busy')+'" data-k="'+key+'" style="'+area(i,j2-i)+'"></span>';
+        if(kind==='f')for(var q=i;q<j2;q++){var sel=sels.some(function(s){return s[0]===c&&q>=s[1]&&q<s[1]+s[2]}),a=tlHM(d,q),b=tlHM(d,q+1);
+          h+='<button class="z'+(q===i?' first':'')+(q===j2-1?' last':'')+(q%2===0?' hr':'')+(sel?' sel':'')+((vt?c>=d.courts-1:q>=N-2)?' er':'')+'" data-k="'+key+'" data-c="'+c+'" data-q="'+q+'" data-s="'+a+'" data-e="'+b+'" style="'+area(q)+'" aria-pressed="'+sel+'" aria-label="Volno '+a+', '+name+'"><span class="ti"><svg><use href="#i-plus"/></svg></span><span class="tag">'+a+'–'+b+(d.price!=null?' · '+d.price+' Kč':'')+'</span></button>'}
+        i=j2}})(c)}
+    if(d.now!=null){var fr=(d.now-d.from)*2-off,col=Math.floor(fr),frac=(fr-col).toFixed(3);
+      h+=vt?'<span class="now" style="grid-row:'+(col+3)+';grid-column:2 / span '+d.courts+';top:calc('+frac+' * var(--rh))"></span>'
+           :'<span class="now" style="grid-row:1 / span '+(d.courts+1)+';grid-column:'+(col+2)+';margin-left:calc('+frac+' * 100% - 1px)"></span>'}
+    el.innerHTML=h;window.__tlTags(el);
+    if(vt&&(parseFloat(getComputedStyle(el).getPropertyValue('--tc'))+d.courts*44>wrap.clientWidth+.5))wrap.classList.add('wide');
+    if(vt){var edge=function(){wrap.classList.toggle('more-r',wrap.scrollWidth-wrap.clientWidth-wrap.scrollLeft>1)};wrap.addEventListener('scroll',edge,{passive:true});setTimeout(edge,80);
+      if(d.scrollTo!=null)setTimeout(function(){var rh=parseFloat(getComputedStyle(el).getPropertyValue('--rh')),wide=wrap.classList.contains('wide'),page=el.closest('.content'),lab=el.querySelector('.lab');if(!page)return;var top=wrap.getBoundingClientRect().top-page.getBoundingClientRect().top+page.scrollTop;if(wide){page.scrollTop=top-4;wrap.scrollTop=Math.max(0,14+(d.scrollTo-off)*rh-12)}else page.scrollTop=Math.max(0,top+14+(d.scrollTo-off)*rh-12)},60)}
   });
-  document.addEventListener('click',function(ev){var f=ev.target.closest('.tline .z');if(!f)return;f.classList.toggle('sel');f.querySelector('use').setAttribute('href',f.classList.contains('sel')?'#i-check':'#i-plus')});
+  // calendar taps (owner, 2026-10-30: one free block per court). Empty court: a tap starts a block there. Same court:
+  // a tap on the block's start removes it, inside it ends the block there, after or before it extends the block when
+  // every half-hour between is free (else the refusal toast). A new court beyond the court limit shows the limit toast.
+  window.__tlToast=function(el,msg){var fr=el.closest('.phone,.desktop');if(!fr)return;var old=fr.querySelector(':scope>.toast-layer[data-live]');if(old)old.remove();
+    var t=document.createElement('div');t.className='toast-layer';t.setAttribute('data-live','');t.setAttribute('data-auto','');
+    t.innerHTML='<div class="toast warn" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">'+msg+'</p></div>';fr.appendChild(t);window.__tlToastPos();
+    setTimeout(function(){t.remove()},5000)};
+  window.__tlToastPos=function(){document.querySelectorAll('.phone>.toast-layer[data-auto]').forEach(function(t){var fr=t.parentNode,dk=fr.querySelector('.content>.dock')||fr.querySelector('.tabbar');if(!dk)return;t.style.bottom=(fr.getBoundingClientRect().bottom-dk.getBoundingClientRect().top+12)+'px'})};
+  setTimeout(window.__tlToastPos,120);
+  document.addEventListener('click',function(ev){var f=ev.target.closest('.tline .z');if(!f)return;
+    var el=f.closest('.tline'),d=JSON.parse(el.getAttribute('data-tline')),c=f.dataset.c,q=+f.dataset.q,name=f.getAttribute('aria-label').split(', ')[1];
+    var cell=function(x){return el.querySelector('.z[data-c="'+c+'"][data-q="'+x+'"]')};
+    var mine=[].slice.call(el.querySelectorAll('.z.sel[data-c="'+c+'"]')).map(function(z){return +z.dataset.q});
+    var set=function(a,b){el.querySelectorAll('.z[data-c="'+c+'"]').forEach(function(z){var x=+z.dataset.q,on=x>=a&&x<b;z.classList.toggle('sel',on);z.setAttribute('aria-pressed',String(on))})};
+    var gap=function(a,b){for(var x=a;x<b;x++)if(!cell(x))return x;return -1};
+    var refuse=function(x){window.__tlToast(el,name+' v '+tlHM(d,x)+' už volný není.')};
+    if(!mine.length){var courts={};el.querySelectorAll('.z.sel').forEach(function(z){courts[z.dataset.c]=1});var lim=d.limit||4;
+      if(Object.keys(courts).length>=lim){window.__tlToast(el,'Najednou můžete vybrat nejvýš '+lim+' kurty.');return}set(q,q+1)}
+    else{var s=Math.min.apply(null,mine),e=Math.max.apply(null,mine)+1,g;
+      if(q===s)set(0,0);else if(q>s&&q<e)set(s,q+1);
+      else if(q>=e){g=gap(e,q+1);if(g<0)set(s,q+1);else{refuse(g);return}}
+      else{g=gap(q,s);if(g<0)set(q,e);else{refuse(g);return}}}
+    window.__tlTags(el)});
+  (function(){function fit(){document.querySelectorAll('.bkw-fit').forEach(function(w){var fr=w.firstElementChild,fw=parseFloat(fr.style.width),z=Math.min(1,w.clientWidth/fw);fr.style.zoom=z.toFixed(4);var s=w.parentNode.querySelector('.bkw-z');if(s)s.textContent=Math.round(z*100)+' %'})}fit();addEventListener('resize',fit)})();
   var calF=document.getElementById('rcal-full');
   if(calF){
     var names=['Tomáš Dvořák','Lucie Marková','Ondřej Beneš','Karel Svoboda','Martin Král','Eva Horáková','Filip Novotný','Adéla Říhová','Petr Malý','Jana Nováková','Jiří Pokorný','Hana Veselá','Lukáš Černý','Roman Kříž','Marek Horák','Veronika Malá','Ivana Šimková','David Fiala','Pavla Urbanová','Josef Kolář','Aleš Bartoš','Liga VŠ','Kurz — děti','Firma Alfa','Zuzana Krejčí','Michal Procházka','Tereza Pospíšilová','Jakub Kučera'];
@@ -14619,7 +14915,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
     var byCol=function(b){return Math.max(0,parseInt(b.style.gridColumn,10)-2)};
     var byRow=function(b){return Math.max(0,parseInt(b.style.gridRow,10)-2)};
     ['rcal','rcal-full','rcal-search','rcal-week'].forEach(function(id){var el=document.getElementById(id);if(el)window.__groupEnter(el,byCol)});
-    document.querySelectorAll('.tline').forEach(function(el){window.__groupEnter(el,byRow)});
+    document.querySelectorAll('.tline').forEach(function(el){window.__groupEnter(el,function(b){return +b.getAttribute('data-k')||0})});
   })();
 })();
 </script>
