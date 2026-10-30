@@ -636,9 +636,9 @@ async function pricingConfig(
 
 /**
  * The booking's price lines as the engine quotes them from the seeded lists (the customer's lowest group price, or the
- * default group's for `regularPrice`), written as `linesFromQuote` writes them. `priceRowId` is left null: the pricing
- * seed replaces its rows on every run, and `sales_order_line.price_row_id` restricts deletes. An unlisted activity
- * (Badminton) gets one court-time line at `UNLISTED_HOURLY_MINOR`.
+ * default group's for `regularPrice`), written as `linesFromQuote` writes them, `priceRowId` included: the pricing
+ * seed keeps its rows by fixed ids. An unlisted activity (Badminton) gets one court-time line at
+ * `UNLISTED_HOURLY_MINOR`.
  */
 async function priceLines(
   tx: Tx,
@@ -653,7 +653,7 @@ async function priceLines(
     { startsAt, minutes, addOns: [], customer: { memberships }, bookingKind: 'single' },
     lookups.now,
   )
-  if (outcome.ok) return linesFromQuote(outcome.quote, seed.id).map((line) => ({ ...line, priceRowId: null }))
+  if (outcome.ok) return linesFromQuote(outcome.quote, seed.id)
   if (seed.activityId !== ACT.badminton)
     throw new Error(`Seeded booking ${seed.id} has no price (${outcome.reason} on ${outcome.date}).`)
   return [

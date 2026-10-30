@@ -431,6 +431,8 @@ describe('Pricing constraints (pricing)', () => {
       await seedApp.close()
     })
 
+    const inJihSeed = <T>(fn: (tx: OwnerTx) => Promise<T>): Promise<T> => inCentre(seedDb, JIH, fn)
+
     it('is idempotent: a second run leaves every count unchanged', async () => {
       await seedPricing(seedDb)
       const before = await seededCounts(seedDb)
@@ -441,6 +443,54 @@ describe('Pricing constraints (pricing)', () => {
         sever: { groups: 1, defaults: 1, memberships: 0, lists: 1, rows: 3, cells: 3, surcharges: 0 },
         skript: { groups: 1, defaults: 1, memberships: 0, lists: 0, rows: 0, cells: 0, surcharges: 0 },
         zapad: { groups: 1, defaults: 1, memberships: 0, lists: 0, rows: 0, cells: 0, surcharges: 0 },
+      })
+    })
+
+    it('keeps its rows by fixed ids, so a re-run succeeds while an order line references one, and drops a stale row', async () => {
+      await seedPricing(seedDb)
+      const squash = PRICING_IDS.priceLists.squash
+      const rowIds = () =>
+        inJihSeed(async (tx) =>
+          (await tx.priceRow.findMany({ where: { centreId: JIH }, select: { id: true }, orderBy: { id: 'asc' } })).map(
+            (r) => r.id,
+          ),
+        )
+      const before = { counts: await seededCounts(seedDb), rowIds: await rowIds() }
+      const [referenced] = before.rowIds
+      const order = await inJihSeed(async (tx) => {
+        const created = await tx.order.create({
+          data: { centreId: JIH, customerProfileId: PEOPLE_IDS.jihCustomer, currency: 'CZK' },
+          select: { id: true },
+        })
+        await tx.orderLine.create({
+          data: {
+            centreId: JIH,
+            orderId: created.id,
+            priceListId: squash,
+            priceRowId: referenced,
+            kind: 'court_time',
+            quantity: 60,
+            unitPriceMinor: 30_000,
+            amountMinor: 30_000,
+            vatRateBp: 2100,
+          },
+        })
+        // A row the seed does not have (as an earlier seed's random ids): the re-run deletes it with its cell.
+        const stale = await tx.priceRow.create({
+          data: { centreId: JIH, priceListId: squash, weekdays: [1], startMinute: 0, endMinute: 60 },
+          select: { id: true },
+        })
+        await tx.priceCell.create({
+          data: { centreId: JIH, priceRowId: stale.id, groupId: STUDENTI, amountMinor: 100 },
+        })
+        return created
+      })
+      await seedPricing(seedDb)
+      expect({ counts: await seededCounts(seedDb), rowIds: await rowIds() }).toEqual(before)
+      expect(before.rowIds.every((rowId) => rowId.startsWith('9c1c0000-0000-4000-8000-00000003'))).toBe(true)
+      await inJihSeed(async (tx) => {
+        await tx.orderLine.deleteMany({ where: { centreId: JIH, orderId: order.id } })
+        await tx.order.delete({ where: { id: order.id } })
       })
     })
 

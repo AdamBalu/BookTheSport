@@ -187,11 +187,9 @@ module.exports = {
     {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable; AppModule, cron jobs and the closure-impact binding module import them.',
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
-      from: {
-        path: '^src/(?!booking/|app\\.module\\.ts$|cron/|catalogue/closures/closure-impact\\.module\\.ts$|platform/centres/platform-centres\\.service\\.ts$)',
-      },
+      from: { path: '^src/(?!booking/)' },
       to: {
         path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules)\\.ts$)',
       },
@@ -199,9 +197,9 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B): outside src/sales/ only the module, OrdersService and the settlement port and its module are reachable (AppModule imports the module).',
+        'customer-booking design §8 (ADR draft B): outside src/sales/ only the module, OrdersService and the settlement port and its module are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
-      from: { path: '^src/(?!sales/|app\\.module\\.ts$)' },
+      from: { path: '^src/(?!sales/)' },
       to: {
         path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module))\\.ts$)',
       },

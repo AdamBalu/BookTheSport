@@ -1,10 +1,14 @@
 /**
  * Fixed ids of seeded customer profiles that later seeds and specs address directly (pricing design §8): the test
- * customer's jih profile (written by `identities.seed.ts`), the desk profile Eva Svobodová (written by
- * `pricing.seed.ts`; student-status reuses her), and customer-booking's profiles (written by `identities.seed.ts`).
+ * customer's jih and sever profiles, the walk-in and the claim fixture (written by `identities.seed.ts`), the desk
+ * profile Eva Svobodová (written by `pricing.seed.ts`; student-status reuses her), and customer-booking's profiles
+ * (written by `identities.seed.ts`).
  */
 export const PEOPLE_IDS = {
   jihCustomer: 'c2000000-0000-4000-8000-000000000101',
+  severCustomer: 'c2000000-0000-4000-8000-000000000102',
+  walkIn: 'c2000000-0000-4000-8000-000000000201',
+  claimFixture: 'c2000000-0000-4000-8000-000000000202',
   evaSvobodova: 'c2000000-0000-4000-8000-000000000203',
   // customer-booking design §10 (ADR draft G): the four booking test customers' jih profiles and the filler desk profile.
   jihTrusted: 'c2000000-0000-4000-8000-000000000103',

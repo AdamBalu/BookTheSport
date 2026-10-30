@@ -179,7 +179,7 @@ const PROFILES: readonly ProfileSeed[] = [
     signUpConsents: true,
   },
   {
-    id: 'c2000000-0000-4000-8000-000000000102',
+    id: PEOPLE_IDS.severCustomer,
     centreId: CENTRE_IDS.sever,
     username: 'test-customer',
     emailNormalized: TEST_IDENTITIES['test-customer'].email,
@@ -191,7 +191,7 @@ const PROFILES: readonly ProfileSeed[] = [
   },
   {
     // Walk-in: no account, no e-mail.
-    id: 'c2000000-0000-4000-8000-000000000201',
+    id: PEOPLE_IDS.walkIn,
     centreId: CENTRE_IDS.jih,
     username: null,
     emailNormalized: null,
@@ -203,7 +203,7 @@ const PROFILES: readonly ProfileSeed[] = [
   },
   {
     // ADR-0008 claim fixture: the desk profile test-claimer claims by verified e-mail; unlinked again on every run.
-    id: 'c2000000-0000-4000-8000-000000000202',
+    id: PEOPLE_IDS.claimFixture,
     centreId: CENTRE_IDS.jih,
     username: null,
     emailNormalized: TEST_IDENTITIES['test-claimer'].email,

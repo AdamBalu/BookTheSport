@@ -236,6 +236,17 @@ describe('Booking foundations (customer-booking T1)', () => {
             amountMinor: 10_000,
             vatRateBp: 2100,
           },
+          {
+            // Per hour: the engine prices 2 balls x 90 booked minutes at 40 Kč an hour; the line keeps the add-on quantity.
+            kind: 'add_on',
+            addOnId: ADD_ON,
+            name: 'Míčky',
+            unit: 'per_hour',
+            quantity: 2,
+            unitPriceMinor: 4_000,
+            amountMinor: 12_000,
+            vatRateBp: 2100,
+          },
         ],
         [
           slot(start, 30, 20_000),
@@ -294,6 +305,17 @@ describe('Booking foundations (customer-booking T1)', () => {
           quantity: 2,
           unitPriceMinor: 5_000,
           amountMinor: 10_000,
+          vatRateBp: 2100,
+        },
+        {
+          ...none,
+          kind: 'add_on',
+          bookingId: 'b-1',
+          addOnId: ADD_ON,
+          label: 'Míčky',
+          quantity: 2,
+          unitPriceMinor: 4_000,
+          amountMinor: 12_000,
           vatRateBp: 2100,
         },
       ])

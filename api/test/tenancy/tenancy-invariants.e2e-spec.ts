@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common'
 
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
-import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
+import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { seedSite } from '../../prisma/seed/site.seed'
 import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
 import { tenantTableNames } from '../../src/platform/snapshots/catalog'
@@ -10,6 +11,28 @@ import { createTestApp } from '../create-app'
 import { mapTilesFake } from '../mocks/map-tiles.mock'
 import { ownerDb } from '../test-db'
 import { asApp as asAppIn, inCentre, OwnerTx } from '../utils/centre.utils'
+
+/**
+ * The customer profiles identities.seed.ts writes, keyed by their PEOPLE_IDS name, with the account each one links
+ * (null = no account). Eva Svobodová is the pricing seed's, so she is not here.
+ */
+const IDENTITY_PROFILES: Readonly<Record<Exclude<keyof typeof PEOPLE_IDS, 'evaSvobodova'>, TestUsername | null>> = {
+  jihCustomer: 'test-customer',
+  severCustomer: 'test-customer',
+  jihTrusted: 'test-customer-trusted',
+  jihLimited: 'test-customer-limited',
+  jihDebt: 'test-customer-debt',
+  jihWatch: 'test-customer-watch',
+  walkIn: null,
+  claimFixture: null,
+  martinKratky: null,
+}
+const identityProfiles = Object.entries(IDENTITY_PROFILES).map(([key, username]) => ({
+  id: PEOPLE_IDS[key as keyof typeof IDENTITY_PROFILES],
+  username,
+}))
+/** Profiles with an account signed up, with the terms and privacy consents. */
+const SIGN_UP_CONSENT_KINDS = 2
 
 type Tx = OwnerTx
 
@@ -672,11 +695,11 @@ describe('Tenancy invariants', () => {
     expect(counts).toEqual({
       centres: 4,
       sites: 4,
-      accounts: 8,
+      accounts: Object.keys(TEST_IDENTITIES).length,
       staff: 5,
-      profiles: 4,
-      people: 4,
-      consents: 4,
+      profiles: identityProfiles.length,
+      people: identityProfiles.length,
+      consents: identityProfiles.filter((p) => p.username).length * SIGN_UP_CONSENT_KINDS,
       documents: 4,
       photos: 3,
     })
@@ -726,15 +749,15 @@ describe('Tenancy invariants', () => {
     await db.$executeRaw`
       UPDATE customer_profile SET user_account_id = ${account?.id}::uuid WHERE email_normalized = ${claimer.email}`
     await seedIdentities(db)
-    const rows = await db.$queryRaw<{ email: string; linked: boolean }[]>`
-      SELECT email_normalized AS email, user_account_id IS NOT NULL AS linked FROM customer_profile
-      WHERE id::text LIKE 'c2000000-%' ORDER BY id`
-    expect(rows).toEqual([
-      { email: TEST_IDENTITIES['test-customer'].email, linked: true },
-      { email: TEST_IDENTITIES['test-customer'].email, linked: true },
-      { email: null, linked: false },
-      { email: claimer.email, linked: false },
-    ])
+    const rows = await db.$queryRaw<{ id: string; subject: string | null }[]>`
+      SELECT p.id::text, a.keycloak_subject AS subject FROM customer_profile p
+      LEFT JOIN identity_user_account a ON a.id = p.user_account_id
+      WHERE p.id::text LIKE 'c2000000-%' ORDER BY p.id`
+    expect(rows).toEqual(
+      identityProfiles
+        .map(({ id, username }) => ({ id, subject: username ? TEST_IDENTITIES[username].subject : null }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    )
     const staff = await db.$queryRaw<{ subject: string; role: string; refund: boolean; active: boolean }[]>`
       SELECT a.keycloak_subject AS subject, s.role::text AS role, s.can_refund AS refund,
              s.activated_at IS NOT NULL AS active

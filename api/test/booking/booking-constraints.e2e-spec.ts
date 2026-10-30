@@ -42,9 +42,11 @@ type BookingOverrides = Partial<Prisma.BookingUncheckedCreateInput>
 
 /**
  * Customer-booking design §3: every hand-SQL CHECK, partial unique, the XC-7 exclusion constraint, the imported-history
- * trigger and the append-only grant reject one violating write by name, as the owner inside `app.centre_id` (FORCE RLS
- * applies to the owner too); the eleven tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and
- * the composite FKs are the tenancy invariants spec's job; the default rules of a new centre are the platform spec's.
+ * trigger and the append-only grants reject one violating write by name, as the test owner inside `app.centre_id`. The
+ * test owner is a superuser (PGlite's, and the dev cluster's under test:e2e:pg), which bypasses even FORCE RLS, so its
+ * reads filter `centreId` explicitly; `app.centre_id` is set the way a non-superuser owner (the seed's) needs it. The
+ * eleven tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and the composite FKs are the tenancy
+ * invariants spec's job; the default rules of a new centre are the platform spec's.
  */
 describe('Booking constraints (customer-booking)', () => {
   let app: INestApplication
@@ -52,6 +54,12 @@ describe('Booking constraints (customer-booking)', () => {
   let jihPolicyId: string
 
   const inJih = <T>(fn: (tx: OwnerTx) => Promise<T>): Promise<T> => inCentre(db, JIH, fn)
+  /** As bts_platform (BYPASSRLS), the platform console's role. */
+  const asPlatform = <T>(fn: (tx: OwnerTx) => Promise<T>): Promise<T> =>
+    db.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL ROLE bts_platform`
+      return fn(tx)
+    })
   const token = (): string => randomBytes(32).toString('base64url')
 
   beforeAll(async () => {
@@ -383,17 +391,32 @@ describe('Booking constraints (customer-booking)', () => {
         return change(tx)
       }
       await expect(asApp(db, JIH, restoring)).rejects.toThrow(IMMUTABLE)
-      await expect(
-        db.$transaction(async (tx) => {
-          await tx.$executeRaw`SET LOCAL ROLE bts_platform`
-          return change(tx) // the platform role without the restore setting
-        }),
-      ).rejects.toThrow(IMMUTABLE)
-      const restored = await db.$transaction(async (tx) => {
-        await tx.$executeRaw`SET LOCAL ROLE bts_platform`
-        return restoring(tx)
-      })
+      await expect(asPlatform(change)).rejects.toThrow(IMMUTABLE) // the platform role without the restore setting
+      const restored = await asPlatform(restoring)
       expect(restored.payLater).toBe(false)
+    })
+
+    it('refuses to turn a native booking into imported history, as the owner and as bts_app; the restore can', async () => {
+      const native = await inJih((tx) => booking(tx, { startsAt: at(12, 14), endsAt: at(12, 15) }))
+      const toHistory = (tx: OwnerTx) =>
+        tx.booking.update({ where: { id: native.id }, data: { origin: 'imported_history', status: 'completed' } })
+      await expect(inJih(toHistory)).rejects.toThrow(`${IMMUTABLE}: a booking cannot become imported history`)
+      await expect(asApp(db, JIH, toHistory)).rejects.toThrow(`${IMMUTABLE}: a booking cannot become imported history`)
+      await expect(asPlatform(toHistory)).rejects.toThrow(IMMUTABLE) // the platform role without the restore setting
+      const restored = await asPlatform(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.platform_restore', 'on', true)`
+        return toHistory(tx)
+      })
+      expect({ origin: restored.origin, status: restored.status }).toEqual({
+        origin: 'imported_history',
+        status: 'completed',
+      })
+    })
+
+    it('resolves names from pg_catalog first: the function pins its search_path', async () => {
+      const [fn] = await db.$queryRaw<{ config: string[] | null }[]>`
+        SELECT proconfig AS config FROM pg_proc WHERE proname = 'booking_imported_history_guard'`
+      expect(fn).toEqual({ config: ['search_path=pg_catalog, public'] })
     })
 
     it('leaves native bookings changeable', async () => {
@@ -420,6 +443,20 @@ describe('Booking constraints (customer-booking)', () => {
       await expect(
         asApp(db, JIH, (tx) => tx.$executeRaw`DELETE FROM booking_event WHERE id = ${event.id}`),
       ).rejects.toThrow('permission denied for table booking_event')
+    })
+
+    it('booking_event is append-only for bts_platform too: UPDATE denied, DELETE kept for the restore', async () => {
+      const { id: bookingId } = await inJih((tx) => booking(tx, { startsAt: at(13, 12), endsAt: at(13, 13) }))
+      const event = await inJih((tx) =>
+        tx.bookingEvent.create({
+          data: { centreId: JIH, bookingId, kind: 'created', toStatus: 'confirmed_unpaid', actorKind: 'customer' },
+          select: { id: true },
+        }),
+      )
+      await expect(
+        asPlatform((tx) => tx.bookingEvent.update({ where: { id: event.id }, data: { limitStrike: true } })),
+      ).rejects.toThrow('permission denied for table booking_event')
+      expect(await asPlatform((tx) => tx.$executeRaw`DELETE FROM booking_event WHERE id = ${event.id}`)).toBe(1)
     })
 
     it('every new table isolates per centre for bts_app: nothing without a centre, only its own rows with one', async () => {

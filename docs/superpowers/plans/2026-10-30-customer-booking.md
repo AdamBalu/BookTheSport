@@ -81,6 +81,10 @@
 - T3: confirmation re-quotes with the add-ons, compares the fingerprint, replaces the draft (`dueAt = endsAt`), then `booking.update({ where: { id, version, status: held } })`; P2025 → 409 `BOOKING_NOT_HELD` (never the global 404). It also stores the confirmed quote's trace as `pricingTrace`, so the trace matches the frozen lines; `MyBookingDto`'s court-time windows come from the trace lines in order (one court-time line without a trace: the booking's window).
 - T3: `PROFILE_NOT_FOUND` on the booking routes is 409 as the design says (the `/me` routes answer it 404). A stale hold the customer releases also becomes `hold_released` (hidden from history), as §5.2 says for `DELETE …/hold`.
 - T3: `booking-status.ts` exports `effectiveStatus` (for `MyBookingsMapper` and the confirmation's `HOLD_EXPIRED`).
+- Fix (resolves T6's `priceRowId` open question): `pricing.seed.ts` keeps its rows by fixed ids (`9c1c0000-…-00000003<list nn × 10 + index + 1>`), upserts cells by row and group and surcharges by list and name, and deletes only the rows, cells and surcharges the seed no longer has; a row an order line references is never deleted. `booking.seed.ts` therefore writes `priceRowId` on its engine-priced lines again (Badminton's unlisted line stays null).
+- Fix (T1 review L2): `booking_imported_history_guard` also refuses an update that turns a booking into `imported_history` (it would leave the XC-7 exclusion and become immutable), outside the platform restore, and pins `search_path = pg_catalog, public`. New migration `20261030131000_tighten_booking_guards` (with L1's `REVOKE UPDATE ON booking_event FROM bts_platform`; DELETE stays for the restore); the applied `customer_booking` migration is untouched.
+- Fix (T1 review L3): `linesFromQuote` on a `per_hour` add-on: the line's `quantity` is the add-on quantity; the booked minutes come from the booking, and the engine has already priced them into `amountMinor`.
+- Fix (resolves T6's tenancy-invariants open question): the two seed tests derive their expectations from `TEST_IDENTITIES` and `PEOPLE_IDS` (which now also names the sever customer, the walk-in and the claim fixture), so a new test identity changes the expectation in one place.
 
 ### Deviations
 
@@ -98,6 +102,8 @@
 - T3: confirm answers `MyBookingDto` without `cancellation` (the preview needs T5's `cancellation-fee.ts`); T5 adds the property (additive) and fills it. `MyBookingDto`, `MyBookingsMapper` and `MY_BOOKING_SELECT` land in `src/booking/me/` now because the confirmation returns them; `fee.outstandingMinor` is passed in (0 at confirmation) for T5 to compute. `watches/watch-part.ts` (T5's file) lands with `overlapsWatch` only, because the sweep's watch rows need the windows.
 - T3: `HoldExpiryService.expireBatch(tx, centre, now, limit)` takes the centre's timezone (the watch windows are local minutes, and the cron has no `CentreContextStore`); the design wrote `expireBatch(tx, now, 200)`.
 - T3: `test/utils/booking.utils.ts` (not in §11): `jihAt` and `ownerBooking` (an owner-written booking with its order and `created` event), shared by the three T3 specs.
+- Fix (T1 review M3, strict mode): `booking-public-surface` and `sales-public-surface` take `from` = every file outside the module, with no importer exempt; design §8's regexes exempted `app.module.ts`, `src/cron/`, `closure-impact.module.ts` and `platform-centres.service.ts`. Nothing failed: those files already import only the allow-listed `to` files.
+- Fix: surcharges and cells have serial ids, so `pricing.seed.ts` keys them by their natural keys (list + name, row + group) instead of fixed ids; only rows, which order lines reference, get fixed uuids.
 
 ### Tradeoffs
 
@@ -107,6 +113,8 @@
 - T2 (NFR-3, measured on the real stack against the seeded jih, 20 sequential guest calls on localhost): `GET /booking/activities` p50 44 ms, p95 46 ms; `GET /booking/day` on the sold-out D+2 (alternatives: one 15-day resolve plus four other activities) p50 79 ms, p95 86 ms. That is far under the 2 s budget, so nothing is cached.
 - T2: `openapi.json` reorders its paths, because `BookingModule` comes before `CatalogueModule` in `AppModule`. The spec's content is unchanged except for the five booking routes.
 - T3: PGlite cannot race, so `bookings.e2e-spec` proves the confirm race by spying `OrdersService.replaceDraft` to bump the version in the same transaction (409, draft rolled back), and the 23P01 mapping by feeding `rethrowBookingOverlap` a real exclusion error; `test/pg/booking-concurrency.e2e-spec.ts` races on the real PostgreSQL (10 holds → 1 × 201 + 9 × 409; two overlapping windows → one 201; a stale hold under a new one).
+- Fix: a stale row (not in the seed) that an order line references stays in its seeded list as it is, so a re-seed never fails on it; it keeps pricing in that list until the line or the row is removed by hand. Only rows from before the fixed ids can be stale today, and the first run deletes them while nothing references them.
+- Fix: `booking-constraints` now also runs under `test:e2e:pg` (T1 review L4). The dev cluster's owner is a superuser as well, so its header says FORCE RLS is bypassed there too (L5).
 
 ### Open questions
 
