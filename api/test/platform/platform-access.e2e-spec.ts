@@ -229,6 +229,9 @@ describe('Platform access (design §2, §12)', () => {
     })
 
     it('serves platform and tenant requests in parallel (one shared PGlite transaction mutex)', async () => {
+      // Listening first: on an idle server supertest starts it itself and queues 'listening'/'error'/'close' listeners
+      // per request until it is up; 12 at once trip Node's MaxListenersExceededWarning. app.close() stops it.
+      await app.listen(0, '127.0.0.1')
       const platform = Array.from({ length: 6 }, () =>
         api()
           .get(ME_URL)

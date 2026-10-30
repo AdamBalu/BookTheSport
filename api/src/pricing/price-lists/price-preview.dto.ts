@@ -3,15 +3,11 @@ import { Type } from 'class-transformer'
 import { IsInt, IsObject, IsUUID, Max, Min, ValidateNested } from 'class-validator'
 
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
+import { DAY_MINUTES, MINUTES_MAX } from '../config'
 import { CourtTimeLineDto, linesOneOfByKind, QuoteVatDto, SurchargeLineDto } from '../quotes/quotes.dto'
 import { QuoteLineKindEnum } from '../quotes/quotes.enum'
 import { SavePriceListDto } from './price-lists.dto'
 import { UnpricedReasonEnum } from './price-lists.enum'
-
-/** Minutes of the local day: a start is 0:00–23:59. */
-const DAY_MINUTES = 1440
-/** Design §9.1 (abuse): ≤ 480 minutes bound the work of one preview, as of one quote. */
-const MINUTES_MAX = 480
 
 /**
  * `POST /pricing/price-lists/preview` (PRC-9): the editor's unsaved list priced for one time, court and group. The

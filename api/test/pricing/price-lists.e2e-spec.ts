@@ -623,6 +623,18 @@ describe('PriceListsController', () => {
       ])
     })
 
+    it('a PUT that only toggles a surcharge to publicHoliday is a change: stored, answered and audited', async () => {
+      const id = await createId({ surcharges: [surcharge()] })
+      const holiday = surcharge({ publicHoliday: true })
+      const res = await call('put', list(id), { body: save({ surcharges: [holiday] }) }).expect(200)
+      expect(res.body.surcharges).toEqual([{ id: expect.any(Number), ...holiday }])
+      expect((await stored(id)).surcharges.map((s) => s.publicHoliday)).toEqual([true])
+      expect(await audits()).toEqual([
+        entry(id, null, audited({ surcharges: [surcharge()] })),
+        entry(id, { surcharges: [surcharge()] }, { surcharges: [holiday] }),
+      ])
+    })
+
     it('answers 409 PRICE_LIST_PUBLISHED on a published or archived list (immutable, PRC-7) and 404 for an unknown id', async () => {
       const id = await publishedId()
       const before = await stored(id)

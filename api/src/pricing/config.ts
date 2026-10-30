@@ -21,3 +21,8 @@ export const PUBLISH_PATH = 'publish'
 export const PRICE_LIST_PARAM = 'priceListId'
 // The preview of an unsaved price list (pricing T5).
 export const PREVIEW_PATH = 'preview'
+
+/** Minutes of the local day: 0 is 0:00, 1440 is 24:00 (ERD Choice 32). */
+export const DAY_MINUTES = 1440
+/** Design §9.1 (abuse): ≤ 480 minutes bound the work of one quote, and of one preview. */
+export const MINUTES_MAX = 480

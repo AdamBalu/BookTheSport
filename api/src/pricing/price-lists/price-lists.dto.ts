@@ -19,10 +19,9 @@ import {
 import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { PlainName } from '../../common/validation/plain-name.decorator'
+import { DAY_MINUTES } from '../config'
 import { PriceListStatusEnum, PriceUnitEnum, SurchargeUnitEnum, SurfaceFilterEnum } from './price-lists.enum'
 
-/** Minutes of the local day: 0 is 0:00, 1440 is 24:00 (ERD Choice 32). */
-const DAY_MINUTES = 1440
 const WEEKDAYS = 7
 /** The `pricing_price_cell_amount` / `pricing_surcharge_amount` CHECKs: up to 100 000 in the centre currency. */
 const AMOUNT_MAX = 10_000_000

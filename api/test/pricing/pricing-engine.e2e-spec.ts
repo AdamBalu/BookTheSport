@@ -673,11 +673,17 @@ describe('Pricing engine (design §6, ADR-0040 draft)', () => {
   })
 
   describe('public-holiday surcharges (T4 review: the G5 "Svátky" chip)', () => {
-    const daySurcharge = (id: number, weekdays: number[], publicHoliday: boolean) => ({
+    type Surcharge = ListJson['surcharges'][number]
+    const daySurcharge = (
+      id: number,
+      weekdays: number[],
+      publicHoliday: boolean,
+      overrides: Partial<Surcharge> = {},
+    ): Surcharge => ({
       id,
       name: publicHoliday ? 'Svátek' : 'Úterý',
       amountMinor: 3000,
-      unit: 'per_booking' as const,
+      unit: 'per_booking',
       weekdays,
       publicHoliday,
       fromMinute: 0,
@@ -685,11 +691,15 @@ describe('Pricing engine (design §6, ADR-0040 draft)', () => {
       appliesIndoor: null,
       appliesFloodlit: null,
       appliesSurface: null,
+      ...overrides,
     })
-    const surchargesOn = async (startsAt: string, surcharges: ReturnType<typeof daySurcharge>[]) => {
+    const surchargesOn = async (startsAt: string, surcharges: Surcharge[]) => {
       const { quote: q } = await ask({ startsAt, minutes: 60, config: config({ priceLists: [list({ surcharges })] }) })
       return q.lines.filter((line) => line.kind === 'surcharge').map((line) => [line.surchargeId, line.amountMinor])
     }
+    /** The squash list without its holiday row: a holiday is priced from the rows of its weekday. */
+    const noHolidayRows = (surcharges: Surcharge[], rows = list().rows.filter((r) => !r.publicHoliday)) =>
+      config({ priceLists: [list({ rows, surcharges })] })
 
     it('applies a holiday-only surcharge on Út 17. 11. 2026 and not on a normal Tuesday', async () => {
       const holidayOnly = [daySurcharge(9, [], true)]
@@ -705,6 +715,69 @@ describe('Pricing engine (design §6, ADR-0040 draft)', () => {
         [11, 3000],
       ])
       expect(await surchargesOn('2026-11-10T08:00:00.000Z', [tuesday, saturdayOrHoliday])).toEqual([[10, 3000]])
+    })
+
+    it('applies a holiday-only surcharge on a list with no holiday rows: the slot is priced from the Tuesday row', async () => {
+      const { ok, quote: q } = await ask({
+        startsAt: '2026-11-17T08:00:00.000Z',
+        minutes: 60,
+        config: noHolidayRows([daySurcharge(9, [], true)]),
+      })
+      expect({
+        ok,
+        lines: q.lines.map((line) => [line.kind, line.priceRowId ?? line.surchargeId, line.amountMinor]),
+        total: q.totalMinor,
+      }).toEqual({
+        ok: true,
+        lines: [
+          ['court_time', 'row-12345-7', 30000],
+          ['surcharge', 9, 3000],
+        ],
+        total: 33000,
+      })
+    })
+
+    it('applies no holiday surcharge whose time window excludes the slot', async () => {
+      const evening = daySurcharge(12, [], true, { fromMinute: H(18), toMinute: H(22) })
+      expect(await surchargesOn('2026-11-17T08:00:00.000Z', [evening])).toEqual([])
+      expect(await surchargesOn('2026-11-17T17:00:00.000Z', [evening])).toEqual([[12, 3000]])
+    })
+
+    it('applies no holiday surcharge whose indoor or surface condition does not match the indoor wood court', async () => {
+      const outdoor = daySurcharge(13, [], true, { appliesIndoor: false })
+      const clay = daySurcharge(14, [], true, { appliesSurface: 'clay' })
+      const indoorWood = daySurcharge(15, [], true, { appliesIndoor: true, appliesSurface: 'wood' })
+      expect(await surchargesOn('2026-11-17T08:00:00.000Z', [outdoor, clay, indoorWood])).toEqual([[15, 3000]])
+    })
+
+    it('charges a per-hour holiday surcharge only for the holiday part of Po 16. 11. 23:00 – Út 17. 11. 1:00', async () => {
+      const allDay = row(WEEKDAYS, 0, 24, { [DEFAULT]: 30000 })
+      const { ok, quote: q } = await ask({
+        startsAt: '2026-11-16T22:00:00.000Z',
+        minutes: 120,
+        config: noHolidayRows([daySurcharge(16, [], true, { unit: 'per_hour', amountMinor: 5000 })], [allDay]),
+      })
+      expect({
+        ok,
+        surcharges: q.lines.filter((line) => line.kind === 'surcharge'),
+        trace: q.trace.surcharges,
+      }).toEqual({
+        ok: true,
+        surcharges: [
+          {
+            kind: 'surcharge',
+            priceListId: 'list-squash',
+            surchargeId: 16,
+            name: 'Svátek',
+            unit: 'per_hour',
+            minutes: 60,
+            unitPriceMinor: 5000,
+            amountMinor: 5000,
+            vatRateBp: 2100,
+          },
+        ],
+        trace: [{ priceListId: 'list-squash', surchargeId: 16, matchedMinutes: 60 }],
+      })
     })
   })
 

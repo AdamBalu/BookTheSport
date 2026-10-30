@@ -256,6 +256,39 @@ describe('PriceListsController (preview)', () => {
       })
     })
 
+    it('adds an unsaved holiday-only surcharge on Út 17. 11. 9:00: the holiday row 400 Kč + 30 Kč', async () => {
+      const holiday = {
+        name: 'Svátek',
+        amountMinor: 3000,
+        unit: 'per_booking',
+        weekdays: [],
+        publicHoliday: true,
+        fromMinute: 0,
+        toMinute: 1440,
+        appliesIndoor: null,
+        appliesFloodlit: null,
+        appliesSurface: null,
+      }
+      const res = await post(body({ date: '2026-11-17' }, withList({ surcharges: [holiday] }))).expect(200)
+      expect({ total: res.body.totalMinor, lines: res.body.lines }).toEqual({
+        total: 40000 + 3000,
+        lines: [
+          expect.objectContaining({ kind: 'court_time', amountMinor: 40000, unitPriceMinor: 40000, minutes: 60 }),
+          {
+            kind: 'surcharge',
+            priceListId: UNSAVED,
+            surchargeId: null,
+            name: 'Svátek',
+            unit: 'per_booking',
+            minutes: null,
+            unitPriceMinor: 3000,
+            amountMinor: 3000,
+            vatRateBp: 2100,
+          },
+        ],
+      })
+    })
+
     it('splits a time across two bands and adds an unsaved surcharge with a null id', async () => {
       const surcharge = {
         name: 'Osvětlení',

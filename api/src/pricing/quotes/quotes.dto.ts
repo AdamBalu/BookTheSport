@@ -19,10 +19,10 @@ import {
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { YEAR_MAX, YEAR_MIN } from '../../common/validation/local-date'
+import { MINUTES_MAX } from '../config'
 import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './quotes.enum'
 
-/** Design §9.1 (abuse): ≤ 480 minutes and ≤ 30 add-ons bound the work of one quote. */
-const MINUTES_MAX = 480
+/** Design §9.1 (abuse): ≤ 30 add-ons bound the work of one quote (with `MINUTES_MAX`). */
 const ADD_ONS_MAX = 30
 const QUANTITY_MAX = 20
 /** An instant names its offset: a bare local time would be read in the server's zone. */
