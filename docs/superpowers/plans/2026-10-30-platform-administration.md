@@ -184,3 +184,10 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
 - T1 → T5: switch invariant 4 in `tenancy-invariants.e2e-spec.ts` to the exporter's own table-set query, once it exists, so the spec tests the code rather than a copy of its SQL.
 
+- T1 review (advisory, assigned to T5):
+  - assert that bts_app has no privilege, table- or column-level, on any `platform_*` table with `centre_id`, so the prefix cannot be an RLS escape hatch;
+  - widen invariant 1 to forbid CASCADE / SET NULL / SET DEFAULT from append-only tables into deletable tenant tables;
+  - test both `*_one_running` partial uniques;
+  - take `pg_advisory_xact_lock` on every job start, because the partial uniques do not exclude an export running alongside a restore.
+- T1 review → T5 / architect: `customer_consent` is append-only for bts_app, but bts_platform can delete it, so a restore re-keys consent rows. Either revoke DELETE from bts_platform or accept the re-keying and record why.
+- T1 review (LOW): the migration adds the CHECK without backfilling. This is safe today, because every existing row is active.
