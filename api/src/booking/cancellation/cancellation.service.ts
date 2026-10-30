@@ -140,6 +140,9 @@ export class CancellationService {
   /**
    * `POST /me/bookings/:bookingId/cancel` for the caller's own booking `row` (read with `CANCELLATION_SELECT`). The
    * version-checked update makes a concurrent cancellation, check-in or desk change lose with 409, never 404.
+   *
+   * The order row is locked first (review of 2c02407): cancellations of sibling courts run one after the other, so the
+   * last one sees every sibling ended and closes the order, and fee due parts never race for the same `seq`.
    */
   async cancel(
     tx: TenantTx,
@@ -147,6 +150,7 @@ export class CancellationService {
     input: { caller: BookingCaller; expectedFeeMinor: number; timezone: string; now: Date },
   ): Promise<void> {
     const { caller, now } = input
+    await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${row.orderId}::uuid FOR UPDATE`
     const settled = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
     const preview = await this.preview(tx, row, settled, now)
     if (preview === null || preview.reason === 'not_active')
@@ -160,6 +164,13 @@ export class CancellationService {
         'The cancellation fee has changed since it was shown.',
         [String(feeMinor)],
       )
+    const updatedBy = caller.accountId
+    const { count } = await tx.booking.updateMany({
+      where: { id: row.id, version: row.version, status: row.status },
+      data: { status: BookingStatus.cancelled, version: { increment: 1 }, updatedBy },
+    })
+    if (count === 0) throw notAllowed('not_active', 'The booking changed in the meantime; it is no longer active.')
+    // Only after the guarded update won: a refund is never asked for a cancellation that loses (refused → rollback).
     if (refundMinor > 0) {
       const refunded = await this.settlement.refund(tx, {
         orderId: row.orderId,
@@ -174,13 +185,6 @@ export class CancellationService {
           'This booking was paid, and refunds are not available online yet; cancel it at the reception.',
         )
     }
-
-    const updatedBy = caller.accountId
-    const { count } = await tx.booking.updateMany({
-      where: { id: row.id, version: row.version, status: row.status },
-      data: { status: BookingStatus.cancelled, version: { increment: 1 }, updatedBy },
-    })
-    if (count === 0) throw notAllowed('not_active', 'The booking changed in the meantime; it is no longer active.')
     const feeDuePartId = feeMinor > 0 ? await this.addFee(tx, row, feeMinor, settled, input) : null
     await this.closeOrderIfDone(tx, row.orderId, updatedBy)
     await tx.bookingEvent.create({
@@ -225,7 +229,7 @@ export class CancellationService {
    * `fee` due part; a sibling court still booked, or a fee still owed, keeps it `open`.
    */
   private async closeOrderIfDone(tx: TenantTx, orderId: string, updatedBy: string): Promise<void> {
-    const active = await tx.booking.count({ where: { orderId, status: { notIn: [...ENDED] } } })
+    const active = await tx.booking.count({ where: { orderId, deletedAt: null, status: { notIn: [...ENDED] } } })
     const fees = await tx.orderDuePart.count({ where: { orderId, purpose: DuePartPurpose.fee } })
     if (active === 0 && fees === 0) await this.orders.cancel(tx, orderId, updatedBy)
   }

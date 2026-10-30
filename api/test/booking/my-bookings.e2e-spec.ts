@@ -320,4 +320,14 @@ describe('MyBookingsController — lists and detail', () => {
       { id: kurt6, order: orderId, siblings: [{ id: kurt5, resourceName: 'Kurt 5' }] },
     ])
   })
+  it('hides a deleted booking from the lists and the detail (review of 2c02407)', async () => {
+    const played = idOf('played')
+    await onJih((tx) => tx.booking.update({ where: { id: played }, data: { deletedAt: new Date(NOW) } }))
+    try {
+      expect((await listIds('past')).map(([id]) => id)).not.toContain(played)
+      await get('test-customer', detailOf(played)).expect(404)
+    } finally {
+      await onJih((tx) => tx.booking.update({ where: { id: played }, data: { deletedAt: null } }))
+    }
+  })
 })

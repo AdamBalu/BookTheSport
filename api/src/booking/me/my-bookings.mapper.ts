@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { DuePartPurpose, FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
+import { FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
@@ -28,9 +28,9 @@ export const MY_BOOKING_SUMMARY_SELECT = {
   orderLines: { select: { kind: true, amountMinor: true }, orderBy: { id: 'asc' } },
   order: {
     select: {
-      dueParts: { where: { purpose: DuePartPurpose.fee }, select: { amountMinor: true } },
       // §18.5: the order's courts, for `siblings` (the other active ones, in court display order).
       bookings: {
+        where: { deletedAt: null },
         select: { id: true, status: true, holdExpiresAt: true, resource: { select: { name: true } } },
         orderBy: [{ resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
       },
@@ -165,14 +165,16 @@ export class MyBookingsMapper {
   }
 
   /**
-   * What was settled covers the booking's own price first, then its fees; the fee due parts are what the settlement
-   * does not cover of the fees (a fee taken from a payment has none).
+   * The booking's own money (`settledByBooking`): what was settled of its price, and of its fees what the settlement
+   * does not cover (a fee taken from a payment is not owed).
    */
   private moneyOf(row: MyBookingSummaryRow, settled: number): Money {
     const totalMinor = sum(row.orderLines.filter((line) => PRICE_KINDS.includes(line.kind)))
     const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
     const settledMinor = Math.min(settled, totalMinor)
-    const feeOutstandingMinor = Math.max(0, sum(row.order.dueParts) - (settled - settledMinor))
+    // The booking's own fees less what it settled, as `addFee` writes the fee part (review of 2c02407, HIGH): never
+    // the order's fee parts, which a multi-court order shares between its courts.
+    const feeOutstandingMinor = Math.max(0, sum(fees) - settled)
     return {
       totalMinor,
       payment: {

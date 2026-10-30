@@ -58,14 +58,18 @@ export class MyBookingsService {
     private readonly mapper: MyBookingsMapper,
   ) {}
 
-  /** `GET /me/bookings`: upcoming by start ascending, past by start descending; one snapshot for the page and total. */
+  /** `GET /me/bookings`: upcoming by start ascending, past by start descending; the page and the total in one transaction. */
   @Transactional()
   async getAll(query: MyBookingsQuery): Promise<{ data: MyBookingSummaryDto[]; total: number }> {
     const tx = this.txHost.tx
     const now = new Date()
     const caller = await this.callers.require()
     const upcoming = query.scope === MyBookingsScopeEnum.UPCOMING
-    const where = { bookerProfileId: caller.profileId, ...(upcoming ? upcomingWhere(now) : pastWhere(now)) }
+    const where = {
+      bookerProfileId: caller.profileId,
+      deletedAt: null,
+      ...(upcoming ? upcomingWhere(now) : pastWhere(now)),
+    }
     const direction = upcoming ? 'asc' : 'desc'
     const rows = await tx.booking.findMany({
       where,
@@ -98,7 +102,7 @@ export class MyBookingsService {
     const now = new Date()
     const caller = await this.callers.require()
     const row = await tx.booking.findFirst({
-      where: { id: bookingId, bookerProfileId: caller.profileId },
+      where: { id: bookingId, bookerProfileId: caller.profileId, deletedAt: null },
       select: CANCELLATION_SELECT,
     })
     if (!row) throw bookingNotFound()
@@ -116,7 +120,7 @@ export class MyBookingsService {
    * headers are set only on success, so an error still answers JSON.
    */
   getCalendar(bookingId: string): Promise<StreamableFile> {
-    return this.calendarOf({ id: bookingId }, bookingNotFound)
+    return this.calendarOf({ id: bookingId }, bookingNotFound, 'booking.ics')
   }
 
   /**
@@ -124,15 +128,19 @@ export class MyBookingsService {
    * own order, in court display order; none (or another customer's order) → 404.
    */
   getOrderCalendar(orderId: string): Promise<StreamableFile> {
-    return this.calendarOf({ orderId }, orderNotFound)
+    return this.calendarOf({ orderId }, orderNotFound, 'order.ics')
   }
 
-  private async calendarOf(scope: Prisma.BookingWhereInput, notFound: () => AppException): Promise<StreamableFile> {
+  private async calendarOf(
+    scope: Prisma.BookingWhereInput,
+    notFound: () => AppException,
+    filename: string,
+  ): Promise<StreamableFile> {
     const tx = this.txHost.tx
     const now = new Date()
     const caller = await this.callers.require()
     const bookings = await tx.booking.findMany({
-      where: { ...scope, bookerProfileId: caller.profileId, ...upcomingWhere(now) },
+      where: { ...scope, bookerProfileId: caller.profileId, deletedAt: null, ...upcomingWhere(now) },
       select: {
         id: true,
         startsAt: true,
@@ -163,7 +171,7 @@ export class MyBookingsService {
     )
     return new StreamableFile(Buffer.from(ics, 'utf8'), {
       type: ICS_TYPE,
-      disposition: 'attachment; filename="booking.ics"',
+      disposition: `attachment; filename="${filename}"`,
     })
   }
 
@@ -186,7 +194,7 @@ export class MyBookingsService {
 
   private async ownBooking(caller: BookingCaller, bookingId: string): Promise<void> {
     const booking = await this.txHost.tx.booking.findFirst({
-      where: { id: bookingId, bookerProfileId: caller.profileId },
+      where: { id: bookingId, bookerProfileId: caller.profileId, deletedAt: null },
       select: { id: true },
     })
     if (!booking) throw bookingNotFound()

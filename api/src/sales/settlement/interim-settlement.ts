@@ -9,14 +9,17 @@ const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
   OrderLineKind.surcharge,
   OrderLineKind.add_on,
 ]
+/** A late cancellation's or a no-show's fee line. */
+const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 
 /**
  * The `SETTLEMENT` binding until the ledger core lands (customer-booking design §7.1, ADR draft B). Before Payments
  * (P2) no money moves through the app, so it never claims money it does not hold:
  * - an order is settled by Σ its booking's court-time, surcharge and add-on lines only when the booking ever reached
  *   `confirmed_paid` (a `BookingEvent.toStatus`; only the seed gets there), else 0;
- * - debt counts **fee** due parts past due only, per order less what it settled (a played pay-later booking cannot be
- *   paid at the desk yet, so its charge part would block every pay-later customer);
+ * - debt counts **fee** due parts past due only (a played pay-later booking cannot be paid at the desk yet, so its
+ *   charge part would block every pay-later customer), per order less what each booking's own settlement
+ *   (`settledByBooking`) covers of its own fee lines, so one paid court never covers a sibling's fee;
  * - credit is 0, a refund of any amount is `unsupported` (and `canRefund` says so), the hooks post nothing.
  * It reads the booking tables through Prisma only, never `src/booking` (depcruise `sales-not-to-booking`).
  */
@@ -66,11 +69,24 @@ export class InterimSettlement implements Settlement {
       orderBy: { orderId: 'asc' },
     })
     if (fees.length === 0) return 0
-    const settled = await this.settled(
+    // Per booking, what its own settlement covers of its own fees (design §18.5): only that is taken off the order's fee
+    // parts, so a paid court never covers a sibling's fee.
+    const feeLines = await tx.orderLine.groupBy({
+      by: ['orderId', 'bookingId'],
+      where: { orderId: { in: fees.map((f) => f.orderId) }, kind: { in: [...FEE_LINE_KINDS] } },
+      _sum: { amountMinor: true },
+      orderBy: [{ orderId: 'asc' }, { bookingId: 'asc' }],
+    })
+    const settled = await this.settledByBooking(
       tx,
-      fees.map((f) => f.orderId),
+      feeLines.flatMap((line) => (line.bookingId === null ? [] : [line.bookingId])),
     )
-    return fees.reduce((owed, f) => owed + Math.max(0, (f._sum.amountMinor ?? 0) - (settled.get(f.orderId) ?? 0)), 0)
+    const covered = new Map<string, number>()
+    for (const line of feeLines) {
+      const own = Math.min(line._sum.amountMinor ?? 0, line.bookingId === null ? 0 : (settled.get(line.bookingId) ?? 0))
+      covered.set(line.orderId, (covered.get(line.orderId) ?? 0) + own)
+    }
+    return fees.reduce((owed, f) => owed + Math.max(0, (f._sum.amountMinor ?? 0) - (covered.get(f.orderId) ?? 0)), 0)
   }
 
   creditBalance(): Promise<number> {

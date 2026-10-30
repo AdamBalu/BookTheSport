@@ -6,6 +6,7 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKINGS_PATH, CANCEL_PATH, MY_BOOKINGS_PATH } from '../../src/booking/config'
 import { fromLocalDate } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { invalid } from '../utils/catalogue-items.utils'
@@ -122,6 +123,7 @@ describe('MyBookingsController — cancellation', () => {
 
   afterEach(async () => {
     jest.useRealTimers()
+    jest.restoreAllMocks()
     await onJih(async (tx) => {
       await freeTheCourts(tx)
       // A late cancellation leaves a fee due part (BKG-13): the next test starts without debt.
@@ -511,7 +513,92 @@ describe('MyBookingsController — cancellation', () => {
         { purpose: 'fee', amountMinor: 16000 },
         { purpose: 'fee', amountMinor: 16000 },
       ],
+    }) // Each card owes its own fee, never the order's two fee parts (review of 2c02407, HIGH).
+    for (const id of bookingIds) {
+      const card = await detail('test-customer', id).expect(200)
+      expect({ id, fee: card.body.fee }).toEqual({ id, fee: { amountMinor: 16000, outstandingMinor: 16000 } })
+    }
+    const page = await request(app.getHttpServer())
+      .get(url(`/${MY_BOOKINGS_PATH}?scope=past`))
+      .set(getAuthHeader('test-customer'))
+      .expect(200)
+    const items = (page.body.data as { id: string; fee: unknown }[]).filter((item) => bookingIds.includes(item.id))
+    expect(items.map((item) => item.fee)).toEqual([
+      { amountMinor: 16000, outstandingMinor: 16000 },
+      { amountMinor: 16000, outstandingMinor: 16000 },
+    ])
+  })
+
+  it('never lets one paid court of an order cover a sibling’s late fee (debt per booking, §18.5)', async () => {
+    freezeDate(NOW)
+    const { bookingIds } = await onJih(async (tx) => {
+      const order = await ownerOrder(tx, {
+        profileId: PEOPLE_IDS.jihCustomer,
+        courts: [5, 6],
+        startsAt: new Date(STARTS_AT),
+        endsAt: jihAt(D, '20:00'),
+        lineMinor: 32000,
+      })
+      const [paid] = order.bookingIds as [string, string]
+      await tx.bookingEvent.create({
+        data: {
+          centreId: JIH,
+          bookingId: paid,
+          kind: 'status_changed',
+          fromStatus: 'confirmed_unpaid',
+          toStatus: 'confirmed_paid',
+          actorKind: 'system',
+        },
+      })
+      await tx.booking.update({ where: { id: paid }, data: { status: 'confirmed_paid' } })
+      return order
     })
+    freezeDate(before(10))
+    const [, unpaid] = bookingIds as [string, string]
+    await cancel('test-customer', unpaid, { expectedFeeMinor: 16000 }).expect(200)
+    const blocked = await request(app.getHttpServer())
+      .post(url(`/${BOOKINGS_PATH}`))
+      .set(getAuthHeader('test-customer'))
+      .send(squashAt(1, D, '21:00'))
+      .expect(409)
+    expect({ code: blocked.body.code, details: blocked.body.details }).toEqual({
+      code: 'BOOKING_BLOCKED_DEBT',
+      details: ['16000'],
+    })
+  })
+
+  it('loses a race to a concurrent writer with 409 not_active, never 404, and writes nothing', async () => {
+    const id = await booked()
+    freezeDate(before(10))
+    const settlement = app.get<Settlement>(SETTLEMENT)
+    const read = settlement.settledByBooking.bind(settlement)
+    // Between the cancellation's read and its version-checked update, another writer changes the booking.
+    jest.spyOn(settlement, 'settledByBooking').mockImplementation(async (tx, ids) => {
+      await tx.booking.update({ where: { id }, data: { version: { increment: 1 } } })
+      return read(tx, ids)
+    })
+    const refund = jest.spyOn(settlement, 'refund')
+    const res = await cancel('test-customer', id, { expectedFeeMinor: 16000 }).expect(409)
+    expect(res.body).toEqual(notAllowed('not_active', 'The booking changed in the meantime; it is no longer active.'))
+    expect(refund).not.toHaveBeenCalled()
+    const row = await stored(id)
+    expect({
+      status: row.status,
+      version: row.version,
+      order: row.order,
+      lines: row.orderLines,
+      events: row.events,
+    }).toEqual({
+      status: 'confirmed_unpaid',
+      version: 1,
+      order: {
+        status: 'open',
+        dueParts: [{ seq: 1, purpose: 'charge', amountMinor: 32000, dueAt: new Date('2026-11-12T19:00:00.000Z') }],
+      },
+      lines: [{ kind: 'court_time', quantity: 60, unitPriceMinor: 32000, amountMinor: 32000, vatRateBp: 2100 }],
+      events: [],
+    })
+    expect(await outbox('booking_cancelled')).toEqual([])
   })
 
   it('tells the watchers of other profiles whose part of the day overlaps the freed time (BKG-16)', async () => {

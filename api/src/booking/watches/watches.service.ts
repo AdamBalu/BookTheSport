@@ -45,6 +45,8 @@ export class WatchesService {
   async save(body: SaveWatchDto): Promise<WatchDto> {
     const tx = this.txHost.tx
     const caller = await this.callers.require()
+    // One profile's saves run one at a time (as holds do), so parallel saves cannot pass the limit of 10 together.
+    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profileId}::uuid FOR UPDATE`
     const activity = await tx.activity.findUniqueOrThrow({
       where: { id: body.activityId },
       select: { archivedAt: true, offeredMinutes: true },
