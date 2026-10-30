@@ -33,3 +33,9 @@ export const expectNoHorizontalScroll = async (page: Page) => {
   )
   expect(overflow, 'horizontal overflow in px').toBeLessThanOrEqual(0)
 }
+
+// "#RRGGBB" as the rgb() a computed style reports.
+export const hexToRgb = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  return `rgb(${String(r)}, ${String(g)}, ${String(b)})`
+}

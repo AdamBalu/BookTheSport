@@ -106,3 +106,11 @@ const NODE_WEB_ORIGIN = `http://${process.env.E2E_WEB_ADDRESS ?? 'localhost'}:${
 // The api through the web dev server's /api proxy, the centre named by the dev-only path prefix `/c/<slug>`
 // (Node cannot resolve `<slug>.localhost`, the browser can).
 export const centreApi = (slug: string, path: string) => `${NODE_WEB_ORIGIN}/api/c/${slug}${path}`
+
+// The api through the same proxy, addressed to a host name instead of the path prefix: Node cannot resolve
+// `*.localhost`, so the request goes to the proxy's address with that host in the Host header, which the proxy keeps.
+// Needed for the platform host (no path prefix exists for it) and to resolve a centre by its address.
+export const hostApi = (host: string, path: string) => ({
+  url: `${NODE_WEB_ORIGIN}/api${path}`,
+  headers: { host: `${host}:${PORT}` },
+})
