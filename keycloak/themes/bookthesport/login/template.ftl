@@ -46,11 +46,11 @@
     <svg class="bts-court-art bts-court-wide" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" focusable="false"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg>
 </div>
 <#-- BG3 lights (owner 2026-10-30): three faint points in the accent run along the court lines with a short trail
-     (a head and twenty soft trailing beads that merge into one streak). Pure CSS (bts.css), so the script CSP is untouched;
+     (a head and 38 soft trailing beads that merge into one streak). Pure CSS (bts.css), so the script CSP is untouched;
      hidden under prefers-reduced-motion. -->
 <div class="bts-lights" aria-hidden="true">
 <#list ["phone", "wide"] as layout>
-    <div class="bts-lights-stage bts-lights-${layout}"><#list ["a", "b", "c"] as light><span class="bts-light bts-light-${light}"><#list 1..21 as bead><i></i></#list></span></#list></div>
+    <div class="bts-lights-stage bts-lights-${layout}"><#list ["a", "b", "c"] as light><span class="bts-light bts-light-${light}"><#list 1..39 as bead><i></i></#list></span></#list></div>
 </#list>
 </div>
 <div class="bts-page bts-header-${header}">

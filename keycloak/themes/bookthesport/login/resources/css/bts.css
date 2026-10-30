@@ -185,7 +185,7 @@ input {
 }
 
 /* screen-sign-in BG3 lights (owner 2026-10-30, design-language §5.4): three faint points of light in the centre accent
-   run slowly along the court lines, each with a short fading streak: twenty soft beads 30 ms apart that overlap into one line. The stage boxes repeat the
+   run slowly along the court lines, each with a short fading streak: 38 soft beads 30 ms apart (about 1.1 s) that overlap into one line. The stage boxes repeat the
    drawings' viewBox under preserveAspectRatio="xMidYMax slice" (container units), so the keyframes move in viewBox
    percentages and stay on the lines at every size. The group opacity caps a light at 20 % (dark 23 %) at its core.
    Only transform and opacity animate (compositor only); routes keep to the outer lines, clear of the card. */
@@ -298,10 +298,10 @@ input {
 }
 
 .bts-light i:nth-child(3)::before {
-  width: 7.8px;
-  height: 7.8px;
-  margin: -3.9px 0 0 -3.9px;
-  opacity: 0.57;
+  width: 7.9px;
+  height: 7.9px;
+  margin: -3.95px 0 0 -3.95px;
+  opacity: 0.589;
 }
 
 .bts-light i:nth-child(4) {
@@ -309,10 +309,10 @@ input {
 }
 
 .bts-light i:nth-child(4)::before {
-  width: 7.7px;
-  height: 7.7px;
-  margin: -3.85px 0 0 -3.85px;
-  opacity: 0.54;
+  width: 7.9px;
+  height: 7.9px;
+  margin: -3.95px 0 0 -3.95px;
+  opacity: 0.578;
 }
 
 .bts-light i:nth-child(5) {
@@ -320,10 +320,10 @@ input {
 }
 
 .bts-light i:nth-child(5)::before {
-  width: 7.5px;
-  height: 7.5px;
-  margin: -3.75px 0 0 -3.75px;
-  opacity: 0.51;
+  width: 7.8px;
+  height: 7.8px;
+  margin: -3.9px 0 0 -3.9px;
+  opacity: 0.567;
 }
 
 .bts-light i:nth-child(6) {
@@ -331,10 +331,10 @@ input {
 }
 
 .bts-light i:nth-child(6)::before {
-  width: 7.4px;
-  height: 7.4px;
-  margin: -3.7px 0 0 -3.7px;
-  opacity: 0.48;
+  width: 7.8px;
+  height: 7.8px;
+  margin: -3.9px 0 0 -3.9px;
+  opacity: 0.555;
 }
 
 .bts-light i:nth-child(7) {
@@ -342,10 +342,10 @@ input {
 }
 
 .bts-light i:nth-child(7)::before {
-  width: 7.2px;
-  height: 7.2px;
-  margin: -3.6px 0 0 -3.6px;
-  opacity: 0.45;
+  width: 7.7px;
+  height: 7.7px;
+  margin: -3.85px 0 0 -3.85px;
+  opacity: 0.544;
 }
 
 .bts-light i:nth-child(8) {
@@ -353,10 +353,10 @@ input {
 }
 
 .bts-light i:nth-child(8)::before {
-  width: 7.1px;
-  height: 7.1px;
-  margin: -3.55px 0 0 -3.55px;
-  opacity: 0.42;
+  width: 7.7px;
+  height: 7.7px;
+  margin: -3.85px 0 0 -3.85px;
+  opacity: 0.532;
 }
 
 .bts-light i:nth-child(9) {
@@ -364,10 +364,10 @@ input {
 }
 
 .bts-light i:nth-child(9)::before {
-  width: 6.9px;
-  height: 6.9px;
-  margin: -3.45px 0 0 -3.45px;
-  opacity: 0.39;
+  width: 7.6px;
+  height: 7.6px;
+  margin: -3.8px 0 0 -3.8px;
+  opacity: 0.521;
 }
 
 .bts-light i:nth-child(10) {
@@ -375,10 +375,10 @@ input {
 }
 
 .bts-light i:nth-child(10)::before {
-  width: 6.7px;
-  height: 6.7px;
-  margin: -3.35px 0 0 -3.35px;
-  opacity: 0.36;
+  width: 7.6px;
+  height: 7.6px;
+  margin: -3.8px 0 0 -3.8px;
+  opacity: 0.509;
 }
 
 .bts-light i:nth-child(11) {
@@ -386,10 +386,10 @@ input {
 }
 
 .bts-light i:nth-child(11)::before {
-  width: 6.6px;
-  height: 6.6px;
-  margin: -3.3px 0 0 -3.3px;
-  opacity: 0.33;
+  width: 7.5px;
+  height: 7.5px;
+  margin: -3.75px 0 0 -3.75px;
+  opacity: 0.497;
 }
 
 .bts-light i:nth-child(12) {
@@ -397,10 +397,10 @@ input {
 }
 
 .bts-light i:nth-child(12)::before {
-  width: 6.4px;
-  height: 6.4px;
-  margin: -3.2px 0 0 -3.2px;
-  opacity: 0.3;
+  width: 7.5px;
+  height: 7.5px;
+  margin: -3.75px 0 0 -3.75px;
+  opacity: 0.485;
 }
 
 .bts-light i:nth-child(13) {
@@ -408,10 +408,10 @@ input {
 }
 
 .bts-light i:nth-child(13)::before {
-  width: 6.3px;
-  height: 6.3px;
-  margin: -3.15px 0 0 -3.15px;
-  opacity: 0.27;
+  width: 7.4px;
+  height: 7.4px;
+  margin: -3.7px 0 0 -3.7px;
+  opacity: 0.473;
 }
 
 .bts-light i:nth-child(14) {
@@ -419,10 +419,10 @@ input {
 }
 
 .bts-light i:nth-child(14)::before {
-  width: 6.1px;
-  height: 6.1px;
-  margin: -3.05px 0 0 -3.05px;
-  opacity: 0.24;
+  width: 7.4px;
+  height: 7.4px;
+  margin: -3.7px 0 0 -3.7px;
+  opacity: 0.461;
 }
 
 .bts-light i:nth-child(15) {
@@ -430,10 +430,10 @@ input {
 }
 
 .bts-light i:nth-child(15)::before {
-  width: 5.9px;
-  height: 5.9px;
-  margin: -2.95px 0 0 -2.95px;
-  opacity: 0.21;
+  width: 7.3px;
+  height: 7.3px;
+  margin: -3.65px 0 0 -3.65px;
+  opacity: 0.448;
 }
 
 .bts-light i:nth-child(16) {
@@ -441,10 +441,10 @@ input {
 }
 
 .bts-light i:nth-child(16)::before {
-  width: 5.8px;
-  height: 5.8px;
-  margin: -2.9px 0 0 -2.9px;
-  opacity: 0.18;
+  width: 7.2px;
+  height: 7.2px;
+  margin: -3.6px 0 0 -3.6px;
+  opacity: 0.436;
 }
 
 .bts-light i:nth-child(17) {
@@ -452,10 +452,10 @@ input {
 }
 
 .bts-light i:nth-child(17)::before {
-  width: 5.6px;
-  height: 5.6px;
-  margin: -2.8px 0 0 -2.8px;
-  opacity: 0.15;
+  width: 7.2px;
+  height: 7.2px;
+  margin: -3.6px 0 0 -3.6px;
+  opacity: 0.423;
 }
 
 .bts-light i:nth-child(18) {
@@ -463,10 +463,10 @@ input {
 }
 
 .bts-light i:nth-child(18)::before {
-  width: 5.5px;
-  height: 5.5px;
-  margin: -2.75px 0 0 -2.75px;
-  opacity: 0.12;
+  width: 7.1px;
+  height: 7.1px;
+  margin: -3.55px 0 0 -3.55px;
+  opacity: 0.41;
 }
 
 .bts-light i:nth-child(19) {
@@ -474,10 +474,10 @@ input {
 }
 
 .bts-light i:nth-child(19)::before {
-  width: 5.3px;
-  height: 5.3px;
-  margin: -2.65px 0 0 -2.65px;
-  opacity: 0.09;
+  width: 7.1px;
+  height: 7.1px;
+  margin: -3.55px 0 0 -3.55px;
+  opacity: 0.397;
 }
 
 .bts-light i:nth-child(20) {
@@ -485,10 +485,10 @@ input {
 }
 
 .bts-light i:nth-child(20)::before {
-  width: 5.2px;
-  height: 5.2px;
-  margin: -2.6px 0 0 -2.6px;
-  opacity: 0.06;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  opacity: 0.384;
 }
 
 .bts-light i:nth-child(21) {
@@ -496,10 +496,208 @@ input {
 }
 
 .bts-light i:nth-child(21)::before {
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  opacity: 0.03;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  opacity: 0.37;
+}
+
+.bts-light i:nth-child(22) {
+  animation-delay: 630ms;
+}
+
+.bts-light i:nth-child(22)::before {
+  width: 6.9px;
+  height: 6.9px;
+  margin: -3.45px 0 0 -3.45px;
+  opacity: 0.357;
+}
+
+.bts-light i:nth-child(23) {
+  animation-delay: 660ms;
+}
+
+.bts-light i:nth-child(23)::before {
+  width: 6.9px;
+  height: 6.9px;
+  margin: -3.45px 0 0 -3.45px;
+  opacity: 0.343;
+}
+
+.bts-light i:nth-child(24) {
+  animation-delay: 690ms;
+}
+
+.bts-light i:nth-child(24)::before {
+  width: 6.8px;
+  height: 6.8px;
+  margin: -3.4px 0 0 -3.4px;
+  opacity: 0.329;
+}
+
+.bts-light i:nth-child(25) {
+  animation-delay: 720ms;
+}
+
+.bts-light i:nth-child(25)::before {
+  width: 6.8px;
+  height: 6.8px;
+  margin: -3.4px 0 0 -3.4px;
+  opacity: 0.314;
+}
+
+.bts-light i:nth-child(26) {
+  animation-delay: 750ms;
+}
+
+.bts-light i:nth-child(26)::before {
+  width: 6.7px;
+  height: 6.7px;
+  margin: -3.35px 0 0 -3.35px;
+  opacity: 0.3;
+}
+
+.bts-light i:nth-child(27) {
+  animation-delay: 780ms;
+}
+
+.bts-light i:nth-child(27)::before {
+  width: 6.6px;
+  height: 6.6px;
+  margin: -3.3px 0 0 -3.3px;
+  opacity: 0.285;
+}
+
+.bts-light i:nth-child(28) {
+  animation-delay: 810ms;
+}
+
+.bts-light i:nth-child(28)::before {
+  width: 6.6px;
+  height: 6.6px;
+  margin: -3.3px 0 0 -3.3px;
+  opacity: 0.269;
+}
+
+.bts-light i:nth-child(29) {
+  animation-delay: 840ms;
+}
+
+.bts-light i:nth-child(29)::before {
+  width: 6.5px;
+  height: 6.5px;
+  margin: -3.25px 0 0 -3.25px;
+  opacity: 0.254;
+}
+
+.bts-light i:nth-child(30) {
+  animation-delay: 870ms;
+}
+
+.bts-light i:nth-child(30)::before {
+  width: 6.5px;
+  height: 6.5px;
+  margin: -3.25px 0 0 -3.25px;
+  opacity: 0.237;
+}
+
+.bts-light i:nth-child(31) {
+  animation-delay: 900ms;
+}
+
+.bts-light i:nth-child(31)::before {
+  width: 6.4px;
+  height: 6.4px;
+  margin: -3.2px 0 0 -3.2px;
+  opacity: 0.221;
+}
+
+.bts-light i:nth-child(32) {
+  animation-delay: 930ms;
+}
+
+.bts-light i:nth-child(32)::before {
+  width: 6.4px;
+  height: 6.4px;
+  margin: -3.2px 0 0 -3.2px;
+  opacity: 0.204;
+}
+
+.bts-light i:nth-child(33) {
+  animation-delay: 960ms;
+}
+
+.bts-light i:nth-child(33)::before {
+  width: 6.3px;
+  height: 6.3px;
+  margin: -3.15px 0 0 -3.15px;
+  opacity: 0.186;
+}
+
+.bts-light i:nth-child(34) {
+  animation-delay: 990ms;
+}
+
+.bts-light i:nth-child(34)::before {
+  width: 6.3px;
+  height: 6.3px;
+  margin: -3.15px 0 0 -3.15px;
+  opacity: 0.167;
+}
+
+.bts-light i:nth-child(35) {
+  animation-delay: 1020ms;
+}
+
+.bts-light i:nth-child(35)::before {
+  width: 6.2px;
+  height: 6.2px;
+  margin: -3.1px 0 0 -3.1px;
+  opacity: 0.148;
+}
+
+.bts-light i:nth-child(36) {
+  animation-delay: 1050ms;
+}
+
+.bts-light i:nth-child(36)::before {
+  width: 6.2px;
+  height: 6.2px;
+  margin: -3.1px 0 0 -3.1px;
+  opacity: 0.127;
+}
+
+.bts-light i:nth-child(37) {
+  animation-delay: 1080ms;
+}
+
+.bts-light i:nth-child(37)::before {
+  width: 6.1px;
+  height: 6.1px;
+  margin: -3.05px 0 0 -3.05px;
+  opacity: 0.105;
+}
+
+.bts-light i:nth-child(38) {
+  animation-delay: 1110ms;
+}
+
+.bts-light i:nth-child(38)::before {
+  width: 6.1px;
+  height: 6.1px;
+  margin: -3.05px 0 0 -3.05px;
+  opacity: 0.08;
+}
+
+.bts-light i:nth-child(39) {
+  animation-delay: 1140ms;
+}
+
+.bts-light i:nth-child(39)::before {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  opacity: 0.052;
 }
 
 @media (prefers-color-scheme: dark) {
