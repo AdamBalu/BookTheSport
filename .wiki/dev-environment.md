@@ -62,3 +62,19 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - Agents cannot stop processes (the permission classifier blocks it): start dev servers bounded, e.g. `timeout 900 node dist/main` or `timeout 900 npx vite`.
 - agent-browser has hung after the Keycloak redirect; the built-in browser pane or Playwright (`E2E_BROWSER_CHANNEL=chrome`) are the fallbacks for real-login checks.
 - If an old Vite holds `[::1]:5173`, bind a new one to `127.0.0.1` and use `E2E_HOST_RESOLVER_RULES='MAP *localhost 127.0.0.1'`.
+
+## Centre look in dev
+
+- Uploaded files live in `api/.data/documents` (`DOCUMENT_STORE_DIR`, gitignored); the seed writes jih's logo and photos there.
+- `KEYCLOAK_PUBLIC_ORIGIN` (default `http://localhost:8180`) is the only origin allowed to read `/centre-context` cross-origin.
+- `MAP_TILE_*` configure the static map; saving a point fetches 6 OSM tiles (dev, low volume).
+- `PUBLIC_WEB_SCHEME` / `PUBLIC_WEB_PORT` build invitation links (dev: http + 5173).
+- The api's Keycloak client is scoped with fine-grained admin permissions; to give it a new ability, edit the `admin-permissions` permissions, not realm-management roles.
+
+## Several agents at once
+
+- Agents share one git index: commit from a private index rebuilt from the current `HEAD` right before committing, check `git diff --cached --name-only HEAD` lists only your paths, and commit only if `HEAD` did not move. Two commits built on an old `HEAD` silently reverted other work on 2026-10-29/30.
+- Run snapshots (`git archive HEAD`) in a uniquely named scratchpad folder and never delete other folders there.
+- A Vite run from a snapshot with a linked `node_modules` needs `server.fs.allow` widened or fonts fail; keep its `cacheDir` outside the tree (ESLint otherwise lints it).
+- `E2E_WEB_ADDRESS` is needed when the web server binds a 127.0.0.x address other than localhost.
+- GitHub Actions CI is disabled to save the owner's Actions minutes; the local `npm run verify` / `node scripts/verify.mjs` is the gate.

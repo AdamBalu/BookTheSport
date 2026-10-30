@@ -2,7 +2,7 @@
 
 **Slug:** `centre-look`
 **Release:** R1 (P0)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 
@@ -11,11 +11,14 @@
 - §4.1 — Centre look (TEN)
 - Requirement IDs: `TEN-1`–`TEN-6`
 - Later phase within R1: `TEN-5` (P2, branded e-mails and PDF receipts from the same values)
-- Related: `ADM-3` (look editor with live preview, in [[centre-administration]]), `XC-24`, `ARC-4`
+- Also delivered here: `ADM-3` (look editor with live preview, public details editor)
+- Related: `XC-19`, `XC-24`, `XC-26`, `ARC-4`
 
 ## Mockup anchors
 
 - [`screen-admin-look`](../../docs/html/files/mockups.html#screen-admin-look) — logo, brand colours, font pair, live preview, contrast check
+- [`screen-admin-centre-details`](../../docs/html/files/mockups.html#screen-admin-centre-details) — public details, photos, texts (ADM-3, TEN-6)
+- [`screen-public-text`](../../docs/html/files/mockups.html#screen-public-text) — terms, rules, privacy pages
 - [`screen-public-home`](../../docs/html/files/mockups.html#screen-public-home) — centre's public page with its details (TEN-6)
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
@@ -47,16 +50,26 @@ _Indicative, the architect's plan decides._
 
 ## ADRs affecting this feature
 
+- [ADR-0024 — The centre palette is derived on the api](../decisions.md#adr-0024--the-centre-palette-is-derived-on-the-api)
+- [ADR-0025 — Documents and image uploads](../decisions.md#adr-0025--documents-and-image-uploads)
+- [ADR-0026 — Curated font pairs](../decisions.md#adr-0026--curated-font-pairs)
+- [ADR-0027 — The centre look on the Keycloak pages](../decisions.md#adr-0027--the-centre-look-on-the-keycloak-pages)
+- [ADR-0028 — Audit log](../decisions.md#adr-0028--audit-log)
+- [ADR-0029 — Maps without third-party embeds](../decisions.md#adr-0029--maps-without-third-party-embeds)
 - [ADR-0002 — One base design, no skin families in version 1](../decisions.md#adr-0002--one-base-design-no-skin-families-in-version-1)
 
 ## Seed data requirements
 
-- "Sportcentrum Jih": logo SVG, accent `#0B6E4F` (dark green, white accent-contrast), secondary `#F2C14E`, font pair "Inter / Inter" — public home shows name, address Jižní 12, Brno, map pin, phone, e-mail, opening hours Po–Pá 7–22, So–Ne 8–22, 3 photos, terms and operating rules (TEN-2, TEN-6)
-- "Sportcentrum Sever": accent `#F5D547` (light yellow) → accent-contrast resolves to dark text (TEN-3), different font pair — second branding for XC-24 checks
-- An attempted accent `#FFFF66` (about 1.1:1 against the `canvas`, unusable as accent outline or link) → rejected with an explanation (TEN-3)
-- Hard reload of `jih` after visiting `sever` shows no flash of `sever` or default colours (TEN-4)
-- Seed users: one centre admin per centre (role model from [[accounts-sign-in]]); scaffold placeholder until then: `test-tech-admin`
+- Jih: accent #0F7C6E (the base, so jih proves the base palette verbatim), secondary #F2C14E, Manrope, a logo and 3 photos, address Jižní 1234/5, 639 00 Brno, phone and e-mail, terms/rules/privacy texts at terms version 1 (`api/prisma/seed/site.seed.ts`)
+- Sever: accent #F5D547 (dark text, olive accentInk), secondary #1D4ED8, Outfit · Inter, no logo, address and phone only — second branding for XC-24
+- Skript: tagline `</script><img src=x onerror=alert(1)>` for XC-19
+- `#D9534F` is the rejected-colour example (suggestion #DD5652); `#FFFF66` is accepted
+- `test-sever-admin` (sever centre admin, TOTP) for the second centre and cross-centre 404s
+- Opening hours belong to [[resources-opening-hours]]
 
 ## Notes
+
+- Done 2026-10-30. [plan](../../docs/superpowers/plans/2026-10-29-centre-look.md); [design](../../docs/superpowers/specs/2026-10-29-centre-look-design.md). Regression spec `e2e/web/specs/centre-look.spec.ts` (TEN-1, TEN-2, TEN-3, TEN-4, TEN-6, ADM-3, XC-19, XC-24, Keycloak branding), green on the real stack.
+- Binding: the api is the only colour-contrast implementation (ADR-0024); centre text is data (patterns.md); every config write is audited (ADR-0028). The public home's activity cards and opening-hours card arrive with [[resources-opening-hours]] and [[customer-booking]]; until then its details row has two columns.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

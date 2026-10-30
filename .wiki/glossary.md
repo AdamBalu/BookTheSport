@@ -12,3 +12,6 @@ Domain terms of BookTheSport as the spec, the code and the UI use them. Landed o
 - **Desk profile** — a customer profile created by reception (walk-in) or by an import, with no login yet; claimed automatically only by a sign-up with the same verified e-mail (ADR-0008).
 - **Onboarding** — the in-app first-visit step at a centre that creates the customer profile with phone, language and consents (ADR-0019).
 - **Invitation** — the e-mail through which a new staff member sets their password and authenticator; the only way staff enrol a second factor (ADR-0017).
+- **Centre look** — a centre's logo, accent and secondary colour and font pair; the api derives the full light and dark palette from it (ADR-0024).
+- **accentInk** — the derived accent shade used for text, links, focus and selection marks, always readable on the page background (ADR-0024).
+- **Terms version** — the number that grows each time a centre's terms text changes; a consent records the version the customer agreed to.

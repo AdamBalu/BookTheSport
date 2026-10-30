@@ -9,7 +9,7 @@
 ## Spec refs
 
 - §4.16 — Centre administration (ADM)
-- Requirement IDs: `ADM-1`, `ADM-3`, `ADM-5` (`ADM-2` staff management shipped with [[accounts-sign-in]]); later phase within R1: `ADM-4` (P2)
+- Requirement IDs: `ADM-1`, `ADM-5` (`ADM-2` staff management shipped with [[accounts-sign-in]], `ADM-3` look and public details with [[centre-look]]); later phase within R1: `ADM-4` (P2)
 - Related: `XC-26` (effective-dated changes, audited old/new values), §2.2 permission matrix
 
 ## Mockup anchors

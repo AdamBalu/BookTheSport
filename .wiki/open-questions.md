@@ -39,6 +39,7 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Rate-limit store and budget split.** In-memory limits hold for one replica only; a few client IPs at the per-client limit can exhaust a centre's total budget (ADR-0012). Revisit with hosting.
 - **Production `/api` routing.** `web/nginx.conf` has no `/api` location; the ingress must route `/api` to the api same-origin (ADR-0009). Hosting decides.
 - **Brand colours as non-text marks.** Only text on the accent is guaranteed 4.5:1; the availability dot, selection ring and focus outline are not checked for 3:1 (WCAG 1.4.11). Owner: centre-look (TEN-3).
+  - Resolved 2026-10-30: marks and accent text use the derived `accentInk` (ADR-0024).
 - **Saving the customer's language choice.** The web reads a stored `bts-language` override but nothing writes it yet (NFR-7 "a customer can switch"). Owner: accounts-sign-in or the customer profile.
   - Resolved 2026-10-29: the profile stores the language (`PATCH /me/profile`), and it wins over the stored device choice.
 - **Court popover width.** The mockup's court popover is 320 px wide, the shared dropdown sizes to content (≥ 260 px); the consuming card decides.
@@ -53,7 +54,23 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Customer numbers vs imported numbers.** `customer_number_seq` can collide with imported numeric customer numbers. Owner: the import card (XC-27).
 - **GDPR delete vs staff memberships.** `StaffMember → UserAccount` is Restrict while GDPR-4 deletes the account. Owner: customer-data-gdpr.
 - **Centre branding on Keycloak pages; terms text at onboarding** (`termsVersion` 1 has no text yet). Owner: centre-look.
+  - Resolved 2026-10-30: Keycloak pages carry the centre look (ADR-0027); terms text is edited in the details editor and shown at onboarding.
 - **Sign-out across centre hosts.** Signing out at one centre host leaves another host's tab signed in until its tokens expire. Hosting decides on front- or back-channel logout.
 - **Themed toasts.** Notifications still use the toast library's own colours instead of the design tokens.
 - **Invitation e-mails.** Keycloak's default copy reads oddly for an empty action list; an earlier invitation link stays valid after a resend. Branded e-mails come later.
 - **Dev data from e2e runs.** Staff rows cannot be deleted, so each staff spec run leaves `e2e-*` members in the dev database.
+
+## Centre look (2026-10-30)
+
+- **Map renders per centre.** Each save with a moved point fetches 6 OSM tiles; an import or bulk path needs a cap or queue. The production tile source and a User-Agent with a real contact belong to hosting.
+- **Audit values and personal data.** The audit log stores changed values verbatim with no per-entity field allowlist, and GDPR anonymisation cannot update it (append-only). Owner: architect, with customer-data-gdpr.
+- **Orphan files.** Files left after a crash between storing and the row step have no sweeper yet. Owner: hosting, with the object-storage driver.
+- **Keycloak hardening.** An allow-list of centre hosts in the theme, and removing the inline `onsubmit` in `register.ftl` so a strict script CSP is possible.
+- **Centre name length.** The api has no maximum; the Keycloak theme caps it at 120. Owner: platform-administration (centre create/edit).
+- **Public text pages on desktop** keep the top-bar nav, which `screen-public-text` does not draw. Owner: design.
+- **Dark-mode cards.** A MUI `Card` reads lighter than a list next to it (Paper elevation overlay); a `MuiCard` `backgroundImage: 'none'` override would align them app-wide.
+- **Photo deletion has no undo.** The api deletes the file at once; an undo needs a soft delete in the contract.
+- **Preview day chips** in the look editor are drawn as bordered tiles; the mockup draws them plain.
+- **English labels** in the details editor ("Terms and cancellation rules", "House rules") differ from the public page titles.
+- **Concurrent `GET /me` after a sign-up** can answer one 500 (`PrismaClientValidationError`). Owner: accounts-sign-in.
+- **Platform admins and the api's Keycloak client.** The deny on platform admins lists users one by one; each new platform admin must be added to it (a group-based deny is the alternative). Owner: platform-administration.

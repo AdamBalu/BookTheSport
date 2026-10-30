@@ -29,3 +29,11 @@ Every controller method has `@Public()`, `Access.signedIn()` or `Access.staff(mi
 ## Error codes the web maps
 
 A new api failure case adds an `ErrorCode` value, documents it on the route, and adds `errors.<CODE>` in cs and en; field-level codes (e.g. `INVALID_PHONE`) are set on the form field. See ADR-0014.
+
+## Settings that apply on tap
+
+A setting the user changes with one tap (language, marketing consent) shows the new value at once, saves in a serialized mutation scope so the last tap is the last write, writes the server's answer into the query cache, and rolls back only when the last tap fails (`web/src/features/account/useImmediateSetting.ts`). Never `isPending ? variables : server`, and never an effect triggered only by react-i18next's `i18n` object, which changes on every language switch.
+
+## Centre text is data
+
+Every centre-provided string renders as a React text child or `textContent`; long texts split into paragraphs on blank lines; links built from centre data go through `web/src/utils/contactLinks.ts` (encoded `mailto:`, digits-only `tel:`). No HTML or markdown from centres in v1 (XC-19).

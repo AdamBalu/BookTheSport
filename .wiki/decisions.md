@@ -184,3 +184,48 @@ Architecture decision records for BookTheSport. **Append-only**: an existing ADR
 - **Status:** Accepted
 - **Decision:** An invite answers with the names the admin typed; the list shows a member's real name only after their first two-factor sign-in at this centre; admin-typed names are written only for a Keycloak user the invite created; an already set-up account still receives an (empty-action) invitation mail. Accepted residual: `STAFF_ACCOUNT_DISABLED` reveals that a disabled account exists.
 - **Why:** an admin at one centre must not learn whether a person has an account or what name they registered elsewhere (GDPR).
+
+## ADR-0024 — The centre palette is derived on the api
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** The api is the only implementation of colour contrast. A written accent or secondary colour must carry text at 4.5:1 with white or the hue ink (no darkening to black), else 400 `BRAND_COLOUR_UNREADABLE` with the nearest readable lightness suggested. Every mark and accent-coloured text uses a derived `accentInk` (≥ 4.5:1 on canvas and surface in both schemes); `accentStrong` and the dark steps are capped below white. The palette is computed on every read, served in centre-context, and the web only applies it. A stored colour that fails is read as its suggestion.
+- **Extends:** ADR-0011.
+- **Why:** one algorithm cannot drift; WCAG 1.4.11 marks and readable text hold for any centre colour.
+
+## ADR-0025 — Documents and image uploads
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Files sit behind a `DocumentStore` port (filesystem driver in v1, `DOCUMENT_STORE_DIR`, absolute in stage/production; object storage decided with hosting). Uploads are re-encoded on the server: raster metadata stripped, SVG logos parsed with an allowlist (no text, filters, embedded images or external references → 400 `SVG_NOT_SUPPORTED` with a reason) and rasterised in a child process killed after 5 s. Public files are served at `/api/files/:id`, immutable, with `nosniff` and a sandbox CSP. `document` and `audit_log_entry` cannot be updated by either runtime role.
+- **Why:** an uploaded file must never run code, leak location data, or exhaust memory or CPU shared by every centre.
+
+## ADR-0026 — Curated font pairs
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Four SIL OFL pairs, self-hosted via `@fontsource-variable` (Manrope; Outfit/Inter; Sora/Source Sans 3; Fraunces/Inter), all with Czech and Slovak diacritics (tested from the woff2 cmaps). The key list is an api enum; the first render waits up to 1.2 s for the pair and never fails.
+- **Why:** a centre's own feel without a second design system or third-party font hosts.
+
+## ADR-0027 — The centre look on the Keycloak pages
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A static theme script takes the centre origin from `redirect_uri` on validated login pages only (never on `error`), fetches the centre-context JSON, validates every value, and applies it only as CSS variables, a font-pair attribute and `textContent`; the page stays hidden for at most 1.5 s and never animates from the base design. `GET /centre-context` allows CORS for the Keycloak origin only.
+- **Supersedes:** the "no centre branding" clause of ADR-0019. A scoped exception to ADR-0009's "no CORS".
+- **Why:** one shared login realm that still looks like each centre, with no centre script on the auth domain.
+
+## ADR-0028 — Audit log
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `AuditService.record` writes one `AuditLogEntry` in the same transaction as each configuration change, holding only the changed fields and the actor's account; nothing for a no-op. The table is append-only for both runtime roles; the actor becomes null when an account is deleted.
+- **Implements:** ADR-0006.
+- **Why:** XC-26 needs who changed what, and a log that can be edited proves nothing.
+
+## ADR-0029 — Maps without third-party embeds
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** When a centre's map point changes, the api renders a static image from OSM tiles (config-only tile URL, identifying User-Agent, https in production, size and time limits, raster formats only) and stores it as a public Document with attribution; a failed render saves the details without a map. "Navigovat" links to Mapy.com.
+- **Why:** visitors' browsers never contact a map provider, and no consent banner is needed for the public page.
