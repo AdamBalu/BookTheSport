@@ -1103,6 +1103,28 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
     </div>
   </section>
+
+  <section class="screen" id="screen-centre-suspended">
+    <header class="screen-h">
+      <span class="refs">PLT-2</span>
+      <h3>Centre suspended</h3>
+      <p>What every visitor and staff member sees on the address of a suspended centre: the centre's own logo, name and colours, and one sentence. Same composition as screen-centre-not-found. Data is kept; the page returns when the platform reactivates the centre.</p>
+    </header>
+    <div class="stage">
+      <div class="phone">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <span class="grow"></span>
+          <div class="stack" style="align-items:center;text-align:center;gap:12px;max-width:320px;align-self:center">
+            <span class="cu-logo-lg">TL</span>
+            <h1 class="t-page">Tenisový klub Lipová</h1>
+            <p class="cap">Rezervace v tomto centru jsou nyní nedostupné.</p>
+          </div>
+          <span class="grow"></span>
+        </div>
+      </div>
+    </div>
+  </section>
   <section class="screen" id="screen-sign-in">
     <header class="screen-h">
       <span class="refs">AUTH-1, AUTH-6, GDPR-3</span>
@@ -3773,14 +3795,13 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
     <header class="screen-h">
       <span class="refs">PLT-1, PLT-2, PLT-3, XC-1, XC-4, XC-6, XC-20</span>
       <h3>Platform — centres</h3>
-      <p>Operator console with its own minimal sidebar (no centre navigation). Lists centres with domain, status and plan; per row the main action is suspend/reactivate, and the ⋯ menu holds export of one centre's data and restore it from a backup without touching other centres. Only aggregates and configuration are shown, never customer personal data. Second state: the "Nové centrum" dialog; the first admin gets an invite and sets up 2FA.</p>
+      <p>Operator console with its own minimal sidebar (no centre navigation). Lists centres with domain and status (no plan column until service billing, P9); per row the main action is suspend/reactivate, and the ⋯ menu holds export of one centre's data and restore it from a backup without touching other centres. Only aggregates and configuration are shown, never customer personal data. Second state: the "Nové centrum" dialog; the first admin gets an invite and sets up 2FA. The ⋯ menu (drawn open for Lipová) holds export, restore and — while a centre has no active admin — inviting one. Third state: restoring a suspended centre from one of its backups. The create dialog takes the address as street, postcode and city, and a custom domain is an addition to the subdomain, never a replacement.</p>
     </header>
     <div class="stage">
       <div class="desktop">
         <aside class="sidebar">
           <div class="logo"><i>BT</i>BookTheSport</div>
           <a class="on" href="#screen-platform-centres"><span class="ti"><svg><use href="#i-building"/></svg></span>Centra</a>
-          <a href="#screen-platform-centres"><span class="ti"><svg><use href="#i-chart"/></svg></span>Stav systému</a>
           <div class="who"><span class="avatar">OP</span><div><p class="lbl" style="font-size:14px">Provoz</p><p class="cap">Správce platformy</p></div></div>
         </aside>
         <div class="main">
@@ -3788,10 +3809,9 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
             <div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div>
             <button class="btn sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Nové centrum</button>
           </div>
-          <div class="grid4">
+          <div class="grid3">
             <div class="stat"><p class="cap">Aktivní centra</p><p class="t-fig">3</p></div>
             <div class="stat"><p class="cap">Pozastavená</p><p class="t-fig">1</p></div>
-            <div class="stat"><p class="cap">Rezervací dnes</p><p class="t-fig">1 284</p></div>
             <div class="stat"><p class="cap">Stav systému</p><p class="t-card row" style="gap:8px;color:var(--success)"><span class="ti"><svg><use href="#i-check"/></svg></span>Vše v pořádku</p></div>
           </div>
           <div class="row wrap">
@@ -3799,14 +3819,23 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
             <div class="chips"><button class="chip pill on">Všechna</button><button class="chip pill">Aktivní</button><button class="chip pill">Pozastavená</button></div>
           </div>
           <table class="table">
-            <thead><tr><th>Centrum</th><th>Doména</th><th>Stav</th><th>Tarif</th><th>Akce</th></tr></thead>
+            <thead><tr><th>Centrum</th><th>Doména</th><th>Stav</th><th>Akce</th></tr></thead>
             <tbody>
-              <tr><td><p class="lbl">Sportcentrum Jih</p><p class="cap">CZK · čeština · Europe/Prague</p></td><td>jih.bookthesport.cz</td><td><span class="badge b-checked">Aktivní</span></td><td>Standard<p class="cap tnum">od 12. 3. 2026</p></td><td><div class="row" style="gap:0"><button class="btn text sm">Pozastavit</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
-              <tr><td><p class="lbl">Hala Na Kopci</p><p class="cap">CZK · čeština · Europe/Prague</p></td><td>rezervace.halanakopci.cz<p class="cap">Vlastní doména</p></td><td><span class="badge b-checked">Aktivní</span></td><td>Standard<p class="cap tnum">od 2. 6. 2026</p></td><td><div class="row" style="gap:0"><button class="btn text sm">Pozastavit</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
-              <tr><td><p class="lbl">Fit Aréna Sever</p><p class="cap">EUR · slovenčina · Europe/Bratislava</p></td><td>sever.bookthesport.cz</td><td><span class="badge b-checked">Aktivní</span></td><td>Start<p class="cap tnum">od 9. 9. 2026</p></td><td><div class="row" style="gap:0"><button class="btn text sm">Pozastavit</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
-              <tr><td><p class="lbl">Tenisový klub Lipová</p><p class="cap">CZK · čeština · Europe/Prague</p></td><td>lipova.bookthesport.cz</td><td><span class="badge b-unpaid">Pozastaveno</span><p class="cap">od 1. 10. 2026</p></td><td>Start<p class="cap tnum">od 20. 4. 2026</p></td><td><div class="row" style="gap:0"><button class="btn text sm">Obnovit provoz</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
+              <tr><td><p class="lbl">Sportcentrum Jih</p><p class="cap">CZK · čeština · Europe/Prague</p></td><td>jih.bookthesport.cz</td><td><span class="badge b-checked">Aktivní</span></td><td><div class="row" style="gap:0"><button class="btn text sm">Pozastavit</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
+              <tr><td><p class="lbl">Hala Na Kopci</p><p class="cap">CZK · čeština · Europe/Prague</p></td><td>rezervace.halanakopci.cz<p class="cap">Vlastní doména</p></td><td><span class="badge b-checked">Aktivní</span></td><td><div class="row" style="gap:0"><button class="btn text sm">Pozastavit</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
+              <tr><td><p class="lbl">Fit Aréna Sever</p><p class="cap">EUR · slovenčina · Europe/Bratislava</p></td><td>sever.bookthesport.cz</td><td><span class="badge b-checked">Aktivní</span></td><td><div class="row" style="gap:0"><button class="btn text sm">Pozastavit</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
+              <tr><td><p class="lbl">Tenisový klub Lipová</p><p class="cap">CZK · čeština · Europe/Prague</p></td><td>lipova.bookthesport.cz</td><td><span class="badge b-unpaid">Pozastaveno</span><p class="cap">od 1. 10. 2026</p></td><td><div class="row" style="gap:0"><button class="btn text sm">Obnovit provoz</button><button class="icon-btn" aria-label="Další akce: export dat, obnovení ze zálohy"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></div></td></tr>
             </tbody>
           </table>
+          <div style="position:relative;height:0">
+            <div class="pop" role="menu" aria-label="Další akce · Tenisový klub Lipová" style="position:absolute;right:0;top:-60px;width:280px;z-index:4">
+              <div class="list">
+                <div class="item tap" role="menuitem"><span class="ti"><svg><use href="#i-download"/></svg></span><span class="grow">Exportovat data</span></div>
+                <div class="item tap" role="menuitem"><span class="ti"><svg><use href="#i-history"/></svg></span><span class="grow">Obnovit ze zálohy</span></div>
+                <div class="item tap" role="menuitem"><span class="ti"><svg><use href="#i-mail"/></svg></span><span class="grow">Pozvat správce</span></div>
+              </div>
+            </div>
+          </div>
           <div class="ad-note"><span class="ti"><svg><use href="#i-shield"/></svg></span><p>Osobní údaje zákazníků zde nevidíte. Pro řešení požadavku podpory vám je správce centra může zpřístupnit na omezenou dobu; každý přístup se zaznamená.</p></div>
         </div>
       </div>
@@ -3815,7 +3844,6 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
         <aside class="sidebar">
           <div class="logo"><i>BT</i>BookTheSport</div>
           <a class="on" href="#screen-platform-centres"><span class="ti"><svg><use href="#i-building"/></svg></span>Centra</a>
-          <a href="#screen-platform-centres"><span class="ti"><svg><use href="#i-chart"/></svg></span>Stav systému</a>
           <div class="who"><span class="avatar">OP</span><div><p class="lbl" style="font-size:14px">Provoz</p><p class="cap">Správce platformy</p></div></div>
         </aside>
         <div class="main ad-layer">
@@ -3826,11 +3854,14 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               <div class="row between"><p class="t-card">Nové centrum</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
               <div class="grid2">
                 <div class="field"><label>Název centra</label><input class="input" value="Squash Club Ostrov" aria-label="Název centra"></div>
-                <div class="field"><label>Adresa</label><input class="input" value="Ostrovní 12, 602 00 Brno" aria-label="Adresa"></div>
+                <div class="field"><label>Ulice a číslo</label><input class="input" value="Ostrovní 12" aria-label="Ulice a číslo"></div>
               </div>
+              <div class="row" style="gap:var(--gap)"><div class="field" style="width:132px"><label>PSČ</label><input class="input tnum" value="602 00" aria-label="PSČ"></div><div class="field grow"><label>Město</label><input class="input" value="Brno" aria-label="Město"></div></div>
               <div class="field"><label>Adresa rezervací</label>
-                <div class="seg"><button class="on">Subdoména</button><button>Vlastní doména</button></div>
-                <div class="row"><input class="input focus tnum" value="ostrov" aria-label="Subdoména" style="max-width:260px"><span class="lbl muted">.bookthesport.cz</span></div>
+                <div class="seg"><button>Jen subdoména</button><button class="on">I vlastní doména</button></div>
+                <div class="row"><input class="input tnum" value="ostrov" aria-label="Subdoména" style="max-width:260px"><span class="lbl muted">.bookthesport.cz</span></div>
+                <input class="input focus" value="rezervace.squashostrov.cz" aria-label="Vlastní doména">
+                <p class="cap">Subdoména funguje vždy; vlastní doménu nasměruje správce centra u svého poskytovatele.</p>
               </div>
               <div class="field"><label>E-mail prvního správce</label><input class="input" value="spravce@squashostrov.cz" aria-label="E-mail prvního správce"></div>
               <div class="grid3">
@@ -3840,6 +3871,31 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               </div>
               <p class="cap row"><span class="ti"><svg><use href="#i-mail"/></svg></span>Centrum dostane základní vzhled. Správce obdrží pozvánku a při prvním přihlášení si nastaví dvoufázové ověření.</p>
               <div class="row"><span class="grow"></span><button class="btn secondary sm">Zrušit</button><button class="btn sm">Vytvořit centrum</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="desktop">
+        <aside class="sidebar">
+          <div class="logo"><i>BT</i>BookTheSport</div>
+          <a class="on" href="#screen-platform-centres"><span class="ti"><svg><use href="#i-building"/></svg></span>Centra</a>
+          <div class="who"><span class="avatar">OP</span><div><p class="lbl" style="font-size:14px">Provoz</p><p class="cap">Správce platformy</p></div></div>
+        </aside>
+        <div class="main ad-layer">
+          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div></div>
+          <div class="card"><p class="cap">Sportcentrum Jih · Hala Na Kopci · Fit Aréna Sever · Tenisový klub Lipová</p></div>
+          <div class="scrim ad-over">
+            <div class="dialog" role="dialog" aria-label="Obnovit ze zálohy" style="width:560px">
+              <div class="row between"><p class="t-card">Obnovit ze zálohy · Tenisový klub Lipová</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+              <p class="cap">Data centra se nahradí stavem ze zvolené zálohy. Před obnovením vytvoříme automaticky zálohu současného stavu. Ostatních center se obnovení netýká.</p>
+              <div class="stack" data-select-group="single">
+                <div class="card flat tap selectable sel"><div class="grow"><p class="lbl tnum">29. 10. 2026 · 22:10</p><p class="cap">Ruční export · 48 MB</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                <div class="card flat tap selectable"><div class="grow"><p class="lbl tnum">15. 10. 2026 · 08:00</p><p class="cap">Ruční export · 46 MB</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                <div class="card flat tap selectable"><div class="grow"><p class="lbl tnum">1. 10. 2026 · 18:42</p><p class="cap">Před obnovením · 45 MB</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+              </div>
+              <div class="card flat row" style="align-items:flex-start"><span class="ti" style="color:var(--warning)"><svg><use href="#i-alert"/></svg></span><p class="cap">Centrum zůstane pozastavené. Po kontrole ho znovu spustíte tlačítkem „Obnovit provoz“.</p></div>
+              <div class="row"><span class="grow"></span><button class="btn secondary sm">Zrušit</button><button class="btn sm" data-confirm="Obnovuji…">Obnovit data</button></div>
             </div>
           </div>
         </div>
