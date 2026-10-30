@@ -13,3 +13,9 @@ export const ARCHIVE_PATH = 'archive'
 export const RESTORE_PATH = 'restore'
 export const IMPACT_PATH = 'impact'
 export const GROUP_PARAM = 'groupId'
+
+// Price lists (pricing T4).
+export const PRICE_LISTS_TAG = 'price-lists'
+export const PRICE_LISTS_PATH = 'price-lists'
+export const PUBLISH_PATH = 'publish'
+export const PRICE_LIST_PARAM = 'priceListId'

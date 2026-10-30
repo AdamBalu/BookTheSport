@@ -9,7 +9,8 @@
     "/platform/(centres|snapshots)\\.e2e-spec\\.ts$",
     "/customer/walk-in\\.e2e-spec\\.ts$",
     "/catalogue/(activities|add-ons|catalogue-constraints|opening-schedules|opening-exceptions|resource-closures)\\.e2e-spec\\.ts$",
-    "/tenancy/tenancy-invariants\\.e2e-spec\\.ts$"
+    "/tenancy/tenancy-invariants\\.e2e-spec\\.ts$",
+    "/pricing/price-lists\\.e2e-spec\\.ts$"
   ],
   "testTimeout": 30000,
   "globalSetup": "<rootDir>/config/pg-global-setup.ts",
