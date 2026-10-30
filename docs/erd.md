@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — resources-opening-hours
+Last updated: 2026-10-30 — pricing
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -296,15 +296,19 @@ erDiagram
     int priceMinor
     ChargeUnit unit
     bool onlineEnabled
-    int vatRateBp "pending: pricing (PRC-8)"
+    int vatRateBp "pending: payments (PAY-4, ADM-4)"
     timestamptz archivedAt
   }
   CustomerGroup {
     uuid id PK
     uuid centreId FK
-    CustomerGroupKind kind "one default per centre"
-    int defaultValidityMonths "nullable = permanent"
-    bool payLaterAllowed
+    string name "UK among non-archived, case-insensitive"
+    GroupJoinRule joinRule "automatic = default group, one per centre"
+    GroupValidityKind validityKind
+    date validUntilDate "until_date"
+    int validUntilMmdd "yearly"
+    int validityMonths "months"
+    bool payLaterAllowed "pending: customer-booking (BKG-5)"
     timestamptz archivedAt
   }
   CustomerGroupMembership {
@@ -312,12 +316,12 @@ erDiagram
     uuid centreId FK
     uuid groupId FK
     uuid customerProfileId FK
-    uuid verifiedByStaffId FK "nullable"
-    uuid membershipId FK "nullable"
+    uuid verifiedByStaffId FK "nullable, pending: student-status"
+    uuid membershipId FK "nullable, pending: passes"
     GroupMembershipSource source
-    StudentCardType cardType "nullable"
+    StudentCardType cardType "nullable, pending: student-status"
     date validFrom
-    date validUntil "nullable = permanent"
+    date validUntil "nullable = permanent; no overlap per profile and group"
     timestamptz revokedAt
   }
   PriceList {
@@ -325,27 +329,28 @@ erDiagram
     uuid centreId FK
     uuid activityId FK
     uuid supersedesId FK "nullable"
-    PriceListStatus status
+    string name
+    PriceListStatus status "published: no overlap per activity and filter"
     date validFrom
-    date validTo "nullable"
+    date validTo "nullable = open-ended"
     PriceUnit unit
     int vatRateBp
-    CourtSurface surfaceFilter "nullable"
-    bool indoorFilter "nullable"
+    CourtSurface surfaceFilter "nullable = any"
+    bool indoorFilter "nullable = any"
   }
   PriceRow {
-    int id PK
+    uuid id PK
     uuid centreId FK
     uuid priceListId FK
     int[] weekdays
     bool publicHoliday
-    time startsAt
-    time endsAt
+    int startMinute "0-1425"
+    int endMinute "15-1440"
   }
   PriceCell {
     int id PK
     uuid centreId FK
-    int priceRowId FK
+    uuid priceRowId FK
     uuid groupId FK "UK with priceRowId"
     int amountMinor
   }
@@ -353,11 +358,12 @@ erDiagram
     int id PK
     uuid centreId FK
     uuid priceListId FK
+    string name
     int amountMinor
     ChargeUnit unit
     int[] weekdays
-    time fromTime
-    time toTime
+    int fromMinute
+    int toMinute
     bool appliesIndoor "nullable = any"
     bool appliesFloodlit "nullable = any"
     CourtSurface appliesSurface "nullable = any"
@@ -365,7 +371,7 @@ erDiagram
   DiscountRule {
     uuid id PK
     uuid centreId FK
-    uuid activityId FK "nullable = all"
+    uuid activityId FK "nullable = all; pending: passes (VOU-2)"
     DiscountKind kind
     int value "bp or minor"
     bool stackable
@@ -531,7 +537,7 @@ erDiagram
     uuid addOnId FK "nullable"
     uuid productId FK "nullable"
     uuid priceListId FK "nullable"
-    int priceRowId FK "nullable"
+    uuid priceRowId FK "nullable"
     uuid customerGroupId FK "nullable"
     uuid discountRuleId FK "nullable"
     OrderLineKind kind "imported = source amount, label and VAT as-is"
@@ -866,12 +872,12 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | OpeningException | `catalogue_opening_exception` | Date-based exceptions for the centre or one resource: public holidays (closed or changed hours; also the price-grid holiday row), closed days, changed hours. No overlaps per scope. Soft-deleted. | RES-2, PRC-2 |
 | ResourceClosure | `catalogue_resource_closure` | A temporary closure of one resource between two instants with a reason kind and text. Never cancels a booking: affected bookings are those overlapping it, found by query. Soft-deleted. | RES-2, RES-7 |
 | AddOn | `catalogue_add_on` | An optional extra per activity, priced per booking or per hour, offered online or at the desk only. No stock. | RES-5 |
-| CustomerGroup | `pricing_customer_group` | A centre-defined price column (default, student, member, custom), with the default validity for new members and a pay-later flag. One default group per centre (partial unique). | PRC-3, BKG-5, XC-26 |
-| CustomerGroupMembership | `pricing_group_membership` | A profile's membership of a group, with its own validFrom/validUntil copied when it is granted. Source: manual, desk-verified (student, with card type and the verifying staff member), customer-claimed (unverified, flagged at check-in), or membership. | PRC-3, PRC-4, STU-1, STU-2, MEM-1, CHK-0, XC-26 |
-| PriceList | `pricing_price_list` | A price grid for one activity over a date range. Holds VAT, the unit (per hour or per slot), an optional resource-attribute filter, and its status. Immutable once published: an edit creates a superseding list. Published lists for the same activity and filter cannot overlap (exclusion constraint outside the schema). | PRC-1, PRC-2, PRC-8, RES-8, XC-26 |
-| PriceRow | `pricing_price_row` | One grid row: a day set (weekdays and/or public holidays) × a time band. Any number of rows per list. | PRC-2, PRC-5, PRC-10 |
-| PriceCell | `pricing_price_cell` | The price for a row × a group. A missing cell means the group has no own price there. | PRC-2, PRC-4 |
-| Surcharge | `pricing_surcharge` | A conditional add-on to the price (time window, weekdays, resource attributes), versioned with its list. | PRC-6 |
+| CustomerGroup | `pricing_customer_group` | A centre-defined price column with one way in (automatic default, manual, desk-verified) and the validity rule new memberships copy. One default group per centre, created with it. Archived, never deleted. | PRC-3, PRC-4, XC-26 |
+| CustomerGroupMembership | `pricing_group_membership` | A profile's membership with validFrom/validUntil copied at grant, valid on the date of play; revoked, never deleted; no overlap per profile and group. | PRC-3, PRC-4, STU-1, MEM-1, XC-26, XC-27 |
+| PriceList | `pricing_price_list` | A named grid for one activity over a date range with VAT rate, unit and an optional resource-attribute filter. Drafts are edited; published lists are immutable and superseded from an effective date; published lists of one activity and filter never overlap (exclusion). | PRC-1, PRC-2, PRC-8, RES-8, XC-26 |
+| PriceRow | `pricing_price_row` | A day set (weekdays and/or public holidays) × a band in minutes of the local day; no overlap per weekday within a list. | PRC-2, PRC-5, PRC-10 |
+| PriceCell | `pricing_price_cell` | The price for a row × a group; a missing cell = the default group's price. | PRC-2, PRC-4 |
+| Surcharge | `pricing_surcharge` | A named conditional add-on (weekdays, window, resource attributes), per hour or per booking, versioned with its list. | PRC-6 |
 | DiscountRule | `pricing_discount_rule` | A discount evaluated by the pricing engine beside the grid: percent or amount, a stackable flag, and typed jsonb conditions. Version 1 uses it behind discount codes. P4 sibling and repeat-week rules are more rows. | XC-25, VOU-2, PRC-7 |
 | CancellationPolicy | `booking_cancellation_policy` | A set of tiers plus the refund target. Immutable once referenced by a booking: an edit creates a superseding version, and the booking keeps the version it was made under. | BKG-6, XC-25, XC-26 |
 | CancellationTier | `booking_cancellation_tier` | A fee tier: before-start amount in any unit (minutes, hours, days), percent or fixed fee, and a no-show flag. | BKG-6, BKG-9, XC-25 |
@@ -933,7 +939,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `ChargeUnit`: `per_booking`, `per_hour`
 - `PriceUnit`: `per_hour`, `per_slot`
 - `PriceListStatus`: `draft`, `published`, `archived`
-- `CustomerGroupKind`: `default`, `student`, `member`, `custom`
+- `GroupJoinRule`: `automatic`, `manual`, `desk_verified`
+- `GroupValidityKind`: `permanent`, `until_date`, `yearly`, `months`, `document`
 - `GroupMembershipSource`: `manual`, `desk_verified`, `customer_claimed`, `membership`, `imported`
 - `StudentCardType`: `isic`, `school_card`, `other`
 - `DiscountKind`: `percent`, `amount`
@@ -1006,6 +1013,12 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 33. **Columns owned by later cards are added by those cards:** `Activity.paymentMethods`, `payLaterAllowed`, `cancellationPolicyId`, `bookable`; `AddOn.vatRateBp`. Alternative: add them now with guessed defaults. Why: a guessed VAT rate or payment set would be an invented domain claim, and their owners decide the defaults.
 34. **`AddOn.onlineEnabled`.** Alternative: every add-on offered everywhere. Why: the mockup's "Jen na recepci" toggle (e.g. a towel sold only at the desk).
 35. **Closure flags are derived, never stored** (RES-7). A booking is flagged while an active closure overlaps it; moving or cancelling the booking, or deleting the closure, clears the flag with no write. Alternative: a flag column on `Booking`. Why: there is no second source of truth to keep in sync.
+36. **A group has a join rule and a validity rule**, replacing `kind` and `defaultValidityMonths`. Alternative: the approved kind and months. Why: the mockup's one way in and validities ("do konce platnosti karty", "do 30. 6. každého roku", "trvale") do not fit months, and a senior group is desk-verified without being a student group.
+37. **Membership validity counts on the date of play.** Alternative: the quoting date. Why: deterministic per slot.
+38. **Price lists and surcharges carry a `name`.** Why: the mockup's "Název" and the checkout's "Osvětlení" line.
+39. **The most specific matching list wins** (surface + indoor > surface > indoor > none); the exclusion makes the winner unique. Alternative: forbid overlapping filters. Why: a centre-wide list plus one for a single surface (Hřiště) is the common case.
+40. **Columns owned by later cards come with them:** `CustomerGroup.payLaterAllowed`; `CustomerGroupMembership.verifiedByStaffId`, `cardType`, `membershipId`; `AddOn.vatRateBp`; the `DiscountRule` table. Same reason as Choice 33.
+41. **`PriceRow` has a uuid key, not a sequence** (pricing T1). Alternative: the approved `int` key. Why: `PriceCell` (and later `OrderLine`) reference the row, and a snapshot restore re-keys sequence-backed keys, so no foreign key may point at one (tenancy invariant).
 
 ## Notes for implementation
 

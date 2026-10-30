@@ -316,6 +316,40 @@ describe('PlatformCentresController', () => {
       expect(all.body.total).toBe(5)
     })
 
+    it('creates the default customer group with the centre, named by its default language (pricing design §3)', async () => {
+      const cs = await create(newCentre({ slug: 'skupina-cs', firstAdminEmail: 'skupina-cs@example.com' }))
+      const en = await create(
+        newCentre({ slug: 'skupina-en', firstAdminEmail: 'skupina-en@example.com', defaultLanguage: 'en' }),
+      )
+      expect([cs.status, en.status]).toEqual([201, 201])
+      const groups = await db.customerGroup.findMany({
+        where: { centreId: { in: [cs.body.id as string, en.body.id as string] } },
+        orderBy: { name: 'asc' },
+        select: {
+          centreId: true,
+          name: true,
+          sortOrder: true,
+          joinRule: true,
+          validityKind: true,
+          archivedAt: true,
+          updatedBy: true,
+        },
+      })
+      const group = (centreId: unknown, name: string) => ({
+        centreId,
+        name,
+        sortOrder: 0,
+        joinRule: 'automatic',
+        validityKind: 'permanent',
+        archivedAt: null,
+        updatedBy: platformAdminId,
+      })
+      expect(groups).toEqual([group(en.body.id, 'Everyone'), group(cs.body.id, 'Všichni')])
+      // Created with the centre, not audited apart from it: one entry per centre.
+      const audit = await db.auditLogEntry.count({ where: { entityId: { in: [cs.body.id, en.body.id] } } })
+      expect(audit).toBe(2)
+    })
+
     it('registers the custom domain too (lower-cased) and links the invitation there', async () => {
       const res = await create(
         newCentre({ slug: 'hala', customDomain: ' Rezervace.Halanakopci.CZ ', firstAdminEmail: 'hala@example.com' }),

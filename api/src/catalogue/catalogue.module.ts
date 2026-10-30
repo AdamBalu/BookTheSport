@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { ActivitiesController } from './activities/activities.controller'
 import { ActivitiesMapper } from './activities/activities.mapper'
@@ -50,6 +51,7 @@ import { ResourcesService } from './resources/resources.service'
     PublicOpeningHoursController,
   ],
   providers: [
+    ConfigScope,
     CatalogueScope,
     ActivitiesService,
     ActivitiesMapper,

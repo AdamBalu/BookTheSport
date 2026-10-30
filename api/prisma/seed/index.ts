@@ -2,6 +2,7 @@ import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prism
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedIdentities } from './identities.seed'
+import { seedPricing } from './pricing.seed'
 import { seedSite } from './site.seed'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
@@ -36,6 +37,7 @@ async function seed(): Promise<void> {
     await seedIdentities(client)
     await seedSite(client)
     await seedCatalogue(client)
+    await seedPricing(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -68,6 +70,16 @@ async function seed(): Promise<void> {
       catalogue_resource_closure: await countPerCentre(client, (tx, centreId) =>
         tx.resourceClosure.count({ where: { centreId } }),
       ),
+      pricing_customer_group: await countPerCentre(client, (tx, centreId) =>
+        tx.customerGroup.count({ where: { centreId } }),
+      ),
+      pricing_group_membership: await countPerCentre(client, (tx, centreId) =>
+        tx.customerGroupMembership.count({ where: { centreId } }),
+      ),
+      pricing_price_list: await countPerCentre(client, (tx, centreId) => tx.priceList.count({ where: { centreId } })),
+      pricing_price_row: await countPerCentre(client, (tx, centreId) => tx.priceRow.count({ where: { centreId } })),
+      pricing_price_cell: await countPerCentre(client, (tx, centreId) => tx.priceCell.count({ where: { centreId } })),
+      pricing_surcharge: await countPerCentre(client, (tx, centreId) => tx.surcharge.count({ where: { centreId } })),
     }
     const summary = Object.entries(counts)
       .map(([table, n]) => `${table} ${String(n)}`)

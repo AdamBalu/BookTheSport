@@ -55,15 +55,15 @@ enum Language {
 /// Platform-level tenant root (XC-1, XC-4): no RLS, the runtime role bts_app reads it only (ADR-0010).
 /// suspendedAt is set iff status = suspended (hand-SQL CHECK centre_suspension_consistent; PLT-2).
 model Centre {
-  id               String             @id @default(uuid(7)) @db.Uuid
-  slug             String             @unique
-  customDomain     String?            @unique @map("custom_domain")
+  id               String                    @id @default(uuid(7)) @db.Uuid
+  slug             String                    @unique
+  customDomain     String?                   @unique @map("custom_domain")
   name             String
-  status           CentreStatus       @default(active)
+  status           CentreStatus              @default(active)
   currency         Currency
-  defaultLanguage  Language           @map("default_language")
-  timezone         String             @default("Europe/Prague")
-  suspendedAt      DateTime?          @map("suspended_at") @db.Timestamptz(3)
+  defaultLanguage  Language                  @map("default_language")
+  timezone         String                    @default("Europe/Prague")
+  suspendedAt      DateTime?                 @map("suspended_at") @db.Timestamptz(3)
   site             CentreSite?
   staffMembers     StaffMember[]
   customerProfiles CustomerProfile[]
@@ -80,6 +80,12 @@ model Centre {
   openingHours     OpeningHours[]
   exceptions       OpeningException[]
   closures         ResourceClosure[]
+  customerGroups   CustomerGroup[]
+  groupMemberships CustomerGroupMembership[]
+  priceLists       PriceList[]
+  priceRows        PriceRow[]
+  priceCells       PriceCell[]
+  surcharges       Surcharge[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -403,19 +409,20 @@ model StaffMember {
 /// (ADR-0008). customerNumber defaults from the global customer_number_seq
 /// (it can collide with an imported numeric number; the import card decides); emailNormalized and phoneE164 are CHECK-constrained.
 model CustomerProfile {
-  id              String          @id @default(uuid(7)) @db.Uuid
-  centreId        String          @map("centre_id") @db.Uuid
-  userAccountId   String?         @map("user_account_id") @db.Uuid
-  customerNumber  String          @default(dbgenerated("(nextval('customer_number_seq'::regclass))::text")) @map("customer_number")
-  emailNormalized String?         @map("email_normalized")
-  phoneE164       String?         @map("phone_e164")
-  phoneRaw        String?         @map("phone_raw")
-  language        Language
-  centre          Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  userAccount     UserAccount?    @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
-  people          Person[]
-  consents        ConsentRecord[]
-  documents       Document[]
+  id               String                    @id @default(uuid(7)) @db.Uuid
+  centreId         String                    @map("centre_id") @db.Uuid
+  userAccountId    String?                   @map("user_account_id") @db.Uuid
+  customerNumber   String                    @default(dbgenerated("(nextval('customer_number_seq'::regclass))::text")) @map("customer_number")
+  emailNormalized  String?                   @map("email_normalized")
+  phoneE164        String?                   @map("phone_e164")
+  phoneRaw         String?                   @map("phone_raw")
+  language         Language
+  centre           Centre                    @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  userAccount      UserAccount?              @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
+  people           Person[]
+  consents         ConsentRecord[]
+  documents        Document[]
+  groupMemberships CustomerGroupMembership[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -541,6 +548,7 @@ model Activity {
   centre               Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)
   resources            ResourceActivity[]
   addOns               AddOn[]
+  priceLists           PriceList[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -729,4 +737,219 @@ model ResourceClosure {
 
   @@unique([centreId, id])
   @@map("catalogue_resource_closure")
+}
+
+enum GroupJoinRule {
+  automatic
+  manual
+  desk_verified
+
+  @@map("group_join_rule")
+}
+
+enum GroupValidityKind {
+  permanent
+  until_date
+  yearly
+  months
+  document
+
+  @@map("group_validity_kind")
+}
+
+enum GroupMembershipSource {
+  manual
+  desk_verified
+  customer_claimed
+  membership
+  imported
+
+  @@map("group_membership_source")
+}
+
+enum PriceUnit {
+  per_hour
+  per_slot
+
+  @@map("price_unit")
+}
+
+enum PriceListStatus {
+  draft
+  published
+  archived
+
+  @@map("price_list_status")
+}
+
+/// Tenant-scoped (ADR-0004): a price column with one way in (joinRule) and the validity rule a new membership copies
+/// (PRC-3, XC-26, ERD Choice 36). The `automatic` group is the default one, created with every centre (pricing design
+/// §3). Archived, never deleted (ADR-0006).
+/// Hand-SQL: CHECK on the validity rule; partial uniques on lower(name) among non-archived and one default per centre.
+model CustomerGroup {
+  id             String                    @id @default(uuid(7)) @db.Uuid
+  centreId       String                    @map("centre_id") @db.Uuid
+  name           String
+  sortOrder      Int                       @map("sort_order")
+  joinRule       GroupJoinRule             @map("join_rule")
+  validityKind   GroupValidityKind         @map("validity_kind")
+  validUntilDate DateTime?                 @map("valid_until_date") @db.Date
+  validUntilMmdd Int?                      @map("valid_until_mmdd")
+  validityMonths Int?                      @map("validity_months")
+  archivedAt     DateTime?                 @map("archived_at") @db.Timestamptz(3)
+  centre         Centre                    @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  memberships    CustomerGroupMembership[]
+  cells          PriceCell[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("pricing_customer_group")
+}
+
+/// Tenant-scoped (ADR-0004): a profile's membership of a group with its validity copied at grant (ADR-0006), valid on
+/// the date of play (ERD Choice 37). Revoked, never deleted. Columns owned by later cards come with them (Choice 40).
+/// Hand-SQL: CHECK validFrom <= validUntil; exclusion: no overlap per profile and group among non-revoked rows.
+model CustomerGroupMembership {
+  id                Int                   @id @default(autoincrement())
+  centreId          String                @map("centre_id") @db.Uuid
+  groupId           String                @map("group_id") @db.Uuid
+  customerProfileId String                @map("customer_profile_id") @db.Uuid
+  source            GroupMembershipSource
+  validFrom         DateTime              @map("valid_from") @db.Date
+  validUntil        DateTime?             @map("valid_until") @db.Date
+  revokedAt         DateTime?             @map("revoked_at") @db.Timestamptz(3)
+  centre            Centre                @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  group             CustomerGroup         @relation(fields: [centreId, groupId], references: [centreId, id], onDelete: Restrict)
+  profile           CustomerProfile       @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, customerProfileId])
+  @@index([centreId, groupId])
+  @@map("pricing_group_membership")
+}
+
+/// Tenant-scoped (ADR-0004): a named price grid for one activity over a date range (PRC-1, PRC-2, PRC-8, RES-8). A draft
+/// is replaced whole; a published list is immutable and superseded from an effective date (ADR-0006, ADR-0041 draft).
+/// Hand-SQL: CHECKs on the window and the VAT rate; partial unique: one open draft per superseded list; exclusion:
+/// published lists of one activity and filter never overlap (pricing_price_list_no_overlap).
+model PriceList {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  centreId      String          @map("centre_id") @db.Uuid
+  activityId    String          @map("activity_id") @db.Uuid
+  supersedesId  String?         @map("supersedes_id") @db.Uuid
+  name          String
+  status        PriceListStatus @default(draft)
+  validFrom     DateTime        @map("valid_from") @db.Date
+  validTo       DateTime?       @map("valid_to") @db.Date
+  unit          PriceUnit
+  vatRateBp     Int             @map("vat_rate_bp")
+  surfaceFilter CourtSurface?   @map("surface_filter")
+  indoorFilter  Boolean?        @map("indoor_filter")
+  centre        Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  activity      Activity        @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
+  supersedes    PriceList?      @relation("PriceListSupersedes", fields: [centreId, supersedesId], references: [centreId, id], onDelete: Restrict)
+  supersededBy  PriceList[]     @relation("PriceListSupersedes")
+  rows          PriceRow[]
+  surcharges    Surcharge[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, activityId, status])
+  @@map("pricing_price_list")
+}
+
+/// Tenant-scoped (ADR-0004): one grid row, a day set (ISO weekdays and/or public holidays) x a band in minutes of the
+/// local day (ERD Choice 32; PRC-2, PRC-5, PRC-10). Replaced with its draft list, never edited once published. A uuid
+/// key, not a sequence: cells (and later order lines) reference it, and a restore re-keys sequence keys (Choice 41).
+/// Hand-SQL CHECK: 0 <= start < end <= 1440 in steps of 15, weekdays within 1-7, a weekday or the holiday flag.
+model PriceRow {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  centreId      String      @map("centre_id") @db.Uuid
+  priceListId   String      @map("price_list_id") @db.Uuid
+  weekdays      Int[]
+  publicHoliday Boolean     @default(false) @map("public_holiday")
+  startMinute   Int         @map("start_minute")
+  endMinute     Int         @map("end_minute")
+  centre        Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  priceList     PriceList   @relation(fields: [centreId, priceListId], references: [centreId, id], onDelete: Restrict)
+  cells         PriceCell[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, priceListId])
+  @@map("pricing_price_row")
+}
+
+/// Tenant-scoped (ADR-0004): the price of a row for one group in minor units (PRC-2, PRC-4); a missing cell = the
+/// default group's price. Hand-SQL CHECK: 0-10 000 000.
+model PriceCell {
+  id          Int           @id @default(autoincrement())
+  centreId    String        @map("centre_id") @db.Uuid
+  priceRowId  String        @map("price_row_id") @db.Uuid
+  groupId     String        @map("group_id") @db.Uuid
+  amountMinor Int           @map("amount_minor")
+  centre      Centre        @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  row         PriceRow      @relation(fields: [centreId, priceRowId], references: [centreId, id], onDelete: Restrict)
+  group       CustomerGroup @relation(fields: [centreId, groupId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, priceRowId, groupId])
+  @@map("pricing_price_cell")
+}
+
+/// Tenant-scoped (ADR-0004): a named conditional add-on of one list (weekdays, a window, resource attributes), per
+/// hour or per booking, the same for every group (PRC-6, ERD Choice 38). Versioned with its list.
+/// Hand-SQL CHECKs: amount 0-10 000 000; 0 <= from < to <= 1440 and weekdays non-empty within 1-7.
+model Surcharge {
+  id              Int           @id @default(autoincrement())
+  centreId        String        @map("centre_id") @db.Uuid
+  priceListId     String        @map("price_list_id") @db.Uuid
+  name            String
+  amountMinor     Int           @map("amount_minor")
+  unit            ChargeUnit
+  weekdays        Int[]
+  fromMinute      Int           @map("from_minute")
+  toMinute        Int           @map("to_minute")
+  appliesIndoor   Boolean?      @map("applies_indoor")
+  appliesFloodlit Boolean?      @map("applies_floodlit")
+  appliesSurface  CourtSurface? @map("applies_surface")
+  centre          Centre        @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  priceList       PriceList     @relation(fields: [centreId, priceListId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, priceListId])
+  @@map("pricing_surcharge")
 }

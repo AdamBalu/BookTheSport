@@ -10,6 +10,7 @@ import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { AppConfigService } from '../../config/app-config.service'
 import { normalizeEmail } from '../../identity/user-account.service'
 import { CustomLogger } from '../../logging/logger.service'
+import { defaultGroupRow } from '../../pricing/customer-groups/default-group'
 import { InvitationSender, StaffInvitation, StaffService } from '../../staff/staff.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { centreWebHosts, webOriginOf } from '../../utils/web-origin.utils'
@@ -116,9 +117,10 @@ export class PlatformCentresService {
   }
 
   /**
-   * Design §7, three steps without a request transaction: (1) the centre, its site and the audit entry; (2) its hosts
-   * as Keycloak redirect URIs; (3) the first admin's invitation. A failure of 2 or 3 is logged and still answers 201,
-   * with `adminStatus: 'none'`: the console offers the invitation again (Review Focus 4).
+   * Design §7, three steps without a request transaction: (1) the centre, its site, its default customer group (pricing
+   * design §3) and the audit entry; (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
+   * failure of 2 or 3 is logged and still answers 201, with `adminStatus: 'none'`: the console offers the invitation
+   * again (Review Focus 4).
    */
   async create(dto: CreateCentreDto): Promise<PlatformCentreDto> {
     this.checkSlug(dto.slug)
@@ -130,6 +132,10 @@ export class PlatformCentresService {
         const created = await tx.centre.create({
           data: this.mapper.createCentreFromDto(dto, { updatedBy: actorId }),
           select: CENTRE_SELECT,
+        })
+        // Pricing invariant (pricing design §3): every centre has its default group, created with it.
+        await tx.customerGroup.create({
+          data: { ...defaultGroupRow(created.id, created.defaultLanguage), updatedBy: actorId },
         })
         await this.audit.recordPlatform(
           tx,

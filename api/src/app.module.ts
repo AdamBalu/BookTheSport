@@ -13,6 +13,7 @@ import { FilesModule } from './files/files.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PlatformModule } from './platform/platform.module'
+import { PricingModule } from './pricing/pricing.module'
 import { clsRootModule } from './prisma/cls-root'
 import { PrismaModule } from './prisma/prisma.module'
 import { SiteModule } from './site/site.module'
@@ -36,6 +37,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     FilesModule,
     HealthModule,
     PlatformModule,
+    PricingModule,
     SiteModule,
     StaffModule,
   ],

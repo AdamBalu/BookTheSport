@@ -134,11 +134,11 @@ module.exports = {
     {
       name: 'catalogue-public-surface',
       comment:
-        'resources-opening-hours design §7: outside src/catalogue/ only the module, the availability service and types, and the closure-impact port and its binding module are reachable (AppModule imports the module).',
+        'resources-opening-hours design §7: outside src/catalogue/ only the module, the availability service and types, the closure-impact port and its binding module, and (pricing design §6, ADR-0044 draft) the local-time conversions are reachable (AppModule imports the module).',
       severity: 'error',
       from: { path: '^src/(?!catalogue/|app\\.module\\.ts$)' },
       to: {
-        path: '^src/catalogue/(?!(catalogue\\.module|availability/availability\\.(service|types)|closures/closure-impact\\.(port|module))\\.ts$)',
+        path: '^src/catalogue/(?!(catalogue\\.module|availability/(availability\\.(service|types)|local-time)|closures/closure-impact\\.(port|module))\\.ts$)',
       },
     },
     {
@@ -148,6 +148,26 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!catalogue/availability/local-time\\.ts$)' },
       to: { path: '^node_modules/@date-fns/tz' },
+    },
+    {
+      name: 'pricing-engine-pure',
+      comment:
+        'pricing design §6 (ADR-0040 draft): the quote engine is pure: no Nest, no Prisma, no generated client, nothing outside src/pricing/engine/ but the catalogue local-time conversions. Its service loads the inputs.',
+      severity: 'error',
+      from: { path: '^src/pricing/engine/' },
+      to: {
+        path: '^(src/(?!pricing/engine/|catalogue/availability/local-time\\.ts$)|generated|node_modules/@nestjs|node_modules/@prisma)',
+      },
+    },
+    {
+      name: 'pricing-public-surface',
+      comment:
+        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the validity rule and the default group are reachable (AppModule imports the module).',
+      severity: 'error',
+      from: { path: '^src/(?!pricing/|app\\.module\\.ts$)' },
+      to: {
+        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|customer-groups/(group-validity|default-group))\\.ts$)',
+      },
     },
   ],
   options: {

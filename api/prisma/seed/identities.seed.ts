@@ -1,6 +1,7 @@
 import { ConsentKind, ConsentSource, Language, StaffRole } from '../../generated/prisma'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CENTRE_IDS } from './centres.seed'
+import { PEOPLE_IDS } from './people.ids'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
 
@@ -140,7 +141,7 @@ interface ProfileSeed {
 
 const PROFILES: readonly ProfileSeed[] = [
   {
-    id: 'c2000000-0000-4000-8000-000000000101',
+    id: PEOPLE_IDS.jihCustomer,
     centreId: CENTRE_IDS.jih,
     username: 'test-customer',
     emailNormalized: TEST_IDENTITIES['test-customer'].email,

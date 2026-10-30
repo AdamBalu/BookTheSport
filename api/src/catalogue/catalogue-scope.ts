@@ -3,12 +3,11 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { AuditService } from '../audit/audit.service'
-import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../common/exceptions/unique-violation'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
-import { CentreContextStore } from '../tenancy/centre-context.store'
+import { ConfigScope } from '../tenancy/config-scope'
 
 /** Design §4: non-archived items per centre (activities, resources) and per activity (add-ons); one page holds them. */
 export const CATALOGUE_LIMITS = { activities: 50, resources: 200, addOnsPerActivity: 30 } as const
@@ -44,27 +43,26 @@ interface ArchivableItem {
   archivedAt: Date | null
 }
 
-/** The resolved centre, the acting staff member and the catalogue write lock of a `/catalogue` route. */
+/**
+ * The resolved centre, the acting staff member and the configuration write lock of a `/catalogue` route: the centre,
+ * the actor and the lock are `ConfigScope`'s (shared with pricing, ADR-0044 draft); archive and restore are the
+ * catalogue's own.
+ */
 @Injectable()
 export class CatalogueScope {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
-    private readonly centres: CentreContextStore,
-    private readonly actors: ActorContextStore,
+    private readonly config: ConfigScope,
     private readonly audit: AuditService,
   ) {}
 
   centreId(): string {
-    const centre = this.centres.get()
-    if (!centre) throw new Error('A /catalogue route needs a resolved centre (CentreScope required).')
-    return centre.id
+    return this.config.centreId()
   }
 
   /** The acting staff member's UserAccount id: the `updatedBy` of every write (NFR-11). */
   updatedBy(): string {
-    const { staff } = this.actors.get()
-    if (!staff) throw new Error('A /catalogue route needs a staff actor (Access.staff).')
-    return staff.userAccountId
+    return this.config.updatedBy()
   }
 
   /**
@@ -88,11 +86,11 @@ export class CatalogueScope {
   }
 
   /**
-   * Serialises the centre's activity, resource and add-on writes until the request transaction ends: the limits, the
-   * resource name rule and the archived-parent rules are checked and written without a concurrent write in between.
+   * Serialises the centre's activity, resource and add-on writes (and pricing's, through the shared key) until the
+   * request transaction ends: the limits, the resource name rule and the archived-parent rules are checked and
+   * written without a concurrent write in between.
    */
-  async lock(): Promise<void> {
-    await this.txHost.tx
-      .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`catalogue:${this.centreId()}`}, 0))`
+  lock(): Promise<void> {
+    return this.config.lock()
   }
 }

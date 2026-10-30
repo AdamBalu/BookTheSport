@@ -25,6 +25,8 @@ type AuditedEntity =
   | 'OpeningSchedule'
   | 'OpeningException'
   | 'ResourceClosure'
+  | 'CustomerGroup'
+  | 'PriceList'
 
 type AuditValues = Record<string, unknown>
 
