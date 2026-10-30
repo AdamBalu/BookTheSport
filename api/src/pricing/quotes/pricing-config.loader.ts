@@ -57,11 +57,7 @@ export class PricingConfigLoader {
     const centre = this.centres.get()
     if (!centre) throw new Error('A quote needs a resolved centre (CentreScope required).')
     const tx = this.txHost.tx
-    const activity = await tx.activity.findUniqueOrThrow({
-      where: { id: input.activityId },
-      select: { id: true, slotMinutes: true, archivedAt: true },
-    })
-    if (activity.archivedAt) throw archived('The activity is archived.')
+    const activity = await this.liveActivity(input.activityId)
     const resource = await tx.resource.findUniqueOrThrow({
       where: { id: input.resourceId },
       select: {
@@ -124,21 +120,34 @@ export class PricingConfigLoader {
     customerProfileId: string | null
   }): Promise<{ configs: Map<string, PricingConfig>; memberships: QuoteMembership[] }> {
     const tx = this.txHost.tx
-    const activity = await tx.activity.findUniqueOrThrow({
-      where: { id: input.activityId },
-      select: { id: true, slotMinutes: true, archivedAt: true },
-    })
-    if (activity.archivedAt) throw archived('The activity is archived.')
+    const activity = await this.liveActivity(input.activityId)
     const resources = await tx.resource.findMany({
       where: { id: { in: [...input.resourceIds] } },
       select: { id: true, surface: true, indoor: true, floodlights: true },
       orderBy: { id: 'asc' },
     })
+    // RLS hides another centre's courts: a foreign or unknown id is a 404 (XC-3), never a missing config later.
+    if (resources.length !== new Set(input.resourceIds).size)
+      throw new AppException(
+        HttpStatus.NOT_FOUND,
+        ErrorCodeEnum.NOT_FOUND,
+        'A resource of the slot prices was not found.',
+      )
     const shared = await this.loadShared(activity, input.first, input.last, input.customerProfileId)
     const configs = new Map(
       resources.map((resource) => [resource.id, { ...shared.base, resource, addOns: [] } satisfies PricingConfig]),
     )
     return { configs, memberships: shared.memberships }
+  }
+
+  /** The priced activity: unknown or foreign → 404 (XC-3), archived → 409 CATALOGUE_ITEM_ARCHIVED. */
+  private async liveActivity(activityId: string): Promise<{ id: string; slotMinutes: number }> {
+    const activity = await this.txHost.tx.activity.findUniqueOrThrow({
+      where: { id: activityId },
+      select: { id: true, slotMinutes: true, archivedAt: true },
+    })
+    if (activity.archivedAt) throw archived('The activity is archived.')
+    return { id: activity.id, slotMinutes: activity.slotMinutes }
   }
 
   /** Everything of a config but the resource and the add-ons, for the slot dates `first`…`last`. */

@@ -21,9 +21,10 @@ export interface GridChip {
 
 /**
  * Per grid start whose `[s, s + minutes)` lies inside the day's span: `free` when some court is free for the whole
- * length; `taken` when it lies inside some court's open hours, not in the past, and no court is free (the faint
- * outline); `none` otherwise (past, outside every court's hours, outside the span: an invisible placeholder). Leading
- * and trailing all-`none` rows are dropped, so today starts at the row containing now.
+ * length; `taken` when it lies inside some court's service time (open, under no closure), not in the past, and no
+ * court is free (the faint outline); `none` otherwise (past, outside every court's hours or under its closure,
+ * outside the span: an invisible placeholder). Leading and trailing all-`none` rows are dropped, so today starts at
+ * the row containing now.
  */
 export function slotGridOf(day: FreeTimeDay, minutes: number, now: Date): GridChip[][] {
   if (day.span === null) return []
@@ -45,7 +46,7 @@ export function slotGridOf(day: FreeTimeDay, minutes: number, now: Date): GridCh
     const resourceIds = freeResourcesAt(day, index, minutes)
     if (resourceIds.length > 0) return { ...none, state: 'free', startsAt: slot.startsAt, resourceIds }
     if (slot.startsAt < now) return none
-    const inHours = day.resources.some((resource) => resource.open.slice(index, index + count).every(Boolean))
+    const inHours = day.resources.some((resource) => resource.inService.slice(index, index + count).every(Boolean))
     return inHours ? { ...none, state: 'taken' } : none
   }
   const rows = Array.from({ length: lastRow - firstRow + 1 }, (_, r) =>

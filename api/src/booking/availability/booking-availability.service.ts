@@ -17,6 +17,7 @@ import {
 } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { ownProfileId } from '../../customer/own-profile'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
@@ -52,6 +53,7 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 const ACTIVITIES_MAX = 30
 /** The resolver's window bound: the nearest free times look at most this many days ahead (design §5.1). */
 const WINDOW_DAYS = 31
+const HALF_WINDOW = Math.floor(WINDOW_DAYS / 2)
 const DEFAULT_MINUTES = 60
 const DAY_END_MINUTE = 1440
 
@@ -59,6 +61,7 @@ const ACTIVITY_SELECT = {
   id: true,
   name: true,
   sortOrder: true,
+  archivedAt: true,
   slotMinutes: true,
   offeredMinutes: true,
   horizonDays: true,
@@ -76,7 +79,12 @@ const ACTIVITY_SELECT = {
 type ActivityRow = Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>
 
 /** The live courts in display order (the resolver's order: sort order, then id). */
-function activityOf({ resources, sortOrder: _sortOrder, ...activity }: ActivityRow): BookingActivity {
+function activityOf({
+  resources,
+  sortOrder: _sortOrder,
+  archivedAt: _archivedAt,
+  ...activity
+}: ActivityRow): BookingActivity {
   const courts = resources
     .map(({ resource }) => resource)
     .sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -234,11 +242,15 @@ export class BookingAvailabilityService {
     return { now, tz: centre.timezone, today: todayIn(centre.timezone, now) }
   }
 
-  /** One activity with its live courts; unknown or foreign → 404 (XC-3). An archived one has no free time. */
+  /**
+   * One activity with its live courts; unknown or foreign → 404 (XC-3); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the
+   * price check answers it.
+   */
   private async activity(activityId: string): Promise<BookingActivity> {
-    return activityOf(
-      await this.txHost.tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: ACTIVITY_SELECT }),
-    )
+    const row = await this.txHost.tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: ACTIVITY_SELECT })
+    if (row.archivedAt)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, 'The activity is archived.')
+    return activityOf(row)
   }
 
   private async liveActivities(tx: TenantTx): Promise<BookingActivity[]> {
@@ -301,6 +313,7 @@ export class BookingAvailabilityService {
     const state = dayStateOf(day, freeCount, {
       today: calendar.today,
       lastDate: addDays(calendar.today, activity.horizonDays),
+      now: calendar.now,
     })
     return { state, freeCount: state === 'free' ? freeCount : 0 }
   }
@@ -319,9 +332,14 @@ export class BookingAvailabilityService {
   ): Promise<ResolvedAlternatives | null> {
     if (state !== 'sold_out') return null
     const minutes = defaultOf(activity)
-    const lastDate = addDays(calendar.today, Math.min(activity.horizonDays, WINDOW_DAYS - 1))
-    const window = await this.freeTime(activity, calendar.today, lastDate, calendar)
-    const starts = nearestStartsOf(day.date, window, { minutes, from: calendar.today, to: lastDate })
+    // The resolver's 31-day bound, centred on the chosen date and clamped to [today, the horizon end] (L1).
+    const horizonEnd = addDays(calendar.today, activity.horizonDays)
+    const earliest = addDays(day.date, -HALF_WINDOW)
+    const from = earliest > calendar.today ? earliest : calendar.today
+    const latest = addDays(from, WINDOW_DAYS - 1)
+    const to = latest < horizonEnd ? latest : horizonEnd
+    const window = await this.freeTime(activity, from, to, calendar)
+    const starts = nearestStartsOf(day.date, window, { minutes, from, to })
     const nearest: ResolvedAlternatives['nearest'] = []
     for (const date of [...new Set(starts.map((start) => start.date))]) {
       const onDate = starts.filter((start) => start.date === date)
@@ -369,16 +387,14 @@ export class BookingAvailabilityService {
   }
 
   /**
-   * The caller's profile at this centre (RLS keeps the read to it), or null: a guest, or a signed-in caller (staff
-   * included) without a profile here, who sees the default prices.
+   * The caller's profile at this centre (`ownProfileId`, centre filtered explicitly), or null: a guest, or a signed-in
+   * caller (staff included) without a profile here, who sees the default prices.
    */
   private async callerProfileId(): Promise<string | null> {
     const actor = this.actors.find()
     if (!actor) return null
-    const tx = this.txHost.tx
-    const account = await tx.userAccount.findUnique({ where: { keycloakSubject: actor.subject }, select: { id: true } })
-    if (!account) return null
-    const profile = await tx.customerProfile.findFirst({ where: { userAccountId: account.id }, select: { id: true } })
-    return profile?.id ?? null
+    const centre = this.centres.get()
+    if (!centre) throw new Error('Booking reads need a resolved centre (CentreScope required).')
+    return ownProfileId(this.txHost.tx, { subject: actor.subject, centreId: centre.id })
   }
 }

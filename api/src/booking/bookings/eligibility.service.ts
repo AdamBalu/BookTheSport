@@ -1,11 +1,10 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 
+import { addDays, instantAt, todayIn } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
-
-const DAY_MS = 86_400_000
 
 /** Why a customer may not book online now (BKG-13 debt, BKG-7 repeat late cancels); customers adds the staff block. */
 export enum BookingBlockReasonEnum {
@@ -21,7 +20,7 @@ export type BookingBlock =
  * Eligibility to book online (customer-booking design §2.7), in order, in the caller's tenant transaction:
  * 1. debt (BKG-13): `SETTLEMENT.owedPastDue > 0`;
  * 2. repeat late cancellers (BKG-7), when the centre's rule is on: the profile's `limitStrike` events since
- *    max(now − period, `bookingLimitLiftedAt`) reach the count and the credit balance is below the deposit.
+ *    max(local midnight `period` days before today, `bookingLimitLiftedAt`) reach the count and the credit balance is below the deposit.
  * `blockOf` reads (the day and slots answers' `me.blocked`); `assertCanBook` throws it as the 409 the hold and the
  * confirmation answer (`BOOKING_BLOCKED_DEBT [owedMinor]`, `BOOKING_BLOCKED_LIMIT [strikes, depositMinor]`).
  */
@@ -47,7 +46,12 @@ export class BookingEligibilityService {
       where: { id: profileId },
       select: { bookingLimitLiftedAt: true },
     })
-    const periodStart = new Date(now.getTime() - settings.lateCancelPeriodDays * DAY_MS)
+    // The period in the centre's local days: from local midnight `period` days before today (L5, DST-proof).
+    const periodStart = instantAt(
+      addDays(todayIn(centre.timezone, now), -settings.lateCancelPeriodDays),
+      0,
+      centre.timezone,
+    )
     const lifted = profile.bookingLimitLiftedAt
     const since = lifted !== null && lifted > periodStart ? lifted : periodStart
     const strikes = await tx.bookingEvent.count({

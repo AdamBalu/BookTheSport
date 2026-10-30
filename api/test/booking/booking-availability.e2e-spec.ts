@@ -10,6 +10,7 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { ACTIVITIES_PATH, BOOKING_PATH, DAY_PATH, DAYS_PATH, PRICE_PATH, SLOTS_PATH } from '../../src/booking/config'
 import { fromLocalDate, instantAt } from '../../src/catalogue/availability/local-time'
+import { createBffDocument } from '../../src/openapi'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -39,6 +40,8 @@ const MON = '2026-11-02'
 const TUE = '2026-11-03'
 const WED = '2026-11-04'
 const THU = '2026-11-05'
+/** Every Squash court is under a closure all day (M1). */
+const CLOSED_MON = '2026-11-09'
 const MINUTE_MS = 60_000
 
 const H = (hhmm: string): number => {
@@ -159,6 +162,18 @@ describe('BookingAvailabilityController', () => {
         },
       })
       watchId = watch.id
+
+      for (const resourceId of SQUASH_COURTS)
+        await tx.resourceClosure.create({
+          data: {
+            centreId: JIH,
+            resourceId,
+            startsAt: at(CLOSED_MON, '00:00'),
+            endsAt: at(CLOSED_MON, '24:00'),
+            reasonKind: 'tournament',
+            reason: 'Turnaj',
+          },
+        })
 
       // BKG-13: a 150 Kč fee due yesterday.
       const debtOrder = await tx.order.create({
@@ -573,6 +588,157 @@ describe('BookingAvailabilityController', () => {
       expect(res.body).toEqual(invalid(['minutes must be an integer number']))
     })
   })
+  describe('OpenAPI contract', () => {
+    it("publishes a chip's resourceIds as an array of uuids, not an array of arrays", () => {
+      const schemas = createBffDocument(app).components?.schemas as Record<string, { properties: object }>
+      expect(schemas.SlotChipDto?.properties).toMatchObject({
+        resourceIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+      })
+    })
+  })
+
+  describe('closed days (M1, M2, L6)', () => {
+    it('closes a day whose every court is under a closure: no free time, no alternatives', async () => {
+      const day = await get(DAY, { activityId: ACT.squash, date: CLOSED_MON }, 'test-customer').expect(200)
+      expect({
+        state: day.body.state,
+        span: day.body.span,
+        alternatives: day.body.alternatives,
+        me: day.body.me,
+      }).toEqual({
+        state: 'closed',
+        // The span still draws the open hours; every run is closed.
+        span: { startMinute: H('07:00'), endMinute: H('22:00') },
+        alternatives: null,
+        me: { watch: null, blocked: null },
+      })
+      expect((day.body as { resources: { runs: object[] }[] }).resources[0]?.runs).toEqual([
+        { kind: 'closed', startMinute: H('07:00'), endMinute: H('22:00') },
+      ])
+      const slots = await get(SLOTS, { activityId: ACT.squash, date: CLOSED_MON, minutes: 30 }).expect(200)
+      expect({ state: slots.body.state, rows: slots.body.rows, alternatives: slots.body.alternatives }).toEqual({
+        state: 'closed',
+        rows: [],
+        alternatives: null,
+      })
+      const days = await get(DAYS, { activityId: ACT.squash, from: CLOSED_MON, to: CLOSED_MON }).expect(200)
+      expect(days.body.days).toEqual([{ date: CLOSED_MON, state: 'closed', freeCount: 0 }])
+    })
+
+    it('answers 409 CATALOGUE_ITEM_ARCHIVED for an archived activity on every read', async () => {
+      await onJih((tx) => tx.activity.update({ where: { id: ACT.padel }, data: { archivedAt: new Date(NOW) } }))
+      try {
+        for (const [path, query] of [
+          [DAY, { activityId: ACT.padel, date: TUE }],
+          [SLOTS, { activityId: ACT.padel, date: TUE, minutes: 60 }],
+          [DAYS, { activityId: ACT.padel, from: MON, to: TUE }],
+        ] as const) {
+          const res = await get(path, query).expect(409)
+          expect(res.body).toEqual({
+            statusCode: 409,
+            code: 'CATALOGUE_ITEM_ARCHIVED',
+            message: 'The activity is archived.',
+          })
+        }
+      } finally {
+        await onJih((tx) => tx.activity.update({ where: { id: ACT.padel }, data: { archivedAt: null } }))
+      }
+    })
+
+    describe('today after closing time (22:10)', () => {
+      beforeAll(() => {
+        freezeDate('2026-11-02T21:10:00.000Z')
+      })
+      afterAll(() => {
+        freezeDate(NOW)
+      })
+
+      it('is closed, not sold out: no alternatives', async () => {
+        const day = await get(DAY, { activityId: ACT.squash, date: MON }).expect(200)
+        expect({ state: day.body.state, nowMinute: day.body.nowMinute, alternatives: day.body.alternatives }).toEqual({
+          state: 'closed',
+          nowMinute: H('22:10'),
+          alternatives: null,
+        })
+        const activities = await get(ACTIVITIES, {}).expect(200)
+        expect((activities.body as { today: object }[])[0]?.today).toEqual({ state: 'closed', freeCount: 0 })
+        const days = await get(DAYS, { activityId: ACT.squash, from: MON, to: TUE }).expect(200)
+        expect(days.body.days).toEqual([
+          { date: MON, state: 'closed', freeCount: 0 },
+          { date: TUE, state: 'free', freeCount: 17 },
+        ])
+      })
+    })
+  })
+
+  /**
+   * PRC-7 parity: a one-slot price on the timeline equals what `POST /booking/price` charges for that slot and caller,
+   * on a weekday, on the public holiday 17. 11. (8:00–20:00, its own price row), inside a surcharge window and at the
+   * last start of the day. The clock moves to Monday 16. 11. 8:00 so the holiday lies inside the horizon.
+   */
+  describe('PRC-7: the price shown is the price charged', () => {
+    const MON_16 = '2026-11-16'
+    const HOLIDAY = '2026-11-17'
+    let surchargeId: number
+
+    beforeAll(async () => {
+      freezeDate('2026-11-16T07:00:00.000Z')
+      surchargeId = await onJih(async (tx) => {
+        const row = await tx.surcharge.create({
+          data: {
+            centreId: JIH,
+            priceListId: PRICING_IDS.priceLists.squash,
+            name: 'Večerní příplatek',
+            amountMinor: 2000,
+            unit: 'per_hour',
+            weekdays: [1, 2, 3, 4, 5],
+            fromMinute: H('20:00'),
+            toMinute: H('22:00'),
+          },
+          select: { id: true },
+        })
+        return row.id
+      })
+    })
+
+    afterAll(async () => {
+      await onJih((tx) => tx.surcharge.delete({ where: { id: surchargeId } }))
+      freezeDate(NOW)
+    })
+
+    const parity = async (date: string, hhmm: string, identity?: TestUsername) => {
+      const day = await get(DAY, { activityId: ACT.squash, date }, identity).expect(200)
+      const body = day.body as {
+        resources: { id: string; freeSlots: { startMinute: number; startsAt: string; priceMinor: number }[] }[]
+      }
+      const slot = body.resources.find((r) => r.id === KURT_1)?.freeSlots.find((s) => s.startMinute === H(hhmm))
+      const req = request(app.getHttpServer())
+        .post(centreUrl('jih', PRICE))
+        .send({ activityId: ACT.squash, resourceId: KURT_1, startsAt: slot?.startsAt, minutes: 30, addOns: [] })
+      const price = await (identity === undefined ? req : req.set(getAuthHeader(identity))).expect(200)
+      return { shown: slot?.priceMinor, charged: price.body.totalMinor as number }
+    }
+
+    it.each([
+      ['a guest on a weekday morning', MON_16, '09:00', undefined, 15_000],
+      ['a group member (Studenti) on a weekday morning', MON_16, '09:00', 'test-customer', 11_000],
+      ['a guest on the public holiday', HOLIDAY, '10:00', undefined, 20_000],
+      ['a group member (Členové) on the public holiday', HOLIDAY, '10:00', 'test-customer', 16_000],
+      ['a guest inside the surcharge window', MON_16, '20:30', undefined, 21_000],
+      ['a group member at the last start of the day', MON_16, '21:30', 'test-customer', 17_000],
+    ] as const)('%s', async (_case, date, hhmm, identity, expected) => {
+      expect(await parity(date, hhmm, identity)).toEqual({ shown: expected, charged: expected })
+    })
+
+    it('reads the holiday hours (8:00–20:00) on the public holiday', async () => {
+      const day = await get(DAY, { activityId: ACT.squash, date: HOLIDAY }).expect(200)
+      expect({ state: day.body.state, span: day.body.span }).toEqual({
+        state: 'free',
+        span: { startMinute: H('08:00'), endMinute: H('20:00') },
+      })
+    })
+  })
+
   describe(`[POST] ${PRICE}`, () => {
     const squash = (overrides: object = {}) => ({
       activityId: ACT.squash,

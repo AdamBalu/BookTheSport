@@ -3,7 +3,7 @@ import request from 'supertest'
 
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { nearestStartsOf, spaceOf } from '../../src/booking/availability/alternatives'
-import { freeStartsOf, freeTimeOf, runsOf } from '../../src/booking/availability/free-time'
+import { dayStateOf, freeStartsOf, freeTimeOf, runsOf } from '../../src/booking/availability/free-time'
 import { slotGridOf } from '../../src/booking/availability/slot-grid'
 import { blocksTime, BookingStatusValue } from '../../src/booking/bookings/booking-status'
 import { instantAt } from '../../src/catalogue/availability/local-time'
@@ -82,7 +82,11 @@ class FreeTimeProbeController {
   day(@Body() body: ProbeDay) {
     const day = daysOf(body).find((d) => d.date === body.date)
     if (!day) throw new Error('The date is not among the dates.')
+    const freeCount = freeStartsOf(day, body.minutes).length
+    const today =
+      new Date(body.now).toISOString() < instantAt(body.date, 0, TZ).toISOString() ? '2000-01-01' : body.date
     return {
+      state: dayStateOf(day, freeCount, { today, lastDate: '2100-12-31', now: new Date(body.now) }),
       span: day.span,
       runs: day.resources.map((r) => ({ resourceId: r.resourceId, runs: runsOf(day, r) })),
       freeStarts: freeStartsOf(day, body.minutes).map((s) => ({
@@ -237,6 +241,7 @@ describe('free time (customer-booking T2)', () => {
       ],
     })
     expect(await probe('day', body)).toEqual({
+      state: 'free',
       span: { first: 36, last: 39 },
       runs: [
         {
@@ -365,6 +370,75 @@ describe('free time (customer-booking T2)', () => {
         resources: [{ resourceId: 'k1', open: [hours(MON, '07:00', '12:00')], bookable: [] }],
       }),
     ).toEqual([])
+  })
+
+  it('closes a day whose every court is under a closure; the span still draws the open hours', async () => {
+    const body = base({
+      resources: ['k1', 'k2'].map((resourceId) => ({
+        resourceId,
+        open: [hours(TUE, '07:00', '22:00')],
+        closures: [hours(TUE, '07:00', '22:00')],
+        bookable: [],
+      })),
+    })
+    expect(await probe('day', body)).toMatchObject({
+      state: 'closed',
+      span: { first: 14, last: 43 },
+      runs: [
+        { resourceId: 'k1', runs: [{ kind: 'closed', startMinute: 420, endMinute: 1320 }] },
+        { resourceId: 'k2', runs: [{ kind: 'closed', startMinute: 420, endMinute: 1320 }] },
+      ],
+      freeStarts: [],
+    })
+    expect(await probe('grid', body)).toEqual([])
+  })
+
+  it('places no taken chip under a partial closure: those starts are placeholders', async () => {
+    const body = base({
+      resources: [
+        {
+          resourceId: 'k1',
+          open: [hours(TUE, '07:00', '10:00')],
+          closures: [hours(TUE, '08:00', '09:00')],
+          bookable: [hours(TUE, '07:00', '08:00'), hours(TUE, '09:00', '10:00')],
+        },
+      ],
+    })
+    expect(await probe('grid', body)).toEqual([
+      ['360:none:', '390:none:', '420:free:k1', '450:free:k1'],
+      ['480:none:', '510:none:', '540:free:k1', '570:free:k1'],
+    ])
+    // A sold-out day around the closure stays sold out: the booked time is still in play.
+    const full = {
+      ...body,
+      resources: [{ ...body.resources[0], bookable: [] } as ProbeResource],
+      bookings: [
+        { resourceId: 'k1', startsAt: at(TUE, '07:00'), endsAt: at(TUE, '08:00'), status: 'confirmed_unpaid' as const },
+        { resourceId: 'k1', startsAt: at(TUE, '09:00'), endsAt: at(TUE, '10:00'), status: 'confirmed_unpaid' as const },
+      ],
+    }
+    expect(await probe('day', full)).toMatchObject({ state: 'sold_out', freeStarts: [] })
+    expect(await probe('grid', full)).toEqual([
+      ['360:none:', '390:none:', '420:taken:', '450:taken:'],
+      ['480:none:', '510:none:', '540:taken:', '570:taken:'],
+    ])
+  })
+
+  it('closes today after its last start, earlier bookings included (not sold out)', async () => {
+    const today = base({
+      dates: [MON],
+      date: MON,
+      now: at(MON, '22:10'),
+      resources: [{ resourceId: 'k1', open: [hours(MON, '07:00', '22:00')], bookable: [] }],
+      bookings: [
+        { resourceId: 'k1', startsAt: at(MON, '20:00'), endsAt: at(MON, '22:00'), status: 'confirmed_unpaid' },
+      ],
+    })
+    expect(await probe('day', today)).toMatchObject({ state: 'closed', freeStarts: [] })
+    // 21:45: the last booking is under way, nothing can start any more.
+    expect(await probe('day', { ...today, now: at(MON, '21:45') })).toMatchObject({ state: 'closed' })
+    // 19:00 with the evening booked and the rest past: still sold out.
+    expect(await probe('day', { ...today, now: at(MON, '19:00') })).toMatchObject({ state: 'sold_out' })
   })
 
   it('walks the nearest free times by distance, earlier day first, 2 per day, 3 in total', async () => {

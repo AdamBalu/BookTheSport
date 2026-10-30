@@ -314,7 +314,7 @@ export class SlotChipDto {
   startsAt: Date | null
 
   /** The free courts in display order; the first is assigned ("změnit kurt" offers the rest). */
-  @ApiProperty({ format: 'uuid', isArray: true })
+  @ApiProperty({ type: String, format: 'uuid', isArray: true })
   resourceIds: string[]
 }
 

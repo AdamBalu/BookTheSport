@@ -32,8 +32,10 @@ export interface ResourceDay {
   resourceId: string
   /** Aligned with `FreeTimeDay.slots`. */
   kinds: SlotKind[]
-  /** Per slot: inside the resource's open hours (the time slots grid's "taken" needs it). */
+  /** Per slot: inside the resource's open hours, closures included (the span the timeline draws). */
   open: boolean[]
+  /** Per slot: inside open hours and under no closure: time the court is in service (the grid's "taken"). */
+  inService: boolean[]
 }
 
 export interface FreeTimeDay {
@@ -112,6 +114,9 @@ export function freeTimeOf(
         resourceId: day.resourceId,
         kinds: slots.map((slot) => kindOf(slot, day, own, slotMinutes, now)),
         open: slots.map((slot) => contains(day.open, slot)),
+        inService: slots.map(
+          (slot) => contains(day.open, slot) && !day.closures.some((closure) => overlaps(closure, slot)),
+        ),
       }
     })
   const isOpen = (i: number) => resources.some((resource) => resource.open[i])
@@ -146,17 +151,23 @@ export function freeStartsOf(day: FreeTimeDay, minutes: number): FreeStart[] {
 }
 
 /**
- * The day state (design §2.9): `past` before today, `beyond_horizon` after the last bookable date, `closed` when no
- * resource is open, `sold_out` when open with no free start for the shortest offered length, else `free`.
+ * The day state (design §2.9): `past` before today, `beyond_horizon` after the last bookable date, `closed` when no slot
+ * of any court is free or booked from now on (nothing open, every court under a closure, or today after the last
+ * start: every slot is `past` or `closed`), `sold_out` when some time is booked and no start is free for the shortest offered
+ * length, else `free`.
  */
 export function dayStateOf(
   day: FreeTimeDay,
   freeCount: number,
-  { today, lastDate }: { today: LocalDate; lastDate: LocalDate },
+  { today, lastDate, now }: { today: LocalDate; lastDate: LocalDate; now: Date },
 ): DayState {
   if (day.date < today) return 'past'
   if (day.date > lastDate) return 'beyond_horizon'
-  if (day.span === null) return 'closed'
+  // In play: a slot that is free, or booked and not yet started (a booking under way cannot be followed by a start).
+  const inPlay = day.resources.some((resource) =>
+    resource.kinds.some((kind, i) => kind === 'free' || (kind === 'booked' && slotAt(day, i).startsAt >= now)),
+  )
+  if (!inPlay) return 'closed'
   return freeCount === 0 ? 'sold_out' : 'free'
 }
 

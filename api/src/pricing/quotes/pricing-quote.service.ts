@@ -6,7 +6,9 @@ import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { addDays, LocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { ownProfileId } from '../../customer/own-profile'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { quote } from '../engine/pricing.engine'
 import type { Quote } from '../engine/pricing.types'
 import { PricingConfigInput, PricingConfigLoader } from './pricing-config.loader'
@@ -52,13 +54,14 @@ export class PricingQuoteService {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly actors: ActorContextStore,
+    private readonly centres: CentreContextStore,
     private readonly loader: PricingConfigLoader,
     private readonly mapper: QuotesMapper,
   ) {}
 
   /** `POST /pricing/quotes`: the caller's own profile at this centre (none yet: the default group), online add-ons. */
   async quoteOnline(body: QuoteRequestDto): Promise<QuoteDto> {
-    const customerProfileId = await this.ownProfileId()
+    const customerProfileId = await this.callerProfileId()
     return this.toDto(await this.quote({ ...this.inputOf(body), customerProfileId, onlineOnly: true }))
   }
 
@@ -138,15 +141,10 @@ export class PricingQuoteService {
     return this.mapper.mapQuoteToDto(priced, { groupNames })
   }
 
-  /** The caller's profile at the request's centre, found as `MeService` does (RLS keeps it to this centre). */
-  private async ownProfileId(): Promise<string | null> {
-    const tx = this.txHost.tx
-    const account = await tx.userAccount.findUnique({
-      where: { keycloakSubject: this.actors.get().subject },
-      select: { id: true },
-    })
-    if (!account) return null
-    const profile = await tx.customerProfile.findFirst({ where: { userAccountId: account.id }, select: { id: true } })
-    return profile?.id ?? null
+  /** The caller's profile at the request's centre (`ownProfileId`, shared with the booking reads). */
+  private async callerProfileId(): Promise<string | null> {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A quote needs a resolved centre (CentreScope required).')
+    return ownProfileId(this.txHost.tx, { subject: this.actors.get().subject, centreId: centre.id })
   }
 }

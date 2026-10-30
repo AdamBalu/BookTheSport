@@ -636,5 +636,20 @@ describe('QuotesController', () => {
         [SQUASH_KURT_1]: {},
       })
     })
+
+    it("answers 404 for a resource it cannot see (sever's court on jih), never a 500", async () => {
+      const res = await request(app.getHttpServer())
+        .post(centreUrl('jih', PRICE_SLOTS_PROBE))
+        .send({
+          ...squashSlots(null),
+          resources: [{ id: CATALOGUE_IDS.resources.severCourt1, slotStarts: [MON_0900] }],
+        })
+        .expect(404)
+      expect(res.body).toEqual({
+        statusCode: 404,
+        code: 'NOT_FOUND',
+        message: 'A resource of the slot prices was not found.',
+      })
+    })
   })
 })
