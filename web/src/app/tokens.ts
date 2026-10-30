@@ -414,4 +414,6 @@ export const mockupTokens = {
     mergeDialogWidth: 680,
     refusedDialogWidth: 640,
   },
+  // The desk's new booking dialog (screen-reception-new-booking): the price figure's loading placeholder.
+  newBooking: { priceSkeleton: 120 },
 } as const

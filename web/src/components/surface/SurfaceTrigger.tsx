@@ -31,13 +31,15 @@ const TriggerRoot = styled(ButtonBase, {
     outlineOffset: px(space.focusRing),
   },
   ...pressableField(),
-  // Mockup .ad-sel: a full-width input-sized field, the value left and the chevron at the end.
+  // Mockup .ad-sel: a full-width input-sized field, the value left (after its icon, mockup .select-btn) and the
+  // chevron at the end.
   ...(field && {
     width: '100%',
     height: tokens.space.buttonHeight,
     padding: theme.spacing(0, 8),
     borderRadius: tokens.space.radius,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
+    '& .chevron, & .end': { marginLeft: 'auto' },
     ...theme.typography.body1,
     [theme.breakpoints.up('xl')]: { maxWidth: space.fieldMaxWidth },
   }),

@@ -2,7 +2,8 @@ import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 
 import { Segment, SEGMENTED_TRACK_CLASS, Track } from './SegmentedControl.styles'
 
-type SegmentOption<T extends string> = { value: T; label: string; icon?: ReactNode }
+// A segment with a `disabledReason` stays focusable but cannot be chosen; the reason is its tooltip.
+type SegmentOption<T extends string> = { value: T; label: string; icon?: ReactNode; disabledReason?: string }
 
 type SegmentedControlProps<T extends string> = {
   label: string
@@ -31,9 +32,13 @@ export const SegmentedControl = <T extends string>({
     if (step === undefined) return
     event.preventDefault()
     const current = options.findIndex((option) => option.value === value)
-    const next = (current + step + options.length) % options.length
-    const option = options[next]
-    if (!option) return
+    const count = options.length
+    // The next segment in the arrow's direction that can be chosen, wrapping around.
+    const next = options
+      .map((_, offset) => (((current + step * (offset + 1)) % count) + count) % count)
+      .find((index) => !options[index]?.disabledReason)
+    const option = next === undefined ? undefined : options[next]
+    if (next === undefined || !option) return
     segments.current[next]?.focus()
     onChange(option.value)
   }
@@ -55,8 +60,10 @@ export const SegmentedControl = <T extends string>({
           aria-checked={option.value === value}
           tabIndex={option.value === value ? 0 : -1}
           disabled={disabled}
+          aria-disabled={option.disabledReason ? true : undefined}
+          title={option.disabledReason}
           onClick={() => {
-            if (option.value !== value) onChange(option.value)
+            if (option.value !== value && !option.disabledReason) onChange(option.value)
           }}
         >
           {option.icon}

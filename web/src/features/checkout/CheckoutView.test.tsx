@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ROUTE, BOOKING_CONFIRMED_ROUTE, CHECKOUT_ROUTE, CHECKOUT_START_ROUTE } from 'src/app/routes'
+import { exactly } from 'src/test/exactly'
 import {
   BALLS_ID,
   BOOKING_2_ID,
@@ -41,8 +42,6 @@ import type {
 } from 'src/api/model'
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
-// Intl writes a no-break space into amounts; match any space where the copy has one.
-const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s')}$`)
 
 type Scenario = {
   courts?: string[]

@@ -29,3 +29,5 @@ export const ADMIN_SUPPORT_ACCESS_ROUTE = '/admin/support-access'
 export const CUSTOMERS_ROUTE = '/customers'
 export const CUSTOMER_ROUTE = '/customers/:customerId'
 export const DEV_COMPONENTS_ROUTE = '/dev/components'
+// DEV only, in the staff shell: the desk's new booking dialog until the reception calendar opens it.
+export const DEV_NEW_BOOKING_ROUTE = '/dev/new-booking'

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { AddOnsList } from './AddOnsList'
+import { AddOnsList } from 'src/components/add-ons/AddOnsList'
+
 import { courtSummary } from './checkout.format'
 import { ADD_ON_MAX_QUANTITY, type CheckoutValues } from './checkout.schema'
 

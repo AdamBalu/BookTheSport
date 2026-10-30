@@ -8,18 +8,25 @@ import { StatusBadge } from 'src/components/StatusBadge'
 
 const { customerSearch: cs, space, type } = mockupTokens
 
-// Mockup .search-anchor: the field and the panel that floats under it.
-export const Anchor = styled('div')(({ theme }) => ({
-  position: 'relative',
-  flex: `1 1 ${px(cs.fieldMaxWidth)}`,
-  maxWidth: cs.fieldMaxWidth,
-  minWidth: 0,
-  [theme.breakpoints.down('md')]: { maxWidth: 'none' },
-}))
+// Mockup .search-anchor: the field and the panel that floats under it. In a header row the field grows up to its cap;
+// `block` is a form field's full width (mockup .dialog .search-anchor: max-width none, flex none).
+export const Anchor = styled('div', { shouldForwardProp: (prop) => prop !== 'block' })<{ block: boolean }>(
+  ({ theme, block }) => ({
+    position: 'relative',
+    flex: block ? 'none' : `1 1 ${px(cs.fieldMaxWidth)}`,
+    maxWidth: block ? 'none' : cs.fieldMaxWidth,
+    minWidth: 0,
+    [theme.breakpoints.down('md')]: { maxWidth: 'none' },
+  }),
+)
 
-export const SearchInput = styled(InputBase)(({ theme }) => ({
+// onSurface: in a dialog the field takes the canvas fill (mockup .dialog .input).
+export const SearchInput = styled(InputBase, { shouldForwardProp: (prop) => prop !== 'onSurface' })<{
+  onSurface?: boolean
+}>(({ theme, onSurface = false }) => ({
   width: '100%',
   gap: theme.spacing(layout.gap / 2),
+  ...(onSurface && { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' }),
   '& > svg': { flexShrink: 0, color: theme.vars.palette.text.secondary },
 }))
 

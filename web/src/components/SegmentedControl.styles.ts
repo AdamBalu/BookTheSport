@@ -51,6 +51,8 @@ export const Segment = styled(ButtonBase)(({ theme }) => ({
     backgroundColor: theme.vars.palette.accentTint,
     color: theme.vars.palette.accentStrong,
   },
-  '&.Mui-disabled': { opacity: space.disabledOpacity },
+  '&.Mui-disabled, &[aria-disabled="true"]': { opacity: space.disabledOpacity },
+  '&[aria-disabled="true"]': { cursor: 'default' },
+  '&[aria-disabled="true"]:hover': { backgroundColor: 'transparent' },
   ...focusRing(theme),
 }))

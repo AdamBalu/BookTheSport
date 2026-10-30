@@ -50,6 +50,7 @@ import {
   CUSTOMER_ROUTE,
   CUSTOMERS_ROUTE,
   DEV_COMPONENTS_ROUTE,
+  DEV_NEW_BOOKING_ROUTE,
   MY_BOOKING_ROUTE,
   MY_BOOKINGS_ROUTE,
   PRIVACY_ROUTE,
@@ -234,6 +235,18 @@ export const router = createBrowserRouter([
               </RequireStaff>
             ),
           },
+          ...(import.meta.env.DEV
+            ? [
+                {
+                  path: DEV_NEW_BOOKING_ROUTE,
+                  hydrateFallbackElement: <FullPageSpinner />,
+                  lazy: async () => {
+                    const { NewBookingHarness } = await import('src/features/reception-calendar/dev/NewBookingHarness')
+                    return { Component: NewBookingHarness }
+                  },
+                },
+              ]
+            : []),
         ],
       },
       { path: '*', element: <NotFoundView /> },

@@ -18,6 +18,7 @@ type CustomerSearchFieldProps = {
   mode?: 'navigate' | 'pick'
   onPick?: (customer: PickedCustomer) => void
   focusOnMount?: boolean
+  limit?: number
 }
 
 const focusNode = (node: HTMLInputElement | null) => {
@@ -25,7 +26,12 @@ const focusNode = (node: HTMLInputElement | null) => {
 }
 
 // screen-reception-customer-search: the field with its floating, keyboard-driven results panel.
-export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = false }: CustomerSearchFieldProps) => {
+export const CustomerSearchField = ({
+  mode = 'navigate',
+  onPick,
+  focusOnMount = false,
+  limit,
+}: CustomerSearchFieldProps) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const listboxId = useId()
@@ -33,7 +39,7 @@ export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = 
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [creating, setCreating] = useState<string | null>(null)
-  const { query, enabled, search, settling } = useCustomerSearch(text)
+  const { query, enabled, search, settling } = useCustomerSearch(text, limit)
   // Platform support reads the desk without staff: no new customer from the search (G-S3).
   const canCreate = (useMe().data?.staff ?? null) !== null
   const visible = open && isSearchable(searchQueryOf(text)) && enabled
@@ -87,8 +93,9 @@ export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = 
   return (
     <>
       <ClickAwayListener onClickAway={close}>
-        <Anchor>
+        <Anchor block={mode === 'pick'}>
           <SearchInput
+            onSurface={mode === 'pick'}
             inputRef={focusOnMount ? focusNode : undefined}
             value={text}
             onChange={(event) => {
@@ -103,7 +110,7 @@ export const CustomerSearchField = ({ mode = 'navigate', onPick, focusOnMount = 
             onKeyDown={onKeyDown}
             placeholder={t('customers.search.placeholder')}
             startAdornment={<SearchIcon />}
-            endAdornment={<Kbd aria-hidden>Esc</Kbd>}
+            endAdornment={mode === 'navigate' && <Kbd aria-hidden>Esc</Kbd>}
             inputProps={{
               role: 'combobox',
               autoComplete: 'off',

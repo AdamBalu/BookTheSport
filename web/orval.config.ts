@@ -17,6 +17,7 @@ export default defineConfig({
         operations: {
           CustomerSearch_find: { query: { useQuery: true, useMutation: false } },
           CustomerList_getAll: { query: { useQuery: true, useMutation: false } },
+          Quotes_deskQuote: { query: { useQuery: true, useMutation: false } },
         },
       },
     },

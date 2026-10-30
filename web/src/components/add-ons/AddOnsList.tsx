@@ -11,23 +11,25 @@ import { Stepper } from 'src/components/Stepper'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { AddOnCard, AddOnStack, AddOnToggle, Amount, Quantity } from './AddOnsList.styles'
-import { Section } from './CheckoutView.styles'
 
 import type { ReactNode } from 'react'
 import type { BookingLineDto, HeldAddOnDto } from 'src/api/model'
 
+// An add-on on offer; `note` follows its price in the caption (the desk's "jen na recepci").
+export type AddOnItem = HeldAddOnDto & { note?: string }
+
 type AddOnsListProps = {
   title: string
-  addOns: HeldAddOnDto[]
+  addOns: AddOnItem[]
   value: Record<string, number>
-  lines: BookingLineDto[]
+  lines: Pick<BookingLineDto, 'addOnId' | 'amountMinor'>[]
   max: number
   onChange: (value: Record<string, number>) => void
   children?: ReactNode
 }
 
-// One court's add-ons offered online for this activity (G17; per booking, §18.3: "Doplňky · Kurt 2" when the order has
-// several courts): a tap adds or removes one; a per-booking add-on, once chosen,
+// One court's add-ons on offer for this activity (checkout G17, online ones; per booking, §18.3: "Doplňky · Kurt 2"
+// when the order has several courts; the desk's new booking G-R18, desk-only ones too): a tap adds or removes one; a per-booking add-on, once chosen,
 // gets a quantity stepper. Each amount is the quote's line, or the unit price before it is quoted. `children` lead the
 // list (the note about an add-on that stopped being offered).
 export const AddOnsList = ({ title, addOns, value, lines, max, onChange, children }: AddOnsListProps) => {
@@ -38,7 +40,7 @@ export const AddOnsList = ({ title, addOns, value, lines, max, onChange, childre
     onChange({ ...value, [addOnId]: quantity })
   }
   return (
-    <Section aria-labelledby={headingId}>
+    <AddOnStack as="section" aria-labelledby={headingId}>
       <Typography id={headingId} variant="subtitle1" component="h2">
         {title}
       </Typography>
@@ -63,7 +65,12 @@ export const AddOnsList = ({ title, addOns, value, lines, max, onChange, childre
                     {addOn.name}
                   </Typography>
                   <Typography variant="caption">
-                    {t(perBooking ? 'checkout.perBooking' : 'checkout.perHour', { price: money(addOn.priceMinor) })}
+                    {[
+                      t(perBooking ? 'checkout.perBooking' : 'checkout.perHour', { price: money(addOn.priceMinor) }),
+                      addOn.note,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </Typography>
                 </ChoiceText>
                 <Amount>
@@ -92,6 +99,6 @@ export const AddOnsList = ({ title, addOns, value, lines, max, onChange, childre
           )
         })}
       </AddOnStack>
-    </Section>
+    </AddOnStack>
   )
 }

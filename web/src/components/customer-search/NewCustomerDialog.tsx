@@ -2,18 +2,17 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@mui/material'
 
 import { useWalkInCreate } from 'src/api/endpoints/customers/customers'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
-import { InfoIcon } from 'src/components/icons/icons'
-import { Notice } from 'src/components/Notice'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { newCustomerSchema, type NewCustomerValues, prefillFrom } from './newCustomer.schema'
-import { type PickedCustomer, useCustomerSearch } from './useCustomerSearch'
+import { PhoneHolderNotice } from './PhoneHolderNotice'
+
+import type { PickedCustomer } from './useCustomerSearch'
 
 type NewCustomerDialogProps = {
   open: boolean
@@ -32,9 +31,6 @@ export const NewCustomerDialog = ({ open, query, onClose, onCreated }: NewCustom
     values: prefillFrom(query),
   })
   const phone = useWatch({ control, name: 'phone' })
-  const holder = useCustomerSearch(open ? phone : '').search.data?.items.find(
-    (hit) => hit.exact && hit.matchedBy === 'phone',
-  )
   const create = useWalkInCreate()
 
   const onSubmit = handleSubmit((values) => {
@@ -43,7 +39,7 @@ export const NewCustomerDialog = ({ open, query, onClose, onCreated }: NewCustom
       {
         onSuccess: (customer) => {
           enqueueSnackbar(t('customers.new.created'), { variant: 'success' })
-          onCreated(customer)
+          onCreated({ ...customer, phoneE164: customer.phone, groups: [], owedMinor: 0, standing: null })
         },
         onError: (error) => {
           const code = apiErrorCode(error)
@@ -90,21 +86,7 @@ export const NewCustomerDialog = ({ open, query, onClose, onCreated }: NewCustom
         autoComplete="off"
         onSurface
       />
-      {holder && (
-        <Notice tone="accent">
-          <InfoIcon />
-          <span>{t('customers.new.phoneTaken', { name: `${holder.firstName} ${holder.lastName}` })}</span>
-          <Button
-            variant="text"
-            size="small"
-            onClick={() => {
-              onCreated(holder)
-            }}
-          >
-            {t('customers.new.openCard')}
-          </Button>
-        </Notice>
-      )}
+      <PhoneHolderNotice phone={open ? phone : ''} actionLabel={t('customers.new.openCard')} onPick={onCreated} />
       <FormTextField
         control={control}
         name="email"
