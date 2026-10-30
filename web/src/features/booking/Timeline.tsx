@@ -6,7 +6,6 @@ import { mockupTokens } from 'src/app/tokens'
 import { CheckIcon, PlusIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
-import { formatWindow } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 
 import { Grid, labelColumn, Scroll } from './Timeline.styles'
@@ -163,13 +162,11 @@ export const Timeline = ({
             const cells = Array.from({ length }, (_, index) => {
               const minute = start + index * slotMinutes
               const spot = { resourceId: resource.id, minute }
-              const edge = vertical ? court >= courts - 2 : indexOf(minute) >= steps - 2
               const classes = [
                 'z',
                 index === 0 && 'first',
                 index === length - 1 && 'last',
                 minute % MINUTES_PER_HOUR === 0 && 'hr',
-                edge && 'er',
               ].filter(Boolean)
               return (
                 <button
@@ -196,9 +193,6 @@ export const Timeline = ({
                   }}
                 >
                   <PlusIcon />
-                  <span className="tag" aria-hidden>
-                    {formatWindow(minute, minute + slotMinutes)}
-                  </span>
                 </button>
               )
             })

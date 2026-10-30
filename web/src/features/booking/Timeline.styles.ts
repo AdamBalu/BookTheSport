@@ -1,15 +1,14 @@
 import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
-import { motion, staggeredEnter, trackHover } from 'src/app/motion'
+import { staggeredEnter, trackHover } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { visuallyHidden } from 'src/components/visuallyHidden'
 
 import { Between } from './BookingView.styles'
 
-const { booking, calendar, space, type } = mockupTokens
+const { booking, calendar, space } = mockupTokens
 const inner = booking.runRadius - space.ring
-const ms = (value: number) => `${String(value)}ms`
 
 // Mockup .tline-wrap: the box the calendar scrolls in. With more courts than fit at 44 px the vertical grid becomes its
 // own scroll box between the app bar and the dock, its right edge fading while more courts lie that way (C5).
@@ -139,34 +138,6 @@ const shared = (theme: Theme): CSSObject => ({
       outlineOffset: -space.focusRing * 2,
     },
   },
-  // The time under the pointer, a touch or the keyboard focus, in the app's colours (owner tweak 2026-10-30).
-  '& .tag': {
-    position: 'absolute',
-    left: '50%',
-    bottom: `calc(100% + ${px(calendar.tagGap)})`,
-    zIndex: calendar.tagLayer,
-    transform: `translate(-50%, ${px(space.dotRadius + 1)})`,
-    padding: theme.spacing(calendar.tagPadding / 2, calendar.tagPaddingX / 2),
-    borderRadius: calendar.tagRadius,
-    backgroundColor: theme.vars.palette.primary.main,
-    color: theme.vars.palette.primary.contrastText,
-    fontSize: tokens.type.caption.size,
-    fontWeight: type.tooltip.weight,
-    lineHeight: calendar.tightLineHeight,
-    fontVariantNumeric: 'tabular-nums',
-    whiteSpace: 'nowrap',
-    opacity: 0,
-    pointerEvents: 'none',
-    transition: `opacity ${ms(motion.trackOut)} linear, transform ${ms(motion.trackOut)} linear`,
-  },
-  '& .z:hover .tag, & .z:active .tag, & .z:focus-visible .tag': {
-    opacity: 1,
-    transform: 'translate(-50%, 0)',
-    transitionDuration: ms(motion.trackIn),
-  },
-  '& .z[aria-pressed="true"] .tag': { display: 'none' },
-  '& .z.er .tag': { left: 'auto', right: 0, transform: `translate(0, ${px(space.dotRadius + 1)})` },
-  '& .z.er:hover .tag, & .z.er:active .tag, & .z.er:focus-visible .tag': { transform: 'none' },
   // owner 2026-10-30: a chosen block shows a check, no times.
   '& .mark': {
     zIndex: booking.iconLayer,

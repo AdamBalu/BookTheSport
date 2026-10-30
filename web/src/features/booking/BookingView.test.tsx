@@ -62,7 +62,7 @@ describe('BookingView', () => {
   it('opens the first activity in its default calendar mode with the seeded free band', async () => {
     renderPicker({ route: BOOK_ROUTE })
     const cell = await screen.findByRole('button', { name: FREE_1830 })
-    expect(cell).toHaveTextContent('18:30–19:00')
+    expect(cell).not.toHaveTextContent('18:30–19:00')
     expect(cell).not.toHaveAttribute('title')
     expect(screen.getByRole('heading', { name: 'Squash' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Calendar' })).toHaveAttribute('aria-checked', 'true')
