@@ -68,9 +68,10 @@ const shared = (theme: Theme): CSSObject => ({
     '&::after': {
       content: '""',
       position: 'absolute',
-      borderColor: theme.vars.palette.divider,
+      borderColor: calendar.lines.light.hour,
       borderStyle: 'solid',
       borderWidth: 0,
+      ...theme.applyStyles('dark', { borderColor: calendar.lines.dark.hour }),
     },
   },
   '& .lab': {
@@ -108,9 +109,14 @@ const shared = (theme: Theme): CSSObject => ({
     '&:not(.first)::before': {
       content: '""',
       position: 'absolute',
-      borderColor: theme.vars.palette.divider,
+      borderColor: calendar.lines.light.half,
       borderStyle: 'solid',
       borderWidth: 0,
+      ...theme.applyStyles('dark', { borderColor: calendar.lines.dark.half }),
+    },
+    '&.hr:not(.first)::before': {
+      borderColor: calendar.lines.light.hour,
+      ...theme.applyStyles('dark', { borderColor: calendar.lines.dark.hour }),
     },
     '&:hover::after': { backgroundColor: theme.vars.palette.accentTint },
     '&[aria-pressed="true"]::after, &[aria-pressed="true"]:hover::after': {
@@ -226,7 +232,7 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
       bottom: calendar.halfTickInset,
       borderLeftWidth: space.hairline,
     },
-    '&.hr:not(.first)::before': { top: calendar.hourTickInset, bottom: calendar.hourTickInset },
+    '&.hr:not(.first)::before': { top: space.ring, bottom: space.ring },
   },
   '& .now': { gridRow: '1 / -1', borderLeft: `${px(space.focusRing)} solid ${theme.vars.palette.text.primary}` },
   '& .now::before': { top: booking.nowDotTop, left: -(booking.nowDot / 2 + space.hairline) },
@@ -292,7 +298,7 @@ const vertical = (theme: Theme): CSSObject => ({
       right: calendar.halfTickInset,
       borderTopWidth: space.hairline,
     },
-    '&.hr:not(.first)::before': { left: calendar.hourTickInset, right: calendar.hourTickInset },
+    '&.hr:not(.first)::before': { left: booking.runInset + space.ring, right: booking.runInset + space.ring },
   },
   '& .now': {
     alignSelf: 'start',

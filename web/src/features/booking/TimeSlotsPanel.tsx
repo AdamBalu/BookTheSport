@@ -114,8 +114,9 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
     </Page>
   )
 
-  if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />)
-  if (!data) return page(<ChipGridSkeleton />)
+  const emptySide = desktop ? <EmptySummary nearest={false} /> : undefined
+  if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />, emptySide)
+  if (!data) return page(<ChipGridSkeleton />, emptySide)
   const blocked = data.me?.blocked ?? null
   if (data.state !== 'free')
     return page(<UnbookableDay {...data} linkTo={linkTo} />, <EmptySummary nearest={data.alternatives !== null} />)
@@ -127,6 +128,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
           update({ courts: '1' })
         }}
       />,
+      emptySide,
     )
 
   const summary = picked && (
@@ -178,6 +180,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
       />
       {!desktop && summary}
     </>,
-    desktop && summary ? summary : undefined,
+    // The card is always there on the desktop, so picking a chip never narrows the grid.
+    desktop ? (summary ?? emptySide) : undefined,
   )
 }

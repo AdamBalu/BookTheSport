@@ -287,8 +287,7 @@ export const mockupTokens = {
     tagRadius: 8,
     tagLayer: 30,
     namePadding: 8,
-    halfTickInset: '38%',
-    hourTickInset: '26%',
+    halfTickInset: '30%',
     rangeMinWidth: 96,
     stackMinHeight: 34,
     stackMinWidth: 40,
@@ -301,6 +300,12 @@ export const mockupTokens = {
     tightLineHeight: 1,
     nameLineHeight: 1.2,
     hourGap: 12,
+    // Slot lines inside free bands and the label ticks (owner 2026-10-30): the hour line about 3:1 against the band
+    // (WCAG non-text contrast), the half-hour one a step lighter.
+    lines: {
+      light: { hour: '#8A96A3', half: '#B7C0C9' },
+      dark: { hour: '#637180', half: '#4A5764' },
+    },
   },
   // The price-list editor (screen-admin-price-lists): the .cols preview column, the "Dny a čas" column, the list
   // dropdown (G1), the ⋯ menu (G6) and the dialogs it sizes itself (G2, G4, G5).

@@ -167,6 +167,8 @@
 - T7 calendar redesign: checkout and the confirmed page show each court's own time ("Kurt 2 · 19:00–20:30", "Kurt 3 · 18:00–19:00"; the heading names the shared window, else only the day), per-court `startsAt`/`minutes` in their price checks (cd9d210's `BookingWhenDto`); the checkout entry types its shared-window selection itself (`StartSelection`).
 - T7 owner tweak 2026-10-30; supersedes the block labels and tag colours in 55af0ab: chosen blocks show only their fill (no time inside), and the hover/touch/focus tag shows the time only ("18:30–19:00", no price) on the primary surface with on-primary text, same size, position and timing. Prices stay in the dock and summary.
 - T7 owner 2026-10-30: chosen blocks show a check, no times (a 16 px check in on-accent colour centred in each chosen block, both layouts, `aria-hidden`; the live region announces the selection).
+- T7 owner 2026-10-30: the calendar's slot lines are visible: the hour lines inside free bands and the ticks under the hour labels about 3:1 against the band (WCAG non-text contrast), the half-hour lines a step lighter (`mockupTokens.calendar.lines`, light and dark); hour lines run the cell's full length, half-hour lines stay inset, all 1 px.
+- T7 owner 2026-10-30: in Časy the desktop "Vaše rezervace" card is always there, as in the calendar: with nothing chosen it is the empty "Zatím nemáte vybraný termín / Vyberte volný čas.", so picking a chip never narrows the grid (supersedes the deviation that showed it only with a selection).
 
 ### Deviations
 
@@ -229,7 +231,7 @@
 - T7 (strict, copy promises only what v1 does): the watch card never says "pošleme vám e-mail": the base caption reads "Vyberte, kterou část dne chcete hlídat.", the watching caption keeps only "Termín tím nedržíme: kdo dřív rezervuje, ten hraje.", the guest caption "Hlídat můžete po přihlášení." (orchestrator note).
 - T7 (strict, G12 limit): "Máte 2 pozdní storna. Teď rezervujte na recepci." without "za 90 dní": `me.blocked` carries no period (contract gap below).
 - T7 (strict, G4): a closed day shows the calm card without the nearest times; the api sends alternatives on sold-out days only (§2.11). The body reads "Vyberte jiný den.".
-- T7 (strict, undrawn): the desktop "Vaše rezervace" card in time slots mode appears only with a selection (G37's frame has none); before one on a sold-out or closed day it is the drawn empty card. Switching mode or day clears the selection.
+- T7 (strict, undrawn): switching mode or day clears the selection.
 - T7 (strict): the "Moje rezervace" tab is T9's (landed with it); the "Kredit" tab stays hidden (D4). A guest's top bar shows Rezervace and Profil.
 - T7 (strict, undrawn): surfaces without an own icon reuse the drawn ones (concrete, wood, other → hard; artificial grass → carpet; sand → clay). Time slots' court picker shows surface and indoor/outdoor only: `SlotResourceDto` has no floodlights.
 - T7 (strict, D1/D7 recorded): date chips count free starts for the shortest offered length in both modes; the hover title reads "<price> / <slot> min".
