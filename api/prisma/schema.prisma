@@ -875,7 +875,7 @@ model CustomerGroupMembership {
 }
 
 /// Tenant-scoped (ADR-0004): a named price grid for one activity over a date range (PRC-1, PRC-2, PRC-8, RES-8). A draft
-/// is replaced whole; a published list is immutable and superseded from an effective date (ADR-0006, ADR-0041 draft).
+/// is replaced whole; a published list is immutable and superseded from an effective date (ADR-0006, ADR-0044).
 /// Hand-SQL: CHECKs on the window and the VAT rate; partial unique: one open draft per superseded list; exclusion:
 /// published lists of one activity and filter never overlap (pricing_price_list_no_overlap).
 model PriceList {

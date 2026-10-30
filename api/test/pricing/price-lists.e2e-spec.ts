@@ -760,7 +760,7 @@ describe('PriceListsController', () => {
     })
   })
 
-  describe('supersede (Review Focus 4, ADR-0041 draft)', () => {
+  describe('supersede (Review Focus 4, ADR-0044)', () => {
     const SQUASH = PRICING_IDS.priceLists.squash
     const squashBody = (validFrom: string) => ({
       activityId: ACT.squash,

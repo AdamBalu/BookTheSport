@@ -1,5 +1,5 @@
 /**
- * The one price computation (pricing design §6, ADR-0040 draft). Pure: the same inputs give the same output, byte for
+ * The one price computation (pricing design §6, ADR-0043). Pure: the same inputs give the same output, byte for
  * byte; `now` serves only revocation and `quotedAt`. The booking is cut into slots of the activity's `slotMinutes`,
  * each localised through `local-time.ts` (DST-correct, midnight crossing allowed), priced by its own list, row and group
  * (§6.1), then surcharges, add-ons, the reserved discount stage (§6.5), totals and VAT (§6.2), trace and fingerprint

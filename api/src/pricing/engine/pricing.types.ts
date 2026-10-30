@@ -1,5 +1,5 @@
 /**
- * The pricing engine's contract (pricing design §6, ADR-0040 draft): the inputs of `quote(config, request, now)` and its
+ * The pricing engine's contract (pricing design §6, ADR-0043): the inputs of `quote(config, request, now)` and its
  * result, the PRC-7 snapshot customer-booking stores (§6.4). Plain unions, no generated client: the service maps the
  * Prisma enums onto them (structurally compatible). Money is integer minor units of the centre currency, VAT included.
  */

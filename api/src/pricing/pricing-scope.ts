@@ -7,7 +7,7 @@ import { ConfigScope } from '../tenancy/config-scope'
 
 /**
  * The resolved centre, its currency and local today, the acting staff member and the configuration write lock of a
- * `/pricing` route (pricing design §2.5, ADR-0044 draft): the centre id, the actor and the lock are `ConfigScope`'s,
+ * `/pricing` route (pricing design §2.5, ADR-0047): the centre id, the actor and the lock are `ConfigScope`'s,
  * shared with the catalogue. Every pricing write calls `lock()` before any read that decides what it writes.
  */
 @Injectable()
@@ -31,7 +31,7 @@ export class PricingScope {
     return this.centre().currency
   }
 
-  /** Today at the centre: nothing published changes before it (ADR-0041 draft). */
+  /** Today at the centre: nothing published changes before it (ADR-0044). */
   today(): LocalDate {
     return todayIn(this.timezone())
   }

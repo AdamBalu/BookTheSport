@@ -145,7 +145,7 @@ describe('Pricing foundations', () => {
     })
   })
 
-  describe('one configuration write lock per centre (ADR-0044 draft)', () => {
+  describe('one configuration write lock per centre (ADR-0047)', () => {
     afterEach(() => {
       jest.restoreAllMocks()
     })

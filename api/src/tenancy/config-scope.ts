@@ -8,7 +8,7 @@ import { CentreContextStore } from './centre-context.store'
 
 /**
  * The resolved centre, the acting staff member and the one configuration write lock of a centre (pricing design §2.5,
- * ADR-0044 draft). Catalogue and pricing writes share the lock, so a price list never sees an activity, a resource or
+ * ADR-0047). Catalogue and pricing writes share the lock, so a price list never sees an activity, a resource or
  * a customer group change under it. `CatalogueScope` delegates to it, `PricingScope` composes it.
  */
 @Injectable()

@@ -222,7 +222,7 @@ export class SavePriceListDto {
   surcharges: SaveSurchargeDto[]
 }
 
-/** `POST /pricing/price-lists`: a new draft; with `supersedesId`, the edit of that published list (ADR-0041 draft). */
+/** `POST /pricing/price-lists`: a new draft; with `supersedesId`, the edit of that published list (ADR-0044). */
 export class CreatePriceListDto extends SavePriceListDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

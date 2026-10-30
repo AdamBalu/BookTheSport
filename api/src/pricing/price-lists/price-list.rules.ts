@@ -36,7 +36,7 @@ export interface PriceListBody {
 }
 
 export interface PriceListRuleContext {
-  /** The centre's: a list's VAT rate is one of its curated rates (ADR-0043 draft). */
+  /** The centre's: a list's VAT rate is one of its curated rates (ADR-0046). */
   currency: Currency
 }
 

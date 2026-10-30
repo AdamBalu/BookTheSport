@@ -1,7 +1,7 @@
 import { Currency } from '../../generated/prisma'
 
 /**
- * The curated VAT rates per centre currency, in basis points (pricing design §2.3, ADR-0043 draft): CZK 21 %, 12 %, 0 %;
+ * The curated VAT rates per centre currency, in basis points (pricing design §2.3, ADR-0046): CZK 21 %, 12 %, 0 %;
  * EUR (Slovak rates from 2025) 23 %, 19 %, 5 %, 0 %. A price list picks one; which applies is the centre's choice, and
  * a non-payer picks 0 %. No rate is preselected.
  */

@@ -45,7 +45,7 @@ interface ArchivableItem {
 
 /**
  * The resolved centre, the acting staff member and the configuration write lock of a `/catalogue` route: the centre,
- * the actor and the lock are `ConfigScope`'s (shared with pricing, ADR-0044 draft); archive and restore are the
+ * the actor and the lock are `ConfigScope`'s (shared with pricing, ADR-0047); archive and restore are the
  * catalogue's own.
  */
 @Injectable()

@@ -4,7 +4,7 @@ export enum PriceUnitEnum {
   PER_SLOT = 'per_slot',
 }
 
-/** ADR-0041 draft: a draft is edited, a published list is immutable, an archived one prices nothing. */
+/** ADR-0044: a draft is edited, a published list is immutable, an archived one prices nothing. */
 export enum PriceListStatusEnum {
   DRAFT = 'draft',
   PUBLISHED = 'published',

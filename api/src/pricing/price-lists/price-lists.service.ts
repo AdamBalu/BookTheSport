@@ -50,7 +50,7 @@ const overlap = (priceListId?: string) =>
   )
 
 /**
- * PRC-1 / PRC-2 / PRC-4 / PRC-7 / XC-26: effective-dated price lists (design §2.3, §5, ADR-0041 draft). A draft is
+ * PRC-1 / PRC-2 / PRC-4 / PRC-7 / XC-26: effective-dated price lists (design §2.3, §5, ADR-0044). A draft is
  * replaced whole or deleted; publish freezes it; a published list changes only through a superseding draft published
  * from today or later, which closes or archives its predecessor in the same transaction; archive, never delete.
  * Every write locks the centre's configuration first. Runs in the request transaction.

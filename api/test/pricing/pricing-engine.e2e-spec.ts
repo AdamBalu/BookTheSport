@@ -151,7 +151,7 @@ interface Ask {
   now?: string
 }
 
-describe('Pricing engine (design §6, ADR-0040 draft)', () => {
+describe('Pricing engine (design §6, ADR-0043)', () => {
   let app: INestApplication
 
   beforeAll(async () => {

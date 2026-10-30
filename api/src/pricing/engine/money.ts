@@ -1,5 +1,5 @@
 /**
- * Integer money (pricing design §2.5, §6.3, ADR-0043 draft): minor units of the centre currency, one half-up rounding
+ * Integer money (pricing design §2.5, §6.3, ADR-0046): minor units of the centre currency, one half-up rounding
  * per line, VAT once per rate from the summed gross. Payments' receipts reuse `vatBreakdown`.
  */
 import type { VatAmount } from './pricing.types'
