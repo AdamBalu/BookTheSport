@@ -106,6 +106,8 @@ class KeycloakAdminFake {
   tokenRequests = 0
   /** Every endpoint, the token endpoint included, answers 503. */
   down = false
+  /** Every admin call answers 404 with Keycloak's unknown-realm body (a realm or prefix misconfiguration). */
+  realmMissing = false
   /** Only `execute-actions-email` answers 500. */
   failSetupEmail = false
   /** The next `createUser` finds the e-mail taken by a concurrent creation: the user appears, the answer is 409. */
@@ -141,6 +143,7 @@ class KeycloakAdminFake {
     this.setupEmails = []
     this.tokenRequests = 0
     this.down = false
+    this.realmMissing = false
     this.failSetupEmail = false
     this.raceCreate = false
     this.deletedCredentials = []
@@ -246,6 +249,9 @@ function admin(
     const userId = typeof params.id === 'string' ? params.id : undefined
     if (keycloakAdminFake.beforeCall) await keycloakAdminFake.beforeCall(operation, userId)
     if (keycloakAdminFake.down) return unavailable()
+    if (keycloakAdminFake.realmMissing) {
+      return HttpResponse.json({ error: 'Realm not found.' }, { status: HttpStatus.NOT_FOUND })
+    }
     if (request.headers.get('Authorization') !== `Bearer ${keycloakAdminFake.accessToken}`) {
       return new HttpResponse(null, { status: HttpStatus.UNAUTHORIZED })
     }

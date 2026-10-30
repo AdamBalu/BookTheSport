@@ -101,7 +101,7 @@ describe('MeController: a stale e-mail mirror (design §10 T6)', () => {
     expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
   })
 
-  it("releases a deleted holder's e-mail to a tombstone, keeps its profiles there, and lets the caller in", async () => {
+  it("releases a holder Keycloak reports as 'User not found' to a tombstone e-mail, keeps its profiles there, and lets the caller in", async () => {
     keycloakAdminFake.users.delete(TEST_IDENTITIES['test-customer'].subject)
     const holder = await db.userAccount.findUniqueOrThrow({
       where: { keycloakSubject: TEST_IDENTITIES['test-customer'].subject },
@@ -133,6 +133,18 @@ describe('MeController: a stale e-mail mirror (design §10 T6)', () => {
       select: { id: true },
     })
     expect(await db.customerProfile.count({ where: { userAccountId: claimer.id } })).toBe(0)
+    expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
+  })
+
+  it('answers 503 IDENTITY_UNAVAILABLE on any other Keycloak 404 (an unknown realm), and releases nothing', async () => {
+    keycloakAdminFake.realmMissing = true
+    const res = await getMe()
+    expect(res.status).toBe(503)
+    expect(res.body).toEqual({ statusCode: 503, code: 'IDENTITY_UNAVAILABLE', message: 'Service unavailable.' })
+    expect(await mirrorOf('test-customer')).toEqual(expect.objectContaining({ email: CUSTOMER_EMAIL }))
+    expect(await mirrorOf('test-claimer')).toEqual(
+      expect.objectContaining({ email: TEST_IDENTITIES['test-claimer'].email }),
+    )
     expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
   })
 

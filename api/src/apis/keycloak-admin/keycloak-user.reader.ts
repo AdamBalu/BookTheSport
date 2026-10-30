@@ -11,8 +11,8 @@ import { KeycloakAdminService } from './keycloak-admin.service'
 export class KeycloakUserReader {
   constructor(private readonly admin: KeycloakAdminService) {}
 
-  /** A user the admin API does not know answers 404. */
-  getUser(userId: string): Promise<KeycloakUser> {
-    return this.admin.getUser(userId)
+  /** Null only for a definite "user not found"; any other failure, another 404 included, answers 503. */
+  findUser(userId: string): Promise<KeycloakUser | null> {
+    return this.admin.findUser(userId)
   }
 }

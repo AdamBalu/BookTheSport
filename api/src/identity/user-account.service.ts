@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
+import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
@@ -73,7 +73,9 @@ export class UserAccountService {
 
   /**
    * The same upsert from identity data that is not a token: the Keycloak user a staff invitation found or created
-   * (design §6 `POST /staff` step 3). The e-mail must be non-empty; the function stores it normalised.
+   * (design §6 `POST /staff` step 3). The e-mail must be non-empty; the function stores it normalised. The step must
+   * run in READ COMMITTED (the default of every transaction here): the function's re-read and retry for concurrent
+   * first syncs rely on a new snapshot per statement.
    */
   async syncIdentity(tx: Tx, identity: AccountIdentity): Promise<string> {
     const { subject, email, firstName, lastName } = identity
@@ -111,16 +113,16 @@ export class UserAccountService {
       }),
     )
     if (!holder) return true
+    // Null only on Keycloak's own "user not found": an unknown realm or a misrouted call answers 503 and changes nothing.
+    const user = await this.keycloak.findUser(holder.keycloakSubject)
     let repair: AccountIdentity
     let code: string
-    try {
-      const user = await this.keycloak.getUser(holder.keycloakSubject)
+    if (user) {
       const current = normalizeEmail(user.email)
       if (!current || current === wanted) return false
       repair = { subject: user.id, email: current, firstName: user.firstName, lastName: user.lastName }
       code = 'ACCOUNT_MIRROR_RESYNCED'
-    } catch (err: unknown) {
-      if (!(err instanceof NotFoundException)) throw err
+    } else {
       repair = {
         subject: holder.keycloakSubject,
         email: tombstoneEmail(holder.id),

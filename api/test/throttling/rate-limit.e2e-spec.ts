@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common'
+import { getStorageToken, ThrottlerStorage } from '@nestjs/throttler'
 import request from 'supertest'
 
-import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
+import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { HEALTH_PATH } from '../../src/health/health.controller'
 import { PLATFORM_ME_PATH, PLATFORM_TAG } from '../../src/platform/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -11,6 +12,8 @@ import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
 const CONTEXT_PATH = `/${CENTRE_CONTEXT_TAG}`
 const PLATFORM_ME_URL = `/${PLATFORM_TAG}/${PLATFORM_ME_PATH}`
+// `@CentreScope('optional')`: without a centre host it runs centreless, on the client limiter's `none:<ip>` key.
+const NO_CENTRE_SCRIPT_PATH = `/${CENTRE_CONTEXT_SCRIPT_PATH}`
 const LIMIT = 3
 const UNLIMITED = 100_000
 const RATE_LIMITED = { statusCode: 429, code: 'RATE_LIMITED', message: 'Too many requests.' }
@@ -126,14 +129,24 @@ describe('CentreThrottlerGuard', () => {
     const platformMe = () => request(app.getHttpServer()).get(PLATFORM_ME_URL).set({ Host: platformHost })
 
     it('answers 429 RATE_LIMITED past the limit, before authentication, and counts no centre limiter', async () => {
+      const increment = jest.spyOn(app.get<ThrottlerStorage>(getStorageToken()), 'increment')
       await platformMe().set(platformAdminToken()).expect(200)
       for (let i = 1; i < LIMIT; i++) await platformMe().expect(401)
       const res = await platformMe().set(platformAdminToken())
       expect(res.status).toBe(429)
       expect(Number(res.headers['retry-after'])).toBeGreaterThan(0)
       expect(res.body).toEqual(RATE_LIMITED)
+      const keys = increment.mock.calls.map(([key]) => key)
+      expect(keys).toHaveLength(LIMIT + 1)
+      expect(new Set(keys.map((key) => key.split(':')[0]))).toEqual(new Set(['platform']))
+      increment.mockRestore()
 
-      // Centre routes keep their own budget, and a throttled platform client still reaches them.
+      // The centreless client key (`client:none:<ip>`) still has its whole budget: the burst never counted on it.
+      for (let i = 0; i < LIMIT; i++) {
+        await request(app.getHttpServer()).get(NO_CENTRE_SCRIPT_PATH).expect(200)
+      }
+      await request(app.getHttpServer()).get(NO_CENTRE_SCRIPT_PATH).expect(429)
+      // Centre routes keep their own budget too.
       await exhaust(app, 'jih')
       await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(429)
     })

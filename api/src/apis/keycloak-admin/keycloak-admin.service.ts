@@ -34,6 +34,12 @@ const SECONDS_PER_HOUR = 3_600
 const USER_NOT_FOUND = 'The user was not found in the identity provider.'
 /** Plain number: axios statuses are numbers, not `HttpStatus` members. */
 const CONFLICT: number = HttpStatus.CONFLICT
+const NOT_FOUND: number = HttpStatus.NOT_FOUND
+/** Keycloak's body for an unknown user id; an unknown realm or a misrouted prefix answers 404 with another body. */
+const KEYCLOAK_USER_NOT_FOUND = 'User not found'
+
+const isUserNotFoundBody = (data: unknown): boolean =>
+  typeof data === 'object' && data !== null && 'error' in data && data.error === KEYCLOAK_USER_NOT_FOUND
 
 interface CallOptions {
   /** A Keycloak 404 answers NotFoundException with this message instead of 503. */
@@ -96,6 +102,21 @@ export class KeycloakAdminService {
       { notFoundMessage: USER_NOT_FOUND },
     )
     return this.mapper.mapKeycloakUserFromRepresentation(data)
+  }
+
+  /**
+   * The user, or null only when Keycloak itself answers that it has no such user. Any other 404 (an unknown realm, an
+   * ingress or prefix misconfiguration) answers 503: a caller may act on null, e.g. release the user's e-mail.
+   */
+  async findUser(userId: string): Promise<KeycloakUser | null> {
+    const response = await this.call<KeycloakUserRepresentation>(
+      'findUser',
+      { method: 'get', url: `/users/${encodeURIComponent(userId)}` },
+      { accept: [NOT_FOUND] },
+    )
+    if (response.status !== NOT_FOUND) return this.mapper.mapKeycloakUserFromRepresentation(response.data)
+    if (isUserNotFoundBody(response.data)) return null
+    throw this.unavailable('findUser', 'status 404 without the user-not-found body')
   }
 
   /** The user's credentials (`password`, `otp`, …) with their ids. */
