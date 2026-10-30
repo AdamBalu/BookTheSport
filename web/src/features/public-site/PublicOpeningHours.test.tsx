@@ -1,9 +1,16 @@
 import { getI18n } from 'react-i18next'
+import { http, HttpResponse } from 'msw'
 import { act, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { severCentre } from 'src/test/fixtures/centre-context'
-import { jihOpeningHours, publicOpeningHoursHandler, severOpeningHours } from 'src/test/mocks/publicOpeningHours.mock'
+import {
+  jihOpeningHours,
+  publicOpeningHoursFailsHandler,
+  publicOpeningHoursHandler,
+  publicOpeningHoursPendingHandler,
+  severOpeningHours,
+} from 'src/test/mocks/publicOpeningHours.mock'
 import { jihPublicSite, publicSiteHandler, severPublicSite } from 'src/test/mocks/publicSite.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -93,7 +100,7 @@ describe('PublicOpeningHours', () => {
       'Monday',
       'Tuesday',
       'Wednesday',
-      'ThursdayToday',
+      'Thursday Today',
       'Friday',
       'Saturday',
       'Sunday',
@@ -104,7 +111,7 @@ describe('PublicOpeningHours', () => {
     })
     const times = card.getAllByRole('definition').map((value) => value.textContent)
     expect(times.slice(0, 7)).toEqual([...Array<string>(5).fill('7:00–22:00'), '8:00–22:00', '8:00–22:00'])
-    expect(card.getByRole('heading', { name: 'Exceptions' })).toBeInTheDocument()
+    expect(card.getByText('Exceptions')).toBeInTheDocument()
     expect(days.slice(7)).toEqual(['Tue 17/11 · Státní svátek', '24–26/12 · Vánoce'])
     expect(times.slice(7)).toEqual(['8:00–20:00', 'Closed'])
   })
@@ -124,14 +131,14 @@ describe('PublicOpeningHours', () => {
       'Pondělí',
       'Úterý',
       'Středa',
-      'ČtvrtekDnes',
+      'Čtvrtek Dnes',
       'Pátek',
       'Sobota',
       'Neděle',
       'Út 17. 11. · Státní svátek',
       '24.–26. 12. · Vánoce',
     ])
-    expect(card.getByRole('heading', { name: 'Výjimky' })).toBeInTheDocument()
+    expect(card.getByText('Výjimky')).toBeInTheDocument()
     expect(card.getByText('Zavřeno')).toBeInTheDocument()
   })
 
@@ -146,7 +153,7 @@ describe('PublicOpeningHours', () => {
       .setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) })
       .click(card.getByRole('button', { name: 'Whole week' }))
     expect(card.getAllByText('8:00–21:00')).toHaveLength(7)
-    expect(card.queryByRole('heading', { name: 'Exceptions' })).not.toBeInTheDocument()
+    expect(card.queryByText('Exceptions')).not.toBeInTheDocument()
   })
 
   it('comes first among the details, before the address card', async () => {
@@ -163,5 +170,67 @@ describe('PublicOpeningHours', () => {
     expect(await screen.findByText('Jižní 1234/5')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Opening hours' })).not.toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('is open from the first minute of the range and closed from its last instant', async () => {
+    const [range] = jihOpeningHours.today.ranges
+    vi.setSystemTime(new Date(range?.startsAt ?? ''))
+    const { unmount } = renderHome(jihOpeningHours)
+    expect((await hoursCard()).getByText('Open')).toBeInTheDocument()
+    unmount()
+
+    vi.setSystemTime(new Date(range?.endsAt ?? ''))
+    renderHome(jihOpeningHours)
+    const card = await hoursCard()
+    expect(card.getByText('Closed', { selector: 'span' })).toBeInTheDocument()
+    expect(card.queryByText('Open')).not.toBeInTheDocument()
+  })
+
+  it("fetches the hours again once the centre's calendar passes midnight", async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-10-29T22:59:50Z'))
+    const friday: PublicOpeningHoursDto = {
+      ...jihOpeningHours,
+      today: {
+        date: '2026-10-30',
+        ranges: [{ startsAt: '2026-10-30T07:00:00.000Z', endsAt: '2026-10-30T20:00:00.000Z' }],
+        exception: null,
+      },
+    }
+    let requests = 0
+    server.use(
+      publicSiteHandler(jihPublicSite),
+      http.get('http://localhost/api/opening-hours/public', () => {
+        requests += 1
+        return HttpResponse.json(requests === 1 ? jihOpeningHours : friday)
+      }),
+    )
+    renderWithProviders(<PublicHomeView />, { signedIn: false })
+    const card = await hoursCard()
+    expect(card.getByText('Today 7:00–22:00')).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    expect(await card.findByText('Today 8:00–21:00')).toBeInTheDocument()
+    expect(requests).toBe(2)
+  })
+
+  it('keeps the address and contacts when the hours cannot be loaded', async () => {
+    server.use(publicSiteHandler(jihPublicSite), publicOpeningHoursFailsHandler)
+    renderWithProviders(<PublicHomeView />, { signedIn: false })
+
+    expect(await screen.findByText('Jižní 1234/5')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '+420 500 100 200' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Opening hours' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows the hours skeleton beside the loaded address while the hours load', async () => {
+    server.use(publicSiteHandler(jihPublicSite), publicOpeningHoursPendingHandler)
+    renderWithProviders(<PublicHomeView />, { signedIn: false })
+
+    expect(await screen.findByText('Jižní 1234/5')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Opening hours' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('region', { name: 'Opening hours' })).not.toBeInTheDocument()
   })
 })

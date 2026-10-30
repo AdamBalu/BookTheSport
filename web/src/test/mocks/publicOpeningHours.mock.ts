@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
+import { failure } from './respond'
+
 import type { OpeningDayDto, PublicOpeningHoursDto } from 'src/api/model'
 
 const PUBLIC_OPENING_HOURS_URL = 'http://localhost/api/opening-hours/public'
@@ -57,3 +59,19 @@ export const publicOpeningHoursHandler = (
     onRequest(request)
     return HttpResponse.json(hours)
   })
+
+// The suite-wide baseline (server.ts): a centre without weekly hours, so the card stays out of unrelated tests.
+export const noOpeningHours: PublicOpeningHoursDto = {
+  today: { date: '2026-10-29', ranges: [], exception: null },
+  week: [],
+  exceptions: [],
+}
+
+/** GET /opening-hours/public answers 500. */
+export const publicOpeningHoursFailsHandler = http.get(PUBLIC_OPENING_HOURS_URL, () => failure(500, 'INTERNAL'))
+
+/** GET /opening-hours/public never answers, so the card stays loading. */
+export const publicOpeningHoursPendingHandler = http.get(
+  PUBLIC_OPENING_HOURS_URL,
+  () => new Promise<never>(() => undefined),
+)

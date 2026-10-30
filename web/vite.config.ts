@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: './src/test/setup.ts',
       restoreMocks: true,
+      // Far from the fixtures' Europe/Prague: the centre's zone, never the browser's, must drive every time shown.
+      env: { TZ: 'America/Los_Angeles' },
     },
   }
 })

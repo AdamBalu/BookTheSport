@@ -25,7 +25,7 @@ import {
   TodayRow,
   WeekToggle,
 } from './PublicOpeningHours.styles'
-import { useNow } from './useNow'
+import { useHoursClock } from './useHoursClock'
 
 import type { PublicOpeningHoursDto } from 'src/api/model'
 
@@ -33,10 +33,10 @@ import type { PublicOpeningHoursDto } from 'src/api/model'
 export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) => {
   const { t, i18n } = useTranslation()
   const centre = useCentre()
-  const now = useNow()
   const [expanded, setExpanded] = useState(false)
   const expandId = useId()
   const { today, week, exceptions } = hours
+  const now = useHoursClock(today.date, centre.timezone)
   const open = isOpenAt(today.ranges, now)
   const todayWeekday = isoWeekday(today.date)
   const closed = t('publicHome.hours.closed')
@@ -69,7 +69,12 @@ export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) 
             <HourRow key={weekday} today={weekday === todayWeekday}>
               <dt>
                 {weekdayName(weekday, i18n.language)}
-                {weekday === todayWeekday && <TodayBadge tone="accent">{t('publicHome.hours.todayBadge')}</TodayBadge>}
+                {weekday === todayWeekday && (
+                  <>
+                    {' '}
+                    <TodayBadge tone="accent">{t('publicHome.hours.todayBadge')}</TodayBadge>
+                  </>
+                )}
               </dt>
               <dd>{ranges.length > 0 ? formatMinuteRanges(ranges, t) : closed}</dd>
             </HourRow>

@@ -77,7 +77,7 @@ export const TodayBadge = styled(StatusBadge)(({ theme }) => ({
   verticalAlign: 'middle',
 }))
 
-export const ExceptionsTitle = styled('h3')(({ theme }) => ({
+export const ExceptionsTitle = styled('p')(({ theme }) => ({
   ...theme.typography.subtitle1,
   margin: theme.spacing(3, 0, 0),
 }))
