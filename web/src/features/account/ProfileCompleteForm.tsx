@@ -7,7 +7,6 @@ import { Button, Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { getMeGetQueryKey, useMeCreateProfile } from 'src/api/endpoints/me/me'
-import { PROFILE_ROUTE } from 'src/app/routes'
 import { useCentre } from 'src/centre/useCentre'
 import { CentreLogo } from 'src/components/CentreLogo'
 import { FormTextField } from 'src/components/form/FormTextField'
@@ -26,7 +25,7 @@ import { Column, Heading, Stack } from './ProfileCompleteView.styles'
 import type { MeDto } from 'src/api/model'
 
 // Onboarding at this centre (AUTH-1, GDPR-3): names from the sign-in, phone, the required terms and optional marketing.
-export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
+export const ProfileCompleteForm = ({ me, returnTo }: { me: MeDto; returnTo: string }) => {
   const { t, i18n } = useTranslation()
   const centre = useCentre()
   const navigate = useNavigate()
@@ -64,7 +63,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
           )
           enqueueSnackbar(t(claimed ? 'account.complete.claimed' : 'account.complete.created'), { variant: 'success' })
           if (deskProfileHint) enqueueSnackbar(t('account.complete.deskHint'), { variant: 'info', persist: true })
-          void navigate(PROFILE_ROUTE, { replace: true })
+          void navigate(returnTo, { replace: true })
           void queryClient.invalidateQueries({ queryKey: getMeGetQueryKey() })
         },
         onError: (error) => {
@@ -74,7 +73,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
           } else if (code === 'PROFILE_EXISTS') {
             // Created meanwhile (another tab, a double submit): the profile is there, so open it.
             void queryClient.invalidateQueries({ queryKey: getMeGetQueryKey() })
-            void navigate(PROFILE_ROUTE, { replace: true })
+            void navigate(returnTo, { replace: true })
           } else {
             enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
           }

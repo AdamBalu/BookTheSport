@@ -10,22 +10,51 @@ const MINUTES_PER_HOUR = 60
 const MINUTES_PER_DAY = 1440
 // Below two days a threshold or a lead time reads in hours, as the policy is written ("24 h", "36 h", then "2 dny").
 const DAYS_FROM = 2 * MINUTES_PER_DAY
+const DAYS_PER_WEEK = 7
 
-const weekdayOf = (date: string, language: string) => {
+const noonOf = (date: string) => {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
-  const weekday = new Intl.DateTimeFormat(dateLocale(language), { weekday: 'short', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, day, NOON)),
-  )
-  return capitalize(weekday, language)
+  return new Date(Date.UTC(year, month - 1, day, NOON))
 }
+
+const weekdayOf = (date: string, language: string) =>
+  capitalize(
+    new Intl.DateTimeFormat(dateLocale(language), { weekday: 'short', timeZone: 'UTC' }).format(noonOf(date)),
+    language,
+  )
+
+// 0 = Monday … 6 = Sunday, for the copy that declines a weekday ("v pátek", "Sobota je plně obsazená").
+export const weekdayIndex = (date: string) => (noonOf(date).getUTCDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK
+
+// "Čt" and "30" of a date chip.
+export const formatChipDay = (date: string, language: string) => ({
+  weekday: weekdayOf(date, language),
+  day: String(noonOf(date).getUTCDate()),
+})
 
 // "Čt 30. 10." for a YYYY-MM-DD day of the centre's calendar.
 export const formatBookingDay = (date: string, language: string) =>
   `${weekdayOf(date, language)} ${formatLocalDate(date, language)}`
 
+// "Čtvrtek 30. října": the timeline's heading.
+export const formatLongDay = (date: string, language: string) =>
+  capitalize(
+    new Intl.DateTimeFormat(dateLocale(language), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(noonOf(date)),
+    language,
+  )
+
+// "18:00–19:00".
+export const formatWindow = (startMinute: number, endMinute: number) =>
+  `${formatMinute(startMinute)}–${formatMinute(endMinute)}`
+
 // "Čt 30. 10. · 18:00–19:00": the day and the window of a booking, in the centre's minutes of the day.
 export const formatBookingWhen = (date: string, startMinute: number, endMinute: number, language: string) =>
-  `${formatBookingDay(date, language)} · ${formatMinute(startMinute)}–${formatMinute(endMinute)}`
+  `${formatBookingDay(date, language)} · ${formatWindow(startMinute, endMinute)}`
 
 type Duration = { unit: TimeUnit; count: number }
 

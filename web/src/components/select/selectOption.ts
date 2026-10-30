@@ -16,6 +16,11 @@ export const SEARCH_THRESHOLD = 10
 
 export const optionId = (listboxId: string, index: number) => `${listboxId}-option-${index.toString()}`
 
+// Keeps the keyboard-active option of a listbox in view.
+export const scrollToOption = (listboxId: string) => (index: number) => {
+  document.getElementById(optionId(listboxId, index))?.scrollIntoView({ block: 'nearest' })
+}
+
 const fold = (text: string) =>
   text
     .normalize('NFD')

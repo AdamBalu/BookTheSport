@@ -5,7 +5,7 @@ import { matchPath, useLocation } from 'react-router'
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
-import { SettingsIcon, TicketIcon, UserIcon } from 'src/components/icons/icons'
+import { CalendarIcon, SettingsIcon, TicketIcon, UserIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
@@ -22,7 +22,14 @@ import {
   TopNav,
   TopNavLink,
 } from './CustomerLayout.styles'
-import { CHECKOUT_ROUTE, CHECKOUT_START_ROUTE, MY_BOOKINGS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
+import {
+  BOOK_ROUTE,
+  CHECKOUT_ROUTE,
+  CHECKOUT_START_ROUTE,
+  MY_BOOKINGS_ROUTE,
+  PROFILE_ROUTE,
+  STAFF_HOME_ROUTE,
+} from './routes'
 
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
 // A guest (the public pages, screen-public-home) gets "Přihlásit se" in the top bar and no tab bar. Staff get their way
@@ -39,6 +46,7 @@ export const CustomerLayout = () => {
   const isStaff = (me?.staff ?? null) !== null
   useApplyProfileLanguage(profile?.language)
   const sections = [
+    { to: BOOK_ROUTE, icon: <CalendarIcon />, label: t('nav.book') },
     ...(!isStaff || profile
       ? [
           { to: MY_BOOKINGS_ROUTE, icon: <TicketIcon />, label: t('nav.myBookings'), tab: t('nav.myBookingsTab') },

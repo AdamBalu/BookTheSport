@@ -1,6 +1,6 @@
-import { type MouseEvent, useState } from 'react'
+import { type MouseEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 
 import { CalendarIcon } from 'src/components/icons/icons'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
@@ -23,7 +23,13 @@ type AvailabilityDatePickerProps = {
   availability: Readonly<Partial<Record<string, Availability>>>
   timezone: string
   onMonthChange?: (month: Dayjs) => void
+  maxDate?: Dayjs
+  note?: string
+  trigger?: (props: { onClick: (event: MouseEvent<HTMLElement>) => void; expanded: boolean }) => ReactNode
 }
+
+// `maxDate` disables the days after it (the booking horizon, G5) and `note` says why under the calendar; `trigger`
+// replaces the dropdown trigger (the date chips' "Jiné datum").
 
 export const AvailabilityDatePicker = ({
   name,
@@ -34,6 +40,9 @@ export const AvailabilityDatePicker = ({
   availability,
   timezone,
   onMonthChange,
+  maxDate,
+  note,
+  trigger,
 }: AvailabilityDatePickerProps) => {
   const { t, i18n } = useTranslation()
   const sheet = useSheetLayout()
@@ -67,20 +76,30 @@ export const AvailabilityDatePicker = ({
       decorate={(day) => ({ availability: availability[isoDate(day)] })}
       timezone={timezone}
       disablePast
+      maxDate={maxDate}
       onMonthChange={onMonthChange}
     />
+  )
+  const caption = note && (
+    <Typography variant="caption" component="p">
+      {note}
+    </Typography>
   )
 
   return (
     <>
-      <SurfaceTrigger
-        aria-haspopup="dialog"
-        aria-label={t('components.select.trigger', { label: name, value: label })}
-        expanded={anchorEl !== null}
-        icon={<CalendarIcon />}
-        text={label}
-        onClick={open}
-      />
+      {trigger ? (
+        trigger({ onClick: open, expanded: anchorEl !== null })
+      ) : (
+        <SurfaceTrigger
+          aria-haspopup="dialog"
+          aria-label={t('components.select.trigger', { label: name, value: label })}
+          expanded={anchorEl !== null}
+          icon={<CalendarIcon />}
+          text={label}
+          onClick={open}
+        />
+      )}
       <ResponsiveSurface
         open={anchorEl !== null}
         anchorEl={anchorEl}
@@ -95,7 +114,10 @@ export const AvailabilityDatePicker = ({
         }
       >
         {sheet ? (
-          calendar
+          <>
+            {calendar}
+            {caption}
+          </>
         ) : (
           <PopoverCalendar>
             {calendar}
@@ -109,6 +131,7 @@ export const AvailabilityDatePicker = ({
                 {t('components.date.soldOut')}
               </span>
             </Legend>
+            {caption}
           </PopoverCalendar>
         )}
       </ResponsiveSurface>

@@ -204,3 +204,35 @@ export const TicketIcon = createOutlineIcon(
   </>,
   'TicketIcon',
 )
+export const BellIcon = createOutlineIcon(
+  <>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+    <path d="M10 20a2 2 0 0 0 4 0" />
+  </>,
+  'BellIcon',
+)
+export const ClayIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <circle cx="8" cy="10.5" r=".8" />
+    <circle cx="12" cy="13.5" r=".8" />
+    <circle cx="16" cy="10.5" r=".8" />
+    <circle cx="9.5" cy="14.5" r=".8" />
+    <circle cx="15" cy="14.5" r=".8" />
+  </>,
+  'ClayIcon',
+)
+export const CarpetIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <path d="M6 10c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 3 0M6 14c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 3 0" />
+  </>,
+  'CarpetIcon',
+)
+export const HardIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <path d="M3 12h18M9 6v12M15 6v12" />
+  </>,
+  'HardIcon',
+)

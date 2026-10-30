@@ -7,6 +7,7 @@ export const PRIVACY_ROUTE = '/privacy'
 export const PROFILE_ROUTE = '/profile'
 export const PROFILE_COMPLETE_ROUTE = '/profile/complete'
 export const BOOK_ROUTE = '/book'
+export const BOOK_ACTIVITY_ROUTE = '/book/:activityId'
 // A selection in the query (?activity=&resources=<id>,<id>&start=<the api's startsAt>&minutes=) is held, then opens
 // the order's checkout (checkout.selection.ts).
 export const CHECKOUT_START_ROUTE = '/book/checkout'

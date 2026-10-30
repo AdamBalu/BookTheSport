@@ -15,7 +15,8 @@
     "bookingRules": "Booking rules",
     "priceLists": "Price lists",
     "myBookings": "My bookings",
-    "myBookingsTab": "Bookings"
+    "myBookingsTab": "Bookings",
+    "book": "Book"
   },
   "languages": {
     "cs": "Čeština",
@@ -276,7 +277,9 @@
     "HOLD_LIMIT_REACHED_other": "You can have at most {{count}} courts in progress at once. Finish or cancel your previous selection.",
     "CANCELLATION_NOT_ALLOWED": "This booking can no longer be cancelled online.",
     "FEE_CHANGED": "The cancellation fee has changed in the meantime.",
-    "REFUND_UNAVAILABLE": "A paid booking can only be cancelled at the reception for now."
+    "REFUND_UNAVAILABLE": "A paid booking can only be cancelled at the reception for now.",
+    "WATCH_NOT_NEEDED": "This part of the day still has free times; book one directly.",
+    "WATCH_LIMIT_REACHED": "You can watch at most 10 days at once. Add another once one of them has passed."
   },
   "components": {
     "select": {
@@ -462,6 +465,16 @@
       "exception": "{{dates}} · {{reason}}",
       "range": "{{from}}–{{to}}",
       "rangeSeparator": ", "
+    },
+    "activities": {
+      "title": "Book",
+      "courts_one": "{{count}} court",
+      "courts_other": "{{count}} courts",
+      "todayFree_one": "{{count}} free today",
+      "todayFree_other": "{{count}} free today",
+      "todayFull": "full today",
+      "todayClosed": "closed today",
+      "line": "{{courts}} · {{today}}"
     }
   },
   "centreText": {
@@ -1476,6 +1489,175 @@
       "noShow": "no-show",
       "free": "free",
       "now": "{{label}} · now"
+    }
+  },
+  "booking": {
+    "title": "Book",
+    "activity": "Sport",
+    "empty": "Nothing can be booked online here yet.",
+    "contact": "Contact the front desk",
+    "dayError": "The free times could not be loaded.",
+    "modes": {
+      "label": "View",
+      "calendar": "Calendar",
+      "time_slots": "Times"
+    },
+    "dates": {
+      "label": "Day",
+      "free_one": "{{count}} free",
+      "free_other": "{{count}} free",
+      "soldOut": "full",
+      "closed": "closed",
+      "other": "Other date",
+      "chip": "{{day}}, {{state}}",
+      "horizon_one": "Booking is open {{count}} day ahead",
+      "horizon_other": "Booking is open {{count}} days ahead"
+    },
+    "legend": {
+      "free": "Free",
+      "booked": "Booked",
+      "selected": "Selected",
+      "now": "Now"
+    },
+    "timeline": {
+      "heading": "{{day}} · {{window}}",
+      "hint": "Click a free cell to start, click a later one to extend the booking. Hover to see the time and price.",
+      "cell": "Free {{time}}, {{resource}}",
+      "cellTitle": "{{time}} · {{resource}} · {{price}} / {{slot}} min",
+      "cellTitleUnpriced": "{{time}} · {{resource}}",
+      "grid": "Free court times"
+    },
+    "attributes": {
+      "indoor": "Indoor",
+      "outdoor": "Outdoor court",
+      "floodlights": "Floodlights"
+    },
+    "slots": {
+      "length": "Length",
+      "lengthOption": "{{minutes}} min",
+      "count": "Courts",
+      "fewer": "Fewer courts",
+      "more": "More courts",
+      "surface": "Surface",
+      "surfaceAll": "All surfaces",
+      "until": "to {{time}}",
+      "chip": "{{time}} to {{end}}",
+      "grid": "Start times"
+    },
+    "summary": {
+      "title": "Your booking",
+      "empty": "No time chosen yet",
+      "emptyNearest": "Choose one of the nearest free times.",
+      "emptyPick": "Choose a free time.",
+      "price": "Price",
+      "continue": "Continue",
+      "signInContinue": "Sign in and continue",
+      "signInNote": "you come back to this choice after signing in",
+      "minutes": "{{minutes}} min",
+      "courts_one": "{{count}} court",
+      "courts_other": "{{count}} courts",
+      "changeCourt_one": "change court",
+      "changeCourt_other": "change courts",
+      "removeCourt": "Remove {{resource}}",
+      "tooShort": "Choose at least {{minutes}} min",
+      "lengths": "Choose {{lengths}} min",
+      "or": " or ",
+      "unpriced": "No price",
+      "unpricedNote": "This time has no price yet. Book it at the front desk.",
+      "onboarding": "Before your first booking, add your phone number and accept the terms.",
+      "completeProfile": "Complete details",
+      "restored": "We brought you back to the time you chose."
+    },
+    "courtSelect": {
+      "label_one": "Court",
+      "label_other": "Courts",
+      "heading": "Free courts at {{time}}",
+      "pick_one": "Free courts at {{time}} · choose {{count}} court",
+      "pick_other": "Free courts at {{time}} · choose {{count}} courts",
+      "done": "Done"
+    },
+    "toast": {
+      "notFree": "{{resource}} is no longer free at {{time}}.",
+      "limit_one": "You can choose at most {{count}} court at once.",
+      "limit_other": "You can choose at most {{count}} courts at once.",
+      "taken": "Someone has just booked this time. Please choose another.",
+      "takenCourts": "Someone has just taken {{resources}}. Choose again."
+    },
+    "soldOut": {
+      "0": "Monday is fully booked",
+      "1": "Tuesday is fully booked",
+      "2": "Wednesday is fully booked",
+      "3": "Thursday is fully booked",
+      "4": "Friday is fully booked",
+      "5": "Saturday is fully booked",
+      "6": "Sunday is fully booked"
+    },
+    "closed": {
+      "title": {
+        "0": "Closed on Monday {{date}}",
+        "1": "Closed on Tuesday {{date}}",
+        "2": "Closed on Wednesday {{date}}",
+        "3": "Closed on Thursday {{date}}",
+        "4": "Closed on Friday {{date}}",
+        "5": "Closed on Saturday {{date}}",
+        "6": "Closed on Sunday {{date}}"
+      },
+      "body": "Choose another day."
+    },
+    "watch": {
+      "action": "Watch for a free time",
+      "signIn": "Sign in to watch",
+      "signInNote": "You can watch after signing in.",
+      "pick": "Choose which part of the day to watch.",
+      "note": "Watching does not hold a time: whoever books first plays.",
+      "parts": "Part of the day",
+      "part": {
+        "all_day": "All day",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      },
+      "watching": {
+        "all_day": "Watching {{day}}",
+        "afternoon": "Watching {{day}} afternoon",
+        "evening": "Watching {{day}} evening"
+      },
+      "stop": "Stop watching"
+    },
+    "dayAccusative": {
+      "0": "Monday",
+      "1": "Tuesday",
+      "2": "Wednesday",
+      "3": "Thursday",
+      "4": "Friday",
+      "5": "Saturday",
+      "6": "Sunday"
+    },
+    "dayOn": {
+      "0": "on Monday",
+      "1": "on Tuesday",
+      "2": "on Wednesday",
+      "3": "on Thursday",
+      "4": "on Friday",
+      "5": "on Saturday",
+      "6": "on Sunday"
+    },
+    "nearest": {
+      "title": "Nearest free times",
+      "when": "{{day}} · {{time}}",
+      "details": "{{resource}} · {{minutes}} min · {{price}}",
+      "detailsUnpriced": "{{resource}} · {{minutes}} min"
+    },
+    "other": {
+      "title_one": "{{activity}} has {{count}} free time {{on}}",
+      "title_other": "{{activity}} has {{count}} free times {{on}}"
+    },
+    "nothingForCount_one": "Nothing is free for {{count}} court this day.",
+    "nothingForCount_other": "Nothing is free for {{count}} courts at once this day.",
+    "tryOne": "Try 1 court",
+    "blocked": {
+      "debt": "You owe {{amount}}. You can book online again once it is paid at the front desk.",
+      "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",
+      "limit_other": "You have {{count}} late cancellations. For now, book at the front desk."
     }
   }
 }

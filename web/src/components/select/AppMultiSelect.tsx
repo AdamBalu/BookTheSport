@@ -8,7 +8,7 @@ import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
 import { Heading, PopoverBody } from './AppSelect.styles'
 import { SelectListbox } from './SelectListbox'
-import { type AppSelectOption, optionId } from './selectOption'
+import { type AppSelectOption, scrollToOption } from './selectOption'
 import { useListboxNavigation } from './useListboxNavigation'
 
 type AppMultiSelectProps<V extends string> = {
@@ -58,9 +58,7 @@ export const AppMultiSelect = <V extends string>({
     initialIndex: 0,
     typeahead: true,
     onPick: pick,
-    onActiveChange: (index) => {
-      document.getElementById(optionId(listboxId, index))?.scrollIntoView({ block: 'nearest' })
-    },
+    onActiveChange: scrollToOption(listboxId),
   })
   const open = (event: MouseEvent<HTMLElement>) => {
     setPending(values)

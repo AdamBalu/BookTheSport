@@ -8,6 +8,7 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { BookingView } from 'src/features/booking/BookingView'
 import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
 import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
@@ -36,6 +37,8 @@ import {
   ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
+  BOOK_ACTIVITY_ROUTE,
+  BOOK_ROUTE,
   BOOKING_CONFIRMED_ROUTE,
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
@@ -71,6 +74,8 @@ export const router = createBrowserRouter([
         element: <CustomerLayout />,
         children: [
           { index: true, element: <HomeRoute /> },
+          { path: BOOK_ROUTE, element: <BookingView /> },
+          { path: BOOK_ACTIVITY_ROUTE, element: <BookingView /> },
           { path: TERMS_ROUTE, element: <CentreTextView text="terms" /> },
           { path: RULES_ROUTE, element: <CentreTextView text="rules" /> },
           { path: PRIVACY_ROUTE, element: <CentreTextView text="privacy" /> },

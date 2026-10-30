@@ -46,6 +46,7 @@ type AppDateCalendarProps = {
   timezone?: string
   disablePast?: boolean
   minDate?: Dayjs
+  maxDate?: Dayjs
   referenceDate?: Dayjs
   onMonthChange?: (month: Dayjs) => void
 }
@@ -62,6 +63,7 @@ export const AppDateCalendar = ({
   timezone,
   disablePast,
   minDate,
+  maxDate,
   referenceDate,
   onMonthChange,
 }: AppDateCalendarProps) => {
@@ -76,6 +78,7 @@ export const AppDateCalendar = ({
         <Calendar
           value={value && calendarDay(value)}
           minDate={earliest && calendarDay(earliest)}
+          maxDate={maxDate && calendarDay(maxDate)}
           referenceDate={reference && calendarDay(reference)}
           disablePast={today ? undefined : disablePast}
           views={['day']}

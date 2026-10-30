@@ -15,7 +15,8 @@
     "bookingRules": "Pravidla rezervací",
     "priceLists": "Ceníky",
     "myBookings": "Moje rezervace",
-    "myBookingsTab": "Moje"
+    "myBookingsTab": "Moje",
+    "book": "Rezervace"
   },
   "languages": {
     "cs": "Čeština",
@@ -279,7 +280,9 @@
     "HOLD_LIMIT_REACHED_other": "Najednou můžete mít rozpracovaných nejvýš {{count}} kurtů. Dokončete nebo zrušte předchozí výběr.",
     "CANCELLATION_NOT_ALLOWED": "Tuto rezervaci už online zrušit nejde.",
     "FEE_CHANGED": "Storno poplatek se mezitím změnil.",
-    "REFUND_UNAVAILABLE": "Zaplacenou rezervaci teď zrušíte jen na recepci."
+    "REFUND_UNAVAILABLE": "Zaplacenou rezervaci teď zrušíte jen na recepci.",
+    "WATCH_NOT_NEEDED": "V této části dne je pořád volno, rezervujte rovnou.",
+    "WATCH_LIMIT_REACHED": "Najednou můžete hlídat nejvýš 10 dní. Další přidáte, až některý z nich uplyne."
   },
   "components": {
     "select": {
@@ -467,6 +470,18 @@
       "exception": "{{dates}} · {{reason}}",
       "range": "{{from}}–{{to}}",
       "rangeSeparator": ", "
+    },
+    "activities": {
+      "title": "Rezervovat",
+      "courts_one": "{{count}} kurt",
+      "courts_few": "{{count}} kurty",
+      "courts_other": "{{count}} kurtů",
+      "todayFree_one": "dnes {{count}} volný",
+      "todayFree_few": "dnes {{count}} volné",
+      "todayFree_other": "dnes {{count}} volných",
+      "todayFull": "dnes plno",
+      "todayClosed": "dnes zavřeno",
+      "line": "{{courts}} · {{today}}"
     }
   },
   "centreText": {
@@ -1512,6 +1527,185 @@
       "noShow": "nedostavení",
       "free": "zdarma",
       "now": "{{label}} · teď"
+    }
+  },
+  "booking": {
+    "title": "Rezervace",
+    "activity": "Sport",
+    "empty": "Online tu zatím nic rezervovat nejde.",
+    "contact": "Kontakt na recepci",
+    "dayError": "Volné časy se nepodařilo načíst.",
+    "modes": {
+      "label": "Zobrazení",
+      "calendar": "Kalendář",
+      "time_slots": "Časy"
+    },
+    "dates": {
+      "label": "Den",
+      "free_one": "{{count}} volný",
+      "free_few": "{{count}} volné",
+      "free_other": "{{count}} volných",
+      "soldOut": "plno",
+      "closed": "zavřeno",
+      "other": "Jiné datum",
+      "chip": "{{day}}, {{state}}",
+      "horizon_one": "Rezervace jsou otevřené {{count}} den dopředu",
+      "horizon_few": "Rezervace jsou otevřené {{count}} dny dopředu",
+      "horizon_other": "Rezervace jsou otevřené {{count}} dní dopředu"
+    },
+    "legend": {
+      "free": "Volné",
+      "booked": "Obsazené",
+      "selected": "Vybrané",
+      "now": "Teď"
+    },
+    "timeline": {
+      "heading": "{{day}} · {{window}}",
+      "hint": "Klikněte na volné políčko pro začátek, dalším políčkem rezervaci prodloužíte. Najetím myši uvidíte čas a cenu.",
+      "cell": "Volno {{time}}, {{resource}}",
+      "cellTitle": "{{time}} · {{resource}} · {{price}} / {{slot}} min",
+      "cellTitleUnpriced": "{{time}} · {{resource}}",
+      "grid": "Volné časy kurtů"
+    },
+    "attributes": {
+      "indoor": "Hala",
+      "outdoor": "Venkovní kurt",
+      "floodlights": "Osvětlení"
+    },
+    "slots": {
+      "length": "Délka hry",
+      "lengthOption": "{{minutes}} min",
+      "count": "Počet kurtů",
+      "fewer": "Méně kurtů",
+      "more": "Více kurtů",
+      "surface": "Povrch",
+      "surfaceAll": "Všechny povrchy",
+      "until": "do {{time}}",
+      "chip": "{{time}} až {{end}}",
+      "grid": "Začátky hry"
+    },
+    "summary": {
+      "title": "Vaše rezervace",
+      "empty": "Zatím nemáte vybraný termín",
+      "emptyNearest": "Vyberte jeden z nejbližších volných termínů.",
+      "emptyPick": "Vyberte volný čas.",
+      "price": "Cena",
+      "continue": "Pokračovat",
+      "signInContinue": "Přihlásit se a pokračovat",
+      "signInNote": "po přihlášení se k výběru vrátíte",
+      "minutes": "{{minutes}} min",
+      "courts_one": "{{count}} kurt",
+      "courts_few": "{{count}} kurty",
+      "courts_other": "{{count}} kurtů",
+      "changeCourt_one": "změnit kurt",
+      "changeCourt_few": "změnit kurty",
+      "changeCourt_other": "změnit kurty",
+      "removeCourt": "Odebrat {{resource}}",
+      "tooShort": "Vyberte aspoň {{minutes}} min",
+      "lengths": "Vyberte {{lengths}} min",
+      "or": " nebo ",
+      "unpriced": "Bez ceny",
+      "unpricedNote": "Tento termín zatím nemá cenu. Rezervujte ho na recepci.",
+      "onboarding": "Před první rezervací doplňte telefon a souhlas s obchodními podmínkami.",
+      "completeProfile": "Doplnit údaje",
+      "restored": "Vrátili jsme vás k vybranému termínu."
+    },
+    "courtSelect": {
+      "label_one": "Kurt",
+      "label_few": "Kurty",
+      "label_other": "Kurty",
+      "heading": "Volné kurty v {{time}}",
+      "pick_one": "Volné kurty v {{time}} · vyberte {{count}} kurt",
+      "pick_few": "Volné kurty v {{time}} · vyberte {{count}} kurty",
+      "pick_other": "Volné kurty v {{time}} · vyberte {{count}} kurtů",
+      "done": "Hotovo"
+    },
+    "toast": {
+      "notFree": "{{resource}} v {{time}} už volný není.",
+      "limit_one": "Najednou můžete vybrat nejvýš {{count}} kurt.",
+      "limit_few": "Najednou můžete vybrat nejvýš {{count}} kurty.",
+      "limit_other": "Najednou můžete vybrat nejvýš {{count}} kurtů.",
+      "taken": "Tento čas si mezitím někdo rezervoval. Vyberte prosím jiný.",
+      "takenCourts": "{{resources}} mezitím někdo obsadil. Vyberte znovu."
+    },
+    "soldOut": {
+      "0": "Pondělí je plně obsazené",
+      "1": "Úterý je plně obsazené",
+      "2": "Středa je plně obsazená",
+      "3": "Čtvrtek je plně obsazený",
+      "4": "Pátek je plně obsazený",
+      "5": "Sobota je plně obsazená",
+      "6": "Neděle je plně obsazená"
+    },
+    "closed": {
+      "title": {
+        "0": "V pondělí {{date}} je zavřeno",
+        "1": "V úterý {{date}} je zavřeno",
+        "2": "Ve středu {{date}} je zavřeno",
+        "3": "Ve čtvrtek {{date}} je zavřeno",
+        "4": "V pátek {{date}} je zavřeno",
+        "5": "V sobotu {{date}} je zavřeno",
+        "6": "V neděli {{date}} je zavřeno"
+      },
+      "body": "Vyberte jiný den."
+    },
+    "watch": {
+      "action": "Hlídat uvolnění",
+      "signIn": "Přihlásit se a hlídat",
+      "signInNote": "Hlídat můžete po přihlášení.",
+      "pick": "Vyberte, kterou část dne chcete hlídat.",
+      "note": "Termín tím nedržíme: kdo dřív rezervuje, ten hraje.",
+      "parts": "Část dne",
+      "part": {
+        "all_day": "Celý den",
+        "afternoon": "Odpoledne",
+        "evening": "Večer"
+      },
+      "watching": {
+        "all_day": "Hlídáme {{day}}",
+        "afternoon": "Hlídáme {{day}} odpoledne",
+        "evening": "Hlídáme {{day}} večer"
+      },
+      "stop": "Zrušit hlídání"
+    },
+    "dayAccusative": {
+      "0": "pondělí",
+      "1": "úterý",
+      "2": "středu",
+      "3": "čtvrtek",
+      "4": "pátek",
+      "5": "sobotu",
+      "6": "neděli"
+    },
+    "dayOn": {
+      "0": "v pondělí",
+      "1": "v úterý",
+      "2": "ve středu",
+      "3": "ve čtvrtek",
+      "4": "v pátek",
+      "5": "v sobotu",
+      "6": "v neděli"
+    },
+    "nearest": {
+      "title": "Nejbližší volné termíny",
+      "when": "{{day}} · {{time}}",
+      "details": "{{resource}} · {{minutes}} min · {{price}}",
+      "detailsUnpriced": "{{resource}} · {{minutes}} min"
+    },
+    "other": {
+      "title_one": "{{activity}} má {{on}} {{count}} volný čas",
+      "title_few": "{{activity}} má {{on}} {{count}} volné časy",
+      "title_other": "{{activity}} má {{on}} {{count}} volných časů"
+    },
+    "nothingForCount_one": "Na {{count}} kurt tento den nic volného není.",
+    "nothingForCount_few": "Na {{count}} kurty najednou tento den nic volného není.",
+    "nothingForCount_other": "Na {{count}} kurtů najednou tento den nic volného není.",
+    "tryOne": "Zkusit 1 kurt",
+    "blocked": {
+      "debt": "Dlužíte {{amount}}. Online rezervovat můžete po zaplacení na recepci.",
+      "limit_one": "Máte {{count}} pozdní storno. Teď rezervujte na recepci.",
+      "limit_few": "Máte {{count}} pozdní storna. Teď rezervujte na recepci.",
+      "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci."
     }
   }
 }

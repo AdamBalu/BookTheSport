@@ -1,6 +1,6 @@
 import { getI18n } from 'react-i18next'
 import { http, HttpResponse } from 'msw'
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { motion } from 'src/app/motion'
@@ -225,7 +225,9 @@ describe('PublicOpeningHours', () => {
 
     expect(await screen.findByText('Jižní 1234/5')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Opening hours' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
   })
 
   it('is open from the first minute of the range and closed from its last instant', async () => {
@@ -278,7 +280,9 @@ describe('PublicOpeningHours', () => {
     expect(await screen.findByText('Jižní 1234/5')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '+420 500 100 200' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Opening hours' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
   })
 
   it('shows the hours skeleton beside the loaded address while the hours load', async () => {

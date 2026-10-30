@@ -6,6 +6,7 @@ import { AvailabilityDatePicker } from 'src/components/date/AvailabilityDatePick
 import { formatDate } from 'src/components/date/dateFormat'
 import { DateRangeCalendar } from 'src/components/date/DateRangeCalendar'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
+import { CarpetIcon, ClayIcon, HardIcon } from 'src/components/icons/icons'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
 import { useBundledTranslation } from 'src/i18n/useBundledTranslation'
@@ -14,7 +15,7 @@ import { Anchor, Page, Section, Stage, Toolbar } from './ComponentShowcase.style
 import cs from './locales/cs.json'
 import en from './locales/en.json'
 import { customerOptions, SHOWCASE_TIMEZONE, showcaseAvailability } from './showcase.data'
-import { CarpetIcon, ClayIcon, CourtIcon, HardIcon, IndoorIcon, SunIcon } from './showcaseIcons'
+import { CourtIcon, IndoorIcon, SunIcon } from './showcaseIcons'
 
 import type { DateRange } from 'src/components/date/dateRange'
 

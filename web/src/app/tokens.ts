@@ -217,6 +217,38 @@ export const mockupTokens = {
   // Checkout and the confirmed booking (screen-booking-checkout, -confirmed): the .cols order column, the .cd-narrow
   // card, the stepper's quantity, the .qr code and the .cu-ok badge's icon.
   checkout: { sideColumn: 360, narrowColumn: 760, quantityWidth: 56, qr: 180, okIcon: 32 },
+  booking: {
+    sideColumn: 360,
+    labelColumn: 64,
+    labelColumnDesktop: 76,
+    labelColumnAttributes: 150,
+    cellWidth: 44,
+    rowHeight: 48,
+    headerRow: 22,
+    runRadius: 10,
+    runInset: 2,
+    rowGap: 8,
+    hatch: 4,
+    hatchPeriod: 9,
+    tickInset: '30%',
+    tickIcon: 16,
+    nowDot: 8,
+    nowDotTop: 24,
+    legendSwatch: 14,
+    legendSwatchRadius: 5,
+    chipHeight: 52,
+    chipRadius: 12,
+    chipGap: 8,
+    chipColumns: 4,
+    skeletonDateChip: 64,
+    skeletonLine: 13,
+    skeletonLineRadius: 7,
+    skeletonLabel: 44,
+    skeletonLabelColumn: 56,
+    dockShadow: '0 -10px 30px -24px rgba(20,32,43,.35)',
+    stepperValue: 44,
+    activityIcon: 20,
+  },
   // The price-list editor (screen-admin-price-lists): the .cols preview column, the "Dny a čas" column, the list
   // dropdown (G1), the ⋯ menu (G6) and the dialogs it sizes itself (G2, G4, G5).
   priceLists: {
