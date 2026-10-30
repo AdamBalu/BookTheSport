@@ -68,3 +68,17 @@ export interface CustomerCardBookings {
 }
 
 export type CustomerBookingScope = 'upcoming' | 'past'
+
+/** What a search hit and a list row show of the customer's bookings (customers design §4.2, §7.2). */
+export interface CustomerBookingSummary {
+  /** The first booking taking place from now to the end of tomorrow (centre-local date and minute). */
+  nextBooking: { date: LocalDate; startMinute: number; activityName: string; resourceName: string } | null
+  /** The local date of the latest visit: an active or imported-history booking that started before now. */
+  lastVisitDate: LocalDate | null
+  /** Bookings ever confirmed (status not `held` / `expired`). */
+  bookingCount: number
+  /** `SETTLEMENT.owedPastDue`. */
+  owedMinor: number
+  /** BKG-7 limited online now (the card's `limit.limited`). */
+  limited: boolean
+}

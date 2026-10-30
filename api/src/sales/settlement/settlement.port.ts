@@ -30,6 +30,8 @@ export interface Settlement {
   settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
   /** Σ outstanding due parts past their due time of the profile's orders (BKG-13 debt). */
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
+  /** `owedPastDue` for many profiles in a fixed number of reads (search hits, list rows); every id is a key. */
+  owedPastDueOf(tx: TenantTx, profileIds: readonly string[], now: Date): Promise<Map<string, number>>
   /** The customer's credit balance (BKG-7 deposit). */
   creditBalance(tx: TenantTx, profileId: string): Promise<number>
   /**

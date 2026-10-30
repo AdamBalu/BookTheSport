@@ -12,3 +12,7 @@ export const DUPLICATES_PATH = 'duplicates'
 export const DISMISSALS_PATH = `${DUPLICATES_PATH}/dismissals`
 export const MERGE_PREVIEW_PATH = `:${CUSTOMER_PARAM}/merge-preview`
 export const MERGE_PATH = `:${CUSTOMER_PARAM}/merge`
+
+// Search and the full list (customers T2): POST with a body, so no search text reaches a URL.
+export const SEARCH_PATH = 'search'
+export const LIST_PATH = 'list'

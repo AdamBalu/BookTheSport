@@ -322,6 +322,61 @@ describe('CustomerBookingsReader', () => {
     })
   })
 
+  describe('summaries', () => {
+    afterEach(async () => {
+      await setLimit({ bookingLimitLiftedAt: null })
+    })
+
+    it('summarises each profile for a search hit or a list row, in one batch', async () => {
+      const summaries = await read((reader, tx) => reader.summaries(tx, [EVA, MANY, PARTLY, NONE], NOW))
+      expect(summaries).toEqual(
+        new Map([
+          [
+            EVA,
+            {
+              nextBooking: { date: TODAY, startMinute: 18 * 60, activityName: 'Squash', resourceName: 'Kurt 4' },
+              lastVisitDate: TODAY,
+              bookingCount: 8,
+              owedMinor: 15_000,
+              limited: true,
+            },
+          ],
+          [
+            MANY,
+            {
+              nextBooking: { date: day(1), startMinute: 7 * 60, activityName: 'Squash', resourceName: 'Kurt 4' },
+              lastVisitDate: null,
+              bookingCount: 7,
+              owedMinor: 0,
+              limited: false,
+            },
+          ],
+          [
+            PARTLY,
+            // Two late cancellations with a fee in the window: limited as well.
+            { nextBooking: null, lastVisitDate: day(-7), bookingCount: 3, owedMinor: 10_000 + 12_300, limited: true },
+          ],
+          [NONE, { nextBooking: null, lastVisitDate: null, bookingCount: 0, owedMinor: 0, limited: false }],
+        ]),
+      )
+    })
+
+    it('shows no next booking past the end of tomorrow, and agrees with the card on the limit after a lift', async () => {
+      const early = await read((reader, tx) => reader.summaries(tx, [MANY], plusHours(NOW, -48)))
+      expect(early.get(MANY)?.nextBooking).toBeNull()
+      await setLimit({ bookingLimitLiftedAt: jihAt(day(-20), '12:00') })
+      const both = await read(async (reader, tx) => ({
+        summary: (await reader.summaries(tx, [EVA], NOW)).get(EVA)?.limited,
+        card: (await reader.card(tx, EVA, NOW)).limit.limited,
+      }))
+      expect(both).toEqual({ summary: false, card: false })
+    })
+
+    it('answers an empty map for no profiles', async () => {
+      expect(await read((reader, tx) => reader.summaries(tx, [], NOW))).toEqual(new Map())
+    })
+  })
+
   describe('historyCounts', () => {
     it('counts the bookings ever confirmed per profile, zero for one without', async () => {
       const counts = await read((reader, tx) => reader.historyCounts(tx, [EVA, MANY, NONE]))

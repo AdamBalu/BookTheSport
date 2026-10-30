@@ -57,3 +57,23 @@ export async function strikesOf(tx: TenantTx, profileId: string, since: Date): P
 export function limitApplies(rule: LateCancelRule, strikes: number, creditMinor: number): boolean {
   return rule.count > 0 && strikes >= rule.count && creditMinor < rule.depositMinor
 }
+
+/**
+ * `strikesOf` for many profiles at once, each counted from its own start (`strikesSince`): the strikes per profile of a
+ * search or a list page in one read. Every profile of `since` is a key.
+ */
+export async function strikesByProfile(tx: TenantTx, since: ReadonlyMap<string, Date>): Promise<Map<string, number>> {
+  const counts = new Map<string, number>([...since.keys()].map((id) => [id, 0]))
+  if (since.size === 0) return counts
+  const earliest = new Date(Math.min(...[...since.values()].map((at) => at.getTime())))
+  const events = await tx.bookingEvent.findMany({
+    where: { limitStrike: true, createdAt: { gte: earliest }, booking: { bookerProfileId: { in: [...since.keys()] } } },
+    select: { createdAt: true, booking: { select: { bookerProfileId: true } } },
+  })
+  for (const { createdAt, booking } of events) {
+    const from = since.get(booking.bookerProfileId)
+    if (from !== undefined && createdAt >= from)
+      counts.set(booking.bookerProfileId, (counts.get(booking.bookerProfileId) ?? 0) + 1)
+  }
+  return counts
+}

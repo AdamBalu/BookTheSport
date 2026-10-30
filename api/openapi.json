@@ -4964,6 +4964,98 @@
         ]
       }
     },
+    "/customers/search": {
+      "post": {
+        "operationId": "CustomerSearch_find",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerSearchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerSearchResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
+    "/customers/list": {
+      "post": {
+        "operationId": "CustomerList_getAll",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerListQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerRowPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
     "/files/{documentId}": {
       "get": {
         "operationId": "Files_get",
@@ -12772,6 +12864,321 @@
         "required": [
           "survivorId",
           "moved"
+        ]
+      },
+      "CustomerSearchDto": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "limit": {
+            "type": "integer",
+            "default": 8,
+            "minimum": 1,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "q"
+        ]
+      },
+      "CustomerMatchedBy": {
+        "type": "string",
+        "enum": [
+          "name",
+          "phone",
+          "email",
+          "customer_number",
+          "qr"
+        ]
+      },
+      "HitGroupDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "joinRule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupJoinRule"
+              }
+            ]
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          }
+        },
+        "required": [
+          "groupId",
+          "name",
+          "joinRule",
+          "validUntil"
+        ]
+      },
+      "HitNextBookingDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "activityName": {
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "startMinute",
+          "activityName",
+          "resourceName"
+        ]
+      },
+      "CustomerStanding": {
+        "type": "string",
+        "enum": [
+          "blocked",
+          "limited"
+        ]
+      },
+      "CustomerHitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phoneE164": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "matchedBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerMatchedBy"
+              }
+            ]
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HitGroupDto"
+            }
+          },
+          "owedMinor": {
+            "type": "integer"
+          },
+          "nextBooking": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HitNextBookingDto"
+              }
+            ]
+          },
+          "standing": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerStanding"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "firstName",
+          "lastName",
+          "phoneE164",
+          "email",
+          "hasAccount",
+          "matchedBy",
+          "exact",
+          "groups",
+          "owedMinor",
+          "nextBooking",
+          "standing"
+        ]
+      },
+      "CustomerSearchResultDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerHitDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ]
+      },
+      "CustomerListQueryDto": {
+        "type": "object",
+        "properties": {
+          "pageSize": {
+            "type": "integer",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "pageNumber": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0
+          },
+          "q": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CustomerRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phoneE164": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HitGroupDto"
+            }
+          },
+          "owedMinor": {
+            "type": "integer"
+          },
+          "standing": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerStanding"
+              }
+            ]
+          },
+          "lastVisitDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "bookingCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "firstName",
+          "lastName",
+          "phoneE164",
+          "email",
+          "hasAccount",
+          "groups",
+          "owedMinor",
+          "standing",
+          "lastVisitDate",
+          "bookingCount"
+        ]
+      },
+      "CustomerRowPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerRowDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "centreTotal": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total",
+          "centreTotal"
         ]
       },
       "PlatformMeDto": {

@@ -62,18 +62,37 @@ export class InterimSettlement implements Settlement {
   }
 
   async owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number> {
+    return (await this.owedPastDueOf(tx, [profileId], now)).get(profileId) ?? 0
+  }
+
+  async owedPastDueOf(tx: TenantTx, profileIds: readonly string[], now: Date): Promise<Map<string, number>> {
+    const owed = new Map<string, number>(profileIds.map((id) => [id, 0]))
+    if (profileIds.length === 0) return owed
     const fees = await tx.orderDuePart.groupBy({
       by: ['orderId'],
-      where: { purpose: DuePartPurpose.fee, dueAt: { lte: now }, order: { customerProfileId: profileId } },
+      where: {
+        purpose: DuePartPurpose.fee,
+        dueAt: { lte: now },
+        order: { customerProfileId: { in: [...profileIds] } },
+      },
       _sum: { amountMinor: true },
       orderBy: { orderId: 'asc' },
     })
-    if (fees.length === 0) return 0
-    const covered = await this.feesCovered(
-      tx,
-      fees.map((f) => f.orderId),
-    )
-    return fees.reduce((owed, f) => owed + Math.max(0, (f._sum.amountMinor ?? 0) - (covered.get(f.orderId) ?? 0)), 0)
+    if (fees.length === 0) return owed
+    const orderIds = fees.map((f) => f.orderId)
+    const covered = await this.feesCovered(tx, orderIds)
+    const orders = await tx.order.findMany({
+      where: { id: { in: orderIds } },
+      select: { id: true, customerProfileId: true },
+    })
+    const profileOf = new Map(orders.map((order) => [order.id, order.customerProfileId]))
+    for (const f of fees) {
+      const profileId = profileOf.get(f.orderId)
+      if (profileId === undefined) continue
+      const left = Math.max(0, (f._sum.amountMinor ?? 0) - (covered.get(f.orderId) ?? 0))
+      owed.set(profileId, (owed.get(profileId) ?? 0) + left)
+    }
+    return owed
   }
 
   /** `owedPastDue` per part: what `feesCovered` takes off an order covers its fee parts in `seq` order. */

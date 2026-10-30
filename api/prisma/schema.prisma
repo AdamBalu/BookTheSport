@@ -613,6 +613,11 @@ model Person {
   firstName         String               @map("first_name")
   lastName          String               @map("last_name")
   dateOfBirth       DateTime?            @map("date_of_birth") @db.Date
+  /// CUS-1 / NFR-1 (ERD Choice 61): the folded "first last", first and last name (`app_search_fold`), set by the
+  /// trigger customer_person_search_keys on every insert and update; never written by the api.
+  searchName        String               @default("") @map("search_name")
+  searchFirst       String               @default("") @map("search_first")
+  searchLast        String               @default("") @map("search_last")
   centre            Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
   profile           CustomerProfile      @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
   participations    BookingParticipant[]
@@ -624,6 +629,12 @@ model Person {
   updatedBy String?   @map("updated_by")
 
   @@unique([centreId, id])
+  // A profile's persons (search hits, list rows, the card): the partial customer_person_one_self serves only a query
+  // whose `relation = 'self'` the planner can prove, which Prisma's parameterised include is not (280 ms at 50 000).
+  @@index([centreId, customerProfileId])
+  // The trigram index of the name search (customers design §3.2, Choice 61), with btree_gin for centre_id; created by
+  // the migration's hand-SQL, declared here so the schema diff keeps it. The prefix indexes are expression indexes.
+  @@index([centreId(ops: raw("uuid_ops")), searchName(ops: raw("gin_trgm_ops"))], map: "customer_person_search_trgm", type: Gin)
   @@map("customer_person")
 }
 

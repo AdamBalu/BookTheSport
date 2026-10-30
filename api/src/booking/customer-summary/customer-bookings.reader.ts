@@ -1,15 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common'
 
 import { BookingOrigin, BookingStatus, DuePartPurpose, FeeKind, OrderLineKind, Prisma } from '../../../generated/prisma'
-import { localPartsOf } from '../../catalogue/availability/local-time'
+import { addDays, instantAt, localPartsOf, todayIn } from '../../catalogue/availability/local-time'
 import { roundHalfUp } from '../../pricing/engine/money'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { effectiveStatus } from '../bookings/booking-status'
-import { lateCancelRule, limitApplies, strikesOf, strikesSince } from '../bookings/strikes'
+import { lateCancelRule, limitApplies, strikesByProfile, strikesOf, strikesSince } from '../bookings/strikes'
 import {
   CustomerBookingRow,
   CustomerBookingScope,
+  CustomerBookingSummary,
   CustomerCardBookings,
   CustomerDebtItem,
   CustomerLimit,
@@ -19,6 +20,7 @@ import {
 export type {
   CustomerBookingRow,
   CustomerBookingScope,
+  CustomerBookingSummary,
   CustomerCardBookings,
   CustomerDebtItem,
   CustomerDebtKind,
@@ -177,6 +179,69 @@ export class CustomerBookingsReader {
     return counts
   }
 
+  /**
+   * Search hits and list rows (≤ 100 ids, customers design §7.2): the next booking until the end of tomorrow, the last
+   * visit, the booking count, the debt and the BKG-7 standing, in a fixed number of reads; every id is a key.
+   */
+  async summaries(
+    tx: TenantTx,
+    profileIds: readonly string[],
+    now: Date,
+  ): Promise<Map<string, CustomerBookingSummary>> {
+    const ids = [...profileIds]
+    const summaries = new Map<string, CustomerBookingSummary>()
+    if (ids.length === 0) return summaries
+    const centre = this.centre()
+    const untilEndOfTomorrow = instantAt(addDays(todayIn(centre.timezone, now), 2), 0, centre.timezone)
+    const next = await tx.booking.findMany({
+      where: { bookerProfileId: { in: ids }, ...upcomingWhere(now), startsAt: { lt: untilEndOfTomorrow } },
+      select: {
+        bookerProfileId: true,
+        startsAt: true,
+        activity: { select: { name: true } },
+        resource: { select: { name: true } },
+      },
+      orderBy: [{ startsAt: 'asc' }, { resource: { sortOrder: 'asc' } }, { id: 'asc' }],
+    })
+    const visits = await tx.booking.groupBy({
+      by: ['bookerProfileId'],
+      where: {
+        bookerProfileId: { in: ids },
+        startsAt: { lt: now },
+        deletedAt: null,
+        status: { notIn: [BookingStatus.cancelled, BookingStatus.expired] },
+        NOT: { status: BookingStatus.held, holdExpiresAt: { lte: now } },
+      },
+      _max: { startsAt: true },
+      orderBy: { bookerProfileId: 'asc' },
+    })
+    const counts = await this.historyCounts(tx, ids)
+    const limited = await this.limitedOf(tx, ids, centre, now)
+    const owed = await this.settlement.owedPastDueOf(tx, ids, now)
+    const lastVisit = new Map(visits.map((visit) => [visit.bookerProfileId, visit._max.startsAt]))
+    for (const id of ids) {
+      const first = next.find((booking) => booking.bookerProfileId === id)
+      const start = first === undefined ? null : localPartsOf(first.startsAt, centre.timezone)
+      const visitedAt = lastVisit.get(id) ?? null
+      summaries.set(id, {
+        nextBooking:
+          first === undefined || start === null
+            ? null
+            : {
+                date: start.date,
+                startMinute: start.minute,
+                activityName: first.activity.name,
+                resourceName: first.resource.name,
+              },
+        lastVisitDate: visitedAt === null ? null : localPartsOf(visitedAt, centre.timezone).date,
+        bookingCount: counts.get(id) ?? 0,
+        owedMinor: owed.get(id) ?? 0,
+        limited: limited.has(id),
+      })
+    }
+    return summaries
+  }
+
   private async toRows(
     tx: TenantTx,
     rows: readonly RowModel[],
@@ -301,6 +366,30 @@ export class CustomerBookingsReader {
       limited,
       liftedAt,
     }
+  }
+
+  /** The profiles limited online now (BKG-7), by the rule `limit` applies to one profile. */
+  private async limitedOf(
+    tx: TenantTx,
+    profileIds: readonly string[],
+    centre: ResolvedCentre,
+    now: Date,
+  ): Promise<Set<string>> {
+    const rule = await lateCancelRule(tx, centre.id)
+    if (rule.count === 0) return new Set()
+    const profiles = await tx.customerProfile.findMany({
+      where: { id: { in: [...profileIds] } },
+      select: { id: true, bookingLimitLiftedAt: true },
+    })
+    const strikes = await strikesByProfile(
+      tx,
+      new Map(profiles.map((p) => [p.id, strikesSince(rule, p.bookingLimitLiftedAt, centre.timezone, now)])),
+    )
+    const limited = new Set<string>()
+    for (const [id, count] of strikes) {
+      if (count >= rule.count && limitApplies(rule, count, await this.settlement.creditBalance(tx, id))) limited.add(id)
+    }
+    return limited
   }
 
   private centre(): ResolvedCentre {

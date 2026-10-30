@@ -14,10 +14,17 @@ import { CustomerCardService } from './card/customer-card.service'
 import { CustomerDuplicatesController } from './duplicates/duplicates.controller'
 import { DuplicatesMapper } from './duplicates/duplicates.mapper'
 import { CustomerDuplicatesService } from './duplicates/duplicates.service'
+import { CustomerListController } from './list/customer-list.controller'
+import { CustomerListMapper } from './list/customer-list.mapper'
+import { CustomerListService } from './list/customer-list.service'
 import { MergeController } from './merge/merge.controller'
 import { MergeMapper } from './merge/merge.mapper'
 import { ProfileMergeModule } from './merge/profile-merge.module'
 import { ProfileMergeService } from './merge/profile-merge.service'
+import { CustomerSearchController } from './search/customer-search.controller'
+import { CustomerSearchMapper } from './search/customer-search.mapper'
+import { CustomerSearchRepository } from './search/customer-search.repository'
+import { CustomerSearchService } from './search/customer-search.service'
 
 /**
  * The staff-facing customer desk (customers design §4): search and list, the card, desk writes, duplicates and merge,
@@ -35,7 +42,14 @@ import { ProfileMergeService } from './merge/profile-merge.service'
     ProfileMergeModule,
     TenancyModule,
   ],
-  controllers: [CustomerCardController, CustomerBookingsController, CustomerDuplicatesController, MergeController],
+  controllers: [
+    CustomerCardController,
+    CustomerBookingsController,
+    CustomerDuplicatesController,
+    MergeController,
+    CustomerSearchController,
+    CustomerListController,
+  ],
   providers: [
     CustomerCardService,
     CustomerCardMapper,
@@ -43,6 +57,11 @@ import { ProfileMergeService } from './merge/profile-merge.service'
     DuplicatesMapper,
     ProfileMergeService,
     MergeMapper,
+    CustomerSearchRepository,
+    CustomerSearchService,
+    CustomerSearchMapper,
+    CustomerListService,
+    CustomerListMapper,
   ],
 })
 export class CustomerDeskModule {}

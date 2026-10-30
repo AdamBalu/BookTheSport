@@ -36,7 +36,15 @@ const SEARCH_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     'starts_at',
     'status',
   ],
-  customer_person: ['centre_id', 'customer_profile_id', 'deleted_at', 'first_name', 'last_name', 'relation'],
+  customer_person: [
+    'centre_id',
+    'customer_profile_id',
+    'deleted_at',
+    'relation',
+    'search_first',
+    'search_last',
+    'search_name',
+  ],
   customer_profile: [
     'centre_id',
     'customer_number',
@@ -260,6 +268,37 @@ describe('Customer constraints (customers)', () => {
       })
     })
 
+    it('keeps the folded names of every person in its search columns, on insert and on update (Choice 61)', async () => {
+      const keys = (id: string) =>
+        db.person.findUniqueOrThrow({
+          where: { id },
+          select: { searchName: true, searchFirst: true, searchLast: true },
+        })
+      const person = await inCentre(db, JIH, async (tx) => {
+        const profile = await tx.customerProfile.create({
+          data: { centreId: JIH, language: 'cs' },
+          select: { id: true },
+        })
+        return tx.person.create({
+          data: { centreId: JIH, customerProfileId: profile.id, firstName: 'Šárka', lastName: 'Ďurčo-Ľubica' },
+          select: { id: true },
+        })
+      })
+      expect(await keys(person.id)).toEqual({
+        searchName: 'sarka durco-lubica',
+        searchFirst: 'sarka',
+        searchLast: 'durco-lubica',
+      })
+      await inCentre(db, JIH, (tx) =>
+        tx.person.update({ where: { id: person.id }, data: { lastName: 'NOVÁKOVÁ', searchName: 'forged' } }),
+      )
+      expect(await keys(person.id)).toEqual({
+        searchName: 'sarka novakova',
+        searchFirst: 'sarka',
+        searchLast: 'novakova',
+      })
+    })
+
     it('creates the tenant-scoped trigram and prefix indexes', async () => {
       const rows = await db.$queryRaw<{ name: string; definition: string }[]>`
         SELECT indexname::text AS name, indexdef AS definition FROM pg_indexes
@@ -274,17 +313,17 @@ describe('Customer constraints (customers)', () => {
         {
           name: 'customer_person_first_prefix',
           definition:
-            'CREATE INDEX customer_person_first_prefix ON public.customer_person USING btree (centre_id, app_search_fold(first_name) COLLATE "C") WHERE (relation = \'self\'::person_relation)',
+            'CREATE INDEX customer_person_first_prefix ON public.customer_person USING btree (centre_id, search_first COLLATE "C") WHERE (relation = \'self\'::person_relation)',
         },
         {
           name: 'customer_person_last_prefix',
           definition:
-            'CREATE INDEX customer_person_last_prefix ON public.customer_person USING btree (centre_id, app_search_fold(last_name) COLLATE "C", app_search_fold(first_name) COLLATE "C") WHERE (relation = \'self\'::person_relation)',
+            'CREATE INDEX customer_person_last_prefix ON public.customer_person USING btree (centre_id, search_last COLLATE "C", search_first COLLATE "C", customer_profile_id) WHERE (relation = \'self\'::person_relation)',
         },
         {
           name: 'customer_person_search_trgm',
           definition:
-            "CREATE INDEX customer_person_search_trgm ON public.customer_person USING gin (centre_id, app_search_fold(((first_name || ' '::text) || last_name)) gin_trgm_ops) WHERE (relation = 'self'::person_relation)",
+            'CREATE INDEX customer_person_search_trgm ON public.customer_person USING gin (centre_id, search_name gin_trgm_ops)',
         },
         {
           name: 'customer_profile_phone_trgm',

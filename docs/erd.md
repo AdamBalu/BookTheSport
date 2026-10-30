@@ -1058,6 +1058,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 58. **`CustomerNote.text`** is added (the approved block listed keys only).
 59. **One court limit, per group, most permissive wins** (`CentreSettings.maxCourtsAtOnce`, `CustomerGroup.maxCourtsAtOnce`, later `BenefitProvider.maxCourtsAtOnce`). Alternative: separate selection and hold limits, or a per-activity limit. Why: a selection is held as N holds, so one number describes both; groups already carry pay later and prices for the date of play.
 60. **`PersonalDataAccess` is append-only for the platform role too, and names the profile and the grant without a foreign key** (like `AuditLogEntry.entityId`). Alternative: keep the RESTRICT keys and let a restore delete and re-append the log, as it does the consent log. Why: a restore never deletes append-only rows, so views written after a snapshot survive it, and an append-only table may not reference a table the restore deletes from.
+61. **`Person` stores its folded names** (`searchName`, `searchFirst`, `searchLast`, set by a trigger through `app_search_fold`), and the search indexes are on them; this supersedes the expression indexes of Choice 51. Alternative: keep only expression indexes. Why: measured at 50 000 customers on PostgreSQL 17, the pinned fold ran four to eight times per matched row and a broad name search took 0.8–1 s against NFR-1's 300 ms; on the stored names it stays under the budget. The trigger is still the one fold, so nothing else can drift.
 
 ## Notes for implementation
 
