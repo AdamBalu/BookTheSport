@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsBoolean, IsEnum, IsInt, Max, Min } from 'class-validator'
 
+import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
-import { CatalogueName, IncludeArchivedQuery, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
+import { CatalogueName, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
 import { ChargeUnitEnum } from './add-ons.enum'
 
 /** The `catalogue_add_on_price` CHECK: up to 100 000 in the centre currency (NFR-9), in minor units. */

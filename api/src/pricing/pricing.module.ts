@@ -3,8 +3,13 @@ import { Module } from '@nestjs/common'
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
 import { CatalogueModule } from '../catalogue/catalogue.module'
+import { LoggingModule } from '../logging/logging.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { CustomerGroupsController } from './customer-groups/customer-groups.controller'
+import { CustomerGroupsMapper } from './customer-groups/customer-groups.mapper'
+import { CustomerGroupsService } from './customer-groups/customer-groups.service'
+import { PricingScope } from './pricing-scope'
 import { PricingConfigLoader } from './quotes/pricing-config.loader'
 import { PricingQuoteService } from './quotes/pricing-quote.service'
 import { QuotesController } from './quotes/quotes.controller'
@@ -17,9 +22,17 @@ import { QuotesMapper } from './quotes/quotes.mapper'
  * add their controllers and providers here. `CatalogueModule` supplies `AvailabilityService` (public holidays).
  */
 @Module({
-  imports: [AuditModule, AuthModule, CatalogueModule, TenancyModule],
-  controllers: [QuotesController],
-  providers: [ConfigScope, PricingConfigLoader, PricingQuoteService, QuotesMapper],
+  imports: [AuditModule, AuthModule, CatalogueModule, LoggingModule, TenancyModule],
+  controllers: [CustomerGroupsController, QuotesController],
+  providers: [
+    ConfigScope,
+    PricingScope,
+    CustomerGroupsService,
+    CustomerGroupsMapper,
+    PricingConfigLoader,
+    PricingQuoteService,
+    QuotesMapper,
+  ],
   exports: [PricingQuoteService],
 })
 export class PricingModule {}

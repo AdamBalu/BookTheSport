@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, Max, Min } from 'class-validator'
 
+import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
-import { CatalogueName, IncludeArchivedQuery, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
+import { CatalogueName, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
 import { SeasonDto } from '../resources/resources.dto'
 import { CourtSurfaceEnum } from '../resources/resources.enum'
 import { BookingPickModeEnum } from './activities.enum'
