@@ -12,6 +12,7 @@ import {
 } from 'src/api/endpoints/catalogue/catalogue'
 import { mockupTokens } from 'src/app/tokens'
 import { AppDialog } from 'src/components/AppDialog'
+import { FormDayMonthField } from 'src/components/form/FormDayMonthField'
 import { FormMultiSelectField } from 'src/components/form/FormMultiSelectField'
 import { FormSegmentField } from 'src/components/form/FormSegmentField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
@@ -175,8 +176,13 @@ export const ResourceDialog = ({ open, resource, activity, activities, resources
       {seasonal && (
         <SeasonFields>
           <Grid2>
-            <FormTextField control={control} name="seasonStart" label={t('catalogue.resource.seasonFrom')} onSurface />
-            <FormTextField control={control} name="seasonEnd" label={t('catalogue.resource.seasonTo')} onSurface />
+            <FormDayMonthField
+              control={control}
+              name="seasonStart"
+              label={t('catalogue.resource.seasonFrom')}
+              onSurface
+            />
+            <FormDayMonthField control={control} name="seasonEnd" label={t('catalogue.resource.seasonTo')} onSurface />
           </Grid2>
           <Typography variant="caption" component="p">
             {t('catalogue.resource.seasonHint')}

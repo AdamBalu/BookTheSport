@@ -4,12 +4,13 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 
-import { mockupTokens } from 'src/app/tokens'
-import { centreToday } from 'src/utils/localTime'
+import { trackHover } from 'src/app/motion'
+import { mockupTokens, tokens } from 'src/app/tokens'
+import { centreToday, DAY_MONTH_YEAR } from 'src/utils/localTime'
 
 import { CalendarDay } from './CalendarDay'
 import { CalendarHeader } from './CalendarHeader'
-import { DAYS_PER_WEEK } from './calendarLayout'
+import { DAYS_PER_WEEK, MONTHS_PER_ROW } from './calendarLayout'
 import { formatWeekday, isoDate } from './dateFormat'
 import { type DayDecoration, DayDecorationContext } from './dayDecoration'
 import { dateLocale, type Dayjs, dayjs } from './dayjs'
@@ -37,6 +38,26 @@ const Calendar = styled(DateCalendar)(({ theme }) => ({
   },
   '& .MuiDayCalendar-slideTransition, & .MuiPickersFadeTransitionGroup-root': { minHeight: 0, overflow: 'visible' },
   '& .MuiDayCalendar-header + div': { minHeight: 0, marginTop: space.dayGap },
+  '& .MuiMonthCalendar-root': {
+    display: 'grid',
+    gridTemplateColumns: `repeat(${MONTHS_PER_ROW.toString()}, minmax(0, 1fr))`,
+    gap: space.dayGap,
+    width: '100%',
+    padding: 0,
+  },
+  '& .MuiMonthCalendar-button': {
+    width: '100%',
+    height: tokens.space.minTarget,
+    borderRadius: space.dayRadius,
+    ...theme.typography.subtitle1,
+    ...trackHover('background-color'),
+    '&:hover, &:focus': { backgroundColor: theme.vars.palette.accentTint },
+    '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected:focus': {
+      backgroundColor: theme.vars.palette.primary.main,
+      color: theme.vars.palette.primary.contrastText,
+      fontWeight: tokens.type.label.weight,
+    },
+  },
 }))
 
 type AppDateCalendarProps = {
@@ -49,10 +70,17 @@ type AppDateCalendarProps = {
   maxDate?: Dayjs
   referenceDate?: Dayjs
   onMonthChange?: (month: Dayjs) => void
+  yearless?: boolean
 }
 
 // The days are zone-free wall-clock dates; only today (and so the past) is the centre's.
 const calendarDay = (day: Dayjs) => dayjs(isoDate(day))
+
+const DAY_VIEWS = ['day'] as const
+// A day of any year: the months of DAY_MONTH_YEAR, a month picked from the header, no year anywhere.
+const DAY_MONTH_VIEWS = ['month', 'day'] as const
+const yearStart = dayjs(`${String(DAY_MONTH_YEAR)}-01-01`)
+const yearEnd = yearStart.endOf('year')
 
 // A zone handed to the MUI calendar makes it convert every day it touches (dayjs `tz`, one `Intl` formatter per call),
 // which cost about 75 ms per open; the centre's today is marked through the day decoration instead.
@@ -66,10 +94,11 @@ export const AppDateCalendar = ({
   maxDate,
   referenceDate,
   onMonthChange,
+  yearless = false,
 }: AppDateCalendarProps) => {
   const { i18n } = useTranslation()
   const today = timezone === undefined ? undefined : dayjs(centreToday(timezone))
-  const earliest = disablePast && today && !minDate?.isAfter(today, 'day') ? today : minDate
+  const earliest = yearless ? yearStart : disablePast && today && !minDate?.isAfter(today, 'day') ? today : minDate
   const decorateDay = today ? (day: Dayjs) => ({ ...decorate(day), today: day.isSame(today, 'day') }) : decorate
   const reference = referenceDate ?? today
   return (
@@ -78,15 +107,17 @@ export const AppDateCalendar = ({
         <Calendar
           value={value && calendarDay(value)}
           minDate={earliest && calendarDay(earliest)}
-          maxDate={maxDate && calendarDay(maxDate)}
+          maxDate={yearless ? yearEnd : maxDate && calendarDay(maxDate)}
           referenceDate={reference && calendarDay(reference)}
           disablePast={today ? undefined : disablePast}
-          views={['day']}
+          views={yearless ? DAY_MONTH_VIEWS : DAY_VIEWS}
+          openTo="day"
+          monthsPerRow={MONTHS_PER_ROW}
           reduceAnimations
           slots={{ calendarHeader: CalendarHeader, day: CalendarDay }}
           dayOfWeekFormatter={(day) => formatWeekday(day, i18n.language)}
-          onChange={(day) => {
-            if (day) onChange(day)
+          onChange={(day, selection) => {
+            if (day && selection !== 'partial') onChange(day)
           }}
           onMonthChange={(month) => {
             onMonthChange?.(month)

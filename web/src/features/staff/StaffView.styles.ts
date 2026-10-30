@@ -1,4 +1,3 @@
-import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
@@ -23,10 +22,3 @@ export const Person = styled('div')(({ theme }) => ({
 }))
 
 export const Badges = styled('div')(({ theme }) => ({ display: 'flex', gap: theme.spacing(3) }))
-
-export const RoleCard = styled(Card)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-  '& > div': { display: 'flex', alignItems: 'center', gap: theme.spacing(layout.gap) },
-}))

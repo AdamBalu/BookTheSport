@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@mui/material'
 
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
+import { DAY_MONTH_YEAR } from 'src/utils/localTime'
 
 import { AppDateCalendar } from './AppDateCalendar'
 import { PopoverCalendar } from './AvailabilityDatePicker.styles'
 import { DateFieldFrame } from './DateFieldFrame'
-import { formatDate, isoDate } from './dateFormat'
+import { formatDate, formatDayMonth, isoDate } from './dateFormat'
 import { type Dayjs, dayjs } from './dayjs'
 
 type DatePickerFieldProps = {
@@ -20,14 +21,16 @@ type DatePickerFieldProps = {
   onSurface?: boolean
   error?: string
   clear?: { label: string; emptyText: string; onClear: () => void }
+  yearless?: boolean
 }
 
 const noDecoration = () => ({})
+const thisMonth = () => dayjs().year(DAY_MONTH_YEAR).startOf('month')
 
 // A calendar day (YYYY-MM-DD) in a form: a month calendar in a popover (a sheet on a phone, confirmed with "Použít").
 // With the centre's zone the calendar's today follows the centre's calendar; an empty value asks for a day. `clear`
 // makes the empty day a value (an open end): the field then reads `emptyText`, and a text button under the calendar
-// empties it.
+// empties it. `yearless` picks a day and month: the value is that day of DAY_MONTH_YEAR, shown as "30. 6.".
 export const DatePickerField = ({
   label,
   value,
@@ -38,6 +41,7 @@ export const DatePickerField = ({
   onSurface = false,
   error,
   clear,
+  yearless = false,
 }: DatePickerFieldProps) => {
   const { t, i18n } = useTranslation()
   const sheet = useSheetLayout()
@@ -68,14 +72,19 @@ export const DatePickerField = ({
       decorate={noDecoration}
       timezone={timezone}
       minDate={minDate === undefined ? undefined : dayjs(minDate)}
-      referenceDate={minDate === undefined ? (selected ?? undefined) : dayjs(minDate)}
+      referenceDate={minDate === undefined ? (selected ?? (yearless ? thisMonth() : undefined)) : dayjs(minDate)}
+      yearless={yearless}
     />
   )
 
   return (
     <DateFieldFrame
       label={label}
-      text={selected ? formatDate(selected, i18n.language) : (clear?.emptyText ?? t('components.date.choose'))}
+      text={
+        selected
+          ? (yearless ? formatDayMonth : formatDate)(selected, i18n.language)
+          : (clear?.emptyText ?? t(yearless ? 'components.date.chooseDayMonth' : 'components.date.choose'))
+      }
       anchorEl={anchorEl}
       onOpen={open}
       onClose={close}

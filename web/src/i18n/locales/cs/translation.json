@@ -98,12 +98,8 @@
       "centre_admin": "Správce centra"
     },
     "roleShort": {
-      "reception": "Provoz recepce",
-      "centre_admin": "Vše včetně nastavení"
-    },
-    "roleDescription": {
-      "reception": "Rezervace, check-in, zákazníci, platby na místě, dobití kreditu, studentský status a benefitní karty.",
-      "centre_admin": "Vše jako recepce a navíc nastavení, ceníky, personál, odpouštění storno poplatků, refundace a export."
+      "reception": "Rezervace a check-in",
+      "centre_admin": "Navíc nastavení a personál"
     },
     "permission": {
       "refund": "Refundace",
@@ -305,7 +301,10 @@
       "days_many": "{{count}} dne",
       "days_other": "{{count}} dní",
       "apply": "Použít",
-      "choose": "Vyberte datum"
+      "choose": "Vyberte datum",
+      "chooseDayMonth": "Vyberte den a měsíc",
+      "pickMonth": "{{month}}, vybrat měsíc",
+      "pickDay": "{{month}}, zpět na dny"
     },
     "time": {
       "open": "{{label}}: vybrat čas",
@@ -671,7 +670,7 @@
       "seasonFrom": "Sezóna od",
       "seasonTo": "Sezóna do",
       "seasonHint": "Den a měsíc, opakuje se každý rok. Sezóna může přecházet přes Nový rok, např. 1. 10.–30. 4.",
-      "seasonInvalid": "Zadejte den a měsíc, např. 1. 5.",
+      "seasonInvalid": "Vyberte den a měsíc.",
       "created": "Kurt {{name}} je přidaný.",
       "saved": "Kurt {{name}} je uložený.",
       "archived": "Kurt {{name}} je archivovaný.",
@@ -715,20 +714,17 @@
     },
     "centres": {
       "title": "Centra",
-      "summary_one": "{{count}} centrum · bez přístupu k osobním údajům zákazníků",
-      "summary_few": "{{count}} centra · bez přístupu k osobním údajům zákazníků",
-      "summary_many": "{{count}} center · bez přístupu k osobním údajům zákazníků",
-      "summary_other": "{{count}} center · bez přístupu k osobním údajům zákazníků",
+      "count_one": "{{count}} centrum",
+      "count_few": "{{count}} centra",
+      "count_many": "{{count}} center",
+      "count_other": "{{count}} center",
+      "suspendedCount_one": "{{count}} pozastavené",
+      "suspendedCount_few": "{{count}} pozastavená",
+      "suspendedCount_many": "{{count}} pozastavených",
+      "suspendedCount_other": "{{count}} pozastavených",
+      "summary": "{{centres}} · bez přístupu k osobním údajům zákazníků",
+      "summarySuspended": "{{centres}} · {{suspended}} · bez přístupu k osobním údajům zákazníků",
       "create": "Nové centrum",
-      "stats": {
-        "active": "Aktivní centra",
-        "suspended": "Pozastavená",
-        "system": "Stav systému",
-        "systemOk": "Vše v pořádku",
-        "systemDown": "Služba hlásí potíže",
-        "noValue": "—",
-        "unavailable": "Nepodařilo se načíst"
-      },
       "search": {
         "label": "Hledat centrum",
         "placeholder": "Hledat centrum nebo doménu…"
@@ -780,7 +776,6 @@
         "title": "Nic nenalezeno",
         "body": "Hledání ani zvolenému stavu neodpovídá žádné centrum."
       },
-      "privacyNote": "Osobní údaje zákazníků zde nevidíte.",
       "none": {
         "title": "Zatím tu není žádné centrum",
         "body": "První založíte tlačítkem „Nové centrum“."
@@ -973,6 +968,10 @@
       "manual": "Přiřazuje správce nebo recepce",
       "desk_verified": "Recepce zkontroluje doklad"
     },
+    "joinOptionCaption": {
+      "manual": "Recepce přidá a zvolí platnost",
+      "desk_verified": "Recepce ověří doklad, např. ISIC"
+    },
     "validity": {
       "permanent": "Trvale",
       "until_date": "Do {{date}}",
@@ -1001,17 +1000,6 @@
     "restore": "Obnovit",
     "restoreLabel": "Obnovit skupinu {{name}}",
     "archivedNote": "Do archivované skupiny nejde přidávat. Stávajícím členům platí do konce jejich platnosti.",
-    "explainer": {
-      "manual": {
-        "title": "Ručně s platností",
-        "text": "Recepce přidá zákazníka na kartě zákazníka a zvolí datum, do kdy ve skupině je, nebo „trvale“."
-      },
-      "desk_verified": {
-        "title": "Ověřením na recepci",
-        "text": "Recepce ověří doklad, například ISIC, a zadá jeho platnost. Do té doby se už nikdo neptá."
-      }
-    },
-    "note": "Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.",
     "created": "Skupina {{name}} je vytvořená.",
     "saved": "Skupina {{name}} je uložená.",
     "archived": "Skupina {{name}} je archivovaná.",
@@ -1032,7 +1020,7 @@
       },
       "untilDate": "Datum",
       "dayMonth": "Den a měsíc",
-      "dayMonthInvalid": "Zadejte den a měsíc, například 30. 6.",
+      "dayMonthInvalid": "Vyberte den a měsíc.",
       "months": "Počet měsíců",
       "monthsUnit": "měsíců",
       "monthsInvalid": "Zadejte celý počet měsíců od 1 do 60.",

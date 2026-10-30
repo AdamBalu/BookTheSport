@@ -25,6 +25,8 @@ describe('StaffDialog (invite)', () => {
     const { dialog } = renderInvite()
 
     expect(within(dialog).getByRole('radio', { name: /Reception/ })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: /Reception.*Bookings and check-in/ })).toBeInTheDocument()
+    expect(within(dialog).getByRole('radio', { name: /Centre admin.*Plus settings and staff/ })).toBeInTheDocument()
     expect(within(dialog).getByRole('switch', { name: /Refunds/ })).not.toBeChecked()
     expect(within(dialog).getByRole('switch', { name: /Export/ })).not.toBeChecked()
     expect(within(dialog).getByText('They set up two-factor sign-in when they first sign in.')).toBeInTheDocument()

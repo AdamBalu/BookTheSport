@@ -53,8 +53,7 @@ describe('CentresView', () => {
     expect(within(lipova).getByText('Suspended')).toBeInTheDocument()
     expect(within(lipova).getByRole('button', { name: 'Resume' })).toBeInTheDocument()
 
-    expect(screen.getByText("4 centres · no access to customers' personal data")).toBeInTheDocument()
-    expect(screen.getByText(/You do not see customers' personal data here/)).toBeInTheDocument()
+    expect(screen.getByText("4 centres · 1 suspended · no access to customers' personal data")).toBeInTheDocument()
   })
 
   it('shows the suspended badge and the day of the suspension in Czech', async () => {
@@ -65,6 +64,7 @@ describe('CentresView', () => {
     expect(within(lipova).getByText('Pozastaveno')).toBeInTheDocument()
     expect(within(lipova).getByText('od 1. 10. 2026')).toBeInTheDocument()
     expect(within(await row('Sportcentrum Jih')).getByText('CZK · čeština · Europe/Prague')).toBeInTheDocument()
+    expect(screen.getByText('4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků')).toBeInTheDocument()
   })
 
   it('filters by status with the chips and searches by name or domain', async () => {
@@ -114,6 +114,7 @@ describe('CentresView', () => {
 
     expect(await screen.findByRole('heading', { name: 'No centres yet' })).toBeInTheDocument()
     expect(screen.getByText('Create the first one with "New centre".')).toBeInTheDocument()
+    expect(await screen.findByText("0 centres · no access to customers' personal data")).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Nothing found' })).not.toBeInTheDocument()
   })
 
@@ -133,12 +134,24 @@ describe('CentresView', () => {
     expect(screen.queryByRole('heading', { name: 'No centres yet' })).not.toBeInTheDocument()
   })
 
-  it('shows a dash in the counts when the summary fails', async () => {
+  it.each([
+    [{ active: 3, suspended: 2 }, '5 center · 2 pozastavená · bez přístupu k osobním údajům zákazníků'],
+    [{ active: 0, suspended: 5 }, '5 center · 5 pozastavených · bez přístupu k osobním údajům zákazníků'],
+    [{ active: 2, suspended: 0 }, '2 centra · bez přístupu k osobním údajům zákazníků'],
+  ])('counts %j in the subtitle with Czech plurals', async (summary, text) => {
+    await act(() => getI18n().changeLanguage('cs'))
+    server.use(centresListHandler(), centresSummaryHandler(summary))
+    renderWithProviders(<CentresView />)
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it('leaves the counts out of the subtitle when the summary fails', async () => {
     server.use(centresListHandler(), centresSummaryFailsHandler())
     renderWithProviders(<CentresView />)
 
-    expect(await screen.findAllByText('Could not be loaded')).toHaveLength(2)
-    expect(screen.getAllByText('—')).toHaveLength(2)
+    await row('Sportcentrum Jih')
+    expect(screen.queryByText(/no access to customers' personal data/)).not.toBeInTheDocument()
   })
 
   it('suspends an active centre and resumes a suspended one', async () => {

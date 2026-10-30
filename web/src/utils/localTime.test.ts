@@ -1,13 +1,14 @@
 import {
   addDays,
   centreToday,
+  dateMmdd,
   formatLocalDate,
   formatLocalDay,
   formatMmdd,
   formatShortMinute,
   minuteOfDay,
+  mmddDate,
   parseMinute,
-  parseMmdd,
   wallClock,
 } from './localTime'
 
@@ -40,32 +41,14 @@ describe('wallClock', () => {
 
 describe('season days (MMDD)', () => {
   it.each([
-    ['1. 5.', 501],
-    ['30. 9.', 930],
-    ['1.5', 501],
-    ['1/10', 1001],
-    [' 31. 12. ', 1231],
-    ['29. 2.', 229],
-    ['0. 5.', null],
-    ['32. 1.', null],
-    ['31. 4.', null],
-    ['30. 2.', null],
-    ['1/13', null],
-    ['1. 0.', null],
-    ['1. 5. 2026', null],
-    ['', null],
-  ])('reads %j as %j', (text, mmdd) => {
-    expect(parseMmdd(text)).toBe(mmdd)
-  })
-
-  it.each([
-    [501, '1. 5.'],
-    [930, '30. 9.'],
-    [1231, '31. 12.'],
-    [229, '29. 2.'],
-  ])('writes %j as %j and reads it back', (mmdd, text) => {
+    [501, '1. 5.', '2024-05-01'],
+    [930, '30. 9.', '2024-09-30'],
+    [1231, '31. 12.', '2024-12-31'],
+    [229, '29. 2.', '2024-02-29'],
+  ])('writes %j as %j, as the calendar day %j and back', (mmdd, text, date) => {
     expect(formatMmdd(mmdd)).toBe(text)
-    expect(parseMmdd(formatMmdd(mmdd))).toBe(mmdd)
+    expect(mmddDate(mmdd)).toBe(date)
+    expect(dateMmdd(date)).toBe(mmdd)
   })
 })
 

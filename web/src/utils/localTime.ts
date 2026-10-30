@@ -96,19 +96,16 @@ export const centreToday = (timeZone: string, now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 
 const MMDD_MONTH = 100
-// 29 February is a valid season day; it reads as 28 February in a non-leap year.
-const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-const DAY_MONTH_PATTERN = /^(\d{1,2})\s*[./]\s*(\d{1,2})\s*\.?$/
+// A leap year, so 29 February is a day to pick; the api reads it as 28 February in a non-leap year.
+export const DAY_MONTH_YEAR = 2024
 
 // "1. 5." for a season day stored as MMDD (501).
 export const formatMmdd = (mmdd: number) => `${String(mmdd % MMDD_MONTH)}. ${String(Math.floor(mmdd / MMDD_MONTH))}.`
 
-// "1. 5.", "1.5" or "1/5" as MMDD; null when it is not a day of the year.
-export const parseMmdd = (text: string) => {
-  const match = DAY_MONTH_PATTERN.exec(text.trim())
-  if (!match) return null
-  const day = Number(match[1])
-  const month = Number(match[2])
-  const days = DAYS_IN_MONTH[month - 1]
-  return days !== undefined && day >= 1 && day <= days ? month * MMDD_MONTH + day : null
-}
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+
+// A yearless MMDD day as that day of DAY_MONTH_YEAR (501 → "2024-05-01"), and any YYYY-MM-DD back as MMDD.
+export const mmddDate = (mmdd: number) =>
+  `${String(DAY_MONTH_YEAR)}-${twoDigits(Math.floor(mmdd / MMDD_MONTH))}-${twoDigits(mmdd % MMDD_MONTH)}`
+
+export const dateMmdd = (date: string) => Number(date.slice(5, 7)) * MMDD_MONTH + Number(date.slice(8, 10))

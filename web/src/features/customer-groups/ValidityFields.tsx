@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { DatePickerField } from 'src/components/date/DatePickerField'
+import { FormDayMonthField } from 'src/components/form/FormDayMonthField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
@@ -74,11 +75,10 @@ export const ValidityFields = ({
       />
     ),
     yearly: (
-      <FormTextField
+      <FormDayMonthField
         control={control}
-        name="dayMonth"
+        name="untilMmdd"
         label={t('customerGroups.dialog.dayMonth')}
-        autoComplete="off"
         onChange={onRuleChange}
         onSurface
       />

@@ -5,7 +5,6 @@ import {
   customerGroupsCreateBodyNameMax,
   customerGroupsCreateBodyValidityMonthsMax,
 } from 'src/api/zod/customer-groups/customer-groups.zod'
-import { formatMmdd, parseMmdd } from 'src/utils/localTime'
 import { plainName } from 'src/utils/plainText'
 
 import { sameValidity } from './customerGroups.format'
@@ -19,17 +18,14 @@ const monthsValue = (text: string) => {
   return months >= 1 && months <= customerGroupsCreateBodyValidityMonthsMax ? months : null
 }
 
-// The validity's secondary input is kept as typed (G9: a date, "30. 6.", a month count); only the kind's own one counts.
-type ValidityValues = { kind: GroupValidityDto['kind']; untilDate: string; dayMonth: string; months: string }
+// The validity's secondary input as entered (G9: a date, a day and month, a month count); only the kind's own one counts.
+type ValidityValues = { kind: GroupValidityDto['kind']; untilDate: string; untilMmdd: number | null; months: string }
 
 // The rule the form describes, or null while its input is incomplete.
-export const draftValidity = ({ kind, untilDate, dayMonth, months }: ValidityValues): GroupValidityDto | null => {
+export const draftValidity = ({ kind, untilDate, untilMmdd, months }: ValidityValues): GroupValidityDto | null => {
   const rule: GroupValidityDto = { kind, untilDate: null, untilMmdd: null, months: null }
   if (kind === 'until_date') return untilDate === '' ? null : { ...rule, untilDate }
-  if (kind === 'yearly') {
-    const untilMmdd = parseMmdd(dayMonth)
-    return untilMmdd === null ? null : { ...rule, untilMmdd }
-  }
+  if (kind === 'yearly') return untilMmdd === null ? null : { ...rule, untilMmdd }
   if (kind === 'months') {
     const count = monthsValue(months)
     return count === null ? null : { ...rule, months: count }
@@ -43,7 +39,7 @@ export const groupSchema = CustomerGroupsCreateBody.pick({ joinRule: true })
     name: plainName(customerGroupsCreateBodyNameMax),
     kind: CustomerGroupsCreateBody.shape.validity.shape.kind,
     untilDate: z.string(),
-    dayMonth: z.string(),
+    untilMmdd: z.number().nullable(),
     months: z.string(),
     scope: z.enum(['new', 'existing']),
   })
@@ -52,7 +48,7 @@ export const groupSchema = CustomerGroupsCreateBody.pick({ joinRule: true })
     if (values.kind === 'until_date') {
       context.addIssue({ code: 'custom', path: ['untilDate'], message: 'validation.required' })
     } else if (values.kind === 'yearly') {
-      context.addIssue({ code: 'custom', path: ['dayMonth'], message: 'customerGroups.dialog.dayMonthInvalid' })
+      context.addIssue({ code: 'custom', path: ['untilMmdd'], message: 'customerGroups.dialog.dayMonthInvalid' })
     } else {
       context.addIssue({ code: 'custom', path: ['months'], message: 'customerGroups.dialog.monthsInvalid' })
     }
@@ -65,7 +61,7 @@ export const toGroupValues = (group: CustomerGroupDto | null, today: string): Gr
   joinRule: group?.joinRule === 'desk_verified' ? 'desk_verified' : 'manual',
   kind: group?.validity.kind ?? 'permanent',
   untilDate: group ? (group.validity.untilDate ?? '') : today,
-  dayMonth: group?.validity.untilMmdd ? formatMmdd(group.validity.untilMmdd) : '',
+  untilMmdd: group?.validity.untilMmdd ?? null,
   months: group?.validity.months ? String(group.validity.months) : '',
   scope: 'new',
 })

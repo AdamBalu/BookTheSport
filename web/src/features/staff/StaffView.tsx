@@ -4,15 +4,13 @@ import { Button, Typography } from '@mui/material'
 
 import { useStaffGetAll } from 'src/api/endpoints/staff/staff'
 import { useMe } from 'src/auth/useMe'
-import { Grid2 } from 'src/components/Grid2'
-import { AlertIcon, MailIcon, SettingsIcon, UsersIcon } from 'src/components/icons/icons'
+import { AlertIcon, MailIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 
 import { StaffDialog } from './StaffDialog'
 import { StaffTable } from './StaffTable'
 import { StaffTableSkeleton } from './StaffTableSkeleton'
-import { RoleCard } from './StaffView.styles'
 
 import type { StaffMemberDto } from 'src/api/model'
 
@@ -74,22 +72,6 @@ export const StaffView = () => {
         />
       )}
       {staff.isSuccess && <StaffTable members={staff.data.data} selfId={selfId} onEdit={openDialog} />}
-      <Grid2 stackOnPhone>
-        <RoleCard>
-          <div>
-            <UsersIcon />
-            <Typography variant="subtitle1">{t('staff.role.reception')}</Typography>
-          </div>
-          <Typography variant="caption">{t('staff.roleDescription.reception')}</Typography>
-        </RoleCard>
-        <RoleCard>
-          <div>
-            <SettingsIcon />
-            <Typography variant="subtitle1">{t('staff.role.centre_admin')}</Typography>
-          </div>
-          <Typography variant="caption">{t('staff.roleDescription.centre_admin')}</Typography>
-        </RoleCard>
-      </Grid2>
       <StaffDialog
         member={dialog.open ? dialog.member : null}
         open={dialog.open}

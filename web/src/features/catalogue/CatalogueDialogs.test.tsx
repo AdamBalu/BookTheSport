@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { pickDayMonth } from 'src/test/dayMonth'
 import { catalogueStore, HRISTE, NOHEJBAL, SQUASH, TENIS, uuidOf } from 'src/test/mocks/catalogue.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -55,8 +56,8 @@ describe('the court dialog', () => {
     await user.click(dialog.getByRole('button', { name: 'Surface: Not stated' }))
     await user.click(screen.getByRole('option', { name: 'Sand' }))
     await user.click(dialog.getByRole('switch', { name: /Only in season/ }))
-    await user.type(dialog.getByLabelText('Season from'), '1. 5.')
-    await user.type(dialog.getByLabelText('Season to'), '30. 9.')
+    await pickDayMonth(user, 'Season from', 'May', '1 May')
+    await pickDayMonth(user, 'Season to', 'September', '30 September')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Kurt 5 is added.')).toBeInTheDocument()
@@ -85,13 +86,11 @@ describe('the court dialog', () => {
     expect(dialog.getByRole('button', { name: 'Archive' })).toBeInTheDocument()
 
     await user.click(dialog.getByRole('switch', { name: /Only in season/ }))
-    await user.type(dialog.getByLabelText('Season from'), '31. 2.')
-    await user.type(dialog.getByLabelText('Season to'), '1. 3.')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
-    expect(await dialog.findByText('Enter a day and month, e.g. 1. 5.')).toBeInTheDocument()
+    expect(await dialog.findAllByText('Choose a day and month.')).toHaveLength(2)
 
-    await user.clear(dialog.getByLabelText('Season from'))
-    await user.type(dialog.getByLabelText('Season from'), '1. 3.')
+    await pickDayMonth(user, 'Season from', 'March', '1 March')
+    await pickDayMonth(user, 'Season to', 'March', '1 March')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
     expect(
       await dialog.findByText('The season needs a valid start and end that are not the same day.'),
@@ -109,8 +108,8 @@ describe('the court dialog', () => {
     expect(await dialog.findByText('One of the chosen sports already has a court with this name.')).toBeInTheDocument()
 
     await user.click(dialog.getByRole('switch', { name: /Only in season/ }))
-    await user.type(dialog.getByLabelText('Season from'), '1. 10.')
-    await user.type(dialog.getByLabelText('Season to'), '30. 4.')
+    await pickDayMonth(user, 'Season from', 'October', '1 October')
+    await pickDayMonth(user, 'Season to', 'April', '30 April')
     store.fail.next = { status: 400, code: 'INVALID_SEASON' }
     await user.click(dialog.getByRole('button', { name: 'Save' }))
     expect(

@@ -45,11 +45,6 @@ describe('CustomerGroupsView', () => {
     expect(members.getByText('Assigned by an admin or reception')).toBeInTheDocument()
     expect((await row(vsLiga.name)).getByText('Until 30/06/2027')).toBeInTheDocument()
     expect((await row(seniori.name)).getByText('94')).toBeInTheDocument()
-
-    expect(screen.getByText('Manually, with a validity')).toBeInTheDocument()
-    expect(
-      screen.getByText('A customer in several groups always pays the lowest price the price list offers them.'),
-    ).toBeInTheDocument()
   })
 
   it('keeps archived groups behind their tail and restores one', async () => {

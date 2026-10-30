@@ -5,13 +5,12 @@ import { keepPreviousData } from '@tanstack/react-query'
 
 import { usePlatformCentresGetAll, usePlatformCentresGetSummary } from 'src/api/endpoints/platform/platform'
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
-import { AdminNote } from 'src/components/AdminNote'
-import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon, ShieldIcon } from 'src/components/icons/icons'
+import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { Chips, PillChip } from 'src/components/PillChip.styles'
 import { StateView } from 'src/components/StateView'
 
-import { CentresStats } from './CentresStats'
+import { centresSummary } from './centre.format'
 import { CentresTable } from './CentresTable'
 import { CentresTableSkeleton } from './CentresTableSkeleton'
 import { SearchField, Toolbar } from './CentresView.styles'
@@ -54,7 +53,7 @@ export const CentresView = () => {
           <Typography variant="h1">{t('platform.centres.title')}</Typography>
           {summary && (
             <Typography variant="caption" component="p">
-              {t('platform.centres.summary', { count: summary.active + summary.suspended })}
+              {centresSummary(summary, t)}
             </Typography>
           )}
         </TitleBlock>
@@ -68,7 +67,6 @@ export const CentresView = () => {
           {t('platform.centres.create')}
         </Button>
       </PageHeader>
-      <CentresStats />
       <Toolbar>
         <SearchField
           value={search}
@@ -136,10 +134,6 @@ export const CentresView = () => {
         ) : (
           <CentresTable centres={centres.data.data} onInvite={setInviting} onRestore={setRestoring} />
         ))}
-      <AdminNote tone="accent">
-        <ShieldIcon />
-        {t('platform.centres.privacyNote')}
-      </AdminNote>
       <CreateCentreDialog
         open={creating}
         onClose={() => {

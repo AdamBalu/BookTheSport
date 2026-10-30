@@ -40,10 +40,10 @@ type GroupDialogProps = { open: boolean; group: CustomerGroupDto | null; onClose
 const JOIN_RULES = ['manual', 'desk_verified'] as const satisfies CreatableGroupJoinRule[]
 
 // Where an invalid rule belongs on the form: the kind's own input, or the kind itself.
-const VALIDITY_FIELD: Record<GroupValidityKind, 'untilDate' | 'dayMonth' | 'months' | 'kind'> = {
+const VALIDITY_FIELD: Record<GroupValidityKind, 'untilDate' | 'untilMmdd' | 'months' | 'kind'> = {
   permanent: 'kind',
   until_date: 'untilDate',
-  yearly: 'dayMonth',
+  yearly: 'untilMmdd',
   months: 'months',
   document: 'kind',
 }
@@ -63,11 +63,11 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
     resolver: zodResolver(groupSchema),
     values: toGroupValues(group, today),
   })
-  const [joinRule, kind, untilDate, dayMonth, months] = useWatch({
+  const [joinRule, kind, untilDate, untilMmdd, months] = useWatch({
     control,
-    name: ['joinRule', 'kind', 'untilDate', 'dayMonth', 'months'],
+    name: ['joinRule', 'kind', 'untilDate', 'untilMmdd', 'months'],
   })
-  const draft = draftValidity({ kind, untilDate, dayMonth, months })
+  const draft = draftValidity({ kind, untilDate, untilMmdd, months })
   const changed = group !== null && draft !== null && !sameValidity(draft, group.validity)
   const asksImpact = open && changed && group.memberCount > 0
   const impact = useGroupImpact(group?.id ?? '', asksImpact ? draft : null)
@@ -159,7 +159,7 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
             options={JOIN_RULES.map((value) => ({
               value,
               title: t(`customerGroups.joinRule.${value}`),
-              caption: t(`customerGroups.joinCaption.${value}`),
+              caption: t(`customerGroups.joinOptionCaption.${value}`),
             }))}
           />
           <Typography variant="caption" component="p">

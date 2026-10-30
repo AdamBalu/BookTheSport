@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 
+import { pickDayMonth } from 'src/test/dayMonth'
 import { clenove, groupsStore, seniori, studenti, vsichni } from 'src/test/mocks/customerGroups.mock'
 import { renderGroups, setUpGroupsSuite } from 'src/test/renderCustomerGroups'
 
@@ -20,9 +21,10 @@ const openNew = async (user: User) => {
   await user.type(dialog().getByLabelText('Name'), 'Junioři')
 }
 
-const typeDayMonth = async (user: User, text: string) => {
-  await user.clear(dialog().getByLabelText('Day and month'))
-  await user.type(dialog().getByLabelText('Day and month'), text)
+const DAYS = { '30. 6.': ['June', '30 June'], '31. 8.': ['August', '31 August'] } as const
+const pickYearly = (user: User, day: keyof typeof DAYS) => {
+  const [month, label] = DAYS[day]
+  return pickDayMonth(user, 'Day and month', month, label)
 }
 
 const recompute = () => dialog().getByRole('radio', { name: /Recalculate for existing members too/ })
@@ -47,14 +49,21 @@ describe('GroupDialog', () => {
   it.each([
     { option: 'Permanent', input: null, validity: { kind: 'permanent' } },
     { option: 'Until a date', input: null, validity: { kind: 'until_date', untilDate: '2026-10-30' } },
-    { option: 'Every year until', input: ['Day and month', '30. 6.'], validity: { kind: 'yearly', untilMmdd: 630 } },
+    { option: 'Every year until', input: null, validity: { kind: 'yearly', untilMmdd: 630 } },
     { option: 'Months from joining', input: ['Number of months', '12'], validity: { kind: 'months', months: 12 } },
   ] as const)('creates a manual group valid "$option"', async ({ option, input, validity }) => {
     const { user, store } = renderGroups()
     await openNew(user)
     expect(dialog().getByRole('radio', { name: /Manually/ })).toBeChecked()
+    expect(
+      dialog().getByRole('radio', { name: /Manually.*Reception adds them and sets the validity/ }),
+    ).toBeInTheDocument()
+    expect(
+      dialog().getByRole('radio', { name: /Verified at reception.*Reception checks a document, e.g. ISIC/ }),
+    ).toBeInTheDocument()
     expect(dialog().queryByRole('button', { name: 'Archive group' })).not.toBeInTheDocument()
     await pickKind(user, option)
+    if (option === 'Every year until') await pickYearly(user, '30. 6.')
     if (input) await user.type(dialog().getByLabelText(input[0]), input[1])
     await user.click(dialog().getByRole('button', { name: 'Create group' }))
 
@@ -118,7 +127,7 @@ describe('GroupDialog', () => {
     expect(dialog().queryByText(/Affects/)).not.toBeInTheDocument()
 
     await pickKind(user, 'Every year until')
-    await user.type(dialog().getByLabelText('Day and month'), '30. 6.')
+    await pickYearly(user, '30. 6.')
 
     expect(dialog().getByText('Previously: until the document expires')).toBeInTheDocument()
     const title = await dialog().findByText('Affects 612 customers in the group')
@@ -148,7 +157,7 @@ describe('GroupDialog', () => {
     const { user } = renderGroups(store)
     await openEdit(user, clenove.name)
     await pickKind(user, 'Every year until')
-    await user.type(dialog().getByLabelText('Day and month'), '30. 6.')
+    await pickYearly(user, '30. 6.')
     await user.click(await dialog().findByRole('radio', { name: /Recalculate for existing members too/ }))
     await user.click(dialog().getByRole('button', { name: 'Save changes' }))
 
@@ -192,7 +201,7 @@ describe('GroupDialog', () => {
     const { user, store } = renderGroups()
     await openEdit(user, studenti.name)
     await pickKind(user, 'Every year until')
-    await typeDayMonth(user, '30. 6.')
+    await pickYearly(user, '30. 6.')
     expect(
       await dialog().findByText('All 612 get a validity until 30/06/2027; 41 of them lose the group earlier'),
     ).toBeInTheDocument()
@@ -205,7 +214,7 @@ describe('GroupDialog', () => {
       endEarlierCount: 0,
       uniformValidUntil: '2027-08-31',
     }
-    await typeDayMonth(user, '31. 8.')
+    await pickYearly(user, '31. 8.')
 
     expect(dialog().getByRole('status', { name: 'Loading' })).toBeInTheDocument()
     expect(dialog().queryByText(/All 612/)).not.toBeInTheDocument()
@@ -220,7 +229,7 @@ describe('GroupDialog', () => {
     store.state.hold = next.hold
     await openEdit(user, clenove.name)
     await pickKind(user, 'Every year until')
-    await typeDayMonth(user, '31. 8.')
+    await pickYearly(user, '31. 8.')
     expect(dialog().getByRole('status', { name: 'Loading' })).toBeInTheDocument()
     expect(dialog().queryByText(/All 140/)).not.toBeInTheDocument()
     expect(dialog().getByText('Affects 148 customers in the group')).toBeInTheDocument()
@@ -234,7 +243,7 @@ describe('GroupDialog', () => {
     const { user } = renderGroups(store)
     await openEdit(user, clenove.name)
     await pickKind(user, 'Every year until')
-    await typeDayMonth(user, '30. 6.')
+    await pickYearly(user, '30. 6.')
 
     expect(await dialog().findByText('The group is archived. Restore it first.')).toBeInTheDocument()
     expect(dialog().queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument()
@@ -245,11 +254,11 @@ describe('GroupDialog', () => {
     const { user, store } = renderGroups()
     await openEdit(user, clenove.name)
     await pickKind(user, 'Every year until')
-    await typeDayMonth(user, '30. 6.')
+    await pickYearly(user, '30. 6.')
     await user.click(await dialog().findByRole('radio', { name: /Recalculate for existing members too/ }))
     expect(recompute()).toBeChecked()
 
-    await typeDayMonth(user, '31. 8.')
+    await pickYearly(user, '31. 8.')
     expect(await dialog().findByText(/^All 612 get a validity/)).toBeInTheDocument()
     expect(dialog().getByRole('radio', { name: /New members only/ })).toBeChecked()
     await user.click(dialog().getByRole('button', { name: 'Save changes' }))
@@ -266,7 +275,7 @@ describe('GroupDialog', () => {
     const { user } = renderGroups(store)
     await openEdit(user, clenove.name)
     await pickKind(user, 'Every year until')
-    await typeDayMonth(user, '30. 6.')
+    await pickYearly(user, '30. 6.')
 
     expect(
       await dialog().findByText("The recalculation would overlap a customer's other membership of the group"),
@@ -275,7 +284,7 @@ describe('GroupDialog', () => {
   })
 
   it.each([
-    { option: 'Every year until', dayMonth: '30. 6.' },
+    { option: 'Every year until', dayMonth: '30. 6.' as const },
     { option: 'Until a date', dayMonth: null },
   ])('says that recomputing $option changes no one when no member is affected', async ({ option, dayMonth }) => {
     const store = groupsStore([vsichni, clenove])
@@ -283,7 +292,7 @@ describe('GroupDialog', () => {
     const { user } = renderGroups(store)
     await openEdit(user, clenove.name)
     await pickKind(user, option)
-    if (dayMonth) await typeDayMonth(user, dayMonth)
+    if (dayMonth) await pickYearly(user, dayMonth)
     else {
       await user.click(dialog().getByRole('button', { name: 'Date: Choose a date' }))
       await user.click(screen.getByRole('gridcell', { name: '31 October' }))
@@ -294,11 +303,30 @@ describe('GroupDialog', () => {
     expect(dialog().queryByText(/from the day they were added/)).not.toBeInTheDocument()
   })
 
-  it('offers the plain keyboard for the day and month', async () => {
-    const { user } = renderGroups()
+  it('picks the day and month from a calendar without a year, 29 February included', async () => {
+    const { user, store } = renderGroups()
     await openNew(user)
     await pickKind(user, 'Every year until')
-    expect(dialog().getByLabelText('Day and month')).not.toHaveAttribute('inputmode', 'decimal')
+    expect(dialog().getByRole('button', { name: 'Day and month: Choose a day and month' })).toBeInTheDocument()
+
+    await pickDayMonth(user, 'Day and month', 'February', '29 February')
+    expect(dialog().getByRole('button', { name: 'Day and month: 29/02' })).toBeInTheDocument()
+    await user.click(dialog().getByRole('button', { name: 'Create group' }))
+
+    expect(await screen.findByText('The group Junioři is created.')).toBeInTheDocument()
+    expect(store.sent('POST', GROUPS)).toEqual([
+      expect.objectContaining({ validity: { kind: 'yearly', untilDate: null, untilMmdd: 229, months: null } }),
+    ])
+  })
+
+  it('asks for the day and month before creating a yearly group', async () => {
+    const { user, store } = renderGroups()
+    await openNew(user)
+    await pickKind(user, 'Every year until')
+    await user.click(dialog().getByRole('button', { name: 'Create group' }))
+
+    expect(await dialog().findByText('Choose a day and month.')).toBeInTheDocument()
+    expect(store.sent('POST', GROUPS)).toEqual([])
   })
 
   it('holds the dialog while a save or an archive runs, and runs only one of them', async () => {

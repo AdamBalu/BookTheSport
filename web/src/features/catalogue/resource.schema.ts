@@ -6,7 +6,6 @@ import {
   resourcesCreateBodyActivityIdsMax,
   resourcesCreateBodyNameMax,
 } from 'src/api/zod/catalogue/catalogue.zod'
-import { formatMmdd, parseMmdd } from 'src/utils/localTime'
 import { plainName } from 'src/utils/plainText'
 
 import type { CreateResourceDto, ResourceDto } from 'src/api/model'
@@ -17,7 +16,7 @@ export const SURFACE_CHOICES = [NO_SURFACE, ...Object.values(CourtSurface)] as c
 
 const PLACEMENTS = ['outdoor', 'indoor'] as const
 
-// The court dialog (G3); the season is two "d. m." texts while "Jen v sezóně" is on.
+// The court dialog (G3); the season is two days of the year (MMDD) while "Jen v sezóně" is on.
 export const resourceSchema = ResourcesCreateBody.pick({ floodlights: true })
   .extend({
     name: plainName(resourcesCreateBodyNameMax),
@@ -28,13 +27,12 @@ export const resourceSchema = ResourcesCreateBody.pick({ floodlights: true })
     surface: z.enum(SURFACE_CHOICES),
     placement: z.enum(PLACEMENTS),
     seasonal: z.boolean(),
-    seasonStart: z.string(),
-    seasonEnd: z.string(),
+    seasonStart: z.number().nullable(),
+    seasonEnd: z.number().nullable(),
   })
   .superRefine((values, context) => {
     if (!values.seasonal) return
-    const start = parseMmdd(values.seasonStart)
-    const end = parseMmdd(values.seasonEnd)
+    const { seasonStart: start, seasonEnd: end } = values
     if (start === null) {
       context.addIssue({ code: 'custom', path: ['seasonStart'], message: 'catalogue.resource.seasonInvalid' })
     }
@@ -54,13 +52,12 @@ export const toResourceValues = (resource: ResourceDto | null, activityId: strin
   placement: resource?.indoor ? 'indoor' : 'outdoor',
   floodlights: resource?.floodlights ?? false,
   seasonal: (resource?.season ?? null) !== null,
-  seasonStart: resource?.season ? formatMmdd(resource.season.startMmdd) : '',
-  seasonEnd: resource?.season ? formatMmdd(resource.season.endMmdd) : '',
+  seasonStart: resource?.season?.startMmdd ?? null,
+  seasonEnd: resource?.season?.endMmdd ?? null,
 })
 
 export const resourceBody = (values: ResourceValues): CreateResourceDto => {
-  const start = parseMmdd(values.seasonStart)
-  const end = parseMmdd(values.seasonEnd)
+  const { seasonStart: start, seasonEnd: end } = values
   return {
     name: values.name.trim(),
     activityIds: values.activityIds,

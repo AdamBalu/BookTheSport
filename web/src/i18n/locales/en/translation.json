@@ -96,12 +96,8 @@
       "centre_admin": "Centre admin"
     },
     "roleShort": {
-      "reception": "Front-desk work",
-      "centre_admin": "Everything incl. settings"
-    },
-    "roleDescription": {
-      "reception": "Bookings, check-in, customers, payments on site, credit top-ups, student status and benefit cards.",
-      "centre_admin": "Everything reception does, plus settings, price lists, staff, waiving cancellation fees, refunds and export."
+      "reception": "Bookings and check-in",
+      "centre_admin": "Plus settings and staff"
     },
     "permission": {
       "refund": "Refunds",
@@ -300,7 +296,10 @@
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
       "apply": "Apply",
-      "choose": "Choose a date"
+      "choose": "Choose a date",
+      "chooseDayMonth": "Choose a day and month",
+      "pickMonth": "{{month}}, choose a month",
+      "pickDay": "{{month}}, back to days"
     },
     "time": {
       "open": "{{label}}: choose a time",
@@ -658,7 +657,7 @@
       "seasonFrom": "Season from",
       "seasonTo": "Season to",
       "seasonHint": "Day and month, repeated every year. A season may run over the New Year, e.g. 1. 10.–30. 4.",
-      "seasonInvalid": "Enter a day and month, e.g. 1. 5.",
+      "seasonInvalid": "Choose a day and month.",
       "created": "{{name}} is added.",
       "saved": "{{name}} is saved.",
       "archived": "{{name}} is archived.",
@@ -702,18 +701,13 @@
     },
     "centres": {
       "title": "Centres",
-      "summary_one": "{{count}} centre · no access to customers' personal data",
-      "summary_other": "{{count}} centres · no access to customers' personal data",
+      "count_one": "{{count}} centre",
+      "count_other": "{{count}} centres",
+      "suspendedCount_one": "{{count}} suspended",
+      "suspendedCount_other": "{{count}} suspended",
+      "summary": "{{centres}} · no access to customers' personal data",
+      "summarySuspended": "{{centres}} · {{suspended}} · no access to customers' personal data",
       "create": "New centre",
-      "stats": {
-        "active": "Active centres",
-        "suspended": "Suspended",
-        "system": "System status",
-        "systemOk": "All good",
-        "systemDown": "The service reports problems",
-        "noValue": "—",
-        "unavailable": "Could not be loaded"
-      },
       "search": {
         "label": "Search centres",
         "placeholder": "Search a centre or domain…"
@@ -765,7 +759,6 @@
         "title": "Nothing found",
         "body": "No centre matches the search or the chosen status."
       },
-      "privacyNote": "You do not see customers' personal data here.",
       "none": {
         "title": "No centres yet",
         "body": "Create the first one with \"New centre\"."
@@ -956,6 +949,10 @@
       "manual": "Assigned by an admin or reception",
       "desk_verified": "Reception checks a document"
     },
+    "joinOptionCaption": {
+      "manual": "Reception adds them and sets the validity",
+      "desk_verified": "Reception checks a document, e.g. ISIC"
+    },
     "validity": {
       "permanent": "Permanent",
       "until_date": "Until {{date}}",
@@ -978,17 +975,6 @@
     "restore": "Restore",
     "restoreLabel": "Restore group {{name}}",
     "archivedNote": "No one can be added to an archived group. Its members keep it until their validity ends.",
-    "explainer": {
-      "manual": {
-        "title": "Manually, with a validity",
-        "text": "Reception adds the customer on the customer card and picks the date they stay in the group until, or “permanent”."
-      },
-      "desk_verified": {
-        "title": "Verified at reception",
-        "text": "Reception checks a document, such as an ISIC card, and enters its expiry. Until then nobody asks again."
-      }
-    },
-    "note": "A customer in several groups always pays the lowest price the price list offers them.",
     "created": "The group {{name}} is created.",
     "saved": "The group {{name}} is saved.",
     "archived": "The group {{name}} is archived.",
@@ -1009,7 +995,7 @@
       },
       "untilDate": "Date",
       "dayMonth": "Day and month",
-      "dayMonthInvalid": "Enter a day and month, such as 30. 6.",
+      "dayMonthInvalid": "Choose a day and month.",
       "months": "Number of months",
       "monthsUnit": "months",
       "monthsInvalid": "Enter a whole number of months from 1 to 60.",

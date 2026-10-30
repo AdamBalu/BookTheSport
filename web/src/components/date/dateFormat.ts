@@ -22,6 +22,8 @@ export const isoDate = (day: Dayjs) => day.format('YYYY-MM-DD')
 export const formatMonth = (day: Dayjs, locale: string) =>
   capitalize(format(locale, { month: 'long', year: 'numeric' })(day))
 
+export const formatMonthName = (day: Dayjs, locale: string) => capitalize(format(locale, { month: 'long' })(day))
+
 export const formatWeekday = (day: Dayjs, locale: string) => capitalize(format(locale, { weekday: 'short' })(day))
 
 export const formatDayLabel = (day: Dayjs, locale: string) => format(locale, { day: 'numeric', month: 'long' })(day)
