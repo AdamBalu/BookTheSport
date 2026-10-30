@@ -1,0 +1,216 @@
+import { Injectable } from '@nestjs/common'
+
+import {
+  CancellationPolicy,
+  CancellationTier,
+  CentreSettings,
+  Currency,
+  FeeKind,
+  Prisma,
+  RefundTarget,
+  TimeUnit,
+} from '../../../generated/prisma'
+import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { BookingRulesDto, NoShowFeeDto, SaveBookingRulesDto, SaveTierDto, TierDto } from './booking-rules.dto'
+import { FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
+
+/** The `CentreSettings` columns the rules form edits (customer-booking design §2.5). */
+export type BookingSettingsFields = Pick<
+  CentreSettings,
+  'holdMinutes' | 'lateCancelLimitCount' | 'lateCancelPeriodDays' | 'lateCancelDepositMinor'
+>
+
+export type PolicyWithTiers = CancellationPolicy & { tiers: CancellationTier[] }
+
+export interface BookingRulesExtra {
+  currency: Currency
+  policy: PolicyWithTiers
+  activityIds: string[]
+  groupIds: string[]
+  trustedProfileCount: number
+}
+
+interface PolicyCreateExtra {
+  centreId: string
+  supersedesId: string
+  updatedBy: string
+}
+
+/** A tier as it is compared and audited: the threshold in its unit and the fee. */
+export interface TierValues {
+  beforeStart: number
+  unit: TimeUnit
+  feeKind: FeeKind
+  feeValue: number
+}
+
+/** A policy version's content: what a save compares to decide whether it supersedes the current one. */
+export interface PolicyContent {
+  refundTarget: RefundTarget
+  /** By threshold, the largest first. */
+  tiers: TierValues[]
+  noShow: { feeKind: FeeKind; feeValue: number }
+}
+
+const CURRENCIES: Record<Currency, CurrencyEnum> = { CZK: CurrencyEnum.CZK, EUR: CurrencyEnum.EUR }
+
+const TIME_UNITS: Record<TimeUnit, TimeUnitEnum> = {
+  [TimeUnit.minutes]: TimeUnitEnum.MINUTES,
+  [TimeUnit.hours]: TimeUnitEnum.HOURS,
+  [TimeUnit.days]: TimeUnitEnum.DAYS,
+}
+
+const UNITS_OF_DTO: Record<TimeUnitEnum, TimeUnit> = {
+  [TimeUnitEnum.MINUTES]: TimeUnit.minutes,
+  [TimeUnitEnum.HOURS]: TimeUnit.hours,
+  [TimeUnitEnum.DAYS]: TimeUnit.days,
+}
+
+const FEE_KINDS: Record<FeeKind, FeeKindEnum> = {
+  [FeeKind.percent]: FeeKindEnum.PERCENT,
+  [FeeKind.fixed]: FeeKindEnum.FIXED,
+}
+
+const FEE_KINDS_OF_DTO: Record<FeeKindEnum, FeeKind> = {
+  [FeeKindEnum.PERCENT]: FeeKind.percent,
+  [FeeKindEnum.FIXED]: FeeKind.fixed,
+}
+
+const REFUND_TARGETS: Record<RefundTarget, RefundTargetEnum> = {
+  [RefundTarget.credit]: RefundTargetEnum.CREDIT,
+  [RefundTarget.original_method]: RefundTargetEnum.ORIGINAL_METHOD,
+}
+
+const REFUND_TARGETS_OF_DTO: Record<RefundTargetEnum, RefundTarget> = {
+  [RefundTargetEnum.CREDIT]: RefundTarget.credit,
+  [RefundTargetEnum.ORIGINAL_METHOD]: RefundTarget.original_method,
+}
+
+/** The targets a policy may take before online payments exist (design §2.4). */
+const SELECTABLE_REFUND_TARGETS = [RefundTargetEnum.CREDIT]
+
+const UNIT_MINUTES: Record<TimeUnit, number> = { [TimeUnit.minutes]: 1, [TimeUnit.hours]: 60, [TimeUnit.days]: 1440 }
+
+/** A threshold in minutes: tiers are distinct and ordered by it, whatever unit each one is written in. */
+export const thresholdMinutes = (tier: Pick<TierValues, 'beforeStart' | 'unit'>): number =>
+  tier.beforeStart * UNIT_MINUTES[tier.unit]
+
+/** The largest threshold first (the mockup's order); equal minutes keep their order. */
+const byThresholdDescending = (a: TierValues, b: TierValues): number => thresholdMinutes(b) - thresholdMinutes(a)
+
+/** Converts the booking rules between the Prisma rows and the DTOs (customer-booking design §4). */
+@Injectable()
+export class BookingRulesMapper {
+  mapBookingRulesToDto(settings: BookingSettingsFields, extra: BookingRulesExtra): BookingRulesDto {
+    const content = this.mapPolicyToContent(extra.policy)
+    return {
+      currency: CURRENCIES[extra.currency],
+      holdMinutes: settings.holdMinutes,
+      payLater: {
+        activityIds: extra.activityIds,
+        groupIds: extra.groupIds,
+        trustedProfileCount: extra.trustedProfileCount,
+      },
+      cancellation: {
+        policyId: extra.policy.id,
+        refundTarget: REFUND_TARGETS[content.refundTarget],
+        refundTargets: SELECTABLE_REFUND_TARGETS,
+        tiers: content.tiers.map((tier) => this.mapTierToDto(tier)),
+        noShow: this.mapNoShowToDto(content.noShow),
+      },
+      lateCancel: {
+        count: settings.lateCancelLimitCount,
+        periodDays: settings.lateCancelPeriodDays,
+        depositMinor: settings.lateCancelDepositMinor,
+      },
+    }
+  }
+
+  /** A stored version's content; the tiers by threshold, the largest first. */
+  mapPolicyToContent(policy: PolicyWithTiers): PolicyContent {
+    const noShow = policy.tiers.find((tier) => tier.noShow)
+    // The partial unique `booking_cancellation_tier_one_no_show` and every write keep exactly one no-show tier.
+    if (!noShow) throw new Error(`Cancellation policy ${policy.id} has no no-show tier.`)
+    const tiers = policy.tiers
+      .filter((tier) => !tier.noShow)
+      .map((tier) => ({
+        // The `booking_cancellation_tier_shape` CHECK: a tier that is not the no-show one has its threshold.
+        beforeStart: tier.beforeStart ?? 0,
+        unit: tier.beforeStartUnit ?? TimeUnit.hours,
+        feeKind: tier.feeKind,
+        feeValue: tier.feeValue,
+      }))
+    return {
+      refundTarget: policy.refundTarget,
+      tiers: tiers.sort(byThresholdDescending),
+      noShow: { feeKind: noShow.feeKind, feeValue: noShow.feeValue },
+    }
+  }
+
+  /** The saved form's content, ordered as stored versions are. */
+  mapPolicyContentFromDto(dto: SaveBookingRulesDto): PolicyContent {
+    const { refundTarget, tiers, noShow } = dto.cancellation
+    return {
+      refundTarget: REFUND_TARGETS_OF_DTO[refundTarget],
+      tiers: tiers.map((tier) => this.mapTierFromDto(tier)).sort(byThresholdDescending),
+      noShow: { feeKind: FEE_KINDS_OF_DTO[noShow.feeKind], feeValue: noShow.feeValue },
+    }
+  }
+
+  mapTierFromDto(tier: SaveTierDto): TierValues {
+    return {
+      beforeStart: tier.beforeStart,
+      unit: UNITS_OF_DTO[tier.unit],
+      feeKind: FEE_KINDS_OF_DTO[tier.feeKind],
+      feeValue: tier.feeValue,
+    }
+  }
+
+  createBookingSettingsFromDto(dto: SaveBookingRulesDto): BookingSettingsFields {
+    return {
+      holdMinutes: dto.holdMinutes,
+      lateCancelLimitCount: dto.lateCancel.count,
+      lateCancelPeriodDays: dto.lateCancel.periodDays,
+      lateCancelDepositMinor: dto.lateCancel.depositMinor,
+    }
+  }
+
+  /** A superseding version with its tiers and its no-show tier, created nested (they take the policy's centre). */
+  createCancellationPolicyFromDto(
+    content: PolicyContent,
+    extra: PolicyCreateExtra,
+  ): Prisma.CancellationPolicyUncheckedCreateInput {
+    const { centreId, updatedBy } = extra
+    return {
+      centreId,
+      supersedesId: extra.supersedesId,
+      refundTarget: content.refundTarget,
+      updatedBy,
+      tiers: {
+        create: [
+          ...content.tiers.map((tier) => ({
+            beforeStart: tier.beforeStart,
+            beforeStartUnit: tier.unit,
+            feeKind: tier.feeKind,
+            feeValue: tier.feeValue,
+            updatedBy,
+          })),
+          { feeKind: content.noShow.feeKind, feeValue: content.noShow.feeValue, noShow: true, updatedBy },
+        ],
+      },
+    }
+  }
+
+  private mapTierToDto(tier: TierValues): TierDto {
+    return {
+      beforeStart: tier.beforeStart,
+      unit: TIME_UNITS[tier.unit],
+      feeKind: FEE_KINDS[tier.feeKind],
+      feeValue: tier.feeValue,
+    }
+  }
+
+  private mapNoShowToDto(noShow: PolicyContent['noShow']): NoShowFeeDto {
+    return { feeKind: FEE_KINDS[noShow.feeKind], feeValue: noShow.feeValue }
+  }
+}

@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common'
 
+import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
 import { CatalogueModule } from '../catalogue/catalogue.module'
 import { CustomerModule } from '../customer/customer.module'
 import { PricingModule } from '../pricing/pricing.module'
 import { SalesModule } from '../sales/sales.module'
+import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { BookingAvailabilityController } from './availability/booking-availability.controller'
 import { BookingAvailabilityMapper } from './availability/booking-availability.mapper'
@@ -16,6 +18,9 @@ import { BookingCheckoutService } from './bookings/checkout.service'
 import { BookingEligibilityService } from './bookings/eligibility.service'
 import { HoldExpiryService } from './bookings/hold-expiry.service'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
+import { BookingRulesController } from './rules/booking-rules.controller'
+import { BookingRulesMapper } from './rules/booking-rules.mapper'
+import { BookingRulesService } from './rules/booking-rules.service'
 
 /**
  * Customer booking (customer-booking design: BKG-1–18, XC-7, XC-12, PRC-7). T1 lands the foundations: the schema, the
@@ -25,8 +30,8 @@ import { MyBookingsMapper } from './me/my-bookings.mapper'
  * reachable (depcruise `booking-public-surface`).
  */
 @Module({
-  imports: [AuthModule, CatalogueModule, CustomerModule, PricingModule, SalesModule, TenancyModule],
-  controllers: [BookingAvailabilityController, BookingsController],
+  imports: [AuditModule, AuthModule, CatalogueModule, CustomerModule, PricingModule, SalesModule, TenancyModule],
+  controllers: [BookingAvailabilityController, BookingsController, BookingRulesController],
   providers: [
     BookingEligibilityService,
     BookingCheckoutService,
@@ -36,6 +41,9 @@ import { MyBookingsMapper } from './me/my-bookings.mapper'
     BookingsMapper,
     MyBookingsMapper,
     HoldExpiryService,
+    ConfigScope,
+    BookingRulesService,
+    BookingRulesMapper,
   ],
 })
 export class BookingModule {}

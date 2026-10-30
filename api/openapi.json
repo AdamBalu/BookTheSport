@@ -593,6 +593,86 @@
         ]
       }
     },
+    "/booking/rules": {
+      "get": {
+        "operationId": "BookingRules_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRulesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-rules"
+        ]
+      },
+      "put": {
+        "operationId": "BookingRules_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBookingRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRulesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-rules"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -6615,6 +6695,364 @@
           "fee",
           "qrToken",
           "emailQueued"
+        ]
+      },
+      "BookingRulesPayLaterDto": {
+        "type": "object",
+        "properties": {
+          "activityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "trustedProfileCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activityIds",
+          "groupIds",
+          "trustedProfileCount"
+        ]
+      },
+      "RefundTarget": {
+        "type": "string",
+        "enum": [
+          "credit",
+          "original_method"
+        ]
+      },
+      "TimeUnit": {
+        "type": "string",
+        "enum": [
+          "minutes",
+          "hours",
+          "days"
+        ]
+      },
+      "FeeKind": {
+        "type": "string",
+        "enum": [
+          "percent",
+          "fixed"
+        ]
+      },
+      "TierDto": {
+        "type": "object",
+        "properties": {
+          "beforeStart": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimeUnit"
+              }
+            ]
+          },
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "beforeStart",
+          "unit",
+          "feeKind",
+          "feeValue"
+        ]
+      },
+      "NoShowFeeDto": {
+        "type": "object",
+        "properties": {
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "feeKind",
+          "feeValue"
+        ]
+      },
+      "BookingRulesCancellationDto": {
+        "type": "object",
+        "properties": {
+          "policyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "refundTarget": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "refundTargets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundTarget"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TierDto"
+            }
+          },
+          "noShow": {
+            "$ref": "#/components/schemas/NoShowFeeDto"
+          }
+        },
+        "required": [
+          "policyId",
+          "refundTarget",
+          "refundTargets",
+          "tiers",
+          "noShow"
+        ]
+      },
+      "LateCancelDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "periodDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "depositMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "count",
+          "periodDays",
+          "depositMinor"
+        ]
+      },
+      "BookingRulesDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "holdMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60
+          },
+          "payLater": {
+            "$ref": "#/components/schemas/BookingRulesPayLaterDto"
+          },
+          "cancellation": {
+            "$ref": "#/components/schemas/BookingRulesCancellationDto"
+          },
+          "lateCancel": {
+            "$ref": "#/components/schemas/LateCancelDto"
+          }
+        },
+        "required": [
+          "currency",
+          "holdMinutes",
+          "payLater",
+          "cancellation",
+          "lateCancel"
+        ]
+      },
+      "SavePayLaterDto": {
+        "type": "object",
+        "properties": {
+          "activityIds": {
+            "maxItems": 50,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "groupIds": {
+            "maxItems": 50,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "activityIds",
+          "groupIds"
+        ]
+      },
+      "SaveTierDto": {
+        "type": "object",
+        "properties": {
+          "beforeStart": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimeUnit"
+              }
+            ]
+          },
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "beforeStart",
+          "unit",
+          "feeKind",
+          "feeValue"
+        ]
+      },
+      "SaveNoShowFeeDto": {
+        "type": "object",
+        "properties": {
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "feeKind",
+          "feeValue"
+        ]
+      },
+      "SaveCancellationDto": {
+        "type": "object",
+        "properties": {
+          "refundTarget": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "tiers": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveTierDto"
+            }
+          },
+          "noShow": {
+            "$ref": "#/components/schemas/SaveNoShowFeeDto"
+          }
+        },
+        "required": [
+          "refundTarget",
+          "tiers",
+          "noShow"
+        ]
+      },
+      "SaveLateCancelDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "periodDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "depositMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "count",
+          "periodDays",
+          "depositMinor"
+        ]
+      },
+      "SaveBookingRulesDto": {
+        "type": "object",
+        "properties": {
+          "holdMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 60
+          },
+          "payLater": {
+            "$ref": "#/components/schemas/SavePayLaterDto"
+          },
+          "cancellation": {
+            "$ref": "#/components/schemas/SaveCancellationDto"
+          },
+          "lateCancel": {
+            "$ref": "#/components/schemas/SaveLateCancelDto"
+          }
+        },
+        "required": [
+          "holdMinutes",
+          "payLater",
+          "cancellation",
+          "lateCancel"
         ]
       },
       "SeasonDto": {

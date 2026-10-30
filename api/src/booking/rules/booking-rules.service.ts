@@ -1,0 +1,251 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { FeeKind, GroupJoinRule, RefundTarget } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { ConfigScope } from '../../tenancy/config-scope'
+import { BookingRulesDto, PERCENT_MAX, SaveBookingRulesDto } from './booking-rules.dto'
+import {
+  BookingRulesMapper,
+  BookingSettingsFields,
+  PolicyContent,
+  PolicyWithTiers,
+  thresholdMinutes,
+  TierValues,
+} from './booking-rules.mapper'
+
+/** The settings columns the rules form edits, each audited by name when it changes (ADR-0028). */
+const SETTINGS_FIELDS = [
+  'holdMinutes',
+  'lateCancelLimitCount',
+  'lateCancelPeriodDays',
+  'lateCancelDepositMinor',
+] as const satisfies readonly (keyof BookingSettingsFields)[]
+
+/** The pay-later flag of the live items, by sort order (archived ones keep theirs for a restore). */
+const LIVE_BY_SORT_ORDER = {
+  where: { archivedAt: null },
+  orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }],
+  select: { id: true, payLaterAllowed: true } as const,
+}
+
+const invalidTiers = (message: string, details?: string[]) =>
+  new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_CANCELLATION_TIERS, message, details)
+
+const notFound = (message: string) => new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, message)
+
+/**
+ * 400 INVALID_CANCELLATION_TIERS: thresholds distinct after normalisation to minutes (`details`: the 0-based positions
+ * in the request of every tier sharing a threshold, so the form rings each of them), and a percent fee at most 100 %.
+ */
+function assertValidTiers(tiers: TierValues[], noShow: PolicyContent['noShow']): void {
+  const positions = new Map<number, number[]>()
+  tiers.forEach((tier, index) => {
+    const minutes = thresholdMinutes(tier)
+    positions.set(minutes, [...(positions.get(minutes) ?? []), index])
+  })
+  const duplicates = [...positions.values()].filter((indexes) => indexes.length > 1).flat()
+  if (duplicates.length > 0) {
+    throw invalidTiers('Two cancellation tiers have the same threshold.', duplicates.sort((a, b) => a - b).map(String))
+  }
+  if ([...tiers, noShow].some((fee) => fee.feeKind === FeeKind.percent && fee.feeValue > PERCENT_MAX)) {
+    throw invalidTiers('A percentage fee must be between 0 and 100 %.')
+  }
+}
+
+/** The audit record of a policy version's content (ids, minutes and amounts only). */
+const auditContent = (content: PolicyContent): Record<string, unknown> => ({
+  refundTarget: content.refundTarget,
+  tiers: content.tiers,
+  noShow: content.noShow,
+})
+
+const sameContent = (a: PolicyContent, b: PolicyContent): boolean =>
+  JSON.stringify(auditContent(a)) === JSON.stringify(auditContent(b))
+
+/**
+ * BKG-4, BKG-5, BKG-6, BKG-7: the centre's booking rules (customer-booking design §2.4–2.6, §5.5). Runs in the request
+ * transaction; the save takes the configuration lock first (it writes activities and customer groups too) and writes
+ * and audits only what changed.
+ */
+@Injectable()
+export class BookingRulesService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly scope: ConfigScope,
+    private readonly centres: CentreContextStore,
+    private readonly audit: AuditService,
+    private readonly mapper: BookingRulesMapper,
+  ) {}
+
+  async get(): Promise<BookingRulesDto> {
+    const centreId = this.scope.centreId()
+    const settings = await this.txHost.tx.centreSettings.findUniqueOrThrow({ where: { centreId } })
+    const policy = await this.currentPolicy()
+    const activities = await this.txHost.tx.activity.findMany(LIVE_BY_SORT_ORDER)
+    const groups = await this.txHost.tx.customerGroup.findMany(LIVE_BY_SORT_ORDER)
+    const trustedProfileCount = await this.txHost.tx.customerProfile.count({
+      where: { trustedPayLater: true, deletedAt: null },
+    })
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A booking rules route needs a resolved centre (CentreScope required).')
+    return this.mapper.mapBookingRulesToDto(settings, {
+      currency: centre.currency,
+      policy,
+      activityIds: activities.filter((activity) => activity.payLaterAllowed).map((activity) => activity.id),
+      groupIds: groups.filter((group) => group.payLaterAllowed).map((group) => group.id),
+      trustedProfileCount,
+    })
+  }
+
+  /**
+   * The whole form. Validated before anything is written: the tiers (400), the refund target (409), the pay-later ids
+   * (404 unknown or foreign, 409 archived or the default group). Then the changed settings, the changed pay-later flags
+   * and, when the tiers, the no-show fee or the target changed, a superseding policy version.
+   */
+  async save(dto: SaveBookingRulesDto): Promise<BookingRulesDto> {
+    await this.scope.lock()
+    const content = this.mapper.mapPolicyContentFromDto(dto)
+    assertValidTiers(
+      dto.cancellation.tiers.map((tier) => this.mapper.mapTierFromDto(tier)),
+      content.noShow,
+    )
+    if (content.refundTarget !== RefundTarget.credit) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.REFUND_TARGET_UNAVAILABLE,
+        'Refunds to the original payment method are available once online payments are enabled.',
+      )
+    }
+    await this.assertPayLaterIds(dto.payLater.activityIds, dto.payLater.groupIds)
+    await this.saveSettings(this.mapper.createBookingSettingsFromDto(dto))
+    await this.savePayLater(dto.payLater.activityIds, dto.payLater.groupIds)
+    await this.savePolicy(content)
+    return this.get()
+  }
+
+  private currentPolicy(): Promise<PolicyWithTiers> {
+    return this.txHost.tx.cancellationPolicy.findFirstOrThrow({
+      where: { archivedAt: null },
+      include: { tiers: { orderBy: { id: 'asc' } } },
+    })
+  }
+
+  private async assertPayLaterIds(activityIds: string[], groupIds: string[]): Promise<void> {
+    const activities = await this.txHost.tx.activity.findMany({
+      where: { id: { in: activityIds } },
+      select: { archivedAt: true },
+    })
+    if (activities.length !== activityIds.length) throw notFound('The activity was not found.')
+    if (activities.some((activity) => activity.archivedAt !== null)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED,
+        'An archived activity cannot offer pay later.',
+      )
+    }
+    const groups = await this.txHost.tx.customerGroup.findMany({
+      where: { id: { in: groupIds } },
+      select: { archivedAt: true, joinRule: true },
+    })
+    if (groups.length !== groupIds.length) throw notFound('The customer group was not found.')
+    if (groups.some((group) => group.archivedAt !== null)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CUSTOMER_GROUP_ARCHIVED,
+        'An archived customer group cannot offer pay later.',
+      )
+    }
+    if (groups.some((group) => group.joinRule === GroupJoinRule.automatic)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.DEFAULT_GROUP_LOCKED,
+        'Pay later for everyone is set per activity, not on the default customer group.',
+      )
+    }
+  }
+
+  /** Live values (ADR-0006 (d)): a hold created after the change gets the new hold time, an existing one keeps its own. */
+  private async saveSettings(fields: BookingSettingsFields): Promise<void> {
+    const centreId = this.scope.centreId()
+    const settings = await this.txHost.tx.centreSettings.findUniqueOrThrow({ where: { centreId } })
+    const changed = SETTINGS_FIELDS.filter((field) => settings[field] !== fields[field])
+    if (changed.length === 0) return
+    await this.txHost.tx.centreSettings.update({
+      where: { centreId },
+      data: { ...fields, updatedBy: this.scope.updatedBy() },
+    })
+    await this.audit.record(this.txHost.tx, {
+      entityType: 'CentreSettings',
+      entityId: settings.id,
+      oldValues: Object.fromEntries(changed.map((field) => [field, settings[field]])),
+      newValues: Object.fromEntries(changed.map((field) => [field, fields[field]])),
+    })
+  }
+
+  /** The listed live items get the flag, every other live item loses it; each flip is audited on its item. */
+  private async savePayLater(activityIds: string[], groupIds: string[]): Promise<void> {
+    const updatedBy = this.scope.updatedBy()
+    const activities = await this.txHost.tx.activity.findMany(LIVE_BY_SORT_ORDER)
+    for (const activity of activities.filter((item) => item.payLaterAllowed !== activityIds.includes(item.id))) {
+      const payLaterAllowed = !activity.payLaterAllowed
+      await this.txHost.tx.activity.update({ where: { id: activity.id }, data: { payLaterAllowed, updatedBy } })
+      await this.recordPayLater('Activity', activity.id, payLaterAllowed)
+    }
+    const groups = await this.txHost.tx.customerGroup.findMany(LIVE_BY_SORT_ORDER)
+    for (const group of groups.filter((item) => item.payLaterAllowed !== groupIds.includes(item.id))) {
+      const payLaterAllowed = !group.payLaterAllowed
+      await this.txHost.tx.customerGroup.update({ where: { id: group.id }, data: { payLaterAllowed, updatedBy } })
+      await this.recordPayLater('CustomerGroup', group.id, payLaterAllowed)
+    }
+  }
+
+  private recordPayLater(entityType: 'Activity' | 'CustomerGroup', entityId: string, payLaterAllowed: boolean) {
+    return this.audit.record(this.txHost.tx, {
+      entityType,
+      entityId,
+      oldValues: { payLaterAllowed: !payLaterAllowed },
+      newValues: { payLaterAllowed },
+    })
+  }
+
+  /**
+   * ADR-0006: a changed policy is never edited in place. The current version is archived and a superseding one inserted
+   * with its tiers, in this transaction; bookings keep the version they were held under (XC-26). A concurrent save that
+   * slipped past the lock fails on the partial unique `booking_cancellation_policy_one_current` (409 CONFLICT).
+   */
+  private async savePolicy(content: PolicyContent): Promise<void> {
+    const current = await this.currentPolicy()
+    const before = this.mapper.mapPolicyToContent(current)
+    if (sameContent(before, content)) return
+    const updatedBy = this.scope.updatedBy()
+    const archived = await this.txHost.tx.cancellationPolicy.update({
+      where: { id: current.id },
+      data: { archivedAt: new Date(), updatedBy },
+    })
+    const created = await this.txHost.tx.cancellationPolicy.create({
+      data: this.mapper.createCancellationPolicyFromDto(content, {
+        centreId: this.scope.centreId(),
+        supersedesId: current.id,
+        updatedBy,
+      }),
+    })
+    await this.audit.record(this.txHost.tx, {
+      entityType: 'CancellationPolicy',
+      entityId: current.id,
+      oldValues: { archivedAt: null },
+      newValues: { archivedAt: archived.archivedAt },
+    })
+    await this.audit.record(this.txHost.tx, {
+      entityType: 'CancellationPolicy',
+      entityId: created.id,
+      oldValues: null,
+      newValues: { supersedesId: current.id, ...auditContent(content) },
+    })
+  }
+}

@@ -15,3 +15,7 @@ export const BOOKINGS_TAG = 'bookings'
 export const BOOKING_PARAM = 'bookingId'
 export const CONFIRM_PATH = 'confirm'
 export const HOLD_PATH = 'hold'
+
+// The centre's booking rules (customer-booking T4): reception reads them, the centre admin saves them.
+export const BOOKING_RULES_TAG = 'booking-rules'
+export const RULES_PATH = 'rules'
