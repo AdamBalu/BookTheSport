@@ -5,12 +5,14 @@ import {
   centreClient,
   centreInstant,
   centreToday,
+  dayCell,
   dayMonth,
   dayMonthYear,
   expectApiError,
   expectThemeColour,
   nextWeekday,
   pickDate,
+  pickRange,
   QE_PREFIX,
   SEED,
   switchTrack,
@@ -74,6 +76,17 @@ const openHours = async (page: Page) => {
 
 // A list date as the screen writes it: "17. 11." in the centre's current year, else with the year.
 const listDate = (iso: string) => (iso.slice(0, 4) === centreToday().slice(0, 4) ? dayMonth(iso) : dayMonthYear(iso))
+
+// The range picker as it opens on a new closure: the centre's today marked (aria-current), the days before it disabled
+// and no earlier month to page to.
+const expectPastDisabled = async (popup: Locator) => {
+  const today = centreToday()
+  await expect(dayCell(popup, today).cell).toHaveAttribute('aria-current', 'date')
+  await expect(dayCell(popup, today).cell).toBeEnabled()
+  const yesterday = addDays(today, -1)
+  if (yesterday.slice(0, 7) === today.slice(0, 7)) await expect(dayCell(popup, yesterday).cell).toBeDisabled()
+  await expect(popup.getByRole('button', { name: 'Předchozí měsíc' })).toBeDisabled()
+}
 
 const WEEK = [
   ['Pondělí', '7:00', '22:00'],
@@ -266,19 +279,24 @@ test.describe('Otevírací doba as the centre admin', () => {
     await openHours(page)
     const closures = page.getByRole('region', { name: 'Uzavření kurtů' })
 
-    const fillClosure = async () => {
+    const fillClosure = async (inspect?: (popup: Locator) => Promise<void>) => {
       await closures.getByRole('button', { name: 'Uzavřít kurt' }).click()
       const dialog = page.getByRole('dialog', { name: 'Uzavřít kurt' })
       await dialog.getByRole('button', { name: /^Kurt:/ }).click()
       await page.getByRole('listbox', { name: 'Kurt' }).getByRole('option', { name: 'Squash · Kurt 3' }).click()
-      await dialog.getByRole('textbox', { name: 'Od', exact: true }).fill(`${dayMonthYear(from)} 22:00`)
-      await dialog.getByRole('textbox', { name: 'Do', exact: true }).fill(`${dayMonthYear(to)} 2:00`)
+      await pickRange(page, dialog, 'Od – datum', [from, to], inspect)
+      await dialog.getByRole('textbox', { name: 'Od – čas' }).fill('22:00')
+      await dialog.getByRole('textbox', { name: 'Do – čas' }).fill('2:00')
       await dialog.getByRole('group', { name: 'Důvod' }).getByRole('button', { name: 'Jiné' }).click()
       await dialog.getByRole('textbox', { name: 'Popis důvodu' }).fill(reason)
       return dialog
     }
 
-    const dialog = await fillClosure()
+    // A new closure starts on the centre's today; the picker opens on it (aria-current), earlier days are disabled.
+    const dialog = await fillClosure(expectPastDisabled)
+    await expect(dialog.getByRole('button', { name: `Od – datum: ${dayMonthYear(from)}` })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: `Do – datum: ${dayMonthYear(to)}` })).toBeVisible()
+    await expect(dialog.getByText('Do konce dne zadejte 24:00.')).toBeVisible()
     // RES-7: no booking lies under it (0 affected), so the impact banner stays hidden.
     await page.waitForTimeout(600)
     await expect(dialog.getByText(/V tomto čase/)).toHaveCount(0)
@@ -318,22 +336,79 @@ test.describe('Otevírací doba as the centre admin', () => {
       ),
     ).toBe('1')
 
-    // The same window again: the inline overlap error at Od, the dialog stays open.
+    // The same window again: the inline overlap error at Od (its day and time marked), the dialog stays open.
     const duplicate = await fillClosure()
     await duplicate.getByRole('button', { name: 'Uzavřít kurt' }).click()
-    await expect(duplicate.getByText('Kurt je v tomto čase už uzavřený.').first()).toBeVisible()
-    await expectThemeColour(
-      duplicate.getByText('Kurt je v tomto čase už uzavřený.').first(),
-      'color',
-      'palette-error-main',
-    )
+    const overlap = duplicate
+      .getByRole('group', { name: 'Od', exact: true })
+      .getByText('Kurt je v tomto čase už uzavřený.')
+    await expect(overlap).toBeVisible()
+    await expectThemeColour(overlap, 'color', 'palette-error-main')
+    await expect(duplicate.getByRole('textbox', { name: 'Od – čas' })).toHaveAttribute('aria-invalid', 'true')
+    await expect(duplicate.getByRole('button', { name: /^Od – datum:/ })).toHaveAttribute('aria-invalid', 'true')
     await duplicate.getByRole('button', { name: 'Zrušit' }).click()
     await expect(duplicate).toBeHidden()
+    expect(
+      (await api.json<Page200<Closure>>('GET', '/resource-closures?pageSize=200', 200)).data.filter(
+        (c) => c.reason === reason,
+      ),
+    ).toHaveLength(1)
 
-    // G9: the edit state removes it.
+    // G9: the edit state shows its days and times, and removes it.
     await row.click()
     const edit = page.getByRole('dialog', { name: 'Uzavření kurtu' })
-    await expect(edit.getByRole('textbox', { name: 'Od', exact: true })).toHaveValue(`${dayMonthYear(from)} 22:00`)
+    await expect(edit.getByRole('button', { name: `Od – datum: ${dayMonthYear(from)}` })).toBeVisible()
+    await expect(edit.getByRole('textbox', { name: 'Od – čas' })).toHaveValue('22:00')
+    await expect(edit.getByRole('button', { name: `Do – datum: ${dayMonthYear(to)}` })).toBeVisible()
+    await expect(edit.getByRole('textbox', { name: 'Do – čas' })).toHaveValue('2:00')
+    await edit.getByRole('button', { name: 'Odstranit uzavření' }).click()
+    await expect(page.getByText('Uzavření je odstraněné.')).toBeVisible()
+    await expect(row).toBeHidden()
+    expect(
+      (await api.json<Page200<Closure>>('GET', '/resource-closures?pageSize=200', 200)).data.find(
+        (c) => c.reason === reason,
+      ),
+    ).toBeUndefined()
+  })
+
+  test('closes a court until 24:00 and shows it as the day’s end again (RES-2)', async ({ page, request }) => {
+    const day = addDays(centreToday(), 16)
+    const reason = `${QE_PREFIX}do půlnoci ${stamp()}`
+    await openHours(page)
+    const closures = page.getByRole('region', { name: 'Uzavření kurtů' })
+    await closures.getByRole('button', { name: 'Uzavřít kurt' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Uzavřít kurt' })
+    await dialog.getByRole('button', { name: /^Kurt:/ }).click()
+    await page.getByRole('listbox', { name: 'Kurt' }).getByRole('option', { name: 'Squash · Kurt 5' }).click()
+    // One day: the start clicked twice.
+    await pickRange(page, dialog, 'Od – datum', [day, day])
+    await dialog.getByRole('textbox', { name: 'Od – čas' }).fill('18:00')
+    await dialog.getByRole('textbox', { name: 'Do – čas' }).fill('24:00')
+    await dialog.getByRole('textbox', { name: 'Popis důvodu' }).fill(reason)
+    await dialog.getByRole('button', { name: 'Uzavřít kurt' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Kurt je uzavřený.')).toBeVisible()
+    const row = closures.getByRole('button', {
+      name: `Squash · Kurt 5 ${listDate(day)} 18:00–24:00 · ${reason} Oprava`,
+    })
+    await expect(row).toBeVisible()
+
+    // The api keeps the end as the next day's 0:00.
+    const api = await centreClient(request, ADMIN)
+    const stored = (await api.json<Page200<Closure>>('GET', '/resource-closures?pageSize=200', 200)).data.find(
+      (c) => c.reason === reason,
+    )
+    expect(stored).toMatchObject({
+      startsAt: centreInstant(day, 18 * 60),
+      endsAt: centreInstant(addDays(day, 1), 0),
+      startsOn: day,
+      startsAtMinute: 1080,
+    })
+
+    await row.click()
+    const edit = page.getByRole('dialog', { name: 'Uzavření kurtu' })
+    await expect(edit.getByRole('button', { name: `Do – datum: ${dayMonthYear(day)}` })).toBeVisible()
+    await expect(edit.getByRole('textbox', { name: 'Do – čas' })).toHaveValue('24:00')
     await edit.getByRole('button', { name: 'Odstranit uzavření' }).click()
     await expect(page.getByText('Uzavření je odstraněné.')).toBeVisible()
     await expect(row).toBeHidden()

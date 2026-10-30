@@ -30,6 +30,7 @@ const COPY = {
     open: 'Otevřeno',
     closed: 'Zavřeno',
     week: 'Celý týden',
+    hideWeek: 'Skrýt',
     days: ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'],
     short: ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'],
   },
@@ -40,6 +41,7 @@ const COPY = {
     open: 'Open',
     closed: 'Closed',
     week: 'Whole week',
+    hideWeek: 'Hide',
     days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
     short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   },
@@ -87,7 +89,10 @@ const expectCard = async (page: Page, slug: string, language: keyof typeof COPY)
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expectMinTarget(toggle)
   await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  // Open, the same button reads "Skrýt" (the mockup's [data-expand]).
+  const hide = card.getByRole('button', { name: copy.hideWeek, exact: true })
+  await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggle).toHaveCount(0)
   const todayIndex = (new Date(`${hours.today.date}T12:00:00Z`).getUTCDay() + 6) % 7
   const terms = card.getByRole('term')
   const definitions = card.getByRole('definition')
@@ -122,6 +127,10 @@ test.describe('public opening hours, signed out', () => {
         await expect(page.getByRole('term').filter({ hasText: '17. 11. · Státní svátek' })).toBeVisible()
       if (hours.today.date <= '2026-12-26')
         await expect(page.getByRole('term').filter({ hasText: '24.–26. 12. · Vánoce' })).toBeVisible()
+      // Closing turns "Skrýt" back into "Celý týden".
+      const card = page.getByRole('region', { name: COPY.cs.region })
+      await card.getByRole('button', { name: COPY.cs.hideWeek, exact: true }).click()
+      await expect(card.getByRole('button', { name: COPY.cs.week })).toHaveAttribute('aria-expanded', 'false')
       await expectNoHorizontalScroll(page)
     })
 

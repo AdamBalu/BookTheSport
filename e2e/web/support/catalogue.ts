@@ -134,22 +134,52 @@ export const localRange = (startsAt: string, endsAt: string) => {
   return `${time(startsAt)}–${time(endsAt)}`
 }
 
-// Picks `iso` in a DatePickerField (`label`): opens the month calendar, pages forward to the month and clicks the day.
-export const pickDate = async (page: Page, scope: Locator, label: string, iso: string) => {
-  await scope.getByRole('button', { name: new RegExp(`^${label}:`) }).click()
-  const popup = page.getByRole('dialog', { name: label })
+// A calendar day's cell as the pickers name it ("14. listopadu"), in the month grid of `iso` (no paging).
+export const dayCell = (popup: Locator, iso: string) => {
   const [year, month, day] = parts(iso)
   const monthName = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric' }).format(
     new Date(Date.UTC(year, month - 1, 15)),
   )
-  const grid = popup.getByRole('grid', { name: new RegExp(monthName, 'i') })
-  for (let step = 0; step < 24 && !(await grid.isVisible()); step += 1) {
-    await popup.getByRole('button', { name: 'Další měsíc' }).click()
-  }
   const dayName = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'long' }).format(
     new Date(Date.UTC(year, month - 1, day, 12)),
   )
-  await grid.getByRole('gridcell', { name: dayName, exact: true }).click()
+  const grid = popup.getByRole('grid', { name: new RegExp(monthName, 'i') })
+  return { grid, cell: grid.getByRole('gridcell', { name: dayName, exact: true }) }
+}
+
+// Pages the open calendar in `popup` forward to the month of `iso` and clicks the day.
+const clickDay = async (popup: Locator, iso: string) => {
+  const { grid, cell } = dayCell(popup, iso)
+  for (let step = 0; step < 24 && !(await grid.isVisible()); step += 1) {
+    await popup.getByRole('button', { name: 'Další měsíc' }).click()
+  }
+  await cell.click()
+}
+
+// Picks `iso` in a DatePickerField (`label`): opens the month calendar, pages forward to the month and clicks the day.
+export const pickDate = async (page: Page, scope: Locator, label: string, iso: string) => {
+  await scope.getByRole('button', { name: new RegExp(`^${label}:`) }).click()
+  const popup = page.getByRole('dialog', { name: label })
+  await clickDay(popup, iso)
+  await expect(popup).toBeHidden()
+}
+
+// Picks days in a DateRangePickerField opened from `label` ("Od – datum"): the admin range picker "Vyberte datum"
+// (screen-component-date-picker), each of `days` clicked in turn (the first sets the start, the second the end), then
+// "Použít". `inspect` sees the picker as it opened, before any click.
+export const pickRange = async (
+  page: Page,
+  scope: Locator,
+  label: string,
+  days: readonly string[],
+  inspect?: (popup: Locator) => Promise<void>,
+) => {
+  await scope.getByRole('button', { name: new RegExp(`^${label}:`) }).click()
+  const popup = page.getByRole('dialog', { name: 'Vyberte datum' })
+  await expect(popup).toBeVisible()
+  await inspect?.(popup)
+  for (const iso of days) await clickDay(popup, iso)
+  await popup.getByRole('button', { name: 'Použít' }).click()
   await expect(popup).toBeHidden()
 }
 
