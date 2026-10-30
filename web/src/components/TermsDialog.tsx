@@ -10,7 +10,8 @@ import { TermsVersion } from 'src/components/TermsVersion'
 
 import { DialogBody, DialogHeading, DialogText } from './TermsDialog.styles'
 
-// The centre's terms from the onboarding consent card ("Zobrazit podmínky"), read-only, as on screen-public-text.
+// The centre's terms from a terms consent card ("Zobrazit podmínky": onboarding, checkout), read-only, as on
+// screen-public-text.
 export const TermsDialog = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslation()
   const titleId = useId()

@@ -1,0 +1,307 @@
+import { Route, Routes } from 'react-router'
+import { screen, waitFor } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { BOOK_ROUTE, BOOKING_CONFIRMED_ROUTE, CHECKOUT_ROUTE, CHECKOUT_START_ROUTE } from 'src/app/routes'
+import {
+  BALLS_ID,
+  BOOKING_2_ID,
+  confirmedOrder,
+  confirmHandler,
+  heldOrder,
+  holdHandler,
+  KURT_2_ID,
+  KURT_3_ID,
+  ORDER_ID,
+  orderHandler,
+  priceHandler,
+  quoteOf,
+  RACKET_ID,
+  releaseHandler,
+  selection,
+} from 'src/test/mocks/checkout.mock'
+import { failure } from 'src/test/mocks/respond'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+import { formatMoney } from 'src/utils/money'
+
+import { checkoutPath, checkoutStartPath } from './checkout.selection'
+import { CheckoutStartView } from './CheckoutStartView'
+import { CheckoutView } from './CheckoutView'
+import { ConfirmedView } from './ConfirmedView'
+
+import type {
+  ConfirmOrderDto,
+  CreateOrderHoldDto,
+  HeldOrderDto,
+  MyOrderDto,
+  OrderPriceDto,
+  OrderPriceRequestDto,
+} from './orders.api'
+import type { ErrorCode } from 'src/api/model'
+
+const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
+// Intl writes a no-break space into amounts; match any space where the copy has one.
+const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s/g, '\\s')}$`)
+
+type Scenario = {
+  courts?: string[]
+  order?: HeldOrderDto | [ErrorCode, string[]]
+  payLater?: boolean
+  confirmAnswers?: (MyOrderDto | Response)[]
+  price?: (body: OrderPriceRequestDto) => OrderPriceDto | Response
+  route?: string
+}
+
+const renderCheckout = ({
+  courts = [KURT_2_ID],
+  order,
+  payLater = true,
+  confirmAnswers = [],
+  price,
+  route,
+}: Scenario = {}) => {
+  const holds: CreateOrderHoldDto[] = []
+  const prices: OrderPriceRequestDto[] = []
+  const confirms: ConfirmOrderDto[] = []
+  const released: string[] = []
+  server.use(
+    priceHandler(prices, price ?? ((body) => quoteOf(body, { payLater }))),
+    holdHandler(holds, order ?? heldOrder(courts)),
+    confirmHandler(confirms, confirmAnswers),
+    releaseHandler(released),
+  )
+  const user = userEvent.setup()
+  renderWithProviders(
+    <Routes>
+      <Route path={CHECKOUT_START_ROUTE} element={<CheckoutStartView />} />
+      <Route path={CHECKOUT_ROUTE} element={<CheckoutView />} />
+      <Route path={BOOKING_CONFIRMED_ROUTE} element={<ConfirmedView />} />
+      <Route path={`${BOOK_ROUTE}/:activityId`} element={<p>Picker</p>} />
+    </Routes>,
+    { route: route ?? checkoutStartPath(selection(courts)) },
+  )
+  return { user, holds, prices, confirms, released }
+}
+
+const confirmButton = () => screen.findByRole('button', { name: 'Confirm booking' })
+
+// A re-price waits out the 200 ms debounce, the request and the total's glide.
+const GLIDE_WAIT_MS = 3000
+const findTotal = (minor: number) => screen.findByText(exactly(czk(minor)), undefined, { timeout: GLIDE_WAIT_MS })
+
+describe('CheckoutView', () => {
+  it('holds the selection and shows the court, the countdown, the one payment method and the total', async () => {
+    const { holds } = renderCheckout()
+
+    expect(await screen.findByText('Squash · Kurt 2')).toBeInTheDocument()
+    expect(screen.getByText('Mon 02/11 · 18:00–19:00 · 60 min')).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent('We hold the court for 15:00 more')
+    expect(screen.getByRole('heading', { name: 'Add-ons' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'At the reception on arrival' })).toBeChecked()
+    expect(screen.getByText('Kurt 2 · 60 min')).toBeInTheDocument()
+    expect(screen.getAllByText(exactly(czk(37000)))).not.toHaveLength(0)
+    expect(screen.getByText('You pay at the reception on arrival.')).toBeInTheDocument()
+    expect(holds).toEqual([selection()])
+  })
+
+  it('opens a held order again from its own address', async () => {
+    server.use(orderHandler(heldOrder()))
+    renderCheckout({ route: checkoutPath(ORDER_ID) })
+
+    expect(await screen.findByText('Squash · Kurt 2')).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent('15:00')
+  })
+
+  it('tells a customer who must prepay so, without holding anything', async () => {
+    const { holds } = renderCheckout({ payLater: false })
+
+    expect(
+      await screen.findByText(
+        'This booking has to be paid in advance. We do not offer online payment yet; please book at the reception.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Choose again' })).toBeInTheDocument()
+    expect(holds).toEqual([])
+  })
+
+  it('shows why the api refused the hold, the court limit with its number', async () => {
+    renderCheckout({ order: ['HOLD_LIMIT_REACHED', ['2']] })
+
+    expect(
+      await screen.findByText(
+        'You can have at most 2 courts in progress at once. Finish or cancel your previous selection.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('We could not hold this time')).toBeInTheDocument()
+  })
+
+  it('re-prices the chosen add-ons and confirms with the quoted fingerprint, then shows the confirmed booking', async () => {
+    const { user, prices, confirms } = renderCheckout({ confirmAnswers: [confirmedOrder(46000)] })
+    await user.click(await screen.findByRole('checkbox', { name: /Balls/ }))
+    await user.click(await screen.findByRole('button', { name: 'More: Balls' }))
+    await user.click(screen.getByRole('checkbox', { name: /Racket hire/ }))
+
+    expect(await screen.findByText('Balls · 2 pcs')).toBeInTheDocument()
+    expect(await findTotal(46000)).toBeInTheDocument()
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Code for the reception' })).toBeInTheDocument()
+    expect(screen.getByText(exactly(`At the reception · ${czk(46000)}`))).toBeInTheDocument()
+    expect(screen.queryByText(/We sent/)).not.toBeInTheDocument()
+    const chosen = [
+      { addOnId: RACKET_ID, quantity: 1 },
+      { addOnId: BALLS_ID, quantity: 2 },
+    ]
+    expect(prices.at(-1)?.courts).toEqual([{ resourceId: KURT_2_ID, addOns: chosen }])
+    expect(confirms).toEqual([
+      {
+        remainder: 'pay_later',
+        addOns: chosen.map((addOn) => ({ bookingId: BOOKING_2_ID, ...addOn })),
+        expectedFingerprint: 'a'.repeat(64),
+        acceptTermsVersion: null,
+      },
+    ])
+  })
+
+  it('checks out two courts as one order, with add-ons per court and one code per court', async () => {
+    const courts = [KURT_2_ID, KURT_3_ID]
+    const { user, holds, confirms } = renderCheckout({ courts, confirmAnswers: [confirmedOrder(79000, courts)] })
+
+    expect(await screen.findByText('Squash · 2 courts')).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent('We hold the courts for 15:00 more')
+    expect(screen.getByText('Kurt 2 · 18:00–19:00')).toBeInTheDocument()
+    expect(screen.getByText('Kurt 3 · 18:00–19:00')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add-ons · Kurt 3' })).toBeInTheDocument()
+    expect(await findTotal(74000)).toBeInTheDocument()
+    const [racketOnKurt2] = screen.getAllByRole('checkbox', { name: /Racket hire/ })
+    if (racketOnKurt2) await user.click(racketOnKurt2)
+
+    expect(await findTotal(79000)).toBeInTheDocument()
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'Code for the reception' })).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'Kurt 3' })).toBeInTheDocument()
+    expect(screen.getByText('Each court has its own code for the reception.')).toBeInTheDocument()
+    expect(holds).toEqual([selection(courts)])
+    expect(confirms[0]?.addOns).toEqual([{ bookingId: BOOKING_2_ID, addOnId: RACKET_ID, quantity: 1 }])
+  })
+
+  it('shows a changed price, glides the total to it and confirms again with the new fingerprint', async () => {
+    let court = 37000
+    const { user, confirms } = renderCheckout({
+      price: (body) =>
+        quoteOf(body, { courtMinor: court, fingerprint: court === 37000 ? 'a'.repeat(64) : 'b'.repeat(64) }),
+      confirmAnswers: [failure(409, 'PRICE_CHANGED', ['40000', 'b'.repeat(64)]), confirmedOrder(40000)],
+    })
+    await user.click(await screen.findByRole('checkbox', { name: /Balls/ }))
+    await findTotal(39000)
+    court = 38000
+
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      exactly(
+        `The price has changed to ${czk(40000)} in the meantime. Check the summary and confirm the booking again.`,
+      ),
+    )
+    expect(await findTotal(40000)).toBeInTheDocument()
+    await user.click(await confirmButton())
+    expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
+    expect(confirms.map(({ expectedFingerprint }) => expectedFingerprint)).toEqual(['a'.repeat(64), 'b'.repeat(64)])
+  })
+
+  it('asks for the new terms before it confirms and sends the accepted version', async () => {
+    const { user, confirms } = renderCheckout({
+      order: heldOrder([KURT_2_ID], { termsConsent: { version: 3 } }),
+      confirmAnswers: [confirmedOrder(37000)],
+    })
+
+    expect(await confirmButton()).toBeDisabled()
+    expect(screen.getByText('The terms and conditions have changed since you last agreed to them.')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /new version of the terms and conditions/ }))
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
+    expect(confirms[0]?.acceptTermsVersion).toBe(3)
+  })
+
+  it('drops an add-on that stopped being offered and says so', async () => {
+    const { user } = renderCheckout({
+      price: (body) => {
+        const [only] = body.courts
+        return body.courts.length === 1 && only?.addOns.length === 1 && only.addOns[0]?.addOnId === RACKET_ID
+          ? failure(400, 'ADD_ON_NOT_OFFERED')
+          : quoteOf(body)
+      },
+      confirmAnswers: [failure(400, 'ADD_ON_NOT_OFFERED')],
+    })
+    await user.click(await screen.findByRole('checkbox', { name: /Racket hire/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Balls/ }))
+    await findTotal(44000)
+
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Racket hire is no longer offered. We removed it; check the price and confirm the booking again.',
+    )
+    expect(screen.queryByRole('checkbox', { name: /Racket hire/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Balls/ })).toBeChecked()
+  })
+
+  it('shows the hold as run out once its time is over, with the way back to the picker', async () => {
+    const courts = [KURT_2_ID, KURT_3_ID]
+    const { user } = renderCheckout({
+      courts,
+      order: heldOrder(courts, { holdExpiresAt: '2026-10-30T15:00:00.000Z' }),
+    })
+
+    expect(await screen.findByText('Your time to finish ran out')).toBeInTheDocument()
+    expect(
+      screen.getByText('We released the courts. If they are still free, you can choose them again.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent('0:00')
+    expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Choose again' }))
+    expect(await screen.findByText('Picker')).toBeInTheDocument()
+  })
+
+  it('turns a confirmation the hold no longer allows into the run-out state', async () => {
+    const { user } = renderCheckout({ confirmAnswers: [failure(409, 'HOLD_EXPIRED')] })
+
+    await user.click(await confirmButton())
+
+    expect(await screen.findByText('Your time to finish ran out')).toBeInTheDocument()
+  })
+
+  it('shows the error toast when the confirmation fails otherwise', async () => {
+    const { user } = renderCheckout({ confirmAnswers: [failure(409, 'BOOKING_BLOCKED_DEBT', ['15000'])] })
+
+    await user.click(await confirmButton())
+
+    expect(
+      await screen.findByText('You have an unpaid debt. You can book online again once you pay it at the reception.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeInTheDocument()
+  })
+
+  it('releases the order when the customer goes back', async () => {
+    const { user, released } = renderCheckout()
+    await screen.findByText('Squash · Kurt 2')
+
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+
+    expect(await screen.findByText('Picker')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(released).toEqual([ORDER_ID])
+    })
+  })
+
+  it('is no page for a malformed selection', async () => {
+    renderCheckout({ route: `${CHECKOUT_START_ROUTE}?activity=nope` })
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+})

@@ -6,6 +6,13 @@ export const RULES_ROUTE = '/rules'
 export const PRIVACY_ROUTE = '/privacy'
 export const PROFILE_ROUTE = '/profile'
 export const PROFILE_COMPLETE_ROUTE = '/profile/complete'
+export const BOOK_ROUTE = '/book'
+// A selection in the query (?activity=&resources=<id>,<id>&start=<the api's startsAt>&minutes=) is held, then opens
+// the order's checkout (checkout.selection.ts).
+export const CHECKOUT_START_ROUTE = '/book/checkout'
+export const CHECKOUT_ROUTE = '/book/checkout/:orderId'
+export const BOOKING_CONFIRMED_ROUTE = '/book/confirmed/:orderId'
+export const MY_BOOKINGS_ROUTE = '/bookings'
 export const STAFF_HOME_ROUTE = '/admin'
 export const ADMIN_STAFF_ROUTE = '/admin/staff'
 export const ADMIN_RESOURCES_ROUTE = '/admin/resources'

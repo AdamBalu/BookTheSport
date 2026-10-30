@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useAuth } from 'react-oidc-context'
+import { matchPath, useLocation } from 'react-router'
 
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
@@ -21,7 +22,7 @@ import {
   TopNav,
   TopNavLink,
 } from './CustomerLayout.styles'
-import { PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
+import { CHECKOUT_ROUTE, CHECKOUT_START_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
 
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
 // A guest (the public pages, screen-public-home) gets "Přihlásit se" in the top bar and no tab bar. Staff get their way
@@ -31,6 +32,9 @@ export const CustomerLayout = () => {
   const auth = useAuth()
   const guest = !auth.isLoading && !auth.isAuthenticated
   const me = useMe().data
+  // Checkout is a focused flow: the phone draws it without the tab bar (screen-booking-checkout).
+  const { pathname } = useLocation()
+  const focused = [CHECKOUT_START_ROUTE, CHECKOUT_ROUTE].some((route) => matchPath(route, pathname) !== null)
   const profile = me?.profile ?? null
   const isStaff = (me?.staff ?? null) !== null
   useApplyProfileLanguage(profile?.language)
@@ -60,7 +64,7 @@ export const CustomerLayout = () => {
       <Main>
         <ShellOutlet />
       </Main>
-      {auth.isAuthenticated && (
+      {auth.isAuthenticated && !focused && (
         <TabBar ref={toastFloor} aria-label={t('nav.label')}>
           {sections.map(({ to, icon, label }) => (
             <TabLink key={to} to={to}>

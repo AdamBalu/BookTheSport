@@ -259,7 +259,19 @@
     "RESOURCE_NOT_FOR_ACTIVITY": "This court does not serve the selected sport.",
     "ADD_ON_NOT_OFFERED": "This add-on is not offered with the booking.",
     "INVALID_CANCELLATION_TIERS": "The cancellation fees cannot be saved: two tiers share a threshold or a fee is over 100%.",
-    "REFUND_TARGET_UNAVAILABLE": "Refunds to the original payment method become available once online payments are on."
+    "REFUND_TARGET_UNAVAILABLE": "Refunds to the original payment method become available once online payments are on.",
+    "SLOT_UNAVAILABLE": "This time cannot be booked online.",
+    "SLOT_TAKEN": "Someone else has just booked this time.",
+    "HOLD_EXPIRED": "The time to finish the booking ran out.",
+    "BOOKING_NOT_HELD": "This booking is no longer held.",
+    "PRICE_CHANGED": "The price has changed in the meantime.",
+    "ONLINE_PAYMENT_UNAVAILABLE": "This booking has to be paid in advance. We do not offer online payment yet; please book at the reception.",
+    "PAYMENT_METHOD_UNAVAILABLE": "This payment method is not available for this booking.",
+    "BOOKING_BLOCKED_DEBT": "You have an unpaid debt. You can book online again once you pay it at the reception.",
+    "BOOKING_BLOCKED_LIMIT": "Because of repeated late cancellations, please book at the reception for now.",
+    "TERMS_CONSENT_REQUIRED": "Please agree to the new terms and conditions first.",
+    "HOLD_LIMIT_REACHED_one": "You can have at most {{count}} court in progress at once. Finish or cancel your previous selection.",
+    "HOLD_LIMIT_REACHED_other": "You can have at most {{count}} courts in progress at once. Finish or cancel your previous selection."
   },
   "components": {
     "select": {
@@ -286,6 +298,9 @@
       "title": "Discard unsaved changes?",
       "body": "The changes you have not saved will be lost.",
       "confirm": "Discard"
+    },
+    "qrCode": {
+      "label": "Code for the reception"
     }
   },
   "validation": {
@@ -1281,5 +1296,52 @@
       "count": "Enter a whole number from 0 to 20.",
       "period": "Enter 1 to 365 days."
     }
+  },
+  "checkout": {
+    "title": "Summary and payment",
+    "back": "Back",
+    "booking": "{{activity}} · {{resource}}",
+    "when": "{{when}} · {{minutes}} min",
+    "addOns": "Add-ons",
+    "perBooking": "{{price}} each",
+    "perHour": "{{price}} per hour",
+    "fewer": "Fewer: {{name}}",
+    "more": "More: {{name}}",
+    "quantity": "{{count}} pcs",
+    "payment": "Payment",
+    "payAtDesk": "At the reception on arrival",
+    "courtLine": "{{resource}} · {{minutes}} min",
+    "addOnLine": "{{name}} · {{count}} pcs",
+    "surcharge": "Surcharge",
+    "total": "Total",
+    "confirm": "Confirm booking",
+    "payAtDeskNote": "You pay at the reception on arrival.",
+    "priceChanged": "The price has changed to <b>{{price}}</b> in the meantime. Check the summary and confirm the booking again.",
+    "addOnsGone_one": "{{names}} is no longer offered. We removed it; check the price and confirm the booking again.",
+    "addOnsGone_other": "{{names}} are no longer offered. We removed them; check the price and confirm the booking again.",
+    "expiredTitle": "Your time to finish ran out",
+    "refusedTitle": "We could not hold this time",
+    "chooseAgain": "Choose again",
+    "termsChanged": "The terms and conditions have changed since you last agreed to them.",
+    "termsAccept": "I agree to the new version of the <b>terms and conditions</b> of <centre/>.",
+    "prepay": "This booking has to be paid in advance. We do not offer online payment yet; please book at the reception.",
+    "confirmed": {
+      "title": "Booked",
+      "showCode": "Show this code at the reception",
+      "payment": "Payment",
+      "payAtDesk": "At the reception · {{price}}",
+      "paid": "Paid {{price}}",
+      "calendar": "Add to calendar",
+      "myBookings": "My bookings",
+      "eachCode": "Each court has its own code for the reception."
+    },
+    "hold_one": "We hold the court for <time>{{time}}</time> more",
+    "hold_other": "We hold the courts for <time>{{time}}</time> more",
+    "courtCount_one": "{{count}} court",
+    "courtCount_other": "{{count}} courts",
+    "courtRow": "{{resource}} · {{from}}–{{to}}",
+    "addOnsFor": "Add-ons · {{resource}}",
+    "expiredBody_one": "We released the time. If it is still free, you can choose it again.",
+    "expiredBody_other": "We released the courts. If they are still free, you can choose them again."
   }
 }

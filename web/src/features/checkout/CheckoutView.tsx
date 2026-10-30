@@ -1,0 +1,62 @@
+import { useTranslation } from 'react-i18next'
+import { Navigate, useParams } from 'react-router'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+
+import { BOOK_ROUTE } from 'src/app/routes'
+import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
+
+import { invalidateAvailability, useCheckout } from './checkout.queries'
+import { confirmedPath, pickerPath } from './checkout.selection'
+import { CheckoutForm } from './CheckoutForm'
+import { CheckoutSkeleton } from './CheckoutSkeleton'
+import { CheckoutStateCard } from './CheckoutStateCard'
+import { CheckoutTitle } from './CheckoutTitle'
+import { Page } from './CheckoutView.styles'
+import { bookingsReleaseOrder } from './orders.api'
+
+// screen-booking-checkout for one held order (§18.3: `GET /bookings/orders/:orderId` on a reload). An order that is
+// no longer held shows why, with the way back to the picker.
+export const CheckoutView = () => {
+  const { t } = useTranslation()
+  const { orderId = '' } = useParams()
+  const queryClient = useQueryClient()
+  const { checkout, settle } = useCheckout(orderId)
+  const release = useMutation({
+    mutationFn: bookingsReleaseOrder,
+    onSettled: () => {
+      invalidateAvailability(queryClient)
+    },
+  })
+
+  if (checkout.isError) {
+    const code = apiErrorCode(checkout.error)
+    const ended = code === 'HOLD_EXPIRED' || code === 'BOOKING_NOT_HELD'
+    return (
+      <Page>
+        <CheckoutTitle to={BOOK_ROUTE} />
+        <CheckoutStateCard
+          title={t(ended ? 'checkout.expiredTitle' : 'checkout.refusedTitle')}
+          message={t(errorMessageKey(checkout.error, 'common.error.retryLater'))}
+          to={BOOK_ROUTE}
+        />
+      </Page>
+    )
+  }
+  if (!checkout.data) return <CheckoutSkeleton pickerTo={BOOK_ROUTE} />
+  const { order, deadline, confirmed } = checkout.data
+  if (confirmed) return <Navigate to={confirmedPath(order.orderId)} replace />
+
+  // Leaving checkout gives the courts back at once instead of at the hold's end (design §9).
+  const leave = () => {
+    if (deadline > Date.now()) release.mutate(order.orderId)
+    settle({ deadline: 0 })
+  }
+  return (
+    <CheckoutForm
+      checkout={checkout.data}
+      pickerTo={pickerPath(order.activity.id, order.date)}
+      onSettle={settle}
+      onLeave={leave}
+    />
+  )
+}

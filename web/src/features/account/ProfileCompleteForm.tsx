@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -17,12 +16,12 @@ import { Grid2 } from 'src/components/Grid2'
 import { InfoIcon } from 'src/components/icons/icons'
 import { InfoNote } from 'src/components/InfoNote'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
+import { ShowTermsButton } from 'src/components/ShowTermsButton'
 import { currentLanguage } from 'src/i18n/language'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { phoneOrNull, profileCompleteSchema, type ProfileCompleteValues } from './account.schema'
-import { Column, Heading, ShowTerms, Stack } from './ProfileCompleteView.styles'
-import { TermsDialog } from './TermsDialog'
+import { Column, Heading, Stack } from './ProfileCompleteView.styles'
 
 import type { MeDto } from 'src/api/model'
 
@@ -44,7 +43,6 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
     },
   })
   const createProfile = useMeCreateProfile()
-  const [termsOpen, setTermsOpen] = useState(false)
 
   const onSubmit = handleSubmit((values) => {
     createProfile.mutate(
@@ -132,15 +130,7 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
         <SelectableCard control={control} name="acceptTerms">
           <Trans i18nKey="account.complete.terms" components={{ b: <b />, centre: <span>{centre.name}</span> }} />
         </SelectableCard>
-        <ShowTerms
-          variant="text"
-          size="small"
-          onClick={() => {
-            setTermsOpen(true)
-          }}
-        >
-          {t('account.complete.showTerms')}
-        </ShowTerms>
+        <ShowTermsButton />
         <SelectableCard control={control} name="marketingConsent">
           {t('account.complete.marketing')}
         </SelectableCard>
@@ -148,13 +138,6 @@ export const ProfileCompleteForm = ({ me }: { me: MeDto }) => {
       <Button type="submit" fullWidth loading={createProfile.isPending}>
         {t('account.complete.submit')}
       </Button>
-      {termsOpen && (
-        <TermsDialog
-          onClose={() => {
-            setTermsOpen(false)
-          }}
-        />
-      )}
     </Column>
   )
 }

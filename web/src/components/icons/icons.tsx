@@ -119,6 +119,7 @@ export const HistoryIcon = createOutlineIcon(
   'HistoryIcon',
 )
 export const PlusIcon = createOutlineIcon(<path d="M12 5v14M5 12h14" />, 'PlusIcon')
+export const MinusIcon = createOutlineIcon(<path d="M5 12h14" />, 'MinusIcon')
 export const HomeIcon = createOutlineIcon(
   <>
     <path d="M4 11l8-6 8 6v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
@@ -139,6 +140,14 @@ export const CourtIcon = createOutlineIcon(
     <path d="M12 5v14M3 12h18" />
   </>,
   'CourtIcon',
+)
+export const CashIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6 9.5v5M18 9.5v5" />
+  </>,
+  'CashIcon',
 )
 export const LockIcon = createOutlineIcon(
   <>

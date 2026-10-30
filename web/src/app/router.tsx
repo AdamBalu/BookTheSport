@@ -10,6 +10,9 @@ import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
 import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
+import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
+import { CheckoutView } from 'src/features/checkout/CheckoutView'
+import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { PriceListsView } from 'src/features/price-lists/PriceListsView'
@@ -31,6 +34,9 @@ import {
   ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
+  BOOKING_CONFIRMED_ROUTE,
+  CHECKOUT_ROUTE,
+  CHECKOUT_START_ROUTE,
   DEV_COMPONENTS_ROUTE,
   PRIVACY_ROUTE,
   PROFILE_COMPLETE_ROUTE,
@@ -82,6 +88,30 @@ export const router = createBrowserRouter([
             ),
           },
           { path: PROFILE_COMPLETE_ROUTE, element: <ProfileCompleteView /> },
+          {
+            path: CHECKOUT_START_ROUTE,
+            element: (
+              <RequireProfile>
+                <CheckoutStartView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: CHECKOUT_ROUTE,
+            element: (
+              <RequireProfile>
+                <CheckoutView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: BOOKING_CONFIRMED_ROUTE,
+            element: (
+              <RequireProfile>
+                <ConfirmedView />
+              </RequireProfile>
+            ),
+          },
         ],
       },
       {

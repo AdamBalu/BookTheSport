@@ -1,4 +1,3 @@
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
@@ -25,6 +24,3 @@ export const Stack = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
 }))
-
-// "Zobrazit podmínky" under the terms consent card, opening the text in a dialog (design §5).
-export const ShowTerms = styled(Button)({ alignSelf: 'flex-start' })

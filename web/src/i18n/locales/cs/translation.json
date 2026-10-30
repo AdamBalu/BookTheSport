@@ -261,7 +261,20 @@
     "RESOURCE_NOT_FOR_ACTIVITY": "Tento kurt pro vybraný sport neslouží.",
     "ADD_ON_NOT_OFFERED": "Tento doplněk se k rezervaci nenabízí.",
     "INVALID_CANCELLATION_TIERS": "Storno poplatky nejdou uložit: dva stupně mají stejnou hranici nebo je poplatek vyšší než 100 %.",
-    "REFUND_TARGET_UNAVAILABLE": "Vracet peníze původní platební metodou půjde až po zapnutí online plateb."
+    "REFUND_TARGET_UNAVAILABLE": "Vracet peníze původní platební metodou půjde až po zapnutí online plateb.",
+    "SLOT_UNAVAILABLE": "Tento termín se online rezervovat nedá.",
+    "SLOT_TAKEN": "Tento termín si mezitím rezervoval někdo jiný.",
+    "HOLD_EXPIRED": "Čas na dokončení rezervace vypršel.",
+    "BOOKING_NOT_HELD": "Tahle rezervace už není podržená.",
+    "PRICE_CHANGED": "Cena se mezitím změnila.",
+    "ONLINE_PAYMENT_UNAVAILABLE": "Tuto rezervaci je potřeba zaplatit předem. Online platbu zatím nenabízíme, rezervujte na recepci.",
+    "PAYMENT_METHOD_UNAVAILABLE": "Tento způsob platby teď pro rezervaci není k dispozici.",
+    "BOOKING_BLOCKED_DEBT": "Máte nezaplacený dluh. Online rezervovat můžete po zaplacení na recepci.",
+    "BOOKING_BLOCKED_LIMIT": "Kvůli opakovaným pozdním stornům teď rezervujte na recepci.",
+    "TERMS_CONSENT_REQUIRED": "Nejdřív prosím odsouhlaste nové obchodní podmínky.",
+    "HOLD_LIMIT_REACHED_one": "Najednou můžete mít rozpracovaný nejvýš {{count}} kurt. Dokončete nebo zrušte předchozí výběr.",
+    "HOLD_LIMIT_REACHED_few": "Najednou můžete mít rozpracované nejvýš {{count}} kurty. Dokončete nebo zrušte předchozí výběr.",
+    "HOLD_LIMIT_REACHED_other": "Najednou můžete mít rozpracovaných nejvýš {{count}} kurtů. Dokončete nebo zrušte předchozí výběr."
   },
   "components": {
     "select": {
@@ -290,6 +303,9 @@
       "title": "Zahodit neuložené změny?",
       "body": "Změny, které jste neuložili, se ztratí.",
       "confirm": "Zahodit"
+    },
+    "qrCode": {
+      "label": "Kód pro recepci"
     }
   },
   "validation": {
@@ -1309,5 +1325,56 @@
       "count": "Zadejte celé číslo od 0 do 20.",
       "period": "Zadejte 1 až 365 dní."
     }
+  },
+  "checkout": {
+    "title": "Shrnutí a platba",
+    "back": "Zpět",
+    "booking": "{{activity}} · {{resource}}",
+    "when": "{{when}} · {{minutes}} min",
+    "addOns": "Doplňky",
+    "perBooking": "{{price}} za kus",
+    "perHour": "{{price}} za hodinu",
+    "fewer": "Méně: {{name}}",
+    "more": "Více: {{name}}",
+    "quantity": "{{count}} ks",
+    "payment": "Platba",
+    "payAtDesk": "Na recepci při příchodu",
+    "courtLine": "{{resource}} · {{minutes}} min",
+    "addOnLine": "{{name}} · {{count}} ks",
+    "surcharge": "Příplatek",
+    "total": "Celkem",
+    "confirm": "Potvrdit rezervaci",
+    "payAtDeskNote": "Zaplatíte na recepci při příchodu.",
+    "priceChanged": "Cena se mezitím změnila na <b>{{price}}</b>. Zkontrolujte souhrn a potvrďte rezervaci znovu.",
+    "addOnsGone_one": "{{names}} se mezitím přestalo nabízet. Odebrali jsme ho, zkontrolujte cenu a potvrďte rezervaci znovu.",
+    "addOnsGone_few": "{{names}} se mezitím přestaly nabízet. Odebrali jsme je, zkontrolujte cenu a potvrďte rezervaci znovu.",
+    "addOnsGone_other": "{{names}} se mezitím přestaly nabízet. Odebrali jsme je, zkontrolujte cenu a potvrďte rezervaci znovu.",
+    "expiredTitle": "Čas na dokončení vypršel",
+    "refusedTitle": "Termín se nepodařilo podržet",
+    "chooseAgain": "Vybrat znovu",
+    "termsChanged": "Obchodní podmínky se od vašeho posledního souhlasu změnily.",
+    "termsAccept": "Souhlasím s novým zněním <b>obchodních podmínek</b> centra <centre/>.",
+    "prepay": "Tuto rezervaci je potřeba zaplatit předem. Online platbu zatím nenabízíme, rezervujte na recepci.",
+    "confirmed": {
+      "title": "Rezervováno",
+      "showCode": "Na recepci ukažte tento kód",
+      "payment": "Platba",
+      "payAtDesk": "Na recepci · {{price}}",
+      "paid": "Zaplaceno {{price}}",
+      "calendar": "Přidat do kalendáře",
+      "myBookings": "Moje rezervace",
+      "eachCode": "Každý kurt má na recepci svůj kód."
+    },
+    "hold_one": "Kurt držíme ještě <time>{{time}}</time>",
+    "hold_few": "Kurty držíme ještě <time>{{time}}</time>",
+    "hold_other": "Kurty držíme ještě <time>{{time}}</time>",
+    "courtCount_one": "{{count}} kurt",
+    "courtCount_few": "{{count}} kurty",
+    "courtCount_other": "{{count}} kurtů",
+    "courtRow": "{{resource}} · {{from}}–{{to}}",
+    "addOnsFor": "Doplňky · {{resource}}",
+    "expiredBody_one": "Termín jsme uvolnili. Jestli je pořád volný, můžete ho vybrat znovu.",
+    "expiredBody_few": "Kurty jsme uvolnili. Jestli jsou pořád volné, můžete je vybrat znovu.",
+    "expiredBody_other": "Kurty jsme uvolnili. Jestli jsou pořád volné, můžete je vybrat znovu."
   }
 }

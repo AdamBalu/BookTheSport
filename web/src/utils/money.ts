@@ -1,4 +1,4 @@
-const MINOR_PER_MAJOR = 100
+export const MINOR_PER_MAJOR = 100
 const AMOUNT_PATTERN = /^(\d{1,9})(?:[.,](\d{1,2}))?$/
 
 // A price in minor units (NFR-9) in the centre currency: whole amounts without decimals ("80 Kč"), else two.

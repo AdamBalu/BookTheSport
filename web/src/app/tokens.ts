@@ -195,6 +195,9 @@ export const mockupTokens = {
   },
   // The customer-groups screen (screen-admin-customer-groups): its group dialog.
   customerGroups: { dialogWidth: 620 },
+  // Checkout and the confirmed booking (screen-booking-checkout, -confirmed): the .cols order column, the .cd-narrow
+  // card, the stepper's quantity, the .qr code and the .cu-ok badge's icon.
+  checkout: { sideColumn: 360, narrowColumn: 760, quantityWidth: 56, qr: 180, okIcon: 32 },
   // The price-list editor (screen-admin-price-lists): the .cols preview column, the "Dny a čas" column, the list
   // dropdown (G1), the ⋯ menu (G6) and the dialogs it sizes itself (G2, G4, G5).
   priceLists: {
