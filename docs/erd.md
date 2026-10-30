@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-29 — centre-look
+Last updated: 2026-10-30 — platform-administration
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -33,6 +33,8 @@ erDiagram
   UserAccount ||--o{ PersonalDataAccess : performs
   SupportGrant |o--o{ PersonalDataAccess : authorises
   UserAccount |o--o{ AuditLogEntry : performs
+  UserAccount |o--o{ CentreSnapshot : requests
+  UserAccount |o--o{ CentreRestore : requests
   CustomerProfile ||--o{ NotificationOutbox : receives
 
   Centre {
@@ -43,6 +45,26 @@ erDiagram
     Currency currency "immutable after creation"
     Language defaultLanguage
     string timezone "IANA, default Europe/Prague"
+    timestamptz suspendedAt "nullable; set iff status = suspended (CHECK)"
+  }
+  CentreSnapshot {
+    uuid id PK
+    uuid centreId "no FK: outlives restores, travels between databases"
+    SnapshotKind kind
+    SnapshotStatus status
+    uuid requestedByAccountId FK "nullable, SetNull"
+    string schemaFingerprint
+    bigint byteSize
+    jsonb counts "rows per table; aggregates only"
+    timestamptz expiresAt
+  }
+  CentreRestore {
+    uuid id PK
+    uuid centreId "no FK"
+    uuid snapshotId "no FK: may come from another database"
+    uuid preRestoreSnapshotId "nullable, no FK"
+    RestoreStatus status
+    uuid requestedByAccountId FK "nullable, SetNull"
   }
   CentreSite {
     uuid id PK
@@ -800,7 +822,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 
 | Entity | Table | Purpose | Spec refs |
 |---|---|---|---|
-| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8 |
+| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status and suspension date, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8 |
+| CentreSnapshot | `platform_centre_snapshot` | **Platform-level.** One export of a single centre: kind, status, schema fingerprint, size, sha256, per-table counts, expiry. The encrypted archive lives in the snapshot store, never in the document store; bts_app has no access. | XC-6, PLT-3, XC-27 |
+| CentreRestore | `platform_centre_restore` | **Platform-level.** One restore of a snapshot into a suspended or absent centre, with its automatic pre-restore snapshot. | XC-6, PLT-3, NFR-10 |
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current rules (hold time, check-in mode and self check-in, late-cancel limit N/period/deposit, reminder lead, default refund target, credit expiry and payout, anonymisation period). Changes are audited with old and new values and never versioned, because no customer holds anything under these values. | BKG-4, BKG-7, CHK-0, CRD-5, GDPR-2, NOT-1 |
@@ -870,6 +894,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `CentreStatus`: `active`, `suspended`
 - `Currency`: `CZK`, `EUR`
 - `Language`: `cs`, `en`
+- `SnapshotKind`: `manual`, `pre_restore`, `pre_import`
+- `SnapshotStatus`: `running`, `ready`, `failed`, `expired`
+- `RestoreStatus`: `running`, `completed`, `failed`
 - `StaffRole`: `reception`, `centre_admin`
 - `PersonRelation`: `self`, `child`, `partner`, `other`
 - `ActorKind`: `customer`, `staff`, `platform_admin`, `system`, `import`
@@ -948,6 +975,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 25. **`fontPairKey` is text without a CHECK; an unknown key reads as the default** (`manrope`). Alternative: a Postgres enum or CHECK. Why: the curated list lives in code, so a pair can be removed later without a migration.
 26. **The map is a server-rendered OpenStreetMap image stored as a Document** (kind `centre_map`), never a third-party embed. Alternative: an embedded map widget. Why: viewers' IPs never reach a third party, and the image is cached like any other public file.
 27. **Document carries width, height, content type, size and sha256 columns.** Alternative: read them from the stored file. Why: images render without layout shift from the DTO alone, and the sha256 is the immutable file's ETag.
+28. **Snapshots are catalog-driven encrypted archives in a separate store** (platform-administration). Alternative: per-model exporters, or `pg_dump` with a filter. Why: new tables are covered automatically, and only the BYPASSRLS role runs it.
+29. **Job rows carry `centreId` without an FK** (`CentreSnapshot`, `CentreRestore`). Why: they survive a restore and a cross-database move.
 
 ## Notes for implementation
 

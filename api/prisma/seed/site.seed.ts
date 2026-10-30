@@ -86,7 +86,10 @@ const JIH_PRIVACY = [
   'Na své údaje se můžete kdykoli zeptat na recepci nebo e-mailem.',
 ].join('\n\n')
 
-/** Design §8 Seed: jih full, sever sparse (empty states), skript with a hostile tagline (XC-19). */
+/**
+ * Design §8 Seed: jih full, sever sparse (empty states), skript with a hostile tagline (XC-19), zapad sparse and
+ * suspended (platform-administration design §8).
+ */
 const SITES: readonly SiteSeed[] = [
   {
     centreId: CENTRE_IDS.jih,
@@ -129,6 +132,19 @@ const SITES: readonly SiteSeed[] = [
     logo: null,
     photos: [],
     details: { ...NO_DETAILS, tagline: '</script><img src=x onerror=alert(1)>' },
+  },
+  {
+    centreId: CENTRE_IDS.zapad,
+    fontPairKey: 'manrope',
+    logo: null,
+    photos: [],
+    details: {
+      ...NO_DETAILS,
+      addressStreet: 'Západní 12',
+      addressPostalCode: '635 00',
+      addressCity: 'Brno',
+      contactPhoneE164: '+420500300400',
+    },
   },
 ]
 

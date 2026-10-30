@@ -1,4 +1,4 @@
-import { Currency, Language } from '../../generated/prisma'
+import { CentreStatus, Currency, Language } from '../../generated/prisma'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 
 /** Fixed ids, so the seed is idempotent and tests and the web can address the centres directly. */
@@ -6,6 +6,7 @@ export const CENTRE_IDS = {
   jih: 'a1b2c3d4-0000-4000-8000-000000000001',
   sever: 'a1b2c3d4-0000-4000-8000-000000000002',
   skript: 'a1b2c3d4-0000-4000-8000-000000000003',
+  zapad: 'a1b2c3d4-0000-4000-8000-000000000004',
 } as const
 
 /** Allowlist, not a production denylist: an unset, mistyped or new ENV never seeds demo data. */
@@ -19,6 +20,9 @@ interface CentreSeed {
   defaultLanguage: Language
   timezone: string
   customDomain: string | null
+  /** suspendedAt is set iff the centre is suspended (CHECK centre_suspension_consistent). */
+  status: CentreStatus
+  suspendedAt: Date | null
   brand: { accentColor: string; secondaryColor: string; tertiaryColor: string | null }
 }
 
@@ -31,6 +35,8 @@ const CENTRES: readonly CentreSeed[] = [
     defaultLanguage: Language.cs,
     timezone: 'Europe/Prague',
     customDomain: 'sportcentrum-jih.test',
+    status: CentreStatus.active,
+    suspendedAt: null,
     brand: { accentColor: '#0F7C6E', secondaryColor: '#F2C14E', tertiaryColor: null },
   },
   {
@@ -41,6 +47,8 @@ const CENTRES: readonly CentreSeed[] = [
     defaultLanguage: Language.en,
     timezone: 'Europe/Bratislava',
     customDomain: null,
+    status: CentreStatus.active,
+    suspendedAt: null,
     brand: { accentColor: '#F5D547', secondaryColor: '#1D4ED8', tertiaryColor: null },
   },
   {
@@ -52,7 +60,22 @@ const CENTRES: readonly CentreSeed[] = [
     defaultLanguage: Language.cs,
     timezone: 'Europe/Prague',
     customDomain: null,
+    status: CentreStatus.active,
+    suspendedAt: null,
     brand: { accentColor: '#6D28D9', secondaryColor: '#14202B', tertiaryColor: null },
+  },
+  {
+    // PLT-2: a suspended centre, so the suspended view and the platform list have a row to show.
+    id: CENTRE_IDS.zapad,
+    slug: 'zapad',
+    name: 'Sportcentrum Západ',
+    currency: Currency.CZK,
+    defaultLanguage: Language.cs,
+    timezone: 'Europe/Prague',
+    customDomain: null,
+    status: CentreStatus.suspended,
+    suspendedAt: new Date('2026-10-01T08:00:00.000Z'),
+    brand: { accentColor: '#B4532A', secondaryColor: '#1F2933', tertiaryColor: null },
   },
 ]
 

@@ -238,7 +238,14 @@ describe('CentreContextController', () => {
 
     it('still resolves a suspended centre, so the web can say so (not a 404)', async () => {
       const suspended = await db.centre.create({
-        data: { slug: 'zavreno', name: 'Zavřeno', status: 'suspended', currency: 'EUR', defaultLanguage: 'en' },
+        data: {
+          slug: 'zavreno',
+          name: 'Zavřeno',
+          status: 'suspended',
+          suspendedAt: new Date('2026-10-01T08:00:00.000Z'), // CHECK centre_suspension_consistent
+          currency: 'EUR',
+          defaultLanguage: 'en',
+        },
       })
       const res = await api().get(centreUrl('zavreno', CONTEXT_PATH))
       expect(res.status).toBe(200)

@@ -13,11 +13,16 @@ const SEVER_SITE_ID = 'a1b2c3d4-0000-4000-8000-000000000999'
 const RLS_VIOLATION = /row-level security policy/
 /** Platform tables bts_app may write. Each entry carries its reason. */
 const PLATFORM_WRITE_ALLOWLIST: string[] = []
+/** Platform-level tables that carry a `centre_id` without being tenant tables (job rows, no RLS; design §8). */
+const PLATFORM_TABLE_PREFIX = 'platform_'
+/** Platform tables bts_app may not even read (design §6, invariant 3): the snapshot and restore job rows. */
+const BTS_APP_DENIED = ['platform_centre_restore', 'platform_centre_snapshot']
+const TABLE_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
 
 /**
  * ADR-0004 / ADR-0010, enforced from the catalog: every future tenant table is covered without editing this spec.
- * A tenant table is any public table (relkind r/p) with a `centre_id` column; every other public table except
- * `_prisma_migrations` is a platform table.
+ * A tenant table is any public table (relkind r/p) with a `centre_id` column, except the `platform_*` job tables;
+ * every other public table except `_prisma_migrations` is a platform table.
  */
 describe('Tenancy invariants', () => {
   let app: INestApplication
@@ -33,7 +38,8 @@ describe('Tenancy invariants', () => {
     const rows = await db.$queryRaw<{ table_name: string; tenant: boolean }[]>`
       SELECT c.relname::text AS table_name,
         EXISTS (SELECT 1 FROM pg_attribute a
-                WHERE a.attrelid = c.oid AND a.attname = 'centre_id' AND NOT a.attisdropped) AS tenant
+                WHERE a.attrelid = c.oid AND a.attname = 'centre_id' AND NOT a.attisdropped)
+          AND NOT starts_with(c.relname::text, ${PLATFORM_TABLE_PREFIX}) AS tenant
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> '_prisma_migrations'
       ORDER BY c.relname`
@@ -157,11 +163,88 @@ describe('Tenancy invariants', () => {
     expect(rows.map((r) => r.table_name)).toEqual(PLATFORM_WRITE_ALLOWLIST)
   })
 
-  it('bts_app can read every public table except _prisma_migrations', async () => {
+  it('bts_app can read every public table except _prisma_migrations and the platform job tables', async () => {
     const rows = await db.$queryRaw<{ table_name: string }[]>`
       SELECT t.table_name FROM unnest(${[...tenantTables, ...platformTables]}::text[]) AS t(table_name)
-      WHERE NOT has_table_privilege('bts_app', quote_ident(t.table_name), 'SELECT')`
-    expect(rows).toEqual([])
+      WHERE NOT has_table_privilege('bts_app', quote_ident(t.table_name), 'SELECT')
+      ORDER BY t.table_name`
+    expect(rows.map((r) => r.table_name)).toEqual(BTS_APP_DENIED)
+  })
+
+  /** Design §6 "New invariants": what the catalog-driven snapshot export and restore rely on. */
+  describe('snapshot invariants (platform administration)', () => {
+    it('no append-only tenant table has a Restrict foreign key into a deletable tenant table', async () => {
+      const appendOnly = await db.$queryRaw<{ table_name: string }[]>`
+        SELECT t.table_name FROM unnest(${tenantTables}::text[]) AS t(table_name)
+        WHERE NOT has_table_privilege('bts_platform', quote_ident(t.table_name), 'DELETE')
+        ORDER BY t.table_name`
+      expect(appendOnly.map((r) => r.table_name)).toEqual(['audit_log_entry']) // not vacuous
+      const rows = await db.$queryRaw<{ constraint_name: string }[]>`
+        SELECT con.conname::text AS constraint_name
+        FROM pg_constraint con
+        JOIN pg_class src ON src.oid = con.conrelid
+        JOIN pg_class dst ON dst.oid = con.confrelid
+        WHERE con.contype = 'f' AND src.relname = ANY(${tenantTables}) AND dst.relname = ANY(${tenantTables})
+          AND NOT has_table_privilege('bts_platform', src.oid, 'DELETE')
+          AND has_table_privilege('bts_platform', dst.oid, 'DELETE')
+          AND con.confdeltype IN ('r', 'a')
+        ORDER BY constraint_name`
+      expect(rows).toEqual([])
+    })
+
+    it('no foreign key references a sequence-backed tenant primary key (restore re-keys those)', async () => {
+      const sequenceKeyed = await db.$queryRaw<{ table_name: string }[]>`
+        SELECT DISTINCT c.relname::text AS table_name
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indrelid
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = ANY(i.indkey)
+        LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
+        WHERE i.indisprimary AND c.relname = ANY(${tenantTables})
+          AND (a.attidentity <> '' OR pg_get_expr(d.adbin, d.adrelid) LIKE 'nextval(%')
+        ORDER BY table_name`
+      expect(sequenceKeyed.map((r) => r.table_name)).toEqual(
+        expect.arrayContaining(['audit_log_entry', 'centre_photo', 'customer_consent']), // not vacuous
+      )
+      const rows = await db.$queryRaw<{ constraint_name: string }[]>`
+        SELECT con.conname::text AS constraint_name
+        FROM pg_constraint con
+        JOIN pg_class dst ON dst.oid = con.confrelid
+        WHERE con.contype = 'f' AND dst.relname = ANY(${sequenceKeyed.map((r) => r.table_name)})
+          AND EXISTS (
+            SELECT 1 FROM unnest(con.confkey) AS k(att)
+            JOIN pg_index i ON i.indrelid = con.confrelid AND i.indisprimary AND k.att = ANY(i.indkey))
+        ORDER BY constraint_name`
+      expect(rows).toEqual([])
+    })
+
+    it('bts_app has no privilege on the snapshot and restore tables; bts_platform reads and writes them', async () => {
+      const rows = await db.$queryRaw<{ table_name: string; app: string[]; platform: string[] }[]>`
+        SELECT c.relname::text AS table_name,
+          ARRAY(SELECT p FROM unnest(${TABLE_PRIVILEGES}::text[]) AS p WHERE has_table_privilege('bts_app', c.oid, p))
+            AS app,
+          ARRAY(SELECT p FROM unnest(${TABLE_PRIVILEGES}::text[]) AS p
+                WHERE has_table_privilege('bts_platform', c.oid, p)) AS platform
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relname = ANY(${BTS_APP_DENIED})
+        ORDER BY table_name`
+      expect(rows).toEqual(
+        BTS_APP_DENIED.map((table_name) => ({
+          table_name,
+          app: [],
+          platform: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+        })),
+      )
+    })
+
+    it("every tenant table is in the exporter's set (public tables with FORCE row level security)", async () => {
+      // The exporter's definition (design §6): its table set is read from relforcerowsecurity, not from a list.
+      const rows = await db.$queryRaw<{ table_name: string }[]>`
+        SELECT c.relname::text AS table_name
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relforcerowsecurity
+        ORDER BY c.relname`
+      expect(rows.map((r) => r.table_name)).toEqual(tenantTables)
+    })
   })
 
   it('every public view runs with security_invoker (views must not bypass RLS)', async () => {
@@ -491,6 +574,24 @@ describe('Tenancy invariants', () => {
     ).rejects.toThrow(/centre_site_colours_hex/)
   })
 
+  it.each([
+    ['suspended', null],
+    ['active', new Date('2026-10-01T08:00:00.000Z')],
+  ])('rejects status %p with suspended_at %p (CHECK centre_suspension_consistent, PLT-2)', async (status, at) => {
+    await expect(
+      db.$executeRaw`UPDATE centre SET status = ${status}::centre_status, suspended_at = ${at} WHERE slug = 'jih'`,
+    ).rejects.toThrow(/centre_suspension_consistent/)
+  })
+
+  it('the seed keeps zapad suspended since 2026-10-01', async () => {
+    const rows = await db.$queryRaw<{ slug: string; status: string; suspendedAt: Date | null }[]>`
+      SELECT slug, status::text AS status, suspended_at AS "suspendedAt" FROM centre ORDER BY slug`
+    expect(rows.filter((r) => r.status === 'suspended')).toEqual([
+      { slug: 'zapad', status: 'suspended', suspendedAt: new Date('2026-10-01T08:00:00.000Z') },
+    ])
+    expect(rows.filter((r) => r.status === 'active').every((r) => r.suspendedAt === null)).toBe(true)
+  })
+
   it.each(['production', 'stage', ''])('the seed refuses ENV=%p', async (env) => {
     const original = process.env.ENV
     process.env.ENV = env
@@ -508,6 +609,8 @@ describe('Tenancy invariants', () => {
     /** Every seeded identity row except updated_at, which a re-run bumps. */
     const snapshot = () => db.$queryRaw<{ rows: unknown }[]>`
       SELECT json_build_object(
+        'centres', (SELECT json_agg(to_jsonb(c) - 'updated_at' ORDER BY c.id)
+                    FROM centre c WHERE c.id = ANY(${Object.values(CENTRE_IDS)}::uuid[])),
         'accounts', (SELECT json_agg(to_jsonb(a) - 'updated_at' ORDER BY a.keycloak_subject)
                      FROM identity_user_account a WHERE a.keycloak_subject = ANY(${subjects})),
         'staff', (SELECT json_agg(to_jsonb(s) - 'updated_at' ORDER BY s.id) FROM identity_staff_member s),
@@ -536,8 +639,8 @@ describe('Tenancy invariants', () => {
              (SELECT count(*)::int FROM document WHERE id::text LIKE 'd0c00000-%') AS documents,
              (SELECT count(*)::int FROM centre_photo) AS photos`
     expect(counts).toEqual({
-      centres: 3,
-      sites: 3,
+      centres: 4,
+      sites: 4,
       accounts: 8,
       staff: 5,
       profiles: 4,

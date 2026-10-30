@@ -53,6 +53,7 @@ enum Language {
 }
 
 /// Platform-level tenant root (XC-1, XC-4): no RLS, the runtime role bts_app reads it only (ADR-0010).
+/// suspendedAt is set iff status = suspended (hand-SQL CHECK centre_suspension_consistent; PLT-2).
 model Centre {
   id               String            @id @default(uuid(7)) @db.Uuid
   slug             String            @unique
@@ -62,6 +63,7 @@ model Centre {
   currency         Currency
   defaultLanguage  Language          @map("default_language")
   timezone         String            @default("Europe/Prague")
+  suspendedAt      DateTime?         @map("suspended_at") @db.Timestamptz(3)
   site             CentreSite?
   staffMembers     StaffMember[]
   customerProfiles CustomerProfile[]
@@ -71,12 +73,90 @@ model Centre {
   photos           CentrePhoto[]
   auditLogEntries  AuditLogEntry[]
 
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@map("centre")
+}
+
+enum SnapshotKind {
+  manual
+  pre_restore
+  pre_import
+
+  @@map("snapshot_kind")
+}
+
+enum SnapshotStatus {
+  running
+  ready
+  failed
+  expired
+
+  @@map("snapshot_status")
+}
+
+enum RestoreStatus {
+  running
+  completed
+  failed
+
+  @@map("restore_status")
+}
+
+/// Platform-level (no RLS; bts_app has no privilege at all, ADR-0034 draft): one export of a single centre (XC-6). The
+/// encrypted archive lives in the snapshot store, never in the document store; the row carries aggregates only.
+/// centreId has no FK: the row outlives restores and travels between databases (ERD Choice 29).
+/// Hand-SQL partial unique: one running snapshot per centre.
+model CentreSnapshot {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  centreId             String         @map("centre_id") @db.Uuid
+  kind                 SnapshotKind
+  status               SnapshotStatus @default(running)
+  schemaFingerprint    String?        @map("schema_fingerprint")
+  byteSize             BigInt?        @map("byte_size")
+  sha256               String?
+  counts               Json?
+  failureCode          String?        @map("failure_code")
+  requestedByAccountId String?        @map("requested_by_account_id") @db.Uuid
+  finishedAt           DateTime?      @map("finished_at") @db.Timestamptz(3)
+  expiresAt            DateTime?      @map("expires_at") @db.Timestamptz(3)
+  requestedBy          UserAccount?   @relation(fields: [requestedByAccountId], references: [id], onDelete: SetNull)
+
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
-  @@map("centre")
+  @@index([centreId, createdAt])
+  @@map("platform_centre_snapshot")
+}
+
+/// Platform-level (no RLS; bts_app has no privilege at all, ADR-0034 draft): one restore of a snapshot into a suspended
+/// or absent centre (XC-6). centreId, snapshotId and preRestoreSnapshotId have no FK: the snapshot may come from
+/// another database (ERD Choice 29). Hand-SQL partial unique: one running restore per centre.
+model CentreRestore {
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  centreId             String        @map("centre_id") @db.Uuid
+  snapshotId           String        @map("snapshot_id") @db.Uuid
+  preRestoreSnapshotId String?       @map("pre_restore_snapshot_id") @db.Uuid
+  status               RestoreStatus @default(running)
+  counts               Json?
+  failureCode          String?       @map("failure_code")
+  requestedByAccountId String?       @map("requested_by_account_id") @db.Uuid
+  finishedAt           DateTime?     @map("finished_at") @db.Timestamptz(3)
+  requestedBy          UserAccount?  @relation(fields: [requestedByAccountId], references: [id], onDelete: SetNull)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([centreId, createdAt])
+  @@map("platform_centre_restore")
 }
 
 /// Tenant-scoped (ADR-0004): forced RLS via app_enable_tenant_rls, colours CHECK-constrained to #RRGGBB (XC-19).
@@ -274,6 +354,8 @@ model UserAccount {
   staffMemberships StaffMember[]
   customerProfiles CustomerProfile[]
   auditLogEntries  AuditLogEntry[]
+  snapshots        CentreSnapshot[]
+  restores         CentreRestore[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")

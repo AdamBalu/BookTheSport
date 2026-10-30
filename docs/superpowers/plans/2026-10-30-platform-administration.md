@@ -159,10 +159,19 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 ### Design decisions
 - T4 (done before this plan): FGAP v2 scoping with a role policy on `bookthesport-api-admin/scoped-admin`; see design "Early task notes (T4)".
 - The mockup deviations of design §9 were drawn into `screen-platform-centres` and a new `screen-centre-suspended`, instead of being recorded as deviations (strict fidelity).
+- T1: `bts_platform` gets an explicit `GRANT SELECT, INSERT, UPDATE, DELETE` on both job tables. It does not rely only on the default privileges of `20261029161221_tenancy_foundation`, which hold only for objects created by the role that set them. `bts_app` gets `REVOKE ALL`.
+- T1: the partial uniques are named `platform_centre_snapshot_one_running` and `platform_centre_restore_one_running`. T5 maps a 23505 on them to `DATA_JOB_RUNNING`.
+- T1: both job tables get an index on `(centre_id, created_at)` for the per-centre history list. It is not in design §8.
+- T1: seed `zapad` (`a1b2c3d4-…-000000000004`), suspended since 2026-10-01T08:00Z, accent `#B4532A`. Its CentreSite is sparse: Západní 12, 635 00 Brno, +420500300400.
 
 ### Deviations
+- T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
+- T1: `test/centre/centre-context.e2e-spec.ts` (suspended-centre fixture) now sets `suspendedAt`, which the new CHECK requires. T3b owns that spec next.
 
 ### Tradeoffs
+- T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
+- T1 → T5: switch invariant 4 in `tenancy-invariants.e2e-spec.ts` to the exporter's own table-set query, once it exists, so the spec tests the code rather than a copy of its SQL.
+
