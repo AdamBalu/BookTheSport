@@ -13,11 +13,40 @@ export const emotionCss = () =>
     .map((style) => style.textContent)
     .join('\n')
 
+const styleRules = (rules: CSSRuleList): CSSStyleRule[] =>
+  Array.from(rules).flatMap((rule) => {
+    if (rule instanceof CSSStyleRule) return [rule]
+    return rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : []
+  })
+
+// Every parsed style rule, also those nested in @media and the other grouping rules.
+const allStyleRules = () => Array.from(document.styleSheets).flatMap((sheet) => styleRules(sheet.cssRules))
+
+// `property:value` pairs the way emotion writes them, so assertions read like the source CSS.
+const declarations = (rule: CSSStyleRule) =>
+  Array.from(rule.style, (property) => `${property}:${rule.style.getPropertyValue(property)}`).join(';')
+
+const selectors = (rule: CSSStyleRule) => rule.selectorText.split(',').map((part) => part.trim())
+
 // The emitted rule whose selector list holds `selector` and that declares `variable` (a theme's scheme variables).
-export const cssRuleDeclaring = (selector: string, variable: string) =>
-  emotionCss()
-    .split('}')
-    .find((rule) => {
-      const selectors = (rule.split('{')[0] ?? '').split(',').map((part) => part.trim())
-      return selectors.includes(selector) && rule.includes(variable)
-    }) ?? ''
+export const cssRuleDeclaring = (selector: string, variable: string) => {
+  const rule = allStyleRules().find(
+    (candidate) => selectors(candidate).includes(selector) && candidate.style.getPropertyValue(variable) !== '',
+  )
+  return rule ? declarations(rule) : ''
+}
+
+const matches = (element: Element, selector: string) => {
+  try {
+    return element.matches(selector)
+  } catch {
+    return false
+  }
+}
+
+// The declarations of every rule that applies to `element` (media conditions aside), in sheet order.
+export const declarationsFor = (element: Element) =>
+  allStyleRules()
+    .filter((rule) => selectors(rule).some((selector) => matches(element, selector)))
+    .map(declarations)
+    .join(';')

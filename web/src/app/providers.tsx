@@ -1,6 +1,5 @@
 import { I18nextProvider } from 'react-i18next'
 import { AuthProvider } from 'react-oidc-context'
-import { SnackbarProvider } from 'notistack'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import * as Sentry from '@sentry/react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -11,7 +10,7 @@ import { flagTwoFactorRequired } from 'src/auth/twoFactor'
 import { ApplyCentreLookContext, CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
 
-import { toastConfig } from './toastConfig'
+import { ToastProvider } from './ToastProvider'
 
 import type { Theme } from '@mui/material/styles'
 import type { i18n as I18n } from 'i18next'
@@ -45,7 +44,7 @@ export const SessionProviders = ({ theme, i18n, children }: BootInstances) => (
     <AxiosAuthBinder>
       <QueryClientProvider client={queryClient}>
         <ShellProviders theme={theme} i18n={i18n}>
-          <SnackbarProvider {...toastConfig}>{children}</SnackbarProvider>
+          <ToastProvider>{children}</ToastProvider>
         </ShellProviders>
       </QueryClientProvider>
     </AxiosAuthBinder>

@@ -192,6 +192,8 @@ export const mockupTokens = {
     exceptionDialogWidth: 560,
     rowTextBasis: 120,
   },
+  // The toast (screen-component-toast): its width from the sm breakpoint on, the auto-hide delay and the stack size.
+  toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
 } as const

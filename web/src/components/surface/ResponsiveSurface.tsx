@@ -4,6 +4,7 @@ import { Fade, IconButton, Modal, Popover, Typography, useMediaQuery } from '@mu
 
 import { motion, reducedMotionQuery } from 'src/app/motion'
 import { CloseIcon } from 'src/components/icons/icons'
+import { toastFloor } from 'src/components/toastFloor'
 
 import { Grabber, PopoverPaper, Sheet, SheetHeader } from './ResponsiveSurface.styles'
 import { useSheetLayout } from './useSheetLayout'
@@ -81,7 +82,7 @@ export const ResponsiveSurface = ({
           </SheetHeader>
           {subtitle && <Typography variant="caption">{subtitle}</Typography>}
           {children}
-          {footer}
+          {footer && <div ref={toastFloor}>{footer}</div>}
         </Sheet>
       </Fade>
     </Modal>

@@ -1,10 +1,10 @@
 import { MemoryRouter } from 'react-router'
-import { SnackbarProvider } from 'notistack'
 import { ThemeProvider } from '@mui/material'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 
 import { createAppTheme } from 'src/app/theme'
+import { ToastProvider } from 'src/app/ToastProvider'
 import { AxiosAuthBinder } from 'src/auth/AxiosAuthBinder'
 import { CurrentCentreContext } from 'src/centre/useCentre'
 
@@ -34,11 +34,11 @@ export const renderWithProviders = (
       <AxiosAuthBinder>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider theme={createAppTheme(centre.look)}>
-            <SnackbarProvider>
+            <ToastProvider>
               <CurrentCentreContext value={centre}>
                 <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
               </CurrentCentreContext>
-            </SnackbarProvider>
+            </ToastProvider>
           </ThemeProvider>
         </QueryClientProvider>
       </AxiosAuthBinder>,

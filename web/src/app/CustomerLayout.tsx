@@ -6,6 +6,7 @@ import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
 import { SettingsIcon, UserIcon } from 'src/components/icons/icons'
+import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
 
@@ -60,7 +61,7 @@ export const CustomerLayout = () => {
         <Outlet />
       </Main>
       {auth.isAuthenticated && (
-        <TabBar aria-label={t('nav.label')}>
+        <TabBar ref={toastFloor} aria-label={t('nav.label')}>
           {sections.map(({ to, icon, label }) => (
             <TabLink key={to} to={to}>
               {icon}
