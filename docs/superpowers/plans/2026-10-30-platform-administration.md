@@ -1,0 +1,168 @@
+# Platform administration Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A platform admin creates, suspends, reactivates, exports and restores centres from a console on its own host. Suspended centres show one sentence in their own look.
+
+**Architecture:** There is a platform-only api module (`src/platform/`) on a second Prisma client (`bts_platform`, BYPASSRLS), guarded by `Access.platformAdmin()` and pinned to `PLATFORM_HOST`. A suspension is a 503 from `CentreGuard` before authentication. Snapshots are catalog-driven encrypted archives in their own store. The web renders `PlatformApp` instead of `boot()` on the platform host.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, Keycloak 26.4 (FGAP v2), React 19 + MUI 9 + TanStack Query + Orval, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-30-platform-administration-design.md` (the binding design; this plan cites it as §N). Spec IDs: PLT-1, PLT-2, PLT-3, XC-6, XC-20 (default half), XC-27. Mockups: `docs/html/files/mockups.html#screen-platform-centres` (three states: list with ⋯ menu open, Nové centrum dialog, Obnovit ze zálohy dialog) and `#screen-centre-suspended`.
+
+## Global Constraints
+
+- Effective fidelity: **strict**. The mockup deviations of design §9 are now drawn (commit 2456e63). The only remaining deviation: the menu's "Obnovit ze zálohy" is disabled with the hint "Nejprve pozastavte centrum" unless the centre is suspended (state not drawn).
+- Every platform route: `@CentreScope('none')` + `Access.platformAdmin()`, tag `platform`, 404 unless `req.hostname === PLATFORM_HOST`.
+- Platform DTOs carry configuration and aggregates only. No customer or staff names, no e-mails, except `firstAdminEmail` on input and `PlatformMeDto` (the caller's own identity).
+- `PlatformDb.run` and `TenantDb.run` never nest, in either direction.
+- Error codes (all added in T2): `CENTRE_SLUG_TAKEN`, `CENTRE_SLUG_RESERVED`, `CENTRE_DOMAIN_TAKEN`, `CENTRE_DOMAIN_NOT_ALLOWED`, `CENTRE_SUSPENDED`, `CENTRE_HAS_ADMIN`, `CENTRE_NOT_SUSPENDED`, `DATA_JOB_RUNNING`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_SCHEMA_MISMATCH`, `RESTORE_ACCOUNT_CONFLICT`.
+- Copy: `boot.suspended` = "Rezervace v tomto centru jsou nyní nedostupné."; all UI copy via `t()`, cs + en.
+- Reserved ports: **4173 and 8112 belong to the owner's live copy**. Never bind them, never kill those processes.
+- Multi-agent commit rule (binding): build a private index from the current HEAD (`GIT_INDEX_FILE=<scratch>/idx git read-tree HEAD`), add only your own paths, check that `git diff --cached --name-only HEAD` lists only them, and check that HEAD has not moved before `git commit`. Never `git add -A`, never `--no-verify`, never commit through the shared index.
+- Running notes: every implementer appends Design decisions / Deviations / Tradeoffs / Open questions to `## Implementation notes (running)` below **as they work**.
+
+## Review Focus
+
+1. **A platform token on a centre host, or a centre token on the platform host.** Expected: 404 both ways. The test is in T2's `platform-access.e2e-spec.ts`, which covers every route through the route inventory.
+2. **Suspending while a customer is mid-session.** Expected: their next api call gets 503 `CENTRE_SUSPENDED`. The web then shows the suspended view on the next boot, not a broken page. The test is in T3b: an authenticated `/me` on zapad gives 503 before 401/403. T9 covers boot with `suspended: true`.
+3. **Restore while another job runs, or a double-click on "Obnovit data".** Expected: the second request gives 409 `DATA_JOB_RUNNING`, and nothing is half-applied. The T5 spec fires two concurrent `POST /platform/restores` and expects exactly one 202.
+4. **Creating a centre whose Keycloak or mail step fails.** Expected: 201 with `adminStatus: 'none'`; the row offers "Pozvat správce"; a retry invites. The T3a spec makes MSW fail `PUT /clients/{id}` and then `POST /admin-invitation` succeeds.
+5. **A custom domain that is the platform host, or sits under a base domain (`x.jih.localhost`, `PLATFORM.LOCALHOST` in upper case).** Expected: 400 `CENTRE_DOMAIN_NOT_ALLOWED`, case-insensitively. The test is a T3a DTO case.
+
+---
+
+### Task T1 (api-dev): schema, migration, ERD, seed, invariants
+
+Design §8, §6 "New invariants".
+
+**Files:**
+- Modify: `api/prisma/schema.prisma`, `docs/erd.md` (diagram fragment, Entities rows, Enums, Design choices 28–29, `Last updated`; never line 3)
+- Create: `api/prisma/migrations/<ts>_platform_administration/migration.sql` (generated + hand SQL: CHECK `centre_suspension_consistent`, partial uniques `(centre_id) WHERE status = 'running'`, `REVOKE ALL … FROM bts_app` on both new tables)
+- Modify: `api/prisma/seed/*` (centre `zapad` "Sportcentrum Západ", suspended, `suspendedAt` 2026-10-01, with a `CentreSite` like the others)
+- Modify: `api/test/tenancy/tenancy-invariants.e2e-spec.ts` (the four invariants of §6)
+
+**Interfaces — produces:** Prisma models `CentreSnapshot`, `CentreRestore`; enums `SnapshotKind`, `SnapshotStatus`, `RestoreStatus`; `Centre.suspendedAt`, `Centre.updatedBy`.
+
+- [ ] Invariant tests first; they fail on the missing tables and grants.
+- [ ] Schema + migration + ERD in one commit (`feat(api): add platform administration schema`).
+- [ ] Seed zapad; run the seed twice and expect no diff.
+- [ ] `npm run verify` green.
+- [ ] Real runtime: `npm run migrations:run` on the dev DB; a psql transcript showing `SET ROLE bts_app; SELECT 1 FROM platform_centre_snapshot` → permission denied, and `UPDATE centre SET status='suspended' WHERE slug='jih'` → CHECK violation.
+
+### Task T2 (api-dev): platform access and DB client
+
+Design §2, §3, §12 (`/platform/me` rows).
+
+**Files:** as listed in design §10 T2.
+
+**Interfaces — produces:**
+- `Access.platformAdmin(): AccessRequirement`
+- `PlatformDb.run<T>(fn: (tx: PlatformTx) => Promise<T>, opts?: { isolationLevel?: Prisma.TransactionIsolationLevel }): Promise<T>`
+- `PlatformActor.accountId(): Promise<string>`
+- `AppConfigService.platformHost`, `.platformDatabaseUrl`
+- `GET /platform/me` → `PlatformMeDto`
+- Test helpers `platformAdminToken()` and `platformHost` in `test/utils/auth.utils.ts`
+- The `createTestApp` platform client on the shared PGlite adapter
+- All error codes in `error.dto.ts`
+
+- [ ] `platform-access.e2e-spec.ts`: no token → 401; customer / centre admin → 404 with the unknown-route body; platform admin without `otp` amr → 403 `TWO_FACTOR_REQUIRED`; valid token with `Host: jih.localhost` → 404; valid → 200 `PlatformMeDto`.
+- [ ] Nesting tests: `PlatformDb.run` inside `TenantDb.run` throws, and the reverse throws. Two concurrent platform + tenant requests both succeed (shared mutex).
+- [ ] Route inventory: `platformAdmin` ⇒ scope `none`; `Access.staff` ⇒ never scope `none`.
+- [ ] The three dependency-cruiser rules of §3; `npm run verify` green.
+- [ ] Real runtime: the three curls of §10 T2, with responses.
+
+### Task T3a (api-dev; after T1, T2): centres
+
+Design §7 (centres routes, `CreateCentreDto`, create flow, admin-invitation, `StaffService` changes, `recordPlatform`), §12.
+
+**Files:** as listed in design §10 T3a.
+
+**Interfaces — consumes:** T2 `PlatformDb`, `PlatformActor`; T4 realm.
+**Interfaces — produces:**
+- `PlatformCentresService.{list, summary, create, suspend, reactivate, inviteAdmin}`
+- `PlatformCentreDto`, `PlatformCentrePage`, `CreateCentreDto`, `PlatformCentreQueryDto`
+- `KeycloakAdminService.ensureWebRedirectHosts(hosts: string[]): Promise<void>`
+- `AuditService.recordPlatform(tx, change, actorAccountId)`
+- `suspend`/`reactivate` set `status` + `suspendedAt` and call `CentreResolver.invalidate(slug)` / `invalidate(customDomain)`. T3b owns the resolver and guard; T3a owns the two endpoints.
+
+- [ ] `centres.e2e-spec.ts`: the list, filters and search; summary `{active: 3, suspended: 1}` on seed; create → 201 `adminStatus: 'invited'`, the MSW Keycloak `PUT` body holding the new URIs and only `bookthesport-web` written; Review Focus 4 and 5; the §12 DTO 400s; duplicates → 409; `CENTRE_HAS_ADMIN`; the DTO key-set assertion (no person fields).
+- [ ] `npm run verify` green.
+- [ ] Real runtime: the §10 T3a curl, the Mailpit message link, the Keycloak client URIs, and a list of 5.
+
+### Task T3b (api-dev; after T1, T2): suspension
+
+Design §5.
+
+**Files:** as listed in design §10 T3b (excluding the suspend/reactivate endpoints, which belong to T3a).
+
+**Interfaces — produces:** `ResolvedCentre.status`; `@AvailableWhenSuspended()`; `CentreContextDto.suspended: boolean`; `CentreResolver.invalidate(key: string): void` (export if not already public).
+
+- [ ] `suspended-centre.e2e-spec.ts`: zapad `/site/public` → 503 `CENTRE_SUSPENDED`; an authenticated `/me` on zapad → 503 (before 401/403, Review Focus 2); `centre-context` and `.js` → 200 with `suspended: true`; the logo file → 200; the route inventory pins the allowlist exactly.
+- [ ] `npm run verify` green.
+- [ ] Real runtime: the §10 T3b curls.
+
+### Task T5 (api-dev; after T1, T2): snapshots
+
+Design §6, §7 (snapshot/restore routes), §12 (isolation, archives).
+
+**Files:** as listed in design §10 T5.
+
+**Interfaces — produces:**
+- `POST/GET /platform/centres/:centreId/snapshots` → `CentreSnapshotDto { id, kind, status, byteSize|null, createdAt, finishedAt|null, expiresAt|null, failureCode|null }`, `CentreSnapshotPage`
+- `POST /platform/restores`, `GET /platform/restores/:restoreId` → `CentreRestoreDto { id, centreId, snapshotId, status, failureCode|null, createdAt, finishedAt|null }`
+- `DocumentBytes.{read(documentId), write(documentId, bytes), delete(documentId)}`
+
+- [ ] `snapshots.e2e-spec.ts`: the cases of §10 T5 plus Review Focus 3.
+- [ ] `npm run verify` green.
+- [ ] Real runtime: the §10 T5 sequence with the psql count comparison for sever.
+
+### Task T6 (api-dev; after T3a): staff-role reconciler and stale mirror
+
+Design §10 T6, ADR-0035 draft. Files, tests and evidence as listed there.
+
+### Task T7 (web-dev; after T3a, T3b): shell, list, create, suspend, re-invite
+
+Design §9 (Shell, New files, Composition, ⋯ menu items "Exportovat data" and "Pozvat správce", CreateCentreDialog). The ⋯ menu ships with all three items; "Exportovat data" and "Obnovit ze zálohy" wire up in T8, and until then T7 renders them disabled.
+
+**Interfaces — consumes:** regenerated Orval hooks for the `platform` tag.
+**Interfaces — produces:** `CentreRowMenu` props `{ centre: PlatformCentreDto; onExport(); onRestore(); onInvite() }` for T8.
+
+- [ ] Component tests: the table rows from MSW mocks; filter chips; the badge "Pozastaveno · od 1. 10. 2026"; create-dialog validation and server error mapping via `t('errors.<CODE>')`; "Pozvat správce" only for `adminStatus` `none`/`invited`; `RequirePlatformAdmin` 404 → NotFound, 403 → TwoFactorRequired.
+- [ ] Two web dependency-cruiser rules of §9; `npm run verify` green.
+- [ ] Real runtime: the §10 T7 evidence (agent-browser at `http://platform.localhost:5173`, TOTP via `cd e2e && npm run -s totp -- test-platform-admin`), the 8-item fidelity checklist against `screen-platform-centres`, and `--mui-*` variables asserted.
+
+### Task T9 (web-dev; after T3b): suspended boot view
+
+Design §5 web, mockup `screen-centre-suspended`.
+
+- [ ] `boot.ts` maps `suspended: true` → kind `'suspended'`; `BootFallbackView` renders the centre logo, name and `t('boot.suspended')` in the centre's look; component tests.
+- [ ] Real runtime: `http://zapad.localhost:5173` shows the view; fidelity checklist.
+
+### Task T8 (web-dev; after T5, T7): export and restore
+
+Design §9 ⋯ menu + RestoreDialog; mockup state 3.
+
+- [ ] `RestoreDialog`: the list of ready snapshots (date, kind label, size), selection, "Obnovit data", polling `GET /platform/restores/:id` until `completed`/`failed`; "Obnovit ze zálohy" disabled with the hint unless suspended; "Exportovat data" → toast "Export spuštěn"; `DATA_JOB_RUNNING` → error toast.
+- [ ] Real runtime: the §10 T8 evidence.
+
+### QE (phase end)
+
+Design §10 QE. Preconditions: dev stack up; migrations applied; seed applied (4 centres incl. zapad suspended); api and web on non-reserved ports. Specs: `e2e/web/specs/platform-centres.spec.ts`, `centre-suspended.spec.ts`, `platform-snapshots.spec.ts`.
+
+## Phases
+
+A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: T8 → QE → `/wiki-sync`.
+
+## Implementation notes (running)
+
+### Design decisions
+- T4 (done before this plan): FGAP v2 scoping with a role policy on `bookthesport-api-admin/scoped-admin`; see design "Early task notes (T4)".
+- The mockup deviations of design §9 were drawn into `screen-platform-centres` and a new `screen-centre-suspended`, instead of being recorded as deviations (strict fidelity).
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions
+- T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
