@@ -37,6 +37,8 @@ class ResizeObserverStub {
   disconnect = vi.fn()
 }
 globalThis.ResizeObserver = ResizeObserverStub
+// jsdom has no pointer capture (the DayRangePicker's drag captures the pointer on its first square).
+HTMLElement.prototype.setPointerCapture = () => undefined
 
 vi.mock('react-oidc-context', async () => {
   const { useMockAuth } = await import('./auth.mock')

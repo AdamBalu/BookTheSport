@@ -33,6 +33,9 @@ export const DaySquare = styled(ButtonBase)(({ theme }) => ({
   fontSize: type.segment.size,
   fontWeight: type.segment.weight,
   transition,
+  // A vertical swipe still scrolls; a sideways one drags a range.
+  touchAction: 'pan-y',
+  userSelect: 'none',
   '&:hover, &[data-preview="true"]': {
     backgroundColor: theme.vars.palette.accentTint,
     color: theme.vars.palette.accentStrong,

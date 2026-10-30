@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { renderWithProviders } from 'src/test/render'
@@ -70,5 +70,53 @@ describe('DayRangePicker', () => {
     expect(chosen().weekdays).toEqual([1, 2, 3])
     await user.keyboard('{End}{Control>} {/Control}')
     expect(chosen().weekdays).toEqual([1, 2, 3, 7])
+  })
+
+  describe('dragging', () => {
+    // jsdom has no layout: the day "under the pointer" is the one the test moves to.
+    let under: Element | null = null
+    beforeEach(() => {
+      document.elementFromPoint = () => under
+    })
+    const drag = (pointerType: 'mouse' | 'touch', from: string, path: string[]) => {
+      const pointer = { pointerId: 1, pointerType, button: 0 }
+      under = day(from)
+      fireEvent.pointerDown(day(from), pointer)
+      for (const name of path) {
+        under = day(name)
+        fireEvent.pointerMove(day(from), pointer)
+      }
+      fireEvent.pointerUp(day(from), pointer)
+      fireEvent.click(day(from))
+    }
+
+    it.each(['mouse', 'touch'] as const)('drags a range right and left with a %s, in week order', (pointerType) => {
+      renderWithProviders(<Harness />)
+
+      drag(pointerType, 'Tuesday', ['Wednesday', 'Thursday'])
+      expect(chosen().weekdays).toEqual([2, 3, 4])
+      expect(screen.getByText('Tue–Thu chosen')).toBeInTheDocument()
+
+      drag(pointerType, 'Friday', ['Thursday', 'Tuesday'])
+      expect(chosen().weekdays).toEqual([2, 3, 4, 5])
+    })
+
+    it('previews the dragged range, and a press without moving is the first click', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Harness />)
+      const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 }
+      under = day('Friday')
+      fireEvent.pointerDown(day('Friday'), pointer)
+      under = day('Tuesday')
+      fireEvent.pointerMove(day('Friday'), pointer)
+      expect(day('Wednesday')).toHaveAttribute('data-preview', 'true')
+      expect(day('Tuesday')).toHaveAttribute('data-hovered', 'true')
+      fireEvent.pointerUp(day('Friday'), pointer)
+
+      await user.click(day('Sunday'))
+      expect(screen.getByText('Now click the last day.')).toBeInTheDocument()
+      await user.click(day('Saturday'))
+      expect(chosen().weekdays).toEqual([6, 7])
+    })
   })
 })

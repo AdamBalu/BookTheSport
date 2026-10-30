@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -29,6 +29,17 @@ const STEP: Record<string, (index: number) => number> = {
   End: () => WEEK.length - 1,
 }
 
+const DAY_ATTRIBUTE = 'data-day'
+
+// The day square under a pointer (a captured touch keeps reporting to the square it started on).
+const dayAt = (event: PointerEvent) => {
+  const day = document
+    .elementFromPoint(event.clientX, event.clientY)
+    ?.closest(`[${DAY_ATTRIBUTE}]`)
+    ?.getAttribute(DAY_ATTRIBUTE)
+  return day ? Number(day) : null
+}
+
 const announce = ({ weekdays, publicHoliday }: DaySelection, t: TFunction) => {
   const days = dayRuns(weekdays)
     .map(([from, to]) =>
@@ -42,8 +53,8 @@ const announce = ({ weekdays, publicHoliday }: DaySelection, t: TFunction) => {
   return t(publicHoliday ? 'components.dayRange.live.chosenWithHolidays' : 'components.dayRange.live.chosen', { days })
 }
 
-// G4-days: seven weekday squares and a "Svátky" toggle. Two clicks choose a range (in week order, never over the
-// weekend), the same day twice one day; Ctrl/⌘ + click, a long press or Ctrl + Space toggles single days. One tab
+// G4-days: seven weekday squares and a "Svátky" toggle. Two clicks, or a press dragged across the days (either way,
+// mouse or touch), choose a range (in week order, never over the weekend), the same day twice one day; Ctrl/⌘ + click, a long press or Ctrl + Space toggles single days. One tab
 // stop: the arrows, Home and End move, Enter or Space picks; a live region says what is chosen.
 export const DayRangePicker = ({ label, value, onChange, describe, error }: DayRangePickerProps) => {
   const { t } = useTranslation()
@@ -55,6 +66,8 @@ export const DayRangePicker = ({ label, value, onChange, describe, error }: DayR
   const [live, setLive] = useState('')
   const squares = useRef<(HTMLButtonElement | null)[]>([])
   const press = useRef<{ timer?: number; fired: boolean }>({ fired: false })
+  // A press that moves to another day drags a range; its pointer stays captured by the square it started on.
+  const drag = useRef<{ start: number; moved: boolean } | null>(null)
 
   const pick = (day: number, single: boolean) => {
     const next = pickDay({ days: value.weekdays, anchor }, day, single)
@@ -91,6 +104,36 @@ export const DayRangePicker = ({ label, value, onChange, describe, error }: DayR
   }
   const endPress = () => {
     window.clearTimeout(press.current.timer)
+  }
+  const startDrag = (event: PointerEvent<HTMLButtonElement>, day: number) => {
+    press.current.fired = false
+    if (event.button !== 0 || event.ctrlKey || event.metaKey) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { start: day, moved: false }
+  }
+  const moveDrag = (event: PointerEvent) => {
+    const current = drag.current
+    const day = current && dayAt(event)
+    if (!current || day === null || (!current.moved && day === current.start)) return
+    // The first move is the range's first click: its start alone is chosen while the rest is previewed.
+    if (!current.moved) onChange({ ...value, weekdays: [current.start] })
+    current.moved = true
+    endPress()
+    setAnchor(current.start)
+    setHovered(day)
+  }
+  const endDrag = (event: PointerEvent) => {
+    const current = drag.current
+    drag.current = null
+    if (!current?.moved) return
+    const day = dayAt(event) ?? hovered ?? current.start
+    press.current.fired = true
+    const range = pickDay({ days: [current.start], anchor: current.start }, day, false)
+    const selection = { ...value, weekdays: range.days }
+    setAnchor(null)
+    setHovered(null)
+    onChange(selection)
+    setLive(announce(selection, t))
   }
 
   const preview = previewDays(anchor, hovered)
@@ -137,16 +180,27 @@ export const DayRangePicker = ({ label, value, onChange, describe, error }: DayR
             onKeyDown={(event) => {
               onKeyDown(event, index)
             }}
+            data-day={day}
             onPointerDown={(event) => {
+              startDrag(event, day)
               if (event.pointerType !== 'touch') return
-              press.current.fired = false
               press.current.timer = window.setTimeout(() => {
                 press.current.fired = true
                 pick(day, true)
               }, mockupTokens.dayRange.longPressMs)
             }}
-            onPointerUp={endPress}
-            onPointerLeave={endPress}
+            onPointerMove={moveDrag}
+            onPointerUp={(event) => {
+              endPress()
+              endDrag(event)
+            }}
+            onPointerCancel={() => {
+              endPress()
+              drag.current = null
+            }}
+            onLostPointerCapture={() => {
+              drag.current = null
+            }}
             onContextMenu={(event) => {
               if (press.current.fired) event.preventDefault()
             }}
