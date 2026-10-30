@@ -12,7 +12,7 @@ import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
-import { expectSignedIn, expectStaffProtected } from '../utils/security.utils'
+import { expectOptionalSignIn, expectSignedIn, expectStaffProtected } from '../utils/security.utils'
 
 const PROBE = 'access-probe'
 const UNDECLARED = 'access-undeclared'
@@ -23,6 +23,8 @@ const UNDECLARED_PATH = `/${UNDECLARED}`
 const PUBLIC_CLASS = 'access-public-class'
 const OPTIONAL_SCOPE_PATH = '/access-optional-scope'
 const PUBLIC_OVERRIDE_PATH = `/${PROBE}/public-override`
+const OPTIONAL_SIGN_IN = 'access-optional-sign-in'
+const OPTIONAL_SIGN_IN_PATH = `/${OPTIONAL_SIGN_IN}`
 
 /** Spec-local: class-level `Access.staff(centre_admin)` with per-method overrides, answering the actor context. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
@@ -85,6 +87,18 @@ class OptionalScopeProbeController {
   }
 }
 
+/** Spec-local: `Access.optionalSignIn()` (customer-booking ADR draft C), answering who the caller is, if anyone. */
+@Access.optionalSignIn()
+@Controller(OPTIONAL_SIGN_IN)
+class OptionalSignInProbeController {
+  constructor(private readonly actors: ActorContextStore) {}
+
+  @Get()
+  get(): { actor: ActorContext | null } {
+    return { actor: this.actors.find() }
+  }
+}
+
 /** Spec-local: neither `@Public()` nor `Access.*`. */
 @Controller(UNDECLARED)
 class UndeclaredProbeController {
@@ -101,6 +115,7 @@ class UndeclaredProbeController {
     UndeclaredProbeController,
     PublicClassProbeController,
     OptionalScopeProbeController,
+    OptionalSignInProbeController,
   ],
 })
 class AccessProbeModule {}
@@ -336,6 +351,60 @@ describe('AccessGuard', () => {
 
     it('still needs a token', async () => {
       await expectSignedIn(app, 'get', OPTIONAL_SCOPE_PATH)
+    })
+  })
+
+  describe(`[GET] ${OPTIONAL_SIGN_IN_PATH} (Access.optionalSignIn)`, () => {
+    it('answers a guest without a token, and 401 to a garbage, expired or empty token (never a silent guest)', async () => {
+      await expectOptionalSignIn(app, 'get', jih(OPTIONAL_SIGN_IN_PATH))
+    })
+
+    it('treats a request without an Authorization header as a guest: no actor', async () => {
+      const res = await api().get(jih(OPTIONAL_SIGN_IN_PATH))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ actor: null })
+    })
+
+    it('knows a customer with a valid token, exactly as Access.signedIn does', async () => {
+      const res = await api().get(jih(OPTIONAL_SIGN_IN_PATH)).set(getAuthHeader('test-customer'))
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({
+        actor: {
+          subject: TEST_IDENTITIES['test-customer'].subject,
+          email: TEST_IDENTITIES['test-customer'].email,
+          emailVerified: true,
+          twoFactor: false,
+          platformAdmin: false,
+          staff: null,
+        },
+      })
+    })
+
+    it('carries the membership of staff signed in at their centre', async () => {
+      const res = await api().get(jih(OPTIONAL_SIGN_IN_PATH)).set(getAuthHeader('test-reception'))
+      expect(res.status).toBe(200)
+      expect(res.body.actor).toEqual(
+        expect.objectContaining({
+          twoFactor: true,
+          staff: staffOf(staffIds['test-reception'], StaffRoleEnum.RECEPTION),
+        }),
+      )
+    })
+
+    it('answers 401 UNAUTHORIZED to an expired token instead of downgrading it to a guest', async () => {
+      const res = await api()
+        .get(jih(OPTIONAL_SIGN_IN_PATH))
+        .set(getAuthHeader('test-customer', { expired: true }))
+      expect(res.status).toBe(401)
+      expect(res.body).toEqual(expect.objectContaining({ statusCode: 401, code: 'UNAUTHORIZED' }))
+    })
+
+    it('still needs a centre: no centre resolves → 404 CENTRE_NOT_FOUND, with or without a token', async () => {
+      for (const headers of [{}, getAuthHeader('test-customer')]) {
+        const res = await api().get(OPTIONAL_SIGN_IN_PATH).set(headers)
+        expect(res.status).toBe(404)
+        expect(res.body.code).toBe('CENTRE_NOT_FOUND')
+      }
     })
   })
 })

@@ -27,6 +27,8 @@ type AuditedEntity =
   | 'ResourceClosure'
   | 'CustomerGroup'
   | 'PriceList'
+  | 'CentreSettings'
+  | 'CancellationPolicy'
 
 type AuditValues = Record<string, unknown>
 

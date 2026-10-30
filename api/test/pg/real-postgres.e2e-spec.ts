@@ -1,9 +1,14 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import request, { Response } from 'supertest'
 
+import { Prisma } from '../../generated/prisma'
+import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { defaultBookingRows } from '../../src/booking/rules/default-booking-rules'
 import { CATALOGUE_LIMITS, CatalogueScope } from '../../src/catalogue/catalogue-scope'
 import { ACTIVITIES_PATH, CATALOGUE_TAG } from '../../src/catalogue/config'
+import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
 import { ME_TAG } from '../../src/customer/config'
 import { PLATFORM_PRISMA_CLIENT } from '../../src/platform/db/platform-prisma.client'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
@@ -255,6 +260,82 @@ describe('Real PostgreSQL smoke', () => {
       const accounts = await accountsOf(subject)
       expect(accounts).toEqual([{ id: expect.any(String) as string }])
       expect(rows).toEqual([{ id: accounts[0]?.id }])
+    })
+  })
+  describe('bookings on @prisma/adapter-pg as the bts_app login (customer-booking T1)', () => {
+    const windowOf = (hour: number): { startsAt: Date; endsAt: Date } => ({
+      startsAt: new Date(Date.UTC(2041, 1, 2, hour)),
+      endsAt: new Date(Date.UTC(2041, 1, 2, hour + 1)),
+    })
+
+    /** A held Squash Kurt 4 booking of the test customer, written by the bts_app login in one transaction. */
+    const hold = (policyId: string, window: { startsAt: Date; endsAt: Date }) =>
+      onLogin(appClient(), jih, async (tx) => {
+        const order = await tx.order.create({
+          data: { centreId: jih, customerProfileId: PEOPLE_IDS.jihCustomer, currency: 'CZK' },
+          select: { id: true },
+        })
+        return tx.booking.create({
+          data: {
+            centreId: jih,
+            resourceId: CATALOGUE_IDS.resources.squashKurt4,
+            activityId: CATALOGUE_IDS.activities.squash,
+            orderId: order.id,
+            bookerProfileId: PEOPLE_IDS.jihCustomer,
+            cancellationPolicyId: policyId,
+            status: 'held',
+            source: 'online',
+            ...window,
+            holdExpiresAt: new Date(Date.UTC(2041, 1, 1)),
+            qrToken: randomBytes(32).toString('base64url'),
+          },
+          select: { id: true },
+        })
+      })
+
+    it('an overlapping active booking fails as P2039 with SQLSTATE 23P01 naming booking_no_overlap; booking_event is append-only', async () => {
+      const policyId = await inCentre(ctx.db, jih, async (tx) => {
+        const current = await tx.cancellationPolicy.findFirst({
+          where: { centreId: jih, archivedAt: null },
+          select: { id: true },
+        })
+        if (current) return current.id
+        const rows = defaultBookingRows(jih)
+        await tx.centreSettings.create({ data: rows.settings })
+        const created = await tx.cancellationPolicy.create({ data: rows.policy, select: { id: true } })
+        return created.id
+      })
+      const first = await hold(policyId, windowOf(10))
+      try {
+        const error = await hold(policyId, { ...windowOf(10), endsAt: windowOf(11).endsAt }).catch(
+          (err: unknown) => err,
+        )
+        expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError)
+        const known = error as Prisma.PrismaClientKnownRequestError
+        const cause = (known.meta?.driverAdapterError as { cause?: { originalCode?: unknown } } | undefined)?.cause
+        expect({ code: known.code, sqlState: cause?.originalCode, constraint: exclusionViolation(error) }).toEqual({
+          code: 'P2039',
+          sqlState: '23P01',
+          constraint: 'booking_no_overlap',
+        })
+        const event = await onLogin(appClient(), jih, (tx) =>
+          tx.bookingEvent.create({
+            data: { centreId: jih, bookingId: first.id, kind: 'created', toStatus: 'held', actorKind: 'customer' },
+            select: { id: true },
+          }),
+        )
+        await expect(
+          onLogin(appClient(), jih, (tx) =>
+            tx.bookingEvent.update({ where: { id: event.id }, data: { limitStrike: true } }),
+          ),
+        ).rejects.toThrow('permission denied for table booking_event')
+      } finally {
+        await inCentre(ctx.db, jih, async (tx) => {
+          await tx.bookingEvent.deleteMany({ where: { bookingId: first.id } })
+          const { orderId } = await tx.booking.delete({ where: { id: first.id }, select: { orderId: true } })
+          await tx.order.delete({ where: { id: orderId } })
+        })
+      }
     })
   })
 })

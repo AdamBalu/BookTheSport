@@ -14,6 +14,22 @@ export async function expectSignedIn(app: INestApplication, method: Method, url:
 }
 
 /**
+ * The floor of an `Access.optionalSignIn()` route (customer-booking ADR draft C): without a token it is not a 401 (a
+ * guest), while a garbage, an expired or an empty Bearer token is a 401, never a silent downgrade to a guest.
+ */
+export async function expectOptionalSignIn(app: INestApplication, method: Method, url: string) {
+  const server = app.getHttpServer()
+  const guest = await request(server)[method](url)
+  expect(guest.status).not.toBe(401)
+  await request(server)[method](url).set({ Authorization: 'Bearer garbage' }).expect(401)
+  await request(server)
+    [method](url)
+    .set(getAuthHeader('test-customer', { expired: true }))
+    .expect(401)
+  await request(server)[method](url).set({ Authorization: '' }).expect(401)
+}
+
+/**
  * The security matrix of an `Access.staff(minRole)` route at a jih url (seeded identities): 401 / 401, 404 for a
  * customer and for a platform admin (no membership here, XC-3 / XC-20), 403 TWO_FACTOR_REQUIRED for staff without
  * `otp`, and 403 FORBIDDEN for reception on a centre_admin route. Foreign-centre staff (404) need a second centre's

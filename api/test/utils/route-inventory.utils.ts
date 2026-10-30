@@ -9,11 +9,12 @@ import { getCentreScopeOf } from '../../src/tenancy/centre-scope.decorator'
 export interface RouteEntry {
   /** `<METHOD> /<path>`, path parameters as declared (`:centreId`). */
   route: string
-  access: 'public' | 'signedIn' | 'staff' | 'platformAdmin' | 'none'
+  access: 'public' | 'signedIn' | 'optionalSignIn' | 'staff' | 'platformAdmin' | 'none'
   /** A declaration the guards would deny or that cannot work; the app must have none. */
   problem?:
     | 'undeclared'
     | 'staff route without a required centre'
+    | 'optional sign-in route without a required centre'
     | 'platform route with a centre scope'
     | 'non-platform route under /platform'
     | 'platform route outside /platform'
@@ -34,9 +35,13 @@ function methodNames(controller: ControllerClass): string[] {
   return [...names]
 }
 
-/** What a declared route must also satisfy: staff need a required centre, platform routes need none (design §2). */
+/**
+ * What a declared route must also satisfy: staff and optional sign-in (customer-booking ADR draft C) need a required
+ * centre, platform routes need none (design §2).
+ */
 function scopeProblem(access: RouteEntry['access'], scope: string): RouteEntry['problem'] {
   if (access === 'staff' && scope !== 'required') return 'staff route without a required centre'
+  if (access === 'optionalSignIn' && scope !== 'required') return 'optional sign-in route without a required centre'
   if (access === 'platformAdmin' && scope !== 'none') return 'platform route with a centre scope'
   return undefined
 }

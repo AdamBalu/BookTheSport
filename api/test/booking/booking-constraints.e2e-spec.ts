@@ -1,0 +1,538 @@
+import { INestApplication } from '@nestjs/common'
+import { randomBytes } from 'node:crypto'
+
+import { Prisma } from '../../generated/prisma'
+import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { seedIdentities } from '../../prisma/seed/identities.seed'
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { defaultBookingRows } from '../../src/booking/rules/default-booking-rules'
+import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { createTestApp } from '../create-app'
+import { asApp, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
+import { constraintAssertions, expectTenantIsolation } from '../utils/constraint.utils'
+
+const JIH = CENTRE_IDS.jih
+const SEVER = CENTRE_IDS.sever
+const BOOKING_TABLES = [
+  'booking',
+  'booking_cancellation_policy',
+  'booking_cancellation_tier',
+  'booking_event',
+  'booking_participant',
+  'booking_watch',
+  'centre_settings',
+  'notification_outbox',
+  'sales_order',
+  'sales_order_due_part',
+  'sales_order_line',
+] as const
+const SQUASH = CATALOGUE_IDS.activities.squash
+const KURT_4 = CATALOGUE_IDS.resources.squashKurt4
+const SEVER_COURT = CATALOGUE_IDS.resources.severCourt1
+const SEVER_TENNIS = CATALOGUE_IDS.activities.severTennis
+const CUSTOMER = PEOPLE_IDS.jihCustomer
+const NO_OVERLAP = 'booking_no_overlap'
+const IMMUTABLE = 'booking_imported_history_immutable'
+
+/** A fixed hour on a far-future day: no seed ever books there. */
+const at = (day: number, hour: number, minute = 0): Date => new Date(Date.UTC(2041, 0, day, hour, minute))
+
+type BookingOverrides = Partial<Prisma.BookingUncheckedCreateInput>
+
+/**
+ * Customer-booking design §3: every hand-SQL CHECK, partial unique, the XC-7 exclusion constraint, the imported-history
+ * trigger and the append-only grant reject one violating write by name, as the owner inside `app.centre_id` (FORCE RLS
+ * applies to the owner too); the eleven tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and
+ * the composite FKs are the tenancy invariants spec's job; the default rules of a new centre are the platform spec's.
+ */
+describe('Booking constraints (customer-booking)', () => {
+  let app: INestApplication
+  let db: ExtendedPrismaClient
+  let jihPolicyId: string
+
+  const inJih = <T>(fn: (tx: OwnerTx) => Promise<T>): Promise<T> => inCentre(db, JIH, fn)
+  const token = (): string => randomBytes(32).toString('base64url')
+
+  beforeAll(async () => {
+    app = await createTestApp()
+    db = await seedTestCentres(app)
+    await seedIdentities(db)
+    await seedCatalogue(db)
+    // The migration's backfill ran before the test centres existed: write their defaults as a new centre gets them.
+    for (const centreId of [JIH, SEVER]) {
+      await inCentre(db, centreId, async (tx) => {
+        const rows = defaultBookingRows(centreId)
+        await tx.centreSettings.create({ data: rows.settings })
+        await tx.cancellationPolicy.create({ data: rows.policy })
+      })
+    }
+    jihPolicyId = await inJih(async (tx) => {
+      const policy = await tx.cancellationPolicy.findFirstOrThrow({
+        where: { centreId: JIH, archivedAt: null },
+        select: { id: true },
+      })
+      return policy.id
+    })
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  /** An open order of the test customer, the parent of every jih booking below. */
+  const order = (tx: OwnerTx) =>
+    tx.order.create({ data: { centreId: JIH, customerProfileId: CUSTOMER, currency: 'CZK' }, select: { id: true } })
+
+  /** A confirmed Squash Kurt 4 booking of the test customer from 10:00 to 11:00 on 2 January 2041, overridable. */
+  async function booking(tx: OwnerTx, overrides: BookingOverrides = {}) {
+    const { id: orderId } = await order(tx)
+    return tx.booking.create({
+      data: {
+        centreId: JIH,
+        resourceId: KURT_4,
+        activityId: SQUASH,
+        orderId,
+        bookerProfileId: CUSTOMER,
+        cancellationPolicyId: jihPolicyId,
+        status: 'confirmed_unpaid',
+        source: 'online',
+        startsAt: at(2, 10),
+        endsAt: at(2, 11),
+        payLater: true,
+        qrToken: token(),
+        ...overrides,
+      },
+      select: { id: true, orderId: true },
+    })
+  }
+
+  const { expectRejected, expectUniqueViolation, expectExclusion } = constraintAssertions(() => db, JIH)
+
+  describe('CHECK constraints', () => {
+    it('booking_window: starts before it ends', async () => {
+      await expectRejected((tx) => booking(tx, { startsAt: at(3, 10), endsAt: at(3, 10) }), 'booking_window')
+      await expectRejected((tx) => booking(tx, { startsAt: at(3, 11), endsAt: at(3, 10) }), 'booking_window')
+    })
+
+    it('booking_hold: a held booking has its expiry', async () => {
+      await expectRejected(
+        (tx) => booking(tx, { status: 'held', startsAt: at(3, 12), endsAt: at(3, 13) }),
+        'booking_hold',
+      )
+      await inJih((tx) =>
+        booking(tx, { status: 'held', holdExpiresAt: at(1, 9), startsAt: at(3, 12), endsAt: at(3, 13) }),
+      )
+    })
+
+    it('booking_cancellation_tier_shape: the no-show tier has no threshold; others a positive one; fee ranges', async () => {
+      const shape = 'booking_cancellation_tier_shape'
+      const tier = (data: Partial<Prisma.CancellationTierUncheckedCreateInput>) => (tx: OwnerTx) =>
+        tx.cancellationTier.create({
+          data: { centreId: JIH, policyId: jihPolicyId, feeKind: 'percent', feeValue: 2500, ...data },
+        })
+      await expectRejected(tier({ noShow: true, beforeStart: 1, beforeStartUnit: 'hours' }), shape)
+      await expectRejected(tier({ noShow: true, beforeStartUnit: 'hours' }), shape)
+      await expectRejected(tier({}), shape) // a fee tier without a threshold
+      await expectRejected(tier({ beforeStart: 12 }), shape)
+      await expectRejected(tier({ beforeStartUnit: 'hours' }), shape)
+      await expectRejected(tier({ beforeStart: 0, beforeStartUnit: 'hours' }), shape)
+      await expectRejected(tier({ beforeStart: 12, beforeStartUnit: 'hours', feeValue: -1 }), shape)
+      await expectRejected(tier({ beforeStart: 12, beforeStartUnit: 'hours', feeValue: 10_001 }), shape)
+      await expectRejected(tier({ beforeStart: 12, beforeStartUnit: 'hours', feeKind: 'fixed', feeValue: -1 }), shape)
+      await expectRejected(
+        tier({ beforeStart: 12, beforeStartUnit: 'hours', feeKind: 'fixed', feeValue: 10_000_001 }),
+        shape,
+      )
+      await inJih(async (tx) => {
+        await tier({ beforeStart: 12, beforeStartUnit: 'hours', feeValue: 10_000 })(tx)
+        await tier({ beforeStart: 2, beforeStartUnit: 'days', feeKind: 'fixed', feeValue: 10_000_000 })(tx)
+        await tier({ beforeStart: 1, beforeStartUnit: 'minutes', feeValue: 0 })(tx)
+      })
+    })
+
+    it('centre_settings_ranges: hold 5-60, limit 0-20, period 1-365, deposit 0-10 000 000', async () => {
+      const ranges = 'centre_settings_ranges'
+      const update = (data: Prisma.CentreSettingsUpdateInput) => (tx: OwnerTx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data })
+      for (const data of [
+        { holdMinutes: 4 },
+        { holdMinutes: 61 },
+        { lateCancelLimitCount: -1 },
+        { lateCancelLimitCount: 21 },
+        { lateCancelPeriodDays: 0 },
+        { lateCancelPeriodDays: 366 },
+        { lateCancelDepositMinor: -1 },
+        { lateCancelDepositMinor: 10_000_001 },
+      ]) {
+        await expectRejected(update(data), ranges)
+      }
+      await inJih(async (tx) => {
+        await update({ holdMinutes: 60, lateCancelLimitCount: 20, lateCancelPeriodDays: 365 })(tx)
+        await update({ holdMinutes: 5, lateCancelLimitCount: 0, lateCancelPeriodDays: 1, lateCancelDepositMinor: 0 })(
+          tx,
+        )
+        await update({ holdMinutes: 15, lateCancelPeriodDays: 90, lateCancelDepositMinor: 10_000_000 })(tx)
+        await update({ lateCancelDepositMinor: 0 })(tx)
+      })
+    })
+
+    it('sales_order_line_amounts: quantity > 0; 0-100 000 000; a discount is negative; VAT 0-10 000 bp', async () => {
+      const amounts = 'sales_order_line_amounts'
+      const line = (data: Partial<Prisma.OrderLineUncheckedCreateInput>) => async (tx: OwnerTx) => {
+        const { id: orderId } = await order(tx)
+        return tx.orderLine.create({
+          data: {
+            centreId: JIH,
+            orderId,
+            kind: 'court_time',
+            quantity: 60,
+            unitPriceMinor: 40_000,
+            amountMinor: 40_000,
+            vatRateBp: 2100,
+            ...data,
+          },
+        })
+      }
+      for (const data of [
+        { quantity: 0 },
+        { unitPriceMinor: -1 },
+        { amountMinor: -1 },
+        { amountMinor: 100_000_001 },
+        { kind: 'cancellation_fee' as const, quantity: 1, amountMinor: -100 },
+        { kind: 'discount' as const, unitPriceMinor: -100, amountMinor: 100 },
+        { vatRateBp: -1 },
+        { vatRateBp: 10_001 },
+      ]) {
+        await expectRejected(line(data), amounts)
+      }
+      await inJih(async (tx) => {
+        await line({ amountMinor: 100_000_000, vatRateBp: 0 })(tx)
+        await line({ kind: 'discount', quantity: 1, unitPriceMinor: -5_000, amountMinor: -5_000 })(tx)
+        await line({ kind: 'imported', quantity: 1, unitPriceMinor: -5_000, amountMinor: -5_000 })(tx)
+      })
+    })
+
+    it('sales_order_due_part_amount: never negative', async () => {
+      const part = (amountMinor: number) => async (tx: OwnerTx) => {
+        const { id: orderId } = await order(tx)
+        return tx.orderDuePart.create({
+          data: { centreId: JIH, orderId, seq: 1, purpose: 'charge', amountMinor, dueAt: at(2, 11) },
+        })
+      }
+      await expectRejected(part(-1), 'sales_order_due_part_amount')
+      await inJih(part(0))
+    })
+  })
+
+  describe('unique and partial unique indexes', () => {
+    it('booking_cancellation_policy_one_current: one non-archived policy per centre', async () => {
+      const policy = (archivedAt: Date | null) => (tx: OwnerTx) =>
+        tx.cancellationPolicy.create({ data: { centreId: JIH, archivedAt } })
+      await expectUniqueViolation(policy(null), ['centre_id'], 'booking_cancellation_policy_one_current')
+      await inJih(policy(new Date())) // archived versions are unlimited
+    })
+
+    it('booking_cancellation_tier_one_no_show: one no-show tier per policy', async () => {
+      await expectUniqueViolation(
+        (tx) =>
+          tx.cancellationTier.create({
+            data: { centreId: JIH, policyId: jihPolicyId, feeKind: 'percent', feeValue: 10_000, noShow: true },
+          }),
+        ['centre_id', 'policy_id'],
+        'booking_cancellation_tier_one_no_show',
+      )
+    })
+
+    it('booking_watch_one_live: one live watch per profile, activity and day; reusable after a soft delete', async () => {
+      const watch = (tx: OwnerTx) =>
+        tx.bookingWatch.create({
+          data: { centreId: JIH, customerProfileId: CUSTOMER, activityId: SQUASH, date: at(9, 0), part: 'evening' },
+          select: { id: true },
+        })
+      const first = await inJih(watch)
+      await expectUniqueViolation(
+        watch,
+        ['centre_id', 'customer_profile_id', 'activity_id', 'date'],
+        'booking_watch_one_live',
+      )
+      await inJih((tx) => tx.bookingWatch.softDelete({ centreId_id: { centreId: JIH, id: first.id } }))
+      const second = await inJih(watch)
+      expect(second.id).not.toBe(first.id)
+      // The soft-delete extension filters reads: only the live watch is visible.
+      const live = await inJih((tx) => tx.bookingWatch.findMany({ where: { customerProfileId: CUSTOMER } }))
+      expect(live.map((w) => w.id)).toEqual([second.id])
+    })
+
+    it('booking_centre_id_qr_token_key: the QR token is unique per centre (ERD Choice 49)', async () => {
+      const qrToken = token()
+      await inJih((tx) => booking(tx, { qrToken, startsAt: at(4, 10), endsAt: at(4, 11) }))
+      await expectUniqueViolation(
+        (tx) => booking(tx, { qrToken, startsAt: at(4, 12), endsAt: at(4, 13) }),
+        ['centre_id', 'qr_token'],
+        'booking_centre_id_qr_token_key',
+      )
+    })
+
+    it('notification_outbox_centre_id_dedupe_key_key: one row per dedupe key and centre', async () => {
+      const row = (tx: OwnerTx) =>
+        tx.notificationOutbox.create({
+          data: {
+            centreId: JIH,
+            recipientProfileId: CUSTOMER,
+            kind: 'booking_confirmed',
+            language: 'cs',
+            dedupeKey: 'booking_confirmed:constraints-spec',
+            payload: {},
+            sendAfter: at(1, 0),
+          },
+        })
+      await inJih(row)
+      await expectUniqueViolation(row, ['centre_id', 'dedupe_key'], 'notification_outbox_centre_id_dedupe_key_key')
+    })
+  })
+
+  describe(`exclusion constraint ${NO_OVERLAP} (XC-7)`, () => {
+    beforeAll(async () => {
+      await inJih((tx) => booking(tx, { startsAt: at(10, 10), endsAt: at(10, 11) }))
+    })
+
+    it('refuses an active booking overlapping another on the same resource, as P2039 / 23P01 naming the constraint', async () => {
+      for (const [startsAt, endsAt] of [
+        [at(10, 10), at(10, 11)], // equal
+        [at(10, 10, 30), at(10, 11, 30)], // overlapping, not equal
+        [at(10, 9), at(10, 12)], // around
+        [at(10, 10, 15), at(10, 10, 45)], // inside
+      ] as const) {
+        for (const status of [
+          'held',
+          'confirmed_unpaid',
+          'confirmed_paid',
+          'checked_in',
+          'completed',
+          'no_show',
+        ] as const) {
+          const holdExpiresAt = status === 'held' ? at(1, 9) : null
+          await expectExclusion((tx) => booking(tx, { status, holdExpiresAt, startsAt, endsAt }), NO_OVERLAP)
+        }
+      }
+    })
+
+    it('reports the shape services map by model: P2039 with SQLSTATE 23P01 in the driver adapter cause', async () => {
+      const error = await inJih((tx) => booking(tx, { startsAt: at(10, 10), endsAt: at(10, 11) })).catch(
+        (err: unknown) => err,
+      )
+      expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError)
+      const known = error as Prisma.PrismaClientKnownRequestError
+      const cause = (known.meta?.driverAdapterError as { cause?: { originalCode?: unknown } } | undefined)?.cause
+      expect({ code: known.code, sqlState: cause?.originalCode, constraint: exclusionViolation(error) }).toEqual({
+        code: 'P2039',
+        sqlState: '23P01',
+        constraint: NO_OVERLAP,
+      })
+    })
+
+    it('accepts touching windows, another resource, and rows outside "active": cancelled, expired, history, deleted', async () => {
+      await inJih(async (tx) => {
+        await booking(tx, { startsAt: at(10, 9), endsAt: at(10, 10) }) // ends where the other starts: [)
+        await booking(tx, { startsAt: at(10, 11), endsAt: at(10, 12) })
+        await booking(tx, { resourceId: CATALOGUE_IDS.resources.hriste, startsAt: at(10, 10), endsAt: at(10, 11) })
+        await booking(tx, { status: 'cancelled', startsAt: at(10, 10), endsAt: at(10, 11) })
+        await booking(tx, { status: 'expired', startsAt: at(10, 10), endsAt: at(10, 11) })
+        await booking(tx, { origin: 'imported_history', status: 'completed', startsAt: at(10, 10), endsAt: at(10, 11) })
+        await booking(tx, { deletedAt: new Date(), startsAt: at(10, 10), endsAt: at(10, 11) })
+      })
+    })
+
+    it('blocks a stale hold too (now() cannot be in the predicate): insert paths expire it first', async () => {
+      const stale = await inJih((tx) =>
+        booking(tx, { status: 'held', holdExpiresAt: at(1, 0), startsAt: at(11, 10), endsAt: at(11, 11) }),
+      )
+      await expectExclusion((tx) => booking(tx, { startsAt: at(11, 10), endsAt: at(11, 11) }), NO_OVERLAP)
+      await inJih(async (tx) => {
+        await tx.booking.update({ where: { id: stale.id }, data: { status: 'expired' } })
+        await booking(tx, { startsAt: at(11, 10), endsAt: at(11, 11) })
+      })
+    })
+
+    it('reactivating a cancelled booking over a live one is refused as well', async () => {
+      const cancelled = await inJih((tx) =>
+        booking(tx, { status: 'cancelled', startsAt: at(10, 10), endsAt: at(10, 11) }),
+      )
+      await expectExclusion(
+        (tx) => tx.booking.update({ where: { id: cancelled.id }, data: { status: 'confirmed_unpaid' } }),
+        NO_OVERLAP,
+      )
+    })
+  })
+
+  describe(`trigger ${IMMUTABLE} (ADR-0007)`, () => {
+    let historyId: string
+
+    beforeAll(async () => {
+      const history = await inJih((tx) =>
+        booking(tx, { origin: 'imported_history', status: 'completed', startsAt: at(12, 10), endsAt: at(12, 11) }),
+      )
+      historyId = history.id
+    })
+
+    const change = (tx: OwnerTx) => tx.booking.update({ where: { id: historyId }, data: { payLater: false } })
+    const remove = (tx: OwnerTx) => tx.$executeRaw`DELETE FROM booking WHERE id = ${historyId}::uuid`
+
+    it('refuses to update or delete an imported history booking, as the owner and as bts_app', async () => {
+      await expect(inJih(change)).rejects.toThrow(IMMUTABLE)
+      await expect(inJih(remove)).rejects.toThrow(IMMUTABLE)
+      await expect(asApp(db, JIH, change)).rejects.toThrow(IMMUTABLE)
+    })
+
+    it('bts_app cannot open it with the restore setting; only bts_platform restoring can (platform design §14)', async () => {
+      const restoring = async (tx: OwnerTx) => {
+        await tx.$executeRaw`SELECT set_config('app.platform_restore', 'on', true)`
+        return change(tx)
+      }
+      await expect(asApp(db, JIH, restoring)).rejects.toThrow(IMMUTABLE)
+      await expect(
+        db.$transaction(async (tx) => {
+          await tx.$executeRaw`SET LOCAL ROLE bts_platform`
+          return change(tx) // the platform role without the restore setting
+        }),
+      ).rejects.toThrow(IMMUTABLE)
+      const restored = await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL ROLE bts_platform`
+        return restoring(tx)
+      })
+      expect(restored.payLater).toBe(false)
+    })
+
+    it('leaves native bookings changeable', async () => {
+      const native = await inJih((tx) => booking(tx, { startsAt: at(12, 12), endsAt: at(12, 13) }))
+      const updated = await inJih((tx) =>
+        tx.booking.update({ where: { id: native.id }, data: { status: 'cancelled', version: { increment: 1 } } }),
+      )
+      expect({ status: updated.status, version: updated.version }).toEqual({ status: 'cancelled', version: 1 })
+    })
+  })
+
+  describe('grants and tenancy', () => {
+    it('booking_event is append-only for bts_app: INSERT yes, UPDATE and DELETE denied', async () => {
+      const { id: bookingId } = await inJih((tx) => booking(tx, { startsAt: at(13, 10), endsAt: at(13, 11) }))
+      const event = await asApp(db, JIH, (tx) =>
+        tx.bookingEvent.create({
+          data: { centreId: JIH, bookingId, kind: 'created', toStatus: 'confirmed_unpaid', actorKind: 'customer' },
+          select: { id: true },
+        }),
+      )
+      await expect(
+        asApp(db, JIH, (tx) => tx.bookingEvent.update({ where: { id: event.id }, data: { limitStrike: true } })),
+      ).rejects.toThrow('permission denied for table booking_event')
+      await expect(
+        asApp(db, JIH, (tx) => tx.$executeRaw`DELETE FROM booking_event WHERE id = ${event.id}`),
+      ).rejects.toThrow('permission denied for table booking_event')
+    })
+
+    it('every new table isolates per centre for bts_app: nothing without a centre, only its own rows with one', async () => {
+      await inJih(async (tx) => {
+        const created = await booking(tx, { startsAt: at(14, 10), endsAt: at(14, 11) })
+        const self = await tx.person.findFirstOrThrow({ where: { customerProfileId: CUSTOMER }, select: { id: true } })
+        await tx.bookingParticipant.create({ data: { centreId: JIH, bookingId: created.id, personId: self.id } })
+        await tx.bookingEvent.create({
+          data: { centreId: JIH, bookingId: created.id, kind: 'created', actorKind: 'customer' },
+        })
+        await tx.orderLine.create({
+          data: {
+            centreId: JIH,
+            orderId: created.orderId,
+            bookingId: created.id,
+            kind: 'court_time',
+            quantity: 60,
+            unitPriceMinor: 40_000,
+            amountMinor: 40_000,
+            vatRateBp: 2100,
+          },
+        })
+        await tx.orderDuePart.create({
+          data: {
+            centreId: JIH,
+            orderId: created.orderId,
+            seq: 1,
+            purpose: 'charge',
+            amountMinor: 40_000,
+            dueAt: at(14, 11),
+          },
+        })
+      })
+      // A sever row in every table, so "only its own" is a real check.
+      await inCentre(db, SEVER, async (tx) => {
+        // An explicit centre: the test owner is a superuser, and a superuser bypasses even FORCE row level security.
+        const where = { centreId: SEVER }
+        const severProfile = await tx.customerProfile.findFirstOrThrow({ where, select: { id: true } })
+        const policy = await tx.cancellationPolicy.findFirstOrThrow({ where, select: { id: true } })
+        const { id: orderId } = await tx.order.create({
+          data: { centreId: SEVER, customerProfileId: severProfile.id, currency: 'EUR' },
+          select: { id: true },
+        })
+        await tx.booking.create({
+          data: {
+            centreId: SEVER,
+            resourceId: SEVER_COURT,
+            activityId: SEVER_TENNIS,
+            orderId,
+            bookerProfileId: severProfile.id,
+            cancellationPolicyId: policy.id,
+            status: 'confirmed_unpaid',
+            source: 'online',
+            startsAt: at(14, 10),
+            endsAt: at(14, 11),
+            qrToken: token(),
+          },
+        })
+      })
+      await expectTenantIsolation(db, JIH, BOOKING_TABLES)
+    })
+  })
+
+  describe('seed', () => {
+    it('is idempotent: a second identities run writes the same profiles, people and consents', async () => {
+      const counts = () =>
+        inJih(async (tx) => ({
+          profiles: await tx.customerProfile.count({ where: { centreId: JIH } }),
+          people: await tx.person.count({ where: { centreId: JIH } }),
+          consents: await tx.consentRecord.count({ where: { centreId: JIH } }),
+          accounts: await tx.userAccount.count(),
+        }))
+      const before = await counts()
+      await seedIdentities(db)
+      expect(await counts()).toEqual(before)
+      const booking = await inJih((tx) =>
+        tx.customerProfile.findMany({
+          where: {
+            id: {
+              in: [
+                PEOPLE_IDS.jihTrusted,
+                PEOPLE_IDS.jihLimited,
+                PEOPLE_IDS.jihDebt,
+                PEOPLE_IDS.jihWatch,
+                PEOPLE_IDS.martinKratky,
+              ],
+            },
+          },
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            emailNormalized: true,
+            userAccountId: true,
+            people: { select: { firstName: true, lastName: true, relation: true } },
+          },
+        }),
+      )
+      expect(booking.map((p) => [p.emailNormalized, p.userAccountId !== null, p.people])).toEqual([
+        ['test-customer-trusted@example.com', true, [{ firstName: 'Jana', lastName: 'Dvořáková', relation: 'self' }]],
+        ['test-customer-limited@example.com', true, [{ firstName: 'Tomáš', lastName: 'Pokorný', relation: 'self' }]],
+        ['test-customer-debt@example.com', true, [{ firstName: 'Petr', lastName: 'Dlužník', relation: 'self' }]],
+        ['test-customer-watch@example.com', true, [{ firstName: 'Lucie', lastName: 'Malá', relation: 'self' }]],
+        [null, false, [{ firstName: 'Martin', lastName: 'Krátký', relation: 'self' }]],
+      ])
+    })
+  })
+})

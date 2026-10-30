@@ -1166,6 +1166,86 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "username": "test-customer-trusted",
+      "enabled": true,
+      "email": "test-customer-trusted@example.com",
+      "emailVerified": true,
+      "firstName": "Jana",
+      "lastName": "Dvořáková",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"EXP4brCk1HRE+VdDsKkGdzKATrSqt+Tr+6pL6wwFr3sUSxEsPh4YM9WEKmsWGhKUG4xL0YCgcmbuxM6mbVHLsw==\", \"salt\": \"vXkrVvf5abSFLGoacFb+zQ==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "username": "test-customer-limited",
+      "enabled": true,
+      "email": "test-customer-limited@example.com",
+      "emailVerified": true,
+      "firstName": "Tomáš",
+      "lastName": "Pokorný",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"jd+FJAEmpnLX/KO68zyS59xT9aizlC+JtDAHtgBbalP0evRe6xFCOlfD6XmmxgMz9uUBNmI5uPb6rK4CXTFUmA==\", \"salt\": \"LILlFGj/EXuE/WRjQTrJFg==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000105",
+      "username": "test-customer-debt",
+      "enabled": true,
+      "email": "test-customer-debt@example.com",
+      "emailVerified": true,
+      "firstName": "Petr",
+      "lastName": "Dlužník",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"4Mwt+JF/MfEucJgjuX9POPu0yXpaVKPya46vgM2NkPD1f+/m36mmMy4ng+PIdcnXSbZ43AcAjhJU+ChJr0ewLg==\", \"salt\": \"j/pGJTqPI6rqtI7AwzAN5g==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000106",
+      "username": "test-customer-watch",
+      "enabled": true,
+      "email": "test-customer-watch@example.com",
+      "emailVerified": true,
+      "firstName": "Lucie",
+      "lastName": "Malá",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"dxgUSIQEB6VCH1a/+u6KawWU8uP84sfUdXciOsNP/ZL9HDktZRJPlwXMH4VUHoq7bBbAupNc4Kjgn6XdSuPKOw==\", \"salt\": \"RmcPjwmeVcCFmqRTLRUzRA==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
       "id": "00000000-0000-4000-8000-000000000201",
       "username": "test-reception",
       "enabled": true,

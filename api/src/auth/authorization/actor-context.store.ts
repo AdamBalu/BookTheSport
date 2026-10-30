@@ -27,9 +27,14 @@ export class ActorContextStore {
   constructor(private readonly cls: ClsService<ActorClsStore>) {}
 
   get(): ActorContext {
-    const actor = this.cls.isActive() ? this.cls.get('actor') : undefined
+    const actor = this.find()
     if (!actor) throw new Error('The actor context is read outside a route guarded by Access.*.')
     return actor
+  }
+
+  /** The caller of an `Access.optionalSignIn()` route: null for a guest (no `Authorization` header). */
+  find(): ActorContext | null {
+    return (this.cls.isActive() ? this.cls.get('actor') : undefined) ?? null
   }
 
   set(actor: ActorContext): void {

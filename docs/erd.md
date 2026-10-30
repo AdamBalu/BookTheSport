@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — pricing
+Last updated: 2026-10-30 — customer-booking
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -87,16 +87,15 @@ erDiagram
     uuid id PK
     uuid centreId FK, UK
     int holdMinutes "default 15"
-    CheckInMode checkInMode
-    bool selfCheckInEnabled
-    int lateCancelLimitCount
+    CheckInMode checkInMode "pending: check-in"
+    bool selfCheckInEnabled "pending: check-in"
+    int lateCancelLimitCount "0 = off"
     int lateCancelPeriodDays
     int lateCancelDepositMinor
-    int reminderLeadHours "default 24"
-    RefundTarget defaultRefundTarget
-    int creditExpiryMonths "nullable"
-    bool creditPayoutAllowed
-    int anonymiseAfterMonths "default 36"
+    int reminderLeadHours "default 24; pending: notifications"
+    int creditExpiryMonths "nullable; pending: credit"
+    bool creditPayoutAllowed "pending: credit"
+    int anonymiseAfterMonths "default 36; pending: customer-data-gdpr"
   }
   CentreCompany {
     uuid id PK
@@ -146,9 +145,9 @@ erDiagram
     BookingPickMode preferredPickMode
     bool trustedPayLater
     timestamptz bookingLimitLiftedAt
-    uuid blockedByStaffId FK "nullable"
-    timestamptz blockedAt "manual block, nullable"
-    string blockReason
+    uuid blockedByStaffId FK "nullable; pending: customers (CUS-7)"
+    timestamptz blockedAt "manual block, nullable; pending: customers (CUS-7)"
+    string blockReason "pending: customers (CUS-7)"
     timestamptz lastActivityAt "from source last visit on import"
     timestamptz anonymisedAt
   }
@@ -192,7 +191,7 @@ erDiagram
     uuid recipientProfileId FK
     NotificationKind kind
     Language language
-    string dedupeKey UK
+    string dedupeKey UK "UK per centre"
     OutboxStatus status
     jsonb payload "ids only, no PII"
     timestamptz sendAfter
@@ -222,7 +221,7 @@ erDiagram
   Activity {
     uuid id PK
     uuid centreId FK
-    uuid cancellationPolicyId FK "pending: customer-booking"
+    uuid cancellationPolicyId FK "pending: per-activity policies (not v1)"
     string name "UK among non-archived, case-insensitive"
     int slotMinutes "15, 30 or 60"
     int minMinutes
@@ -232,8 +231,8 @@ erDiagram
     BookingPickMode defaultPickMode
     bool calendarModeEnabled
     bool timeSlotsModeEnabled
-    PaymentMethod[] paymentMethods "pending: payments"
-    bool payLaterAllowed "pending: booking rules"
+    PaymentMethod[] paymentMethods "pending: payments (BKG-3)"
+    bool payLaterAllowed
     bool bookable "pending: passes"
     timestamptz archivedAt
   }
@@ -308,7 +307,7 @@ erDiagram
     date validUntilDate "until_date"
     int validUntilMmdd "yearly"
     int validityMonths "months"
-    bool payLaterAllowed "pending: customer-booking (BKG-5)"
+    bool payLaterAllowed
     timestamptz archivedAt
   }
   CustomerGroupMembership {
@@ -401,18 +400,18 @@ erDiagram
     uuid id PK
     uuid centreId FK
     uuid supersedesId FK "nullable"
-    RefundTarget refundTarget
-    timestamptz archivedAt
+    RefundTarget refundTarget "original_method only with payments"
+    timestamptz archivedAt "one non-archived per centre"
   }
   CancellationTier {
     int id PK
     uuid centreId FK
     uuid policyId FK
-    int beforeStart
-    TimeUnit beforeStartUnit
+    int beforeStart "null for the no-show tier"
+    TimeUnit beforeStartUnit "null for the no-show tier"
     FeeKind feeKind
     int feeValue "bp or minor"
-    bool noShow
+    bool noShow "exactly one per policy"
   }
   Booking {
     uuid id PK
@@ -421,16 +420,16 @@ erDiagram
     uuid activityId FK
     uuid orderId FK
     uuid bookerProfileId FK "booker and payer"
-    uuid cancellationPolicyId FK
+    uuid cancellationPolicyId FK "version at hold time"
     uuid createdByStaffId FK "nullable"
     BookingStatus status
     BookingSource source
     BookingOrigin origin "imported_history is immutable and outside XC-7"
     timestamptz startsAt
-    timestamptz endsAt
-    timestamptz holdExpiresAt
+    timestamptz endsAt "XC-7 exclusion over the range"
+    timestamptz holdExpiresAt "set while held"
     bool payLater
-    string qrToken UK
+    string qrToken "UK per centre"
     jsonb pricingTrace
     int version
   }
@@ -449,6 +448,7 @@ erDiagram
     BookingStatus fromStatus
     BookingStatus toStatus
     ActorKind actorKind
+    bool limitStrike "late cancel or no-show (BKG-7)"
     jsonb details
   }
   BookingWatch {
@@ -456,9 +456,8 @@ erDiagram
     uuid centreId FK
     uuid customerProfileId FK
     uuid activityId FK
-    date day "UK with profile and activity"
-    time fromTime "nullable"
-    time toTime "nullable"
+    date date "one live watch per profile, activity, day"
+    WatchPart part
     timestamptz notifiedAt
   }
   Attendance {
@@ -536,22 +535,24 @@ erDiagram
     uuid orderId FK
     uuid bookingId FK "nullable"
     uuid addOnId FK "nullable"
-    uuid productId FK "nullable"
+    uuid productId FK "nullable, pending: passes (P3)"
     uuid priceListId FK "nullable"
     uuid priceRowId FK "nullable"
     uuid customerGroupId FK "nullable"
-    uuid discountRuleId FK "nullable"
+    uuid discountRuleId FK "nullable, pending: passes (VOU-2)"
     OrderLineKind kind "imported = source amount, label and VAT as-is"
+    string label "the quoted name of a surcharge or add-on"
     int quantity
     int unitPriceMinor
     int amountMinor
     int vatRateBp
   }
   OrderDuePart {
-    int id PK
+    uuid id PK
     uuid centreId FK
     uuid orderId FK
     int seq "UK with orderId"
+    DuePartPurpose purpose
     int amountMinor
     timestamptz dueAt
   }
@@ -854,7 +855,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentreRestore | `platform_centre_restore` | **Platform-level.** One restore of a snapshot into a suspended or absent centre, with its automatic pre-restore snapshot. | XC-6, PLT-3, NFR-10 |
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
-| CentreSettings | `centre_settings` | 1:1 with the centre: the current rules (hold time, check-in mode and self check-in, late-cancel limit N/period/deposit, reminder lead, default refund target, credit expiry and payout, anonymisation period). Changes are audited with old and new values and never versioned, because no customer holds anything under these values. | BKG-4, BKG-7, CHK-0, CRD-5, GDPR-2, NOT-1 |
+| CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A time-limited grant from the centre admin to one platform admin to see customer data. Every use is logged in PersonalDataAccess. | XC-20 |
 | UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
@@ -880,19 +881,19 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | PriceCell | `pricing_price_cell` | The price for a row × a group; a missing cell = the default group's price. | PRC-2, PRC-4 |
 | Surcharge | `pricing_surcharge` | A named conditional add-on (weekdays and/or public holidays, window, resource attributes), per hour or per booking, versioned with its list. | PRC-6 |
 | DiscountRule | `pricing_discount_rule` | A discount evaluated by the pricing engine beside the grid: percent or amount, a stackable flag, and typed jsonb conditions. Version 1 uses it behind discount codes. P4 sibling and repeat-week rules are more rows. | XC-25, VOU-2, PRC-7 |
-| CancellationPolicy | `booking_cancellation_policy` | A set of tiers plus the refund target. Immutable once referenced by a booking: an edit creates a superseding version, and the booking keeps the version it was made under. | BKG-6, XC-25, XC-26 |
-| CancellationTier | `booking_cancellation_tier` | A fee tier: before-start amount in any unit (minutes, hours, days), percent or fixed fee, and a no-show flag. | BKG-6, BKG-9, XC-25 |
-| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, PLT-4 |
+| CancellationPolicy | `booking_cancellation_policy` | The centre's fee tiers and refund target as a version; every change inserts a new version and archives the previous one; a booking keeps the version it was held under. | BKG-6, XC-25, XC-26 |
+| CancellationTier | `booking_cancellation_tier` | A fee tier: before-start threshold in any unit, percent or fixed fee; exactly one no-show tier per policy. | BKG-6, BKG-9, XC-25 |
+| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. A held row past its expiry counts as expired for every reader; insert paths expire overlapping stale holds before writing. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, XC-27 |
 | BookingParticipant | `booking_participant` | Join table of who attends: a booking × a person. Version 1 has one row (the booker's self person). | XC-25 |
-| BookingEvent | `booking_event` | Append-only history of status changes, moves, fee waivers and no-show marks, with who and when. Late-cancel and no-show counts for BKG-7 are queried from it. | BKG-10, BKG-7, BKG-8, BKG-9 |
-| BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day (optionally part of it). Expires when the day passes. | BKG-16 |
+| BookingEvent | `booking_event` | Append-only history of status changes, released holds, moves, fee waivers and lifted limits, with who and when; `limitStrike` marks late cancellations and no-shows counted by BKG-7. | BKG-10, BKG-7, BKG-8, BKG-9 |
+| BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day or part of it (afternoon, evening); one live watch per profile, activity and day; dead once the day passes. | BKG-16 |
 | Attendance | `checkin_attendance` | Who came, per person per day, written by check-in (desk scan, manual, or self check-in). `bookingId` is nullable, ready for camp sessions. | CHK-0–3, XC-25 |
 | BenefitProvider | `benefit_provider` | A centre-enabled benefit-card scheme (MultiSport, student confirmations). | BEN-1 |
 | BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity, effective from a date. | BEN-1, XC-26 |
 | BenefitCardUse | `benefit_card_use` | Cards declared at booking and cards confirmed used at check-in, for one booking and provider. Drives the remainder payable and the monthly report (a query). | BEN-2–5 |
 | Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
-| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move or fee adds lines. | PRC-5–8, BKG-8, BKG-13, RES-5, PLT-4 |
-| OrderDuePart | `sales_order_due_part` | An instalment of an order: amount and due time. Version 1 has one part, except for fees, which add a part. Outstanding = amount − ledger entries allocated to it. An outstanding part past its due time is the BKG-13 receivable (debt). | XC-25, BKG-5, BKG-13 |
+| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move or fee adds lines. Replaced only while the booking is held; immutable from confirmation. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
+| OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). | XC-25, BKG-5, BKG-13 |
 | LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off). An optimistic `version` serialises postings; a customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
 | LedgerTransaction | `ledger_transaction` | One atomic posting (kind, actor, time), written in the same DB transaction as its cause. Its entries sum to zero. At cutover one `opening_balance` transaction per account (remaining customer credit, remaining voucher value, amount owed on an imported debt order) is posted against the centre's `migration_equity` account. | XC-10, XC-11, CRD-2, CRD-5, PLT-4 |
 | LedgerEntry | `ledger_entry` | An append-only signed amount on one account, optionally allocated to a due part. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
@@ -952,10 +953,12 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingStatus`: `held`, `confirmed_unpaid`, `confirmed_paid`, `checked_in`, `completed`, `cancelled`, `no_show`, `expired`
 - `BookingSource`: `online`, `desk`
 - `BookingOrigin`: `native`, `imported`, `imported_history`
-- `BookingEventKind`: `created`, `status_changed`, `moved`, `fee_waived`, `limit_lifted`
+- `BookingEventKind`: `created`, `status_changed`, `hold_released`, `moved`, `fee_waived`, `limit_lifted`
 - `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`
 - `OrderStatus`: `open`, `settled`, `cancelled`
 - `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`
+- `DuePartPurpose`: `charge`, `fee`
+- `WatchPart`: `all_day`, `afternoon`, `evening`
 - `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `migration_equity`
 - `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`
 - `Tender`: `gateway`, `cash`, `card_terminal`
@@ -970,7 +973,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `CodeAttemptKind`: `gift_voucher`, `discount_code`
 - `PassUseKind`: `booking`, `return`, `adjustment`, `opening_balance`
 - `ConsentKind`: `terms`, `privacy`, `marketing`
-- `ConsentSource`: `sign_up`, `account_settings`, `desk`, `imported`
+- `ConsentSource`: `sign_up`, `account_settings`, `desk`, `imported`, `checkout`
 - `ImportSystem`: `clubspire`, `csv`, `other`
 - `ImportBatchStatus`: `staged`, `validated`, `dry_run_reported`, `committing`, `committed`, `failed`, `reverted`
 - `ImportEntityType`: `activity`, `resource`, `price_list`, `customer_group`, `customer_profile`, `person`, `group_membership`, `product`, `pass`, `membership`, `gift_voucher`, `booking`, `order`, `ledger_account`, `billing_document`, `add_on`, `opening_schedule`, `opening_exception`, `resource_closure`
@@ -1021,6 +1024,14 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 40. **Columns owned by later cards come with them:** `CustomerGroup.payLaterAllowed`; `CustomerGroupMembership.verifiedByStaffId`, `cardType`, `membershipId`; `AddOn.vatRateBp`; the `DiscountRule` table. Same reason as Choice 33.
 41. **`PriceRow` has a uuid key, not a sequence** (pricing T1). Alternative: the approved `int` key. Why: `PriceCell` (and later `OrderLine`) reference the row, and a snapshot restore re-keys sequence-backed keys, so no foreign key may point at one (tenancy invariant).
 42. **A surcharge's day set is weekdays and/or public holidays, like a price row's** (`Surcharge.publicHoliday`, pricing T4 review). Alternative: weekdays only. Why: the drawn surcharge dialog offers "Svátky"; a weekday surcharge still applies on a holiday of a listed weekday.
+43. **Holds expire lazily and by a sweep.** Readers treat a held row past `holdExpiresAt` as expired; insert paths expire overlapping stale holds in their transaction; a cron sweep writes the status, the event and the e-mails. Alternative: a constraint predicate on `now()` (impossible: not immutable), or the sweep alone. Why: correctness never depends on a scheduler, and hosting has no cron yet.
+44. **Lines and due parts are a draft while the booking is held.** Alternative: freeze at hold. Why: add-ons are chosen on the checkout page, after the hold.
+45. **`OrderDuePart` has a uuid key and a `purpose`.** Alternative: the approved `int` key, no purpose. Why: ledger entries and payments will reference it (Choice 41), and the interim debt rule counts fee parts only.
+46. **The refund target lives on the cancellation policy only**; `CentreSettings.defaultRefundTarget` is dropped. Why: one place, versioned with the fees it belongs to.
+47. **`BookingEvent.limitStrike` and kind `hold_released`.** Alternative: re-derive strikes from fees and policies; filter released holds by `details`. Why: a strike is a fact at the time it happens (XC-26), and both are indexable columns.
+48. **A watch stores a named part of the day**, not a free time range. Alternative: the approved `fromTime` / `toTime`. Why: the mockup offers three fixed parts; minutes would invite ranges nobody can pick.
+49. **The QR token is unique per centre**, not globally. Why: a single-centre restore (XC-6) must not collide with rows of another database; check-in always knows the centre.
+50. **One centre-wide cancellation policy in v1.** Alternative: `Activity.cancellationPolicyId` now. Why: not drawn; the column stays pending (Choice 33).
 
 ## Notes for implementation
 

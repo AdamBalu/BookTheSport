@@ -1,9 +1,15 @@
 /**
  * Fixed ids of seeded customer profiles that later seeds and specs address directly (pricing design §8): the test
- * customer's jih profile (written by `identities.seed.ts`) and the desk profile Eva Svobodová (written by
- * `pricing.seed.ts`; student-status reuses her).
+ * customer's jih profile (written by `identities.seed.ts`), the desk profile Eva Svobodová (written by
+ * `pricing.seed.ts`; student-status reuses her), and customer-booking's profiles (written by `identities.seed.ts`).
  */
 export const PEOPLE_IDS = {
   jihCustomer: 'c2000000-0000-4000-8000-000000000101',
   evaSvobodova: 'c2000000-0000-4000-8000-000000000203',
+  // customer-booking design §10 (ADR draft G): the four booking test customers' jih profiles and the filler desk profile.
+  jihTrusted: 'c2000000-0000-4000-8000-000000000103',
+  jihLimited: 'c2000000-0000-4000-8000-000000000104',
+  jihDebt: 'c2000000-0000-4000-8000-000000000105',
+  jihWatch: 'c2000000-0000-4000-8000-000000000106',
+  martinKratky: 'c2000000-0000-4000-8000-000000000204',
 } as const

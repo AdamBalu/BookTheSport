@@ -55,8 +55,13 @@ export class AccessGuard implements CanActivate {
         'No centre is served at this address.',
       )
     }
-    const req = context.switchToHttp().getRequest<Request & { user: AuthenticatedUser }>()
+    const req = context.switchToHttp().getRequest<Request & { user?: AuthenticatedUser }>()
     const { user } = req
+    // A guest on an Access.optionalSignIn() route: JwtAuthGuard let a request without a token through, so no actor.
+    if (!user) {
+      if (requirement.kind === 'optionalSignIn') return true
+      throw new Error('A route that needs a token was reached without an authenticated user.')
+    }
     const twoFactor = user.amr.includes(OTP_METHOD)
     // Guards run before the tenant transaction opens, so this never nests (TenantDb.run refuses to).
     const staff = centre ? await this.tenantDb.run(centre.id, (tx) => this.staffReader.findActive(tx, user.id)) : null

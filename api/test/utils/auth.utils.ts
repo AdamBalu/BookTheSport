@@ -12,6 +12,10 @@ const JWT_PRIVATE_KEY =
 const REALM_ROLES: Readonly<Record<TestUsername, readonly string[]>> = {
   'test-customer': [],
   'test-claimer': [],
+  'test-customer-trusted': [],
+  'test-customer-limited': [],
+  'test-customer-debt': [],
+  'test-customer-watch': [],
   'test-reception': ['staff'],
   'test-reception-refund': ['staff'],
   'test-centre-admin': ['staff'],
@@ -33,6 +37,8 @@ interface TokenOptions {
   authTime?: number | null
   /** Replaces the identity's `sub`: a Keycloak user the api has never seen (e.g. right after a sign-up). */
   subject?: string
+  /** `exp` one minute ago: a correctly signed token past its lifetime. */
+  expired?: boolean
 }
 
 /** A Bearer header for a realm test user, shaped like a Keycloak access token from the bts flows. */
@@ -53,6 +59,7 @@ export function getAuthHeader(identity: TestUsername, options: TokenOptions = {}
     realm_access: { roles },
     amr: twoFactor ? ['pwd', 'otp'] : ['pwd'],
     ...(options.authTime === null ? {} : { auth_time: options.authTime ?? Math.floor(Date.now() / 1_000) }),
+    ...(options.expired ? { exp: Math.floor(Date.now() / 1_000) - 60 } : {}),
     groups: [],
     picture: 'image',
   }

@@ -4,6 +4,7 @@ import { CentreStatus, Prisma, StaffRole } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
+import { defaultBookingRows } from '../../booking/rules/default-booking-rules'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
@@ -118,7 +119,7 @@ export class PlatformCentresService {
 
   /**
    * Design §7, three steps without a request transaction: (1) the centre, its site, its default customer group (pricing
-   * design §3) and the audit entry; (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
+   * design §3), its default booking rules (customer-booking design §3) and the audit entry; (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
    * failure of 2 or 3 is logged and still answers 201, with `adminStatus: 'none'`: the console offers the invitation
    * again (Review Focus 4).
    */
@@ -137,6 +138,10 @@ export class PlatformCentresService {
         await tx.customerGroup.create({
           data: { ...defaultGroupRow(created.id, created.defaultLanguage), updatedBy: actorId },
         })
+        // Booking invariant (customer-booking design §3): its settings and one current cancellation policy.
+        const booking = defaultBookingRows(created.id, actorId)
+        await tx.centreSettings.create({ data: booking.settings })
+        await tx.cancellationPolicy.create({ data: booking.policy })
         await this.audit.recordPlatform(
           tx,
           { entityType: 'Centre', entityId: created.id, oldValues: null, newValues: auditedCentre(created) },

@@ -8,6 +8,10 @@ type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
 export type TestUsername =
   | 'test-customer'
   | 'test-claimer'
+  | 'test-customer-trusted'
+  | 'test-customer-limited'
+  | 'test-customer-debt'
+  | 'test-customer-watch'
   | 'test-reception'
   | 'test-reception-refund'
   | 'test-centre-admin'
@@ -30,6 +34,10 @@ const identity = (username: TestUsername, subjectSuffix: string): TestIdentity =
 export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
   'test-customer': identity('test-customer', '101'),
   'test-claimer': identity('test-claimer', '102'),
+  'test-customer-trusted': identity('test-customer-trusted', '103'),
+  'test-customer-limited': identity('test-customer-limited', '104'),
+  'test-customer-debt': identity('test-customer-debt', '105'),
+  'test-customer-watch': identity('test-customer-watch', '106'),
   'test-reception': identity('test-reception', '201'),
   'test-reception-refund': identity('test-reception-refund', '202'),
   'test-centre-admin': identity('test-centre-admin', '203'),
@@ -42,6 +50,10 @@ export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
 const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName: string }>> = {
   'test-customer': { firstName: 'Test', lastName: 'Customer' },
   'test-claimer': { firstName: 'Klára', lastName: 'Dvořáková' },
+  'test-customer-trusted': { firstName: 'Jana', lastName: 'Dvořáková' },
+  'test-customer-limited': { firstName: 'Tomáš', lastName: 'Pokorný' },
+  'test-customer-debt': { firstName: 'Petr', lastName: 'Dlužník' },
+  'test-customer-watch': { firstName: 'Lucie', lastName: 'Malá' },
   'test-reception': { firstName: 'Test', lastName: 'Reception' },
   'test-reception-refund': { firstName: 'Test', lastName: 'ReceptionRefund' },
   'test-centre-admin': { firstName: 'Test', lastName: 'CentreAdmin' },
@@ -139,6 +151,21 @@ interface ProfileSeed {
   signUpConsents: boolean
 }
 
+/** A signed-up jih customer whose self person carries the account name. */
+function bookingCustomer(id: string, username: TestUsername, phoneE164: string): ProfileSeed {
+  return {
+    id,
+    centreId: CENTRE_IDS.jih,
+    username,
+    emailNormalized: TEST_IDENTITIES[username].email,
+    phoneE164,
+    phoneRaw: `${phoneE164.slice(0, 4)} ${phoneE164.slice(4, 7)} ${phoneE164.slice(7, 10)} ${phoneE164.slice(10)}`,
+    language: Language.cs,
+    person: ACCOUNT_NAMES[username],
+    signUpConsents: true,
+  }
+}
+
 const PROFILES: readonly ProfileSeed[] = [
   {
     id: PEOPLE_IDS.jihCustomer,
@@ -184,6 +211,24 @@ const PROFILES: readonly ProfileSeed[] = [
     phoneRaw: null,
     language: Language.cs,
     person: { firstName: 'Klára', lastName: 'Dvořáková' },
+    signUpConsents: false,
+  },
+  // customer-booking design §10 (ADR draft G): the booking test customers. Their pay-later, limit and debt situations
+  // are written by booking.seed.ts.
+  bookingCustomer(PEOPLE_IDS.jihTrusted, 'test-customer-trusted', '+420604200103'),
+  bookingCustomer(PEOPLE_IDS.jihLimited, 'test-customer-limited', '+420604200104'),
+  bookingCustomer(PEOPLE_IDS.jihDebt, 'test-customer-debt', '+420604200105'),
+  bookingCustomer(PEOPLE_IDS.jihWatch, 'test-customer-watch', '+420604200106'),
+  {
+    // A desk profile without an account: the filler bookings of the booking seed.
+    id: PEOPLE_IDS.martinKratky,
+    centreId: CENTRE_IDS.jih,
+    username: null,
+    emailNormalized: null,
+    phoneE164: '+420777200204',
+    phoneRaw: '+420 777 200 204',
+    language: Language.cs,
+    person: { firstName: 'Martin', lastName: 'Krátký' },
     signUpConsents: false,
   },
 ]

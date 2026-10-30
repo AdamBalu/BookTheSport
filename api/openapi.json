@@ -4796,7 +4796,24 @@
           "PRICE_LIST_OVERLAP",
           "PRICE_UNAVAILABLE",
           "RESOURCE_NOT_FOR_ACTIVITY",
-          "ADD_ON_NOT_OFFERED"
+          "ADD_ON_NOT_OFFERED",
+          "SLOT_UNAVAILABLE",
+          "SLOT_TAKEN",
+          "HOLD_EXPIRED",
+          "BOOKING_NOT_HELD",
+          "PRICE_CHANGED",
+          "ONLINE_PAYMENT_UNAVAILABLE",
+          "PAYMENT_METHOD_UNAVAILABLE",
+          "BOOKING_BLOCKED_DEBT",
+          "BOOKING_BLOCKED_LIMIT",
+          "TERMS_CONSENT_REQUIRED",
+          "CANCELLATION_NOT_ALLOWED",
+          "FEE_CHANGED",
+          "REFUND_UNAVAILABLE",
+          "REFUND_TARGET_UNAVAILABLE",
+          "INVALID_CANCELLATION_TIERS",
+          "WATCH_NOT_NEEDED",
+          "WATCH_LIMIT_REACHED"
         ]
       },
       "ErrorDto": {

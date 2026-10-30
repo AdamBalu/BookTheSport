@@ -1,0 +1,65 @@
+import type { OrderLineKind } from '../../../generated/prisma'
+import type { Quote } from '../../pricing/engine/pricing.types'
+
+/** An order line before it is written: the order and the centre come from the order it is added to. */
+export interface OrderLineDraft {
+  kind: OrderLineKind
+  bookingId: string | null
+  addOnId: string | null
+  priceListId: string | null
+  priceRowId: string | null
+  customerGroupId: string | null
+  /** The quoted name of a surcharge or an add-on, so a later rename never changes a past booking; null otherwise. */
+  label: string | null
+  quantity: number
+  unitPriceMinor: number
+  amountMinor: number
+  vatRateBp: number
+}
+
+/**
+ * Pricing design §6.4 (the PRC-7 snapshot contract): one order line per quote line, in the quote's order. `quantity` is
+ * the minutes of a per-hour line, the slots of a per-slot court-time line, 1 for a per-booking surcharge and the
+ * quantity of an add-on. Pure: no Nest, no database.
+ */
+export function linesFromQuote(quote: Quote, bookingId: string): OrderLineDraft[] {
+  return quote.lines.map((line): OrderLineDraft => {
+    const none = { addOnId: null, priceListId: null, priceRowId: null, customerGroupId: null, label: null }
+    const amounts = { unitPriceMinor: line.unitPriceMinor, amountMinor: line.amountMinor, vatRateBp: line.vatRateBp }
+    switch (line.kind) {
+      case 'court_time': {
+        const slots = quote.slots.filter((s) => s.startsAt >= line.startsAt && s.startsAt < line.endsAt).length
+        return {
+          ...none,
+          ...amounts,
+          kind: 'court_time',
+          bookingId,
+          priceListId: line.priceListId,
+          priceRowId: line.priceRowId,
+          customerGroupId: line.groupId,
+          quantity: line.unit === 'per_hour' ? line.minutes : slots,
+        }
+      }
+      case 'surcharge':
+        return {
+          ...none,
+          ...amounts,
+          kind: 'surcharge',
+          bookingId,
+          priceListId: line.priceListId,
+          label: line.name,
+          quantity: line.unit === 'per_hour' && line.minutes !== null ? line.minutes : 1,
+        }
+      case 'add_on':
+        return {
+          ...none,
+          ...amounts,
+          kind: 'add_on',
+          bookingId,
+          addOnId: line.addOnId,
+          label: line.name,
+          quantity: line.quantity,
+        }
+    }
+  })
+}

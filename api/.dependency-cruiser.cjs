@@ -169,6 +169,51 @@ module.exports = {
         path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|customer-groups/(group-validity|default-group))\\.ts$)',
       },
     },
+    {
+      name: 'booking-free-time-pure',
+      comment:
+        'customer-booking design §8 (ADR draft E): free time, the slot grid, the alternatives, the effective status, the cancellation fee, the .ics and the watch parts are pure: no Nest, no Prisma, no generated client, nothing outside each other but the catalogue availability types and local-time conversions and the pricing engine types and money helpers.',
+      severity: 'error',
+      from: {
+        path: [
+          '^src/booking/availability/(free-time|slot-grid|alternatives)\\.ts$',
+          '^src/booking/(cancellation/cancellation-fee|bookings/booking-status|me/ics|watches/watch-part)\\.ts$',
+        ],
+      },
+      to: {
+        path: '^(src/(?!booking/(availability/(free-time|slot-grid|alternatives)|bookings/booking-status|cancellation/cancellation-fee|watches/watch-part)\\.ts$|catalogue/availability/(availability\\.types|local-time)\\.ts$|pricing/engine/(money|pricing\\.types)\\.ts$)|generated|node_modules/@nestjs|node_modules/@prisma)',
+      },
+    },
+    {
+      name: 'booking-public-surface',
+      comment:
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable; AppModule, cron jobs and the closure-impact binding module import them.',
+      severity: 'error',
+      from: {
+        path: '^src/(?!booking/|app\\.module\\.ts$|cron/|catalogue/closures/closure-impact\\.module\\.ts$|platform/centres/platform-centres\\.service\\.ts$)',
+      },
+      to: {
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules)\\.ts$)',
+      },
+    },
+    {
+      name: 'sales-public-surface',
+      comment:
+        'customer-booking design §8 (ADR draft B): outside src/sales/ only the module, OrdersService and the settlement port and its module are reachable (AppModule imports the module).',
+      severity: 'error',
+      from: { path: '^src/(?!sales/|app\\.module\\.ts$)' },
+      to: {
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module))\\.ts$)',
+      },
+    },
+    {
+      name: 'sales-not-to-booking',
+      comment:
+        'customer-booking design §8 (ADR draft B): sales never depends on booking code; the interim settlement reads booking tables through Prisma only.',
+      severity: 'error',
+      from: { path: '^src/sales/' },
+      to: { path: '^src/booking/' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules', '^generated/'] },

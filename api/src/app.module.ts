@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core'
 
 import { AuditModule } from './audit/audit.module'
 import { AuthModule } from './auth/auth.module'
+import { BookingModule } from './booking/booking.module'
 import { CatalogueModule } from './catalogue/catalogue.module'
 import { CentreModule } from './centre/centre.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
@@ -16,6 +17,7 @@ import { PlatformModule } from './platform/platform.module'
 import { PricingModule } from './pricing/pricing.module'
 import { clsRootModule } from './prisma/cls-root'
 import { PrismaModule } from './prisma/prisma.module'
+import { SalesModule } from './sales/sales.module'
 import { SiteModule } from './site/site.module'
 import { StaffModule } from './staff/staff.module'
 import { TenancyModule } from './tenancy/tenancy.module'
@@ -30,6 +32,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     TenancyModule,
     AuthModule,
     AuditModule,
+    BookingModule,
     CatalogueModule,
     CentreModule,
     CustomerModule,
@@ -38,6 +41,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     HealthModule,
     PlatformModule,
     PricingModule,
+    SalesModule,
     SiteModule,
     StaffModule,
   ],

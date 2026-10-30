@@ -84,8 +84,25 @@ class PlatformElsewhereController {
   }
 }
 
+/** customer-booking ADR draft C: optional sign-in on the default `required` scope passes; on `optional` it does not. */
+@Access.optionalSignIn()
+@Controller('inventory-optional-sign-in')
+class OptionalSignInController {
+  @Get()
+  get(): string {
+    return 'reached'
+  }
+
+  @CentreScope('optional')
+  @Get('unscoped')
+  unscoped(): string {
+    return 'reached'
+  }
+}
+
 @Module({
   controllers: [
+    OptionalSignInController,
     UndeclaredController,
     InheritingController,
     UnscopedStaffController,
@@ -118,11 +135,20 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
     }
   })
 
-  it('reports undeclared, unscoped staff, scoped or misplaced platform, and non-platform routes under /platform', async () => {
+  it('reports undeclared, unscoped staff or optional sign-in, scoped or misplaced platform, and non-platform routes under /platform', async () => {
     const app = await createTestApp({ imports: [InventoryProbeModule] })
     try {
-      expect(problems(inventory(app))).toEqual([
+      const routes = inventory(app)
+      expect(routes).toEqual(
+        expect.arrayContaining([{ route: 'GET /inventory-optional-sign-in', access: 'optionalSignIn' }]),
+      )
+      expect(problems(routes)).toEqual([
         { route: 'GET /inventory-inherited/inherited', access: 'none', problem: 'undeclared' },
+        {
+          route: 'GET /inventory-optional-sign-in/unscoped',
+          access: 'optionalSignIn',
+          problem: 'optional sign-in route without a required centre',
+        },
         {
           route: 'GET /inventory-platform-elsewhere',
           access: 'platformAdmin',

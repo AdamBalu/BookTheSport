@@ -350,6 +350,50 @@ describe('PlatformCentresController', () => {
       expect(audit).toBe(2)
     })
 
+    it('creates the default booking rules with the centre: settings and one current policy (customer-booking §3)', async () => {
+      const res = await create(newCentre({ slug: 'pravidla', firstAdminEmail: 'pravidla@example.com' }))
+      expect(res.status).toBe(201)
+      const centreId = res.body.id as string
+      const settings = await db.centreSettings.findMany({
+        where: { centreId },
+        select: {
+          holdMinutes: true,
+          lateCancelLimitCount: true,
+          lateCancelPeriodDays: true,
+          lateCancelDepositMinor: true,
+          updatedBy: true,
+        },
+      })
+      expect(settings).toEqual([
+        {
+          holdMinutes: 15,
+          lateCancelLimitCount: 0,
+          lateCancelPeriodDays: 90,
+          lateCancelDepositMinor: 0,
+          updatedBy: platformAdminId,
+        },
+      ])
+      const policies = await db.cancellationPolicy.findMany({
+        where: { centreId },
+        select: {
+          supersedesId: true,
+          refundTarget: true,
+          archivedAt: true,
+          updatedBy: true,
+          tiers: { select: { beforeStart: true, beforeStartUnit: true, feeKind: true, feeValue: true, noShow: true } },
+        },
+      })
+      expect(policies).toEqual([
+        {
+          supersedesId: null,
+          refundTarget: 'credit',
+          archivedAt: null,
+          updatedBy: platformAdminId,
+          tiers: [{ beforeStart: null, beforeStartUnit: null, feeKind: 'percent', feeValue: 0, noShow: true }],
+        },
+      ])
+    })
+
     it('registers the custom domain too (lower-cased) and links the invitation there', async () => {
       const res = await create(
         newCentre({ slug: 'hala', customDomain: ' Rezervace.Halanakopci.CZ ', firstAdminEmail: 'hala@example.com' }),
