@@ -1,8 +1,12 @@
-import { loadEnv } from 'vite'
+import { fileURLToPath } from 'node:url'
+
+import { loadEnv, searchForWorkspaceRoot } from 'vite'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 const DEFAULT_API_PROXY_TARGET = 'http://localhost:8080'
+// The dev-only testing-guide panel imports docs/testing-guide.md raw; a file entry never matches its `?raw` id.
+const DOCS = fileURLToPath(new URL('../docs', import.meta.url))
 
 export default defineConfig(({ mode }) => {
   const { API_PROXY_TARGET } = loadEnv(mode, '.', '')
@@ -21,7 +25,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     resolve: { tsconfigPaths: true },
-    server,
+    server: { ...server, fs: { allow: [searchForWorkspaceRoot(process.cwd()), DOCS] } },
     preview: server,
     test: {
       environment: 'jsdom',

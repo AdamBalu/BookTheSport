@@ -8,11 +8,13 @@ import { DateRangeCalendar } from 'src/components/date/DateRangeCalendar'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
+import { useBundledTranslation } from 'src/i18n/useBundledTranslation'
 
 import { Anchor, Page, Section, Stage, Toolbar } from './ComponentShowcase.styles'
+import cs from './locales/cs.json'
+import en from './locales/en.json'
 import { customerOptions, SHOWCASE_TIMEZONE, showcaseAvailability } from './showcase.data'
 import { CarpetIcon, ClayIcon, CourtIcon, HardIcon, IndoorIcon, SunIcon } from './showcaseIcons'
-import { useShowcaseTranslation } from './useShowcaseTranslation'
 
 import type { DateRange } from 'src/components/date/dateRange'
 
@@ -24,7 +26,7 @@ const availability = showcaseAvailability()
 const today = dayjs().tz(SHOWCASE_TIMEZONE).startOf('day')
 
 export const ComponentShowcase = () => {
-  const { t, i18n } = useShowcaseTranslation()
+  const { t, i18n } = useBundledTranslation('devShowcase', { cs, en })
   const { mode, setMode } = useColorScheme()
   const [sport, setSport] = useState('squash')
   const [court, setCourt] = useState('court-3')

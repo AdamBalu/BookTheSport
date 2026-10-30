@@ -1,0 +1,8 @@
+{
+  "devTestGuide": {
+    "open": "How to test",
+    "title": "How to test",
+    "copy": "Copy {{value}}",
+    "copied": "Copied"
+  }
+}

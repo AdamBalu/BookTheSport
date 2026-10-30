@@ -177,6 +177,7 @@
 - T8: "Vybrat znovu" and "Zpět" go to `/book/<activityId>?date=<the booking's day>` (§9). The route is T7's, so until T7 lands they open the not-found page. "Moje rezervace" goes to `MY_BOOKINGS_ROUTE` (`/bookings`, T9).
 - T10 fix (strict, copy promises only what v1 does): the pay-later caption reads "Online platbu zatím nenabízíme: sport bez platby později jde rezervovat jen na recepci." instead of "Ve výchozím stavu se platí předem. …". There is no online payment, so a sport without pay later cannot be booked online at all.
 - T10 fix (strict, copy promises only what v1 does): the deposit row reads "Pak rezervuje online jen se zálohou na kreditu" instead of "Pak rezervuje jen se zálohou", with the caption "Dokud nejde dobít kredit, rezervuje jen na recepci." Credit cannot be topped up in v1, so the caption shows always. It goes when the credit card ships.
+- Owner request (guided, no mockup): the dev-only "Jak testovat" button (bottom right, above the toast floor) and its panel (a right drawer from `sm`, the `ResponsiveSurface` sheet on phones) follow the app's sheet header, `DataTable` and token styles; the panel renders `docs/testing-guide.md`, and only dev servers and `VITE_TEST_GUIDE=true` builds include it.
 
 ### Tradeoffs
 
