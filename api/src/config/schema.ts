@@ -17,6 +17,15 @@ const ABSOLUTE_PATH = /^(\/|[A-Za-z]:[\\/])/
 /** Dev and test (gitignored `.data/`); the seed writes its images there too. */
 export const DEFAULT_DOCUMENT_STORE_DIR = './.data/documents'
 
+/** Dev and test (gitignored `.data/`): the encrypted single-centre snapshots (ADR-0034 draft). */
+const DEFAULT_SNAPSHOT_STORE_DIR = './.data/snapshots'
+/** Standard base64 of exactly 32 bytes (44 characters, one `=` of padding): an AES-256 key. */
+const BASE64_KEY_32_BYTES = /^[A-Za-z0-9+/]{43}=$/
+/** .example.env's placeholder key (base64 of `DEV-ONLY-PLACEHOLDER-NOT-SECRET!`): never in stage or production. */
+const DEV_SNAPSHOT_ENCRYPTION_KEY = 'REVWLU9OTFktUExBQ0VIT0xERVItTk9ULVNFQ1JFVCE='
+/** A short label naming the key in each archive's header, so a rotated key is recognised, never guessed. */
+const KEY_ID = /^[A-Za-z0-9._-]{1,64}$/
+
 /** OSM's standard tiles (ADR-0029 draft); production volume may need a commercial template (open question). */
 const DEFAULT_MAP_TILE_URL_TEMPLATE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const DEV_MAP_TILE_USER_AGENT = 'BookTheSport-dev/0.1 (development; low volume)'
@@ -26,6 +35,17 @@ const MAP_TILE_URL_TEMPLATE = /^https?:\/\/(?=\S*\{z\})(?=\S*\{x\})(?=\S*\{y\})\
 
 /** keycloak/realm-export.json's dev secret of `bookthesport-api-admin`. */
 const DEV_ADMIN_CLIENT_SECRET = 'bookthesport-api-admin-dev-secret'
+
+/** A file store's directory: stage and production name an absolute one, dev and test default under `.data/`. */
+const storeDirectory = (devDefault: string) =>
+  Joi.string()
+    .trim()
+    .min(1)
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.string().trim().pattern(ABSOLUTE_PATH, 'absolute path').required(),
+      otherwise: Joi.optional().default(devDefault),
+    })
 
 export const ConfigSchema = Joi.object({
   PORT: Joi.number().default(8080),
@@ -114,14 +134,18 @@ export const ConfigSchema = Joi.object({
   // ADR-0025 draft: the filesystem driver of the document store keeps the files under this directory. Stage and
   // production must name an absolute one (the image's volume, api/Dockerfile), never a path relative to the working
   // directory; the object-storage driver comes with hosting (XC-18).
-  DOCUMENT_STORE_DIR: Joi.string()
-    .trim()
-    .min(1)
-    .when('ENV', {
-      is: Joi.valid('stage', 'production'),
-      then: Joi.string().trim().pattern(ABSOLUTE_PATH, 'absolute path').required(),
-      otherwise: Joi.optional().default(DEFAULT_DOCUMENT_STORE_DIR),
-    }),
+  DOCUMENT_STORE_DIR: storeDirectory(DEFAULT_DOCUMENT_STORE_DIR),
+  // ADR-0034 draft: single-centre snapshots (XC-6). The filesystem driver keeps archive + manifest per snapshot here,
+  // outside the document store; stage and production name an absolute path (object storage comes with hosting).
+  SNAPSHOT_STORE_DIR: storeDirectory(DEFAULT_SNAPSHOT_STORE_DIR),
+  // AES-256-GCM key of the archives (base64 of 32 bytes), from the secret store; its id is written into each header.
+  SNAPSHOT_ENCRYPTION_KEY: Joi.string()
+    .pattern(BASE64_KEY_32_BYTES, 'base64 of 32 bytes')
+    .required()
+    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.invalid(DEV_SNAPSHOT_ENCRYPTION_KEY) }),
+  SNAPSHOT_ENCRYPTION_KEY_ID: Joi.string().pattern(KEY_ID, 'key id').required(),
+  // Ready snapshots older than this are deleted when the next data job starts.
+  SNAPSHOT_RETENTION_DAYS: Joi.number().integer().positive().default(30),
   // ADR-0029 draft: the static map image of a centre's public page is rendered from these tiles when its location is
   // saved; viewers never contact the tile server. The OSM tile policy requires an identifying User-Agent.
   // Stage and production fetch tiles over https only.

@@ -28,6 +28,12 @@ RUN mkdir -p /var/lib/bookthesport/documents \
   && chown 1000:1000 /var/lib/bookthesport/documents \
   && chmod 750 /var/lib/bookthesport/documents
 VOLUME ["/var/lib/bookthesport/documents"]
+# Snapshot store, filesystem driver (ADR-0034 draft): encrypted single-centre archives, never in the document store.
+# Mount a separate persistent volume and set SNAPSHOT_STORE_DIR=/var/lib/bookthesport/snapshots (owner only).
+RUN mkdir -p /var/lib/bookthesport/snapshots \
+  && chown 1000:1000 /var/lib/bookthesport/snapshots \
+  && chmod 700 /var/lib/bookthesport/snapshots
+VOLUME ["/var/lib/bookthesport/snapshots"]
 
 USER 1000:1000
 

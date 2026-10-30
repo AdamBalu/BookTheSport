@@ -1,0 +1,41 @@
+/** ERD `SnapshotKind`: a manual export, the automatic one before a restore, or (XC-27) before an import. */
+export enum SnapshotKindEnum {
+  MANUAL = 'manual',
+  PRE_RESTORE = 'pre_restore',
+  PRE_IMPORT = 'pre_import',
+}
+
+/** ERD `SnapshotStatus`: `expired` once retention deleted the archive. */
+export enum SnapshotStatusEnum {
+  RUNNING = 'running',
+  READY = 'ready',
+  FAILED = 'failed',
+  EXPIRED = 'expired',
+}
+
+/** ERD `RestoreStatus`. */
+export enum RestoreStatusEnum {
+  RUNNING = 'running',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+}
+
+/**
+ * Why a data job failed (`failureCode`). Upper-case like `ErrorCode`, whose values it reuses where a job fails for the
+ * same reason a request would; the web maps both through `errors.<CODE>`.
+ */
+export enum DataJobFailureEnum {
+  /** The api stopped while the job ran (marked at the next boot). */
+  INTERRUPTED = 'INTERRUPTED',
+  /** The archive failed authentication: tampered, another key or another format. */
+  ARCHIVE_INVALID = 'ARCHIVE_INVALID',
+  /** The archive or the restored rows do not match the manifest's per-table counts. */
+  COUNTS_MISMATCH = 'COUNTS_MISMATCH',
+  SNAPSHOT_SCHEMA_MISMATCH = 'SNAPSHOT_SCHEMA_MISMATCH',
+  CENTRE_NOT_SUSPENDED = 'CENTRE_NOT_SUSPENDED',
+  CENTRE_SLUG_TAKEN = 'CENTRE_SLUG_TAKEN',
+  CENTRE_DOMAIN_TAKEN = 'CENTRE_DOMAIN_TAKEN',
+  RESTORE_ACCOUNT_CONFLICT = 'RESTORE_ACCOUNT_CONFLICT',
+  /** Anything unexpected; the log has the details. */
+  INTERNAL = 'INTERNAL',
+}

@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common'
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { seedSite } from '../../prisma/seed/site.seed'
+import { tenantTableNames } from '../../src/platform/snapshots/catalog'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { asApp as asAppIn, OwnerTx } from '../utils/centre.utils'
@@ -173,7 +174,9 @@ describe('Tenancy invariants', () => {
 
   /** Design §6 "New invariants": what the catalog-driven snapshot export and restore rely on. */
   describe('snapshot invariants (platform administration)', () => {
-    it('no append-only tenant table has a Restrict foreign key into a deletable tenant table', async () => {
+    // Widened (T1 review): not only Restrict/No action — CASCADE would delete append-only rows, SET NULL / SET DEFAULT
+    // would update them, so no FK at all may lead from an append-only tenant table into a deletable one.
+    it('no append-only tenant table has any foreign key into a deletable tenant table', async () => {
       const appendOnly = await db.$queryRaw<{ table_name: string }[]>`
         SELECT t.table_name FROM unnest(${tenantTables}::text[]) AS t(table_name)
         WHERE NOT has_table_privilege('bts_platform', quote_ident(t.table_name), 'DELETE')
@@ -187,7 +190,6 @@ describe('Tenancy invariants', () => {
         WHERE con.contype = 'f' AND src.relname = ANY(${tenantTables}) AND dst.relname = ANY(${tenantTables})
           AND NOT has_table_privilege('bts_platform', src.oid, 'DELETE')
           AND has_table_privilege('bts_platform', dst.oid, 'DELETE')
-          AND con.confdeltype IN ('r', 'a')
         ORDER BY constraint_name`
       expect(rows).toEqual([])
     })
@@ -236,14 +238,25 @@ describe('Tenancy invariants', () => {
       )
     })
 
-    it("every tenant table is in the exporter's set (public tables with FORCE row level security)", async () => {
-      // The exporter's definition (design §6): its table set is read from relforcerowsecurity, not from a list.
-      const rows = await db.$queryRaw<{ table_name: string }[]>`
-        SELECT c.relname::text AS table_name
+    it("every tenant table is in the exporter's set (the exporter's own catalog query)", async () => {
+      const exported = await tenantTableNames(db)
+      expect(exported.map((t) => t.name)).toEqual(tenantTables)
+      expect(exported.filter((t) => t.appendOnly).map((t) => t.name)).toEqual(['audit_log_entry'])
+    })
+
+    // T1 review: the `platform_` prefix must never be an RLS escape hatch, so a platform table with a centre_id is
+    // invisible to bts_app at the table level and at every column.
+    it('bts_app has no table- or column-level privilege on any platform_* table with a centre_id', async () => {
+      const rows = await db.$queryRaw<{ table_name: string; app: string[] }[]>`
+        SELECT c.relname::text AS table_name,
+          ARRAY(SELECT p FROM unnest(${TABLE_PRIVILEGES}::text[]) AS p WHERE has_table_privilege('bts_app', c.oid, p))
+          || ARRAY(SELECT 'column ' || p FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) AS p
+                   WHERE has_any_column_privilege('bts_app', c.oid, p)) AS app
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relforcerowsecurity
-        ORDER BY c.relname`
-      expect(rows.map((r) => r.table_name)).toEqual(tenantTables)
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND starts_with(c.relname::text, ${PLATFORM_TABLE_PREFIX})
+          AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'centre_id' AND NOT a.attisdropped)
+        ORDER BY table_name`
+      expect(rows).toEqual(BTS_APP_DENIED.map((table_name) => ({ table_name, app: [] })))
     })
   })
 

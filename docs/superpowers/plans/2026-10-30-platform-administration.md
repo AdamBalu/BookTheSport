@@ -182,6 +182,32 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T3a: `webOriginOf` (`src/utils/web-origin.utils.ts`) builds every centre origin (StaffService, KeycloakAdminService, platform). The Keycloak fake's web-client `redirectUris` is now the only redirect check of `execute-actions-email` (`registeredRedirects` removed; one staff spec case adjusted).
 - T3a (T2 review): the route inventory flags a non-`platformAdmin` route under `/platform` and `platformAdmin` outside it; the guard lower-cases `req.hostname`; the spoofing and rejected-step cases are pinned in `platform-access.e2e-spec.ts`.
 - T3a (T3b review): `CentreResolver` keeps a per-key generation that `invalidate`/`invalidateCentre` bump; a lookup in flight across an invalidation answers what it read but never caches it. `invalidateCentre({ slug, customDomain })` drops both keys and runs after the `PlatformDb` commit. A `CENTRE_SUSPENDED` 503 is logged at warn (`code: CENTRE_SUSPENDED`), no longer as an unhandled error.
+- T5: `PlatformDb.run` options are now `{ isolationLevel?, maxWait?, timeout? }`, passed straight to `$transaction` (this updates the T2 interface line). Data-job steps use `DATA_JOB_STEP` (`maxWait` 30 s, `timeout` 15 min) plus `SET LOCAL statement_timeout = '10min'`; request steps keep Prisma's defaults.
+- T5: `DataJobRunner.start` runs every job in `cls.run({ ifNested: 'override' })`. nestjs-cls 6 has no `'isolate'`; `override` is its empty-context mode. A job never starts inside a `PlatformDb.run` callback, and this is documented on `PlatformDb.run`. A job gets its actor id as an argument, because the empty context has no request.
+- T5: every job start is `DataJobRunner.claim(tx, centreId)` in the same step as the row insert: `pg_advisory_xact_lock(hashtextextended('centre-data:<id>', 0))`, then no running row in either job table. Pass 2 takes the same lock. A 23505 on `platform_centre_snapshot_one_running` still maps to 409 `DATA_JOB_RUNNING`.
+- T5: archives are sealed and opened in memory: gzip NDJSON, then AES-256-GCM. The whole header (`BTSSNAP`, version, key id, IV) is the GCM additional data. A restore authenticates the entire archive before it parses a line. Rows are `row_to_json`, with bigint and numeric exported as text so JS never rounds them.
+- T5: `catalog.ts` exports two functions.
+  - `tenantTableNames`, which invariant 4 now calls.
+  - `readCatalog`. It reads columns, the sequence-backed PK (omitted on insert, so re-keyed), the append-only flag (`NOT has_table_privilege('bts_platform', t, 'DELETE')`), the account columns (single-column FKs to `identity_user_account` plus `updated_by`), the self-FKs and the topological order. The schema fingerprint is a sha256 over the sorted `table.column:type` of the tenant tables, `centre` and `identity_user_account`.
+- T5: the restore order is:
+  1. verify the archive: size and sha256 against the manifest, the GCM tag, per-table counts, and every row belonging to the manifest's centre;
+  2. the `pre_restore` export (only if the centre exists);
+  3. the document bytes;
+  4. pass 2;
+  5. delete the orphaned files and invalidate the old and new slug and domain in the resolver.
+- T5: pass 2 sets the centre row's `updated_at` and `updated_by` (the restoring platform admin) itself, because `@updatedAt` does not apply to raw SQL. Restored tenant rows keep the snapshot's audit columns, with `updated_by` remapped. An absent centre is inserted `suspended`, with `suspended_at` = now.
+- T5: the platform audit entry (`CentreRestore`, `centreId` null, via T3a's `AuditService.recordPlatform`) is written in the restore's start step, atomic with the job row. `recordPlatform` fails closed outside a platform-admin request context, and the job runs in an empty one. The outcome lives on the job row (`status`, `counts`, `failureCode`, `preRestoreSnapshotId`). A manual export is not audited; its row carries `requestedByAccountId`.
+- T5: `failureCode` is the `DataJobFailure` enum:
+  - `INTERRUPTED`, `ARCHIVE_INVALID`, `COUNTS_MISMATCH`, `INTERNAL`;
+  - the ErrorCode names `SNAPSHOT_SCHEMA_MISMATCH`, `CENTRE_NOT_SUSPENDED`, `CENTRE_SLUG_TAKEN`, `CENTRE_DOMAIN_TAKEN`, `RESTORE_ACCOUNT_CONFLICT`;
+  - a stored code the api does not know reads as `INTERNAL`.
+- T5: `POST /platform/restores` answers 404 when there is neither a job row nor a manifest. It answers 409 `SNAPSHOT_NOT_READY` when a row of this database is not `ready`, or the row exists but the manifest is gone. A snapshot from another database is restored from its manifest alone.
+- T5: the snapshot list uses `CentreSnapshotQueryDto`: `pageSize` defaults to 20 and must be 1–100; newest first. An unknown centre lists no rows (the job rows have no FK).
+- T5 (T1 review): the four advisory items are done.
+  - Invariant 1 now forbids any FK from an append-only tenant table into a deletable one (Restrict, No action, Cascade, Set null, Set default).
+  - A new invariant asserts that bts_app has no table- or column-level (`has_any_column_privilege`) privilege on any `platform_*` table with a `centre_id`.
+  - Both `*_one_running` partial uniques are tested in `snapshots.e2e-spec.ts`.
+  - The advisory lock is taken in `claim`.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -190,6 +216,15 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T3b: `AllExceptionsFilter` (not in the §10 T3b file list) counts `CENTRE_SUSPENDED` as a deliberate 503: it is logged, not captured. Otherwise every page view of a suspended centre would be a Sentry event.
 - T3b: the 503 body is `{ statusCode: 503, code: 'CENTRE_SUSPENDED', message: 'Service unavailable.' }`, the same generic wording as `IDENTITY_UNAVAILABLE` (ADR-0014).
 - T3a: besides the §10 T3a files, `src/platform/centres/` has `platform-centres.module.ts`, `config.ts` and `platform-centre.enum.ts`, and `site-details.dto.ts` exports its address length limits for `CreateCentreDto`.
+- T5: `DocumentBytes.{read, write, delete}` take the Document's `storageKey`, not its id, for three reasons: the store is keyed by storage key, a restore writes the bytes before their rows exist, and a platform step cannot read a row through `TenantDb`.
+- T5: pass 1 decrypts in memory; there is no plaintext temp file (design §6). No decrypted personal data ever touches a disk.
+- T5: the snapshot store's provider is `SNAPSHOT_STORE_PROVIDER` in `snapshot.service.ts`, because `snapshot-store-private` forbids even the module file from importing `store/`. Files beyond the §10 T5 list:
+  - `snapshots.module.ts`, `config.ts`, `snapshots.enum.ts`, `snapshot-manifest.ts`;
+  - `test/config/snapshot-store.setup.ts`, a per-spec mkdtemp store, registered in `jest-e2e.json`;
+  - a snapshot volume in `api/Dockerfile`;
+  - a shared `storeDirectory()` Joi helper in `schema.ts`, which `DOCUMENT_STORE_DIR` now uses too.
+- T5: `customer_consent` stays deletable by bts_platform, so re-keying is accepted. Revoking DELETE would make it append-only for restore. But its FK `(centre_id, customer_profile_id) → customer_profile` would then block deleting profiles, which is exactly what the widened invariant 1 forbids, and a restore could never replace a centre's profiles. A restore therefore deletes the centre's consent rows and re-inserts the snapshot's with new ids. There is no migration and no schema change, so the ERD is unchanged.
+- T5: the real-runtime suspend and reactivate of jih used the psql fallback, because T3a's endpoints were not committed yet.
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
@@ -198,6 +233,9 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T3b: without `invalidate`, a status change shows only after the 60 s resolver cache expires (pinned by a spec case). On the real stack, a psql flip of zapad still answered 503 until the restart.
 - T3b: the 503 is not documented per route in the OpenAPI (it can come from any centre-scoped route); the web handles it through `ErrorCode.CENTRE_SUSPENDED`.
 - T3a: `ensureWebRedirectHosts` serialises in-process only; two replicas creating centres at the same moment can still lose one URI in Keycloak. Every `admin-invitation` re-registers the hosts, so the console repairs it.
+- T5: the whole centre (rows plus base64 document bytes) is held in memory during an export and a restore, and a restore is one transaction. Chunking is deferred to the XC-27 tooling (design §14). The real jih archive is 495 KB.
+- T5: a restore loses consent rows given or withdrawn after the snapshot, like GDPR erasures made after a snapshot (design §13, owner customer-data-gdpr).
+- T5: in the PGlite tests both clients share one mutex, so the advisory lock is never contended there. Exclusion is proven by the claim check and the partial uniques; the real-runtime run used real PostgreSQL.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -212,3 +250,4 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T1 review (LOW): the migration adds the CHECK without backfilling. This is safe today, because every existing row is active.
 - T3b: the shared tree failed `ts:check` on T3a's half-done `keycloak-admin` files, so `npm run verify` ran green in an isolated worktree (HEAD `cb2dc64` plus T3b only). The real-runtime api also ran from that worktree.
 - T3a: PGlite sorts the list in C collation (`Sportcentrum <script>…` first); real PostgreSQL may order names differently. No spec depends on the dev order.
+- T5 → dev environment (`/wiki-sync`): the api no longer boots without `SNAPSHOT_ENCRYPTION_KEY` and `SNAPSHOT_ENCRYPTION_KEY_ID` (Joi). A developer's `api/.env` must copy them from `.example.env`. The archives live in `api/.data/snapshots`.

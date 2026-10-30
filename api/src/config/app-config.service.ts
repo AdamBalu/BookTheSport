@@ -57,6 +57,15 @@ export interface DocumentStoreConfigData {
   dir: string
 }
 
+export interface SnapshotStoreConfigData {
+  /** As configured: absolute, or relative to the working directory. */
+  dir: string
+  /** The AES-256-GCM key, 32 bytes. */
+  encryptionKey: Buffer
+  encryptionKeyId: string
+  retentionDays: number
+}
+
 export interface MapTilesConfigData {
   /** With `{z}`, `{x}` and `{y}` placeholders. */
   urlTemplate: string
@@ -164,6 +173,15 @@ export class AppConfigService {
 
   get documentStore(): DocumentStoreConfigData {
     return { dir: this.configService.getOrThrow<string>('DOCUMENT_STORE_DIR') }
+  }
+
+  get snapshotStore(): SnapshotStoreConfigData {
+    return {
+      dir: this.configService.getOrThrow<string>('SNAPSHOT_STORE_DIR'),
+      encryptionKey: Buffer.from(this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY'), 'base64'),
+      encryptionKeyId: this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY_ID'),
+      retentionDays: this.configService.getOrThrow<number>('SNAPSHOT_RETENTION_DAYS'),
+    }
   }
 
   get mapTiles(): MapTilesConfigData {

@@ -12,12 +12,19 @@ export type PlatformTx = Parameters<Parameters<ExtendedPrismaClient['$transactio
 
 interface PlatformDbOptions {
   isolationLevel?: Prisma.TransactionIsolationLevel
+  /** Prisma's interactive-transaction limits (defaults 2 s / 5 s); a data job raises them for its long steps. */
+  maxWait?: number
+  timeout?: number
 }
 
 /**
  * ADR-0031 draft: one step of a platform request, a transaction of `PLATFORM_PRISMA_CLIENT` as `bts_platform`
  * (`SET LOCAL ROLE` is a no-op on the real login and keeps the PGlite superuser honest, like `TenantDb`). It never
  * nests with `TenantDb.run`, in either direction: a platform request is a sequence of steps, never one inside another.
+ *
+ * The step flag lives in a child CLS context, so work *started* inside `fn` (a background job, an un-awaited promise)
+ * inherits it and every later step there is refused as nested. Start such work between steps, or in its own context
+ * (`cls.run({ ifNested: 'override' }, …)`, as `DataJobRunner` does).
  */
 @Injectable()
 export class PlatformDb {
@@ -31,14 +38,18 @@ export class PlatformDb {
     if (this.txHost.isTransactionActive() || this.platformStep.isActive()) {
       throw new Error('PlatformDb.run cannot be nested in another transaction.')
     }
-    const { isolationLevel } = opts
+    const { isolationLevel, maxWait, timeout } = opts
     return this.platformStep.during(() =>
       this.client.$transaction(
         async (tx) => {
           await tx.$executeRaw`SET LOCAL ROLE bts_platform`
           return fn(tx)
         },
-        isolationLevel ? { isolationLevel } : {},
+        {
+          ...(isolationLevel ? { isolationLevel } : {}),
+          ...(maxWait === undefined ? {} : { maxWait }),
+          ...(timeout === undefined ? {} : { timeout }),
+        },
       ),
     )
   }
