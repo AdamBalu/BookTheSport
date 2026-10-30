@@ -506,6 +506,8 @@ describe('centre-look.js (Keycloak theme)', () => {
 
   it('keeps transitions off for the frames after the reveal, then allows them', async () => {
     openLogin(withRedirect(ORIGIN))
+    // Frames an earlier test's reveal scheduled still remove the settling class; let them run before observing.
+    await new Promise((resolve) => setTimeout(resolve, 50))
     const classes: string[] = []
     const observer = new MutationObserver(() => classes.push(root().className))
     observer.observe(root(), { attributeFilter: ['class'] })
@@ -516,7 +518,12 @@ describe('centre-look.js (Keycloak theme)', () => {
       expect(classes.at(-1)).toBe('')
     })
     observer.disconnect()
-    expect(classes).toEqual(['bts-look-pending', 'bts-look-settling', ''])
+    // A class update that changes nothing (removing an absent class) still records a mutation; compare the states.
+    expect(classes.filter((value, index) => value !== classes[index - 1])).toEqual([
+      'bts-look-pending',
+      'bts-look-settling',
+      '',
+    ])
     expect(brandVar('light', 'accent')).toBe('#F5D547')
   })
 
