@@ -1,37 +1,41 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
+import { useSettled } from 'src/components/motion/useSettled'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
+import { formatWindow } from 'src/utils/bookingFormat'
 import { capitalize } from 'src/utils/capitalize'
-import { formatMinute } from 'src/utils/localTime'
 
 import { useHolding } from './booking.queries'
-import { ChipGridSkeleton } from './BookingSkeletons'
+import { CourtTimesSkeleton } from './BookingSkeletons'
 import { Between, Column, Controls, LengthBox, Page, SideColumn } from './BookingView.styles'
-import { CountStepper } from './CountStepper'
-import { CourtSelect } from './CourtSelect'
-import { BlockedCard, DayErrorCard, NothingForCountCard } from './DayNotices'
+import { CourtTimes } from './CourtTimes'
+import { atCourtLimit, courtTimesOf, pickedTimes, tapTime } from './courtTimes.model'
+import { CourtList } from './CourtTimes.styles'
+import { BlockedCard, DayErrorCard } from './DayNotices'
 import { FloatingSummary } from './FloatingSummary'
-import { SelectionSummary } from './SelectionSummary'
-import { SlotGrid } from './SlotGrid'
-import { anyFreeFor, chipSelection } from './slotGrid.model'
+import { PickedSummary } from './PickedSummary'
+import { Announcement } from './Timeline.styles'
 import { UnbookableDay } from './UnbookableDay'
 import { useCalendarLayout } from './useCalendarLayout'
 
 import type { PanelProps } from './panelProps'
+import type { Block } from './timeline.model'
 import type { ReactNode } from 'react'
 import type { CourtSurface } from 'src/api/model'
 
 const ALL_SURFACES = 'all'
 
-// Time slots mode (screen-booking-timeslots): "Délka hry", "Počet kurtů" (§18.7, shown for more than one court) and the
-// surface filter (shown when the courts differ), then the start times; the summary is the phone's dock or the desktop's
-// card. A sold-out or closed day shows its card, an open day with nothing for the count G36.
+// Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then a
+// section per court with its own free starts, so a time is never picked only to find it full. Each court may have its
+// own time; the summary is the phone's dock or the desktop's card. A sold-out or closed day shows its card.
 export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
-  const desktop = !useCalendarLayout().vertical
+  const beside = !useCalendarLayout().vertical
+  const settled = useSettled()
   const minutes =
     params.minutes !== null && activity.offeredMinutes.includes(params.minutes)
       ? params.minutes
@@ -39,11 +43,13 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   const surface = params.surface !== null && activity.surfaces.includes(params.surface) ? params.surface : undefined
   const slots = useBookingAvailabilityGetSlots({ activityId: activity.id, date, minutes, surface })
   const data = slots.data
-  const maxCount = Math.max(1, Math.min(data?.courtLimit ?? 1, activity.resourceCount))
-  const count = Math.min(params.courts ?? 1, maxCount)
-  const picked = data?.state === 'free' ? chipSelection(data.rows, params.selection, count) : null
-  const courtsAt = picked ? (data?.resources.filter(({ id }) => picked.chip.resourceIds.includes(id)) ?? []) : []
-  const nameOf = (id: string) => data?.resources.find((resource) => resource.id === id)?.name ?? ''
+  // The router commits a tap in a transition, about 100 ms on a full day: a second quick tap must build on the first,
+  // not on the blocks of the render it was drawn in. Cleared when the link catches up.
+  const untilCommitted = useRef<Block[] | null>(null)
+  const blocksKey = JSON.stringify(params.blocks)
+  useEffect(() => {
+    untilCommitted.current = null
+  }, [blocksKey])
 
   const lengthControls = (
     <LengthBox>
@@ -58,40 +64,27 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
           label: t('booking.slots.lengthOption', { minutes: value }),
         }))}
         onChange={(value) => {
-          update({ minutes: value, selection: null })
+          update({ minutes: value, blocks: [] })
         }}
       />
     </LengthBox>
   )
-  const extraControls = (
-    <>
-      {activity.resourceCount > 1 && maxCount > 1 && (
-        <CountStepper
-          value={count}
-          max={maxCount}
-          onChange={(value) => {
-            update({ courts: String(value) })
-          }}
-        />
-      )}
-      {activity.surfaces.length > 1 && (
-        <AppSelect<CourtSurface | typeof ALL_SURFACES>
-          label={t('booking.slots.surface')}
-          sheetTitle={t('booking.slots.surface')}
-          value={surface ?? ALL_SURFACES}
-          options={[
-            { value: ALL_SURFACES, label: t('booking.slots.surfaceAll') },
-            ...activity.surfaces.map((value) => ({
-              value,
-              label: capitalize(t(`catalogue.surface.${value}`), i18n.language),
-            })),
-          ]}
-          onChange={(value) => {
-            update({ surface: value === ALL_SURFACES ? null : value, selection: null })
-          }}
-        />
-      )}
-    </>
+  const surfaceControl = activity.surfaces.length > 1 && (
+    <AppSelect<CourtSurface | typeof ALL_SURFACES>
+      label={t('booking.slots.surface')}
+      sheetTitle={t('booking.slots.surface')}
+      value={surface ?? ALL_SURFACES}
+      options={[
+        { value: ALL_SURFACES, label: t('booking.slots.surfaceAll') },
+        ...activity.surfaces.map((value) => ({
+          value,
+          label: capitalize(t(`catalogue.surface.${value}`), i18n.language),
+        })),
+      ]}
+      onChange={(value) => {
+        update({ surface: value === ALL_SURFACES ? null : value, blocks: [] })
+      }}
+    />
   )
 
   const holding = useHolding()
@@ -105,7 +98,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
         <Between>
           {toggle}
           {lengthControls}
-          {extraControls}
+          {surfaceControl}
         </Between>
         {body}
       </Column>
@@ -114,50 +107,25 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   )
 
   if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />)
-  if (!data) return page(<ChipGridSkeleton />)
+  if (!data) return page(<CourtTimesSkeleton courts={activity.resourceCount} beside={beside} />)
   const blocked = data.me?.blocked ?? null
   if (data.state !== 'free') return page(<UnbookableDay {...data} linkTo={linkTo} />)
-  if (count > 1 && !anyFreeFor(data.rows, count))
-    return page(
-      <NothingForCountCard
-        count={count}
-        onTryOne={() => {
-          update({ courts: '1' })
-        }}
-      />,
-    )
 
-  const summary = picked && (
-    <SelectionSummary
-      picked={{
-        activity,
-        date,
-        blocks: picked.resourceIds.map((id) => ({
-          id,
-          name: nameOf(id),
-          start: picked.chip.startMinute,
-          minutes,
-          startsAt: picked.startsAt,
-        })),
-      }}
-      place={desktop ? 'side' : 'phone'}
-      issue={null}
+  const { courtLimit } = data
+  const picked = pickedTimes(data.rows, data.resources, params.blocks, minutes, courtLimit)
+  const blocks = picked.map(({ id, start }) => ({ resourceId: id, start, minutes }))
+  const limited = atCourtLimit(picked.length, courtLimit)
+  const summary = picked.length > 0 && (
+    <PickedSummary
+      picked={{ activity, date, blocks: picked }}
+      place={beside ? 'side' : 'phone'}
       blocked={blocked !== null}
-      courtChange={
-        courtsAt.length > count && (
-          <CourtSelect
-            time={formatMinute(picked.chip.startMinute)}
-            courts={courtsAt}
-            count={count}
-            value={picked.resourceIds}
-            onChange={(resourceIds) => {
-              update({ selection: { start: picked.chip.startMinute, minutes, resourceIds } })
-            }}
-          />
-        )
-      }
+      limitNote={limited ? t('booking.toast.limit', { count: courtLimit }) : null}
       onCleared={() => {
-        update({ selection: null })
+        update({ blocks: [] })
+      }}
+      onRemove={(id) => {
+        update({ blocks: blocks.filter((block) => block.resourceId !== id) })
       }}
     />
   )
@@ -165,17 +133,34 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   return page(
     <>
       {blocked && <BlockedCard blocked={blocked} />}
-      <SlotGrid
-        rows={data.rows}
-        count={count}
-        selectedStart={picked?.chip.startMinute ?? null}
-        onPick={(start) => {
-          const chip = data.rows.flatMap((row) => row.chips).find((candidate) => candidate.startMinute === start)
-          update({ selection: { start, minutes, resourceIds: chip?.resourceIds.slice(0, count) ?? [] } })
-        }}
-      />
-      {desktop ? (
-        <FloatingSummary count={picked?.resourceIds.length ?? 0} selectionKey={JSON.stringify(params.selection)}>
+      <CourtList beside={beside}>
+        {data.resources.map((court, index) => (
+          <CourtTimes
+            key={court.id}
+            court={court}
+            times={courtTimesOf(data.rows, court.id)}
+            chosen={blocks.find((block) => block.resourceId === court.id)?.start ?? null}
+            showSurface={activity.surfaces.length > 1}
+            limited={limited}
+            beside={beside}
+            step={settled ? null : index}
+            onTap={(start) => {
+              const next = tapTime(untilCommitted.current ?? blocks, court.id, start, minutes, courtLimit)
+              untilCommitted.current = next
+              update({ blocks: next })
+            }}
+          />
+        ))}
+      </CourtList>
+      <Announcement aria-live="polite">
+        {picked
+          .map(({ name, start }) =>
+            t('booking.summary.block', { resource: name, window: formatWindow(start, start + minutes) }),
+          )
+          .join(', ')}
+      </Announcement>
+      {beside ? (
+        <FloatingSummary count={picked.length} selectionKey={JSON.stringify(blocks)}>
           {summary}
         </FloatingSummary>
       ) : (

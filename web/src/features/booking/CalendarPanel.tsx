@@ -7,14 +7,12 @@ import { mockupTokens } from 'src/app/tokens'
 import { formatLongDay, formatWindow } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 
-import { BlocksSummary } from './BlocksSummary'
 import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
 import { Between, Column, Controls, Page, SideColumn } from './BookingView.styles'
 import { BlockedCard, DayErrorCard } from './DayNotices'
 import { FloatingSummary } from './FloatingSummary'
-import { lengthIssue } from './pickedSelection'
-import { SelectionSummary } from './SelectionSummary'
+import { PickedSummary } from './PickedSummary'
 import { Timeline } from './Timeline'
 import { dragBlock, liveBlocks, tapCell } from './timeline.model'
 import { Announcement, TimelineCard, TimelineHeader } from './Timeline.styles'
@@ -98,28 +96,19 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
         : t('booking.timeline.today', { day: longDay.toLocaleLowerCase(i18n.language) }),
     window: formatWindow(from, span.endMinute),
   })
-  const place = vertical ? 'phone' : 'side'
-  const selection = { activity, date, blocks: picked }
-  const summaryProps = {
-    picked: selection,
-    place,
-    issue: lengthIssue(activity.offeredMinutes, picked),
-    blocked: blocked !== null,
-    onCleared: () => {
-      update({ blocks: [] })
-    },
-  } as const
-  const summary =
-    picked.length === 0 ? null : picked.length === 1 ? (
-      <SelectionSummary {...summaryProps} />
-    ) : (
-      <BlocksSummary
-        {...summaryProps}
-        onRemove={(id) => {
-          update({ blocks: blocks.filter((block) => block.resourceId !== id) })
-        }}
-      />
-    )
+  const summary = picked.length > 0 && (
+    <PickedSummary
+      picked={{ activity, date, blocks: picked }}
+      place={vertical ? 'phone' : 'side'}
+      blocked={blocked !== null}
+      onCleared={() => {
+        update({ blocks: [] })
+      }}
+      onRemove={(id) => {
+        update({ blocks: blocks.filter((block) => block.resourceId !== id) })
+      }}
+    />
+  )
 
   return page(
     <>

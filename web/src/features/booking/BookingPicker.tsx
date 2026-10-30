@@ -25,7 +25,7 @@ import type { BookingActivityDto, BookingPickMode, NearestTimeDto } from 'src/ap
 type BookingPickerProps = { activity: BookingActivityDto; activities: readonly BookingActivityDto[] }
 
 // screen-booking-calendar / -timeslots / -full-day: the activity, its date chips and the mode toggle, then the mode's
-// panel. The day, mode, length, court count and selection live in the URL (booking.params.ts).
+// panel. The day, mode, length and selection live in the URL (booking.params.ts).
 export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -72,7 +72,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
       date={date}
       today={today}
       onPick={(next) => {
-        update({ date: next, selection: null, blocks: [] })
+        update({ date: next, blocks: [] })
       }}
     />
   )
@@ -88,7 +88,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
           ]}
           onChange={(next) => {
             remember(next)
-            update({ mode: next, selection: null, blocks: [] })
+            update({ mode: next, blocks: [] })
           }}
         />
       </ToggleBox>
@@ -96,13 +96,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const linkTo = (nearest: NearestTimeDto) =>
     `?${applyChange(search, {
       date: nearest.date,
-      ...(mode === 'time_slots'
-        ? {
-            minutes: String(nearest.minutes),
-            courts: '1',
-            selection: { start: nearest.startMinute, minutes: nearest.minutes, resourceIds: [nearest.resourceId] },
-          }
-        : { blocks: [{ resourceId: nearest.resourceId, start: nearest.startMinute, minutes: nearest.minutes }] }),
+      ...(mode === 'time_slots' && { minutes: String(nearest.minutes) }),
+      blocks: [{ resourceId: nearest.resourceId, start: nearest.startMinute, minutes: nearest.minutes }],
     }).toString()}`
   const panel = { activity, date, title, chips, toggle, params, update, linkTo }
 

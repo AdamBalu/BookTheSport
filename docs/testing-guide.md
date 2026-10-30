@@ -124,9 +124,9 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
 
 - [ ] Home: the sport cards show courts and today's free times ("dnes zavřeno" when closed).
 - [ ] "Rezervace" opens a sport in the calendar. Tomorrow's squash has one free 30-minute slot on Kurt 6. Hover it to see the price: guests pay more than `test-customer` (Členové).
-- [ ] "Časy" shows the start-time grid. Chips never move, and taken times are faint. Your choice of view is remembered.
+- [ ] "Časy" lists each court with only its free start times; a court with nothing free is one line, "Plno". On a free day a phone shows two rows per court and "Další časy (N)". Your choice of view is remembered.
 - [ ] The day after tomorrow is sold out. You get alternatives (other sports, nearest times) and "Hlídat uvolnění".
-- [ ] **Several courts:** set "Počet kurtů" to 2, or tap a second court at the same start time, then "Pokračovat".
+- [ ] **Several courts:** in "Časy" tap 18:00 on Kurt 2 and 18:00 on Kurt 3, then "Pokračovat". Each court can also have its own time. Another time on the same court moves its selection, and a tap on the chosen time removes it. At the limit the other courts' times are disabled and the summary says why. In the calendar, tap a second court the same way.
   - `test-customer-trusted` is capped at 2 courts. `test-customer` (Členové) can take up to 4.
 - [ ] **Checkout:**
   - a countdown for how long the courts are held;

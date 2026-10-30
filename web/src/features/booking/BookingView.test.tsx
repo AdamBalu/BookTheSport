@@ -43,6 +43,32 @@ const renderPicker = ({ route = pickerPath(SQUASH_ID), signedIn = true } = {}) =
     { route, signedIn },
   )
 
+const slotsRoute = pickerPath(SQUASH_ID, undefined, { mode: 'time_slots' })
+const KURT1_1800 = 'Kurt 1, 18:00 to 19:00'
+const KURT2_1800 = 'Kurt 2, 18:00 to 19:00'
+const KURT3_1800 = 'Kurt 3, 18:00 to 19:00'
+
+// 18:00 on Kurt 1–3, 18:30 on Kurt 2 and 3; Kurt 4 has nothing free. `startsAt` per chip, as the api answers.
+const slotsHandlers = (courtLimit = 4) =>
+  bookingHandlers({
+    slots: (date, minutes) => {
+      const slots = slotsOf(
+        date,
+        minutes,
+        [
+          { resourceIds: [KURT(1), KURT(2), KURT(3)], startsAt: `${date}T18:00:00.000+01:00` },
+          { resourceIds: [KURT(2), KURT(3)], startsAt: `${date}T18:30:00.000+01:00` },
+          { state: 'taken', startsAt: `${date}T19:00:00.000+01:00` },
+        ],
+        courtLimit,
+      )
+      return {
+        ...slots,
+        resources: [...slots.resources, { id: KURT(4), name: 'Kurt 4', surface: 'wood', indoor: true }],
+      }
+    },
+  })
+
 const pickKurt6 = async () => {
   await userEvent.click(await screen.findByRole('button', { name: FREE_1830 }))
   return screen.findByRole('region', { name: 'Your booking' })
@@ -117,27 +143,122 @@ describe('BookingView', () => {
     expect(await screen.findByText('Kurt 5 is no longer free at 18:30.')).toBeInTheDocument()
   })
 
-  it('draws chips with too few free courts as taken in place and caps the stepper at the limit (G32)', async () => {
-    server.use(
-      ...bookingHandlers({
-        slots: (date, minutes) =>
-          slotsOf(
-            date,
-            minutes,
-            [{ resourceIds: [KURT(1), KURT(2)] }, { resourceIds: [KURT(3)] }, { state: 'none' }],
-            2,
-          ),
-      }),
-    )
-    renderPicker({ route: pickerPath(SQUASH_ID, undefined, { mode: 'time_slots' }) })
-    expect(await screen.findByRole('button', { name: '18:30 to 19:30' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'More courts' }))
-    expect(screen.getByRole('button', { name: 'More courts' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: '18:30 to 19:30' })).not.toBeInTheDocument()
-    expect(screen.getByText('18:30')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '18:00 to 19:00' }))
+  it('holds Kurt 2 and Kurt 3 at 18:00, two taps on the two courts, as one time on two courts', async () => {
+    const holds: unknown[] = []
+    server.use(...slotsHandlers(), holdHandler(holds))
+    renderPicker({ route: slotsRoute })
+    await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
+    await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
+    expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: KURT3_1800 })).toHaveAttribute('aria-pressed', 'true')
     const dock = await screen.findByRole('region', { name: 'Your booking' })
-    expect(within(dock).getByText('18:00–19:00 · Kurt 1, Kurt 2')).toBeInTheDocument()
+    expect(within(dock).getByText('Kurt 2 · 18:00–19:00')).toBeInTheDocument()
+    expect(within(dock).getByText('Kurt 3 · 18:00–19:00')).toBeInTheDocument()
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Checkout page')).toBeInTheDocument()
+    expect(holds).toEqual([
+      {
+        activityId: SQUASH_ID,
+        startsAt: `${today()}T18:00:00.000+01:00`,
+        minutes: 60,
+        resourceIds: [KURT(2), KURT(3)],
+      },
+    ])
+  })
+
+  it('holds each court at its own time as items, in court order whatever the order of the taps', async () => {
+    const holds: unknown[] = []
+    server.use(...slotsHandlers(), holdHandler(holds))
+    renderPicker({ route: slotsRoute })
+    await userEvent.click(await screen.findByRole('button', { name: 'Kurt 3, 18:30 to 19:30' }))
+    await userEvent.click(screen.getByRole('button', { name: KURT2_1800 }))
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Checkout page')).toBeInTheDocument()
+    expect(holds).toEqual([
+      {
+        activityId: SQUASH_ID,
+        items: [
+          { resourceId: KURT(2), startsAt: `${today()}T18:00:00.000+01:00`, minutes: 60 },
+          { resourceId: KURT(3), startsAt: `${today()}T18:30:00.000+01:00`, minutes: 60 },
+        ],
+      },
+    ])
+  })
+
+  it('lists only free times, one muted line for a full court, and moves or removes a chosen time', async () => {
+    server.use(...slotsHandlers())
+    renderPicker({ route: slotsRoute })
+    const kurt2 = await screen.findByRole('button', { name: KURT2_1800 })
+    expect(screen.queryByRole('button', { name: /^Kurt 1, 18:30/ })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Kurt 4' })).getByText('Full')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Kurt 4,/ })).not.toBeInTheDocument()
+    await userEvent.click(kurt2)
+    await userEvent.click(screen.getByRole('button', { name: 'Kurt 2, 18:30 to 19:30' }))
+    expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'false')
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    expect(within(dock).getByText('18:30–19:30 · Kurt 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Kurt 2, 18:30 to 19:30' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Your booking' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('disables the other courts at the court limit and says why in the summary (§18.2)', async () => {
+    server.use(...slotsHandlers(2))
+    renderPicker({ route: slotsRoute })
+    await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Kurt 2, 18:30 to 19:30' })).toBeEnabled()
+    expect(await screen.findByText('You can choose at most 2 courts at once.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toBeEnabled()
+  })
+
+  it('moves the only selection to another court with a limit of one', async () => {
+    server.use(...slotsHandlers(1))
+    renderPicker({ route: slotsRoute })
+    await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
+    await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
+    expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'false')
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    expect(within(dock).getByText('18:00–19:00 · Kurt 3')).toBeInTheDocument()
+  })
+
+  it('folds a long list on a phone and keeps the chosen time in view', async () => {
+    const all = Array.from({ length: 29 }, () => ({ resourceIds: [KURT(1)] }))
+    server.use(...bookingHandlers({ slots: (date, minutes) => slotsOf(date, minutes, all) }))
+    renderPicker({
+      route: pickerPath(SQUASH_ID, undefined, {
+        mode: 'time_slots',
+        minutes: '60',
+        blocks: `${KURT(1)}~${String(1080 + 28 * 30)}~60`,
+      }),
+    })
+    const kurt1 = await screen.findByRole('group', { name: 'Kurt 1' })
+    expect(within(kurt1).getAllByRole('button')).toHaveLength(11)
+    expect(within(kurt1).getByRole('button', { name: /^Kurt 1, 32:00/ })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'More times (18)' }))
+    expect(within(kurt1).getAllByRole('button')).toHaveLength(29)
+    await userEvent.click(screen.getByRole('button', { name: 'Fewer times' }))
+    expect(within(kurt1).getAllByRole('button')).toHaveLength(11)
+  })
+
+  it('opens a link from before the per-court time slots on the same courts and time', async () => {
+    server.use(...slotsHandlers())
+    renderPicker({
+      route: pickerPath(SQUASH_ID, undefined, {
+        mode: 'time_slots',
+        minutes: '60',
+        courts: '2',
+        start: '1080',
+        resources: `${KURT(2)},${KURT(3)}`,
+      }),
+    })
+    expect(await screen.findByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: KURT3_1800 })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows the sold-out day with its alternatives and saves a watch (BKG-15, BKG-16)', async () => {

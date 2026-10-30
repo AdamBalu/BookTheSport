@@ -46,21 +46,6 @@ export const ClosedCard = ({ date }: { date: string }) => {
   )
 }
 
-// G36: an open day with nothing free for that many courts at once; "Zkusit 1 kurt" sets the count to 1.
-export const NothingForCountCard = ({ count, onTryOne }: { count: number; onTryOne: () => void }) => {
-  const { t } = useTranslation()
-  return (
-    <NoticeCard component="section">
-      <Typography variant="h2" component="h2">
-        {t('booking.nothingForCount', { count })}
-      </Typography>
-      <Button variant="text" onClick={onTryOne}>
-        {t('booking.tryOne')}
-      </Button>
-    </NoticeCard>
-  )
-}
-
 // G9: the day did not load; "Načíst znovu" asks again.
 export const DayErrorCard = ({ onRetry }: { onRetry: () => void }) => {
   const { t } = useTranslation()

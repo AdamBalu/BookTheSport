@@ -30,21 +30,32 @@ type BlocksSummaryProps = {
   place: SummaryPlace
   issue: ReturnType<typeof lengthIssue>
   blocked: boolean
+  limitNote?: string | null
   onRemove: (resourceId: string) => void
   onCleared: () => void
 }
 
-// The calendar's blocks on several courts, each with its own time (G34): a row per block ("Kurt 2 · 18:00–19:00",
+// The blocks on several courts, each with its own time (G34): a row per block ("Kurt 2 · 18:00–19:00",
 // its price, ×), then "Celkem" and one "Pokračovat". From three blocks the phone folds them into "3 kurty · total" with
 // "Zobrazit výběr" opening the list in a sheet (G35-sheet).
-export const BlocksSummary = ({ picked, place, issue, blocked, onRemove, onCleared }: BlocksSummaryProps) => {
+export const BlocksSummary = ({
+  picked,
+  place,
+  issue,
+  blocked,
+  limitNote = null,
+  onRemove,
+  onCleared,
+}: BlocksSummaryProps) => {
   const { t, i18n } = useTranslation()
   const content = useSummaryContent(picked, issue, blocked, onCleared)
   const { total, hint, refusal, label, proceed, courtPrice } = content
   const [sheetAnchor, setSheetAnchor] = useState<HTMLElement | null>(null)
   const day = formatBookingDay(picked.date, i18n.language)
   const folded = place === 'phone' && picked.blocks.length >= mockupTokens.booking.foldFrom
-  const note = (hint ?? refusal) && <Hint role={refusal ? 'alert' : undefined}>{refusal ?? hint}</Hint>
+  const note = (hint ?? refusal ?? limitNote) && (
+    <Hint role={refusal ? 'alert' : hint ? undefined : 'status'}>{refusal ?? hint ?? limitNote}</Hint>
+  )
   const action = (full: boolean) => (
     <Button fullWidth={full} disabled={content.disabled} onClick={proceed}>
       {label}

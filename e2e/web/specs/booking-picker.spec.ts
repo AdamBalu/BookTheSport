@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import {
   blocksParam,
@@ -43,7 +43,7 @@ test.describe('Prices per caller', () => {
 
     const url = bookUrl(SQUASH, date, 'time_slots', '&minutes=60')
     await page.goto(url)
-    await page.getByRole('button', { name: /^18:00/ }).click()
+    await page.getByRole('button', { name: /^Kurt 1, 18:00/ }).click()
     const summary = page.getByText('Vaše rezervace').locator('xpath=..')
     await expect(summary).toContainText('18:00–19:00')
     await expect(summary).toContainText('Kurt 1')
@@ -51,21 +51,23 @@ test.describe('Prices per caller', () => {
     await expect(page.getByRole('button', { name: 'Přihlásit se a pokračovat' })).toBeVisible()
 
     await signInCustomerAt(page, CUSTOMER, url)
-    await page.getByRole('button', { name: /^18:00/ }).click()
+    await page.getByRole('button', { name: /^Kurt 1, 18:00/ }).click()
     await expect(summary).toContainText(money(memberPrice))
     const proceed = page.getByRole('button', { name: 'Pokračovat' })
     await expect(proceed).toBeVisible()
     await expectMinTarget(proceed)
   })
 
-  test('the calendar fits a phone and the time slots keep their count stepper (BKG-14, XC-24)', async ({ page }) => {
+  test('the calendar and the courts with their free times fit a phone (BKG-14, XC-24)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(bookUrl(SQUASH, day(8), 'calendar'))
     await expect(page.getByRole('group', { name: 'Volné časy kurtů' })).toBeVisible()
     await expectNoHorizontalScroll(page)
     await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
-    await expect(page.getByText('Počet kurtů')).toBeVisible()
-    await expectMinTarget(page.getByRole('button', { name: 'Více kurtů' }))
+    await expect(page.getByRole('heading', { name: 'Kurt 6' })).toBeVisible()
+    await expectMinTarget(page.getByRole('button', { name: /^Kurt 1, / }).first())
+    await expectNoHorizontalScroll(page)
+    await page.setViewportSize({ width: 360, height: 800 })
     await expectNoHorizontalScroll(page)
   })
 })
@@ -81,6 +83,50 @@ test.describe('A sold-out day', () => {
 })
 
 test.describe('Free blocks on several courts', () => {
+  const kurtAt = (page: Page, kurt: number, time: string) =>
+    page.getByRole('button', { name: new RegExp(`^Kurt ${String(kurt)}, ${time} `) })
+
+  test('Kurt 2 and Kurt 3 at 18:00 from the time slots make one order, and a time moves within its court', async ({
+    page,
+    request,
+  }) => {
+    const date = day(9)
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    const each = await quoteOne(customer, squashKurt(2), date, H(18), 60)
+    const other = await quoteOne(customer, squashKurt(3), date, H(18), 60)
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+    await page.setViewportSize({ width: 1600, height: 1000 })
+
+    await kurtAt(page, 2, '17:00').click()
+    await kurtAt(page, 2, '18:00').click() // the same court: moves
+    await expect(kurtAt(page, 2, '17:00')).toHaveAttribute('aria-pressed', 'false')
+    await kurtAt(page, 3, '18:00').click()
+    await expect(page.getByText('Kurt 2 · 18:00–19:00', { exact: true })).toBeVisible()
+    await expect(page.getByText('Kurt 3 · 18:00–19:00', { exact: true })).toBeVisible()
+    await expect(page.getByText(money(each + other), { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Pokračovat' }).click()
+    await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+    const orderId = page.url().split('/').pop() ?? ''
+    try {
+      await expect(page.getByText('Squash · 2 kurty')).toBeVisible()
+    } finally {
+      expect((await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)).status()).toBe(204)
+    }
+  })
+
+  test('at the limit of 2 the other courts are disabled and the summary says why (§18.2, jih default 2)', async ({
+    page,
+  }) => {
+    await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await kurtAt(page, 1, '10:00').click()
+    await kurtAt(page, 2, '11:00').click()
+    await expect(page.getByText('Najednou můžete vybrat nejvýš 2 kurty.')).toBeVisible()
+    await expect(kurtAt(page, 4, '12:00')).toBeDisabled()
+    await expect(kurtAt(page, 1, '12:00')).toBeEnabled()
+  })
+
   test('two courts at different times make one order and open one checkout (§18, owner redesign)', async ({
     page,
     request,
@@ -176,7 +222,7 @@ test.describe('Who cannot book online', () => {
     request,
   }) => {
     await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
-    await page.getByRole('button', { name: /^9:00/ }).click()
+    await page.getByRole('button', { name: /^Kurt 1, 9:00/ }).click()
     await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
     await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
   })

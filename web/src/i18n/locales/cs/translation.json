@@ -1653,14 +1653,12 @@
     "slots": {
       "length": "Délka hry",
       "lengthOption": "{{minutes}} min",
-      "count": "Počet kurtů",
-      "fewer": "Méně kurtů",
-      "more": "Více kurtů",
       "surface": "Povrch",
       "surfaceAll": "Všechny povrchy",
-      "until": "do {{time}}",
-      "chip": "{{time}} až {{end}}",
-      "grid": "Začátky hry"
+      "full": "Plno",
+      "moreTimes": "Další časy ({{count}})",
+      "fewerTimes": "Méně časů",
+      "courtTime": "{{court}}, {{time}} až {{end}}"
     },
     "summary": {
       "title": "Vaše rezervace",
@@ -1675,9 +1673,6 @@
       "courts_one": "{{count}} kurt",
       "courts_few": "{{count}} kurty",
       "courts_other": "{{count}} kurtů",
-      "changeCourt_one": "změnit kurt",
-      "changeCourt_few": "změnit kurty",
-      "changeCourt_other": "změnit kurty",
       "removeCourt": "Odebrat {{resource}}",
       "tooShort": "Vyberte aspoň {{minutes}} min",
       "lengths": "Vyberte {{lengths}} min",
@@ -1696,16 +1691,6 @@
       "pickPill": "Vyberte volný čas",
       "collapsedPill": "{{courts}} · zobrazit",
       "hide": "Skrýt výběr"
-    },
-    "courtSelect": {
-      "label_one": "Kurt",
-      "label_few": "Kurty",
-      "label_other": "Kurty",
-      "heading": "Volné kurty v {{time}}",
-      "pick_one": "Volné kurty v {{time}} · vyberte {{count}} kurt",
-      "pick_few": "Volné kurty v {{time}} · vyberte {{count}} kurty",
-      "pick_other": "Volné kurty v {{time}} · vyberte {{count}} kurtů",
-      "done": "Hotovo"
     },
     "toast": {
       "notFree": "{{resource}} v {{time}} už volný není.",
@@ -1784,10 +1769,6 @@
       "title_few": "{{activity}} má {{on}} {{count}} volné časy",
       "title_other": "{{activity}} má {{on}} {{count}} volných časů"
     },
-    "nothingForCount_one": "Na {{count}} kurt tento den nic volného není.",
-    "nothingForCount_few": "Na {{count}} kurty najednou tento den nic volného není.",
-    "nothingForCount_other": "Na {{count}} kurtů najednou tento den nic volného není.",
-    "tryOne": "Zkusit 1 kurt",
     "blocked": {
       "debt": "Dlužíte {{amount}}. Online rezervovat můžete po zaplacení na recepci.",
       "limit_one": "Máte {{count}} pozdní storno. Teď rezervujte na recepci.",

@@ -1611,14 +1611,12 @@
     "slots": {
       "length": "Length",
       "lengthOption": "{{minutes}} min",
-      "count": "Courts",
-      "fewer": "Fewer courts",
-      "more": "More courts",
       "surface": "Surface",
       "surfaceAll": "All surfaces",
-      "until": "to {{time}}",
-      "chip": "{{time}} to {{end}}",
-      "grid": "Start times"
+      "full": "Full",
+      "moreTimes": "More times ({{count}})",
+      "fewerTimes": "Fewer times",
+      "courtTime": "{{court}}, {{time}} to {{end}}"
     },
     "summary": {
       "title": "Your booking",
@@ -1632,8 +1630,6 @@
       "minutes": "{{minutes}} min",
       "courts_one": "{{count}} court",
       "courts_other": "{{count}} courts",
-      "changeCourt_one": "change court",
-      "changeCourt_other": "change courts",
       "removeCourt": "Remove {{resource}}",
       "tooShort": "Choose at least {{minutes}} min",
       "lengths": "Choose {{lengths}} min",
@@ -1652,14 +1648,6 @@
       "pickPill": "Choose a free time",
       "collapsedPill": "{{courts}} · show",
       "hide": "Hide selection"
-    },
-    "courtSelect": {
-      "label_one": "Court",
-      "label_other": "Courts",
-      "heading": "Free courts at {{time}}",
-      "pick_one": "Free courts at {{time}} · choose {{count}} court",
-      "pick_other": "Free courts at {{time}} · choose {{count}} courts",
-      "done": "Done"
     },
     "toast": {
       "notFree": "{{resource}} is no longer free at {{time}}.",
@@ -1736,9 +1724,6 @@
       "title_one": "{{activity}} has {{count}} free time {{on}}",
       "title_other": "{{activity}} has {{count}} free times {{on}}"
     },
-    "nothingForCount_one": "Nothing is free for {{count}} court this day.",
-    "nothingForCount_other": "Nothing is free for {{count}} courts at once this day.",
-    "tryOne": "Try 1 court",
     "blocked": {
       "debt": "You owe {{amount}}. You can book online again once it is paid at the front desk.",
       "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",

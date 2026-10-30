@@ -2,25 +2,19 @@ import { BookingPickMode, CourtSurface } from 'src/api/model'
 
 import type { Block } from './timeline.model'
 
-// The picker's state lives in the URL, so a reload, a shared link and the sign-in round trip (G1, §18.7 restore params
-// `start`, `minutes`, `resources`, `courts`; the calendar's per-court `blocks`) all come back to the same selection.
-export type Selection = { start: number; minutes: number; resourceIds: string[] }
-
+// The picker's state lives in the URL, so a reload, a shared link and the sign-in round trip (G1) all come back to the
+// same selection: per-court `blocks`. Links from before the per-court time slots keep working: `start`, `minutes` and
+// `resources` read as one block per court; `courts` is ignored and dropped with the next change.
 export type BookingParams = {
   date: string | null
   mode: BookingPickMode | null
   minutes: number | null
-  courts: number | null
   surface: CourtSurface | null
-  selection: Selection | null
   blocks: Block[]
   restored: boolean
 }
 
-export type ParamChange = Partial<
-  Record<'date' | 'mode' | 'minutes' | 'courts' | 'surface' | 'restored', string | null>
-> & {
-  selection?: Selection | null
+export type ParamChange = Partial<Record<'date' | 'mode' | 'minutes' | 'surface' | 'restored', string | null>> & {
   blocks?: readonly Block[]
 }
 
@@ -45,26 +39,26 @@ const readBlocks = (text: string | null) => {
   )
 }
 
+const readLegacySelection = (search: URLSearchParams, minutes: number | null) => {
+  const start = search.get('start')
+  if (start === null || !/^\d{1,4}$/u.test(start) || minutes === null) return []
+  const ids = [...new Set((search.get('resources') ?? '').split(',').filter(Boolean))]
+  return ids.map((resourceId) => ({ resourceId, start: Number(start), minutes }))
+}
+
 const oneOf = <T extends string>(values: Record<string, T>, text: string | null) =>
   Object.values(values).find((value) => value === text) ?? null
 
 export const readParams = (search: URLSearchParams): BookingParams => {
-  const start = search.get('start')
-  const startMinute = start !== null && /^\d{1,4}$/u.test(start) ? Number(start) : null
   const minutes = positiveInt(search.get('minutes'))
-  const resourceIds = (search.get('resources') ?? '').split(',').filter(Boolean)
+  const blocks = readBlocks(search.get('blocks'))
   const date = search.get('date')
   return {
     date: date !== null && DATE.test(date) ? date : null,
     mode: oneOf(BookingPickMode, search.get('mode')),
     minutes,
-    courts: positiveInt(search.get('courts')),
     surface: oneOf(CourtSurface, search.get('surface')),
-    selection:
-      startMinute !== null && minutes !== null && resourceIds.length > 0
-        ? { start: startMinute, minutes, resourceIds: [...new Set(resourceIds)] }
-        : null,
-    blocks: readBlocks(search.get('blocks')),
+    blocks: blocks.length > 0 ? blocks : readLegacySelection(search, minutes),
     restored: search.get('restored') === '1',
   }
 }
@@ -75,16 +69,13 @@ const put = (search: URLSearchParams, key: string, value: string | null | undefi
   else search.set(key, value)
 }
 
-export const applyChange = (current: URLSearchParams, { selection, blocks, ...rest }: ParamChange) => {
+export const applyChange = (current: URLSearchParams, { blocks, ...rest }: ParamChange) => {
   const next = new URLSearchParams(current)
   for (const [key, value] of Object.entries(rest)) put(next, key, value)
-  if (selection === null) {
+  next.delete('courts')
+  if (blocks) {
     next.delete('start')
     next.delete('resources')
-  } else if (selection) {
-    next.set('start', String(selection.start))
-    next.set('minutes', String(selection.minutes))
-    next.set('resources', selection.resourceIds.join(','))
   }
   if (blocks?.length === 0) next.delete('blocks')
   else if (blocks)

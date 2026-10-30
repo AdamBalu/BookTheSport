@@ -7,7 +7,6 @@ import { Divider, Dock, Figure, Grow, Hint, PriceRow, SideCard } from './Selecti
 import { useSummaryContent } from './useSummaryContent'
 
 import type { lengthIssue, PickedSelection } from './pickedSelection'
-import type { ReactNode } from 'react'
 
 export type SummaryPlace = 'phone' | 'dock' | 'side'
 
@@ -16,15 +15,14 @@ type SelectionSummaryProps = {
   place: SummaryPlace
   issue: ReturnType<typeof lengthIssue>
   blocked: boolean
-  courtChange?: ReactNode
   onCleared: () => void
 }
 
 const joined = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ')
 
-// The running selection when every court shares one window (one calendar block, or a time-slots chip on N courts):
+// The running selection when every court shares one window (one block in either mode):
 // the phone's sticky dock, the calendar's summary row, or the "Vaše rezervace" card beside the picker.
-export const SelectionSummary = ({ picked, place, issue, blocked, courtChange, onCleared }: SelectionSummaryProps) => {
+export const SelectionSummary = ({ picked, place, issue, blocked, onCleared }: SelectionSummaryProps) => {
   const { t, i18n } = useTranslation()
   const content = useSummaryContent(picked, issue, blocked, onCleared)
   const { total, hint, refusal, label, signInNote, proceed } = content
@@ -52,10 +50,7 @@ export const SelectionSummary = ({ picked, place, issue, blocked, courtChange, o
         <Typography variant="h2" component="p">
           {joined(day, window)}
         </Typography>
-        <Typography variant="caption">
-          {joined(activity.name, names)}
-          {courtChange && <> · {courtChange}</>}
-        </Typography>
+        <Typography variant="caption">{joined(activity.name, names)}</Typography>
         <Typography variant="caption">{joined(count, length)}</Typography>
         <Divider />
         <PriceRow>
@@ -78,7 +73,6 @@ export const SelectionSummary = ({ picked, place, issue, blocked, courtChange, o
       <>
         {joined(count || day, length, signInNote)}
         {total && <> · {total}</>}
-        {courtChange && <> · {courtChange}</>}
       </>
     )
   return (

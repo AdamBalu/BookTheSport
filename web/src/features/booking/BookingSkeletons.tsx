@@ -2,14 +2,13 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { layout } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { PanelCard } from './BookingView.styles'
+import { CourtHead, CourtList, CourtSection, TimesGrid } from './CourtTimes.styles'
 
 const { booking } = mockupTokens
 const COURT_ROWS = 6
-const CHIP_ROWS = 4
 
 // Mockup .bk-sk-tl: a label and a band per court.
 const TimelineRows = styled('div')(({ theme }) => ({
@@ -17,13 +16,6 @@ const TimelineRows = styled('div')(({ theme }) => ({
   gridTemplateColumns: `${String(booking.skeletonLabelColumn)}px minmax(0, 1fr)`,
   gap: theme.spacing(4, 5),
   alignItems: 'center',
-}))
-
-const ChipRows = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: `repeat(${String(booking.chipColumns)}, minmax(0, 1fr))`,
-  gap: theme.spacing(booking.chipGap / 2),
-  marginTop: theme.spacing(layout.gap),
 }))
 
 // G9: the timeline's shape while the day loads.
@@ -47,14 +39,23 @@ export const TimelineSkeleton = () => {
   )
 }
 
-// G9: the start-time grid's shape while it loads.
-export const ChipGridSkeleton = () => {
+// G9: the courts' shape while their times load: a name and a row of chips each.
+export const CourtTimesSkeleton = ({ courts, beside }: { courts: number; beside: boolean }) => {
   const { t } = useTranslation()
   return (
-    <ChipRows role="status" aria-busy="true" aria-label={t('common.loading')}>
-      {Array.from({ length: CHIP_ROWS * booking.chipColumns }, (_, index) => (
-        <Skeleton key={index} variant="rounded" height={booking.chipHeight} />
+    <CourtList beside={beside} role="status" aria-busy="true" aria-label={t('common.loading')}>
+      {Array.from({ length: courts }, (_, court) => (
+        <CourtSection key={court} as="div" beside={beside} full={false} step={null}>
+          <CourtHead beside={beside}>
+            <Skeleton variant="rounded" width={booking.skeletonLabel} height={booking.skeletonLine} />
+          </CourtHead>
+          <TimesGrid beside={beside}>
+            {Array.from({ length: booking.timeColumns }, (_, chip) => (
+              <Skeleton key={chip} variant="rounded" height={tokens.space.minTarget} />
+            ))}
+          </TimesGrid>
+        </CourtSection>
       ))}
-    </ChipRows>
+    </CourtList>
   )
 }
