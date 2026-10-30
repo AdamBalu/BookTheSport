@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 
 import { failure, isAuthorized, unauthorized } from './respond'
 
@@ -96,6 +96,23 @@ export const centresListHandler = (onQuery: (params: URLSearchParams) => void = 
     const data = centres
       .filter((row) => status === null || row.status === status)
       .filter((row) => !search || `${row.name} ${row.webHost}`.toLocaleLowerCase().includes(search))
+    return HttpResponse.json<PlatformCentrePage>({
+      data,
+      pageSize: 100,
+      pageNumber: 0,
+      pageCount: 1,
+      total: data.length,
+    })
+  })
+
+/** GET /platform/centres: no suspended centre, and the full list only after `ms`, so a filter change shows the
+ * previous result as a placeholder meanwhile. */
+export const centresListSlowHandler = (ms: number) =>
+  http.get(CENTRES_URL, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const suspended = new URL(request.url).searchParams.get('status') === 'suspended'
+    if (!suspended) await delay(ms)
+    const data = suspended ? [] : centres
     return HttpResponse.json<PlatformCentrePage>({
       data,
       pageSize: 100,
@@ -236,10 +253,10 @@ const restoreJob = (fields: Partial<CentreRestoreDto>): CentreRestoreDto => ({
 
 /**
  * POST /platform/restores answers a running job (202) and hands the body to `onStart`; GET /platform/restores/:id
- * then answers `polls` one by one (the last one repeats) and hands each poll's id to `onPoll`.
+ * then answers `polls` one by one (the last one repeats; `'error'` is a 500) and hands each poll's id to `onPoll`.
  */
 export const restoreHandlers = (
-  polls: Pick<CentreRestoreDto, 'status' | 'failureCode'>[],
+  polls: (Pick<CentreRestoreDto, 'status' | 'failureCode'> | 'error')[],
   onStart: (body: CreateRestoreDto) => void = () => undefined,
   onPoll: (id: string) => void = () => undefined,
 ) => {
@@ -258,6 +275,7 @@ export const restoreHandlers = (
       onPoll(String(params.restoreId))
       const answer = polls[Math.min(poll, polls.length - 1)] ?? { status: 'running', failureCode: null }
       poll += 1
+      if (answer === 'error') return failure(500, 'INTERNAL')
       const finishedAt = answer.status === 'running' ? null : '2026-10-30T09:01:00.000Z'
       return HttpResponse.json<CentreRestoreDto>(restoreJob({ snapshotId, ...answer, finishedAt }))
     }),

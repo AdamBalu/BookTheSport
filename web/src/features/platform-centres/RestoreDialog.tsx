@@ -10,6 +10,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { AlertIcon, HistoryIcon } from 'src/components/icons/icons'
 import { InfoNote } from 'src/components/InfoNote'
+import { useLastNonNull } from 'src/components/useLastNonNull'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { snapshotChoice } from './snapshot.format'
@@ -26,7 +27,8 @@ type RestoreDialogProps = { centre: PlatformCentreDto | null; onClose: () => voi
 
 // screen-platform-centres, third state: pick one of a suspended centre's ready backups and restore it. The api
 // backs up the current state first; the centre stays suspended until the operator resumes it (design §6, §9).
-export const RestoreDialog = ({ centre, onClose }: RestoreDialogProps) => {
+export const RestoreDialog = ({ centre: subject, onClose }: RestoreDialogProps) => {
+  const centre = useLastNonNull(subject)
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const queryClient = useQueryClient()
@@ -58,7 +60,7 @@ export const RestoreDialog = ({ centre, onClose }: RestoreDialogProps) => {
           enqueueSnackbar(t('platform.restore.completed', { name: current.name }), { variant: 'success' })
           close()
         } else {
-          const reason = t(`errors.${job.failureCode ?? 'INTERNAL'}`)
+          const reason = t(`errors.${job.failureCode ?? 'INTERNAL'}`, { defaultValue: t('errors.INTERNAL') })
           enqueueSnackbar(t('platform.restore.failed', { reason }), { variant: 'error' })
         }
       },
@@ -71,12 +73,12 @@ export const RestoreDialog = ({ centre, onClose }: RestoreDialogProps) => {
 
   return (
     <AppDialog
-      open={centre !== null}
+      open={subject !== null}
       onClose={close}
       title={t('platform.restore.title', { name: centre?.name ?? '' })}
       onSubmit={(event) => {
         event.preventDefault()
-        if (centre && selected) start(centre, selected)
+        if (subject && selected) start(subject, selected)
       }}
       submitLabel={t('platform.restore.submit')}
       submittingLabel={t('platform.restore.submitting')}

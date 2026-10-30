@@ -115,7 +115,7 @@ export const CentresView = () => {
         />
       )}
       {centres.isSuccess &&
-        (centres.data.data.length === 0 && filter === 'all' && query === '' ? (
+        (centres.data.data.length === 0 && filter === 'all' && query === '' && !centres.isPlaceholderData ? (
           <StateView
             inline
             tone="accent"

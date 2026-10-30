@@ -23,3 +23,11 @@ export const apiErrorDetails = (error: unknown): string[] => {
   const body: unknown = error.response?.data
   return typeof body === 'object' && body !== null && 'details' in body ? ((body as ErrorDto).details ?? []) : []
 }
+
+const FIRST_SERVER_ERROR = 500
+
+// A network failure or a 5xx is worth another try; a 4xx is the api's answer.
+export const isTransientError = (error: unknown) => {
+  const status = apiErrorStatus(error)
+  return status === null || status >= FIRST_SERVER_ERROR
+}

@@ -88,7 +88,7 @@ module.exports = {
       name: 'centre-app-no-platform-console',
       comment: 'platform-administration design §9: the centre app never imports the platform console.',
       severity: 'error',
-      from: { path: '^src/(?!platform|features/platform-|main\\.tsx)' },
+      from: { path: '^src/(?!platform/|features/platform-|main\\.tsx$)' },
       to: { path: '^src/(platform|features/platform-)' },
     },
   ],

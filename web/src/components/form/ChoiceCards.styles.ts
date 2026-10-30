@@ -8,7 +8,7 @@ export const ChoiceText = styled('span')({
   flexDirection: 'column',
   flex: 1,
   minWidth: 0,
-  '& > :first-of-type': { fontVariantNumeric: 'tabular-nums' },
+  '& > :first-child': { fontVariantNumeric: 'tabular-nums' },
 })
 
 // Mockup .stack: the cards under each other, a gap apart.

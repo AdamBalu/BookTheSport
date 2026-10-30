@@ -9,6 +9,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { CaptionNote } from 'src/components/CaptionNote'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { ShieldIcon } from 'src/components/icons/icons'
+import { useLastNonNull } from 'src/components/useLastNonNull'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { inviteAdminSchema, type InviteAdminValues } from './inviteAdmin.schema'
@@ -22,7 +23,8 @@ type InviteAdminDialogProps = { centre: PlatformCentreDto | null; onClose: () =>
 
 // "Pozvat správce" from the row menu (design §9): one e-mail for a centre without an active administrator. The api
 // resends to a pending administrator with that e-mail, else invites a new one.
-export const InviteAdminDialog = ({ centre, onClose }: InviteAdminDialogProps) => {
+export const InviteAdminDialog = ({ centre: subject, onClose }: InviteAdminDialogProps) => {
+  const centre = useLastNonNull(subject)
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useCentresRefresh()
@@ -36,9 +38,9 @@ export const InviteAdminDialog = ({ centre, onClose }: InviteAdminDialogProps) =
     onClose()
   }
   const onSubmit = handleSubmit(({ email }) => {
-    if (!centre) return
+    if (!subject) return
     invite.mutate(
-      { centreId: centre.id, data: { email } },
+      { centreId: subject.id, data: { email } },
       {
         onSuccess: () => {
           enqueueSnackbar(t('platform.centres.toast.invited', { email }), { variant: 'success' })
@@ -51,7 +53,7 @@ export const InviteAdminDialog = ({ centre, onClose }: InviteAdminDialogProps) =
   })
   return (
     <AppDialog
-      open={centre !== null}
+      open={subject !== null}
       onClose={close}
       title={t('platform.invite.title')}
       onSubmit={(event) => void onSubmit(event)}

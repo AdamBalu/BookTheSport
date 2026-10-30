@@ -251,6 +251,8 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T8: "Exportovat data" is `useCentreExport` (toast "Export spuštěn", error toast from the code, then invalidates that centre's snapshot list). A finished or refused restore invalidates the centre list, the summary and that centre's snapshots (the `pre_restore` export appears there). `useCentresRefresh` now returns the `Promise.all` of its invalidations.
 - T7 review (fixed with T8): the create dialog's `.<suffix>` is `usePlatformMe().data.centreBaseDomain`; the `baseDomain()` derivation from `PLATFORM_HOST` is gone. Suspend and reactivate run `useCentresRefresh` as the hook-level `onSettled`, which TanStack awaits, so the button stays loading until the row is re-read. `usePlatformMe` retries only network and 5xx errors; the 404 "not found" view offers "Odhlásit se". `env.PLATFORM_HOST` is lower-cased by the schema. `main.tsx` loads `App` with a dynamic import too.
 - T7 review (fixed with T8): `platform-console-no-centre` also forbids `src/components/(CentreLogo|CentreLogoMark|TermsVersion).tsx`. The `.tsx` anchor matters: `PlatformLayout` shares `CentreLogo.styles` (`Mark`, `Name`), which reads no centre. `centre-app-no-platform-console` now applies to everything under `src/` except the console itself and `main.tsx`.
+- T8 review: a failed restore poll ends the run only on a 4xx. A network error or 5xx waits one more interval per failure in a row (at most 4 × 1.5 s), and 10 failures in a row end it, because the job runs on regardless. `isTransientError` (`src/utils/apiError.ts`) is shared with `usePlatformMe`'s retry. The loop stops when the dialog unmounts, through a mounted ref cleared in an effect cleanup. `RestoreDialog` and `InviteAdminDialog` keep showing their centre through the close animation (`useLastNonNull`, `src/components/`).
+- T8 review: `main.tsx` fetches the `App` / `PlatformApp` chunk while the fonts load (`Promise.all`). A failed load is sent to Sentry and renders `ErrorView` inside `ShellProviders`, never a white screen.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -303,6 +305,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T7: "Pozastavit" acts on one click, without a confirmation (none drawn); "Obnovit provoz" undoes it.
 - T7: the list asks for 100 centres (the api allows 1000) and has no paging UI.
 - T8: the dialog cannot be closed while a restore runs; a reload of the page loses only the progress display (the job runs on and the list shows the outcome). The dialog never picks up a restore started elsewhere.
+- T8 review (LOW 8, accepted for now): `PlatformApp` uses `SessionProviders` from `src/app/providers`, so the two centre contexts' modules reach the console bundle. They are never mounted there, and the `platform-console-no-centre` rule does not cover `src/app/`.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).

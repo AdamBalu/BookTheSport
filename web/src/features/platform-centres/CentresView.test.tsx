@@ -7,6 +7,7 @@ import {
   centresListEmptyHandler,
   centresListFailsHandler,
   centresListHandler,
+  centresListSlowHandler,
   centresSummaryFailsHandler,
   centresSummaryHandler,
   centreStatusHandler,
@@ -114,6 +115,22 @@ describe('CentresView', () => {
     expect(await screen.findByRole('heading', { name: 'No centres yet' })).toBeInTheDocument()
     expect(screen.getByText('Create the first one with "New centre".')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Nothing found' })).not.toBeInTheDocument()
+  })
+
+  it('keeps "No centres yet" away while a filter change still shows the previous, empty result', async () => {
+    server.use(centresListSlowHandler(300), centresSummaryHandler())
+    const user = userEvent.setup()
+    renderWithProviders(<CentresView />)
+    await row('Sportcentrum Jih')
+
+    await user.click(screen.getByRole('button', { name: 'Suspended' }))
+    expect(await screen.findByRole('heading', { name: 'Nothing found' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('heading', { name: 'No centres yet' })).not.toBeInTheDocument()
+    expect(await row('Sportcentrum Jih')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No centres yet' })).not.toBeInTheDocument()
   })
 
   it('shows a dash in the counts when the summary fails', async () => {

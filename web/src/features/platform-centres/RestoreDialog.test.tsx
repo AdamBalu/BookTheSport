@@ -1,5 +1,5 @@
 import { getI18n } from 'react-i18next'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import {
@@ -29,6 +29,14 @@ const renderDialog = (snapshots = lipovaSnapshots) => {
 }
 
 const dialog = () => screen.getByRole('dialog', { name: 'Restore from backup · Tenisový klub Lipová' })
+
+// Opens the dialog on the newest backup and presses "Restore data".
+const startRestore = async () => {
+  const rendered = renderDialog()
+  await within(dialog()).findByRole('radiogroup')
+  await rendered.user.click(within(dialog()).getByRole('button', { name: 'Restore data' }))
+  return rendered
+}
 
 // One poll interval passes; the next GET /platform/restores/:id goes out.
 const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(RESTORE_POLL_MS))
@@ -117,10 +125,7 @@ describe('RestoreDialog', () => {
 
   it('says why a restore failed and stays open', async () => {
     server.use(...restoreHandlers([{ status: 'failed', failureCode: 'RESTORE_ACCOUNT_CONFLICT' }]))
-    const { user, onClose } = renderDialog()
-
-    await within(dialog()).findByRole('radiogroup')
-    await user.click(within(dialog()).getByRole('button', { name: 'Restore data' }))
+    const { onClose } = await startRestore()
     await nextPoll()
 
     expect(
@@ -134,23 +139,54 @@ describe('RestoreDialog', () => {
 
   it('shows the api refusal when the restore cannot start', async () => {
     server.use(restoreStartFailsHandler(409, 'DATA_JOB_RUNNING'))
-    const { user } = renderDialog()
-
-    await within(dialog()).findByRole('radiogroup')
-    await user.click(within(dialog()).getByRole('button', { name: 'Restore data' }))
+    await startRestore()
 
     expect(
       await screen.findByText('An export or restore is already running for this centre. Wait until it finishes.'),
     ).toBeInTheDocument()
   })
 
-  it('starts one restore on a double click', async () => {
+  it('keeps polling through a failed poll and completes', async () => {
+    const polls: string[] = []
+    server.use(
+      ...restoreHandlers(['error', { status: 'completed', failureCode: null }], undefined, (id) => polls.push(id)),
+    )
+    const { onClose } = await startRestore()
+    await nextPoll()
+    await waitFor(() => {
+      expect(polls).toHaveLength(1)
+    })
+    expect(within(dialog()).getByRole('button', { name: 'Restoring…' })).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(RESTORE_POLL_MS * 2))
+    expect(await screen.findByText(/data is restored/)).toBeInTheDocument()
+    expect(polls).toHaveLength(2)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('cannot be closed while the restore runs', async () => {
+    server.use(...restoreHandlers([{ status: 'running', failureCode: null }]))
+    const { user, onClose } = await startRestore()
+    await within(dialog()).findByRole('button', { name: 'Restoring…' })
+
+    await user.keyboard('{Escape}')
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }))
+    expect(within(dialog()).getByRole('button', { name: 'Close' })).toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('starts one restore when the form is submitted twice before a re-render', async () => {
     const starts: CreateRestoreDto[] = []
     server.use(...restoreHandlers([{ status: 'completed', failureCode: null }], (body) => starts.push(body)))
-    const { user } = renderDialog()
+    renderDialog()
 
     await within(dialog()).findByRole('radiogroup')
-    await user.dblClick(within(dialog()).getByRole('button', { name: 'Restore data' }))
+    // A submit event bubbles from the button to the form, like Enter or a click would send it.
+    const submit = within(dialog()).getByRole('button', { name: 'Restore data' })
+    act(() => {
+      fireEvent.submit(submit)
+      fireEvent.submit(submit)
+    })
     await nextPoll()
 
     expect(await screen.findByText(/data is restored/)).toBeInTheDocument()
