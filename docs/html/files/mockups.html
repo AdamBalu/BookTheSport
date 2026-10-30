@@ -170,7 +170,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .b-benefit{background:var(--paper);color:var(--primary-strong);box-shadow:inset 0 0 0 1.5px var(--primary)}
 .b-checked{background:var(--success-soft);color:var(--success)}
 .b-noshow{background:var(--danger-tint);color:var(--danger)}
-.b-neutral{background:var(--bg);color:var(--text-secondary)}
+.b-neutral{background:var(--bg);color:var(--text-secondary);box-shadow:inset 0 0 0 1px var(--divider)}
 .b-student{background:var(--primary-tint);color:var(--primary-strong)}
 
 /* lists & tables */
@@ -382,17 +382,16 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--section);align-items:start}
 
 /* motion: entry */
-[data-enter]>*{opacity:0;transform:translateY(var(--rise))}
-[data-enter].in>*{animation:rise var(--enter) var(--ease) forwards}
-@keyframes rise{to{opacity:1;transform:none}}
+[data-enter]:not(.in)>*{opacity:0;transform:translateY(var(--rise))}
+[data-enter].in>*{animation:enterFrom var(--enter) var(--ease) backwards}
 @keyframes enterFrom{from{opacity:0;transform:translateY(var(--rise))}}
 [data-enter-self]:not(.in){opacity:0;transform:translateY(8px)}
 [data-enter-self].in{animation:enterFrom var(--enter) var(--ease) backwards}
 .bk.ld:not(.in),.tline .ld:not(.in){opacity:0;transform:translateY(var(--rise))}
 .bk.ld.in,.tline .ld.in{animation:enterFrom var(--enter) var(--ease) backwards}
 @media (prefers-reduced-motion:reduce){
-  [data-enter]>*{transform:none}
-  [data-enter].in>*{animation:fade calc(var(--enter)/2) linear forwards}
+  [data-enter]:not(.in)>*{transform:none}
+  [data-enter].in>*{animation:fadeFrom calc(var(--enter)/2) linear backwards}
   [data-enter-self]{transform:none}
   [data-enter-self].in,.bk.ld.in,.tline .ld.in{animation:fade calc(var(--enter)/2) linear forwards}
   .bk.ld,.tline .ld{transform:none}
@@ -400,6 +399,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
   .tap:active,.btn:active{transform:none}
 }
 @keyframes fade{to{opacity:1}}
+@keyframes fadeFrom{from{opacity:0}}
 
 .cu-stripe{border-radius:var(--radius);background:repeating-linear-gradient(135deg,var(--stripe) 0 6px,transparent 6px 12px);box-shadow:inset 0 0 0 1px var(--divider);display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:13px;gap:6px}
 .cu-logo-lg{width:56px;height:56px;border-radius:16px;background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;flex:0 0 auto}
@@ -3518,20 +3518,22 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <button class="btn sm">Zveřejnit změny</button>
           </div>
           <button class="select-btn" aria-haspopup="listbox" aria-label="Sport"><span class="ti"><svg><use href="#i-court"/></svg></span>Squash<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
-          <div class="row wrap">
-            <button class="select-btn" aria-haspopup="listbox" aria-label="Ceník (období)"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Zima 2026/27<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
+          <div class="row wrap" style="position:relative">
+            <button class="select-btn" aria-haspopup="listbox" aria-label="Ceník (období)"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Squash 2026/27<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
             <span class="badge b-unpaid">Koncept · neuložené změny</span>
+            <button class="btn text sm">Uložit koncept</button>
             <span class="grow"></span>
             <button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Nový ceník</button>
+            <button class="icon-btn" aria-label="Další akce s ceníkem" aria-haspopup="menu"><span class="ti"><svg><use href="#i-dots"/></svg></span></button>
           </div>
           <div class="cols">
             <div class="stack-s">
               <div class="card stack">
-                <div class="grid4">
-                  <div class="field"><label>Název</label><input class="input" value="Zima 2026/27" aria-label="Název ceníku"></div>
-                  <div class="field"><label>Platí od</label><input class="input" value="1. 9. 2026" aria-label="Platí od"></div>
-                  <div class="field"><label>Platí do</label><input class="input" value="31. 5. 2027" aria-label="Platí do"></div>
-                  <div class="field"><label>Sazba DPH</label><div class="input-wrap ad-sel"><input class="input" value="12 %" readonly aria-label="Sazba DPH"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
+                <div class="grid2">
+                  <div class="field"><label>Název</label><input class="input" value="Squash 2026/27" aria-label="Název ceníku"></div>
+                  <div class="field"><label>Sazba DPH</label><div class="input-wrap ad-sel"><input class="input" value="21 %" readonly aria-label="Sazba DPH"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
+                  <div class="field"><label>Platí od</label><input class="input" value="1. 11. 2026" aria-label="Platí od"><p class="cap">Dříve: 1. 9. 2026</p></div>
+                  <div class="field"><label>Platí do</label><input class="input" value="31. 8. 2027" aria-label="Platí do"></div>
                 </div>
                 <div class="row"><span class="lbl grow">Cena se zadává</span><div class="seg"><button class="on">za hodinu</button><button>za slot</button></div></div>
               </div>
@@ -3540,18 +3542,18 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <table class="table">
                   <thead><tr><th style="width:150px">Dny a čas</th><th class="num">Všichni</th><th class="num">Studenti</th><th class="num">Členové</th><th class="num">VŠ liga</th></tr></thead>
                   <tbody>
-                    <tr><td><p class="lbl">Po–Pá</p><p class="cap">7:00–15:00</p></td><td><input class="ad-cell" value="300" aria-label="Po–Pá 7–15, Všichni"></td><td><input class="ad-cell focus" value="220" aria-label="Po–Pá 7–15, Studenti"></td><td><input class="ad-cell" value="250" aria-label="Po–Pá 7–15, Členové"></td><td><input class="ad-cell" value="200" aria-label="Po–Pá 7–15, VŠ liga"></td></tr>
-                    <tr><td><p class="lbl">Po–Pá</p><p class="cap">15:00–22:00</p></td><td><input class="ad-cell" value="400" aria-label="Po–Pá 15–22, Všichni"></td><td><input class="ad-cell" placeholder="—" aria-label="Po–Pá 15–22, Studenti"></td><td><input class="ad-cell" value="340" aria-label="Po–Pá 15–22, Členové"></td><td><input class="ad-cell" value="300" aria-label="Po–Pá 15–22, VŠ liga"></td></tr>
-                    <tr><td><p class="lbl">So–Ne</p><p class="cap">8:00–22:00</p></td><td><input class="ad-cell" value="360" aria-label="So–Ne, Všichni"></td><td><input class="ad-cell" placeholder="—" aria-label="So–Ne, Studenti"></td><td><input class="ad-cell" value="300" aria-label="So–Ne, Členové"></td><td><input class="ad-cell" placeholder="—" aria-label="So–Ne, VŠ liga"></td></tr>
-                    <tr><td><p class="lbl">Svátky</p><p class="cap">celý den</p></td><td><input class="ad-cell" value="400" aria-label="Svátky, Všichni"></td><td><input class="ad-cell" placeholder="—" aria-label="Svátky, Studenti"></td><td><input class="ad-cell" value="340" aria-label="Svátky, Členové"></td><td><input class="ad-cell" placeholder="—" aria-label="Svátky, VŠ liga"></td></tr>
+                    <tr><td><p class="lbl">Po–Pá</p><p class="cap">7:00–15:00</p></td><td><input class="ad-cell" value="300" aria-label="Po–Pá 7–15, Všichni"></td><td><input class="ad-cell focus" value="220" aria-label="Po–Pá 7–15, Studenti"></td><td><input class="ad-cell" value="240" aria-label="Po–Pá 7–15, Členové"></td><td><input class="ad-cell" placeholder="—" aria-label="Po–Pá 7–15, VŠ liga"></td></tr>
+                    <tr><td><p class="lbl">Po–Pá</p><p class="cap">15:00–22:00</p></td><td><input class="ad-cell" value="400" aria-label="Po–Pá 15–22, Všichni"></td><td><input class="ad-cell" placeholder="—" aria-label="Po–Pá 15–22, Studenti"></td><td><input class="ad-cell" value="320" aria-label="Po–Pá 15–22, Členové"></td><td><input class="ad-cell" placeholder="—" aria-label="Po–Pá 15–22, VŠ liga"></td></tr>
+                    <tr><td><p class="lbl">So–Ne</p><p class="cap">8:00–22:00</p></td><td><input class="ad-cell" value="360" aria-label="So–Ne 8–22, Všichni"></td><td><input class="ad-cell" placeholder="—" aria-label="So–Ne 8–22, Studenti"></td><td><input class="ad-cell" value="300" aria-label="So–Ne 8–22, Členové"></td><td><input class="ad-cell" placeholder="—" aria-label="So–Ne 8–22, VŠ liga"></td></tr>
+                    <tr><td><p class="lbl">Svátky</p><p class="cap">celý den</p></td><td><input class="ad-cell" value="400" aria-label="Svátky, Všichni"></td><td><input class="ad-cell" placeholder="—" aria-label="Svátky, Studenti"></td><td><input class="ad-cell" value="320" aria-label="Svátky, Členové"></td><td><input class="ad-cell" placeholder="—" aria-label="Svátky, VŠ liga"></td></tr>
                   </tbody>
                 </table>
-                <div class="row wrap"><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat časové pásmo</button><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat sadu dnů</button><span class="grow"></span><p class="cap">Kč za hodinu · prázdná buňka = cena pro Všechny</p></div>
+                <div class="row wrap"><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat časové pásmo</button><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat sadu dnů</button><span class="grow"></span><p class="cap">Kč za hodinu · prázdná buňka = cena skupiny „Všichni“</p></div>
               </div>
 
               <div class="card stack">
                 <div class="row between"><p class="t-card">Příplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat příplatek</button></div>
-                <p class="cap">Squash nemá žádné příplatky. Příplatky se nastavují u sportu, např. osvětlení +50 Kč/h po 18:00 u venkovního tenisu.</p>
+                <p class="cap">Tento ceník nemá žádné příplatky. Například osvětlení +50 Kč za hodinu po 18:00 u venkovních kurtů.</p>
               </div>
             </div>
 
@@ -3563,9 +3565,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                   <div class="input-wrap ad-sel"><input class="input" value="Všichni" readonly aria-label="Skupina zákazníka"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div>
                 </div>
                 <div class="divider"></div>
-                <div class="stack" style="gap:4px"><p class="cap">Zákazník zaplatí</p><p class="t-fig" data-glide-target>300 Kč</p><p class="cap">60 min · pásmo Po–Pá 7–15 · v tom DPH 12 %</p></div>
+                <div class="stack" style="gap:4px"><p class="cap">Zákazník zaplatí</p><p class="t-fig" data-glide-target>300 Kč</p><p class="cap">60 min · pásmo Po–Pá 7–15 · v tom DPH 21 %</p></div>
               </div>
-              <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Kdo patří do více skupin, platí <b>nejnižší</b> cenu. Student a člen tedy ráno zaplatí 220 Kč.</p></div>
+              <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Kdo patří do více skupin, platí <b>nejnižší</b> cenu.</p></div>
               <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Rezervace přes dvě pásma se počítá po slotech. Zveřejněné změny se nedotknou už vytvořených rezervací.</p></div>
             </div>
           </div>
@@ -4309,7 +4311,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">PRC-3, PRC-4, MEM-1, STU-1, XC-26</span>
       <h3>Customer groups</h3>
-      <p>Groups are the price-list columns. Each group has one way in: assigned by staff with an expiry, granted by a membership product, or verified at the desk (student card until its expiry). "Všichni" is built in and cannot be removed. Creating a group lives only here. Second state: editing a group in use (XC-26). Changes never rewrite the past: the dialog shows how many customers are affected and defaults to applying the change to new members only, with an effective date; bookings, passes and memberships already sold keep their terms. A group in use cannot be deleted, only archived (no new members; existing ones run out). Further states (seed data; pricing design §7.2, D5, D6): archived groups behind "Archivované (N)" with "Obnovit", captions derived per join rule, the membership card hidden until passes adds it (G10); the group dialog in create (join rule as two choice cards, fixed after creation) and in edit with each validity input — months, a date, a day and month — and the recompute option disabled for document validity (G9). No "Platí od": a change applies to new members at once and to existing ones only through the recompute, today (D4).</p>
+      <p>Groups are the price-list columns. Each group has one way in: assigned by staff with an expiry, granted by a membership product, or verified at the desk (student card until its expiry). "Všichni" is built in and cannot be removed. Creating a group lives only here. Second state: editing a group in use (XC-26). Changes never rewrite the past: the dialog shows how many customers are affected and defaults to applying the change to new members only; bookings, passes and memberships already sold keep their terms. A group in use cannot be deleted, only archived (no new members; existing ones run out). Further states (seed data; pricing design §7.2, D5, D6): archived groups behind "Archivované (N)" with "Obnovit", captions derived per join rule, the membership card hidden until passes adds it (G10); the group dialog in create (join rule as two choice cards, fixed after creation) and in edit with each validity input — months, a date, a day and month — and the recompute option disabled for document validity (G9). No "Platí od": a change applies to new members at once and to existing ones only through the recompute, today (D4).</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -4343,36 +4345,67 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <thead><tr><th>Skupina</th><th>Jak se do ní zákazník dostane</th><th>Platnost</th><th class="num">Členů</th><th></th></tr></thead>
             <tbody>
               <tr><td><p class="lbl">Všichni</p><p class="cap">Výchozí</p></td><td>Automaticky každý zákazník</td><td class="muted">Trvale</td><td class="num">4 812</td><td></td></tr>
-              <tr><td><p class="lbl">Studenti</p></td><td><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-student"/></svg></span>Ověření na recepci</span><p class="cap">Recepce zkontroluje kartu ISIC</p></td><td>Do konce platnosti karty</td><td class="num">612</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
-              <tr><td><p class="lbl">Členové</p></td><td><span class="badge b-paid"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-ticket"/></svg></span>Členství</span><p class="cap">Měsíční a roční členství</p></td><td>Po dobu členství</td><td class="num">148</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
+              <tr><td><p class="lbl">Studenti</p></td><td><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-shield"/></svg></span>Ověření na recepci</span><p class="cap">Recepce zkontroluje doklad</p></td><td>Do konce platnosti dokladu</td><td class="num">612</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
+              <tr><td><p class="lbl">Členové</p></td><td><span class="badge b-neutral"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-user"/></svg></span>Ručně</span><p class="cap">Přiřazuje správce nebo recepce</p></td><td>Trvale</td><td class="num">148</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
               <tr><td><p class="lbl">VŠ liga</p></td><td><span class="badge b-neutral"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-user"/></svg></span>Ručně</span><p class="cap">Přiřazuje správce nebo recepce</p></td><td>Do 30. 6. 2027</td><td class="num">36</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
               <tr><td><p class="lbl">Senioři 65+</p></td><td><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-shield"/></svg></span>Ověření na recepci</span><p class="cap">Recepce zkontroluje doklad</p></td><td>Trvale</td><td class="num">94</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
             </tbody>
           </table>
-          <div class="grid3">
+          <div class="grid2">
             <div class="card stack"><span class="ti"><svg><use href="#i-user"/></svg></span><p class="lbl">Ručně s platností</p><p class="cap">Recepce přidá zákazníka na kartě zákazníka a zvolí datum, do kdy ve skupině je, nebo „trvale“.</p></div>
-            <div class="card stack"><span class="ti"><svg><use href="#i-ticket"/></svg></span><p class="lbl">Členstvím</p><p class="cap">Koupí členství v Produktech se zákazník stane členem skupiny na dobu členství.</p></div>
             <div class="card stack"><span class="ti"><svg><use href="#i-shield"/></svg></span><p class="lbl">Ověřením na recepci</p><p class="cap">Recepce ověří doklad, například ISIC, a zadá jeho platnost. Do té doby se už nikdo neptá.</p></div>
           </div>
           <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.</p></div>
         </div>
       </div>
-    
-      <div class="scrim" style="border-radius:20px;width:620px;max-width:100%">
-        <div class="dialog">
-          <div class="row"><p class="t-card grow">Upravit skupinu · Studenti</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
-          <div class="field"><label for="ad-g-name">Název</label><input id="ad-g-name" class="input" value="Studenti"></div>
-          <div class="field"><label>Platnost členství ve skupině</label><div class="input-wrap ad-sel"><input class="input focus" value="Do 30. 6. každého roku" readonly aria-label="Platnost"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div><p class="cap">Dříve: do konce platnosti karty ISIC</p></div>
-          <div class="card flat stack" style="gap:8px">
-            <div class="row" style="gap:8px"><span class="ti" style="color:var(--warning)"><svg><use href="#i-alert"/></svg></span><p class="lbl">Týká se 612 zákazníků ve skupině</p></div>
-            <div class="stack" data-select-group="single">
-              <div class="card tap selectable sel"><div><p class="lbl">Jen pro nové členy</p><p class="cap">Stávajícím zůstává jejich dosavadní platnost (doporučeno)</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
-              <div class="card tap selectable"><div><p class="lbl">Přepočítat i stávajícím</p><p class="cap">Všem 612 se platnost změní na 30. 6. 2027; 41 z nich tím skupinu ztratí dříve</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+
+      <div class="desktop">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a class="on" href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main ad-layer">
+          <div class="row"><div class="grow"><h1 class="t-page">Skupiny zákazníků</h1><p class="cap">Každá skupina je sloupec v ceníku</p></div></div>
+          <div class="card"><p class="cap">Všichni · Studenti · Členové · VŠ liga · Senioři 65+</p></div>
+          <div class="scrim ad-over">
+            <div class="dialog" role="dialog" aria-label="Upravit skupinu · Studenti" style="width:620px">
+              <div class="row"><p class="t-card grow">Upravit skupinu · Studenti</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+              <div class="field"><label>Název</label><input class="input" value="Studenti" aria-label="Název"></div>
+              <div class="stack" style="gap:6px">
+                <div class="grid2">
+                  <div class="field"><label>Platnost členství ve skupině</label><div class="input-wrap ad-sel"><input class="input" value="Každý rok do" readonly aria-label="Platnost členství ve skupině"><span class="ti"><svg><use href="#i-chev-d"/></svg></span></div></div>
+                  <div class="field"><label>Den a měsíc</label><input class="input tnum focus" value="30. 6." aria-label="Den a měsíc"></div>
+                </div>
+                <p class="cap">Dříve: do konce platnosti dokladu</p>
+              </div>
+              <div class="card flat stack" style="gap:8px">
+                <div class="row" style="gap:8px"><span class="ti" style="color:var(--warning)"><svg><use href="#i-alert"/></svg></span><p class="lbl">Týká se 612 zákazníků ve skupině</p></div>
+                <div class="stack" data-select-group="single">
+                  <div class="card tap selectable sel"><div><p class="lbl">Jen pro nové členy</p><p class="cap">Stávajícím zůstává jejich dosavadní platnost (doporučeno)</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card tap selectable"><div><p class="lbl">Přepočítat i stávajícím</p><p class="cap">Všem 612 se platnost změní na 30. 6. 2027; 41 z nich tím skupinu ztratí dříve</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                </div>
+              </div>
+              <p class="cap">Hotové rezervace, prodané permanentky a členství se nemění. Změna se zapíše do audit logu.</p>
+              <div class="row"><button class="btn text danger" style="color:var(--danger)">Archivovat skupinu</button><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Uloženo">Uložit změny</button></div>
             </div>
           </div>
-          <div class="field"><label>Platí od</label><div class="input-wrap ad-sel"><input class="input" value="1. 11. 2026" readonly aria-label="Platí od"><span class="ti"><svg><use href="#i-calendar"/></svg></span></div></div>
-          <p class="cap">Hotové rezervace, prodané permanentky a členství se nemění. Změna se zapíše do audit logu.</p>
-          <div class="row"><button class="btn text danger" style="color:var(--danger)">Archivovat skupinu</button><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn" data-confirm="Uloženo">Uložit změny</button></div>
         </div>
       </div>
 
@@ -4614,7 +4647,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="row" style="gap:8px"><span class="ti" style="color:var(--warning)"><svg><use href="#i-alert"/></svg></span><p class="lbl">Týká se 94 zákazníků ve skupině</p></div>
                 <div class="stack" data-select-group="single">
                   <div class="card tap selectable sel"><div><p class="lbl">Jen pro nové členy</p><p class="cap">Stávajícím zůstává jejich dosavadní platnost (doporučeno)</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
-                  <div class="card selectable" aria-disabled="true"><div class="ad-off"><p class="lbl">Přepočítat i stávajícím</p><p class="cap">Platnost by se řídila doklady stávajících členů</p></div><span class="check ad-off"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card selectable ad-off" aria-disabled="true"><div><p class="lbl">Přepočítat i stávajícím</p><p class="cap">Platnost by se řídila doklady stávajících členů</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
                 </div>
                 <p class="cap">Platnost dokladu zadává recepce při ověření, stávajícím ji proto nejde přepočítat.</p>
               </div>
