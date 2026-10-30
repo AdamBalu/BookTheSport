@@ -1,9 +1,10 @@
-import { ApiProperty, getSchemaPath } from '@nestjs/swagger'
+import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import { IsInt, IsObject, IsUUID, Max, Min, ValidateNested } from 'class-validator'
 
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
-import { QUOTE_LINE_DTOS, QuoteLineDto, QuoteVatDto } from '../quotes/quotes.dto'
+import { CourtTimeLineDto, linesOneOfByKind, QuoteVatDto, SurchargeLineDto } from '../quotes/quotes.dto'
+import { QuoteLineKindEnum } from '../quotes/quotes.enum'
 import { SavePriceListDto } from './price-lists.dto'
 import { UnpricedReasonEnum } from './price-lists.enum'
 
@@ -59,10 +60,13 @@ export class PricePreviewRequestDto {
   groupId: string
 }
 
+/** A preview prices no add-ons: its lines are court time and surcharges only. */
+export type PricePreviewLineDto = CourtTimeLineDto | SurchargeLineDto
+
 /**
  * What the previewed time costs the group (PRC-9), or why it has no price ("Bez ceny"): an unpriced time is an answer,
- * not an error. Lines and VAT as a quote's; the unsaved list's lines carry the nil uuid as `priceListId` and null row
- * and surcharge ids.
+ * not an error. Lines and VAT as a quote's, without add-ons; the unsaved list's lines carry the nil uuid as
+ * `priceListId` and null row and surcharge ids.
  */
 export class PricePreviewDto {
   @ApiProperty()
@@ -77,14 +81,13 @@ export class PricePreviewDto {
   totalMinor: number | null
 
   /** Empty when unpriced. */
-  @ApiProperty({
-    type: 'array',
-    items: {
-      oneOf: QUOTE_LINE_DTOS.map((dto) => ({ $ref: getSchemaPath(dto) })),
-      discriminator: { propertyName: 'kind' },
-    },
-  })
-  lines: QuoteLineDto[]
+  @ApiProperty(
+    linesOneOfByKind({
+      [QuoteLineKindEnum.COURT_TIME]: CourtTimeLineDto,
+      [QuoteLineKindEnum.SURCHARGE]: SurchargeLineDto,
+    }),
+  )
+  lines: PricePreviewLineDto[]
 
   /** Empty when unpriced. */
   @ApiProperty({ type: [QuoteVatDto] })

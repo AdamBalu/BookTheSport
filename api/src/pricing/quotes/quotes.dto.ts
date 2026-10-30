@@ -1,4 +1,5 @@
-import { ApiProperty, getSchemaPath } from '@nestjs/swagger'
+import { Type as ClassType } from '@nestjs/common'
+import { ApiProperty, ApiPropertyOptions, getSchemaPath } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -28,6 +29,10 @@ const QUANTITY_MAX = 20
 const EXPLICIT_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/
 
 const MINUTE_MS = 60_000
+
+/** The id of an unsaved price list in the engine and in a price preview's lines (PRC-9): it has none yet. */
+export const UNSAVED_PRICE_LIST_ID = '00000000-0000-0000-0000-000000000000'
+const PREVIEW_LIST_ID = `In a price preview (PRC-9) always the nil uuid ${UNSAVED_PRICE_LIST_ID}: the previewed list is not saved.`
 
 /** The UTC years of the start and of the end (`startsAt + minutes`) lie in the years every local date may name. */
 const isInYearWindow = (value: unknown, minutes: unknown): boolean => {
@@ -172,15 +177,19 @@ export class QuoteBandDto {
 }
 
 /** Consecutive slots priced by one list row and group (design §6.1). */
-class CourtTimeLineDto {
+export class CourtTimeLineDto {
   @ApiProperty({ enum: [QuoteLineKindEnum.COURT_TIME] })
   kind: QuoteLineKindEnum.COURT_TIME
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({ format: 'uuid', description: PREVIEW_LIST_ID })
   priceListId: string
 
-  /** null only in a preview of unsaved rows. */
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'null only in a price preview (PRC-9), whose unsaved rows have no id yet; else the priced row.',
+  })
   priceRowId: string | null
 
   @ApiProperty({ format: 'uuid' })
@@ -214,15 +223,18 @@ class CourtTimeLineDto {
 }
 
 /** A surcharge of the list (PRC-6), equal for every group. */
-class SurchargeLineDto {
+export class SurchargeLineDto {
   @ApiProperty({ enum: [QuoteLineKindEnum.SURCHARGE] })
   kind: QuoteLineKindEnum.SURCHARGE
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({ format: 'uuid', description: PREVIEW_LIST_ID })
   priceListId: string
 
-  /** null only in a preview of unsaved surcharges. */
-  @ApiProperty({ type: 'integer', nullable: true })
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: 'null only in a price preview (PRC-9), whose unsaved surcharges have no id yet; else the surcharge.',
+  })
   surchargeId: number | null
 
   @ApiProperty()
@@ -277,6 +289,21 @@ export type QuoteLineDto = CourtTimeLineDto | SurchargeLineDto | AddOnLineDto
 export const QUOTE_LINE_DTOS = [CourtTimeLineDto, SurchargeLineDto, AddOnLineDto]
 
 /**
+ * An array of line DTOs as a `oneOf` discriminated by `kind`, the mapping naming each kind's schema, so a generated
+ * client narrows a line by its `kind` value (`QuoteDto.lines`, the price preview's lines).
+ */
+export const linesOneOfByKind = (dtos: Partial<Record<QuoteLineKindEnum, ClassType>>): ApiPropertyOptions => ({
+  type: 'array',
+  items: {
+    oneOf: Object.values(dtos).map((dto) => ({ $ref: getSchemaPath(dto) })),
+    discriminator: {
+      propertyName: 'kind',
+      mapping: Object.fromEntries(Object.entries(dtos).map(([kind, dto]) => [kind, getSchemaPath(dto)])),
+    },
+  },
+})
+
+/**
  * A computed price (design §4, §6): VAT-inclusive integer minor units of the centre currency. `totalMinor` is what the
  * customer pays; `fingerprint` identifies the charge for the booking snapshot (PRC-7).
  */
@@ -294,20 +321,13 @@ export class QuoteDto {
   @ApiProperty({ type: [QuoteAppliedGroupDto] })
   appliedGroups: QuoteAppliedGroupDto[]
 
-  @ApiProperty({
-    type: 'array',
-    items: {
-      oneOf: QUOTE_LINE_DTOS.map((dto) => ({ $ref: getSchemaPath(dto) })),
-      discriminator: {
-        propertyName: 'kind',
-        mapping: {
-          [QuoteLineKindEnum.COURT_TIME]: getSchemaPath(CourtTimeLineDto),
-          [QuoteLineKindEnum.SURCHARGE]: getSchemaPath(SurchargeLineDto),
-          [QuoteLineKindEnum.ADD_ON]: getSchemaPath(AddOnLineDto),
-        },
-      },
-    },
-  })
+  @ApiProperty(
+    linesOneOfByKind({
+      [QuoteLineKindEnum.COURT_TIME]: CourtTimeLineDto,
+      [QuoteLineKindEnum.SURCHARGE]: SurchargeLineDto,
+      [QuoteLineKindEnum.ADD_ON]: AddOnLineDto,
+    }),
+  )
   lines: QuoteLineDto[]
 
   @ApiProperty({ type: [QuoteVatDto] })

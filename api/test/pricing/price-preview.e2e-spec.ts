@@ -27,6 +27,14 @@ const BADMINTON_KURT_1 = court(7)
 const UNSAVED = '00000000-0000-0000-0000-000000000000'
 const GROUP_NOT_FOUND = { statusCode: 404, code: 'NOT_FOUND', message: 'The customer group was not found.' }
 const MON_FRI = { weekdays: [1, 2, 3, 4, 5], publicHoliday: false }
+const SURCHARGE_WINDOW = {
+  statusCode: 400,
+  code: 'INVALID_TIME_WINDOW',
+  message:
+    'Every surcharge needs ascending distinct weekdays or public holidays, and a window of whole quarter-hours that starts before it ends.',
+  details: ['0'],
+}
+const conflict = (message: string) => ({ statusCode: 409, code: 'CATALOGUE_ITEM_ARCHIVED', message })
 
 interface Cell {
   groupId: string
@@ -115,6 +123,24 @@ describe('PriceListsController (preview)', () => {
       groups: await tx.customerGroup.count(),
       audit: await tx.auditLogEntry.count(),
     }))
+
+  /** Every day and holiday 0:00–24:00 at 300 Kč for Všichni, from the seeded list's start, `validTo` as given. */
+  const allDay = (validTo: string | null) =>
+    withList({
+      validTo,
+      surcharges: [],
+      rows: [
+        { weekdays: [1, 2, 3, 4, 5, 6, 7], publicHoliday: false, startMinute: 0, endMinute: 1440 },
+        { weekdays: [], publicHoliday: true, startMinute: 0, endMinute: 1440 },
+      ].map((band) => ({ ...band, cells: [{ groupId: defaultGroupId, amountMinor: 30000 }] })),
+    })
+  /** Sets `archivedAt` on a seeded activity, court or group of jih (the archive routes would also lock and audit). */
+  const archive = (kind: 'activity' | 'resource' | 'group', id: string, archivedAt: Date | null) =>
+    inCentre(db, CENTRE_IDS.jih, async (tx) => {
+      if (kind === 'activity') await tx.activity.update({ where: { id }, data: { archivedAt } })
+      else if (kind === 'resource') await tx.resource.update({ where: { id }, data: { archivedAt } })
+      else await tx.customerGroup.update({ where: { id }, data: { archivedAt } })
+    })
 
   describe(`[POST] ${PREVIEW}`, () => {
     describe('security (§9.1)', () => {
@@ -267,6 +293,84 @@ describe('PriceListsController (preview)', () => {
       })
     })
 
+    it('a midnight crossing needs the list on both days: Út 3. 11. 23:00 + 120 min, ending 3. 11. → no_price_list', async () => {
+      const res = await post(body({ startMinute: 1380, minutes: 120 }, allDay('2026-11-03'))).expect(200)
+      expect(res.body).toEqual(unpriced('no_price_list'))
+    })
+
+    it('the same time with an open-ended list is priced across both days: one 120-minute line, 600 Kč', async () => {
+      const res = await post(body({ startMinute: 1380, minutes: 120 }, allDay(null))).expect(200)
+      expect(res.body).toEqual({
+        priced: true,
+        reason: null,
+        totalMinor: 60000,
+        lines: [
+          {
+            kind: 'court_time',
+            priceListId: UNSAVED,
+            priceRowId: null,
+            groupId: defaultGroupId,
+            band: { weekdays: [1, 2, 3, 4, 5, 6, 7], publicHoliday: false, startMinute: 0, endMinute: 1440 },
+            startsAt: '2026-11-03T22:00:00.000Z',
+            endsAt: '2026-11-04T00:00:00.000Z',
+            minutes: 120,
+            unit: 'per_hour',
+            unitPriceMinor: 30000,
+            amountMinor: 60000,
+            vatRateBp: 2100,
+          },
+        ],
+        vat: [{ rateBp: 2100, grossMinor: 60000, vatMinor: 10413 }],
+      })
+    })
+
+    it('a DST-gap start resolves forward: Ne 28. 3. 2027 2:00 (Europe/Prague) starts at the 3:00 local instant', async () => {
+      const res = await post(body({ date: '2027-03-28', startMinute: 120 }, allDay(null))).expect(200)
+      expect({
+        total: res.body.totalMinor,
+        startsAt: res.body.lines[0].startsAt,
+        endsAt: res.body.lines[0].endsAt,
+      }).toEqual({
+        total: 30000,
+        startsAt: '2027-03-28T01:00:00.000Z',
+        endsAt: '2027-03-28T02:00:00.000Z',
+      })
+    })
+
+    describe('archived catalogue items and groups', () => {
+      it.each<[string, 'activity' | 'resource', () => string, string]>([
+        ['activity', 'activity', () => ACT.squash, 'The activity is archived.'],
+        ['court', 'resource', () => SQUASH_KURT_2, 'The resource is archived.'],
+      ])('409 CATALOGUE_ITEM_ARCHIVED for an archived %s', async (_name, kind, id, message) => {
+        await archive(kind, id(), new Date())
+        try {
+          const res = await post(body())
+          expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: conflict(message) })
+        } finally {
+          await archive(kind, id(), null)
+        }
+      })
+
+      it('an archived group is priced, as the previewed group and as a cell group (a superseding draft keeps it)', async () => {
+        await archive('group', G.studenti, new Date())
+        try {
+          const asPreviewed = await preview(body({ groupId: G.studenti }))
+          expect({ total: asPreviewed.totalMinor, groups: asPreviewed.lines.map((line) => line.groupId) }).toEqual({
+            total: 22000,
+            groups: [G.studenti],
+          })
+          // The seeded body carries a Studenti cell: priced for Všichni, the archived column does not refuse it.
+          const asCell = await preview(body())
+          expect({ total: asCell.totalMinor, groups: asCell.lines.map((line) => line.groupId) }).toEqual({
+            total: 30000,
+            groups: [defaultGroupId],
+          })
+        } finally {
+          await archive('group', G.studenti, null)
+        }
+      })
+    })
+
     describe('"Bez ceny": an unpriced time is a 200 answer with its reason', () => {
       // Built lazily: the seeded body and the default group are read in beforeAll.
       it.each<[string, () => object, string]>([
@@ -374,6 +478,23 @@ describe('PriceListsController (preview)', () => {
           const res = await post(body({}, list))
           expect({ status: res.status, body: res.body }).toEqual({ status: 400, body: expected })
         }
+      })
+
+      it('a surcharge window off the quarter-hour (15:05) → INVALID_TIME_WINDOW for that surcharge, as a save', async () => {
+        const surcharge = {
+          name: 'Osvětlení',
+          amountMinor: 5000,
+          unit: 'per_hour',
+          weekdays: [2],
+          publicHoliday: false,
+          fromMinute: 905,
+          toMinute: 960,
+          appliesIndoor: null,
+          appliesFloodlit: null,
+          appliesSurface: null,
+        }
+        const res = await post(body({}, withList({ surcharges: [surcharge] })))
+        expect({ status: res.status, body: res.body }).toEqual({ status: 400, body: SURCHARGE_WINDOW })
       })
 
       it('a length off the slot → INVALID_BOOKING_LENGTHS; a court of another activity → RESOURCE_NOT_FOR_ACTIVITY', async () => {

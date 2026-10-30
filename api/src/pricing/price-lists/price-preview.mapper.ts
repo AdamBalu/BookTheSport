@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common'
 
 import type { PricingList, QuoteOutcome, UnpricedReason } from '../engine/pricing.types'
+import { UNSAVED_PRICE_LIST_ID } from '../quotes/quotes.dto'
+import { QuoteLineKindEnum } from '../quotes/quotes.enum'
 import { QuotesMapper } from '../quotes/quotes.mapper'
 import { SavePriceListDto } from './price-lists.dto'
 import { UnpricedReasonEnum } from './price-lists.enum'
-import { PricePreviewDto } from './price-preview.dto'
-
-/** The unsaved list's id in the engine and in the preview's lines: it has none yet. */
-const UNSAVED_PRICE_LIST_ID = '00000000-0000-0000-0000-000000000000'
+import { PricePreviewDto, PricePreviewLineDto } from './price-preview.dto'
 
 /** The names of the centre's groups by id (the quote mapper's `appliedGroups`). */
 export interface PricePreviewExtra {
@@ -48,6 +47,8 @@ export class PricePreviewMapper {
   mapPricePreviewToDto(outcome: QuoteOutcome, extra: PricePreviewExtra): PricePreviewDto {
     if (!outcome.ok) return { priced: false, reason: REASONS[outcome.reason], totalMinor: null, lines: [], vat: [] }
     const { totalMinor, lines, vat } = this.quotesMapper.mapQuoteToDto(outcome.quote, extra)
-    return { priced: true, reason: null, totalMinor, lines, vat }
+    // The preview quotes no add-ons, so the filter only narrows the type to the preview's two line kinds.
+    const previewLines = lines.filter((line): line is PricePreviewLineDto => line.kind !== QuoteLineKindEnum.ADD_ON)
+    return { priced: true, reason: null, totalMinor, lines: previewLines, vat }
   }
 }

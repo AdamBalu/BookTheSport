@@ -7263,12 +7263,14 @@
           },
           "priceListId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "In a price preview (PRC-9) always the nil uuid 00000000-0000-0000-0000-000000000000: the previewed list is not saved."
           },
           "priceRowId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
+            "nullable": true,
+            "description": "null only in a price preview (PRC-9), whose unsaved rows have no id yet; else the priced row."
           },
           "groupId": {
             "type": "string",
@@ -7331,11 +7333,13 @@
           },
           "priceListId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "In a price preview (PRC-9) always the nil uuid 00000000-0000-0000-0000-000000000000: the previewed list is not saved."
           },
           "surchargeId": {
             "type": "integer",
-            "nullable": true
+            "nullable": true,
+            "description": "null only in a price preview (PRC-9), whose unsaved surcharges have no id yet; else the surcharge."
           },
           "name": {
             "type": "string"
@@ -8328,13 +8332,14 @@
                 },
                 {
                   "$ref": "#/components/schemas/SurchargeLineDto"
-                },
-                {
-                  "$ref": "#/components/schemas/AddOnLineDto"
                 }
               ],
               "discriminator": {
-                "propertyName": "kind"
+                "propertyName": "kind",
+                "mapping": {
+                  "court_time": "#/components/schemas/CourtTimeLineDto",
+                  "surcharge": "#/components/schemas/SurchargeLineDto"
+                }
               }
             }
           },
