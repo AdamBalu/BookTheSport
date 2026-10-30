@@ -683,3 +683,223 @@ At most 3 in parallel. Phase A: T1. Phase B: T2 ∥ T3 ∥ T6. Phase C: T4 ∥ T
 - **ADRs affecting this feature:** the drafts A–G once landed, plus ADR-0038 (closure impact) and ADR-0039 (resolver).
 - **Binding invariants:** the database refuses overlapping active bookings; a stale hold is expired for every reader and every insert path expires it first; one live hold per customer; lines and due parts immutable from confirmation, priced only by `quote()`; "paid", "owed", "credit" and refunds only through `SETTLEMENT`; another customer's booking answers 404; fees from the booking's own policy version, previewed fee = charged fee.
 - **Seed lines** as §10 (reassigned lines listed there); **deviations D1–D8 and gap drawings G1–G31** as §9.
+
+## 18. Multi-court booking (owner, 2026-10-30)
+
+Owner decisions (2026-10-30): in v1 a customer picks several courts for the same time in one step, with one selection, one checkout and one confirmation ("We're regularly booking 2 courts if there's more of us."). How many courts a customer may book at once is an admin setting with a centre default and per-group overrides. This section is binding. It **supersedes** the parts of §2.3, §4, §5.2, §5.3, §7.1, §9, §11 and §14.1 call 9 that it names. Everything it does not name stands.
+
+### 18.1 Selection
+- A selection has 1 to `courtLimit` courts (§18.2): **one activity, one start, one length, and distinct courts** that each serve the activity. A different length per court is **not allowed**. Two lengths would mean two windows, two fingerprints for one decision and a confusing dock, and the customer can still make a second selection.
+- The selection's day counts (D1), the free count, `sold_out` and the alternatives keep their **one-court** definitions (§2.9–2.11). A day with one free court is not sold out.
+- The hold cap (`feat(api): let a customer hold several courts at once`, which uses a constant 4) counts **held bookings, not orders**. Let `live` be the caller's bookings with status `held` and `holdExpiresAt > now`. If `live + N > courtLimit`, the answer is 409 `HOLD_LIMIT_REACHED` with `details [courtLimit]` (the effective limit as a decimal string, superseding the constant `["4"]`). A new hold never releases the others. This **supersedes §5.2 step 6 and §14.1 call 9**, and with them the ADR-A sentence "One live hold per customer; a new hold releases the previous one".
+
+### 18.2 Court limit setting (one setting, not two)
+- **One setting, `maxCourtsAtOnce`.** It bounds both the courts in one selection and the caller's live held bookings. Why one: a selection becomes N holds, so a selection limit above the hold limit could never be held, and a hold limit above the selection limit only matters for parallel tabs. That is the abuse case the cap exists for. Two numbers would describe one fact.
+- **Centre default** `CentreSettings.maxCourtsAtOnce Int @default(4)`, range 1–8.
+- **Per-group override** `CustomerGroup.maxCourtsAtOnce Int?`: null means no override. It is not allowed on the default (`automatic`) group, which answers 409 `DEFAULT_GROUP_LOCKED`, as T4 already does for pay later.
+- **Effective limit** (pure `src/booking/bookings/court-limit.ts`, `effectiveCourtLimit(centreDefault, overrides: readonly number[])` = `max(centreDefault, ...overrides)`): the most permissive value among the centre default and the overrides of the groups the profile holds a membership in that is valid **on the date of play**. These are the same memberships as pay later (§2.6) and pricing. Guests and callers without a profile get the centre default.
+- **Seam for benefit cards:** `overrides` is a list of numbers from sources. v1 has one source, groups. Benefit-cards adds `BenefitProvider.maxCourtsAtOnce Int?` (ERD pending column) for the providers the customer declares, and passes them into the same list. There is no other change.
+- Live value, audited, never versioned (ADR-0006 (d)). A change applies to the next hold. Existing holds stay.
+
+**Schema delta (T3b):**
+```prisma
+model CentreSettings {   // + after lateCancelDepositMinor
+  /// §18.2: courts per selection and live held bookings per customer (1–8). Hand-SQL CHECK centre_settings_max_courts_range.
+  maxCourtsAtOnce        Int    @default(4) @map("max_courts_at_once")
+}
+model CustomerGroup {    // + after payLaterAllowed
+  /// §18.2: more courts at once for members valid on the date of play (1–8; null = the centre default). Hand-SQL CHECK customer_group_max_courts_range.
+  maxCourtsAtOnce Int?   @map("max_courts_at_once")
+}
+```
+Migration `*_court_limit` (`npm run migrations-generate --name=court_limit`), plus the two documented hand-SQL CHECKs: `max_courts_at_once BETWEEN 1 AND 8` and `max_courts_at_once IS NULL OR max_courts_at_once BETWEEN 1 AND 8`. Existing rows take the column default 4, so no backfill is needed. `defaultBookingRows` needs no change.
+
+**ERD delta (`docs/erd.md`, same commit):** `CentreSettings { … int maxCourtsAtOnce "default 4; 1–8" }`; `CustomerGroup { … int maxCourtsAtOnce "nullable; 1–8" }`; `BenefitProvider { … int maxCourtsAtOnce "nullable; pending: benefit-cards" }`; relation `Order ||--|{ Booking` labelled "holds" (already one-to-many in the schema: `booking.order_id` is indexed, not unique; the diagram states it). Add Choice **51**: *One court limit, per group, most permissive wins.* Alternative: separate selection and hold limits, or a per-activity limit. Why: a selection is held as N holds, so one number describes both; groups already carry pay later and prices for the date of play. `Last updated: … — multi-court booking`.
+
+### 18.3 API contract (supersedes the §4 rows named here)
+Routes on `bookings.controller.ts` (`config.ts` gains `ORDERS_PATH = 'orders'`, `ORDER_PARAM = 'orderId'`, `MY_ORDERS_PATH = 'me/orders'`):
+
+| Verb + route | Access | Body | Response |
+|---|---|---|---|
+| `POST /bookings` | signedIn | `CreateHoldDto` (changed) | 201 `HeldOrderDto` |
+| `GET /bookings/orders/:orderId` | signedIn | — | 200 `HeldOrderDto` (checkout reload) |
+| `POST /bookings/orders/:orderId/confirm` | signedIn | `ConfirmOrderDto` | 200 `MyOrderDto` |
+| `DELETE /bookings/orders/:orderId/hold` | signedIn | — | 204 (idempotent; any booking of it confirmed → 409 `BOOKING_NOT_HELD`) |
+| `GET /me/orders/:orderId` | signedIn | — | 200 `MyOrderDto` (the confirmed page) |
+| `GET /me/orders/:orderId/calendar.ics` | signedIn | — | 200 `text/calendar`, one file with one `VEVENT` per upcoming active booking of the order (none → 404) |
+
+**Removed:** `POST /bookings/:bookingId/confirm`, `DELETE /bookings/:bookingId/hold`, `HeldBookingDto` and `ConfirmBookingDto`. Neither shape has shipped, and a dual shape would stay forever. T8 is the only consumer and is restructured in §18.9. Every order route is own-only: another customer's order, or a foreign one, answers 404 (XC-3).
+
+**DTOs:**
+- `CreateHoldDto { activityId, resourceIds: uuid[] (1–8, distinct), startsAt, minutes }`. `resourceId` is removed, and sending it is a whitelist 400.
+- `HeldOrderDto { orderId, status: held, activity, date, startMinute, endMinute, startsAt, endsAt, minutes, holdExpiresAt, serverNow, bookings: { id, resource: BookingResourceRefDto }[] (court display order), price: BookingPriceDto (the order quote, no add-ons), addOns: HeldAddOnDto[], termsConsent }`.
+- `ConfirmOrderDto { remainder, addOns: { bookingId, addOnId, quantity 1–20 }[] (≤ 30 in total, distinct by (bookingId, addOnId)), expectedFingerprint (64 hex), acceptTermsVersion: int | null }`. A `bookingId` outside the order → 404. Add-ons are **per booking**. Each court's lines stay self-contained, so the cancellation fee base (§2.4) and PRC-7 stay per booking.
+- `MyOrderDto { orderId, bookings: MyBookingDto[] (display order), totalMinor, payment: { state, payLater, settledMinor, outstandingMinor }, emailQueued }`.
+- `MyBookingDto` and `MyBookingSummaryDto` gain (additively) `orderId` and `siblings: { id, resourceName }[]`, the order's other **active** bookings (empty for one court).
+- **`POST /booking/price` (additive):** `BookingPriceRequestDto` gains `courts?: { resourceId, addOns }[]` (1–8, distinct resourceIds). Send either `resourceId` (+ optional `addOns`), as today, or `courts` without the top-level `resourceId` and `addOns`. Both or neither → 400 `VALIDATION_FAILED`. `BookingPriceDto` gains `courts: { resourceId, totalMinor, fingerprint, lines }[]` (always present, display order; one entry for the single form). The top-level `totalMinor`, `lines` (concatenated), `vat` (summed per rate) and `fingerprint` are the **order** values. `BookingLineDto` gains `resourceId: uuid | null`, which is set on court-time, surcharge and add-on lines. `checkout` is computed once (same profile, activity and date of play).
+- **Order fingerprint** (pure `src/booking/bookings/order-fingerprint.ts`): N = 1 → the court quote's fingerprint, unchanged, so T2's parity assertions and existing clients stay valid. N > 1 → sha256 of the canonical JSON `{ v: 1, kind: "order", currency, courts: [{ resourceId, fingerprint }] (display order), totalMinor }`. It covers every line of every court through the per-court fingerprints. Confirmation recomputes it from the fresh per-booking quotes, in booking display order (the ADR-0043 assent-token rule, plan notes T3 review M1).
+- `BookingDayDto` and `BookingSlotsDto` gain `courtLimit: int`, the caller's effective limit for that date (§18.2; the centre default for guests).
+- `BookingRulesDto` gains `courtLimit: { centre: int, groups: { groupId, limit }[] }`, and `SaveBookingRulesDto` takes the same. Validation: 1–8; groups distinct, ≤ 50, live and own (404 / 409 `CUSTOMER_GROUP_ARCHIVED`); the default group → 409 `DEFAULT_GROUP_LOCKED`; a group limit ≤ the centre value → 400 `INVALID_COURT_LIMIT`. The whole form is validated together, so raising the centre value above a group's value is refused too, and an override never sits there doing nothing.
+
+**Errors:** `SLOT_TAKEN` gains `details [resourceId, …]`, the taken courts in request order (the pre-check names every taken court; a 23P01 on insert names the court whose insert failed). `SLOT_UNAVAILABLE` gains `details [resourceId, …]` the same way. `HOLD_LIMIT_REACHED [courtLimit]`. New `ErrorCode` `INVALID_COURT_LIMIT`. Positional details are additive (ADR-0014).
+
+### 18.4 Holds and confirmation per order (supersedes §5.2 for N courts)
+**`POST /bookings`, in one transaction (atomic: any failure writes nothing):**
+1. Own profile, then eligibility (§2.7), once.
+2. Check the activity, then **every** resource: live and serving the activity (404 / 409 / 400 as §5.2 step 2). Check minutes and the grid.
+3. Every window inside the resource's customer `bookable` time, else 409 `SLOT_UNAVAILABLE [ids]`.
+4. Pay later allowed, once (409 `ONLINE_PAYMENT_UNAVAILABLE`).
+5. Profile row lock (as built). Compute `courtLimit` for the date. If `live + N > courtLimit` → 409 `HOLD_LIMIT_REACHED [courtLimit]`.
+6. `expireStale` for each resource window.
+7. Pre-check overlap per resource → 409 `SLOT_TAKEN [ids of every taken court]`.
+8. One `quote()` per resource (no add-ons).
+9. Write `createDraft` (one order), then N bookings in court display order (each with its own `qrToken`, policy version, trace, participant, `created` event, and the same `holdExpiresAt`), then `replaceDraft(order, lines = ∪ linesFromQuote(quote_i, booking_i.id), part = one charge part Σ totals, dueAt holdExpiresAt)`.
+10. A 23P01 on any insert → the transaction rolls back → 409 `SLOT_TAKEN [that resourceId]` (`rethrowBookingOverlap`, by the model written).
+
+**Confirm** (`/bookings/orders/:orderId/confirm`):
+- The order must be own and open, else 404.
+- `whyNotHeld` applies per order: any booking stale or expired by timeout → `HOLD_EXPIRED`; released or confirmed → `BOOKING_NOT_HELD`.
+- Eligibility, remainder (one for the order), terms (once).
+- Re-quote **each booking** with its add-ons, then compare the order fingerprint (409 `PRICE_CHANGED [orderTotalMinor, orderFingerprint]`).
+- `replaceDraft` with all lines and **one** charge part `Σ`, `dueAt = endsAt`.
+- Each booking → `confirmed_unpaid`, version-checked (any P2025 → the transaction rolls back → re-read → 409 per `whyNotHeld`, never 404).
+- One `status_changed` event per booking.
+- **One** outbox row `booking_confirmed`, dedupe `booking_confirmed:<orderId>`, payload `{ orderId }` (supersedes the per-booking key; notifications renders all courts in one e-mail). `emailQueued` = that row exists.
+- `SETTLEMENT.bookingConfirmed(tx, { orderId, totalMinor })` once.
+
+**Release** (`DELETE /bookings/orders/:orderId/hold`): every held or stale booking → `expired` + `hold_released`, order `cancelled`. Already all expired → 204.
+
+**Expiry and sweep (`HoldExpiryService`):**
+- Bookings expire one by one, as built. The order becomes `cancelled` when its **last** live booking ends, which can happen in a later batch of the same run.
+- `booking_expired` becomes one row per order: dedupe `booking_expired:<orderId>`, payload `{ orderId }`.
+- Watch rows from an expiry become one per watch per order: dedupe `watch_slot_free:<watchId>:order:<orderId>`, payload `{ watchId, orderId }`. A cancellation keeps `watch_slot_free:<watchId>:<bookingId>` (§2.8).
+- The rule (§2.8 window ∩ watch) is unchanged. It fires if any court of the order frees the watched window.
+
+### 18.5 Order shape, settlement and cancellation (supersedes §2.3's one-booking reading and the §7.1 port where named)
+- **One `Order`, N `Booking`s, lines per booking (`bookingId`), one charge due part per order** (no schema change on `OrderDuePart`). Pay later is decided once for the order: the same profile, activity and date of play give the same answer (§2.6).
+- **Cancellation is per booking** (§5.3 unchanged in its steps). The fee is computed from that booking's own lines and policy version.
+  - Order status: an order becomes `cancelled` only when **every** booking of it is `cancelled` or `expired` and the order carries no `fee` part. Otherwise it stays `open`.
+  - The `cancellation_fee` line carries the cancelled booking's id.
+- **Settlement port (additive, `settlement.port.ts`):**
+  - `settledByBooking(tx, bookingIds): Promise<Map<string, number>>` (interim: Σ the booking's lines when it reached `confirmed_paid`, else 0). The cancellation computes `refund = max(0, settledByBooking(b) − fee)`.
+  - `refund` requests gain `bookingId`.
+  - `bookingCancelled` gains `bookingId`.
+- **Posting contract additions (bind the ledger card):**
+  - Cancelling one booking writes the order's charge part down by that booking's outstanding share, which is its line sum minus what is allocated to it.
+  - Settlements on an order are allocated to its bookings in display order, each up to its line sum.
+  - `owedPastDue` never counts the share of a cancelled or expired booking.
+
+### 18.6 Afterwards
+- **My bookings: separate cards**, one per booking. A booking has its own status, fee, QR and cancellation. Cards of one order sit next to each other: same start, tie broken by court display order. Each shows "spolu s Kurt 3" from `siblings`. The detail has a row "Rezervováno spolu s Kurt 3" linking to that sibling. The cancel sheet adds "Kurt 3 zůstane rezervovaný."
+- **Confirmation page: one QR per booking.** Check-in validates booking `qrToken`s, each court checks in and no-shows on its own, and a cancelled court's code must die alone. An order QR would need check-in to resolve orders and partial states, which is a cross-card change for no gain. The page shows "Squash · 2 kurty" and one QR card per court, labelled with the court.
+- **`.ics`: one file per order with N `VEVENT`s** (`UID <bookingId>@<slug>` each, so a later per-booking `.ics` updates the same event). The booking detail keeps its per-booking `.ics`.
+- **Watches** stay one-court (§2.8). There is no "watch for 2 courts" in v1 (open question below). **Alternatives** stay one-court and appear only on `sold_out` days. When the stepper's count finds no time on an open day, the web shows G36. There is no api change for that.
+
+### 18.7 Picker (supersedes the §9 picker lines named)
+- **Time slots:** a "Počet kurtů" count stepper (`−  2  +`, ≥ 44 px, range 1…min(`courtLimit`, `resourceCount`)) sits next to "Délka hry". It is shown only when the activity has more than one court. A chip is `free` iff `resourceIds.length ≥ count` (computed in the web from the existing chip data). Otherwise it is drawn `taken`. **Chip positions never change (BKG-14):** only states change, exactly as when the length changes. The first `count` courts of `resourceIds` are assigned. "změnit kurty" (G33) picks exactly `count` of the chip's free courts.
+- **Calendar:** a tap starts a selection on that court (as built). A tap on a free cell of **another** court in the selection's **start column** adds that court, if it is free for the whole window (else toast G34). A tap on another column starts a new selection. Extending (a later tap on any selected court) extends every selected court and is refused with G34 when one is not free. The dock lists the courts, each with a remove ×. At `courtLimit` a further add shows G35.
+- Dock: "18:00–19:00 · Kurt 2, Kurt 3", the total from `POST /booking/price` with `courts`, and the caption "2 kurty · 60 min". Restore params after sign-in: `resources=<id>,<id>` (replaces `resource=`) and `courts=<n>`. "Pokračovat" calls `POST /bookings { resourceIds }` and goes to `/book/checkout/<orderId>`.
+- Routes: `CHECKOUT_ROUTE = '/book/checkout/:orderId'` and `BOOKING_CONFIRMED_ROUTE = '/book/confirmed/:orderId'` (supersede the `:bookingId` forms).
+
+### 18.8 Gap drawings (gap mode, before the tasks named; ids continue after G31)
+Picker (before T7):
+- **G32** Time slots with "Počet kurtů" at 2: chips with fewer than 2 free courts drawn faint. Dock "18:00–19:00 · Kurt 2, Kurt 3", "2 kurty · 60 min", "800 Kč". At count 1 the stepper's − is disabled; at the limit, + is disabled.
+- **G33** "změnit kurty" open: the chip's free courts with attribute icons, checkboxes, helper "Vyberte 2 kurty", "Hotovo" disabled until exactly 2 are chosen.
+- **G34** Calendar, two courts in one column (both bands selected). The dock lists "Kurt 2 ×" and "Kurt 5 ×". Toast for a refused add or extension: "Kurt 5 v 19:00 už volný není."
+- **G35** Limit: toast "Najednou můžete vybrat nejvýš 4 kurty." (the number is `courtLimit`). `HOLD_LIMIT_REACHED` on "Pokračovat" shows in the dock: "Najednou můžete mít rozpracované nejvýš 4 kurty. Dokončete nebo zrušte předchozí výběr."
+- **G36** An open day with nothing for the count: card "Na 2 kurty najednou tento den nic volného není." with the text button "Zkusit 1 kurt" (sets the count to 1). The date chips stay.
+- **G37** `SLOT_TAKEN` on a multi-court hold: toast "Kurt 3 mezitím někdo obsadil. Vyberte znovu." and the day refreshes.
+
+Checkout and confirmed (before T8):
+- **G38** Checkout with 2 courts: "Kurty držíme ještě 14:32". The booking card has one row per court ("Kurt 2 · 18:00–19:00 · 400 Kč"). Add-ons are grouped per court ("Doplňky · Kurt 2", "Doplňky · Kurt 3"). The total reads "Celkem 800 Kč", then "Potvrdit rezervaci" and the G13 caption.
+- **G39** Price changed for the order: "Cena se mezitím změnila na 840 Kč" (G14 with the order total).
+- **G40** Hold expired for the order: "Čas na dokončení vypršel. Kurty jsme uvolnili." and "Vybrat znovu".
+- **G41** Confirmed with 2 courts: "Rezervováno", "Squash · 2 kurty", when, then one QR card per court titled "Kurt 2" / "Kurt 3" (stacked on a phone, side by side on desktop), the caption "Každý kurt má na recepci svůj kód.", "Na recepci · 800 Kč" and "Přidat do kalendáře" (one file).
+
+My bookings and detail (before T9):
+- **G42** Two adjacent Nadcházející cards of one order, each with "spolu s Kurt 3" / "spolu s Kurt 2".
+- **G43** Detail with the row "Rezervováno spolu s Kurt 3". The cancel sheet has the extra line "Kurt 3 zůstane rezervovaný.". After the cancel, the sibling's card loses its "spolu s" line.
+
+Rules (T10, running):
+- **G44** `screen-admin-booking-rules`, new card "Více kurtů najednou" (after "Nezaplacená rezervace"):
+  - "Kurtů najednou" stepper 1–8, caption "Kolik kurtů si zákazník může vybrat a mít rozpracovaných najednou."
+  - the row "Podle skupiny · Členové 4, Studenti 3" (or "Žádná skupina") with "Upravit".
+- **G45** The "Upravit" dialog "Více kurtů podle skupiny" (on the rules screen, as G27; the customer-group dialog is not touched):
+  - "Přidat skupinu" dropdown (open-ended list; the default group not offered); rows of group + stepper + remove.
+  - the error "Musí být víc než výchozí počet (2)." (`INVALID_COURT_LIMIT`).
+  - The save states are G31's.
+
+### 18.9 Task impact
+**T3b (api-dev; after the hold-cap commit lands; parallel with T5; before T8 regenerates).**
+- Files:
+  - `api/prisma/schema.prisma` + migration `*_court_limit` (§18.2); `docs/erd.md` (§18.2 delta, Choice 51).
+  - `src/booking/bookings/{bookings.dto.ts, bookings.controller.ts, bookings.service.ts, bookings.mapper.ts, checkout.service.ts, hold-expiry.service.ts, booking-overlap.ts, court-limit.ts (new, pure), order-fingerprint.ts (new, pure)}`; `src/booking/config.ts`.
+  - `src/booking/availability/{booking-availability.dto.ts, booking-availability.service.ts, booking-availability.mapper.ts}` (`courts`, `courtLimit`, `resourceId` on lines).
+  - `src/booking/me/{my-orders.controller.ts, my-orders.service.ts (new; GET /me/orders/:orderId), my-bookings.mapper.ts (MyOrderDto)}`.
+  - `src/booking/rules/{booking-rules.dto.ts, booking-rules.service.ts, booking-rules.mapper.ts}` (`courtLimit`, audit `CentreSettings.maxCourtsAtOnce` / `CustomerGroup.maxCourtsAtOnce`).
+  - `src/sales/orders/orders.service.ts` (`cancel` only when every booking has ended); `src/sales/settlement/{settlement.port.ts, interim-settlement.ts}` (§18.5).
+  - `src/common/dto/error.dto.ts` (`INVALID_COURT_LIMIT`); `api/prisma/seed/booking.seed.ts` (jih: centre 2, Členové 4, Studenti 3); `openapi.json`.
+  - Add `booking-court-limit-pure` and `booking-order-fingerprint-pure` to `.dependency-cruiser.cjs` (from `^src/booking/bookings/(court-limit|order-fingerprint)\.ts$` to anything outside `^src/(common/|pricing/engine/money)` or a node built-in: forbidden), as `booking-free-time-pure`.
+- Tests:
+  - `test/booking/bookings.e2e-spec.ts`:
+    - 1, 2 and 4 courts held atomically, one order with N bookings, lines per booking and one part;
+    - any court taken → 409 `SLOT_TAKEN [id]` and nothing written;
+    - `HOLD_LIMIT_REACHED [2]` / `[4]` by group, including live 2 + N 3 on a limit of 4;
+    - a guest default; a membership valid on another date does not count;
+    - distinct / 1–8 / `resourceId` whitelist 400s;
+    - confirm with add-ons per booking, order fingerprint, `PRICE_CHANGED` with the order total;
+    - a version race on one of N → 409 and every booking still held;
+    - a foreign `bookingId` in the add-ons → 404;
+    - release idempotent; GET reload states; one `booking_confirmed` row per order.
+  - `hold-expiry.e2e-spec.ts`: an order split across batches → cancelled once; one `booking_expired` and one watch row per order.
+  - `booking-availability.e2e-spec.ts`: `courts` price (N = 1 fingerprint equals the single form), `courtLimit` per caller.
+  - `booking-rules.e2e-spec.ts`: save, audit, 400 / 404 / 409 cases.
+  - `test/pg/booking-concurrency.e2e-spec.ts`: two customers each requesting {Kurt 1, Kurt 2} and {Kurt 2, Kurt 3} in parallel → exactly one 201, and the loser has no rows.
+  - Security: own-only order routes (another customer's `orderId` → 404 on GET / confirm / release / `/me/orders`), no token 401.
+- Evidence (`$J`, real stack):
+  - `POST /bookings { resourceIds:[k1,k2] }` Squash D+3 19:00 60 min as `$CUST` → 201, `bookings.length 2`, one `orderId`;
+  - psql: 2 `booking` rows with one `order_id`, 1 `sales_order_due_part`;
+  - confirm with the order fingerprint → 200 `MyOrderDto`, 2 × `confirmed_unpaid`, 1 `booking_confirmed` row;
+  - `$TRUST` (limit 2) 3 courts → 409 `HOLD_LIMIT_REACHED ["2"]`;
+  - `$CUST` with k2 now taken → 409 `SLOT_TAKEN [k2]`, and psql shows no new row;
+  - `PUT /booking/rules` with Studenti 1 on a centre default of 2 → 400 `INVALID_COURT_LIMIT`;
+  - the run cleans up (release or cancel).
+
+**T5 (running):**
+- Cancellation per booking with `SETTLEMENT.settledByBooking` and `bookingId` on refund and `bookingCancelled`. The order stays `open` while a sibling is active (§18.5).
+- `MyBookingDto` / `MyBookingSummaryDto` `orderId` + `siblings`; list ordering ties by court display order.
+- `ics.ts` takes a list of events; `GET /me/orders/:orderId/calendar.ics` (`MY_ORDERS_PATH`).
+- Whichever of T3b and T5 lands second adapts the other's call sites (port, `OrdersService.cancel`).
+- Tests: cancel one of two → the order is `open`, the sibling keeps its QR; cancel both fee-free → the order is `cancelled`; the order `.ics` has 2 `VEVENT`s.
+- Evidence: on the T3b order, cancel k1 → 200, `GET /me/bookings/<k2>` → `siblings []`; the order `.ics` shows one `VEVENT` afterwards.
+
+**T7 (not started):** §18.7 and G32–G37: `SlotGrid.tsx` count stepper, `CourtSelect` multi-pick, `Timeline.tsx` multi-court, `SelectionSummary.tsx` court list and `courts` price, restore params, routes.
+- Tests: chip state by count with unchanged positions; the calendar add / remove / extend rules; limit toasts.
+- Evidence (agent-browser): test-customer Časy 60 min, count 2 → only chips with ≥ 2 free courts; select → the dock total equals Σ the two court prices; "Pokračovat" → checkout with 2 courts; Jana's + stops at 2.
+
+**T8 (running): restructure, do not finish single-court.**
+- Make the checkout order-shaped: `CheckoutView` keyed by `orderId` (`GET /bookings/orders/:orderId` on reload), `HoldCountdown` (plural copy by count), the booking card as a list of courts, `AddOnsList` per booking (sends `bookingId`), price via `courts`, confirm via `/bookings/orders/:orderId/confirm`, "Zpět" calls `DELETE /bookings/orders/:orderId/hold`.
+- `ConfirmedView` reads `GET /me/orders/:orderId` and renders one `QrCode` card per booking, with "Přidat do kalendáře" from the order `.ics`.
+- Build the components over `bookings[]` now, with N = 1 rendered as drawn. Regenerate the client once T3b's `openapi.json` is committed.
+- Gaps G38–G41.
+- Evidence: the 2-court flow, D+3 Squash 19:00, test-customer, racket on Kurt 2 only → the total rises by 50 Kč, confirmed with 2 QR codes, `.ics` with 2 events.
+
+**T9 (after T5, T8):** G42–G43, the siblings line and row, and the cancel-sheet note.
+- Evidence: cancel one of a 2-court order → its card moves to Proběhlé, and the other keeps its QR and loses "spolu s".
+
+**T10 (running):** card G44 and dialog G45 on the rules screen; `bookingRules.schema.ts` gains `courtLimit` (the zod refine mirrors `INVALID_COURT_LIMIT`).
+- Evidence: set the centre to 2 and Členové to 4, save, reload shows them, the audit log has 2 entries; restore the seeded values.
+
+**QE additions:** a 2-court booking end to end (both modes); the limit by group (Jana 2, test-customer 4); per-booking cancel of one court; one QR per court resolves at check-in once that card lands (until then, distinct `qrToken`s are asserted in psql).
+
+### 18.10 ADR draft and open questions
+- **ADR-H (draft) — Multi-court orders and one court limit.**
+  - One selection = one activity, start and length on 1–`courtLimit` distinct courts, held atomically as one `Order` with N `Booking`s (lines per booking, one charge part).
+  - It is confirmed, released and fingerprinted per order (N = 1 keeps the court fingerprint).
+  - It is cancelled, checked in and QR'd per booking.
+  - `courtLimit` = max(`CentreSettings.maxCourtsAtOnce` (default 4), the overrides of the customer's groups valid on the date of play, and later benefit providers). It bounds both a selection and the caller's live held bookings (409 `HOLD_LIMIT_REACHED [limit]`); a new hold never releases others.
+  - Supersedes ADR-A's "one live hold per customer" sentence and §14.1 call 9. Extends ADR-0043 (order fingerprint) and ADR draft B (per-booking settlement queries, posting allocation). ERD Choice 51.
+- **New open questions:**
+  - "Watch for N courts" (a watch that fires only when N courts free up together). Owner: design, when asked.
+  - Nearest alternatives for N courts on an open day without N free courts (G36 offers 1 court only).
+  - Desk multi-court booking (reception-calendar) should reuse `POST /bookings`' order shape. Owner: reception-calendar.
