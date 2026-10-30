@@ -168,7 +168,9 @@ Only `transform` and `opacity` animate, on the compositor; no script, no main-th
 
 ## 6. Components (call, following the above)
 
-- **Cards** are the main container: `surface`, `radius`, `card-padding`, `shadow-card`. No borders in light mode.
+- **Cards** are the main container: `surface`, `radius`, `card-padding`, `shadow-card`. In light mode, cards, lists, tables and selectable cards add a 1 px `border`-colour ring before the shadow (owner, 2026-10-30: the shadow alone was too faint); dark mode, controls and floating surfaces keep `shadow-card` only.
+- **Settings forms autosave per field** (owner, 2026-10-30): a field shows a loader, then a check, or an X with the error in a tooltip; no dirty badge, no "Uložit změny" button. Dialogs keep an explicit confirm.
+- **No explainer cards and no KPI or stat tiles** (owner, 2026-10-30): a concept is at most one caption; a number is at most an inline count.
 - **Buttons:** one filled accent button per view; secondary buttons are `surface` with text in `text`; tertiary are text-only in `accent`.
 - **Chips** (dates, filters): `surface` at rest, filled `accent` when selected.
 - **Inputs:** `surface`, `radius`, 52 px tall, a 1.5 px `accent` ring on focus.

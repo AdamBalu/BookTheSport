@@ -222,3 +222,59 @@ ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolat
 - **Decision:** The realm's CSP is `script-src 'self'`; the theme's script lives in `keycloak/themes/bookthesport/login/resources/js/page.js` and `centre-look.js`, with no inline handlers (one expected `script-src-elem` report after form POSTs, from Keycloak's injected `history.replaceState`, which `page.js` replaces). The centre is taken from `redirect_uri` only on `/protocol/openid-connect/auth` for `bookthesport-web`, so the allow-list of centre hosts is Keycloak's own redirect-URI check (ADR-0032). The Keycloak account console is not used.
 - **Supplements:** ADR-0027.
 - **Why:** a second host list in the theme would drift from the client's redirect URIs, and a strict script CSP needs no inline script.
+
+## ADR-0052 — Bookings: one constraint, lazy and swept hold expiry, a court limit
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** The XC-7 exclusion `booking_no_overlap` over `tstzrange(starts_at, ends_at, '[)')` (rows not cancelled or expired, not `imported_history`, not deleted) is the only overlap guarantee; services pre-check as a courtesy and map 23P01 by the model written to 409 `SLOT_TAKEN` (ADR-0042). A held row past `holdExpiresAt` is expired for every reader; every insert path expires the overlapping stale holds in its own transaction; `BookingHoldsExpireTask` (every minute) writes the statuses, events and outbox rows. A customer may hold several courts at once up to the effective court limit (`effectiveCourtLimit` in `api/src/booking/bookings/court-limit.ts`): `CentreSettings.maxCourtsAtOnce` (default 4, range 1–8) raised by the most permissive `CustomerGroup.maxCourtsAtOnce` of the memberships valid on the date of play; above it 409 `HOLD_LIMIT_REACHED`; a new hold never releases another. Each court of an order may have its own start and length on one day (`items`). Lines and due parts are a draft while held and immutable from confirmation, which re-quotes and compares the fingerprint (409 `PRICE_CHANGED`).
+- **Implements:** XC-7, XC-12, BKG-4, PRC-7; ERD Choices 43, 44. Design §5, §18 (owner 2026-10-30: groups book several courts; the limit is an abuse cap, never one per customer).
+- **Why:** a constraint cannot be bypassed by a forgotten code path; lazy expiry keeps reads correct between sweeps; one number bounds both the selection and the live holds, because a selection becomes N holds.
+
+## ADR-0053 — Settlement behind a port until the ledger
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Orders, lines and due parts live in `src/sales/`; whether money was settled, owed, held as credit or refunded is answered only by `SETTLEMENT` (`api/src/sales/settlement/settlement.port.ts`). The interim binding settles only bookings that reached `confirmed_paid`, counts only fee parts as debt, reports credit 0 and refuses refunds. The ledger core (ADR-0005) lands with the first card that posts money and swaps the binding, honouring the posting contract in the customer-booking design §7.1.
+- **Supersedes:** the platform-foundation assignment of the ledger core to "the first card that creates `Order`".
+- **Why:** no money moves before P2, and a ledger with only charge postings would be built twice.
+
+## ADR-0054 — Optional sign-in on public reads
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `Access.optionalSignIn()`: no `Authorization` header → a guest; a valid token → the actor; an invalid or expired one → 401, never a silent downgrade. Used by the public booking reads, which price for the caller's groups (BKG-1). The route inventory knows the kind.
+- **Extends:** ADR-0016.
+- **Why:** guests must see prices, members must see theirs, and a broken token must not quietly show the guest price.
+
+## ADR-0055 — Cancellation policies are versions; fees are fixed when shown
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** One current policy per centre; any change inserts a superseding version and archives the previous one; a booking keeps the version it was held under. Tiers take any unit and a percent or fixed fee (XC-25); the applicable tier is the smallest threshold above the time left; the fee base is the booking's lines; the customer's cancel must quote the previewed fee (409 `FEE_CHANGED`). A late cancellation or no-show is a limit strike on its event, counted by BKG-7. The refund target lives on the policy; `original_method` waits for Payments.
+- **Implements:** ADR-0006 for BKG-6/7; ERD Choices 46, 47, 50.
+- **Why:** a fee must never change between the preview and the charge, and history must stay explainable after the rules change.
+
+## ADR-0056 — One definition of free time
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `api/src/booking/availability/free-time.ts` (pure, depcruise `booking-free-time-pure`) turns the availability resolver's bookable time minus active bookings into slot states, free start times per length, the day's free count (shortest offered length) and the day state. The calendar, the time-slot grid, the sold-out alternatives, the public home's sport tiles and the watch rule all use it.
+- **Extends:** ADR-0039.
+- **Why:** two screens disagreeing about whether a court is free is the bug customers notice first.
+
+## ADR-0057 — Tenant cron tasks in their domain
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A scheduled task over tenant data lives in `src/<domain>/cron/`, boots its own root module (never `AppModule`), lists centres, skips suspended ones and does each step in `TenantDb.run(centreId, …)`; `BookingHoldsExpireTask`, run by `api/src/cron/booking-holds-expire.ts`, is the first.
+- **Extends:** ADR-0031 (whose platform tasks use `PlatformDb`).
+- **Why:** RLS stays the guard for cron work too, and a task never boots the whole HTTP app.
+
+## ADR-0058 — Dev realm: four booking test customers
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `test-customer-trusted`, `test-customer-limited`, `test-customer-debt`, `test-customer-watch` (password = username, fixed subjects …103–…106) with seeded jih profiles; `.wiki/dev-environment.md` lists them.
+- **Extends:** ADR-0020.
+- **Why:** each blocking rule (pay later, late-cancel limit, debt, watch) needs a real identity for real-runtime checks.

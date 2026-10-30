@@ -153,3 +153,32 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **On a phone `AppDialog` is a centred dialog** (e.g. the profile edit dialog), not the drawn bottom sheet; only `ResponsiveSurface` footers and the tab bar are toast floors. Owner: design with web.
 - **A toast container that exists when a MUI dialog opens is `aria-hidden`** until the dialog closes (MUI hides siblings). Owner: web.
 - **List stagger cap:** the web follows the design token (8 steps), the mockup script `Math.min(i, 8)`, so the 9th and later rows differ by 45 ms; the open-state label "Skrýt" was added for strict fidelity. Align the mockup? Owner: design.
+
+## Customer booking follow-ups (2026-10-30)
+
+- **Deployment entry for `booking-holds-expire`** (every minute), with the other cron jobs. Owner: hosting.
+- **Notifications must ship before the first live centre:** confirmation, expiry, watch and closure outbox rows are written but not sent. Owner: notifications.
+- **Per-activity cancellation policies** (not drawn; `Activity.cancellationPolicyId` pending). Owner: design, when a centre asks.
+- **Holds while a gateway payment is pending:** extend `holdExpiresAt`? Owner: payments.
+- **A played, unpaid pay-later booking becomes debt** once the ledger binding lands (ERD Choice 5); the interim `settledByBooking` counts a booking's lines once `confirmed_paid`, and the per-booking allocation is the ledger binding's job (ADR-0053). Owner: payments / ledger card.
+- **A released hold writes no `watch_slot_free` rows** (only expiries and cancellations do), so watchers aren't told about an abandoned checkout. Owner: design.
+- **VAT on a cancellation fee line** copies the booking's first price line's rate; whether that is right is undecided. Owner: owner / accountant.
+- **v1 copy that reads oddly without credit or online payment:** "Pak rezervuje jen se zálohou", "Ve výchozím stavu se platí předem", "Kredit nikdy nejde do minusu", "Na kredit · Výchozí". Waits for the owner's decision on moving Credit earlier. Owner: owner.
+- **`DayMeDto.blocked` has no period**, so the limit notice can't say "za 90 dní"; proposed additive `blocked.periodDays`. Owner: api.
+- **G4 draws nearest free times on a closed day** but §2.11 gives alternatives only for sold-out days. Owner: design.
+- **QE pg flake watch:** "ten parallel holds of one slot by ten customers" failed once before the assertion fixes, not reproduced since. Owner: QE at phase-end `test:e2e:pg`.
+- **QE hygiene:** `accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles (17 on the dev DB) sharing phones; the spec must clean up or use QE-prefixed data. Owner: QE (accounts-sign-in).
+- **Floating summary on short viewports:** it now reserves space and folds on calendar taps below 820 px high; confirm the behaviour feels right. Owner: owner.
+- Resolved: **design-language drift** — `docs/design-language.md` §6 now records the light-mode container ring, per-field autosave and the no-explainer/KPI-card rule.
+- Resolved: **re-consent after a terms bump** is asked at checkout; **court popover width** uses the shared dropdown; **resolver load** bounded to sold-out days (design §16).
+- Resolved: **the full seed failing on an overlapping Studenti membership** — fixed in `api/prisma/seed/pricing.seed.ts` (revokes the overlapping live row first).
+
+## Customers web follow-ups (2026-10-30)
+
+- **`HitGroupDto` has no group kind**, so search rows can't show the student icon; the card infers the student group as desk-verified with `document` validity. Proposed additive group kind. Owner: customers api.
+- **`CustomerCardDto` has no profile origin**, so "Importovaný profil · od <date>" isn't shown; add `origin`/`importedAt` with the XC-27 importer. Owner: data migration.
+- **`ProfileSideDto` / `MergePreviewDto` lack side badges and the names of the revoked membership and carried block** that G-M1 draws. Owner: customers api.
+- **Staff booking rows on the card aren't clickable** (no staff booking detail yet). Owner: reception-calendar.
+- **Search logs `q` when `LOG_BODY_ENABLED=true`** (dev/test): PII in logs; prod must keep it off, and a logging-PII case for `/customers/search` is missing. Owner: customers api.
+- **Search p95 ~195 ms** against a 300 ms budget, flaky under CPU load. Owner: customers QE.
+- **Dev DB leftovers:** about 259 "possible duplicates" come from agent-created test profiles; cleanup needs the owner's OK. Owner: owner.
