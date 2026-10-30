@@ -275,7 +275,8 @@
     "FEE_CHANGED": "The cancellation fee has changed in the meantime.",
     "REFUND_UNAVAILABLE": "A paid booking can only be cancelled at the reception for now.",
     "WATCH_NOT_NEEDED": "This part of the day still has free times; book one directly.",
-    "WATCH_LIMIT_REACHED": "You can watch at most 10 days at once. Add another once one of them has passed."
+    "WATCH_LIMIT_REACHED": "You can watch at most 10 days at once. Add another once one of them has passed.",
+    "INVALID_COURT_LIMIT": "A group's court count must be higher than the centre's default."
   },
   "components": {
     "select": {
@@ -1271,6 +1272,24 @@
       "label": "Hold the slot during payment",
       "caption": "Then the booking expires and the court is free again",
       "cellLabel": "Hold time"
+    },
+    "courtLimit": {
+      "title": "Several courts at once",
+      "label": "Courts at once",
+      "caption": "How many courts a customer can pick and hold at once.",
+      "fewer": "Fewer · {{name}}",
+      "more": "More · {{name}}",
+      "groups": "By group",
+      "noGroup": "No group",
+      "edit": "Edit several courts by group",
+      "badge": "{{name}} {{count}}",
+      "dialog": {
+        "title": "Several courts by group",
+        "intro": "Members of these groups can pick and hold more courts at once. The default is {{count}}. Someone in several groups valid on the day of play gets the highest of their counts.",
+        "add": "Add a group",
+        "placeholder": "Choose a group",
+        "tooLow": "Must be more than the default ({{count}})."
+      }
     },
     "payLater": {
       "title": "Pay later",

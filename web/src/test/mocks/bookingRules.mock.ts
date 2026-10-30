@@ -7,8 +7,13 @@ import type { BookingRulesDto, ErrorCode, SaveBookingRulesDto } from 'src/api/mo
 const RULES_URL = 'http://localhost/api/booking/rules'
 
 // Mirrors screen-admin-booking-rules and the api seed for jih (pay later on Tenis and Beach volejbal, Členové and VŠ
-// liga; three tiers and a 100 % no-show; two late cancels in 90 days, then 1 000 Kč).
-export const jihRules = (activityIds: string[], groupIds: string[]): BookingRulesDto => ({
+// liga; three tiers and a 100 % no-show; two late cancels in 90 days, then 1 000 Kč; two courts at once, more for the
+// groups given).
+export const jihRules = (
+  activityIds: string[],
+  groupIds: string[],
+  courtGroups: BookingRulesDto['courtLimit']['groups'] = [],
+): BookingRulesDto => ({
   currency: 'CZK',
   holdMinutes: 15,
   payLater: { activityIds, groupIds, trustedProfileCount: 23 },
@@ -24,7 +29,7 @@ export const jihRules = (activityIds: string[], groupIds: string[]): BookingRule
     noShow: { feeKind: 'percent', feeValue: 10_000 },
   },
   lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
-  courtLimit: { centre: 4, groups: [] },
+  courtLimit: { centre: 2, groups: courtGroups },
 })
 
 type Failure = { status: number; code: ErrorCode; details?: string[] }

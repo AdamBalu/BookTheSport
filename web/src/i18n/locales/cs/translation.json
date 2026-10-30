@@ -278,7 +278,8 @@
     "FEE_CHANGED": "Storno poplatek se mezitím změnil.",
     "REFUND_UNAVAILABLE": "Zaplacenou rezervaci teď zrušíte jen na recepci.",
     "WATCH_NOT_NEEDED": "V této části dne je pořád volno, rezervujte rovnou.",
-    "WATCH_LIMIT_REACHED": "Najednou můžete hlídat nejvýš 10 dní. Další přidáte, až některý z nich uplyne."
+    "WATCH_LIMIT_REACHED": "Najednou můžete hlídat nejvýš 10 dní. Další přidáte, až některý z nich uplyne.",
+    "INVALID_COURT_LIMIT": "Počet kurtů skupiny musí být vyšší než výchozí počet centra."
   },
   "components": {
     "select": {
@@ -1302,6 +1303,24 @@
       "label": "Držet termín během platby",
       "caption": "Pak rezervace vyprší a kurt se uvolní",
       "cellLabel": "Doba držení"
+    },
+    "courtLimit": {
+      "title": "Více kurtů najednou",
+      "label": "Kurtů najednou",
+      "caption": "Kolik kurtů si zákazník může vybrat a mít rozpracovaných najednou.",
+      "fewer": "Méně · {{name}}",
+      "more": "Více · {{name}}",
+      "groups": "Podle skupiny",
+      "noGroup": "Žádná skupina",
+      "edit": "Upravit více kurtů podle skupiny",
+      "badge": "{{name}} {{count}}",
+      "dialog": {
+        "title": "Více kurtů podle skupiny",
+        "intro": "Členové těchto skupin si můžou vybrat a mít rozpracovaných víc kurtů najednou. Výchozí počet je {{count}}. Kdo je v den hry ve více platných skupinách, má nejvyšší z jejich počtů.",
+        "add": "Přidat skupinu",
+        "placeholder": "Vyberte skupinu",
+        "tooLow": "Musí být víc než výchozí počet ({{count}})."
+      }
     },
     "payLater": {
       "title": "Platba později",

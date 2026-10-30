@@ -108,7 +108,7 @@ describe('BookingRulesView', () => {
         holdMinutes: 20,
         payLater: { activityIds: [TENIS, BEACH], groupIds: [clenove.id, vsLiga.id] },
         lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
-        courtLimit: { centre: 4, groups: [] },
+        courtLimit: { centre: 2, groups: [] },
       }),
     ])
     expect(screen.queryByText('The booking rules are saved.')).not.toBeInTheDocument()
@@ -319,6 +319,49 @@ describe('BookingRulesView', () => {
     expect(thresholds().map((input) => input.getAttribute('value'))).toEqual(['48 h', '24 h', '12 h'])
     expect(threshold(1)).toBe(moved)
     expect(fee(1)).toHaveFocus()
+  })
+
+  it('saves the courts a customer may hold on each press, and more for the groups the dialog applies', async () => {
+    const store = rulesStore(jihRules([TENIS], [], [{ groupId: clenove.id, limit: 4 }]))
+    const { user } = renderRules(store)
+    await page()
+
+    const courts = card('Several courts at once')
+    expect(courts.getByText('Členové 4')).toBeInTheDocument()
+    await user.click(courts.getByRole('button', { name: 'More · Courts at once' }))
+    await waitFor(() => {
+      expect(store.saved).toHaveLength(1)
+    })
+    expect(store.saved[0]?.courtLimit).toEqual({ centre: 3, groups: [{ groupId: clenove.id, limit: 4 }] })
+
+    await user.click(courts.getByRole('button', { name: 'Edit several courts by group' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Several courts by group' }))
+    expect(
+      dialog.getByText(
+        'Members of these groups can pick and hold more courts at once. The default is 3. Someone in several groups valid on the day of play gets the highest of their counts.',
+      ),
+    ).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: /^Add a group/ }))
+    expect(screen.queryByRole('option', { name: 'Všichni' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Členové' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: 'VŠ liga' }))
+    await user.click(dialog.getByRole('button', { name: 'Fewer · VŠ liga' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('Must be more than the default (3).')
+    expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    await user.click(dialog.getByRole('button', { name: 'More · VŠ liga' }))
+    await user.click(dialog.getByRole('button', { name: 'More · VŠ liga' }))
+    await user.click(dialog.getByRole('button', { name: 'Apply' }))
+
+    await waitFor(() => {
+      expect(store.saved).toHaveLength(2)
+    })
+    expect(store.saved[1]?.courtLimit).toEqual({
+      centre: 3,
+      groups: [
+        { groupId: clenove.id, limit: 4 },
+        { groupId: vsLiga.id, limit: 5 },
+      ],
+    })
   })
 
   it('is for centre admins only: reception gets the forbidden page, an admin the rules', async () => {

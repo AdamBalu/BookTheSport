@@ -5,11 +5,12 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { ChoiceText } from 'src/components/form/ChoiceCards.styles'
 import { Check, HiddenInput } from 'src/components/form/SelectableCard.styles'
-import { CheckIcon, MinusIcon, PlusIcon } from 'src/components/icons/icons'
+import { CheckIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
+import { Stepper } from 'src/components/Stepper'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
-import { AddOnCard, AddOnStack, AddOnToggle, Amount, Quantity, StepButton, StepperRow } from './AddOnsList.styles'
+import { AddOnCard, AddOnStack, AddOnToggle, Amount, Quantity } from './AddOnsList.styles'
 import { Section } from './CheckoutView.styles'
 
 import type { ReactNode } from 'react'
@@ -73,29 +74,19 @@ export const AddOnsList = ({ title, addOns, value, lines, max, onChange, childre
                 </Check>
               </AddOnToggle>
               {perBooking && quantity > 0 && (
-                <StepperRow>
-                  <StepButton
-                    size="small"
-                    aria-label={t('checkout.fewer', { name: addOn.name })}
-                    disabled={quantity <= 1}
-                    onClick={() => {
-                      set(addOn.addOnId, quantity - 1)
-                    }}
-                  >
-                    <MinusIcon />
-                  </StepButton>
+                <Stepper
+                  value={quantity}
+                  min={1}
+                  max={max}
+                  onChange={(next) => {
+                    set(addOn.addOnId, next)
+                  }}
+                  label={addOn.name}
+                  fewerLabel={t('checkout.fewer', { name: addOn.name })}
+                  moreLabel={t('checkout.more', { name: addOn.name })}
+                >
                   <Quantity aria-live="polite">{t('checkout.quantity', { count: quantity })}</Quantity>
-                  <StepButton
-                    size="small"
-                    aria-label={t('checkout.more', { name: addOn.name })}
-                    disabled={quantity >= max}
-                    onClick={() => {
-                      set(addOn.addOnId, quantity + 1)
-                    }}
-                  >
-                    <PlusIcon />
-                  </StepButton>
-                </StepperRow>
+                </Stepper>
               )}
             </AddOnCard>
           )

@@ -260,8 +260,8 @@ export const mockupTokens = {
     bandDialogWidth: 600,
   },
   // The booking rules screen (screen-admin-booking-rules): the .ad-rg value columns (tiers, counts; hold, deposit), the
-  // remove column and the pay-later dialog (G27).
-  bookingRules: { valueColumn: 96, wideValueColumn: 120, actionColumn: 44, dialogWidth: 520 },
+  // remove column, the pay-later dialog (G27) and the court-limit dialog (G45).
+  bookingRules: { valueColumn: 96, wideValueColumn: 120, actionColumn: 44, dialogWidth: 520, courtDialogWidth: 560 },
   // The field save status (screen-component-field-save): the slot after a control, its title-row height, the ring,
   // the 44 px target's bleed, the tooltip's width, how long the check stays and the ring's turn (× enter).
   fieldSave: {
