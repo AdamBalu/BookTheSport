@@ -244,6 +244,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T7: `CentreRowMenu`'s `onExport` / `onRestore` are optional; without a handler the item renders disabled, so T8 enables them by passing handlers. Restore is also disabled unless the centre is suspended, with the hint under its label.
 - T7: create-dialog server errors: `CENTRE_SLUG_*` on the subdomain field, `CENTRE_DOMAIN_*` on the custom-domain field, `VALIDATION_FAILED` details on the field named by their leading property (copy `errors.VALIDATION_FAILED`), anything else a toast. A 201 with `adminStatus: none` gives a persistent warning toast pointing to "Pozvat správce".
 - T7: the table body and the stat tiles rise in with the shared stagger (mockup ENTER_SEL covers `.table tbody` and `.grid3`).
+- T7 (api follow-up): `PlatformMeDto.centreBaseDomain` (required) answers `PlatformCentresService.centreBaseDomain()`, the same first `CENTRE_BASE_DOMAINS` entry every `webHost` is built from, so the subdomain suffix in the create dialog cannot drift from the real address when `PLATFORM_HOST` and the base domain differ (supersedes the `PLATFORM_HOST`-minus-first-label line above).
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.

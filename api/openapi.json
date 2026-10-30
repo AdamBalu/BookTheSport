@@ -2407,12 +2407,16 @@
           "lastName": {
             "type": "string",
             "nullable": true
+          },
+          "centreBaseDomain": {
+            "type": "string"
           }
         },
         "required": [
           "email",
           "firstName",
-          "lastName"
+          "lastName",
+          "centreBaseDomain"
         ]
       },
       "CentreAdminStatus": {

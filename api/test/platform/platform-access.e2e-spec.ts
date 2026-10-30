@@ -140,17 +140,18 @@ describe('Platform access (design §2, §12)', () => {
       const res = await api()
         .get(ME_URL)
         .set({ Host: platformHost, ...platformAdminToken() })
-      expect(res.status).toBe(200)
-      expect(res.body).toEqual({
+      const identity = {
         email: TEST_IDENTITIES['test-platform-admin'].email,
         firstName: 'Test',
         lastName: 'test-platform-admin',
-      })
+      }
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ ...identity, centreBaseDomain: TEST_BASE_DOMAIN })
       const account = await db.userAccount.findUniqueOrThrow({
         where: { keycloakSubject: TEST_IDENTITIES['test-platform-admin'].subject },
         select: { email: true, firstName: true, lastName: true },
       })
-      expect(account).toEqual(res.body)
+      expect(account).toEqual(identity)
     })
 
     it('answers the same 404 on a centre host as on the platform host for a centre admin (both directions)', async () => {

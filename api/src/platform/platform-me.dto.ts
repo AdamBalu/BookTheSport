@@ -10,4 +10,8 @@ export class PlatformMeDto {
 
   @ApiProperty({ type: String, nullable: true })
   lastName: string | null
+
+  /** The first `CENTRE_BASE_DOMAINS` entry: a centre without a custom domain is served at `<slug>.<it>`. */
+  @ApiProperty()
+  centreBaseDomain: string
 }

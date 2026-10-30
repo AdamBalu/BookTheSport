@@ -267,7 +267,7 @@ export class PlatformCentresService {
       tx,
       centres.map((centre) => centre.id),
     )
-    return this.mapper.mapArrayPlatformCentreToDto(centres, { adminStatuses, baseDomain: this.baseDomains()[0] ?? '' })
+    return this.mapper.mapArrayPlatformCentreToDto(centres, { adminStatuses, baseDomain: this.centreBaseDomain() })
   }
 
   /**
@@ -303,7 +303,7 @@ export class PlatformCentresService {
 
   /** The setup link returns to the centre's own web origin (custom domain first), sent by the calling platform admin. */
   private senderFor(centre: PlatformCentre): InvitationSender {
-    const host = centre.customDomain ?? `${centre.slug}.${this.baseDomains()[0] ?? ''}`
+    const host = centre.customDomain ?? `${centre.slug}.${this.centreBaseDomain()}`
     return { redirectUri: `${webOriginOf(this.config.publicWeb, host)}/`, actorSubject: this.actors.get().subject }
   }
 
@@ -353,6 +353,11 @@ export class PlatformCentresService {
   private identityProviderHosts(): string[] {
     const urls = [this.config.keycloakPublicOrigin, this.config.keycloakAdmin.baseUrl, this.config.oidcIssuer]
     return urls.flatMap((url) => (url === undefined || !URL.canParse(url) ? [] : [new URL(url).hostname]))
+  }
+
+  /** The first `CENTRE_BASE_DOMAINS` entry: a centre without a custom domain is served at `<slug>.<it>`. */
+  centreBaseDomain(): string {
+    return this.baseDomains()[0] ?? ''
   }
 
   private baseDomains(): string[] {

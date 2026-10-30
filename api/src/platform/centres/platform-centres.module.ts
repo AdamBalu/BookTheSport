@@ -27,5 +27,6 @@ import { PlatformCentresService } from './platform-centres.service'
   ],
   controllers: [PlatformCentresController],
   providers: [PlatformActor, PlatformCentreMapper, PlatformCentresService],
+  exports: [PlatformCentresService],
 })
 export class PlatformCentresModule {}
