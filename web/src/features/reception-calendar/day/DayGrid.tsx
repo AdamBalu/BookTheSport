@@ -9,6 +9,7 @@ import { useFlagText } from '../hover/useFlagText'
 import { useArrivals } from '../live/useArrivals'
 import { useCentreNow } from '../live/useCentreNow'
 
+import type { GridMove } from '../move/moveMode.types'
 import type { NewBookingTarget } from '../new/newBooking.model'
 import type { ReceptionDayDto } from 'src/api/model'
 
@@ -18,6 +19,7 @@ type DayGridProps = {
   readAt: number
   openId: string | null
   settled: boolean
+  move: GridMove
   onOpen: (bookingId: string) => void
   onClose: () => void
   onNew: (target: NewBookingTarget) => void
@@ -25,7 +27,7 @@ type DayGridProps = {
 
 // screen-reception-calendar: the day of one activity, its courts as columns over the opening day (CAL-1, BKG-17), the
 // courts' attribute icons in the header (RES-8, G-R5).
-export const DayGrid = ({ day, activityName, readAt, openId, settled, onOpen, onClose, onNew }: DayGridProps) => {
+export const DayGrid = ({ day, activityName, readAt, openId, settled, move, onOpen, onClose, onNew }: DayGridProps) => {
   const { t } = useTranslation()
   const attributesOf = useCourtAttributes()
   const flagOf = useFlagText()
@@ -45,6 +47,8 @@ export const DayGrid = ({ day, activityName, readAt, openId, settled, onOpen, on
       {
         key: resource.id,
         resourceId: resource.id,
+        resourceName: resource.name,
+        activityId: day.activityId,
         date: day.date,
         state: day.state,
         open: resource.open,
@@ -56,6 +60,7 @@ export const DayGrid = ({ day, activityName, readAt, openId, settled, onOpen, on
       rows,
       day.slotMinutes,
       columnNow,
+      move.moving,
     ),
   )
   const position = today ? nowPosition(rows, now.minute) : null
@@ -74,6 +79,8 @@ export const DayGrid = ({ day, activityName, readAt, openId, settled, onOpen, on
       arrived={arrived}
       settled={settled}
       openId={openId}
+      slotMinutes={day.slotMinutes}
+      move={move}
       flagOf={(column, booking) => flagOf(column.source, booking)}
       onSlot={(column, slot) => {
         onNew({

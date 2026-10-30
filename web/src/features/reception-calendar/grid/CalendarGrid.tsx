@@ -8,11 +8,16 @@ import { formatMinute } from 'src/utils/localTime'
 
 import { BookingHoverCard } from '../hover/BookingHoverCard'
 import { useHoverIntent } from '../hover/useHoverIntent'
+import { MoveGhosts } from '../move/MoveGhosts'
+import { movingMinutes } from '../move/moveMode.types'
+import { useBlockDrag } from '../move/useBlockDrag'
 import { BookingBlock } from './BookingBlock'
 import { Grid, Scroll } from './CalendarGrid.styles'
-import { type GridColumn, type GridItem, type GridRow, type GridSlot, isPast } from './gridLayout'
+import { area } from './gridArea'
+import { type GridColumn, type GridItem, type GridRow, type GridSlot, isPast, rowsOfMinutes } from './gridLayout'
 import { bookingNavKey, slotNavKey, useGridKeyboard } from './useGridKeyboard'
 
+import type { GridMove } from '../move/moveMode.types'
 import type { CalendarBookingDto } from 'src/api/model'
 
 const { receptionCalendar: cal, space } = mockupTokens
@@ -33,16 +38,13 @@ type CalendarGridProps = {
   arrived: ReadonlySet<string>
   settled: boolean
   openId: string | null
+  slotMinutes: number
+  move: GridMove
   flagOf: (column: GridColumn, booking: CalendarBookingDto) => string | null
   onSlot: (column: GridColumn, slot: GridSlot) => void
   onOpen: (bookingId: string) => void
   onEscape: () => void
 }
-
-const area = (column: number, row: number, rows = 1): CSSProperties => ({
-  gridColumn: column + 2,
-  gridRow: `${String(row + 2)} / span ${String(rows)}`,
-})
 
 const laned = (column: number, item: GridItem) =>
   ({
@@ -64,6 +66,8 @@ export const CalendarGrid = ({
   arrived,
   settled,
   openId,
+  slotMinutes,
+  move,
   flagOf,
   onSlot,
   onOpen,
@@ -77,6 +81,18 @@ export const CalendarGrid = ({
   const keyboard = useGridKeyboard(columns, root, () => {
     hover.close()
     onEscape()
+  })
+  const drag = useBlockDrag({
+    columns,
+    rows,
+    slotMinutes,
+    root,
+    move,
+    onBegin: (moving) => {
+      hover.close()
+      move.start(moving)
+    },
+    onLand: onOpen,
   })
   const boxed = coarse || (width > 0 && cal.timeColumn + columns.length * cal.columnMin > width)
   const hovered = columns
@@ -132,16 +148,17 @@ export const CalendarGrid = ({
                 booking={item.booking}
                 place={places[at] ?? ''}
                 past={isPast(item.booking, column.now)}
-                className={`${step(at)}${arrived.has(item.booking.id) ? ' arrive' : ''}${openId === item.booking.id ? ' open' : ''}`}
+                className={`${step(at)}${arrived.has(item.booking.id) ? ' arrive' : ''}${openId === item.booking.id ? ' open' : ''}${move.moving?.id === item.booking.id ? ' moving' : ''}`}
                 style={laned(at, item)}
                 navKey={bookingNavKey(item.booking.id)}
+                drag={drag.handlersOf(column, item, item.booking)}
                 tabIndex={keyboard.tabIndexOf(bookingNavKey(item.booking.id))}
                 onOpen={() => {
                   hover.close()
                   onOpen(item.booking.id)
                 }}
                 onHoverStart={(anchor) => {
-                  hover.start(item.booking.id, anchor)
+                  if (!move.moving) hover.start(item.booking.id, anchor)
                 }}
                 onHoverEnd={hover.end}
                 onKeyDown={keyboard.onKeyDown}
@@ -156,19 +173,36 @@ export const CalendarGrid = ({
               <button
                 key={navKey}
                 type="button"
-                className="plus"
+                className={move.moving ? 'plus fit' : 'plus'}
                 style={area(at, slot.row, slot.rows)}
                 data-nav={navKey}
                 tabIndex={keyboard.tabIndexOf(navKey)}
-                aria-label={t('receptionCalendar.slot', { time: formatMinute(slot.minute), place: places[at] ?? '' })}
+                aria-label={t(move.moving ? 'receptionBooking.move.here' : 'receptionCalendar.slot', {
+                  time: formatMinute(slot.minute),
+                  place: places[at] ?? '',
+                })}
                 onClick={() => {
-                  onSlot(column, slot)
+                  if (!move.moving) {
+                    onSlot(column, slot)
+                    return
+                  }
+                  move.pick({
+                    resourceId: column.source.resourceId,
+                    resourceName: column.source.resourceName,
+                    date: column.source.date,
+                    startMinute: slot.minute,
+                    startsAt: slot.startsAt,
+                    columnKey: column.source.key,
+                    row: slot.row,
+                    rows: rowsOfMinutes(movingMinutes(move.moving)),
+                  })
                 }}
                 onKeyDown={keyboard.onKeyDown}
               />
             )
           }),
         )}
+        <MoveGhosts columns={columns} move={move} over={drag.over} />
         {now && (
           <span
             className="now"

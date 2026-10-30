@@ -276,6 +276,9 @@
     "REFUND_TARGET_UNAVAILABLE": "Vracet peníze původní platební metodou půjde až po zapnutí online plateb.",
     "SLOT_UNAVAILABLE": "Tento termín se online rezervovat nedá.",
     "SLOT_TAKEN": "Tento termín si mezitím rezervoval někdo jiný.",
+    "BOOKING_CHANGED": "Rezervaci mezitím změnil někdo jiný.",
+    "BOOKING_NOT_MOVABLE": "Tuto rezervaci už přesunout nejde.",
+    "NO_SHOW_NOT_ALLOWED": "Tuto rezervaci teď nejde označit jako nedostavení.",
     "HOLD_EXPIRED": "Čas na dokončení rezervace vypršel.",
     "BOOKING_NOT_HELD": "Tahle rezervace už není podržená.",
     "PRICE_CHANGED": "Cena se mezitím změnila.",
@@ -2250,6 +2253,157 @@
       "customerRequired": "Vyberte zákazníka, nebo zadejte walk-in.",
       "loadFailed": "Údaje pro rezervaci se nepodařilo načíst.",
       "retry": "Zkusit znovu"
+    },
+    "action": {
+      "back": "Zpět"
+    },
+    "pick": {
+      "line": "Vyberte volný termín · {{name}}"
+    },
+    "panel": {
+      "title": "Rezervace",
+      "close": "Zavřít panel",
+      "loadError": "Rezervaci se nepodařilo načíst.",
+      "changed": "Rezervaci mezitím změnil někdo jiný. Zobrazujeme aktuální stav.",
+      "closureBanner": "Kurt je v tu dobu zavřený: {{reason}}. Přesuňte rezervaci, nebo ji zrušte bez poplatku.",
+      "outsideBanner": "Rezervace je mimo otevírací dobu kurtu. Přesuňte ji, nebo ji zrušte bez poplatku.",
+      "heldNote": "Zákazník právě dokončuje rezervaci online. Pokud ji nedokončí, čas se uvolní. Do té doby ji nelze měnit.",
+      "expiredNote": "Online rezervace nebyla dokončena včas. Čas je znovu volný.",
+      "importedNote": "Importovaná historie, jen ke čtení.",
+      "paid": "Zaplaceno",
+      "outstanding": "Zbývá zaplatit",
+      "payAtDesk": "Platba na recepci",
+      "payLater": "Platba později · splatná do konce hry",
+      "otherDebt": "navíc dluh {{amount}} na kartě zákazníka",
+      "feeIsDebt": "Poplatek je dluh na kartě zákazníka",
+      "move": "Přesunout",
+      "moveEnded": "Rezervace už skončila",
+      "noFeeTitle": "Bez poplatku",
+      "fee": "poplatek {{amount}}",
+      "asDebt": "{{amount}} jako dluh",
+      "becomesDebt": "{{amount}} se zapíše jako dluh zákazníka.",
+      "refundLocked": "vrácení {{amount}} zatím nelze",
+      "feeChanged": "Poplatek se mezitím změnil na {{amount}}. Zkontrolujte ho a potvrďte znovu.",
+      "badge": {
+        "paid": "Zaplaceno",
+        "partlyPaid": "Zbývá doplatit",
+        "unpaid": "Nezaplaceno",
+        "held": "Rezervuje online",
+        "cancelled": "Zrušeno",
+        "noShow": "Nedostavení",
+        "expired": "Vypršelo",
+        "completed": "Proběhlo",
+        "checkedIn": "Na místě"
+      },
+      "line": {
+        "court": "Kurt {{count}} min",
+        "imported": "Cena z původního systému",
+        "cancellationFee": "Storno poplatek",
+        "noShowFee": "Poplatek za nedostavení"
+      }
+    },
+    "strike": {
+      "count": "{{strikes}}. přestupek z {{limit}}",
+      "counts": "Pozdní storna a nedostavení",
+      "evenFree": "Přestupek se započítá i bez poplatku",
+      "reaches": "Tím dosáhne limitu. Online rezervace pak bude omezená."
+    },
+    "noShow": {
+      "title": "Označit nedostavení",
+      "done": "Označeno",
+      "notStarted": "Až po začátku hry",
+      "fee": "Poplatek {{fee}}",
+      "feeLabel": "Poplatek za nedostavení {{fee}}",
+      "freeLabel": "Bez poplatku za nedostavení",
+      "fromPayment": "Poplatek se uhradí ze zaplacené částky.",
+      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze aplikace zatím neumí, proto to teď nejde označit."
+    },
+    "cancel": {
+      "title": "Zrušit rezervaci",
+      "done": "Zrušeno",
+      "started": "Hra už začala · označte nedostavení",
+      "freeClosure": "Kurt je zavřený · bez poplatku",
+      "freeOutside": "Mimo otevírací dobu · bez poplatku",
+      "tier": "Méně než {{ahead}} předem",
+      "feeLabel": "Storno poplatek",
+      "closureCaption": "Kurt je v tu dobu zavřený: {{reason}}. Nezapočítá se jako přestupek.",
+      "outsideCaption": "Rezervace je mimo otevírací dobu kurtu. Nezapočítá se jako přestupek.",
+      "waive": "Prominout poplatek",
+      "waiveCaption": "Jen správce centra · bez přestupku",
+      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze aplikace zatím neumí, proto rezervaci teď nejde zrušit.",
+      "notAllowed": "Tuto rezervaci už zrušit nejde."
+    },
+    "move": {
+      "title": "Přesunout rezervaci",
+      "submit": "Přesunout",
+      "done": "Přesunuto",
+      "pick": "Vyberte nový termín",
+      "pickCaption": "Klikněte na zvýrazněné místo nebo rezervaci přetáhněte.",
+      "cancel": "Zrušit přesun",
+      "here": "Přesunout sem: {{time}}, {{place}}",
+      "ghost": "{{window}} · {{place}}",
+      "blocked": {
+        "taken": "Obsazeno",
+        "closed": "Zavřeno",
+        "past": "Už proběhlo"
+      },
+      "from": "Z",
+      "to": "Na",
+      "place": "{{when}} · {{place}}",
+      "oldPrice": "Původní cena",
+      "difference": "Rozdíl",
+      "newPrice": "Nová cena",
+      "samePrice": "stejná cena",
+      "toPay": "+{{amount}} k doplacení",
+      "less": "−{{amount}}",
+      "priceChanged": "Cena se mezitím změnila na {{amount}}. Zkontrolujte ji a potvrďte znovu.",
+      "refundLocked": "Rozdíl {{amount}} by se musel vrátit. Vracet peníze aplikace zatím neumí, proto tento přesun teď nejde."
+    },
+    "history": {
+      "title": "Historie",
+      "who": "{{actor}} · {{when}}",
+      "fee": "poplatek {{amount}}",
+      "noFee": "bez poplatku",
+      "createdOnline": "Vytvořeno online, drženo",
+      "createdAtDesk": {
+        "confirmed_unpaid": "Vytvořeno na recepci, nezaplaceno",
+        "confirmed_paid": "Vytvořeno na recepci, zaplaceno",
+        "held": "Vytvořeno na recepci",
+        "checked_in": "Vytvořeno na recepci",
+        "completed": "Vytvořeno na recepci",
+        "cancelled": "Vytvořeno na recepci",
+        "no_show": "Vytvořeno na recepci",
+        "expired": "Vytvořeno na recepci"
+      },
+      "status": {
+        "held": "Drženo",
+        "confirmed_unpaid": "Potvrzeno, nezaplaceno",
+        "confirmed_paid": "Potvrzeno, zaplaceno",
+        "checked_in": "Na místě",
+        "completed": "Proběhlo",
+        "cancelled": "Zrušeno",
+        "no_show": "Nedostavení",
+        "expired": "Vypršelo, nedokončeno"
+      },
+      "cancelledByCustomer": "Zrušeno zákazníkem · {{fee}}",
+      "cancelledAtDesk": "Zrušeno na recepci · {{fee}}",
+      "cancelledClosure": "Zrušeno bez poplatku · kurt zavřený",
+      "cancelledOutside": "Zrušeno bez poplatku · mimo otevírací dobu",
+      "noShow": "Nedostavení · {{fee}}",
+      "waived": "Poplatek {{amount}} prominut",
+      "moved": "Přesunuto z {{from}} na {{to}}",
+      "place": "{{resource}} · {{time}}",
+      "placeDay": "{{resource}} · {{day}} {{time}}",
+      "released": "Uvolněno, zákazník rezervaci nedokončil",
+      "limitLifted": "Omezení zrušeno",
+      "imported": "Importováno z původního systému",
+      "actor": {
+        "customer": "Zákazník online",
+        "staff": "Recepce",
+        "platform_admin": "Podpora",
+        "system": "Systém",
+        "import": "Import"
+      }
     }
   },
   "receptionCalendar": {

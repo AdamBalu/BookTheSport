@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
+import { Button, useMediaQuery } from '@mui/material'
 
 import { useCalendarGetActivities } from 'src/api/endpoints/reception-calendar/reception-calendar'
+import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { PlusIcon } from 'src/components/icons/icons'
@@ -13,16 +14,24 @@ import { HiddenText } from 'src/components/visuallyHidden'
 
 import { CalendarError, NoActivity } from './CalendarStates'
 import { DayView } from './day/DayView'
+import { BookingPanel } from './detail/BookingPanel'
+import { usePanelRefresh } from './detail/usePanelRefresh'
 import { GridSkeleton } from './grid/GridSkeleton'
+import { MoveConfirmDialog } from './move/MoveConfirmDialog'
+import { MoveNote } from './move/MoveNote'
+import { useMoveMode } from './move/useMoveMode'
 import { NewBookingDialog } from './new/NewBookingDialog'
+import { PickCustomerNotice } from './PickCustomerNotice'
 import { HeaderRow } from './ReceptionCalendarView.styles'
 import { useCalendarParams } from './useCalendarParams'
+import { usePickCustomer } from './usePickCustomer'
 import { WeekView } from './week/WeekView'
 
 import type { NewBookingTarget } from './new/newBooking.model'
 
 // screen-reception-calendar, -calendar-full, -week: the desk search and "Nová rezervace" above the day of one sport
-// (or the week of one court). A block opens the booking's panel through the `booking` parameter (T10 draws it).
+// (or the week of one court). A block opens the booking's panel through the `booking` parameter; move mode and the
+// customer preselected from a card span the day and the week, so they live here.
 export const ReceptionCalendarView = () => {
   const { t } = useTranslation()
   const activities = useCalendarGetActivities()
@@ -32,6 +41,28 @@ export const ReceptionCalendarView = () => {
   const { showLoader } = useLoaderVisibility(activities.isPending)
   const [target, setTarget] = useState<NewBookingTarget | null>(null)
   const { activity } = params
+  const move = useMoveMode()
+  const pick = usePickCustomer()
+  const { reload } = usePanelRefresh()
+  const wide = useMediaQuery(`(min-width: ${px(mockupTokens.receptionCalendar.panelWide)})`, { noSsr: true })
+  // The panel of the booking someone else just changed says so (G-R23).
+  const [changedId, setChangedId] = useState<string | null>(null)
+  const { bookingId } = params
+  const moving = move.grid.moving !== null && move.grid.moving.id === bookingId
+  const openNew = (next: NewBookingTarget) => {
+    setTarget(pick.picked ? { ...next, customer: pick.picked } : next)
+    if (pick.picked) pick.clear()
+  }
+  const closePanel = () => {
+    move.end()
+    setChangedId(null)
+    params.update({ booking: null })
+  }
+  const onChanged = (id: string) => {
+    reload(id)
+    move.end()
+    setChangedId(id)
+  }
 
   const body = () => {
     if (activities.isError) return <CalendarError onRetry={() => void activities.refetch()} />
@@ -48,14 +79,58 @@ export const ReceptionCalendarView = () => {
         today={params.today}
         openId={params.bookingId}
         settled={settled}
+        move={move.grid}
+        notice={
+          <>
+            {pick.picked && (
+              <PickCustomerNotice name={`${pick.picked.firstName} ${pick.picked.lastName}`} onCancel={pick.clear} />
+            )}
+            {moving && !wide && <MoveNote onCancel={move.end} />}
+          </>
+        }
+        panel={
+          bookingId && (
+            <BookingPanel
+              key={bookingId}
+              bookingId={bookingId}
+              changed={changedId === bookingId}
+              moving={moving}
+              onClose={closePanel}
+              onMove={(booking) => {
+                setChangedId(null)
+                move.grid.start({
+                  id: booking.id,
+                  version: booking.version,
+                  activityId: booking.activity.id,
+                  customerName: booking.customer.name,
+                  resourceId: booking.resource.id,
+                  resourceName: booking.resource.name,
+                  date: booking.date,
+                  startMinute: booking.startMinute,
+                  endMinute: booking.endMinute,
+                })
+              }}
+              onCancelMove={move.end}
+              onChanged={() => {
+                setChangedId(bookingId)
+              }}
+              onAct={() => {
+                setChangedId(null)
+              }}
+            />
+          )
+        }
         onChange={params.update}
-        onOpen={(bookingId) => {
-          params.update({ booking: bookingId })
+        onOpen={(id) => {
+          if (move.grid.moving && move.grid.moving.id !== id) move.end()
+          setChangedId(null)
+          params.update({ booking: id })
         }}
         onClose={() => {
-          params.update({ booking: null })
+          if (move.grid.moving) move.end()
+          else closePanel()
         }}
-        onNew={setTarget}
+        onNew={openNew}
       />
     )
   }
@@ -70,7 +145,7 @@ export const ReceptionCalendarView = () => {
             size="small"
             startIcon={<PlusIcon />}
             onClick={() => {
-              setTarget({ activityId: activity.id, date: params.date })
+              openNew({ activityId: activity.id, date: params.date })
             }}
           >
             {t('receptionCalendar.newBooking')}
@@ -83,6 +158,16 @@ export const ReceptionCalendarView = () => {
         onClose={() => {
           setTarget(null)
         }}
+      />
+      <MoveConfirmDialog
+        moving={move.grid.moving}
+        target={move.grid.target}
+        preview={move.preview}
+        onBack={move.back}
+        onDone={move.end}
+        onTaken={move.taken}
+        onChanged={onChanged}
+        onRepreview={move.repreview}
       />
     </PageStack>
   )

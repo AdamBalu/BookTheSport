@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 
 import { CardPaperButton } from 'src/components/PaperButton'
 
@@ -10,6 +11,7 @@ import type { CustomerCardDto } from 'src/api/model'
 // The header's action row (mockup .row.wrap of .btn.secondary); hidden while no action is visible (D2) or for support.
 export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const actions = card.viewer.support ? [] : cardActions.filter((action) => action.visible(card))
   if (actions.length === 0) return null
   return (
@@ -20,7 +22,7 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
           size="small"
           startIcon={action.icon}
           onClick={() => {
-            action.onSelect(card)
+            action.onSelect(card, navigate)
           }}
         >
           {t(action.labelKey)}

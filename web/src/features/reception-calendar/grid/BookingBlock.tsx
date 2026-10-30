@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
 import { formatWindow } from 'src/utils/bookingFormat'
 
+import type { BlockDragHandlers } from '../move/useBlockDrag'
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent } from 'react'
 import type { CalendarBookingDto } from 'src/api/model'
 
@@ -14,6 +15,7 @@ type BookingBlockProps = {
   style: CSSProperties
   tabIndex: number
   navKey: string
+  drag: BlockDragHandlers
   onOpen: () => void
   onHoverStart: (anchor: HTMLElement) => void
   onHoverEnd: () => void
@@ -52,6 +54,7 @@ export const BookingBlock = ({
   style,
   tabIndex,
   navKey,
+  drag,
   onOpen,
   onHoverStart,
   onHoverEnd,
@@ -81,6 +84,7 @@ export const BookingBlock = ({
       onFocus={start}
       onBlur={onHoverEnd}
       onKeyDown={onKeyDown}
+      {...drag}
     >
       <span className="nm" aria-hidden>
         <span>{booking.customerName}</span>

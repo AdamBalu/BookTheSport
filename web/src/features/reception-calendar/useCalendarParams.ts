@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 
 import { useCentre } from 'src/centre/useCentre'
 import { readDevice, writeDevice } from 'src/utils/deviceStorage'
@@ -16,9 +16,11 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/u
 const ACTIVITY_KEY = 'bts-reception-activity'
 
 // The calendar's state lives in the URL, ids and dates only (§11): view, date, activity, the week's court and the
-// open panel's booking. A change replaces the history entry, so the back button leaves the calendar.
+// open panel's booking. A change replaces the history entry and keeps its state (a preselected customer), so the back
+// button leaves the calendar.
 export const useCalendarParams = (activities: readonly ReceptionActivityDto[]) => {
   const [search, setSearch] = useSearchParams()
+  const { state } = useLocation() as { state: unknown }
   const { timezone } = useCentre()
   const today = centreToday(timezone)
   const dateParam = search.get('date')
@@ -38,7 +40,7 @@ export const useCalendarParams = (activities: readonly ReceptionActivityDto[]) =
         }
         return next
       },
-      { replace: true },
+      { replace: true, state },
     )
   }
 

@@ -118,8 +118,16 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
 - [ ] **Live:** keep the calendar open. In another browser, as `test-customer`, start booking a free Squash time today. Within 5 seconds a dashed block "Rezervuje online" rises into place; nothing else moves. Hover it to see "Drženo do". When the checkout is cancelled, the block goes away.
 - [ ] **Closures:** next Wednesday, Kurt 4 has the striped "Oprava podlahy" with two bookings beside it, ringed with a warning mark. Their card names the closure.
 - [ ] **The week:** "Týden" + Tenis + Kurt 1 shows this week's 12 bookings, today's column tinted. ‹ › move by a week.
-- [ ] **Keyboard:** Tab into the grid, then use the arrows. Enter on a free cell opens the dialog. Enter on a block marks it open (the panel itself comes with the next step); Esc clears it.
-- [ ] **Tablet** (768 px with touch, or a real tablet): rows are taller (44 px), and many courts scroll sideways with the times staying in place.
+- [ ] **Keyboard:** Tab into the grid, then use the arrows. Enter on a free cell opens the dialog. Enter on a block opens its panel; Esc closes it.
+- [ ] **Tablet** (768 px with touch, or a real tablet): rows are taller (44 px), and many courts scroll sideways with the times staying in place. The booking panel slides in from the right over the grid. Hold a block for a moment to drag it.
+- [ ] **The panel:** click Karel Svoboda on Squash, Kurt 5, 9:00 on the seeded Monday (the second Monday from the seed run; 9 November after a seed on 31 October). It shows "Zaplaceno", the phone, what was paid and the history. The customer row opens their card. "Zrušit rezervaci" is locked: the app cannot return money yet.
+- [ ] **Moving:** "Přesunout" tints where the booking fits. Click Kurt 5 18:00. The dialog shows "+100 Kč k doplacení" and the new price counting up. Confirm. The panel shows "Zbývá zaplatit 100 Kč" and "Přesunuto z Kurt 5 · 9:00 na Kurt 5 · 18:00". Esc or "Zrušit přesun" leaves move mode; the day can change meanwhile.
+- [ ] **Dragging:** drag a block to another court. The ghost snaps to the grid and turns red with "Obsazeno" over a taken time, and dropping there springs it back.
+- [ ] **Time just taken:** pick a target, then book that time in another browser before confirming. A toast says it is taken, the day refreshes and you can pick another.
+- [ ] **No-show:** on a booking that has started, "Označit nedostavení" shows the fee, "se zapíše jako dluh" and "1. přestupek z 2". Before the start it is locked with "Až po začátku hry".
+- [ ] **Cancel:** on next Wednesday's Kurt 4 booking under "Oprava podlahy" the panel asks to move or cancel free, and the cancel is free with no strike. On a booking less than a day ahead it shows the fee and the strike.
+- [ ] **Waiving** (as `test-centre-admin`): the cancel dialog has "Prominout poplatek". Turned on, the fee is struck through and the strike goes; the history shows "Poplatek … prominut". `test-reception` has no such switch.
+- [ ] **From a customer's card:** open Eva Svobodová, "Nová rezervace". The calendar says "Vyberte volný termín · Eva Svobodová", also after changing the day. A free cell opens the dialog with Eva picked. "Zrušit" forgets her.
 
 ### Booking (signed out, then as the customer accounts)
 

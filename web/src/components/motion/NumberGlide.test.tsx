@@ -33,6 +33,16 @@ describe('NumberGlide', () => {
     vi.useRealTimers()
   })
 
+  it('glides on arrival from `from`', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    mockViewport('desktop')
+    renderWithProviders(<NumberGlide value={400} from={300} format={(value) => `${String(value)} Kč`} />)
+    expect(screen.getByText('300 Kč')).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(600))
+    expect(screen.getByText('400 Kč')).toBeInTheDocument()
+  })
+
   it('counts to the new value over the enter duration', async () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
     mockViewport('desktop')

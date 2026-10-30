@@ -8,6 +8,7 @@ import { useFlagText } from '../hover/useFlagText'
 import { useArrivals } from '../live/useArrivals'
 import { useCentreNow } from '../live/useCentreNow'
 
+import type { GridMove } from '../move/moveMode.types'
 import type { NewBookingTarget } from '../new/newBooking.model'
 import type { ReceptionWeekDto } from 'src/api/model'
 
@@ -16,6 +17,7 @@ type WeekGridProps = {
   readAt: number
   openId: string | null
   settled: boolean
+  move: GridMove
   onOpen: (bookingId: string) => void
   onClose: () => void
   onNew: (target: NewBookingTarget) => void
@@ -23,7 +25,7 @@ type WeekGridProps = {
 
 // screen-reception-week (CAL-5): one court's seven days as columns, today tinted with the now line, a closed day one
 // striped block (G-R10); every slot's "+" spans the activity's slot on the half-hour rows.
-export const WeekGrid = ({ week, readAt, openId, settled, onOpen, onClose, onNew }: WeekGridProps) => {
+export const WeekGrid = ({ week, readAt, openId, settled, move, onOpen, onClose, onNew }: WeekGridProps) => {
   const { t, i18n } = useTranslation()
   const flagOf = useFlagText()
   const now = useCentreNow(week.serverNow, readAt)
@@ -37,6 +39,8 @@ export const WeekGrid = ({ week, readAt, openId, settled, onOpen, onClose, onNew
       {
         key: day.date,
         resourceId: week.resource.id,
+        resourceName: week.resource.name,
+        activityId: week.activityId,
         date: day.date,
         state: day.state,
         open: day.open,
@@ -48,6 +52,7 @@ export const WeekGrid = ({ week, readAt, openId, settled, onOpen, onClose, onNew
       rows,
       week.slotMinutes,
       { pastDay: now !== null && day.date < now.date, minute: now?.date === day.date ? now.minute : null },
+      move.moving,
     ),
   )
   const todayColumn = week.days.findIndex((day) => day.date === now?.date)
@@ -67,6 +72,8 @@ export const WeekGrid = ({ week, readAt, openId, settled, onOpen, onClose, onNew
       arrived={arrived}
       settled={settled}
       openId={openId}
+      slotMinutes={week.slotMinutes}
+      move={move}
       flagOf={(column, booking) => flagOf(column.source, booking)}
       onSlot={(column, slot) => {
         onNew({

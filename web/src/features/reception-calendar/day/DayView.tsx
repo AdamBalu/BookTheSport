@@ -16,6 +16,7 @@ import { CalendarDateRow } from '../CalendarDateRow'
 import { CalendarLegend } from '../CalendarLegend'
 import { CalendarError, ClosedDay } from '../CalendarStates'
 import { DayTitlePicker } from '../DayTitlePicker'
+import { GridAndPanel } from '../detail/BookingPanel.styles'
 import { GridSkeleton } from '../grid/GridSkeleton'
 import { STAMP_POLL, useCalendarStamp, VIEW_REFRESH } from '../live/useCalendarStamp'
 import { ViewSwitch } from '../ViewSwitch'
@@ -33,6 +34,9 @@ export const DayView = ({
   today,
   openId,
   settled,
+  move,
+  panel,
+  notice,
   onChange,
   onOpen,
   onClose,
@@ -79,6 +83,7 @@ export const DayView = ({
         readAt={day.dataUpdatedAt}
         openId={openId}
         settled={settled}
+        move={move}
         onOpen={onOpen}
         onClose={onClose}
         onNew={onNew}
@@ -123,7 +128,11 @@ export const DayView = ({
         />
       </CalendarDateRow>
       <CalendarLegend />
-      {body()}
+      {notice}
+      <GridAndPanel>
+        {body()}
+        {panel}
+      </GridAndPanel>
     </>
   )
 }

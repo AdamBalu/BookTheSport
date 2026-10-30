@@ -1,0 +1,101 @@
+import { useTranslation } from 'react-i18next'
+
+import { useMoney } from 'src/centre/useMoney'
+import { tierThreshold } from 'src/utils/bookingFormat'
+import { formatPercent } from 'src/utils/percent'
+
+import type { ReceptionBookingDto, StaffCancelPreviewDto } from 'src/api/model'
+
+type Preview = { refundMinor: number; refundAllowed: boolean }
+
+// A refund this viewer may not make: the action is refused before it is confirmed (G-R19, G-R22).
+export const refundLocked = (preview: Preview) => preview.refundMinor > 0 && !preview.refundAllowed
+
+const DOT = ' · '
+
+// How the panel writes a booking's state and what its actions would cost. Every figure is the api's.
+export const usePanelCopy = () => {
+  const { t, i18n } = useTranslation()
+  const money = useMoney()
+
+  const strike = ({ strike: preview }: { strike: ReceptionBookingDto['actions']['noShow']['strike'] }) =>
+    preview.ruleOn && preview.adds
+      ? t('receptionBooking.strike.count', { strikes: preview.strikesAfter, limit: preview.limitCount })
+      : null
+
+  const refundPart = (preview: Preview) =>
+    refundLocked(preview) ? t('receptionBooking.panel.refundLocked', { amount: money(preview.refundMinor) }) : null
+
+  const join = (parts: readonly (string | null)[]) => parts.filter((part) => part !== null).join(DOT)
+
+  const tier = (minutes: number | null) => {
+    if (minutes === null) return null
+    const threshold = tierThreshold(minutes)
+    return t('receptionBooking.cancel.tier', {
+      ahead: t(`bookingRules.unit.${threshold.unit}`, { count: threshold.count }),
+    })
+  }
+
+  return {
+    noShowFee: ({ actions: { noShow } }: ReceptionBookingDto) =>
+      noShow.feeKind === 'percent' ? formatPercent(noShow.feeValue, i18n.language) : money(noShow.feeValue),
+
+    noShowCaption: (booking: ReceptionBookingDto) => {
+      const { noShow } = booking.actions
+      if (noShow.reason === 'not_started') return t('receptionBooking.noShow.notStarted')
+      return join([
+        noShow.feeMinor > 0
+          ? t('receptionBooking.noShow.fee', {
+              fee:
+                noShow.feeKind === 'percent' ? formatPercent(noShow.feeValue, i18n.language) : money(noShow.feeValue),
+            })
+          : t('receptionBooking.panel.noFeeTitle'),
+        noShow.debtMinor > 0 ? t('receptionBooking.panel.asDebt', { amount: money(noShow.debtMinor) }) : null,
+        strike(noShow),
+        refundPart(noShow),
+      ])
+    },
+
+    cancelCaption: (booking: ReceptionBookingDto) => {
+      const { cancel } = booking.actions
+      if (cancel.reason === 'started') return t('receptionBooking.cancel.started')
+      if (cancel.free === 'closure') return t('receptionBooking.cancel.freeClosure')
+      if (cancel.free === 'outside_hours') return t('receptionBooking.cancel.freeOutside')
+      return join([
+        cancel.feeMinor > 0 ? tier(cancel.tierBeforeStartMinutes) : null,
+        cancel.feeMinor === 0 ? t('receptionBooking.panel.noFeeTitle') : null,
+        cancel.debtMinor > 0
+          ? t('receptionBooking.panel.asDebt', { amount: money(cancel.debtMinor) })
+          : cancel.feeMinor > 0
+            ? t('receptionBooking.panel.fee', { amount: money(cancel.feeMinor) })
+            : null,
+        refundPart(cancel),
+      ])
+    },
+
+    // The fee row of the cancel dialog ("Méně než 12 h předem", "Bez poplatku").
+    cancelFeeLabel: (cancel: StaffCancelPreviewDto) =>
+      cancel.feeMinor > 0
+        ? (tier(cancel.tierBeforeStartMinutes) ?? t('receptionBooking.cancel.feeLabel'))
+        : t('receptionBooking.panel.noFeeTitle'),
+
+    moveCaption: ({ actions: { move } }: ReceptionBookingDto) =>
+      move.reason === 'ended' ? t('receptionBooking.panel.moveEnded') : null,
+
+    // The caption under the money: how it will be paid and what else the customer owes, or what the fee became.
+    moneyCaption: (booking: ReceptionBookingDto) => {
+      const hasFee = booking.lines.some((line) => line.kind === 'no_show_fee' || line.kind === 'cancellation_fee')
+      if (hasFee) return booking.payment.outstandingMinor > 0 ? t('receptionBooking.panel.feeIsDebt') : null
+      if (booking.status === 'cancelled') return null
+      const way =
+        booking.payment.outstandingMinor > 0
+          ? t(booking.payLater ? 'receptionBooking.panel.payLater' : 'receptionBooking.panel.payAtDesk')
+          : null
+      const debt =
+        booking.customerDebtMinor > 0
+          ? t('receptionBooking.panel.otherDebt', { amount: money(booking.customerDebtMinor) })
+          : null
+      return join([way, debt]) || null
+    },
+  }
+}

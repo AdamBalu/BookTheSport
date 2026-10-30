@@ -1,8 +1,8 @@
-import { generatePath, Route, Routes } from 'react-router'
+import { generatePath, Route, Routes, useLocation } from 'react-router'
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE, RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
 import { freezeDate } from 'src/test/clock'
 import {
   blockHandler,
@@ -231,5 +231,29 @@ describe('CustomerCardView', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
     expect(screen.getByRole('button', { name: 'Booking history (46)' })).toBeInTheDocument()
+  })
+})
+
+describe('the action row (G-R26)', () => {
+  it('sends reception to the calendar with the customer preselected, not in the URL', async () => {
+    let state: unknown = null
+    const CalendarProbe = () => {
+      state = (useLocation() as { state: unknown }).state
+      return <p>Calendar page</p>
+    }
+    server.use(cardHandler(() => evaCard()))
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route path={CUSTOMER_ROUTE} element={<CustomerCardView />} />
+        <Route path={RECEPTION_CALENDAR_ROUTE} element={<CalendarProbe />} />
+      </Routes>,
+      { route: generatePath(CUSTOMER_ROUTE, { customerId: EVA_ID }) },
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'New booking' }))
+
+    expect(await screen.findByText('Calendar page')).toBeInTheDocument()
+    expect(state).toEqual({ pickCustomerId: EVA_ID })
   })
 })

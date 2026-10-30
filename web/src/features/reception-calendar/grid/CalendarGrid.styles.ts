@@ -14,6 +14,9 @@ const ring = (width: number, color: string) => `inset 0 0 0 ${px(width)} ${color
 // A block that arrived by a live update rises 8 px once (G-R8); nothing else re-animates.
 const arrive = keyframes`from { opacity: 0; transform: translateY(${px(motion.surfaceRise)}); }`
 
+// A ghost that could not land returns to its block from the target's offset (G-R20).
+const springBack = keyframes`from { transform: translate(var(--dx), var(--dy)); }`
+
 // Blocks enter column by column on the first view only (design-language §5.3; classes s0 … s8).
 const entering = (settled: boolean): CSSObject =>
   settled
@@ -32,6 +35,7 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
   '@media (pointer: coarse)': { '--rh': px(cal.rowHeightTouch) },
   display: 'grid',
   position: 'relative',
+  isolation: 'isolate',
   gridTemplateColumns: `${px(cal.timeColumn)} repeat(${String(columns)}, minmax(${px(cal.columnMin)}, 1fr))`,
   gridAutoRows: 'var(--rh)',
   gridTemplateRows: 'auto',
@@ -70,6 +74,7 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
     '&.half': { borderTopStyle: 'dashed' },
   },
   '& .ln': {
+    pointerEvents: 'none',
     borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}`,
     borderLeft: `${px(space.hairline)} solid ${theme.vars.palette.divider}`,
     '&.half': { borderTopStyle: 'dashed' },
@@ -101,6 +106,11 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
     '&:hover::after, &:focus-visible::after': { opacity: 1 },
     '&:focus-visible': { outline: 'none' },
     '&:focus-visible::after': { boxShadow: ring(space.focusRing, theme.vars.palette.primary.main) },
+    // Mockup .slot.fit: where the moved booking fits, the whole cell tinted and no "+".
+    '&.fit': { zIndex: -1, backgroundColor: theme.vars.palette.accentTint },
+    '&.fit::after': { content: 'none' },
+    '&.fit:focus-visible': { outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.main}`, zIndex: 3 },
+    '&.fit:hover': { backgroundColor: theme.vars.palette.successTint },
   },
   '& .bk': {
     position: 'relative',
@@ -178,13 +188,40 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
       boxShadow: ring(space.ring, theme.vars.palette.warning.main),
     },
     '&.past': { opacity: cal.pastOpacity },
+    // Mockup .bk.moving: the booking being moved stays in place, dashed.
+    '&.moving': {
+      opacity: cal.pastOpacity,
+      boxShadow: 'none',
+      border: `${px(space.ring)} dashed ${theme.vars.palette.primary.main}`,
+      padding: theme.spacing(cal.blockPadY / 2 - space.ring / 2, cal.blockPadX / 2 - space.ring / 2),
+    },
+    // Mockup .bk.ghost: the booking at its target, snapped to the slot grid; red over a place it cannot go.
+    '&.ghost': {
+      zIndex: 31,
+      pointerEvents: 'none',
+      backgroundColor: theme.vars.palette.background.paper,
+      boxShadow: `${ring(space.ring, theme.vars.palette.primary.main)}, ${theme.vars.palette.shadow.popover}`,
+      '& .sub': { color: theme.vars.palette.accentStrong },
+    },
+    '&.ghost.bad': {
+      backgroundColor: theme.vars.palette.dangerTint,
+      boxShadow: `${ring(space.ring, theme.vars.palette.error.main)}, ${theme.vars.palette.shadow.popover}`,
+      '& .sub': { color: theme.vars.palette.error.main },
+    },
+    '&.ghost.bounce': {
+      animation: `${springBack} ${String(motion.enter)}ms ${motion.ease} both`,
+      [`@media ${reducedMotionQuery}`]: enterAnimation(0),
+    },
     '&.past:hover, &.past.open, &.past:focus-visible': { opacity: 1 },
     '&.open': { boxShadow: ring(space.focusRing, theme.vars.palette.primary.main), zIndex: 30 },
+    '&.moving.open': { boxShadow: 'none' },
     '&.arrive': {
       animation: `${arrive} ${String(motion.enter)}ms ${motion.ease} backwards`,
       [`@media ${reducedMotionQuery}`]: enterAnimation(0),
     },
     [`@media ${reducedMotionQuery}`]: { '&:active': { transform: 'none' } },
+    userSelect: 'none',
+    WebkitTouchCallout: 'none',
     // A shortest block fills its 44 px row on a touch screen (NFR-5).
     '@media (pointer: coarse)': { marginBlock: 0 },
   },

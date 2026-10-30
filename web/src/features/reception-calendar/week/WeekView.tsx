@@ -16,6 +16,7 @@ import { CalendarDateRow } from '../CalendarDateRow'
 import { CalendarLegend } from '../CalendarLegend'
 import { CalendarError } from '../CalendarStates'
 import { DayTitlePicker } from '../DayTitlePicker'
+import { GridAndPanel } from '../detail/BookingPanel.styles'
 import { GridSkeleton } from '../grid/GridSkeleton'
 import { STAMP_POLL, useCalendarStamp, VIEW_REFRESH } from '../live/useCalendarStamp'
 import { ViewSwitch } from '../ViewSwitch'
@@ -38,6 +39,9 @@ export const WeekView = ({
   today,
   openId,
   settled,
+  move,
+  panel,
+  notice,
   onChange,
   onOpen,
   onClose,
@@ -92,6 +96,7 @@ export const WeekView = ({
         readAt={week.dataUpdatedAt}
         openId={openId}
         settled={settled}
+        move={move}
         onOpen={onOpen}
         onClose={onClose}
         onNew={onNew}
@@ -145,7 +150,11 @@ export const WeekView = ({
         />
       </CalendarDateRow>
       <CalendarLegend />
-      {body()}
+      {notice}
+      <GridAndPanel>
+        {body()}
+        {panel}
+      </GridAndPanel>
     </>
   )
 }

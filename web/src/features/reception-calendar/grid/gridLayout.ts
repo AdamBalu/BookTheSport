@@ -1,3 +1,5 @@
+import { type MovingBooking, movingMinutes } from '../move/moveMode.types'
+
 import type {
   CalendarBookingDto,
   CalendarClosureDto,
@@ -95,6 +97,8 @@ export const laneLayout = <T extends Placed>(items: readonly T[]): Laned<T>[] =>
 export type ColumnSource = {
   key: string
   resourceId: string
+  resourceName: string
+  activityId: string
   date: string
   state: CalendarDayState
   open: readonly CalendarMinuteRangeDto[]
@@ -137,25 +141,51 @@ const placed = (rows: readonly GridRow[], startMinute: number, endMinute: number
   return { row, rows: Math.max(1, rowEnd(rows, row, endMinute) - row) }
 }
 
-// A slot's "+": inside the court's staff-bookable time, free of bookings that hold time, and from the slot that
-// contains now on (§2.3); past days have none (G-R6).
-const freeSlots = (source: ColumnSource, rows: readonly GridRow[], slotMinutes: number, now: ColumnNow) =>
-  now.pastDay
-    ? []
-    : source.grid.flatMap((slot) => {
-        const end = slot.minute + slotMinutes
-        if (!within(source.bookable, slot.minute, end)) return []
-        if (now.minute !== null && end <= now.minute) return []
-        const taken = source.bookings.some(
-          (booking) => holdsTime(booking) && booking.startMinute < end && slot.minute < booking.endMinute,
-        )
-        if (taken) return []
-        const keyed = rows.findIndex((row) => row.startsAt === slot.startsAt)
-        const row = keyed >= 0 ? keyed : rowAt(rows, slot.minute)
-        return row < rows.length
-          ? [{ row, rows: slotMinutes / ROW_MINUTES, minute: slot.minute, startsAt: slot.startsAt }]
-          : []
-      })
+// What a slot start means for the booking being moved (or a new slot's length): the time is gone, closed, taken, or it
+// fits; `same` is where the moved booking already is. From the slot that contains now on, in staff-bookable time (§2.3).
+export type SlotFit = 'fit' | 'same' | 'taken' | 'closed' | 'past'
+
+const slotFit = (
+  source: ColumnSource,
+  minute: number,
+  slotMinutes: number,
+  now: ColumnNow,
+  moving: MovingBooking | null,
+): SlotFit => {
+  // A move stays within the booking's activity (§2.4), also where courts are shared.
+  if (moving && moving.activityId !== source.activityId) return 'closed'
+  const end = minute + (moving ? movingMinutes(moving) : slotMinutes)
+  if (now.pastDay || (now.minute !== null && minute + slotMinutes <= now.minute)) return 'past'
+  if (!within(source.bookable, minute, end)) return 'closed'
+  const taken = source.bookings.some(
+    (booking) =>
+      booking.id !== moving?.id && holdsTime(booking) && booking.startMinute < end && minute < booking.endMinute,
+  )
+  if (taken) return 'taken'
+  const same = moving?.resourceId === source.resourceId && moving.date === source.date && moving.startMinute === minute
+  return same ? 'same' : 'fit'
+}
+
+const slotRow = (rows: readonly GridRow[], slot: CalendarGridRowDto) => {
+  const keyed = rows.findIndex((row) => row.startsAt === slot.startsAt)
+  return keyed >= 0 ? keyed : rowAt(rows, slot.minute)
+}
+
+// A slot's "+", or while a booking moves a tinted cell where it fits (G-R20); past days have none (G-R6).
+const openSlots = (
+  source: ColumnSource,
+  rows: readonly GridRow[],
+  slotMinutes: number,
+  now: ColumnNow,
+  moving: MovingBooking | null,
+) =>
+  source.grid.flatMap((slot) => {
+    if (slotFit(source, slot.minute, slotMinutes, now, moving) !== 'fit') return []
+    const row = slotRow(rows, slot)
+    return row < rows.length
+      ? [{ row, rows: slotMinutes / ROW_MINUTES, minute: slot.minute, startsAt: slot.startsAt }]
+      : []
+  })
 
 // One column of a grid (a court of the day, a day of the week's court): closed rows striped, closures and bookings
 // placed in lanes, a closed day as one "Zavřeno" block (G-R10), the free slots.
@@ -164,6 +194,7 @@ export const layoutColumn = (
   rows: readonly GridRow[],
   slotMinutes: number,
   now: ColumnNow,
+  moving: MovingBooking | null = null,
 ): GridColumn => {
   const closedDay = source.state === 'closed' && source.open.length === 0
   const blocks: Block[] = [
@@ -185,6 +216,56 @@ export const layoutColumn = (
     now,
     off: rows.map((row) => !closedDay && !within(source.open, row.minute, row.minute + ROW_MINUTES)),
     items: laneLayout(blocks),
-    slots: freeSlots(source, rows, slotMinutes, now),
+    slots: openSlots(source, rows, slotMinutes, now, moving),
+  }
+}
+
+// Staff can move a confirmed booking of this system that has not ended (§2.4).
+export const isMovable = (booking: CalendarBookingDto, now: ColumnNow) =>
+  (booking.status === 'confirmed_unpaid' || booking.status === 'confirmed_paid') &&
+  booking.origin !== 'imported_history' &&
+  !isPast(booking, now)
+
+// The half-hour rows a booking of `minutes` covers.
+export const rowsOfMinutes = (minutes: number) => Math.ceil(minutes / ROW_MINUTES)
+
+// The slot under a row of a column, snapped to the activity's slot grid, and what dropping the moved booking there
+// would mean; null where the column has no slot.
+export const dragCell = (
+  column: GridColumn,
+  rows: readonly GridRow[],
+  row: number,
+  slotMinutes: number,
+  moving: MovingBooking,
+) => {
+  const span = rowsOfMinutes(slotMinutes)
+  const slot = column.source.grid.find((entry) => {
+    const first = slotRow(rows, entry)
+    return first <= row && row < first + span
+  })
+  if (!slot) return null
+  return {
+    row: slotRow(rows, slot),
+    minute: slot.minute,
+    startsAt: slot.startsAt,
+    fit: slotFit(column.source, slot.minute, slotMinutes, column.now, moving),
+  }
+}
+
+export type GridMetrics = { left: number; top: number; width: number; header: number; rowHeight: number }
+
+// The column and row under a point of the grid, clamped to its cells; every row is equally tall.
+export const cellAtPoint = (
+  metrics: GridMetrics,
+  timeColumn: number,
+  size: { columns: number; rows: number },
+  point: { x: number; y: number },
+) => {
+  const columnWidth = (metrics.width - timeColumn) / Math.max(1, size.columns)
+  const column = Math.floor((point.x - metrics.left - timeColumn) / columnWidth)
+  const row = Math.floor((point.y - metrics.top - metrics.header) / metrics.rowHeight)
+  return {
+    column: Math.min(Math.max(column, 0), size.columns - 1),
+    row: Math.min(Math.max(row, 0), size.rows - 1),
   }
 }

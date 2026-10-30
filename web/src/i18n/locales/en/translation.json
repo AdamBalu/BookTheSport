@@ -274,6 +274,9 @@
     "REFUND_TARGET_UNAVAILABLE": "Refunds to the original payment method become available once online payments are on.",
     "SLOT_UNAVAILABLE": "This time cannot be booked online.",
     "SLOT_TAKEN": "Someone else has just booked this time.",
+    "BOOKING_CHANGED": "Someone else has just changed this booking.",
+    "BOOKING_NOT_MOVABLE": "This booking can no longer be moved.",
+    "NO_SHOW_NOT_ALLOWED": "This booking cannot be marked as a no-show now.",
     "HOLD_EXPIRED": "The time to finish the booking ran out.",
     "BOOKING_NOT_HELD": "This booking is no longer held.",
     "PRICE_CHANGED": "The price has changed in the meantime.",
@@ -2185,6 +2188,157 @@
       "customerRequired": "Choose a customer or enter a walk-in.",
       "loadFailed": "The booking details could not be loaded.",
       "retry": "Try again"
+    },
+    "action": {
+      "back": "Back"
+    },
+    "pick": {
+      "line": "Pick a free time · {{name}}"
+    },
+    "panel": {
+      "title": "Booking",
+      "close": "Close the panel",
+      "loadError": "The booking could not be loaded.",
+      "changed": "Someone else has just changed this booking. This is its current state.",
+      "closureBanner": "The court is closed at that time: {{reason}}. Move the booking, or cancel it free of charge.",
+      "outsideBanner": "The booking is outside the court's opening hours. Move it, or cancel it free of charge.",
+      "heldNote": "The customer is finishing this booking online. If they do not finish, the time is released. Until then it cannot be changed.",
+      "expiredNote": "The online booking was not finished in time. The time is free again.",
+      "importedNote": "Imported history, read-only.",
+      "paid": "Paid",
+      "outstanding": "Left to pay",
+      "payAtDesk": "Payment at the reception",
+      "payLater": "Payment later · due by the end of play",
+      "otherDebt": "plus a debt of {{amount}} on the customer's card",
+      "feeIsDebt": "The fee is a debt on the customer's card",
+      "move": "Move",
+      "moveEnded": "The booking has ended",
+      "noFeeTitle": "No fee",
+      "fee": "fee {{amount}}",
+      "asDebt": "{{amount}} as a debt",
+      "becomesDebt": "{{amount}} is recorded as the customer's debt.",
+      "refundLocked": "returning {{amount}} is not possible yet",
+      "feeChanged": "The fee has changed to {{amount}} in the meantime. Check it and confirm again.",
+      "badge": {
+        "paid": "Paid",
+        "partlyPaid": "Part left to pay",
+        "unpaid": "Unpaid",
+        "held": "Booking online",
+        "cancelled": "Cancelled",
+        "noShow": "No-show",
+        "expired": "Expired",
+        "completed": "Over",
+        "checkedIn": "On site"
+      },
+      "line": {
+        "court": "Court {{count}} min",
+        "imported": "Price from the previous system",
+        "cancellationFee": "Cancellation fee",
+        "noShowFee": "No-show fee"
+      }
+    },
+    "strike": {
+      "count": "Strike {{strikes}} of {{limit}}",
+      "counts": "Late cancellations and no-shows",
+      "evenFree": "The strike counts even without a fee",
+      "reaches": "This reaches the limit. Online booking will then be limited."
+    },
+    "noShow": {
+      "title": "Mark no-show",
+      "done": "Marked",
+      "notStarted": "Only after the start of play",
+      "fee": "Fee {{fee}}",
+      "feeLabel": "No-show fee {{fee}}",
+      "freeLabel": "No no-show fee",
+      "fromPayment": "The fee is covered by what was paid.",
+      "refundLocked": "{{amount}} would have to go back to the customer. The app cannot return money yet, so this cannot be marked now."
+    },
+    "cancel": {
+      "title": "Cancel booking",
+      "done": "Cancelled",
+      "started": "Play has started · mark a no-show",
+      "freeClosure": "The court is closed · no fee",
+      "freeOutside": "Outside opening hours · no fee",
+      "tier": "Less than {{ahead}} ahead",
+      "feeLabel": "Cancellation fee",
+      "closureCaption": "The court is closed at that time: {{reason}}. It does not count as a strike.",
+      "outsideCaption": "The booking is outside the court's opening hours. It does not count as a strike.",
+      "waive": "Waive the fee",
+      "waiveCaption": "Centre admin only · no strike",
+      "refundLocked": "{{amount}} would have to go back to the customer. The app cannot return money yet, so this booking cannot be cancelled now.",
+      "notAllowed": "This booking can no longer be cancelled."
+    },
+    "move": {
+      "title": "Move the booking",
+      "submit": "Move",
+      "done": "Moved",
+      "pick": "Pick a new time",
+      "pickCaption": "Click a highlighted place or drag the booking.",
+      "cancel": "Cancel the move",
+      "here": "Move here: {{time}}, {{place}}",
+      "ghost": "{{window}} · {{place}}",
+      "blocked": {
+        "taken": "Taken",
+        "closed": "Closed",
+        "past": "Already over"
+      },
+      "from": "From",
+      "to": "To",
+      "place": "{{when}} · {{place}}",
+      "oldPrice": "Original price",
+      "difference": "Difference",
+      "newPrice": "New price",
+      "samePrice": "same price",
+      "toPay": "+{{amount}} to pay",
+      "less": "−{{amount}}",
+      "priceChanged": "The price has changed to {{amount}} in the meantime. Check it and confirm again.",
+      "refundLocked": "The difference of {{amount}} would have to go back. The app cannot return money yet, so this move is not possible now."
+    },
+    "history": {
+      "title": "History",
+      "who": "{{actor}} · {{when}}",
+      "fee": "fee {{amount}}",
+      "noFee": "no fee",
+      "createdOnline": "Created online, held",
+      "createdAtDesk": {
+        "confirmed_unpaid": "Created at the reception, unpaid",
+        "confirmed_paid": "Created at the reception, paid",
+        "held": "Created at the reception",
+        "checked_in": "Created at the reception",
+        "completed": "Created at the reception",
+        "cancelled": "Created at the reception",
+        "no_show": "Created at the reception",
+        "expired": "Created at the reception"
+      },
+      "status": {
+        "held": "Held",
+        "confirmed_unpaid": "Confirmed, unpaid",
+        "confirmed_paid": "Confirmed, paid",
+        "checked_in": "On site",
+        "completed": "Over",
+        "cancelled": "Cancelled",
+        "no_show": "No-show",
+        "expired": "Expired, not finished"
+      },
+      "cancelledByCustomer": "Cancelled by the customer · {{fee}}",
+      "cancelledAtDesk": "Cancelled at the reception · {{fee}}",
+      "cancelledClosure": "Cancelled free of charge · court closed",
+      "cancelledOutside": "Cancelled free of charge · outside opening hours",
+      "noShow": "No-show · {{fee}}",
+      "waived": "Fee of {{amount}} waived",
+      "moved": "Moved from {{from}} to {{to}}",
+      "place": "{{resource}} · {{time}}",
+      "placeDay": "{{resource}} · {{day}} {{time}}",
+      "released": "Released, the customer did not finish",
+      "limitLifted": "Limit lifted",
+      "imported": "Imported from the previous system",
+      "actor": {
+        "customer": "Customer online",
+        "staff": "Reception",
+        "platform_admin": "Support",
+        "system": "System",
+        "import": "Import"
+      }
     }
   },
   "receptionCalendar": {

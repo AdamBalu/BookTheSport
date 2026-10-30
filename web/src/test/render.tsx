@@ -1,4 +1,4 @@
-import { MemoryRouter } from 'react-router'
+import { type InitialEntry, MemoryRouter } from 'react-router'
 import { ThemeProvider } from '@mui/material'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -23,7 +23,13 @@ export const renderWithProviders = (
     redirectFails = false,
     route = '/',
     centre = jihCentre,
-  }: { signedIn?: boolean; authError?: Error; redirectFails?: boolean; route?: string; centre?: CentreContextDto } = {},
+  }: {
+    signedIn?: boolean
+    authError?: Error
+    redirectFails?: boolean
+    route?: InitialEntry
+    centre?: CentreContextDto
+  } = {},
 ) => {
   const auth = mockAuth(signedIn, authError, redirectFails)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

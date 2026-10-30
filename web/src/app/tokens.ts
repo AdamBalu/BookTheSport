@@ -473,6 +473,11 @@ export const mockupTokens = {
     skeletonColumns: 6,
     skeletonHeader: 56,
     skeletonHeaderHeight: 14,
+    panelWidth: 360,
+    panelWide: 1100,
+    dialogWidth: 480,
+    dragThreshold: 4,
+    longPress: 250,
   },
   // Mockup .rcg-box: the checkbox of a multi-select option.
   optionBox: { size: 20, radius: 6, icon: 14 },
