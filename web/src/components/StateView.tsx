@@ -1,6 +1,7 @@
 import { Typography } from '@mui/material'
 
-import { Badge, Block, InlinePage, Page } from './StateView.styles'
+import { useInShell } from './inShellContext'
+import { Badge, Block, InlinePage, Page, ShellPage } from './StateView.styles'
 
 import type { ReactNode } from 'react'
 
@@ -15,9 +16,10 @@ type StateViewProps = StateVisual & {
   inline?: boolean
 }
 
-// A full-page state before or instead of the app (screen-centre-not-found): badge, page title, caption, action.
+// A full-page state before or instead of the app (or of a shell's page) (screen-centre-not-found): badge, page title, caption, action.
 export const StateView = ({ title, message, action, inline = false, ...visual }: StateViewProps) => {
-  const Frame = inline ? InlinePage : Page
+  const inShell = useInShell()
+  const Frame = inline ? InlinePage : inShell ? ShellPage : Page
   return (
     <Frame>
       <Block>

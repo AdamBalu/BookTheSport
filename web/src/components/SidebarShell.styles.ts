@@ -64,6 +64,7 @@ export const Who = styled('div')(({ theme }) => ({
 export const WhoText = styled('div')({ flex: 1, minWidth: 0 })
 
 export const Main = styled('main')(({ theme }) => ({
+  flex: 1,
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.section),

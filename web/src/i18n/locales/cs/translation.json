@@ -1,6 +1,7 @@
 {
   "nav": {
     "label": "Hlavní navigace",
+    "home": "{{centre}} – úvodní stránka",
     "profile": "Profil",
     "staff": "Personál",
     "account": "Účet",
@@ -25,6 +26,10 @@
       "title": "Přihlášení se nedokončilo",
       "body": "Přihlášení vypršelo nebo bylo zrušeno. Zkuste to prosím znovu.",
       "action": "Přihlásit se znovu"
+    },
+    "sessionEnded": {
+      "title": "Byli jste odhlášeni",
+      "body": "Vaše přihlášení už neplatí. Přihlaste se prosím znovu."
     },
     "signIn": "Přihlásit se",
     "signInUnavailable": "Přihlášení teď není dostupné. Zkuste to prosím znovu za chvíli."

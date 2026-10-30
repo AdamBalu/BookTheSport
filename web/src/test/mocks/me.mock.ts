@@ -57,6 +57,16 @@ const errorResponse = (statusCode: number, code: ErrorCode) =>
 export const meHandler = (me: () => MeDto) =>
   http.get(ME_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(me()) : unauthorized()))
 
+export const RENEWED_ACCESS_TOKEN = 'renewed-access-token'
+
+/** GET /me once the api no longer accepts the session: 401 to every token but a renewed one; records each header. */
+export const staleSessionMeHandler = (me: () => MeDto, authorizations: (string | null)[] = []) =>
+  http.get(ME_URL, ({ request }) => {
+    const authorization = request.headers.get('Authorization')
+    authorizations.push(authorization)
+    return authorization === `Bearer ${RENEWED_ACCESS_TOKEN}` ? HttpResponse.json(me()) : unauthorized()
+  })
+
 /** POST /me/profile hands the body to `onBody` and answers the created profile. */
 export const createProfileHandler = (
   onBody: (body: unknown) => void,

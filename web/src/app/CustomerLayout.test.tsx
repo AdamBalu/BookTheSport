@@ -1,3 +1,4 @@
+import { Route, Routes } from 'react-router'
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -7,7 +8,7 @@ import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { CustomerLayout } from './CustomerLayout'
-import { PROFILE_ROUTE, STAFF_HOME_ROUTE, START_ROUTE } from './routes'
+import { HOME_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE, START_ROUTE } from './routes'
 
 const scriptName = 'Sportcentrum <script>alert(1)</script>'
 
@@ -84,5 +85,37 @@ describe('CustomerLayout', () => {
     renderWithProviders(<CustomerLayout />)
     expect(await screen.findByRole('link', { name: 'Účet', hidden: true })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Správa', hidden: true })).not.toBeInTheDocument()
+  })
+
+  const renderAt = (route: string) =>
+    renderWithProviders(
+      <Routes>
+        <Route path={HOME_ROUTE} element={<p>Centre home</p>} />
+        <Route path={STAFF_HOME_ROUTE} element={<p>Staff home</p>} />
+        <Route element={<CustomerLayout />}>
+          <Route path={PROFILE_ROUTE} element={<p>Profile page</p>} />
+        </Route>
+      </Routes>,
+      { route },
+    )
+
+  it('takes the user from the profile back to the centre home with the logo', async () => {
+    const user = userEvent.setup()
+    renderAt(PROFILE_ROUTE)
+
+    const logo = screen.getByRole('link', { name: `${jihCentre.name} – home page`, hidden: true })
+    expect(logo).toHaveAttribute('href', HOME_ROUTE)
+    await user.click(logo)
+    expect(await screen.findByText('Centre home')).toBeInTheDocument()
+  })
+
+  it('takes staff from a customer page to the staff shell', async () => {
+    server.use(meHandler(() => staffMe('centre_admin')))
+    const user = userEvent.setup()
+    renderAt(PROFILE_ROUTE)
+
+    const tabBar = screen.getByRole('navigation', { name: 'Main navigation' })
+    await user.click(await within(tabBar).findByRole('link', { name: 'Admin' }))
+    expect(await screen.findByText('Staff home')).toBeInTheDocument()
   })
 })

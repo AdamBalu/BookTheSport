@@ -1,11 +1,14 @@
+import { Route, Routes } from 'react-router'
 import { screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { jihCentre } from 'src/test/fixtures/centre-context'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { signOutAndExpectCleared } from 'src/test/signOut'
 
+import { HOME_ROUTE, STAFF_HOME_ROUTE } from './routes'
 import { StaffHomeView } from './StaffHomeView'
 import { StaffLayout } from './StaffLayout'
 
@@ -31,6 +34,21 @@ describe('StaffLayout', () => {
     expect(screen.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Look' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sports and courts' })).not.toBeInTheDocument()
+  })
+
+  it('leads back to the centre home from the logo', async () => {
+    server.use(meHandler(() => staffMe('reception')))
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route path={HOME_ROUTE} element={<p>Centre home</p>} />
+        <Route path={STAFF_HOME_ROUTE} element={<StaffLayout />} />
+      </Routes>,
+      { route: STAFF_HOME_ROUTE },
+    )
+
+    await user.click(screen.getByRole('link', { name: `${jihCentre.name} – home page` }))
+    expect(await screen.findByText('Centre home')).toBeInTheDocument()
   })
 })
 

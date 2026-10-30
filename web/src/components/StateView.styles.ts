@@ -14,7 +14,15 @@ export const Page = styled('main')(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
 }))
 
-// The same state inside a shell that already has its own main landmark and height.
+// The same page inside a shell: the rest of the shell's main region, below its bars, with nothing to scroll.
+export const ShellPage = styled('div')({
+  flex: 1,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+})
+
+// The same state as a block among a page's own content.
 export const InlinePage = styled('div')(({ theme }) => ({
   display: 'flex',
   justifyContent: 'center',

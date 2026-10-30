@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { Outlet } from 'react-router'
 
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { ClockIcon, CourtIcon, PaletteIcon, UserIcon } from 'src/components/icons/icons'
+import { ShellOutlet } from 'src/components/ShellOutlet'
 import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 import { SidebarWho } from 'src/components/SidebarWho'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
@@ -56,7 +56,7 @@ export const StaffLayout = () => {
         )}
       </Sidebar>
       <Main>
-        <Outlet />
+        <ShellOutlet />
       </Main>
     </Shell>
   )

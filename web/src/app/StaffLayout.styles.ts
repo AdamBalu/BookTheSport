@@ -1,8 +1,8 @@
 import { styled } from '@mui/material/styles'
 
-import { CentreLogo } from 'src/components/CentreLogo'
+import { CentreHomeLink } from 'src/components/CentreHomeLink'
 
-export const SidebarLogo = styled(CentreLogo)(({ theme }) => ({
+export const SidebarLogo = styled(CentreHomeLink)(({ theme }) => ({
   [theme.breakpoints.up('md')]: { margin: theme.spacing(0, 3, 9) },
 }))
 

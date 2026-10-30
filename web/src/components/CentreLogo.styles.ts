@@ -1,5 +1,7 @@
+import { Link } from 'react-router'
 import { styled } from '@mui/material/styles'
 
+import { focusRing } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 export const Logo = styled('span')(({ theme }) => ({
@@ -40,3 +42,13 @@ export const LogoImage = styled('img')({
   borderRadius: mockupTokens.space.optionRadius,
   objectFit: 'contain',
 })
+
+// The logo as the way back to the centre's public home (mockup .cd-top a.logo): the logo's look, no link styling.
+export const HomeLink = styled(Link)(({ theme }) => ({
+  display: 'flex',
+  minWidth: 0,
+  color: 'inherit',
+  textDecoration: 'none',
+  borderRadius: mockupTokens.space.optionRadius,
+  ...focusRing(theme),
+}))

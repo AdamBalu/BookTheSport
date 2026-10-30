@@ -46,4 +46,14 @@ describe('RequirePlatformAdmin', () => {
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
     expect(screen.queryByText('Console')).not.toBeInTheDocument()
   })
+
+  it('keeps the two-factor answer apart from an ended session: no renewal, no sign-out (403)', async () => {
+    server.use(platformMeHandler({ status: 403, code: 'TWO_FACTOR_REQUIRED' }))
+    const { auth } = renderGuard()
+
+    expect(await screen.findByRole('heading', { name: 'Sign in with two steps' })).toBeInTheDocument()
+    expect(auth.signinSilent).not.toHaveBeenCalled()
+    expect(auth.removeUser).not.toHaveBeenCalled()
+    expect(auth.signinRedirect).not.toHaveBeenCalled()
+  })
 })

@@ -1,9 +1,18 @@
-import axios, { type AxiosRequestConfig } from 'axios'
+import axios, { type AxiosRequestConfig, isAxiosError } from 'axios'
 
 import { env } from 'src/config/env'
 
 let accessTokenProvider: () => string | undefined = () => undefined
 export const setAccessTokenProvider = (fn: () => string | undefined) => (accessTokenProvider = fn)
+
+type SessionRecovery = { renew: () => Promise<string | null>; end: () => Promise<void> }
+let sessionRecovery: SessionRecovery = { renew: () => Promise.resolve(null), end: () => Promise.resolve() }
+export const setSessionRecovery = (recovery: SessionRecovery) => (sessionRecovery = recovery)
+
+const UNAUTHORIZED = 401
+
+// axios keeps unknown config keys when it re-sends a request, so the retry carries the mark.
+type RenewableConfig = AxiosRequestConfig & { sessionRenewed?: boolean }
 
 export const http = axios.create({ baseURL: env.API_URL })
 
@@ -11,6 +20,20 @@ http.interceptors.request.use((config) => {
   const token = accessTokenProvider()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
+})
+
+// A 401 to a request that carried a token: the api no longer accepts the session. One silent renewal and one retry,
+// then the session ends instead of every screen showing the generic error.
+http.interceptors.response.use(undefined, async (error: unknown) => {
+  if (!isAxiosError(error) || error.response?.status !== UNAUTHORIZED || !error.config?.headers.Authorization)
+    throw error
+  const config: RenewableConfig = error.config
+  if (!config.sessionRenewed && (await sessionRecovery.renew()) !== null) {
+    const retry: RenewableConfig = { ...config, sessionRenewed: true }
+    return http.request(retry)
+  }
+  await sessionRecovery.end()
+  throw error
 })
 
 export const customInstance = <T>(config: AxiosRequestConfig): Promise<T> =>

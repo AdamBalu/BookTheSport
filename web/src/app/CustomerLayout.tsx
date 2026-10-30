@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { useAuth } from 'react-oidc-context'
-import { Outlet } from 'react-router'
 
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
 import { SettingsIcon, UserIcon } from 'src/components/icons/icons'
+import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
@@ -58,7 +58,7 @@ export const CustomerLayout = () => {
         {guest && <SignInButton />}
       </TopBar>
       <Main>
-        <Outlet />
+        <ShellOutlet />
       </Main>
       {auth.isAuthenticated && (
         <TabBar ref={toastFloor} aria-label={t('nav.label')}>

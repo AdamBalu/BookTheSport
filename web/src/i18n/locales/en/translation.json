@@ -1,6 +1,7 @@
 {
   "nav": {
     "label": "Main navigation",
+    "home": "{{centre}} – home page",
     "profile": "Profile",
     "staff": "Staff",
     "account": "Account",
@@ -25,6 +26,10 @@
       "title": "Signing in did not finish",
       "body": "The sign-in expired or was cancelled. Please try again.",
       "action": "Sign in again"
+    },
+    "sessionEnded": {
+      "title": "You have been signed out",
+      "body": "Your sign-in is no longer valid. Please sign in again."
     },
     "signIn": "Sign in",
     "signInUnavailable": "Signing in is not available right now. Please try again shortly."

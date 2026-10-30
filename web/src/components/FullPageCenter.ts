@@ -8,3 +8,11 @@ export const FullPageCenter = styled(Stack)(({ theme }) => ({
   justifyContent: 'center',
   gap: theme.spacing(2),
 }))
+
+// The same column filling a shell's main region below its bars.
+export const ShellCenter = styled(Stack)(({ theme }) => ({
+  flex: 1,
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: theme.spacing(2),
+}))
