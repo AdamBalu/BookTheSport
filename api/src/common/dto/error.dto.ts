@@ -140,6 +140,13 @@ export enum ErrorCodeEnum {
   SUPPORT_REQUEST_OPEN = 'SUPPORT_REQUEST_OPEN',
   SUPPORT_GRANT_NOT_PENDING = 'SUPPORT_GRANT_NOT_PENDING',
   SUPPORT_GRANT_NOT_ACTIVE = 'SUPPORT_GRANT_NOT_ACTIVE',
+  // reception-calendar (design §4.2): the web adds their cs + en copy.
+  // details = [reason]: held, ended or not_active.
+  BOOKING_NOT_MOVABLE = 'BOOKING_NOT_MOVABLE',
+  // details = [reason]: not_started or not_active.
+  NO_SHOW_NOT_ALLOWED = 'NO_SHOW_NOT_ALLOWED',
+  // details = [version]: the booking's current version, so the panel refreshes.
+  BOOKING_CHANGED = 'BOOKING_CHANGED',
 }
 
 export class ErrorDto {

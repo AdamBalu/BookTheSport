@@ -546,6 +546,7 @@ enum DataAccessKind {
   export
   document_download
   support_view
+  booking_view
 
   @@map("data_access_kind")
 }
@@ -1235,6 +1236,7 @@ enum OrderLineKind {
   product
   credit_top_up
   imported
+  reversal
 
   @@map("order_line_kind")
 }
@@ -1375,7 +1377,9 @@ model Order {
 }
 
 /// Tenant-scoped (ADR-0004): one priced line of an order, one per quote line (pricing design §6.4, PRC-7). Replaced only
-/// while its booking is held; immutable from confirmation (ERD Choice 44). Hand-SQL CHECK sales_order_line_amounts.
+/// while its booking is held; append-only from confirmation (ERD Choice 44): a move appends `reversal` lines for the
+/// previous revision and the next revision's lines (reception-calendar design §2.4). Hand-SQL CHECKs
+/// sales_order_line_amounts and sales_order_line_revision.
 model OrderLine {
   id              Int            @id @default(autoincrement())
   centreId        String         @map("centre_id") @db.Uuid
@@ -1387,6 +1391,8 @@ model OrderLine {
   customerGroupId String?        @map("customer_group_id") @db.Uuid
   kind            OrderLineKind
   label           String?
+  /// The booking's price revision: 0 at confirmation or desk create; a move adds one (reception-calendar design §2.4).
+  revision        Int            @default(0)
   quantity        Int
   unitPriceMinor  Int            @map("unit_price_minor")
   amountMinor     Int            @map("amount_minor")
@@ -1407,6 +1413,7 @@ model OrderLine {
 
   @@unique([centreId, id])
   @@index([centreId, orderId])
+  @@index([centreId, bookingId, revision])
   @@map("sales_order_line")
 }
 

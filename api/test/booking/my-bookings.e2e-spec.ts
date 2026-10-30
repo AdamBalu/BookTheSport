@@ -321,6 +321,67 @@ describe('MyBookingsController — lists and detail', () => {
       { id: kurt6, order: orderId, siblings: [{ id: kurt5, resourceName: 'Kurt 5' }] },
     ])
   })
+
+  it('shows a moved booking at its current revision: its lines, total and payment (reception-calendar T1 probe)', async () => {
+    // As a move writes it (reception-calendar design §2.4): revision 0, its reversals and revision 1 at 400 Kč.
+    const startsAt = jihAt('2026-11-27', '07:00')
+    const endsAt = new Date(startsAt.getTime() + 60 * MINUTE_MS)
+    const bookingId = await onJih(async (tx) => {
+      const booking = await ownerBooking(tx, {
+        centreId: JIH,
+        profileId: PEOPLE_IDS.jihCustomer,
+        activityId: CATALOGUE_IDS.activities.squash,
+        resourceId: court(6),
+        startsAt,
+        endsAt,
+        status: 'confirmed_unpaid',
+      })
+      const line = (kind: 'court_time' | 'add_on' | 'reversal', revision: number, amountMinor: number) => ({
+        centreId: JIH,
+        orderId: booking.orderId,
+        bookingId: booking.bookingId,
+        kind,
+        revision,
+        quantity: kind === 'add_on' ? 1 : 60,
+        unitPriceMinor: amountMinor,
+        amountMinor,
+        vatRateBp: 2100,
+      })
+      await tx.orderLine.createMany({
+        data: [
+          line('court_time', 0, 30_000),
+          line('add_on', 0, 5_000),
+          line('reversal', 1, -30_000),
+          line('reversal', 1, -5_000),
+          line('court_time', 1, 40_000),
+        ],
+      })
+      return booking.bookingId
+    })
+    const res = await get('test-customer', detailOf(bookingId)).expect(200)
+    expect({ lines: res.body.lines, totalMinor: res.body.totalMinor, payment: res.body.payment }).toEqual({
+      lines: [
+        {
+          kind: 'court_time',
+          label: null,
+          addOnId: null,
+          resourceId: court(6),
+          quantity: 60,
+          unitPriceMinor: 40_000,
+          amountMinor: 40_000,
+          vatRateBp: 2100,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+        },
+      ],
+      totalMinor: 40_000,
+      payment: { state: 'unpaid', payLater: false, settledMinor: 0, outstandingMinor: 40_000 },
+    })
+    const page = await get('test-customer', `${LIST}?scope=upcoming&pageSize=1000`).expect(200)
+    const item = (page.body.data as { id: string; totalMinor: number }[]).find((b) => b.id === bookingId)
+    expect(item?.totalMinor).toBe(40_000)
+  })
+
   it('hides a deleted booking from the lists and the detail (review of 2c02407)', async () => {
     const played = idOf('played')
     await onJih((tx) => tx.booking.update({ where: { id: played }, data: { deletedAt: new Date(NOW) } }))

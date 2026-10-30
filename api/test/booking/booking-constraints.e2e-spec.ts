@@ -203,6 +203,11 @@ describe('Booking constraints (customer-booking)', () => {
         { kind: 'discount' as const, unitPriceMinor: -100, amountMinor: 100 },
         { vatRateBp: -1 },
         { vatRateBp: 10_001 },
+        // Reception-calendar design §3.2: a reversal negates a price line; a price line never is negative.
+        { kind: 'reversal' as const, unitPriceMinor: -40_000, amountMinor: 100 },
+        { kind: 'reversal' as const, unitPriceMinor: 100, amountMinor: -40_000 },
+        { kind: 'reversal' as const, unitPriceMinor: -100_000_001, amountMinor: -40_000 },
+        { kind: 'court_time' as const, unitPriceMinor: -40_000, amountMinor: -40_000 },
       ]) {
         await expectRejected(line(data), amounts)
       }
@@ -210,6 +215,31 @@ describe('Booking constraints (customer-booking)', () => {
         await line({ amountMinor: 100_000_000, vatRateBp: 0 })(tx)
         await line({ kind: 'discount', quantity: 1, unitPriceMinor: -5_000, amountMinor: -5_000 })(tx)
         await line({ kind: 'imported', quantity: 1, unitPriceMinor: -5_000, amountMinor: -5_000 })(tx)
+        await line({ kind: 'reversal', revision: 1, unitPriceMinor: -40_000, amountMinor: -40_000 })(tx)
+        await line({ kind: 'reversal', revision: 1, unitPriceMinor: 0, amountMinor: 0 })(tx)
+      })
+    })
+
+    it('sales_order_line_revision: a revision is never negative (reception-calendar design §3.2)', async () => {
+      const line = (revision: number) => async (tx: OwnerTx) => {
+        const { id: orderId } = await order(tx)
+        return tx.orderLine.create({
+          data: {
+            centreId: JIH,
+            orderId,
+            kind: 'court_time',
+            revision,
+            quantity: 60,
+            unitPriceMinor: 40_000,
+            amountMinor: 40_000,
+            vatRateBp: 2100,
+          },
+        })
+      }
+      await expectRejected(line(-1), 'sales_order_line_revision')
+      await inJih(async (tx) => {
+        await line(0)(tx)
+        await line(3)(tx)
       })
     })
 

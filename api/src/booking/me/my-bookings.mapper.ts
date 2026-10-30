@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 
 import { FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
+import { currentPriceLines, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
 import { BookingStatusValue, effectiveStatus } from '../bookings/booking-status'
@@ -26,7 +27,7 @@ export const MY_BOOKING_SUMMARY_SELECT = {
   holdExpiresAt: true,
   payLater: true,
   orderId: true,
-  orderLines: { select: { kind: true, amountMinor: true }, orderBy: { id: 'asc' } },
+  orderLines: { select: { kind: true, amountMinor: true, revision: true }, orderBy: { id: 'asc' } },
   order: {
     select: {
       // §18.5: the order's courts, for `siblings` (the other active ones, in court display order).
@@ -54,6 +55,7 @@ export const MY_BOOKING_SELECT = {
   orderLines: {
     select: {
       kind: true,
+      revision: true,
       label: true,
       addOnId: true,
       quantity: true,
@@ -107,7 +109,6 @@ const BLOCKS: Record<CancellationBlock, CancellationBlockEnum> = {
   not_active: CancellationBlockEnum.NOT_ACTIVE,
   refund_unavailable: CancellationBlockEnum.REFUND_UNAVAILABLE,
 }
-const PRICE_KINDS: readonly OrderLineKind[] = [OrderLineKind.court_time, OrderLineKind.surcharge, OrderLineKind.add_on]
 const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 /** The statuses whose booking still takes place: the QR code is shown for them while upcoming (CHK-1). */
 const QR_STATUSES: readonly BookingStatusEnum[] = [
@@ -189,7 +190,8 @@ export class MyBookingsMapper {
    * does not cover (a fee taken from a payment is not owed).
    */
   private moneyOf(row: MyBookingSummaryRow, settled: number): Money {
-    const totalMinor = sum(row.orderLines.filter((line) => PRICE_KINDS.includes(line.kind)))
+    // Σ every revision's price lines and their reversals = the current revision's (reception-calendar design §7.2).
+    const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
     const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
     const settledMinor = Math.min(settled, totalMinor)
     // The booking's own fees less what it settled, as `addFee` writes the fee part (review of 2c02407, HIGH): never
@@ -250,20 +252,23 @@ export class MyBookingsMapper {
   }
 
   /**
-   * The stored lines (PRC-7) in their order; a court-time line gets its window from the booking's pricing trace,
-   * whose lines are the confirmed quote's in the same order. A row priced outside the engine (seeded, no trace) has
-   * the booking's window when it has one court-time line, else none.
+   * The current lines (PRC-7) in their order: the price lines of the highest revision (a move appends a reversal and a
+   * new revision, reception-calendar design §2.4), then any fee. A court-time line gets its window from the booking's
+   * pricing trace, whose lines are the current quote's in the same order. A row priced outside the engine (seeded, no
+   * trace) has the booking's window when it has one court-time line, else none.
    */
   private mapLines(row: MyBookingRow): BookingLineDto[] {
+    const current = new Set(currentPriceLines(row.orderLines))
+    const lines = row.orderLines.filter((line) => current.has(line) || FEE_LINE_KINDS.includes(line.kind))
     const trace = row.pricingTrace as PricingTraceV1 | null
     const windows = (trace?.lines ?? []).flatMap((line) =>
       line.kind === 'court_time' ? [{ startsAt: line.startsAt, endsAt: line.endsAt }] : [],
     )
-    const courtLines = row.orderLines.filter((line) => line.kind === OrderLineKind.court_time).length
+    const courtLines = lines.filter((line) => line.kind === OrderLineKind.court_time).length
     if (!trace && courtLines === 1)
       windows.push({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })
     let court = 0
-    return row.orderLines.map((line): BookingLineDto => {
+    return lines.map((line): BookingLineDto => {
       const kind = LINE_KINDS[line.kind]
       if (!kind) throw new Error(`A booking line of kind ${line.kind} has no customer view yet.`)
       const window = line.kind === OrderLineKind.court_time ? windows[court++] : undefined
@@ -271,7 +276,7 @@ export class MyBookingsMapper {
         kind,
         label: line.label,
         addOnId: line.addOnId,
-        resourceId: PRICE_KINDS.includes(line.kind) ? row.resource.id : null,
+        resourceId: PRICE_LINE_KINDS.includes(line.kind) ? row.resource.id : null,
         quantity: line.quantity,
         unitPriceMinor: line.unitPriceMinor,
         amountMinor: line.amountMinor,

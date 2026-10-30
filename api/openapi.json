@@ -7735,7 +7735,10 @@
           "BOOKING_BLOCKED",
           "SUPPORT_REQUEST_OPEN",
           "SUPPORT_GRANT_NOT_PENDING",
-          "SUPPORT_GRANT_NOT_ACTIVE"
+          "SUPPORT_GRANT_NOT_ACTIVE",
+          "BOOKING_NOT_MOVABLE",
+          "NO_SHOW_NOT_ALLOWED",
+          "BOOKING_CHANGED"
         ]
       },
       "ErrorDto": {

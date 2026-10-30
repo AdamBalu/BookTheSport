@@ -142,6 +142,54 @@ describe('PersonalDataAccessService', () => {
     })
   })
 
+  describe('recordView (reception-calendar design §2.8)', () => {
+    const view = (username: TestUsername, profileId: string, kind: 'hover_view' | 'booking_view') =>
+      asRequest(username, {}, (tx) => service().recordView(tx, profileId, kind))
+    const viewRow = (kind: string, createdAt: string) => ({
+      centreId: JIH,
+      actorAccountId: accounts.reception,
+      customerProfileId: EVA,
+      supportGrantId: null,
+      kind,
+      createdAt: new Date(createdAt),
+      deletedAt: null,
+    })
+
+    it('coalesces per actor, profile and kind per 5 minutes: a hover and a panel open each write their own row', async () => {
+      freezeDate(AT)
+      await view('test-reception', EVA, 'hover_view')
+      await view('test-reception', EVA, 'hover_view')
+      await view('test-reception', EVA, 'booking_view')
+      await cardView('test-reception', EVA)
+      freezeDate(later(CARD_VIEW_COALESCE_MS - 1))
+      await view('test-reception', EVA, 'booking_view')
+      await view('test-reception', EVA, 'hover_view')
+      expect(await rows()).toEqual([viewRow('hover_view', AT), viewRow('booking_view', AT), viewRow('card_view', AT)])
+      freezeDate(later(CARD_VIEW_COALESCE_MS + 1))
+      await view('test-reception', EVA, 'hover_view')
+      await view('test-centre-admin', EVA, 'hover_view')
+      await view('test-reception', PETR, 'hover_view')
+      expect((await rows()).slice(3).map((r) => [r.actorAccountId, r.customerProfileId, r.kind])).toEqual([
+        [accounts.reception, EVA, 'hover_view'],
+        [accounts.admin, EVA, 'hover_view'],
+        [accounts.reception, PETR, 'hover_view'],
+      ])
+    })
+
+    it('fails closed without a staff actor, also under a support grant', async () => {
+      const support = { grantId: 'g', granteeAccountId: accounts.platform, validUntil: new Date(later(60_000)) }
+      await expect(
+        asRequest('test-platform-admin', { platformAdmin: true }, (tx) => service().recordView(tx, EVA, 'hover_view')),
+      ).rejects.toThrow('A calendar view needs a staff actor.')
+      await expect(
+        asRequest('test-platform-admin', { platformAdmin: true, support }, (tx) =>
+          service().recordView(tx, EVA, 'booking_view'),
+        ),
+      ).rejects.toThrow('A calendar view needs a staff actor.')
+      expect(await rows()).toEqual([])
+    })
+  })
+
   describe('recordSupportRead', () => {
     let support: { grantId: string; granteeAccountId: string; validUntil: Date }
 

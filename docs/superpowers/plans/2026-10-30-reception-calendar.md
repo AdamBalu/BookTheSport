@@ -84,8 +84,23 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 
 ### Design decisions
 
+- T1: `PRICE_LINE_KINDS`, `TOTAL_LINE_KINDS`, `reversalOf` and `currentPriceLines` (the price lines of the highest revision) live in the pure `src/sales/orders/order-lines.ts` and are re-exported by `orders.service.ts`, the only sales file booking may import (`sales-public-surface`). Every reader that summed price lines sums `TOTAL_LINE_KINDS`: `my-bookings.mapper.ts`, `customer-bookings.reader.ts`, and the fee base `baseOf` in `cancellation.service.ts` (the base is computed there; `cancellation-fee.ts` only receives it). `MyBookingsMapper` lists the current price lines plus fee lines; reversals and older revisions are never shown to the customer.
+- T1: `appendRevision` refuses (409 `CONFLICT`) unless the booking belongs to the order and is stored `confirmed_unpaid` / `confirmed_paid`, `revision` = current + 1, the reversals are `reversal` lines of the booking matching the current lines in count and negating their sum, and every new line is a price line of the booking. `replanCharge` refuses unless every booking of the order is confirmed and the order's only due part is a `charge`; `dueAt: null` keeps the due time (T5 passes the new end only for pay later); a negative amount throws. `writeConfirmed` takes price lines only and refuses an order that has lines or a booking that is not confirmed.
+- T1: `BookingTouch.touch` sets `updatedAt` explicitly with `updatedBy` and leaves `version` alone, so a payment or check-in never makes an open panel answer `BOOKING_CHANGED`.
+- T1: `recordView` is staff only (fails closed without a staff actor, also under a support grant: no support route reaches the calendar) and shares the 5-minute coalescing with `recordCardView` through one private writer, per actor, profile and kind.
+- T1: the interim settlement's `settled` and `settledByBooking` count price lines of revision 0 only (§7.1); `bookingMoved` and `bookingNoShow` are no-ops there.
+
 ### Deviations
 
+- T1: `test-sever-reception` has subject …206, not …109. In the realm and `identities.seed.ts` subjects 1xx are customers and 2xx staff (…205 is test-sever-admin); …109 would put a staff user in the customer range.
+- T1: `people.ids.ts` is unchanged: staff members carry no fixed ids there. T7 adds the reception seed ids.
+- T1: `src/booking/config.ts` is unchanged. `CALENDAR_PATH` already exists (`'calendar.ics'`, my bookings), and knip fails on unused exports, so T2/T3 add `RECEPTION_PATH`, the tags and the paths with the controllers that use them; the calendar segment needs another name (e.g. `RECEPTION_CALENDAR_PATH = 'calendar'`).
+- T1: `reception-calendar-pure` also lets the four pure files import each other (as `booking-free-time-pure` does), which §9's pattern omitted.
+- T1: the 3 new `ErrorCode` values change `openapi.json` (the `ErrorCode` enum only); web copy for them comes with T8–T10.
+- T1: the `test-sever-reception` user was added to the running dev Keycloak by `partialImport` (users only, `ifResourceExists: SKIP`), and to the dev DB by `npm run seed`.
+
 ### Tradeoffs
+
+- T1: `npx prisma migrate dev --create-only` for the second migration applied the first one to the shared dev database (Prisma applies pending migrations first). It is additive and committed byte-for-byte as applied.
 
 ### Open questions

@@ -4,10 +4,10 @@ import { BookingStatus, Currency, DuePartPurpose, OrderLineKind, OrderStatus, Pr
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { TenantTx } from '../settlement/settlement.port'
-import { OrderLineDraft } from './order-lines'
+import { OrderLineDraft, PRICE_LINE_KINDS } from './order-lines'
 
 export type { OrderLineDraft } from './order-lines'
-export { linesFromQuote } from './order-lines'
+export { currentPriceLines, linesFromQuote, PRICE_LINE_KINDS, reversalOf, TOTAL_LINE_KINDS } from './order-lines'
 
 /** An instalment before it is written (ERD Choice 45); `seq` is assigned by the order. */
 export interface DuePartDraft {
@@ -21,6 +21,9 @@ const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee
 
 /** The bookings whose order takes no fee: holds, live or ended (T3 review L3). */
 const NO_FEE_STATUSES: readonly BookingStatus[] = [BookingStatus.held, BookingStatus.expired]
+
+/** The stored statuses of a confirmed booking whose price may still be written or re-planned (reception-calendar §2.4). */
+const CONFIRMED_STATUSES: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
 
 /**
  * An open order every booking of which has ended (`cancelled` or `expired`) and that carries no fee part (design
@@ -151,6 +154,115 @@ export class OrdersService {
   }
 
   /**
+   * The revision-0 lines of an order whose booking was created confirmed (a desk booking, reception-calendar design
+   * §8.2): the order has no lines yet and every booking of it is confirmed (409 `CONFLICT` otherwise). Only price lines;
+   * a fee is `addFee`'s.
+   */
+  async writeConfirmed(
+    tx: TenantTx,
+    orderId: string,
+    input: { lines: readonly OrderLineDraft[]; updatedBy: UpdatedBy },
+  ): Promise<void> {
+    if (!input.lines.every((line) => PRICE_LINE_KINDS.includes(line.kind)))
+      throw conflict('Only price lines are written at confirmation.')
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { centreId: true, bookings: { select: { status: true } }, _count: { select: { lines: true } } },
+    })
+    if (!allConfirmed(order.bookings)) throw conflict('Lines are written only for the order of a confirmed booking.')
+    if (order._count.lines > 0) throw conflict('The order already has its lines.')
+    const { centreId } = order
+    const { updatedBy } = input
+    await tx.orderLine.createMany({
+      data: input.lines.map((line) => ({ ...line, centreId, orderId, revision: 0, updatedBy })),
+    })
+  }
+
+  /**
+   * A move re-priced a confirmed booking (reception-calendar design §2.4; lines are append-only from confirmation): the
+   * `reversal` of each price line of the current revision, then the new quote's lines, all at `revision` = current + 1.
+   * Refused (409 `CONFLICT`) unless the booking belongs to the order and is confirmed, `revision` is the next one, the
+   * reversals are `reversal` lines that negate exactly the current lines, and the lines are the booking's price lines.
+   */
+  async appendRevision(
+    tx: TenantTx,
+    orderId: string,
+    input: {
+      bookingId: string
+      revision: number
+      reversals: readonly OrderLineDraft[]
+      lines: readonly OrderLineDraft[]
+      updatedBy: UpdatedBy
+    },
+  ): Promise<void> {
+    const { bookingId, revision, updatedBy } = input
+    const ofBooking = (line: OrderLineDraft) => line.bookingId === bookingId
+    if (!input.lines.every((line) => PRICE_LINE_KINDS.includes(line.kind) && ofBooking(line)))
+      throw conflict("A revision's lines are the booking's price lines.")
+    if (!input.reversals.every((line) => line.kind === OrderLineKind.reversal && ofBooking(line)))
+      throw conflict('A revision reverses with reversal lines of the booking.')
+    const booking = await tx.booking.findFirstOrThrow({
+      where: { id: bookingId, orderId },
+      select: {
+        centreId: true,
+        status: true,
+        orderLines: {
+          where: { kind: { in: [...PRICE_LINE_KINDS] } },
+          select: { revision: true, amountMinor: true },
+          orderBy: { revision: 'desc' },
+        },
+      },
+    })
+    if (!CONFIRMED_STATUSES.includes(booking.status))
+      throw conflict('A revision is appended only to a confirmed booking.')
+    const current = booking.orderLines[0]?.revision ?? 0
+    if (revision !== current + 1) throw conflict('A revision follows the current one.')
+    const currentLines = booking.orderLines.filter((line) => line.revision === current)
+    if (
+      currentLines.length === 0 ||
+      input.reversals.length !== currentLines.length ||
+      sumOf(input.reversals) !== -sumOf(currentLines)
+    )
+      throw conflict('The reversals negate the current revision.')
+    const { centreId } = booking
+    await tx.orderLine.createMany({
+      data: [...input.reversals, ...input.lines].map((line) => ({ ...line, centreId, orderId, revision, updatedBy })),
+    })
+  }
+
+  /**
+   * A move re-plans the order's single `charge` due part in place (reception-calendar design §2.4, ERD Choice 61): its
+   * amount, and its due time when one is given (a pay-later booking's new end; null keeps it). A settlement allocated
+   * to the part stays attached. Refused (409 `CONFLICT`) unless every booking of the order is confirmed and the order
+   * has exactly one due part, a `charge`: fee parts arrive only with a cancellation or no-show and never change.
+   */
+  async replanCharge(
+    tx: TenantTx,
+    orderId: string,
+    input: { amountMinor: number; dueAt: Date | null; updatedBy: UpdatedBy },
+  ): Promise<{ duePartId: string }> {
+    if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor < 0)
+      throw new Error('A due part amount is a non-negative integer.')
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { bookings: { select: { status: true } }, dueParts: { select: { id: true, purpose: true } } },
+    })
+    if (!allConfirmed(order.bookings)) throw conflict('Only the charge of a confirmed booking is re-planned.')
+    const [part, ...others] = order.dueParts
+    if (part?.purpose !== DuePartPurpose.charge || others.length > 0)
+      throw conflict('Only an order with one charge part is re-planned.')
+    await tx.orderDuePart.update({
+      where: { id: part.id },
+      data: {
+        amountMinor: input.amountMinor,
+        updatedBy: input.updatedBy,
+        ...(input.dueAt === null ? {} : { dueAt: input.dueAt }),
+      },
+    })
+    return { duePartId: part.id }
+  }
+
+  /**
    * An open order is cancelled once every booking of it has ended without a fee (`endedOrderWhere`); any other order,
    * one with a booking still active included, is left as is.
    */
@@ -161,3 +273,11 @@ export class OrdersService {
     })
   }
 }
+
+const conflict = (message: string): AppException =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, message)
+
+const allConfirmed = (bookings: readonly { status: BookingStatus }[]): boolean =>
+  bookings.length > 0 && bookings.every((b) => CONFIRMED_STATUSES.includes(b.status))
+
+const sumOf = (lines: readonly { amountMinor: number }[]): number => lines.reduce((sum, l) => sum + l.amountMinor, 0)

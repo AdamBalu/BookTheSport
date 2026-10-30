@@ -59,4 +59,21 @@ export interface Settlement {
     tx: TenantTx,
     e: { orderId: string; bookingId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
   ): Promise<void>
+  /**
+   * A move re-priced the booking (reception-calendar design §2.4, §7.1): the ledger binding posts the delta to the
+   * order account (Dr order / Cr revenue for a positive delta, the reverse for a negative one; the refund itself is
+   * `refund`).
+   */
+  bookingMoved(
+    tx: TenantTx,
+    e: { orderId: string; fromTotalMinor: number; toTotalMinor: number; chargeDuePartId: string },
+  ): Promise<void>
+  /**
+   * A no-show ended the booking (reception-calendar design §2.5, §7.1): posted like a cancellation without a refund
+   * request of its own (the charge part written down by its outstanding, the fee charged to the fee part).
+   */
+  bookingNoShow(
+    tx: TenantTx,
+    e: { orderId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
+  ): Promise<void>
 }

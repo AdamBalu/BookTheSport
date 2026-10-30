@@ -120,6 +120,7 @@ describe('StaffRoleReconcileTask (ADR-0035 draft, design §10 T6)', () => {
       'test-centre-admin',
       'test-invited-reception',
       'test-sever-admin',
+      'test-sever-reception',
     ] as const) {
       expect({ identity, roles: rolesOf(identity) }).toEqual({ identity, roles: ['staff'] })
     }
@@ -290,7 +291,7 @@ describe('StaffRoleReconcileTask (ADR-0035 draft, design §10 T6)', () => {
   it('fails the run when Keycloak is unavailable, and reconciles on the next run', async () => {
     await setMember('test-reception', CENTRE_IDS.jih, { deactivatedAt: hoursAgo(2), updatedAt: hoursAgo(2) })
     keycloakAdminFake.down = true
-    await expect(run()).rejects.toThrow('5 staff role(s) could not be reconciled.')
+    await expect(run()).rejects.toThrow('6 staff role(s) could not be reconciled.')
     keycloakAdminFake.down = false
     expect(rolesOf('test-reception')).toEqual(['staff'])
     await run()

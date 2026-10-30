@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — customers
+Last updated: 2026-10-30 — reception-calendar
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -555,8 +555,9 @@ erDiagram
     uuid priceRowId FK "nullable"
     uuid customerGroupId FK "nullable"
     uuid discountRuleId FK "nullable, pending: passes (VOU-2)"
-    OrderLineKind kind "imported = source amount, label and VAT as-is"
+    OrderLineKind kind "reversal negates a moved revision; imported = source amount as-is"
     string label "the quoted name of a surcharge or add-on"
+    int revision "the booking's price revision; a move adds one"
     int quantity
     int unitPriceMinor
     int amountMinor
@@ -878,7 +879,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
 | Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
 | CustomerNote | `customer_note` | Staff notes on the customer card: plain text, author, date. Soft-deleted. | CUS-2 |
-| PersonalDataAccess | `audit_personal_data_access` | Append-only log of staff and support views of a customer's personal data: card opens (once per actor and profile per 5 minutes), every support read with its grant; later hovers, exports and document downloads. | XC-16, CUS-5, XC-20, XC-25 |
+| PersonalDataAccess | `audit_personal_data_access` | Append-only log of staff and support views of a customer's personal data: card opens (once per actor and profile per 5 minutes), every support read with its grant; hover cards and booking panels of the reception calendar (hover_view, booking_view, coalesced like card opens); later exports and document downloads. | XC-16, CUS-5, CAL-2, XC-20, XC-25 |
 | CustomerDuplicateDismissal | `customer_duplicate_dismissal` | A pair of profiles staff marked as not duplicates, so the suggestion does not return. | CUS-4 |
 | AuditLogEntry | `audit_log_entry` | Append-only log of staff and platform actions on bookings, money, customers and settings, with old and new values. A null `centre_id` means a platform action (seen by platform admins only). | ADM-5, XC-26, XC-11 |
 | NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key makes sending exactly-once per event (for example one closure e-mail per booking). The payload holds ids only. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
@@ -908,8 +909,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity, effective from a date. | BEN-1, XC-26 |
 | BenefitCardUse | `benefit_card_use` | Cards declared at booking and cards confirmed used at check-in, for one booking and provider. Drives the remainder payable and the monthly report (a query). | BEN-2–5 |
 | Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
-| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move or fee adds lines. Replaced only while the booking is held; immutable from confirmation. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
-| OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). | XC-25, BKG-5, BKG-13 |
+| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move appends `reversal` lines for the previous revision and the new revision's lines; a fee adds one line. Replaced only while the booking is held. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
+| OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). A move re-plans the booking's charge part (amount, and the due time when paid later) in place; fee parts never change. | XC-25, BKG-5, BKG-8, BKG-13 |
 | LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off). An optimistic `version` serialises postings; a customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
 | LedgerTransaction | `ledger_transaction` | One atomic posting (kind, actor, time), written in the same DB transaction as its cause. Its entries sum to zero. At cutover one `opening_balance` transaction per account (remaining customer credit, remaining voucher value, amount owed on an imported debt order) is posted against the centre's `migration_equity` account. | XC-10, XC-11, CRD-2, CRD-5, PLT-4 |
 | LedgerEntry | `ledger_entry` | An append-only signed amount on one account, optionally allocated to a due part. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
@@ -946,7 +947,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `StaffRole`: `reception`, `centre_admin`
 - `PersonRelation`: `self`, `child`, `partner`, `other`
 - `ActorKind`: `customer`, `staff`, `platform_admin`, `system`, `import`
-- `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`
+- `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`, `booking_view`
 - `NotificationKind`: `booking_confirmed`, `booking_reminder`, `booking_cancelled`, `booking_moved`, `booking_expired`, `resource_closure`, `watch_slot_free`, `payment_receipt`, `refund_issued`, `credit_expiry_warning`, `student_status_expiry`, `membership_expiry`
 - `OutboxStatus`: `pending`, `sent`, `failed`
 - `BookingPickMode`: `calendar`, `time_slots`
@@ -972,7 +973,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingEventKind`: `created`, `status_changed`, `hold_released`, `moved`, `fee_waived`, `limit_lifted`
 - `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`
 - `OrderStatus`: `open`, `settled`, `cancelled`
-- `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`
+- `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`, `reversal`
 - `DuePartPurpose`: `charge`, `fee`
 - `WatchPart`: `all_day`, `afternoon`, `evening`
 - `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `migration_equity`
@@ -1059,6 +1060,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 59. **One court limit, per group, most permissive wins** (`CentreSettings.maxCourtsAtOnce`, `CustomerGroup.maxCourtsAtOnce`, later `BenefitProvider.maxCourtsAtOnce`). Alternative: separate selection and hold limits, or a per-activity limit. Why: a selection is held as N holds, so one number describes both; groups already carry pay later and prices for the date of play.
 60. **`PersonalDataAccess` is append-only for the platform role too, and names the profile and the grant without a foreign key** (like `AuditLogEntry.entityId`). Alternative: keep the RESTRICT keys and let a restore delete and re-append the log, as it does the consent log. Why: a restore never deletes append-only rows, so views written after a snapshot survive it, and an append-only table may not reference a table the restore deletes from.
 61. **`Person` stores its folded names** (`searchName`, `searchFirst`, `searchLast`, set by a trigger through `app_search_fold`), and the search indexes are on them; this supersedes the expression indexes of Choice 51. Alternative: keep only expression indexes. Why: measured at 50 000 customers on PostgreSQL 17, the pinned fold ran four to eight times per matched row and a broad name search took 0.8–1 s against NFR-1's 300 ms; on the stored names it stays under the budget. The trigger is still the one fold, so nothing else can drift.
+62. **Calendar flags are derived, including "outside shortened hours".** A booking outside its resource's open hours of the day is flagged like one under a closure (Choice 35), never stored or e-mailed. Why: one mechanism; hours change rarely and the flag clears itself when the booking moves or the hours return.
+63. **A move appends `reversal` lines and the next revision's lines** (`OrderLine.revision`). Alternative: edit the lines; a new order per move; a `reversesLineId` FK (impossible: `OrderLine` has an int key, Choice 41). Why: the confirmed price stays provable (PRC-7) and the current price is one filter.
+64. **A move re-plans the charge due part in place.** Alternative: append signed adjustment parts. Why: due parts stay non-negative, the pay-later due time follows the new end, and a settlement allocated to the part stays attached.
+65. **Desk bookings are confirmed at once** (`source desk`, `createdByStaffId`, no hold). Why: the staff member is present; holds exist to stop customers parking courts (XC-12).
 
 ## Notes for implementation
 

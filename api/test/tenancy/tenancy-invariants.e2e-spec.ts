@@ -702,7 +702,7 @@ describe('Tenancy invariants', () => {
       centres: 4,
       sites: 4,
       accounts: Object.keys(TEST_IDENTITIES).length,
-      staff: 5,
+      staff: 6,
       profiles: identityProfiles.length,
       people: identityProfiles.length,
       consents: identityProfiles.filter((p) => p.username).length * SIGN_UP_CONSENT_KINDS,

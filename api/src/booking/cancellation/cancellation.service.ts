@@ -13,7 +13,7 @@ import {
 } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
-import { OrdersService } from '../../sales/orders/orders.service'
+import { OrdersService, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { effectiveStatus } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
@@ -21,12 +21,6 @@ import { BookingCaller } from '../me/booking-caller.service'
 import { outboxRow } from '../outbox/outbox'
 import { cancellationFeeAt, FeeTier, feeTiersOf } from './cancellation-fee'
 
-/** The lines a booking's own price is made of: the fee base (architect's call 10). */
-const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
-  OrderLineKind.court_time,
-  OrderLineKind.surcharge,
-  OrderLineKind.add_on,
-]
 /** Only a confirmed booking is cancelled by its customer online (design §5.3). */
 const CANCELLABLE: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
 const MINUTE_MS = 60_000
@@ -265,9 +259,12 @@ export class CancellationService {
   }
 }
 
-/** Σ the booking's own price lines (court time, surcharges, add-ons); fees are not part of the base. */
+/**
+ * The fee base (architect's call 10): the booking's total, Σ its price lines of every revision and their reversals
+ * (reception-calendar design §7.2); fees are not part of it.
+ */
 function baseOf(row: { orderLines: readonly { kind: OrderLineKind; amountMinor: number }[] }): number {
   return row.orderLines
-    .filter((line) => PRICE_LINE_KINDS.includes(line.kind))
+    .filter((line) => TOTAL_LINE_KINDS.includes(line.kind))
     .reduce((sum, line) => sum + line.amountMinor, 0)
 }

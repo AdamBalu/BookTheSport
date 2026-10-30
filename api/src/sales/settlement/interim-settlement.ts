@@ -1,22 +1,22 @@
 import { Injectable } from '@nestjs/common'
 
-import { BookingStatus, DuePartPurpose, OrderLineKind } from '../../../generated/prisma'
+import { BookingStatus, DuePartPurpose, OrderLineKind, Prisma } from '../../../generated/prisma'
+import { PRICE_LINE_KINDS } from '../orders/order-lines'
 import { OutstandingDuePart, Settlement, TenantTx } from './settlement.port'
 
-/** The lines a booking's own price is made of (court time, surcharges, add-ons): what a seeded payment settled. */
-const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
-  OrderLineKind.court_time,
-  OrderLineKind.surcharge,
-  OrderLineKind.add_on,
-]
+/**
+ * What a seeded payment settled: the booking's price lines at confirmation (revision 0, reception-calendar design
+ * §7.1), so a moved paid booking keeps its paid amount and the difference is outstanding.
+ */
+const SETTLED_LINES = { kind: { in: [...PRICE_LINE_KINDS] }, revision: 0 } satisfies Prisma.OrderLineWhereInput
 /** A late cancellation's or a no-show's fee line. */
 const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 
 /**
  * The `SETTLEMENT` binding until the ledger core lands (customer-booking design §7.1, ADR draft B). Before Payments
  * (P2) no money moves through the app, so it never claims money it does not hold:
- * - an order is settled by Σ its booking's court-time, surcharge and add-on lines only when the booking ever reached
- *   `confirmed_paid` (a `BookingEvent.toStatus`; only the seed gets there), else 0;
+ * - an order is settled by Σ its booking's court-time, surcharge and add-on lines of revision 0 only when the booking
+ *   ever reached `confirmed_paid` (a `BookingEvent.toStatus`; only the seed gets there), else 0;
  * - debt counts **fee** due parts past due only (a played pay-later booking cannot be paid at the desk yet, so its
  *   charge part would block every pay-later customer), per order less what each booking's own settlement
  *   (`settledByBooking`) covers of its own fee lines, so one paid court never covers a sibling's fee;
@@ -35,7 +35,7 @@ export class InterimSettlement implements Settlement {
     if (paid.length === 0) return settled
     const sums = await tx.orderLine.groupBy({
       by: ['orderId'],
-      where: { bookingId: { in: paid.map((b) => b.id) }, kind: { in: [...PRICE_LINE_KINDS] } },
+      where: { bookingId: { in: paid.map((b) => b.id) }, ...SETTLED_LINES },
       _sum: { amountMinor: true },
       orderBy: { orderId: 'asc' },
     })
@@ -51,7 +51,7 @@ export class InterimSettlement implements Settlement {
       by: ['bookingId'],
       where: {
         bookingId: { in: [...bookingIds] },
-        kind: { in: [...PRICE_LINE_KINDS] },
+        ...SETTLED_LINES,
         booking: { events: { some: { toStatus: BookingStatus.confirmed_paid } } },
       },
       _sum: { amountMinor: true },
@@ -154,6 +154,14 @@ export class InterimSettlement implements Settlement {
   }
 
   bookingCancelled(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  bookingMoved(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  bookingNoShow(): Promise<void> {
     return Promise.resolve()
   }
 }

@@ -27,6 +27,7 @@ import { WalkInService } from './walk-in.service'
     OnlineStandingService,
   ],
   // The shared profile helpers of customers design §7.1: the desk, booking and later online sale paths use them.
-  exports: [ConsentService, CustomerProfileLock, OnlineStandingService],
+  // WalkInService: the reception desk creates a walk-in in its booking's transaction (reception-calendar design §2.3).
+  exports: [ConsentService, CustomerProfileLock, OnlineStandingService, WalkInService],
 })
 export class CustomerModule {}

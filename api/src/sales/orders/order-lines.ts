@@ -63,3 +63,41 @@ export function linesFromQuote(quote: Quote, bookingId: string): OrderLineDraft[
     }
   })
 }
+
+/**
+ * The `reversal` of a price line of a moved revision (reception-calendar design §2.4): the same label, quantity, VAT
+ * rate and pricing references, the unit price and amount negated. Written at the next revision, beside its lines.
+ */
+export function reversalOf(line: OrderLineDraft): OrderLineDraft {
+  return {
+    ...line,
+    kind: 'reversal',
+    unitPriceMinor: negate(line.unitPriceMinor),
+    amountMinor: negate(line.amountMinor),
+  }
+}
+
+/** Minus, without a `-0` for a free line. */
+const negate = (minor: number): number => (minor === 0 ? 0 : -minor)
+
+/**
+ * The lines a booking's own price is made of (court time, surcharges, add-ons): one revision of them is the booking's
+ * price (reception-calendar design §2.4).
+ */
+export const PRICE_LINE_KINDS: readonly OrderLineKind[] = ['court_time', 'surcharge', 'add_on']
+
+/**
+ * What every reader sums for a booking's total (design §7.1): the price lines of every revision and the reversals that
+ * cancel all but the current one, so Σ = the current revision's price lines. Fees are never part of it.
+ */
+export const TOTAL_LINE_KINDS: readonly OrderLineKind[] = [...PRICE_LINE_KINDS, 'reversal']
+
+/**
+ * The booking's current lines (design §2.4): its price lines of the highest revision, in the given order; reversals
+ * and fee lines are not among them.
+ */
+export function currentPriceLines<T extends { kind: OrderLineKind; revision: number }>(lines: readonly T[]): T[] {
+  const prices = lines.filter((line) => PRICE_LINE_KINDS.includes(line.kind))
+  const revision = Math.max(0, ...prices.map((line) => line.revision))
+  return prices.filter((line) => line.revision === revision)
+}

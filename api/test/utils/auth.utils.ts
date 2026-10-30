@@ -23,6 +23,7 @@ const REALM_ROLES: Readonly<Record<TestUsername, readonly string[]>> = {
   'test-centre-admin': ['staff'],
   'test-invited-reception': ['staff'],
   'test-sever-admin': ['staff'],
+  'test-sever-reception': ['staff'],
   'test-platform-admin': ['staff', 'platform_admin'],
 }
 

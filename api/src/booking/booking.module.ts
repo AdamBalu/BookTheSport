@@ -17,6 +17,7 @@ import { BookingsService } from './bookings/bookings.service'
 import { BookingCheckoutService } from './bookings/checkout.service'
 import { BookingEligibilityService } from './bookings/eligibility.service'
 import { HoldExpiryService } from './bookings/hold-expiry.service'
+import { BookingTouch } from './calendar/booking-touch'
 import { CancellationService } from './cancellation/cancellation.service'
 import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
 import { BookingCallerService } from './me/booking-caller.service'
@@ -68,8 +69,10 @@ import { WatchesService } from './watches/watches.service'
     CancellationService,
     WatchesService,
     WatchesMapper,
+    BookingTouch,
   ],
-  // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk).
-  exports: [CustomerBookingsReader],
+  // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
+  // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).
+  exports: [CustomerBookingsReader, BookingTouch],
 })
 export class BookingModule {}

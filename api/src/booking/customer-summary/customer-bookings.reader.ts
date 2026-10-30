@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { BookingOrigin, BookingStatus, DuePartPurpose, FeeKind, OrderLineKind, Prisma } from '../../../generated/prisma'
 import { addDays, instantAt, localPartsOf, todayIn } from '../../catalogue/availability/local-time'
 import { roundHalfUp } from '../../pricing/engine/money'
+import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { effectiveStatus } from '../bookings/booking-status'
@@ -43,11 +44,6 @@ const TAKING_PLACE: readonly BookingStatus[] = [
 ]
 /** Never confirmed: a hold, live or run out. Everything else counts as a booking the customer had. */
 const NEVER_CONFIRMED: readonly BookingStatus[] = [BookingStatus.held, BookingStatus.expired]
-const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
-  OrderLineKind.court_time,
-  OrderLineKind.surcharge,
-  OrderLineKind.add_on,
-]
 const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 
 const upcomingWhere = (now: Date): Prisma.BookingWhereInput => ({
@@ -81,7 +77,8 @@ const DEBT_BOOKING_SELECT = {
   payLater: true,
   activity: { select: { name: true } },
   resource: { select: { name: true } },
-  orderLines: { where: { kind: { in: [...PRICE_LINE_KINDS] } }, select: { amountMinor: true } },
+  // The booking's total: every revision's price lines and their reversals (reception-calendar design §7.2).
+  orderLines: { where: { kind: { in: [...TOTAL_LINE_KINDS] } }, select: { amountMinor: true } },
   cancellationPolicy: { select: { tiers: { select: { feeKind: true, feeValue: true, noShow: true } } } },
 } satisfies Prisma.BookingSelect
 
@@ -258,7 +255,7 @@ export class CustomerBookingsReader {
       rows.map((row) => row.id),
     )
     return rows.map((row) => {
-      const totalMinor = sum(row.orderLines.filter((line) => PRICE_LINE_KINDS.includes(line.kind)))
+      const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
       const settledMinor = Math.min(settled.get(row.id) ?? 0, totalMinor)
       const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
       const state: CustomerPaymentState =

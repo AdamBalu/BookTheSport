@@ -19,6 +19,7 @@ export type TestUsername =
   | 'test-centre-admin'
   | 'test-invited-reception'
   | 'test-sever-admin'
+  | 'test-sever-reception'
   | 'test-platform-admin'
 
 interface TestIdentity {
@@ -47,6 +48,7 @@ export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
   'test-centre-admin': identity('test-centre-admin', '203'),
   'test-invited-reception': identity('test-invited-reception', '204'),
   'test-sever-admin': identity('test-sever-admin', '205'),
+  'test-sever-reception': identity('test-sever-reception', '206'),
   'test-platform-admin': identity('test-platform-admin', '301'),
 }
 
@@ -65,6 +67,7 @@ const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName
   'test-centre-admin': { firstName: 'Test', lastName: 'CentreAdmin' },
   'test-invited-reception': { firstName: 'Test', lastName: 'InvitedReception' },
   'test-sever-admin': { firstName: 'Test', lastName: 'SeverAdmin' },
+  'test-sever-reception': { firstName: 'Test', lastName: 'SeverReception' },
   'test-platform-admin': { firstName: 'Test', lastName: 'PlatformAdmin' },
 }
 
@@ -131,11 +134,23 @@ const JIH_STAFF: readonly StaffSeed[] = [
   },
 ]
 
-/** centre-look (design §8): the sever admin, for cross-centre checks and the sever look. */
+/**
+ * centre-look (design §8): the sever admin, for cross-centre checks and the sever look; reception-calendar (design §10,
+ * ADR draft F): the sever reception, for the calendar's cross-centre checks.
+ */
 const SEVER_STAFF: readonly StaffSeed[] = [
   {
     username: 'test-sever-admin',
     role: StaffRole.centre_admin,
+    canRefund: false,
+    canExport: false,
+    invitationSentAt: INVITED_AT,
+    activatedAt: ACTIVATED_AT,
+    lastSignInAt: SIGNED_IN_AT,
+  },
+  {
+    username: 'test-sever-reception',
+    role: StaffRole.reception,
     canRefund: false,
     canExport: false,
     invitationSentAt: INVITED_AT,

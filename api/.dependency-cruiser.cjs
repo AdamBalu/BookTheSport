@@ -186,6 +186,16 @@ module.exports = {
       },
     },
     {
+      name: 'reception-calendar-pure',
+      comment:
+        'reception-calendar design §9: attention, the grid span, the staff fee preview and the desk rules are pure: no Nest, no Prisma, no generated client, nothing outside each other but the effective status, the cancellation fee, the catalogue availability types and local-time conversions and the pricing engine types and money helpers.',
+      severity: 'error',
+      from: { path: '^src/booking/(calendar/(attention|grid-span)|desk/(staff-fee-preview|desk-rules))\\.ts$' },
+      to: {
+        path: '^(src/(?!booking/(calendar/(attention|grid-span)|desk/(staff-fee-preview|desk-rules)|bookings/booking-status|cancellation/cancellation-fee)\\.ts$|catalogue/availability/(availability\\.types|local-time)\\.ts$|pricing/engine/(money|pricing\\.types)\\.ts$)|generated|node_modules/@nestjs|node_modules/@prisma)',
+      },
+    },
+    {
       name: 'booking-court-limit-pure',
       comment:
         'customer-booking design §18.9: the effective court limit is pure: nothing outside src/common/ and the pricing money helpers but node built-ins.',
@@ -204,11 +214,11 @@ module.exports = {
     {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules|calendar/booking-touch)\\.ts$)',
       },
     },
     {

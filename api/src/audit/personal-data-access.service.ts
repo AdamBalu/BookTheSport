@@ -13,6 +13,9 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 /** One `card_view` per actor and profile per window: refetches after an action would otherwise drown the log. */
 export const CARD_VIEW_COALESCE_MS = 5 * 60 * 1000
 
+/** The reception calendar's logged views (reception-calendar design §2.8), coalesced like card opens. */
+type CalendarViewKind = Extract<DataAccessKind, 'hover_view' | 'booking_view'>
+
 /**
  * XC-16, CUS-5, XC-20 (ADR draft C): the append-only log of who viewed whose personal data, written in the request's
  * transaction. A row holds who, whom, the kind and the support grant, never content. `createdAt` comes from the api's
@@ -30,30 +33,46 @@ export class PersonalDataAccessService {
    * grant, one `support_view` every time (customers design §8.2).
    */
   async recordCardView(tx: TenantTx, profileId: string): Promise<void> {
-    const centreId = this.centreId()
     const { staff, support } = this.actors.get()
     if (!staff && support) return this.writeSupport(tx, [profileId], support)
     // Fail closed: only staff of the resolved centre or a support reader open a card.
     if (!staff) throw new Error('A card view needs a staff actor.')
+    await this.writeCoalesced(tx, staff.userAccountId, profileId, DataAccessKind.card_view)
+  }
+
+  /**
+   * The reception calendar's hover card (`hover_view`) or booking panel (`booking_view`) showed this profile
+   * (reception-calendar design §2.8): at most one row per actor, profile and kind per 5 minutes, as card opens are.
+   * Staff only: no support route reaches the calendar.
+   */
+  async recordView(tx: TenantTx, profileId: string, kind: CalendarViewKind): Promise<void> {
+    const { staff } = this.actors.get()
+    // Fail closed: the calendar is a staff screen of the resolved centre.
+    if (!staff) throw new Error('A calendar view needs a staff actor.')
+    await this.writeCoalesced(tx, staff.userAccountId, profileId, kind)
+  }
+
+  /** One row of `kind` unless the actor already has one for the profile within the coalescing window. */
+  private async writeCoalesced(
+    tx: TenantTx,
+    actorAccountId: string,
+    profileId: string,
+    kind: DataAccessKind,
+  ): Promise<void> {
+    const centreId = this.centreId()
     const now = new Date()
     const recent = await tx.personalDataAccess.findFirst({
       where: {
-        actorAccountId: staff.userAccountId,
+        actorAccountId,
         customerProfileId: profileId,
-        kind: DataAccessKind.card_view,
+        kind,
         createdAt: { gt: new Date(now.getTime() - CARD_VIEW_COALESCE_MS) },
       },
       select: { id: true },
     })
     if (recent) return
     await tx.personalDataAccess.create({
-      data: {
-        centreId,
-        actorAccountId: staff.userAccountId,
-        customerProfileId: profileId,
-        kind: DataAccessKind.card_view,
-        createdAt: now,
-      },
+      data: { centreId, actorAccountId, customerProfileId: profileId, kind, createdAt: now },
     })
   }
 
