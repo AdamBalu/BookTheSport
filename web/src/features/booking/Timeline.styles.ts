@@ -161,6 +161,18 @@ const shared = (theme: Theme): CSSObject => ({
   '& .z[aria-pressed="true"] .tag': { display: 'none' },
   '& .z.er .tag': { left: 'auto', right: 0, transform: `translate(0, ${px(space.dotRadius + 1)})` },
   '& .z.er:hover .tag, & .z.er:active .tag, & .z.er:focus-visible .tag': { transform: 'none' },
+  // owner 2026-10-30: a chosen block shows a check, no times.
+  '& .mark': {
+    zIndex: booking.iconLayer,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 0,
+    minHeight: 0,
+    pointerEvents: 'none',
+    color: theme.vars.palette.primary.contrastText,
+    '& > svg': { fontSize: booking.tickIcon },
+  },
   '& .now': { zIndex: booking.nowLayer, pointerEvents: 'none', position: 'relative' },
   '& .now::before': {
     content: '""',

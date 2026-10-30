@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
-import { PlusIcon } from 'src/components/icons/icons'
+import { CheckIcon, PlusIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
 import { formatWindow } from 'src/utils/bookingFormat'
@@ -196,6 +196,19 @@ export const Timeline = ({ day, from, blocks, attributes, vertical, wide, onTap 
             return [band, ...cells]
           }),
         ])}
+        {blocks.map((block) => {
+          const court = resources.findIndex((resource) => resource.id === block.resourceId)
+          return court < 0 ? null : (
+            <span
+              key={`${block.resourceId}-mark`}
+              className="mark"
+              aria-hidden
+              style={area(court, indexOf(block.start), block.minutes / slotMinutes)}
+            >
+              <CheckIcon />
+            </span>
+          )
+        })}
         {now !== null && (
           <span
             className="now"
