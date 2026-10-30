@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { BookingStatus, DuePartPurpose, OrderLineKind } from '../../../generated/prisma'
-import { Settlement, TenantTx } from './settlement.port'
+import { OutstandingDuePart, Settlement, TenantTx } from './settlement.port'
 
 /** The lines a booking's own price is made of (court time, surcharges, add-ons): what a seeded payment settled. */
 const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
@@ -69,11 +69,40 @@ export class InterimSettlement implements Settlement {
       orderBy: { orderId: 'asc' },
     })
     if (fees.length === 0) return 0
-    // Per booking, what its own settlement covers of its own fees (design §18.5): only that is taken off the order's fee
-    // parts, so a paid court never covers a sibling's fee.
+    const covered = await this.feesCovered(
+      tx,
+      fees.map((f) => f.orderId),
+    )
+    return fees.reduce((owed, f) => owed + Math.max(0, (f._sum.amountMinor ?? 0) - (covered.get(f.orderId) ?? 0)), 0)
+  }
+
+  /** `owedPastDue` per part: what `feesCovered` takes off an order covers its fee parts in `seq` order. */
+  async outstandingPastDue(tx: TenantTx, profileId: string, now: Date): Promise<OutstandingDuePart[]> {
+    const parts = await tx.orderDuePart.findMany({
+      where: { purpose: DuePartPurpose.fee, dueAt: { lte: now }, order: { customerProfileId: profileId } },
+      select: { id: true, orderId: true, amountMinor: true },
+      orderBy: [{ orderId: 'asc' }, { seq: 'asc' }],
+    })
+    if (parts.length === 0) return []
+    const unused = await this.feesCovered(tx, [...new Set(parts.map((p) => p.orderId))])
+    const outstanding: OutstandingDuePart[] = []
+    for (const part of parts) {
+      const covered = Math.min(part.amountMinor, unused.get(part.orderId) ?? 0)
+      unused.set(part.orderId, (unused.get(part.orderId) ?? 0) - covered)
+      if (part.amountMinor > covered)
+        outstanding.push({ duePartId: part.id, outstandingMinor: part.amountMinor - covered })
+    }
+    return outstanding
+  }
+
+  /**
+   * Per order, what its bookings' own settlements cover of their own fees (design §18.5): only that is taken off the
+   * order's fee parts, so a paid court never covers a sibling's fee.
+   */
+  private async feesCovered(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>> {
     const feeLines = await tx.orderLine.groupBy({
       by: ['orderId', 'bookingId'],
-      where: { orderId: { in: fees.map((f) => f.orderId) }, kind: { in: [...FEE_LINE_KINDS] } },
+      where: { orderId: { in: [...orderIds] }, kind: { in: [...FEE_LINE_KINDS] } },
       _sum: { amountMinor: true },
       orderBy: [{ orderId: 'asc' }, { bookingId: 'asc' }],
     })
@@ -86,7 +115,7 @@ export class InterimSettlement implements Settlement {
       const own = Math.min(line._sum.amountMinor ?? 0, line.bookingId === null ? 0 : (settled.get(line.bookingId) ?? 0))
       covered.set(line.orderId, (covered.get(line.orderId) ?? 0) + own)
     }
-    return fees.reduce((owed, f) => owed + Math.max(0, (f._sum.amountMinor ?? 0) - (covered.get(f.orderId) ?? 0)), 0)
+    return covered
   }
 
   creditBalance(): Promise<number> {

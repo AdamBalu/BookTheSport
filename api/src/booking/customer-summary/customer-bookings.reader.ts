@@ -1,0 +1,311 @@
+import { Inject, Injectable } from '@nestjs/common'
+
+import { BookingOrigin, BookingStatus, DuePartPurpose, FeeKind, OrderLineKind, Prisma } from '../../../generated/prisma'
+import { localPartsOf } from '../../catalogue/availability/local-time'
+import { roundHalfUp } from '../../pricing/engine/money'
+import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
+import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { effectiveStatus } from '../bookings/booking-status'
+import { lateCancelRule, limitApplies, strikesOf, strikesSince } from '../bookings/strikes'
+import {
+  CustomerBookingRow,
+  CustomerBookingScope,
+  CustomerCardBookings,
+  CustomerDebtItem,
+  CustomerLimit,
+  CustomerPaymentState,
+} from './customer-bookings.types'
+
+export type {
+  CustomerBookingRow,
+  CustomerBookingScope,
+  CustomerCardBookings,
+  CustomerDebtItem,
+  CustomerDebtKind,
+  CustomerLimit,
+  CustomerPaymentState,
+} from './customer-bookings.types'
+
+/** The card shows today's and the next upcoming bookings, at most this many (customers design §2.3). */
+const CARD_UPCOMING_MAX = 5
+
+const DAY_MINUTES = 24 * 60
+const MINUTE_MS = 60_000
+const BP = 10_000
+
+/** The statuses of a booking that still takes place (customer-booking design §2.1 "upcoming", with `endsAt > now`). */
+const TAKING_PLACE: readonly BookingStatus[] = [
+  BookingStatus.confirmed_unpaid,
+  BookingStatus.confirmed_paid,
+  BookingStatus.checked_in,
+]
+/** Never confirmed: a hold, live or run out. Everything else counts as a booking the customer had. */
+const NEVER_CONFIRMED: readonly BookingStatus[] = [BookingStatus.held, BookingStatus.expired]
+const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
+  OrderLineKind.court_time,
+  OrderLineKind.surcharge,
+  OrderLineKind.add_on,
+]
+const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
+
+const upcomingWhere = (now: Date): Prisma.BookingWhereInput => ({
+  status: { in: [...TAKING_PLACE] },
+  origin: { not: BookingOrigin.imported_history },
+  endsAt: { gt: now },
+})
+/** Past: every booking ever confirmed that is not upcoming (played, cancelled, no-show, imported history). */
+const pastWhere = (now: Date): Prisma.BookingWhereInput => ({
+  status: { notIn: [...NEVER_CONFIRMED] },
+  NOT: upcomingWhere(now),
+})
+
+const ROW_SELECT = {
+  id: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+  holdExpiresAt: true,
+  payLater: true,
+  activity: { select: { name: true } },
+  resource: { select: { name: true } },
+  orderLines: { select: { kind: true, amountMinor: true } },
+} satisfies Prisma.BookingSelect
+
+type RowModel = Prisma.BookingGetPayload<{ select: typeof ROW_SELECT }>
+
+const DEBT_BOOKING_SELECT = {
+  id: true,
+  startsAt: true,
+  payLater: true,
+  activity: { select: { name: true } },
+  resource: { select: { name: true } },
+  orderLines: { where: { kind: { in: [...PRICE_LINE_KINDS] } }, select: { amountMinor: true } },
+  cancellationPolicy: { select: { tiers: { select: { feeKind: true, feeValue: true, noShow: true } } } },
+} satisfies Prisma.BookingSelect
+
+const DUE_PART_SELECT = {
+  id: true,
+  orderId: true,
+  purpose: true,
+  amountMinor: true,
+  dueAt: true,
+  order: {
+    select: {
+      dueParts: { where: { purpose: DuePartPurpose.fee }, select: { id: true }, orderBy: { seq: 'asc' } },
+      lines: {
+        where: { kind: { in: [...FEE_LINE_KINDS] } },
+        select: { kind: true, bookingId: true, amountMinor: true },
+        orderBy: { id: 'asc' },
+      },
+      bookings: { select: DEBT_BOOKING_SELECT },
+    },
+  },
+} satisfies Prisma.OrderDuePartSelect
+
+type DuePartModel = Prisma.OrderDuePartGetPayload<{ select: typeof DUE_PART_SELECT }>
+type DebtBookingModel = DuePartModel['order']['bookings'][number]
+
+const sum = (lines: readonly { amountMinor: number }[]): number => lines.reduce((total, l) => total + l.amountMinor, 0)
+
+/**
+ * The customer's bookings as the staff desk reads them (customers design §2.3, §7.2): owned by booking, which owns the
+ * definitions it restates (upcoming, ever confirmed, the strikes of `BookingEligibilityService`). Every money figure
+ * comes from `SETTLEMENT`; it never decides itself what is paid or owed. Reads only, in the caller's transaction.
+ */
+@Injectable()
+export class CustomerBookingsReader {
+  constructor(
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly centres: CentreContextStore,
+  ) {}
+
+  /** The card: upcoming (today first, ≤ 5), the history count, the unpaid items, the strikes and the BKG-7 rule. */
+  async card(tx: TenantTx, profileId: string, now: Date): Promise<CustomerCardBookings> {
+    const centre = this.centre()
+    const rows = await tx.booking.findMany({
+      where: { bookerProfileId: profileId, ...upcomingWhere(now) },
+      select: ROW_SELECT,
+      orderBy: [{ startsAt: 'asc' }, { resource: { sortOrder: 'asc' } }, { id: 'asc' }],
+      take: CARD_UPCOMING_MAX,
+    })
+    const historyCount = await tx.booking.count({
+      where: { bookerProfileId: profileId, status: { notIn: [...NEVER_CONFIRMED] } },
+    })
+    return {
+      upcoming: await this.toRows(tx, rows, centre.timezone, now),
+      historyCount,
+      debt: {
+        owedMinor: await this.settlement.owedPastDue(tx, profileId, now),
+        items: await this.debtItems(tx, profileId, centre.timezone, now),
+      },
+      limit: await this.limit(tx, profileId, centre, now),
+    }
+  }
+
+  /** The history dialog: upcoming by start ascending, past by start descending (ADR-0022 page). */
+  async page(
+    tx: TenantTx,
+    profileId: string,
+    scope: CustomerBookingScope,
+    page: { pageSize: number; pageNumber: number },
+    now: Date,
+  ): Promise<{ data: CustomerBookingRow[]; total: number }> {
+    const where = { bookerProfileId: profileId, ...(scope === 'upcoming' ? upcomingWhere(now) : pastWhere(now)) }
+    const direction = scope === 'upcoming' ? 'asc' : 'desc'
+    const rows = await tx.booking.findMany({
+      where,
+      select: ROW_SELECT,
+      orderBy: [{ startsAt: direction }, { resource: { sortOrder: 'asc' } }, { id: direction }],
+      take: page.pageSize,
+      skip: page.pageNumber * page.pageSize,
+    })
+    const total = await tx.booking.count({ where })
+    return { data: await this.toRows(tx, rows, this.centre().timezone, now), total }
+  }
+
+  /** Bookings ever confirmed per profile (a duplicate's or a list row's `bookingCount`); every id is a key. */
+  async historyCounts(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>(profileIds.map((id) => [id, 0]))
+    if (profileIds.length === 0) return counts
+    const groups = await tx.booking.groupBy({
+      by: ['bookerProfileId'],
+      where: { bookerProfileId: { in: [...profileIds] }, status: { notIn: [...NEVER_CONFIRMED] } },
+      _count: { _all: true },
+      orderBy: { bookerProfileId: 'asc' },
+    })
+    for (const group of groups) counts.set(group.bookerProfileId, group._count._all)
+    return counts
+  }
+
+  private async toRows(
+    tx: TenantTx,
+    rows: readonly RowModel[],
+    timezone: string,
+    now: Date,
+  ): Promise<CustomerBookingRow[]> {
+    const settled = await this.settlement.settledByBooking(
+      tx,
+      rows.map((row) => row.id),
+    )
+    return rows.map((row) => {
+      const totalMinor = sum(row.orderLines.filter((line) => PRICE_LINE_KINDS.includes(line.kind)))
+      const settledMinor = Math.min(settled.get(row.id) ?? 0, totalMinor)
+      const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
+      const state: CustomerPaymentState =
+        settledMinor >= totalMinor ? 'paid' : settledMinor > 0 ? 'partly_paid' : 'unpaid'
+      const start = localPartsOf(row.startsAt, timezone)
+      const end = localPartsOf(row.endsAt, timezone)
+      return {
+        id: row.id,
+        date: start.date,
+        startMinute: start.minute,
+        endMinute: end.date === start.date ? end.minute : end.minute + DAY_MINUTES,
+        minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
+        activityName: row.activity.name,
+        resourceName: row.resource.name,
+        status: effectiveStatus(row, now),
+        payment: { state, payLater: row.payLater, outstandingMinor: totalMinor - settledMinor },
+        feeMinor: fees.length === 0 ? null : sum(fees),
+      }
+    })
+  }
+
+  /** `SETTLEMENT.outstandingPastDue` with each part's fee line and booking, oldest due first. */
+  private async debtItems(tx: TenantTx, profileId: string, timezone: string, now: Date): Promise<CustomerDebtItem[]> {
+    const outstanding = await this.settlement.outstandingPastDue(tx, profileId, now)
+    if (outstanding.length === 0) return []
+    const parts = await tx.orderDuePart.findMany({
+      where: { id: { in: outstanding.map((part) => part.duePartId) } },
+      select: DUE_PART_SELECT,
+      orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
+    })
+    const outstandingOf = new Map(outstanding.map((part) => [part.duePartId, part.outstandingMinor]))
+    return parts.map((part) => {
+      const { kind, bookingId, line } = this.originOf(part)
+      const booking = part.order.bookings.find((b) => b.id === bookingId) ?? null
+      const start = booking === null ? null : localPartsOf(booking.startsAt, timezone)
+      return {
+        orderId: part.orderId,
+        bookingId,
+        kind,
+        amountMinor: part.amountMinor,
+        outstandingMinor: outstandingOf.get(part.id) ?? 0,
+        dueAt: part.dueAt,
+        booking:
+          booking === null || start === null
+            ? null
+            : {
+                date: start.date,
+                startMinute: start.minute,
+                activityName: booking.activity.name,
+                resourceName: booking.resource.name,
+                payLater: booking.payLater,
+              },
+        feeRateBp: booking === null || line === null ? null : this.feeRateOf(booking, line),
+      }
+    })
+  }
+
+  /**
+   * What a due part is for. A fee part has no line reference (ERD Choice 45): the n-th fee part of an order is its n-th
+   * fee line (both are written together, one per fee), else its last. A charge is the order's booking when it has one.
+   */
+  private originOf(part: DuePartModel): {
+    kind: CustomerDebtItem['kind']
+    bookingId: string | null
+    line: DuePartModel['order']['lines'][number] | null
+  } {
+    if (part.purpose === DuePartPurpose.charge) {
+      const [only, ...others] = part.order.bookings
+      return { kind: 'charge', bookingId: only !== undefined && others.length === 0 ? only.id : null, line: null }
+    }
+    const index = part.order.dueParts.findIndex((p) => p.id === part.id)
+    const line = part.order.lines[index] ?? part.order.lines.at(-1) ?? null
+    return {
+      kind: line?.kind === OrderLineKind.no_show_fee ? 'no_show_fee' : 'cancellation_fee',
+      bookingId: line?.bookingId ?? null,
+      line,
+    }
+  }
+
+  /** The policy's percent tier (no-show or cancellation) whose fee on the booking's price is the fee line's amount. */
+  private feeRateOf(booking: DebtBookingModel, line: { kind: OrderLineKind; amountMinor: number }): number | null {
+    const base = sum(booking.orderLines)
+    if (base === 0) return null
+    const noShow = line.kind === OrderLineKind.no_show_fee
+    const tier = booking.cancellationPolicy.tiers.find(
+      (t) =>
+        t.noShow === noShow && t.feeKind === FeeKind.percent && roundHalfUp(base * t.feeValue, BP) === line.amountMinor,
+    )
+    return tier?.feeValue ?? null
+  }
+
+  private async limit(tx: TenantTx, profileId: string, centre: ResolvedCentre, now: Date): Promise<CustomerLimit> {
+    const rule = await lateCancelRule(tx, centre.id)
+    const profile = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { bookingLimitLiftedAt: true },
+    })
+    const liftedAt = profile.bookingLimitLiftedAt
+    const count = await strikesOf(tx, profileId, strikesSince(rule, liftedAt, centre.timezone, now))
+    const limited =
+      rule.count > 0 &&
+      count.strikes >= rule.count &&
+      limitApplies(rule, count.strikes, await this.settlement.creditBalance(tx, profileId))
+    return {
+      enabled: rule.count > 0,
+      count: rule.count,
+      periodDays: rule.periodDays,
+      depositMinor: rule.depositMinor,
+      ...count,
+      limited,
+      liftedAt,
+    }
+  }
+
+  private centre(): ResolvedCentre {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('The customer bookings reader needs a resolved centre (CentreScope required).')
+    return centre
+  }
+}

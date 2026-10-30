@@ -14,6 +14,12 @@ export type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrisma
  */
 export const SETTLEMENT = Symbol('SETTLEMENT')
 
+/** A due part with an outstanding amount: what of it the settlements do not cover. */
+export interface OutstandingDuePart {
+  duePartId: string
+  outstandingMinor: number
+}
+
 export interface Settlement {
   /** Minor units settled per order (payments, credit, passes, vouchers, benefit cards); every requested id is a key. */
   settled(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>>
@@ -26,6 +32,11 @@ export interface Settlement {
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** The customer's credit balance (BKG-7 deposit). */
   creditBalance(tx: TenantTx, profileId: string): Promise<number>
+  /**
+   * The past-due parts `owedPastDue` sums, each with what is still outstanding of it (only > 0), so the desk lists the
+   * unpaid items without deciding itself what counts (customers design §2.3, §7.2). Σ outstanding = `owedPastDue`.
+   */
+  outstandingPastDue(tx: TenantTx, profileId: string, now: Date): Promise<OutstandingDuePart[]>
   /** Returns the amount to the target; 'unsupported' when the target cannot be served yet. */
   refund(
     tx: TenantTx,

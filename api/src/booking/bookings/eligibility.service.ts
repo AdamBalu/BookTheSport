@@ -1,10 +1,10 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 
-import { addDays, instantAt, todayIn } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { lateCancelRule, limitApplies, strikesOf, strikesSince } from './strikes'
 
 /** Why a customer may not book online now (BKG-13 debt, BKG-7 repeat late cancels); customers adds the staff block. */
 export enum BookingBlockReasonEnum {
@@ -37,30 +37,17 @@ export class BookingEligibilityService {
     if (owedMinor > 0) return { reason: BookingBlockReasonEnum.DEBT, owedMinor }
     const centre = this.centres.get()
     if (!centre) throw new Error('Eligibility needs a resolved centre (CentreScope required).')
-    const settings = await tx.centreSettings.findUniqueOrThrow({
-      where: { centreId: centre.id },
-      select: { lateCancelLimitCount: true, lateCancelPeriodDays: true, lateCancelDepositMinor: true },
-    })
-    if (settings.lateCancelLimitCount === 0) return null
+    const rule = await lateCancelRule(tx, centre.id)
+    if (rule.count === 0) return null
     const profile = await tx.customerProfile.findUniqueOrThrow({
       where: { id: profileId },
       select: { bookingLimitLiftedAt: true },
     })
-    // The period in the centre's local days: from local midnight `period` days before today (L5, DST-proof).
-    const periodStart = instantAt(
-      addDays(todayIn(centre.timezone, now), -settings.lateCancelPeriodDays),
-      0,
-      centre.timezone,
-    )
-    const lifted = profile.bookingLimitLiftedAt
-    const since = lifted !== null && lifted > periodStart ? lifted : periodStart
-    const strikes = await tx.bookingEvent.count({
-      where: { limitStrike: true, createdAt: { gte: since }, booking: { bookerProfileId: profileId } },
-    })
-    if (strikes < settings.lateCancelLimitCount) return null
-    const depositMinor = settings.lateCancelDepositMinor
-    if ((await this.settlement.creditBalance(tx, profileId)) >= depositMinor) return null
-    return { reason: BookingBlockReasonEnum.LIMIT, strikes, depositMinor }
+    const since = strikesSince(rule, profile.bookingLimitLiftedAt, centre.timezone, now)
+    const { strikes } = await strikesOf(tx, profileId, since)
+    if (strikes < rule.count) return null
+    if (!limitApplies(rule, strikes, await this.settlement.creditBalance(tx, profileId))) return null
+    return { reason: BookingBlockReasonEnum.LIMIT, strikes, depositMinor: rule.depositMinor }
   }
 
   /** `blockOf` as the 409 a hold or a confirmation answers. */

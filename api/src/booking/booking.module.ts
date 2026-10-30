@@ -18,6 +18,7 @@ import { BookingCheckoutService } from './bookings/checkout.service'
 import { BookingEligibilityService } from './bookings/eligibility.service'
 import { HoldExpiryService } from './bookings/hold-expiry.service'
 import { CancellationService } from './cancellation/cancellation.service'
+import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
 import { BookingCallerService } from './me/booking-caller.service'
 import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
@@ -49,6 +50,7 @@ import { WatchesService } from './watches/watches.service'
   ],
   providers: [
     BookingEligibilityService,
+    CustomerBookingsReader,
     BookingCheckoutService,
     BookingAvailabilityService,
     BookingAvailabilityMapper,
@@ -65,5 +67,7 @@ import { WatchesService } from './watches/watches.service'
     WatchesService,
     WatchesMapper,
   ],
+  // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk).
+  exports: [CustomerBookingsReader],
 })
 export class BookingModule {}

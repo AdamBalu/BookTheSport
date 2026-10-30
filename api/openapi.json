@@ -4419,6 +4419,145 @@
         ]
       }
     },
+    "/customers/{customerId}/card": {
+      "get": {
+        "operationId": "CustomerCard_get",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerCardDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
+    "/customers/{customerId}/bookings": {
+      "get": {
+        "operationId": "CustomerBookings_getAll",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CustomerBookingScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerBookingPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-desk"
+        ]
+      }
+    },
     "/files/{documentId}": {
       "get": {
         "operationId": "Files_get",
@@ -11148,6 +11287,658 @@
           "defaultLanguage",
           "timezone",
           "look"
+        ]
+      },
+      "CustomerBlockDto": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "since",
+          "reason",
+          "byName"
+        ]
+      },
+      "GroupMembershipSource": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "desk_verified",
+          "customer_claimed",
+          "membership",
+          "imported"
+        ]
+      },
+      "CustomerMembershipDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "joinRule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupJoinRule"
+              }
+            ]
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupMembershipSource"
+              }
+            ]
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "grantedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "grantedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "revocable": {
+            "type": "boolean"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "groupId",
+          "groupName",
+          "joinRule",
+          "source",
+          "validFrom",
+          "validUntil",
+          "grantedByName",
+          "grantedAt",
+          "revocable",
+          "revokedAt"
+        ]
+      },
+      "CardGroupValidityDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupValidityKind"
+              }
+            ]
+          },
+          "untilDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "untilMmdd": {
+            "type": "integer",
+            "nullable": true
+          },
+          "months": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "untilDate",
+          "untilMmdd",
+          "months"
+        ]
+      },
+      "GrantableGroupDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "joinRule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupJoinRule"
+              }
+            ]
+          },
+          "validity": {
+            "$ref": "#/components/schemas/CardGroupValidityDto"
+          }
+        },
+        "required": [
+          "groupId",
+          "name",
+          "joinRule",
+          "validity"
+        ]
+      },
+      "DebtItemKind": {
+        "type": "string",
+        "enum": [
+          "cancellation_fee",
+          "no_show_fee",
+          "charge"
+        ]
+      },
+      "DebtBookingDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "activityName": {
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "payLater": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "startMinute",
+          "activityName",
+          "resourceName",
+          "payLater"
+        ]
+      },
+      "DebtItemDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DebtItemKind"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "booking": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DebtBookingDto"
+              }
+            ]
+          },
+          "feeRateBp": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "bookingId",
+          "kind",
+          "amountMinor",
+          "outstandingMinor",
+          "dueAt",
+          "booking",
+          "feeRateBp"
+        ]
+      },
+      "CustomerDebtDto": {
+        "type": "object",
+        "properties": {
+          "owedMinor": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DebtItemDto"
+            }
+          }
+        },
+        "required": [
+          "owedMinor",
+          "items"
+        ]
+      },
+      "CustomerLimitDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "periodDays": {
+            "type": "integer"
+          },
+          "depositMinor": {
+            "type": "integer"
+          },
+          "strikes": {
+            "type": "integer"
+          },
+          "lateCancels": {
+            "type": "integer"
+          },
+          "noShows": {
+            "type": "integer"
+          },
+          "limited": {
+            "type": "boolean"
+          },
+          "liftedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "enabled",
+          "count",
+          "periodDays",
+          "depositMinor",
+          "strikes",
+          "lateCancels",
+          "noShows",
+          "limited",
+          "liftedAt"
+        ]
+      },
+      "CustomerBookingPaymentDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              }
+            ]
+          },
+          "payLater": {
+            "type": "boolean"
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "payLater",
+          "outstandingMinor"
+        ]
+      },
+      "CustomerBookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "activityName": {
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "payment": {
+            "$ref": "#/components/schemas/CustomerBookingPaymentDto"
+          },
+          "feeMinor": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "startMinute",
+          "endMinute",
+          "minutes",
+          "activityName",
+          "resourceName",
+          "status",
+          "payment",
+          "feeMinor"
+        ]
+      },
+      "CustomerCardBookingsDto": {
+        "type": "object",
+        "properties": {
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerBookingDto"
+            }
+          },
+          "historyCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "upcoming",
+          "historyCount"
+        ]
+      },
+      "ProfileSideDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phoneE164": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "bookingCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "firstName",
+          "lastName",
+          "phoneE164",
+          "email",
+          "hasAccount",
+          "createdAt",
+          "bookingCount"
+        ]
+      },
+      "CustomerNoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "authorName",
+          "createdAt",
+          "deletable"
+        ]
+      },
+      "CardViewerDto": {
+        "type": "object",
+        "properties": {
+          "support": {
+            "type": "boolean"
+          },
+          "role": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRole"
+              }
+            ]
+          }
+        },
+        "required": [
+          "support",
+          "role"
+        ]
+      },
+      "CustomerCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "customerSince": {
+            "type": "string",
+            "format": "date"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phoneE164": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "hasAccount": {
+            "type": "boolean"
+          },
+          "trustedPayLater": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockDto"
+              }
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerMembershipDto"
+            }
+          },
+          "grantableGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantableGroupDto"
+            }
+          },
+          "debt": {
+            "$ref": "#/components/schemas/CustomerDebtDto"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/CustomerLimitDto"
+          },
+          "bookings": {
+            "$ref": "#/components/schemas/CustomerCardBookingsDto"
+          },
+          "duplicates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileSideDto"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerNoteDto"
+            }
+          },
+          "noteCount": {
+            "type": "integer"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/CardViewerDto"
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "customerSince",
+          "firstName",
+          "lastName",
+          "phoneE164",
+          "email",
+          "language",
+          "hasAccount",
+          "trustedPayLater",
+          "blocked",
+          "groups",
+          "grantableGroups",
+          "debt",
+          "limit",
+          "bookings",
+          "duplicates",
+          "notes",
+          "noteCount",
+          "viewer"
+        ]
+      },
+      "CustomerBookingScope": {
+        "type": "string",
+        "enum": [
+          "upcoming",
+          "past"
+        ]
+      },
+      "CustomerBookingPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerBookingDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
         ]
       },
       "PlatformMeDto": {

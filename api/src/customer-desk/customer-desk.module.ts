@@ -7,6 +7,10 @@ import { CustomerModule } from '../customer/customer.module'
 import { LoggingModule } from '../logging/logging.module'
 import { PricingModule } from '../pricing/pricing.module'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { CustomerBookingsController } from './card/customer-bookings.controller'
+import { CustomerCardController } from './card/customer-card.controller'
+import { CustomerCardMapper } from './card/customer-card.mapper'
+import { CustomerCardService } from './card/customer-card.service'
 
 /**
  * The staff-facing customer desk (customers design §4): search and list, the card, desk writes, duplicates and merge,
@@ -15,5 +19,7 @@ import { TenancyModule } from '../tenancy/tenancy.module'
  */
 @Module({
   imports: [AuditModule, AuthModule, BookingModule, CustomerModule, LoggingModule, PricingModule, TenancyModule],
+  controllers: [CustomerCardController, CustomerBookingsController],
+  providers: [CustomerCardService, CustomerCardMapper],
 })
 export class CustomerDeskModule {}
