@@ -10,7 +10,7 @@ import { formatMinute } from 'src/utils/localTime'
 
 import { Grid, labelColumn, Scroll } from './Timeline.styles'
 import { useCourtAttributes } from './useCourtAttributes'
-import { useElementWidth } from './useElementWidth'
+import { useElementSize } from './useElementSize'
 import { useTimelineDrag } from './useTimelineDrag'
 import { cellKey, useTimelineFocus } from './useTimelineFocus'
 
@@ -55,7 +55,7 @@ export const Timeline = ({
   const { t } = useTranslation()
   const settled = useSettled()
   const attributesOf = useCourtAttributes()
-  const { width, ref } = useElementWidth()
+  const { width, ref } = useElementSize()
   const [more, setMore] = useState(true)
   const { slotMinutes, span, resources } = day
   const steps = (span.endMinute - from) / slotMinutes
@@ -158,7 +158,20 @@ export const Timeline = ({
                 style={area(court, indexOf(start), length)}
               />
             )
-            if (run.kind !== 'free') return [band]
+            if (run.kind !== 'free') {
+              // Faint hour lines inside a booked or past bar, on the axis's hour ticks (owner 2026-10-30).
+              const hourLines = Array.from({ length }, (_, index) => start + index * slotMinutes)
+                .filter((minute) => minute > start && minute % MINUTES_PER_HOUR === 0)
+                .map((minute) => (
+                  <span
+                    key={`${resource.id}-hl-${String(minute)}`}
+                    className="hl"
+                    aria-hidden
+                    style={area(court, indexOf(minute))}
+                  />
+                ))
+              return [band, ...hourLines]
+            }
             const cells = Array.from({ length }, (_, index) => {
               const minute = start + index * slotMinutes
               const spot = { resourceId: resource.id, minute }

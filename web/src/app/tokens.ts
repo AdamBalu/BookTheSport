@@ -292,6 +292,8 @@ export const mockupTokens = {
     sideColumnWide: 340,
     pageMaxWidth: 2080,
     floatWidth: 360,
+    floatBottom: 70,
+    shortViewport: 820,
     floatTopGap: 160,
     fadeOpaque: '#000',
     tightLineHeight: 1,

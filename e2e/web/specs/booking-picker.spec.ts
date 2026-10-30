@@ -115,9 +115,7 @@ test.describe('Free blocks on several courts', () => {
   test('the floating summary leaves every free evening cell tappable on a 1280×720 desktop (e6e730f)', async ({
     page,
   }) => {
-    // Known bug (QE 2026-10-30): since e6e730f the floating "Vaše rezervace" card covers the 18:30–22:00 cells of
-    // Kurt 2–6 at 1280×720 and the page cannot scroll them free, so a second court in the evening cannot be tapped.
-    test.fail()
+    // The floating summary keeps room under the page and, on a screen under 820 px, folds to a pill after a tap.
     test.setTimeout(20_000)
     await signInCustomerAt(
       page,
@@ -125,6 +123,8 @@ test.describe('Free blocks on several courts', () => {
       bookUrl(SQUASH, day(9), 'calendar', blocksParam([[squashKurt(1), H(18), 60]])),
     )
     await freeCell(page, '19:00', 'Kurt 3').click({ timeout: 5_000 })
+    await expect(freeCell(page, '19:00', 'Kurt 3')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: /2 kurty · zobrazit/ }).click()
     await expect(page.getByText('Kurt 3 · 19:00–19:30', { exact: true })).toBeVisible()
   })
 
@@ -185,9 +185,6 @@ test.describe('Who cannot book online', () => {
     page,
     request,
   }) => {
-    // Known bug (QE 2026-10-30): the web's BlockedCard has no staff_block branch and shows the late-cancel copy with
-    // count 0 ("Máte 0 pozdních storen."). Expected to fail until web/src/features/booking/DayNotices.tsx handles it.
-    test.fail()
     await signInCustomerAt(page, 'test-customer-blocked', bookUrl(SQUASH, day(9), 'calendar'))
     await expect(page.getByRole('status').filter({ hasText: /recepci/ })).toBeVisible()
     await expect(page.getByText(/pozdních storen|pozdní storn/)).toHaveCount(0)

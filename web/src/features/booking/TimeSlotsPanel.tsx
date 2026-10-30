@@ -174,7 +174,13 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
           update({ selection: { start, minutes, resourceIds: chip?.resourceIds.slice(0, count) ?? [] } })
         }}
       />
-      {desktop ? <FloatingSummary>{summary}</FloatingSummary> : summary}
+      {desktop ? (
+        <FloatingSummary count={picked?.resourceIds.length ?? 0} selectionKey={JSON.stringify(params.selection)}>
+          {summary}
+        </FloatingSummary>
+      ) : (
+        summary
+      )}
     </>,
   )
 }

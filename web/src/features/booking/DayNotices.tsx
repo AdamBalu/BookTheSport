@@ -23,7 +23,9 @@ export const BlockedCard = ({ blocked }: { blocked: BookingBlockDto }) => {
       <span>
         {blocked.reason === 'debt'
           ? t('booking.blocked.debt', { amount: money(blocked.owedMinor ?? 0) })
-          : t('booking.blocked.limit', { count: blocked.strikes ?? 0 })}
+          : blocked.reason === 'limit'
+            ? t('booking.blocked.limit', { count: blocked.strikes ?? 0 })
+            : t('booking.blocked.other')}
       </span>
     </Notice>
   )

@@ -138,6 +138,18 @@ const shared = (theme: Theme): CSSObject => ({
       outlineOffset: -space.focusRing * 2,
     },
   },
+  '& .hl': {
+    position: 'relative',
+    pointerEvents: 'none',
+    '&::before': {
+      content: '""',
+      position: 'absolute',
+      borderColor: calendar.lines.light.half,
+      borderStyle: 'solid',
+      borderWidth: 0,
+      ...theme.applyStyles('dark', { borderColor: calendar.lines.dark.half }),
+    },
+  },
   // owner 2026-10-30: a chosen block shows a check, no times.
   '& .mark': {
     zIndex: booking.iconLayer,
@@ -192,6 +204,12 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
     ...(wide && { fontSize: tokens.type.cardTitle.size, fontWeight: tokens.type.cardTitle.weight }),
   },
   '& .run': { margin: theme.spacing(0, booking.runInset / 2) },
+  '& .hl::before': {
+    left: 0,
+    top: calendar.halfTickInset,
+    bottom: calendar.halfTickInset,
+    borderLeftWidth: space.hairline,
+  },
   '& .z': {
     '&::after': { top: space.ring, bottom: space.ring, left: 0, right: 0 },
     '&.first::after': { left: booking.runInset + space.ring, borderRadius: `${px(inner)} 0 0 ${px(inner)}` },
@@ -253,6 +271,12 @@ const vertical = (theme: Theme): CSSObject => ({
     },
   },
   '& .run': { margin: theme.spacing(booking.runInset / 2, 1.5) },
+  '& .hl::before': {
+    top: 0,
+    left: calendar.halfTickInset,
+    right: calendar.halfTickInset,
+    borderTopWidth: space.hairline,
+  },
   '& .z': {
     '&::after': {
       top: 0,

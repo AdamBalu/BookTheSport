@@ -169,7 +169,13 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
           </Typography>
         )}
       </TimelineCard>
-      {vertical ? summary : <FloatingSummary>{summary}</FloatingSummary>}
+      {vertical ? (
+        summary
+      ) : (
+        <FloatingSummary count={picked.length} selectionKey={JSON.stringify(blocks)} foldOnChange>
+          {summary}
+        </FloatingSummary>
+      )}
     </>,
   )
 }

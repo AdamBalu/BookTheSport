@@ -130,7 +130,7 @@ export const TotalRow = styled('div')(({ theme }) => ({
 export const Floating = styled('div')(({ theme }) => ({
   position: 'fixed',
   right: theme.spacing(layout.card),
-  bottom: `calc(${theme.spacing(layout.card)} + ${px(tokens.space.minTarget)} + ${theme.spacing(layout.gap)})`,
+  bottom: px(mockupTokens.calendar.floatBottom),
   zIndex: booking.dockLayer,
   display: 'flex',
   justifyContent: 'flex-end',
@@ -143,7 +143,39 @@ export const Floating = styled('div')(({ theme }) => ({
     boxShadow: theme.vars.palette.shadow.popover,
     borderRadius: tokens.space.radius,
   },
-  '& > section': { width: '100%' },
+  '& > section, & > div': { width: '100%' },
+}))
+
+// Keeps the page scrollable past the floating summary (its measured height plus its offset).
+export const FloatSpacer = styled('div')({ flex: '0 0 auto' })
+
+export const Expanded = styled('div')({ position: 'relative' })
+
+// The panel's fold toggle: a 44 px chevron in the card's top-right corner.
+export const HideButton = styled(ButtonBase)(({ theme }) => ({
+  position: 'absolute',
+  top: theme.spacing(2),
+  right: theme.spacing(2),
+  width: tokens.space.minTarget,
+  height: tokens.space.minTarget,
+  borderRadius: space.controlRadius,
+  color: theme.vars.palette.text.secondary,
+  ...pressable(),
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  '& svg': { fontSize: booking.tickIcon },
+  ...focusRing(theme),
+}))
+
+export const PillButton = styled(ButtonBase)(({ theme }) => ({
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(0, 8),
+  backgroundColor: theme.vars.palette.background.paper,
+  ...theme.typography.subtitle1,
+  color: theme.vars.palette.accentInk,
+  ...pressable(),
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  ...focusRing(theme),
+  ...enterAnimation(motion.surfaceRise),
 }))
 
 export const Pill = styled('p')(({ theme }) => ({

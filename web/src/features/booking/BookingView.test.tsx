@@ -178,6 +178,20 @@ describe('BookingView', () => {
     expect(within(dock).getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
+  it('tells a customer blocked by staff to book at the front desk, without a reason or a count', async () => {
+    server.use(
+      ...bookingHandlers({
+        day: (date) =>
+          dayOf(date, {
+            me: { watch: null, blocked: { reason: 'staff_block', owedMinor: null, strikes: null, depositMinor: null } },
+          }),
+      }),
+    )
+    renderPicker()
+    expect(await screen.findByText(/Online booking is not possible right now/)).toBeInTheDocument()
+    expect(screen.queryByText(/late cancellation/)).not.toBeInTheDocument()
+  })
+
   it('sends a customer without a profile to onboarding (G12)', async () => {
     server.use(meHandler(() => newcomerMe))
     renderPicker()
@@ -454,6 +468,14 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     const card = await screen.findByRole('region', { name: 'Your booking', hidden: true })
     expect(within(card).getByText('Kurt 3 · 18:30–19:00')).toBeInTheDocument()
     expect(within(card).getByText('Total')).toBeInTheDocument()
+  })
+
+  it('folds the floating summary to a pill and opens it again', async () => {
+    desktop()
+    renderPicker({ route: pickerPath(SQUASH_ID, undefined, { blocks: `${KURT(6)}~1110~30` }) })
+    await userEvent.click(await screen.findByRole('button', { name: 'Hide selection' }))
+    await userEvent.click(await screen.findByRole('button', { name: /1 court · show/ }))
+    expect(await screen.findByRole('button', { name: 'Hide selection' })).toBeInTheDocument()
   })
 })
 

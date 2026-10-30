@@ -1633,7 +1633,9 @@
       "dayActivity": "{{day}} · {{activity}}",
       "showAll": "Zobrazit výběr",
       "sheetTitle": "Váš výběr · {{day}}",
-      "pickPill": "Vyberte volný čas"
+      "pickPill": "Vyberte volný čas",
+      "collapsedPill": "{{courts}} · zobrazit",
+      "hide": "Skrýt výběr"
     },
     "courtSelect": {
       "label_one": "Kurt",
@@ -1730,7 +1732,8 @@
       "debt": "Dlužíte {{amount}}. Online rezervovat můžete po zaplacení na recepci.",
       "limit_one": "Máte {{count}} pozdní storno. Teď rezervujte na recepci.",
       "limit_few": "Máte {{count}} pozdní storna. Teď rezervujte na recepci.",
-      "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci."
+      "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci.",
+      "other": "Online rezervace teď nejsou možné. Rezervujte prosím na recepci."
     }
   },
   "customers": {

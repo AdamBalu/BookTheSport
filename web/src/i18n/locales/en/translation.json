@@ -1589,7 +1589,9 @@
       "dayActivity": "{{day}} · {{activity}}",
       "showAll": "Show selection",
       "sheetTitle": "Your selection · {{day}}",
-      "pickPill": "Choose a free time"
+      "pickPill": "Choose a free time",
+      "collapsedPill": "{{courts}} · show",
+      "hide": "Hide selection"
     },
     "courtSelect": {
       "label_one": "Court",
@@ -1680,7 +1682,8 @@
     "blocked": {
       "debt": "You owe {{amount}}. You can book online again once it is paid at the front desk.",
       "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",
-      "limit_other": "You have {{count}} late cancellations. For now, book at the front desk."
+      "limit_other": "You have {{count}} late cancellations. For now, book at the front desk.",
+      "other": "Online booking is not possible right now. Please book at the front desk."
     }
   },
   "customers": {
