@@ -6462,16 +6462,11 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <button class="btn text sm" style="align-self:flex-start"><span class="ti"><svg><use href="#i-history"/></svg></span>Historie rezervací (46)</button>
               </div>
 
-              <div class="grid2">
-                <div class="card stack">
-                  <div class="row"><span class="ti muted"><svg><use href="#i-ticket"/></svg></span><p class="lbl grow">Permanentka Squash 10</p></div>
-                  <p class="t-card tnum">7 z 10 vstupů</p>
-                  <p class="cap">Platí do 31. 1. 2027</p>
-                </div>
-                <div class="card stack">
-                  <div class="row"><span class="ti muted"><svg><use href="#i-shield"/></svg></span><p class="lbl grow">Členství Squash roční</p></div>
-                  <p class="t-card tnum">do 31. 12. 2026</p>
-                  <p class="cap">Členské ceny · rezervace 21 dní dopředu</p>
+              <div class="stack">
+                <p class="lbl">Permanentky a členství</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-ticket"/></svg></span><div class="grow"><p class="lbl">Permanentka Squash 10</p><p class="cap">Platí do 31. 1. 2027</p></div><span class="lbl tnum">7 z 10 vstupů</span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-shield"/></svg></span><div class="grow"><p class="lbl">Členství Squash roční</p><p class="cap">Členské ceny · rezervace 21 dní dopředu</p></div><span class="lbl tnum">do 31. 12. 2026</span></div>
                 </div>
               </div>
 
@@ -6483,10 +6478,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             </div>
 
             <div class="stack-s">
-              <div class="stat">
-                <p class="cap">Kredit</p>
-                <p class="t-fig">1 240 Kč</p>
-                <p class="cap">Poslední dobití 12. 10. · 1 000 Kč hotově</p>
+              <div class="list">
+                <div class="item"><span class="ti"><svg><use href="#i-wallet"/></svg></span><div class="grow"><p class="lbl">Kredit</p><p class="cap">Poslední dobití 12. 10. · 1 000 Kč hotově</p></div><span class="lbl tnum">1 240 Kč</span></div>
               </div>
 
               <div class="stack">
@@ -8769,13 +8762,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             <button class="select-btn" aria-haspopup="listbox" aria-label="Personál"><span class="ti"><svg><use href="#i-users"/></svg></span>Všichni<span class="ti chev"><svg><use href="#i-chev-d"/></svg></span></button>
             <button class="btn secondary sm"><span class="ti"><svg><use href="#i-download"/></svg></span>Export CSV</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--gap)" data-enter>
-            <div class="stat"><p class="cap row" style="gap:6px"><span class="ti"><svg><use href="#i-cash"/></svg></span>Hotově</p><p class="t-card tnum">4 820 Kč</p><p class="cap">12 plateb</p></div>
-            <div class="stat"><p class="cap row" style="gap:6px"><span class="ti"><svg><use href="#i-card"/></svg></span>Terminál</p><p class="t-card tnum">6 150 Kč</p><p class="cap">9 plateb</p></div>
-            <div class="stat"><p class="cap row" style="gap:6px"><span class="ti"><svg><use href="#i-arrow-r"/></svg></span>Online</p><p class="t-card tnum">18 430 Kč</p><p class="cap">41 plateb</p></div>
-            <div class="stat"><p class="cap row" style="gap:6px"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Z kreditu</p><p class="t-card tnum">2 960 Kč</p><p class="cap">8 úhrad · není příjem</p></div>
-            <div class="stat"><p class="cap row" style="gap:6px"><span class="ti"><svg><use href="#i-ticket"/></svg></span>MultiSport</p><p class="t-card tnum">23 karet</p><p class="cap">14 návštěv</p></div>
-          </div>
           <div class="cols">
             <table class="table">
               <thead><tr><th>Čas</th><th>Zákazník</th><th>Položka</th><th>Způsob</th><th>Personál</th><th class="num">Částka</th></tr></thead>
@@ -8801,6 +8787,16 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                   <div class="row between"><span class="muted">Vráceno hotově</span><span class="tnum">0 Kč</span></div>
                 </div>
                 <p class="cap">Spočítejte hotovost v pokladně a porovnejte. Rozdíl nahlaste vedoucí.</p>
+              </div>
+              <div class="stack">
+                <p class="lbl">Podle způsobu platby</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-cash"/></svg></span><div class="grow"><p class="lbl">Hotově</p><p class="cap">12 plateb</p></div><span class="lbl tnum">4 820 Kč</span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-card"/></svg></span><div class="grow"><p class="lbl">Terminál</p><p class="cap">9 plateb</p></div><span class="lbl tnum">6 150 Kč</span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-arrow-r"/></svg></span><div class="grow"><p class="lbl">Online</p><p class="cap">41 plateb</p></div><span class="lbl tnum">18 430 Kč</span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-wallet"/></svg></span><div class="grow"><p class="lbl">Z kreditu</p><p class="cap">8 úhrad · není příjem</p></div><span class="lbl tnum">2 960 Kč</span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-ticket"/></svg></span><div class="grow"><p class="lbl">MultiSport</p><p class="cap">14 návštěv</p></div><span class="lbl tnum">23 karet</span></div>
+                </div>
               </div>
               <div class="stack">
                 <p class="lbl">Podle personálu</p>
@@ -10603,11 +10599,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               <tr><td><p class="lbl">Senioři 65+</p></td><td><span class="badge b-student"><span class="ti" style="width:14px;height:14px"><svg><use href="#i-shield"/></svg></span>Ověření na recepci</span><p class="cap">Recepce zkontroluje doklad</p></td><td>Trvale</td><td class="num">94</td><td><button class="icon-btn" aria-label="Upravit"><span class="ti"><svg><use href="#i-edit"/></svg></span></button></td></tr>
             </tbody>
           </table>
-          <div class="grid2">
-            <div class="card stack"><span class="ti"><svg><use href="#i-user"/></svg></span><p class="lbl">Ručně s platností</p><p class="cap">Recepce přidá zákazníka na kartě zákazníka a zvolí datum, do kdy ve skupině je, nebo „trvale“.</p></div>
-            <div class="card stack"><span class="ti"><svg><use href="#i-shield"/></svg></span><p class="lbl">Ověřením na recepci</p><p class="cap">Recepce ověří doklad, například ISIC, a zadá jeho platnost. Do té doby se už nikdo neptá.</p></div>
-          </div>
-          <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.</p></div>
         </div>
       </div>
 
@@ -10707,11 +10698,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
             </div>
             <p class="cap">Do archivované skupiny nejde přidávat. Stávajícím členům platí do konce jejich platnosti.</p>
           </div>
-          <div class="grid2">
-            <div class="card stack"><span class="ti"><svg><use href="#i-user"/></svg></span><p class="lbl">Ručně s platností</p><p class="cap">Recepce přidá zákazníka na kartě zákazníka a zvolí datum, do kdy ve skupině je, nebo „trvale“.</p></div>
-            <div class="card stack"><span class="ti"><svg><use href="#i-shield"/></svg></span><p class="lbl">Ověřením na recepci</p><p class="cap">Recepce ověří doklad, například ISIC, a zadá jeho platnost. Do té doby se už nikdo neptá.</p></div>
-          </div>
-          <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.</p></div>
         </div>
       </div>
 
@@ -10747,8 +10733,8 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               <div class="field"><label>Název</label><input class="input" value="Junioři" aria-label="Název"></div>
               <div class="field"><label>Jak se do ní zákazník dostane</label>
                 <div class="grid2" data-select-group="single">
-                  <div class="card tap selectable sel"><div><p class="lbl">Ručně</p><p class="cap">Přiřazuje správce nebo recepce</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
-                  <div class="card tap selectable"><div><p class="lbl">Ověření na recepci</p><p class="cap">Recepce zkontroluje doklad</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card tap selectable sel"><div><p class="lbl">Ručně</p><p class="cap">Recepce přidá a zvolí platnost</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card tap selectable"><div><p class="lbl">Ověření na recepci</p><p class="cap">Recepce ověří doklad, např. ISIC</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
                 </div>
                 <p class="cap">Způsob nejde po vytvoření skupiny změnit.</p>
               </div>
@@ -10923,7 +10909,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-4, BKG-5, BKG-6, BKG-7, BKG-13, XC-12</span>
       <h3>Booking rules</h3>
-      <p>Centre-wide rules for holds, pay later, cancellation fees, refunds and repeat late cancellers. Tier rows are ordered by hours before start; the no-show tier is fixed and always last. Debt blocking online booking is a rule of the system, shown here as information only. Further states (customer booking design §9.2) show the v1 composition, which wins over the first frame where they differ: no Check-in card and no MultiSport line (D5), "Důvěryhodní zákazníci" read-only (the flag lives on the customer card), "Původní platební metodou" disabled with "Dostupné po zapnutí online plateb" (G30, also the clean page with "Uložit změny" disabled), and copy that promises only what v1 does (debt paid at the desk; no line about reception lifting the limit). "Upravit" opens a dialog per list: the chosen items as removable rows above a multi-select dropdown of the live items; "Všichni" is not offered (pay later for everyone is set per sport); "Použít" applies to the form and only "Uložit změny" writes (G27). Tier rows: "Přidat stupeň" appends an empty row before "Nedostavil se", rows re-sort by threshold on blur, a duplicate threshold rings both cells and blocks the save with one line under the rows; a centre without tiers (G28). The repeat-canceller rule with count 0: "Vypnuto", period and deposit disabled, values kept (G29). Save: "Uložit změny" is disabled while clean or saving and keeps its width; dirty adds "Neuložené změny"; saving reads "Ukládám…" (shown after 300 ms, as the loader rule); the success toast, then clean again; a failure uses the error toast of screen-component-toast and keeps the edits; the line "Změny poplatků platí pro nové rezervace…" (XC-26) sits under the tiers (G31). Multi-court states (customer booking design §18.8, T10), drawn last: the card "Více kurtů najednou" after "Nezaplacená rezervace", on the v1 composition of G30, with the centre stepper (1–8) and the group row, or "Žádná skupina" (G44); its "Upravit" dialog "Více kurtů podle skupiny": the "Přidat skupinu" dropdown without the default group, rows of group, stepper and remove, and the INVALID_COURT_LIMIT line under the row, which disables "Použít" (G45). Saving uses the G31 states. Check-in states (check-in design §10.2), drawn last: the v1 check-in card with D4 copy, the toggle disabled under "Vypnuto", the paired tablets, their empty state and the "Odpojit" confirm (G-K20); it lifts booking D5 for this card. Saving per field (owner 2026-10-30), drawn last as AS1–AS5, supersedes every frame above that shows "Neuložené změny", "Uložit změny" or "Ukládám…": the header keeps only the title and subtitle; each control saves on its own with the status slot of screen-component-field-save (loader → check, or → X with the error in a tooltip). Rules: a value saves on commit (blur, Enter, or "Použít" in a dialog; a toggle, stepper press or option choice on change), never on every keystroke; one save at a time per field, and a newer value replaces a pending one; a tier row saves as one, only once both cells are valid, and an incomplete new row shows no status and is not saved; validation errors the client catches show inline as before (G28 duplicate, G45) and do not save; a failed save shows the X, keeps the typed value and retries on click ("Uložení se nezdařilo. Zkuste to znovu."); a value the server rejects shows its message ("Zapnuté pravidlo potřebuje zálohu vyšší než nula.") and the click returns to the field; a 409 CONFLICT (a concurrent save) shows "Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu." and the click reloads the page. No success toast; the check replaces it.</p>
+      <p>Centre-wide rules for holds, pay later, cancellation fees, refunds and repeat late cancellers. Tier rows are ordered by hours before start; the no-show tier is fixed and always last. Debt blocking online booking is a rule of the system, stated as one clause of the cancellation-fee caption (no separate note). Further states (customer booking design §9.2) show the v1 composition, which wins over the first frame where they differ: no Check-in card and no MultiSport line (D5), "Důvěryhodní zákazníci" read-only (the flag lives on the customer card), "Původní platební metodou" disabled with "Dostupné po zapnutí online plateb" (G30, also the clean page with "Uložit změny" disabled), and copy that promises only what v1 does (debt paid at the desk; no line about reception lifting the limit). "Upravit" opens a dialog per list: the chosen items as removable rows above a multi-select dropdown of the live items; "Všichni" is not offered (pay later for everyone is set per sport); "Použít" applies to the form and only "Uložit změny" writes (G27). Tier rows: "Přidat stupeň" appends an empty row before "Nedostavil se", rows re-sort by threshold on blur, a duplicate threshold rings both cells and blocks the save with one line under the rows; a centre without tiers (G28). The repeat-canceller rule with count 0: "Vypnuto", period and deposit disabled, values kept (G29). Save: "Uložit změny" is disabled while clean or saving and keeps its width; dirty adds "Neuložené změny"; saving reads "Ukládám…" (shown after 300 ms, as the loader rule); the success toast, then clean again; a failure uses the error toast of screen-component-toast and keeps the edits; the line "Změny poplatků platí pro nové rezervace…" (XC-26) sits under the tiers (G31). Multi-court states (customer booking design §18.8, T10), drawn last: the card "Více kurtů najednou" after "Nezaplacená rezervace", on the v1 composition of G30, with the centre stepper (1–8) and the group row, or "Žádná skupina" (G44); its "Upravit" dialog "Více kurtů podle skupiny": the "Přidat skupinu" dropdown without the default group, rows of group, stepper and remove, and the INVALID_COURT_LIMIT line under the row, which disables "Použít" (G45). Saving uses the G31 states. Check-in states (check-in design §10.2), drawn last: the v1 check-in card with D4 copy, the toggle disabled under "Vypnuto", the paired tablets, their empty state and the "Odpojit" confirm (G-K20); it lifts booking D5 for this card. Saving per field (owner 2026-10-30), drawn last as AS1–AS5, supersedes every frame above that shows "Neuložené změny", "Uložit změny" or "Ukládám…": the header keeps only the title and subtitle; each control saves on its own with the status slot of screen-component-field-save (loader → check, or → X with the error in a tooltip). Rules: a value saves on commit (blur, Enter, or "Použít" in a dialog; a toggle, stepper press or option choice on change), never on every keystroke; one save at a time per field, and a newer value replaces a pending one; a tier row saves as one, only once both cells are valid, and an incomplete new row shows no status and is not saved; validation errors the client catches show inline as before (G28 duplicate, G45) and do not save; a failed save shows the X, keeps the typed value and retries on click ("Uložení se nezdařilo. Zkuste to znovu."); a value the server rejects shows its message ("Zapnuté pravidlo potřebuje zálohu vyšší než nula.") and the click returns to the field; a 409 CONFLICT (a concurrent save) shows "Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu." and the click reloads the page. No success toast; the check replaces it.</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -10999,7 +10985,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
               </div>
 
               <div class="card stack">
@@ -11009,8 +10995,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu. Recepce může omezení zákazníkovi zrušit.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud ho nezaplatí online nebo na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11175,7 +11159,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c focus" placeholder="h" aria-label="Hodin před začátkem"><input class="ad-cell c" placeholder="%" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11186,8 +11170,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11256,7 +11238,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c focus err" value="12 h" aria-label="Hodin před začátkem" aria-invalid="true" aria-describedby="br-dup"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <p class="cap ad-err" id="br-dup" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span>Dva stupně mají stejnou hranici.</p>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11267,8 +11249,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11335,7 +11315,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 
                 <p class="cap">Žádný stupeň · storno je zdarma až do začátku rezervace</p>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="0 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11346,8 +11326,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11415,7 +11393,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11426,8 +11404,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg ad-off" aria-disabled="true" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha" disabled></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11495,7 +11471,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11506,8 +11482,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11575,7 +11549,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c focus" value="40 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11586,8 +11560,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11655,7 +11627,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11666,8 +11638,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11735,7 +11705,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11746,8 +11716,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -11827,7 +11795,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -11838,8 +11806,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -12022,7 +11988,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -12033,8 +11999,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div>
@@ -12116,7 +12080,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -12127,8 +12091,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div></div></div>
@@ -12203,7 +12165,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -12214,8 +12176,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div></div></div>
@@ -12290,7 +12250,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div>
 
@@ -12301,8 +12261,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
                 <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
               </div>
-
-              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
             </div>
           </div>
         </div></div></div>
@@ -12329,7 +12287,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c focus" placeholder="h" aria-label="Hodin před začátkem"><input class="ad-cell c" placeholder="%" aria-label="Poplatek"><span class="fsave" data-fs="t-new"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div><div class="card stack">
                 <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
@@ -12339,7 +12297,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="3 h" aria-label="Hodin před začátkem"><input class="ad-cell c focus" placeholder="%" aria-label="Poplatek"><span class="fsave" data-fs="t-new"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div><div class="card stack">
                 <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
@@ -12349,7 +12307,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="3 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="90 %" aria-label="Poplatek"><span class="fsave" data-fs="t-new" data-state="saving"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div></div></div></div>
         <div class="stack"><p class="lbl">AS5 · A fee change: the row saved with its check, the line "Změny poplatků platí pro nové rezervace…" stays under the tiers. Right: a concurrent change (409 CONFLICT), clicking the X reloads the page</p><div class="desktop cs-crop" style="width:100%"><div class="chk-panels" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="card stack">
@@ -12359,7 +12317,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><span class="fsave" data-fs="t2" data-state="saved" data-hold></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div><div class="card stack">
                 <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
@@ -12368,7 +12326,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><span class="fsave" data-fs="t2" data-state="error" data-tip-open data-action="reload" data-msg="Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu."></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
                 <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
-                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
                 <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
               </div></div></div></div>
       </div>
@@ -12560,7 +12518,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
               <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Squash</span><input class="ad-cell c" value="60 min" aria-label="Squash na potvrzení"></div>
               <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl">Badminton</span><input class="ad-cell c" value="60 min" aria-label="Badminton na potvrzení"></div>
               <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px"><span class="lbl muted">Padel</span><input class="ad-cell c" placeholder="nepřijímáme" aria-label="Padel na potvrzení"></div>
-              <div class="ad-note"><span class="ti"><svg><use href="#i-info"/></svg></span><p>Karty a doklad totožnosti ověřuje recepce v partnerské aplikaci poskytovatele. Přímé napojení na jeho systém plánujeme později, až poskytovatel zpřístupní API.</p></div>
             </div>
           </div>
 
@@ -12924,10 +12881,6 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               <tr><td><div class="row"><span class="avatar">TM</span><div><p class="lbl">Tereza M.</p><p class="cap">tereza@sportcentrumjih.cz</p></div></div></td><td>Recepce</td><td><span class="cap">—</span></td><td><span class="badge b-unpaid">Čeká na nastavení</span></td><td class="muted">Pozvánka odeslána 28. 10.</td><td><button class="icon-btn" aria-label="Další akce"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></td></tr>
             </tbody>
           </table>
-          <div class="grid2">
-            <div class="card stack"><div class="row"><span class="ti"><svg><use href="#i-users"/></svg></span><p class="lbl">Recepce</p></div><p class="cap">Rezervace, check-in, zákazníci, platby na místě, dobití kreditu, studentský status a benefitní karty.</p></div>
-            <div class="card stack"><div class="row"><span class="ti"><svg><use href="#i-settings"/></svg></span><p class="lbl">Správce centra</p></div><p class="cap">Vše jako recepce a navíc nastavení, ceníky, personál, odpouštění storno poplatků, refundace a export.</p></div>
-          </div>
         </div>
       </div>
 
@@ -12966,8 +12919,8 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               </div>
               <div class="field"><label>Role</label>
                 <div class="grid2" data-select-group="single">
-                  <div class="card flat tap selectable sel"><div><p class="lbl">Recepce</p><p class="cap">Provoz recepce</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
-                  <div class="card flat tap selectable"><div><p class="lbl">Správce centra</p><p class="cap">Vše včetně nastavení</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card flat tap selectable sel"><div><p class="lbl">Recepce</p><p class="cap">Rezervace a check-in</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card flat tap selectable"><div><p class="lbl">Správce centra</p><p class="cap">Navíc nastavení a personál</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
                 </div>
               </div>
               <div class="list">
@@ -13077,7 +13030,6 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
         </aside>
         <div class="main">
           <div class="row"><div class="grow"><h1 class="t-page">Přístup podpory</h1><p class="cap">Podpora BookTheSport vidí vaše zákazníky jen s vaším souhlasem a jen pro čtení</p></div></div>
-          <div class="ad-note"><span class="ti"><svg><use href="#i-shield"/></svg></span><p>Když podpora BookTheSport potřebuje vidět vaše zákazníky, požádá vás tady. Přístup schválíte na 24, 48 nebo 72 hodin a kdykoli ho můžete zrušit. Podpora vidí jen vyhledávání, seznam a karty zákazníků a nic nemění.</p></div>
           <div class="card"><div class="empty"><span class="ti muted"><svg><use href="#i-shield"/></svg></span><p class="lbl">Podpora zatím o přístup nežádala.</p></div></div>
         </div>
           </div></div>
@@ -13187,10 +13139,6 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               <tr><td><p class="lbl muted">Anonymizovaný zákazník</p><p class="cap">Neaktivní od 2023</p></td><td><span class="badge b-neutral">Anonymizováno</span></td><td class="num muted">—</td><td class="muted">4. 10. 2023</td><td class="num muted">9</td><td></td></tr>
             </tbody>
           </table>
-          <div class="grid2">
-            <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Export vidí jen správce a personál s oprávněním Export. Každý export i každé otevření karty zákazníka se zapisuje do audit logu.</p></div>
-            <div class="ad-note"><span class="ti"><svg><use href="#i-history"/></svg></span><p>Zákazníky neaktivní 3 roky automaticky anonymizujeme; účetní záznamy zůstávají. Lhůtu si centrum nastaví, výchozí jsou 3 roky.</p></div>
-          </div>
         </div>
       </div>
       <div class="variants" data-gap-block="customers">
@@ -13800,13 +13748,8 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
         </aside>
         <div class="main">
           <div class="row">
-            <div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div>
+            <div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků</p></div>
             <button class="btn sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Nové centrum</button>
-          </div>
-          <div class="grid3">
-            <div class="stat"><p class="cap">Aktivní centra</p><p class="t-fig">3</p></div>
-            <div class="stat"><p class="cap">Pozastavená</p><p class="t-fig">1</p></div>
-            <div class="stat"><p class="cap">Stav systému</p><p class="t-card row" style="gap:8px;color:var(--success)"><span class="ti"><svg><use href="#i-check"/></svg></span>Vše v pořádku</p></div>
           </div>
           <div class="row wrap">
             <div class="input-wrap grow" style="max-width:420px"><span class="ti"><svg><use href="#i-search"/></svg></span><input class="input with-icon" placeholder="Hledat centrum nebo doménu…" aria-label="Hledat centrum"></div>
@@ -13830,7 +13773,6 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               </div>
             </div>
           </div>
-          <div class="ad-note"><span class="ti"><svg><use href="#i-shield"/></svg></span><p>Osobní údaje zákazníků zde nevidíte. Pro řešení požadavku podpory vám je správce centra může zpřístupnit na omezenou dobu; každý přístup se zaznamená.</p></div>
         </div>
       </div>
 
@@ -13842,7 +13784,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
           <div class="who"><span class="avatar">OP</span><div><p class="lbl" style="font-size:14px">Provoz</p><p class="cap">Správce platformy</p></div></div>
         </aside>
         <div class="main ad-layer">
-          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div></div>
+          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků</p></div></div>
           <div class="card"><p class="cap">Sportcentrum Jih · Hala Na Kopci · Fit Aréna Sever · Tenisový klub Lipová</p></div>
           <div class="scrim ad-over">
             <div class="dialog" role="dialog" aria-label="Nové centrum" style="width:600px">
@@ -13879,7 +13821,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
           <div class="who"><span class="avatar">OP</span><div><p class="lbl" style="font-size:14px">Provoz</p><p class="cap">Správce platformy</p></div></div>
         </aside>
         <div class="main ad-layer">
-          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div></div>
+          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků</p></div></div>
           <div class="card"><p class="cap">Sportcentrum Jih · Hala Na Kopci · Fit Aréna Sever · Tenisový klub Lipová</p></div>
           <div class="scrim ad-over">
             <div class="dialog" role="dialog" aria-label="Obnovit ze zálohy" style="width:560px">
@@ -13906,7 +13848,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
           <div class="who"><span class="avatar">LH</span><div><p class="lbl" style="font-size:14px">Lukáš H.</p><p class="cap">Správce platformy</p></div></div>
         </aside>
         <div class="main">
-          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div></div>
+          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků</p></div></div>
           <table class="table">
             <thead><tr><th>Centrum</th><th>Doména</th><th>Stav</th><th>Akce</th></tr></thead>
             <tbody>
@@ -13935,7 +13877,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
           <div class="who"><span class="avatar">LH</span><div><p class="lbl" style="font-size:14px">Lukáš H.</p><p class="cap">Správce platformy</p></div></div>
         </aside>
         <div class="main ad-layer">
-          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · bez přístupu k osobním údajům zákazníků</p></div></div>
+          <div class="row"><div class="grow"><h1 class="t-page">Centra</h1><p class="cap">4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků</p></div></div>
           <div class="card"><p class="cap">Sportcentrum Jih · Hala Na Kopci · Fit Aréna Sever · Tenisový klub Lipová</p></div>
           <div class="scrim ad-over">
             <div class="dialog" role="dialog" aria-label="Požádat o přístup k zákazníkům" style="width:560px">
@@ -13967,7 +13909,6 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
               <tr><td><p class="lbl">Hala Na Kopci</p><p class="cap">rezervace.halanakopci.cz</p></td><td>Kontrola rezervací zákazníka</td><td class="tnum">18. 9. 10:12</td><td><span class="badge b-neutral">Zrušeno centrem</span></td><td></td></tr>
             </tbody>
           </table>
-          <div class="ad-note"><span class="ti"><svg><use href="#i-shield"/></svg></span><p>V centru se přihlásíte svým účtem s dvoufázovým ověřením. Každé zobrazení zákazníka se zaznamená.</p></div>
         </div>
           </div></div>
       </div>
