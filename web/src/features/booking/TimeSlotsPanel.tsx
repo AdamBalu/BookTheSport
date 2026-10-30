@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
+import { mockupTokens } from 'src/app/tokens'
 import { useSettled } from 'src/components/motion/useSettled'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
@@ -26,6 +27,8 @@ import type { PanelProps } from './panelProps'
 import type { Block } from './timeline.model'
 import type { ReactNode } from 'react'
 import type { CourtSurface } from 'src/api/model'
+
+const { calendar } = mockupTokens
 
 const ALL_SURFACES = 'all'
 
@@ -89,14 +92,16 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
 
   const holding = useHolding()
   const page = (body: ReactNode, side?: ReactNode) => (
-    <Page withSide={side !== undefined}>
+    <Page withSide={side !== undefined} sideWidth={calendar.sideColumnWide}>
       <Column disabled={holding}>
         <Controls>
           {title}
-          {chips}
+          <Between>
+            {chips}
+            {toggle}
+          </Between>
         </Controls>
         <Between>
-          {toggle}
           {lengthControls}
           {surfaceControl}
         </Between>
