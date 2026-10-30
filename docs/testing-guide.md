@@ -102,6 +102,24 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - "Není duplicita" dismisses a pair for good with a toast.
 - Afterwards, `cd api && npm run seed` puts Eva, Petr and the Černý pair back.
 
+### Reception calendar (`/calendar`, as `test-reception` with the app code)
+
+The demo data fills the day of the last `npm run seed`. A seed run after 12:00 shows the morning's check marks and the no-show; a run before 12:00 shows them as ordinary paid and unpaid bookings.
+
+- [ ] **The day:** "Kalendář" is first in the menu, and `/admin` leads here too. Squash today, Kurt 1–6:
+  - 15:00–22:00 is full: 36 bookings, 4 of them amber with "Kč";
+  - the morning has 6 with a check mark and 1 red with ✕;
+  - what is over is faded, and a black line marks now;
+  - the legend above the grid names every colour.
+- [ ] **Moving around:** ‹ and › change the day with no visible wait. The date opens a calendar, past days included. "Dnes" comes back. The sport dropdown changes the grid and is remembered on this device.
+- [ ] **The card on hover:** rest on Eva Svobodová (Kurt 2, 18:00) for about half a second. The card shows the phone, the group badges, "Dluh 150 Kč", paid and left to pay, and the notes. Moving quickly across blocks opens nothing.
+- [ ] **A new booking:** an empty cell shows "+" on hover and opens the new booking dialog with that court and time. "Nová rezervace" opens it with the court and time to choose. Time already gone has no "+".
+- [ ] **Live:** keep the calendar open. In another browser, as `test-customer`, start booking a free Squash time today. Within 5 seconds a dashed block "Rezervuje online" rises into place; nothing else moves. Hover it to see "Drženo do". When the checkout is cancelled, the block goes away.
+- [ ] **Closures:** next Wednesday, Kurt 4 has the striped "Oprava podlahy" with two bookings beside it, ringed with a warning mark. Their card names the closure.
+- [ ] **The week:** "Týden" + Tenis + Kurt 1 shows this week's 12 bookings, today's column tinted. ‹ › move by a week.
+- [ ] **Keyboard:** Tab into the grid, then use the arrows. Enter on a free cell opens the dialog. Enter on a block marks it open (the panel itself comes with the next step); Esc clears it.
+- [ ] **Tablet** (768 px with touch, or a real tablet): rows are taller (44 px), and many courts scroll sideways with the times staying in place.
+
 ### Booking (signed out, then as the customer accounts)
 
 - [ ] Home: the sport cards show courts and today's free times ("dnes zavřeno" when closed).
@@ -136,7 +154,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 
 ## 3. Coming next (not testable yet)
 
-- **Reception calendar** and **check-in**.
+- **Check-in**.
 
 ## 4. If something looks wrong
 

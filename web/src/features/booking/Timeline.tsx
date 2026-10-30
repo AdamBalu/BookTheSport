@@ -6,11 +6,11 @@ import { mockupTokens } from 'src/app/tokens'
 import { CheckIcon, PlusIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
+import { useCourtAttributes } from 'src/components/select/useCourtAttributes'
+import { useElementSize } from 'src/components/useElementSize'
 import { formatMinute } from 'src/utils/localTime'
 
 import { Grid, labelColumn, Scroll } from './Timeline.styles'
-import { useCourtAttributes } from './useCourtAttributes'
-import { useElementSize } from './useElementSize'
 import { useTimelineDrag } from './useTimelineDrag'
 import { cellKey, useTimelineFocus } from './useTimelineFocus'
 

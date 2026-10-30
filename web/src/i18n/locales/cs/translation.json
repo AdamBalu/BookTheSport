@@ -19,7 +19,8 @@
     "book": "Rezervace",
     "desk": "Recepce",
     "customers": "Zákazníci",
-    "supportAccess": "Přístup podpory"
+    "supportAccess": "Přístup podpory",
+    "calendar": "Kalendář"
   },
   "languages": {
     "cs": "Čeština",
@@ -400,10 +401,6 @@
     "email": "Zadejte platný e-mail.",
     "plainEmail": "Před zavináčem mohou být jen písmena bez diakritiky, číslice, tečka, pomlčka, podtržítko a plus.",
     "controlCharacters": "Text obsahuje neviditelné řídicí znaky. Vložte ho prosím znovu jako prostý text."
-  },
-  "staffHome": {
-    "title": "Jste přihlášeni",
-    "body": "{{role}} · {{centre}}. Pro vaši roli tu zatím nic není."
   },
   "look": {
     "fontPair": {
@@ -2262,5 +2259,102 @@
       "loadFailed": "Údaje pro rezervaci se nepodařilo načíst.",
       "retry": "Zkusit znovu"
     }
+  },
+  "receptionCalendar": {
+    "newBooking": "Nová rezervace",
+    "heading": "Kalendář",
+    "prevDay": "Předchozí den",
+    "nextDay": "Další den",
+    "prevWeek": "Předchozí týden",
+    "nextWeek": "Další týden",
+    "today": "Dnes",
+    "thisWeek": "Tento týden",
+    "pickDay": "Vybrat den: {{date}}",
+    "weekTitle": "{{from}} – {{to}}",
+    "activity": "Sport",
+    "resource": "Kurt",
+    "view": "Zobrazení",
+    "day": "Den",
+    "week": "Týden",
+    "stale": "Neaktuální ·",
+    "refresh": "obnovit",
+    "dayGrid": "Rozpis dne: {{activity}}",
+    "weekGrid": "Rozpis týdne: {{resource}}",
+    "slot": "Volno {{time}}, {{place}}",
+    "closed": "Zavřeno",
+    "legend": {
+      "label": "Legenda",
+      "paid": "Zaplaceno",
+      "unpaid": "Nezaplaceno",
+      "checkedIn": "Na místě",
+      "noShow": "Nedostavení",
+      "held": "Rezervuje online",
+      "flagged": "V zavřeném čase",
+      "past": "Proběhlo",
+      "closed": "Zavřeno"
+    },
+    "mark": {
+      "unpaid": "Kč",
+      "noShow": "✕",
+      "checkedIn": "✓"
+    },
+    "block": {
+      "held": "Rezervuje online",
+      "label": "{{name}}, {{window}}, {{place}}, {{state}}",
+      "state": {
+        "paid": "zaplaceno",
+        "unpaid": "nezaplaceno",
+        "checkedIn": "na místě",
+        "no_show": "nedostavení",
+        "closure": "v zavřeném čase",
+        "outside_hours": "mimo otevírací dobu",
+        "verify_benefit": "ověřit kartu",
+        "held": "rezervuje online"
+      }
+    },
+    "hover": {
+      "label": "Podrobnosti rezervace",
+      "noPhone": "Bez telefonu",
+      "noAccount": " · bez účtu",
+      "booking": "Rezervace",
+      "when": "{{window}} · {{resource}}",
+      "status": "Stav",
+      "heldUntil": "Drženo do",
+      "paid": "Zaplaceno",
+      "outstanding": "Zbývá zaplatit",
+      "notes": "Poznámky",
+      "moreNotes_one": "+{{count}} další",
+      "moreNotes_few": "+{{count}} další",
+      "moreNotes_many": "+{{count}} dalších",
+      "moreNotes_other": "+{{count}} dalších",
+      "open": "Otevřít",
+      "loadError": "Podrobnosti se nepodařilo načíst.",
+      "closure": "Kurt je v tu dobu zavřený: {{reason}}",
+      "outsideHours": "Mimo otevírací dobu kurtu: otevřeno {{hours}}",
+      "outsideClosed": "Mimo otevírací dobu kurtu: tento den zavřeno"
+    },
+    "error": "Kalendář se nepodařilo načíst.",
+    "retry": "Zkusit znovu",
+    "closedDay": {
+      "0": "V pondělí {{date}} má {{activity}} zavřeno.",
+      "1": "V úterý {{date}} má {{activity}} zavřeno.",
+      "2": "Ve středu {{date}} má {{activity}} zavřeno.",
+      "3": "Ve čtvrtek {{date}} má {{activity}} zavřeno.",
+      "4": "V pátek {{date}} má {{activity}} zavřeno.",
+      "5": "V sobotu {{date}} má {{activity}} zavřeno.",
+      "6": "V neděli {{date}} má {{activity}} zavřeno."
+    },
+    "nextOpen": {
+      "0": "Přejít na pondělí {{date}}",
+      "1": "Přejít na úterý {{date}}",
+      "2": "Přejít na středu {{date}}",
+      "3": "Přejít na čtvrtek {{date}}",
+      "4": "Přejít na pátek {{date}}",
+      "5": "Přejít na sobotu {{date}}",
+      "6": "Přejít na neděli {{date}}"
+    },
+    "noActivity": "Centrum zatím nemá žádný sport.",
+    "settings": "Nastavit sporty a kurty",
+    "weekDay": "{{weekday}} {{day}}."
   }
 }

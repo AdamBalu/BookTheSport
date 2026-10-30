@@ -15,9 +15,9 @@ import {
   ADMIN_SUPPORT_ACCESS_ROUTE,
   CUSTOMERS_ROUTE,
   HOME_ROUTE,
+  RECEPTION_CALENDAR_ROUTE,
   STAFF_HOME_ROUTE,
 } from './routes'
-import { StaffHomeView } from './StaffHomeView'
 import { StaffLayout } from './StaffLayout'
 
 describe('StaffLayout', () => {
@@ -42,6 +42,7 @@ describe('StaffLayout', () => {
     renderWithProviders(<StaffLayout />)
 
     expect(await screen.findByText('Reception')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', RECEPTION_CALENDAR_ROUTE)
     expect(screen.getByRole('link', { name: 'Customers' })).toHaveAttribute('href', CUSTOMERS_ROUTE)
     expect(screen.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Look' })).not.toBeInTheDocument()
@@ -57,7 +58,7 @@ describe('StaffLayout', () => {
     renderWithProviders(
       <Routes>
         <Route element={<StaffLayout />}>
-          <Route path={STAFF_HOME_ROUTE} element={<StaffHomeView />} />
+          <Route path={STAFF_HOME_ROUTE} element={<p>No search here</p>} />
           <Route path={CUSTOMERS_ROUTE} element={<CustomerSearchField />} />
         </Route>
       </Routes>,
@@ -87,17 +88,5 @@ describe('StaffLayout', () => {
 
     await user.click(screen.getByRole('link', { name: `${jihCentre.name} – home page` }))
     expect(await screen.findByText('Centre home')).toBeInTheDocument()
-  })
-})
-
-describe('StaffHomeView', () => {
-  it('tells reception who they are without promising features', async () => {
-    server.use(meHandler(() => staffMe('reception')))
-    renderWithProviders(<StaffHomeView />)
-
-    expect(screen.getByRole('heading', { name: 'You are signed in' })).toBeInTheDocument()
-    expect(
-      await screen.findByText('Reception · Sportcentrum Jih. There is nothing here for your role yet.'),
-    ).toBeInTheDocument()
   })
 })

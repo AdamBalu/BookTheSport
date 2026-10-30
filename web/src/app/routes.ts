@@ -25,9 +25,9 @@ export const ADMIN_BOOKING_RULES_ROUTE = '/admin/booking-rules'
 export const ADMIN_LOOK_ROUTE = '/admin/look'
 export const ADMIN_LOOK_DETAILS_ROUTE = '/admin/look/details'
 export const ADMIN_SUPPORT_ACCESS_ROUTE = '/admin/support-access'
+// The reception calendar; its state (view, date, activity, resource, booking) is in the query, ids and dates only.
+export const RECEPTION_CALENDAR_ROUTE = '/calendar'
 // Staff customer desk; a search query reaches the list through router state, never the URL.
 export const CUSTOMERS_ROUTE = '/customers'
 export const CUSTOMER_ROUTE = '/customers/:customerId'
 export const DEV_COMPONENTS_ROUTE = '/dev/components'
-// DEV only, in the staff shell: the desk's new booking dialog until the reception calendar opens it.
-export const DEV_NEW_BOOKING_ROUTE = '/dev/new-booking'

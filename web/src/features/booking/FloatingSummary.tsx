@@ -5,9 +5,9 @@ import { useMediaQuery } from '@mui/material'
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { ChevronDownIcon } from 'src/components/icons/icons'
+import { useElementSize } from 'src/components/useElementSize'
 
 import { Expanded, Floating, FloatSpacer, HideButton, Pill, PillButton } from './SelectionSummary.styles'
-import { useElementSize } from './useElementSize'
 
 import type { ReactNode } from 'react'
 

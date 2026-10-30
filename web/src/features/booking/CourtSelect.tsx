@@ -9,11 +9,10 @@ import { Heading, PopoverBody } from 'src/components/select/AppSelect.styles'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
 import { SelectListbox } from 'src/components/select/SelectListbox'
 import { scrollToOption } from 'src/components/select/selectOption'
+import { useCourtAttributes } from 'src/components/select/useCourtAttributes'
 import { useListboxNavigation } from 'src/components/select/useListboxNavigation'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
-
-import { useCourtAttributes } from './useCourtAttributes'
 
 import type { SlotResourceDto } from 'src/api/model'
 

@@ -1,0 +1,203 @@
+import { type CSSProperties, type ReactNode, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '@mui/material'
+
+import { mockupTokens } from 'src/app/tokens'
+import { useElementSize } from 'src/components/useElementSize'
+import { formatMinute } from 'src/utils/localTime'
+
+import { BookingHoverCard } from '../hover/BookingHoverCard'
+import { useHoverIntent } from '../hover/useHoverIntent'
+import { BookingBlock } from './BookingBlock'
+import { Grid, Scroll } from './CalendarGrid.styles'
+import { type GridColumn, type GridItem, type GridRow, type GridSlot, isPast } from './gridLayout'
+import { bookingNavKey, slotNavKey, useGridKeyboard } from './useGridKeyboard'
+
+import type { CalendarBookingDto } from 'src/api/model'
+
+const { receptionCalendar: cal, space } = mockupTokens
+const MINUTES_PER_HOUR = 60
+const PERCENT = 100
+
+type GridHeader = { key: string; label: string; adornment?: ReactNode; today?: boolean }
+// The now line over the columns from `from` up to `to`, in `row` and `fraction` of it down.
+type NowLine = { from: number; to: number; row: number; fraction: number }
+
+type CalendarGridProps = {
+  label: string
+  headers: readonly GridHeader[]
+  rows: readonly GridRow[]
+  columns: readonly GridColumn[]
+  places: readonly string[]
+  now: NowLine | null
+  arrived: ReadonlySet<string>
+  settled: boolean
+  openId: string | null
+  flagOf: (column: GridColumn, booking: CalendarBookingDto) => string | null
+  onSlot: (column: GridColumn, slot: GridSlot) => void
+  onOpen: (bookingId: string) => void
+  onEscape: () => void
+}
+
+const area = (column: number, row: number, rows = 1): CSSProperties => ({
+  gridColumn: column + 2,
+  gridRow: `${String(row + 2)} / span ${String(rows)}`,
+})
+
+const laned = (column: number, item: GridItem) =>
+  ({
+    ...area(column, item.row, item.rows),
+    '--lane-start': `${String((item.lane / item.lanes) * PERCENT)}%`,
+    '--lane-end': `${String(((item.lanes - item.lane - 1) / item.lanes) * PERCENT)}%`,
+  }) as CSSProperties
+
+// The reception grid (CAL-1, CAL-5, BKG-17), shared by the day (courts as columns) and the week (days as columns):
+// the sticky header and time column, half-hour lines, closed time striped, closures, the now line, the free slots'
+// "+" and the booking blocks with their hover card. A grid wider than the page scrolls in its own box (G-R9).
+export const CalendarGrid = ({
+  label,
+  headers,
+  rows,
+  columns,
+  places,
+  now,
+  arrived,
+  settled,
+  openId,
+  flagOf,
+  onSlot,
+  onOpen,
+  onEscape,
+}: CalendarGridProps) => {
+  const { t } = useTranslation()
+  const root = useRef<HTMLDivElement>(null)
+  const coarse = useMediaQuery('(pointer: coarse)')
+  const { width, ref } = useElementSize()
+  const hover = useHoverIntent()
+  const keyboard = useGridKeyboard(columns, root, () => {
+    hover.close()
+    onEscape()
+  })
+  const boxed = coarse || (width > 0 && cal.timeColumn + columns.length * cal.columnMin > width)
+  const hovered = columns
+    .flatMap((column) => column.items.map((item) => ({ column, item })))
+    .find(({ item }) => item.kind === 'booking' && item.booking.id === hover.shown?.id)
+  const step = (column: number) => `s${String(Math.min(column, space.staggerCap))}`
+
+  return (
+    <Scroll ref={ref} boxed={boxed}>
+      <Grid
+        ref={root}
+        role="group"
+        aria-label={label}
+        columns={columns.length}
+        settled={settled}
+        onFocus={keyboard.onFocus}
+      >
+        <span className="ch" aria-hidden />
+        {headers.map((header) => (
+          <span key={header.key} className={`ch${header.today ? ' today' : ''}`}>
+            <span className="name">{header.label}</span>
+            {header.adornment}
+          </span>
+        ))}
+        {rows.map((row, index) => {
+          const half = row.minute % MINUTES_PER_HOUR !== 0
+          return [
+            <span key={row.key} className={`tl${half ? ' half' : ''}`} style={area(-1, index)}>
+              {half ? null : formatMinute(row.minute)}
+            </span>,
+            ...columns.map((column, at) => (
+              <span
+                key={`${row.key}|${column.source.key}`}
+                className={`ln${half ? ' half' : ''}${column.off[index] ? ' off' : ''}`}
+                style={area(at, index)}
+              />
+            )),
+          ]
+        })}
+        {columns.map((column, at) =>
+          column.items.map((item) =>
+            item.kind === 'closure' ? (
+              <span
+                key={`c:${item.closure?.closureId ?? column.source.key}`}
+                className="closure"
+                style={laned(at, item)}
+              >
+                {item.closure?.reason ?? t('receptionCalendar.closed')}
+              </span>
+            ) : (
+              <BookingBlock
+                key={item.booking.id}
+                booking={item.booking}
+                place={places[at] ?? ''}
+                past={isPast(item.booking, column.now)}
+                className={`${step(at)}${arrived.has(item.booking.id) ? ' arrive' : ''}${openId === item.booking.id ? ' open' : ''}`}
+                style={laned(at, item)}
+                navKey={bookingNavKey(item.booking.id)}
+                tabIndex={keyboard.tabIndexOf(bookingNavKey(item.booking.id))}
+                onOpen={() => {
+                  hover.close()
+                  onOpen(item.booking.id)
+                }}
+                onHoverStart={(anchor) => {
+                  hover.start(item.booking.id, anchor)
+                }}
+                onHoverEnd={hover.end}
+                onKeyDown={keyboard.onKeyDown}
+              />
+            ),
+          ),
+        )}
+        {columns.map((column, at) =>
+          column.slots.map((slot) => {
+            const navKey = slotNavKey(column.source.key, slot.startsAt)
+            return (
+              <button
+                key={navKey}
+                type="button"
+                className="plus"
+                style={area(at, slot.row, slot.rows)}
+                data-nav={navKey}
+                tabIndex={keyboard.tabIndexOf(navKey)}
+                aria-label={t('receptionCalendar.slot', { time: formatMinute(slot.minute), place: places[at] ?? '' })}
+                onClick={() => {
+                  onSlot(column, slot)
+                }}
+                onKeyDown={keyboard.onKeyDown}
+              />
+            )
+          }),
+        )}
+        {now && (
+          <span
+            className="now"
+            aria-hidden
+            style={
+              {
+                gridColumn: `${String(now.from + 2)} / span ${String(now.to - now.from)}`,
+                gridRow: now.row + 2,
+                '--now': now.fraction,
+              } as CSSProperties
+            }
+          />
+        )}
+      </Grid>
+      {hover.shown && hovered?.item.kind === 'booking' && (
+        <BookingHoverCard
+          bookingId={hover.shown.id}
+          anchor={hover.shown.anchor}
+          flag={flagOf(hovered.column, hovered.item.booking)}
+          onOpen={() => {
+            const id = hover.shown?.id
+            hover.close()
+            if (id) onOpen(id)
+          }}
+          onEnter={hover.keep}
+          onLeave={hover.end}
+          onDismiss={hover.close}
+        />
+      )}
+    </Scroll>
+  )
+}

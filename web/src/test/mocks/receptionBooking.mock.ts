@@ -130,7 +130,7 @@ const addOnPage = (): AddOnPage => ({
 const deskQuote = (body: DeskQuoteRequestDto): QuoteDto => {
   const hourly = body.customerProfileId ? 30000 : 37000
   const court = (hourly * body.minutes) / HOUR
-  const addOns = body.addOns.map(({ addOnId, quantity }) => {
+  const addOns = (body.addOns ?? []).map(({ addOnId, quantity }) => {
     const unitPriceMinor = addOnId === RAKETA ? 5000 : 3000
     return {
       kind: 'add_on' as const,
@@ -163,7 +163,7 @@ const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto 
     version: 0,
     status: 'confirmed_unpaid',
     activity: { id: SQUASH, name: 'Squash' },
-    resource: { id: body.resourceId, name: 'Kurt 2', surface: null, indoor: true },
+    resource: { id: body.resourceId ?? KURT(2), name: 'Kurt 2', surface: null, indoor: true },
     date: TOMORROW,
     startMinute: 540,
     endMinute: 540 + body.minutes,

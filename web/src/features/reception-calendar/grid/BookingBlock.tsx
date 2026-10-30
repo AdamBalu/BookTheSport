@@ -1,0 +1,109 @@
+import { useTranslation } from 'react-i18next'
+
+import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
+import { formatWindow } from 'src/utils/bookingFormat'
+
+import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent } from 'react'
+import type { CalendarBookingDto } from 'src/api/model'
+
+type BookingBlockProps = {
+  booking: CalendarBookingDto
+  place: string
+  past: boolean
+  className: string
+  style: CSSProperties
+  tabIndex: number
+  navKey: string
+  onOpen: () => void
+  onHoverStart: (anchor: HTMLElement) => void
+  onHoverEnd: () => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+const held = (booking: CalendarBookingDto) => booking.status === 'held'
+const flagged = (booking: CalendarBookingDto) =>
+  booking.attention === 'closure' || booking.attention === 'outside_hours'
+
+// The class of a block: what reception must act on gets the colour (CAL-7); held and flagged blocks their ring.
+const toneOf = (booking: CalendarBookingDto) => {
+  if (held(booking)) return 'held'
+  if (booking.attention === 'no_show') return 'noshow'
+  if (flagged(booking)) return 'flag'
+  if (booking.attention === 'unpaid') return 'unpaid'
+  return 'paid'
+}
+
+// The state a block's colour and mark stand for, said in its name for a screen reader.
+const stateKey = (booking: CalendarBookingDto) => {
+  if (held(booking)) return 'held'
+  if (booking.attention) return booking.attention
+  if (booking.checkedIn) return 'checkedIn'
+  return booking.payment.state === 'paid' ? 'paid' : 'unpaid'
+}
+
+// Mockup .bk: the customer's name and the mark reception acts on (Kč, ✕, the warning); a check for who came; held
+// online blocks dashed with "Rezervuje online" (G-R3), another activity's block with its name (G-R5). Time and money
+// are in the hover card (D9: the drawn grid shows names only).
+export const BookingBlock = ({
+  booking,
+  place,
+  past,
+  className,
+  style,
+  tabIndex,
+  navKey,
+  onOpen,
+  onHoverStart,
+  onHoverEnd,
+  onKeyDown,
+}: BookingBlockProps) => {
+  const { t } = useTranslation()
+  const sub = held(booking) ? t('receptionCalendar.block.held') : booking.activityName
+  const start = (event: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) => {
+    onHoverStart(event.currentTarget)
+  }
+  return (
+    <button
+      type="button"
+      className={`bk ${toneOf(booking)}${past || booking.origin === 'imported_history' ? ' past' : ''} ${className}`}
+      style={style}
+      tabIndex={tabIndex}
+      data-nav={navKey}
+      aria-label={t('receptionCalendar.block.label', {
+        name: booking.customerName,
+        window: formatWindow(booking.startMinute, booking.endMinute),
+        place,
+        state: t(`receptionCalendar.block.state.${stateKey(booking)}`),
+      })}
+      onClick={onOpen}
+      onPointerEnter={start}
+      onPointerLeave={onHoverEnd}
+      onFocus={start}
+      onBlur={onHoverEnd}
+      onKeyDown={onKeyDown}
+    >
+      <span className="nm" aria-hidden>
+        <span>{booking.customerName}</span>
+        {booking.attention === 'unpaid' && !held(booking) && (
+          <span className="mk kc">{t('receptionCalendar.mark.unpaid')}</span>
+        )}
+        {booking.attention === 'no_show' && <span className="mk ns">{t('receptionCalendar.mark.noShow')}</span>}
+        {flagged(booking) && (
+          <span className="mk fl">
+            <AlertIcon fontSize="inherit" />
+          </span>
+        )}
+        {booking.checkedIn && (
+          <span className="mk ok">
+            <CheckIcon fontSize="inherit" />
+          </span>
+        )}
+      </span>
+      {sub && (
+        <span className="sub" aria-hidden>
+          {sub}
+        </span>
+      )}
+    </button>
+  )
+}

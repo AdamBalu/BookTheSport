@@ -7,6 +7,7 @@ import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
 import {
+  CalendarIcon,
   ClockIcon,
   CourtIcon,
   ListIcon,
@@ -34,6 +35,7 @@ import {
   ADMIN_STAFF_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
   CUSTOMERS_ROUTE,
+  RECEPTION_CALENDAR_ROUTE,
 } from './routes'
 import { NavCaption, SidebarLogo } from './StaffLayout.styles'
 
@@ -60,6 +62,10 @@ export const StaffLayout = () => {
       <Sidebar>
         <SidebarLogo />
         <SideNav aria-label={t('nav.desk')}>
+          <SideNavLink to={RECEPTION_CALENDAR_ROUTE}>
+            <CalendarIcon />
+            {t('nav.calendar')}
+          </SideNavLink>
           <SideNavLink to={CUSTOMERS_ROUTE}>
             <UsersIcon />
             {t('nav.customers')}

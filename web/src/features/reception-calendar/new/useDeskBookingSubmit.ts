@@ -65,7 +65,7 @@ export const useDeskBookingSubmit = ({ setValue, setError, slotLabel, onDone }: 
           const code = apiErrorCode(error)
           const [detail] = apiErrorDetails(error)
           if (code === 'SLOT_TAKEN' || code === 'SLOT_UNAVAILABLE') {
-            setTakenSlot(`${body.resourceId}|${body.startsAt}`)
+            setTakenSlot(`${body.resourceId ?? ''}|${body.startsAt}`)
             refresh(null)
             enqueueSnackbar(
               code === 'SLOT_TAKEN'

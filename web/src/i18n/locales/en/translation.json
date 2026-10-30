@@ -19,7 +19,8 @@
     "book": "Book",
     "desk": "Front desk",
     "customers": "Customers",
-    "supportAccess": "Support access"
+    "supportAccess": "Support access",
+    "calendar": "Calendar"
   },
   "languages": {
     "cs": "Čeština",
@@ -395,10 +396,6 @@
     "email": "Enter a valid e-mail.",
     "plainEmail": "Before the @ only letters without accents, digits, dot, hyphen, underscore and plus are allowed.",
     "controlCharacters": "The text contains invisible control characters. Please paste it again as plain text."
-  },
-  "staffHome": {
-    "title": "You are signed in",
-    "body": "{{role}} · {{centre}}. There is nothing here for your role yet."
   },
   "look": {
     "fontPair": {
@@ -2196,5 +2193,100 @@
       "loadFailed": "The booking details could not be loaded.",
       "retry": "Try again"
     }
+  },
+  "receptionCalendar": {
+    "newBooking": "New booking",
+    "heading": "Calendar",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "today": "Today",
+    "thisWeek": "This week",
+    "pickDay": "Pick a day: {{date}}",
+    "weekTitle": "{{from}} – {{to}}",
+    "activity": "Sport",
+    "resource": "Court",
+    "view": "View",
+    "day": "Day",
+    "week": "Week",
+    "stale": "Out of date ·",
+    "refresh": "refresh",
+    "dayGrid": "Day schedule: {{activity}}",
+    "weekGrid": "Week schedule: {{resource}}",
+    "slot": "Free {{time}}, {{place}}",
+    "closed": "Closed",
+    "legend": {
+      "label": "Legend",
+      "paid": "Paid",
+      "unpaid": "Unpaid",
+      "checkedIn": "Checked in",
+      "noShow": "No-show",
+      "held": "Booking online",
+      "flagged": "In closed time",
+      "past": "Played",
+      "closed": "Closed"
+    },
+    "mark": {
+      "unpaid": "CZK",
+      "noShow": "✕",
+      "checkedIn": "✓"
+    },
+    "block": {
+      "held": "Booking online",
+      "label": "{{name}}, {{window}}, {{place}}, {{state}}",
+      "state": {
+        "paid": "paid",
+        "unpaid": "unpaid",
+        "checkedIn": "checked in",
+        "no_show": "no-show",
+        "closure": "in closed time",
+        "outside_hours": "outside opening hours",
+        "verify_benefit": "verify card",
+        "held": "booking online"
+      }
+    },
+    "hover": {
+      "label": "Booking details",
+      "noPhone": "No phone",
+      "noAccount": " · no account",
+      "booking": "Booking",
+      "when": "{{window}} · {{resource}}",
+      "status": "Status",
+      "heldUntil": "Held until",
+      "paid": "Paid",
+      "outstanding": "Left to pay",
+      "notes": "Notes",
+      "moreNotes_one": "+{{count}} more",
+      "moreNotes_other": "+{{count}} more",
+      "open": "Open",
+      "loadError": "The details could not be loaded.",
+      "closure": "The court is closed at that time: {{reason}}",
+      "outsideHours": "Outside the court's opening hours: open {{hours}}",
+      "outsideClosed": "Outside the court's opening hours: closed that day"
+    },
+    "error": "The calendar could not be loaded.",
+    "retry": "Try again",
+    "closedDay": {
+      "0": "{{activity}} is closed on Monday {{date}}.",
+      "1": "{{activity}} is closed on Tuesday {{date}}.",
+      "2": "{{activity}} is closed on Wednesday {{date}}.",
+      "3": "{{activity}} is closed on Thursday {{date}}.",
+      "4": "{{activity}} is closed on Friday {{date}}.",
+      "5": "{{activity}} is closed on Saturday {{date}}.",
+      "6": "{{activity}} is closed on Sunday {{date}}."
+    },
+    "nextOpen": {
+      "0": "Go to Monday {{date}}",
+      "1": "Go to Tuesday {{date}}",
+      "2": "Go to Wednesday {{date}}",
+      "3": "Go to Thursday {{date}}",
+      "4": "Go to Friday {{date}}",
+      "5": "Go to Saturday {{date}}",
+      "6": "Go to Sunday {{date}}"
+    },
+    "noActivity": "The centre has no sport yet.",
+    "settings": "Set up sports and courts",
+    "weekDay": "{{weekday}} {{day}}"
   }
 }

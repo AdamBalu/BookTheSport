@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 
 import { setSignInNavigator } from 'src/auth/oidc'
 import { RequireProfile } from 'src/auth/RequireProfile'
@@ -22,6 +22,7 @@ import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { PriceListsView } from 'src/features/price-lists/PriceListsView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
+import { ReceptionCalendarView } from 'src/features/reception-calendar/ReceptionCalendarView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
@@ -50,18 +51,17 @@ import {
   CUSTOMER_ROUTE,
   CUSTOMERS_ROUTE,
   DEV_COMPONENTS_ROUTE,
-  DEV_NEW_BOOKING_ROUTE,
   MY_BOOKING_ROUTE,
   MY_BOOKINGS_ROUTE,
   PRIVACY_ROUTE,
   PROFILE_COMPLETE_ROUTE,
   PROFILE_ROUTE,
+  RECEPTION_CALENDAR_ROUTE,
   RULES_ROUTE,
   STAFF_HOME_ROUTE,
   START_ROUTE,
   TERMS_ROUTE,
 } from './routes'
-import { StaffHomeView } from './StaffHomeView'
 
 export const router = createBrowserRouter([
   {
@@ -157,7 +157,15 @@ export const router = createBrowserRouter([
             path: STAFF_HOME_ROUTE,
             element: (
               <RequireStaff minRole="reception">
-                <StaffHomeView />
+                <Navigate to={RECEPTION_CALENDAR_ROUTE} replace />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: RECEPTION_CALENDAR_ROUTE,
+            element: (
+              <RequireStaff minRole="reception">
+                <ReceptionCalendarView />
               </RequireStaff>
             ),
           },
@@ -235,18 +243,6 @@ export const router = createBrowserRouter([
               </RequireStaff>
             ),
           },
-          ...(import.meta.env.DEV
-            ? [
-                {
-                  path: DEV_NEW_BOOKING_ROUTE,
-                  hydrateFallbackElement: <FullPageSpinner />,
-                  lazy: async () => {
-                    const { NewBookingHarness } = await import('src/features/reception-calendar/dev/NewBookingHarness')
-                    return { Component: NewBookingHarness }
-                  },
-                },
-              ]
-            : []),
         ],
       },
       { path: '*', element: <NotFoundView /> },
