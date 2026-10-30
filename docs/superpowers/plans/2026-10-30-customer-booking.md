@@ -139,6 +139,7 @@
 - T5 fix (review M3): every booking read of my bookings, the cancellation, the `.ics`, the siblings and the order-closing count filter `deletedAt: null` (booking is not a soft-delete model, so the filter is explicit).
 - T5 fix (review L4): `PUT /booking/watches` locks the caller's profile row first, as the hold does, so parallel saves cannot pass the limit of 10 together.
 - T5 fix (review L5): the order's file is `order.ics`; a booking's stays `booking.ics`.
+- Wide-monitor fix (owner bug): the sidebar shells' main column (staff and platform console, `SidebarShell.styles.ts`) is capped at `sidebarMainMaxWidth` 1088 px (mockup `.desktop` max 1320 px minus the 232 px sidebar) and stays left-aligned next to the sidebar, as in the mockup frame; full-width bands (the Ceníky sport bar) span that column, as drawn. Customer pages were already capped at `contentMaxWidth` 1120 px (mockup `.cd-body`).
 
 ### Deviations
 

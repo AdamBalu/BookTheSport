@@ -133,6 +133,8 @@ export const mockupTokens = {
     avatar: 36,
     logoMark: 32,
     sidebarWidth: 232,
+    // Mockup .desktop caps the staff frame at 1320 px; the main column beside the 232 px sidebar keeps the rest.
+    sidebarMainMaxWidth: 1088,
     contentMaxWidth: 1120,
     dialogWidth: 520,
     segmentHeight: 40,
