@@ -225,6 +225,8 @@ export const createAppTheme = (
       MuiCircularProgress: {
         styleOverrides: { colorPrimary: ({ theme }) => ({ color: theme.vars.palette.accentInk }) },
       },
+      // Every surface is the flat paper token: no elevation overlay lightening a card above a list in dark mode.
+      MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
       MuiCard: {
         styleOverrides: {
           root: ({ theme }) => ({
@@ -250,7 +252,6 @@ export const createAppTheme = (
           paper: ({ theme }) => ({
             borderRadius: theme.shape.borderRadius,
             boxShadow: theme.vars.palette.shadow.popover,
-            backgroundImage: 'none',
           }),
         },
       },
@@ -262,7 +263,6 @@ export const createAppTheme = (
             maxWidth: mockupTokens.space.dialogWidth,
             margin: theme.spacing(layout.card),
             borderRadius: tokens.space.radiusContainer,
-            backgroundImage: 'none',
           }),
         },
       },

@@ -11,6 +11,8 @@ import { flagTwoFactorRequired } from 'src/auth/twoFactor'
 import { ApplyCentreLookContext, CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
 
+import { toastConfig } from './toastConfig'
+
 import type { Theme } from '@mui/material/styles'
 import type { i18n as I18n } from 'i18next'
 import type { ReactNode } from 'react'
@@ -43,7 +45,7 @@ export const SessionProviders = ({ theme, i18n, children }: BootInstances) => (
     <AxiosAuthBinder>
       <QueryClientProvider client={queryClient}>
         <ShellProviders theme={theme} i18n={i18n}>
-          <SnackbarProvider>{children}</SnackbarProvider>
+          <SnackbarProvider {...toastConfig}>{children}</SnackbarProvider>
         </ShellProviders>
       </QueryClientProvider>
     </AxiosAuthBinder>

@@ -18,11 +18,7 @@ export const OpeningHoursSkeleton = () => (
         <Skeleton variant="text" width="40%" />
       </TitleBlock>
     </PageHeader>
-    <Skeleton
-      variant="rounded"
-      width={mockupTokens.hoursEditor.scopeSkeletonWidth}
-      height={mockupTokens.space.controlHeight}
-    />
+    <Skeleton variant="rounded" width="100%" height={mockupTokens.space.controlHeight} />
     <HoursGrid>
       <WeekSkeleton />
       <SectionColumn>

@@ -12,3 +12,12 @@ export const emotionCss = () =>
   Array.from(document.querySelectorAll('style'))
     .map((style) => style.textContent)
     .join('\n')
+
+// The emitted rule whose selector list holds `selector` and that declares `variable` (a theme's scheme variables).
+export const cssRuleDeclaring = (selector: string, variable: string) =>
+  emotionCss()
+    .split('}')
+    .find((rule) => {
+      const selectors = (rule.split('{')[0] ?? '').split(',').map((part) => part.trim())
+      return selectors.includes(selector) && rule.includes(variable)
+    }) ?? ''

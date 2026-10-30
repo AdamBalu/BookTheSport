@@ -1,8 +1,8 @@
-import { Button, CssBaseline, ThemeProvider } from '@mui/material'
-import { render } from '@testing-library/react'
+import { Button, Card, CssBaseline, List, Paper, ThemeProvider } from '@mui/material'
+import { render, screen } from '@testing-library/react'
 
 import { jihCentre, severLook } from 'src/test/fixtures/centre-context'
-import { emotionCss } from 'src/test/viewport'
+import { cssRuleDeclaring, emotionCss } from 'src/test/viewport'
 
 import { FONT_PAIRS } from './fontPairs'
 import { createAppTheme, focusRing } from './theme'
@@ -27,13 +27,7 @@ const renderTheme = (look: CentreLookDto | null) =>
     </ThemeProvider>,
   )
 
-const varsFor = (selector: string, prefix = 'mui') =>
-  emotionCss()
-    .split('}')
-    .find((rule) => {
-      const selectors = (rule.split('{')[0] ?? '').split(',').map((part) => part.trim())
-      return selectors.includes(selector) && rule.includes(`--${prefix}-palette-primary-main`)
-    }) ?? ''
+const varsFor = (selector: string, prefix = 'mui') => cssRuleDeclaring(selector, `--${prefix}-palette-primary-main`)
 
 describe('createAppTheme', () => {
   it('emits the base palette without a centre look', () => {
@@ -113,4 +107,28 @@ describe('createAppTheme', () => {
     expect(JSON.stringify(focusRing(theme))).toContain('var(--mui-palette-accentInk')
     expect(emotionCss()).toMatch(/[{;]color:var\(--mui-palette-accentInk\b/)
   })
+
+  it.each([
+    ['light', ':root'],
+    ['dark', '.dark'],
+  ] as const)(
+    'draws a card on the same %s paper token as a list beside it, with no elevation overlay',
+    (mode, selector) => {
+      render(
+        <ThemeProvider theme={createAppTheme(null)} defaultMode={mode}>
+          <CssBaseline />
+          <Card>Card</Card>
+          <Paper component={List}>List</Paper>
+        </ThemeProvider>,
+      )
+
+      expect(varsFor(selector)).toContain(`--mui-palette-background-paper:${tokens.color[mode].surface}`)
+      const surfaces = [screen.getByText('Card'), screen.getByRole('list')]
+
+      surfaces.forEach((surface) => {
+        expect(getComputedStyle(surface).backgroundColor).toBe('var(--mui-palette-background-paper)')
+        expect(getComputedStyle(surface).backgroundImage).toBe('none')
+      })
+    },
+  )
 })

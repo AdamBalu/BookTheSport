@@ -10,3 +10,10 @@ export const HoursGrid = styled('div')(({ theme }) => ({
   gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: theme.spacing(layout.section) },
 }))
+
+// Mockup .select-btn in the page .stack: stretched across the column, its content kept at the start.
+export const ScopeBar = styled('div')({
+  display: 'flex',
+  flexDirection: 'column',
+  '& > .MuiButtonBase-root': { justifyContent: 'flex-start' },
+})

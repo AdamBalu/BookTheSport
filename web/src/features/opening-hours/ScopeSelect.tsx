@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { CourtIcon } from 'src/components/icons/icons'
 import { AppSelect } from 'src/components/select/AppSelect'
 
+import { ScopeBar } from './OpeningHoursView.styles'
+
 import type { AppSelectOption } from 'src/components/select/selectOption'
 
 type ScopeSelectProps = { value: string; options: readonly AppSelectOption[]; onChange: (scope: string) => void }
@@ -12,7 +14,7 @@ type ScopeSelectProps = { value: string; options: readonly AppSelectOption[]; on
 export const ScopeSelect = ({ value, options, onChange }: ScopeSelectProps) => {
   const { t } = useTranslation()
   return (
-    <div>
+    <ScopeBar>
       <AppSelect
         label={t('openingHours.scope.label')}
         sheetTitle={t('openingHours.scope.label')}
@@ -21,6 +23,6 @@ export const ScopeSelect = ({ value, options, onChange }: ScopeSelectProps) => {
         options={options}
         onChange={onChange}
       />
-    </div>
+    </ScopeBar>
   )
 }
