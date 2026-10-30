@@ -262,6 +262,19 @@ export const mockupTokens = {
   // The booking rules screen (screen-admin-booking-rules): the .ad-rg value columns (tiers, counts; hold, deposit), the
   // remove column and the pay-later dialog (G27).
   bookingRules: { valueColumn: 96, wideValueColumn: 120, actionColumn: 44, dialogWidth: 520 },
+  // The field save status (screen-component-field-save): the slot after a control, its title-row height, the ring,
+  // the 44 px target's bleed, the tooltip's width, how long the check stays and the ring's turn (× enter).
+  fieldSave: {
+    slotWidth: 28,
+    titleHeight: 24,
+    icon: 20,
+    stroke: 1.5,
+    bleed: 8,
+    tipWidth: 260,
+    tipGap: 6,
+    savedHold: 1500,
+    turns: 2,
+  },
   // The toast (screen-component-toast): its width from the sm breakpoint on, the auto-hide delay and the stack size.
   toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.

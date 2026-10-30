@@ -351,6 +351,21 @@
         "chosen": "{{days}} vybráno",
         "chosenWithHolidays": "{{days}} a svátky vybráno"
       }
+    },
+    "fieldSave": {
+      "saving": "Ukládám…",
+      "saved": "Uloženo",
+      "failed": "Uložení se nezdařilo. Zkuste to znovu.",
+      "hint": {
+        "retry": "Kliknutím uložíte znovu.",
+        "fix": "Kliknutím se vrátíte do pole.",
+        "reload": "Kliknutím načtete stránku znovu."
+      },
+      "action": {
+        "retry": "Zkusit uložit znovu",
+        "fix": "Opravit hodnotu",
+        "reload": "Načíst stránku znovu"
+      }
     }
   },
   "validation": {
@@ -1267,13 +1282,8 @@
   "bookingRules": {
     "title": "Pravidla rezervací",
     "caption": "Platí pro všechny sporty",
-    "save": "Uložit změny",
-    "saving": "Ukládám…",
-    "dirty": "Neuložené změny",
     "loadError": "Pravidla rezervací se nepodařilo načíst.",
-    "toast": {
-      "saved": "Pravidla rezervací jsou uložená."
-    },
+    "conflict": "Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu.",
     "unit": {
       "minutes": "{{count}} min",
       "hours": "{{count}} h",

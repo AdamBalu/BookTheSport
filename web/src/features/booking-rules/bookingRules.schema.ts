@@ -13,7 +13,7 @@ import {
 
 import { PERCENT_MAX, type RuleCodecs, thresholdMinutes } from './bookingRules.format'
 
-import type { BookingRulesDto, FeeKind, SaveBookingRulesDto } from 'src/api/model'
+import type { BookingRulesDto, FeeKind } from 'src/api/model'
 
 const CANCELLATION = BookingRulesSaveBody.shape.cancellation.shape
 const TIER = CANCELLATION.tiers.element.shape
@@ -123,32 +123,6 @@ export const toRulesValues = (rules: BookingRulesDto, codecs: RuleCodecs): Booki
   count: codecs.count.format(rules.lateCancel.count),
   periodDays: codecs.days.format(rules.lateCancel.periodDays),
   deposit: codecs.money.format(rules.lateCancel.depositMinor),
-})
-
-// Only called on values that passed the schema. The court limit (§18.2) has no cell yet: it goes back as loaded.
-export const toRulesBody = (
-  form: BookingRulesValues,
-  codecs: RuleCodecs,
-  courtLimit: BookingRulesDto['courtLimit'],
-): SaveBookingRulesDto => ({
-  holdMinutes: codecs.minutes.parse(form.holdMinutes) ?? 0,
-  payLater: { activityIds: form.activityIds, groupIds: form.groupIds },
-  cancellation: {
-    refundTarget: form.refundTarget,
-    tiers: form.tiers.map((tier) => ({
-      beforeStart: codecs.threshold(tier.unit).parse(tier.beforeStart) ?? 0,
-      unit: tier.unit,
-      feeKind: tier.feeKind,
-      feeValue: codecs.fee(tier.feeKind).parse(tier.fee) ?? 0,
-    })),
-    noShow: { feeKind: form.noShowFeeKind, feeValue: codecs.fee(form.noShowFeeKind).parse(form.noShowFee) ?? 0 },
-  },
-  lateCancel: {
-    count: codecs.count.parse(form.count) ?? 0,
-    periodDays: codecs.days.parse(form.periodDays) ?? 0,
-    depositMinor: codecs.money.parse(form.deposit) ?? 0,
-  },
-  courtLimit,
 })
 
 // The tiers by threshold, longest first (the mockup's order); while a row is still being typed nothing moves.

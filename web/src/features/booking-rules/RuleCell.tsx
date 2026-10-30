@@ -4,6 +4,7 @@ import { CellInput } from 'src/components/CellInput'
 
 import type { Codec } from './bookingRules.format'
 import type { BookingRulesValues } from './bookingRules.schema'
+import type { KeyboardEvent } from 'react'
 
 type RuleCellProps = {
   control: Control<BookingRulesValues>
@@ -14,11 +15,12 @@ type RuleCellProps = {
   placeholder?: string
   disabled?: boolean
   errorId?: string
-  onBlur?: () => void
+  onCommit?: () => void
 }
 
 // Mockup .ad-cell: one number of the rules typed with or without its unit; a valid number is rewritten with its unit
-// on blur ("24" → "24 h"), so retyping the same value is no change. An invalid cell rings and points to its message.
+// on blur ("24" → "24 h"), so retyping the same value is no change. Blur or Enter commits it (`onCommit`). An invalid
+// cell rings and points to its message.
 export const RuleCell = ({
   control,
   name,
@@ -28,7 +30,7 @@ export const RuleCell = ({
   placeholder,
   disabled = false,
   errorId,
-  onBlur,
+  onCommit,
 }: RuleCellProps) => (
   <Controller
     control={control}
@@ -47,7 +49,7 @@ export const RuleCell = ({
             const parsed = codec.parse(value)
             if (parsed !== null && codec.format(parsed) !== value) field.onChange(codec.format(parsed))
             field.onBlur()
-            onBlur?.()
+            onCommit?.()
           }}
           disabled={disabled}
           placeholder={placeholder}
@@ -59,6 +61,11 @@ export const RuleCell = ({
             'aria-describedby': invalid ? errorId : undefined,
             inputMode: 'decimal',
             autoComplete: 'off',
+            onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              event.currentTarget.blur()
+            },
           }}
         />
       )

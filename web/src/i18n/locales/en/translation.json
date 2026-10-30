@@ -346,6 +346,21 @@
         "chosen": "{{days}} chosen",
         "chosenWithHolidays": "{{days}} and public holidays chosen"
       }
+    },
+    "fieldSave": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Saving failed. Please try again.",
+      "hint": {
+        "retry": "Click to save again.",
+        "fix": "Click to go back to the field.",
+        "reload": "Click to reload the page."
+      },
+      "action": {
+        "retry": "Try saving again",
+        "fix": "Fix the value",
+        "reload": "Reload the page"
+      }
     }
   },
   "validation": {
@@ -1238,13 +1253,8 @@
   "bookingRules": {
     "title": "Booking rules",
     "caption": "Apply to every sport",
-    "save": "Save changes",
-    "saving": "Saving…",
-    "dirty": "Unsaved changes",
     "loadError": "The booking rules could not be loaded.",
-    "toast": {
-      "saved": "The booking rules are saved."
-    },
+    "conflict": "Someone else changed the rules in the meantime. Reload the page.",
     "unit": {
       "minutes": "{{count}} min",
       "hours": "{{count}} h",

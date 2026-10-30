@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { type Control, type FieldErrors, useWatch } from 'react-hook-form'
+import { useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -7,20 +7,28 @@ import { ErrorText } from 'src/components/form/FormTextField.styles'
 import { SectionCard } from 'src/components/SectionCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 
+import { AutosaveCell } from './AutosaveCell'
 import { parseWhole } from './bookingRules.format'
 import { RuleRow } from './BookingRulesView.styles'
-import { RuleCell } from './RuleCell'
-import { useRulesFormat } from './useRulesFormat'
 
-import type { BookingRulesValues } from './bookingRules.schema'
+import type { SavedRules } from './bookingRules.saved'
+import type { RulesForm } from './useRulesForm'
+import type { SaveLateCancelDto } from 'src/api/model'
 
-type LateCancelCardProps = { control: Control<BookingRulesValues>; errors: FieldErrors<BookingRulesValues> }
+const lateCancel =
+  (field: keyof SaveLateCancelDto) =>
+  (body: SavedRules['body'], value: number): SavedRules['body'] => ({
+    ...body,
+    lateCancel: { ...body.lateCancel, [field]: value },
+  })
 
 // "Opakovaná pozdní storna" (BKG-7): N late cancels or no-shows within the period, then a deposit; a count of 0 turns
-// the rule off ("Vypnuto"), dims the period and the deposit and keeps their values (G29).
-export const LateCancelCard = ({ control, errors }: LateCancelCardProps) => {
+// the rule off ("Vypnuto"), dims the period and the deposit and keeps their values (G29). Each cell saves on its own;
+// the count and the deposit are checked together, as a rule that is on needs a deposit.
+export const LateCancelCard = ({ form }: { form: RulesForm }) => {
   const { t } = useTranslation()
-  const format = useRulesFormat()
+  const { control, formState } = form.methods
+  const { errors } = formState
   const id = useId()
   const off = parseWhole(useWatch({ control, name: 'count' })) === 0
   // A value the save would refuse stays editable even while the rule is off, so it can be put right.
@@ -44,22 +52,27 @@ export const LateCancelCard = ({ control, errors }: LateCancelCardProps) => {
             </Typography>
           )}
         </div>
-        <RuleCell
-          control={control}
+        <AutosaveCell
+          form={form}
           name="count"
+          alsoCheck={['deposit']}
           label={t('bookingRules.lateCancel.countLabel')}
-          codec={format.count}
+          codec={form.format.count}
+          read={(body) => body.lateCancel.count}
+          write={lateCancel('count')}
           errorId={`${id}-count`}
         />
       </RuleRow>
       {message('count')}
       <RuleRow columns="value" off={dimmed('periodDays')} aria-disabled={dimmed('periodDays') || undefined}>
         <Typography variant="subtitle1">{t('bookingRules.lateCancel.period')}</Typography>
-        <RuleCell
-          control={control}
+        <AutosaveCell
+          form={form}
           name="periodDays"
           label={t('bookingRules.lateCancel.periodLabel')}
-          codec={format.days}
+          codec={form.format.days}
+          read={(body) => body.lateCancel.periodDays}
+          write={lateCancel('periodDays')}
           disabled={dimmed('periodDays')}
           errorId={`${id}-periodDays`}
         />
@@ -73,11 +86,14 @@ export const LateCancelCard = ({ control, errors }: LateCancelCardProps) => {
             {t('bookingRules.lateCancel.depositCaption')}
           </Typography>
         </div>
-        <RuleCell
-          control={control}
+        <AutosaveCell
+          form={form}
           name="deposit"
+          alsoCheck={['count']}
           label={t('bookingRules.lateCancel.depositLabel')}
-          codec={format.money}
+          codec={form.format.money}
+          read={(body) => body.lateCancel.depositMinor}
+          write={lateCancel('depositMinor')}
           centered={false}
           disabled={dimmed('deposit')}
           errorId={`${id}-deposit`}

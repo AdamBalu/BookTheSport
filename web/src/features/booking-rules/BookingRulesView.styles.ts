@@ -3,18 +3,16 @@ import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
-import { columnsGrid } from 'src/components/ColumnsGrid'
 import { ListRow } from 'src/components/ListSurface.styles'
 
-const { bookingRules, space } = mockupTokens
+const { bookingRules, fieldSave, space } = mockupTokens
+const slot = px(fieldSave.slotWidth)
 
-// The rules page's two columns: holds, pay later and refunds left; fees, repeat cancels and the note right.
-export const RulesForm = styled('form')(({ theme }) => columnsGrid(theme))
-
+// Each saving control is followed by its status slot (screen-component-field-save).
 const COLUMNS = {
-  value: `minmax(0, 1fr) ${px(bookingRules.valueColumn)}`,
-  wide: `minmax(0, 1fr) ${px(bookingRules.wideValueColumn)}`,
-  tier: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${px(bookingRules.valueColumn)} ${px(bookingRules.actionColumn)}`,
+  value: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${slot}`,
+  wide: `minmax(0, 1fr) ${px(bookingRules.wideValueColumn)} ${slot}`,
+  tier: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${px(bookingRules.valueColumn)} ${slot} ${px(bookingRules.actionColumn)}`,
 } as const
 
 // Mockup .ad-rg: a label and its cells on one grid; `off` dims a row whose rule is off (mockup .ad-off).
@@ -59,13 +57,6 @@ export const ChosenBadges = styled('div')(({ theme }) => ({
   gap: theme.spacing(3),
   marginTop: theme.spacing(3),
 }))
-
-// "Uložit změny" keeps its width while it reads "Ukládám…": both labels share one cell, only one is visible.
-export const SaveLabels = styled('span')({
-  display: 'grid',
-  '& > *': { gridArea: '1 / 1' },
-  '& > [aria-hidden="true"]': { visibility: 'hidden' },
-})
 
 export const GrowText = styled(Typography)({ flex: 1, minWidth: 0 }) as typeof Typography
 

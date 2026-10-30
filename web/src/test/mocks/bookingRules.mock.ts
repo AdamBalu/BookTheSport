@@ -24,13 +24,14 @@ export const jihRules = (activityIds: string[], groupIds: string[]): BookingRule
     noShow: { feeKind: 'percent', feeValue: 10_000 },
   },
   lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
-  courtLimit: { centre: 2, groups: [] },
+  courtLimit: { centre: 4, groups: [] },
 })
 
 type Failure = { status: number; code: ErrorCode; details?: string[] }
 
 // The api's rules as one record: GET answers it, PUT replaces it as the real route does (and keeps every body);
-// the next PUT can be made to fail, and answers can be held back until `hold` settles.
+// the next PUT can be made to fail (a `status` of 0 drops the connection), and answers can be held back until `hold`
+// settles.
 export const rulesStore = (seed: BookingRulesDto) => {
   const state: { rules: BookingRulesDto; failNext?: Failure; hold?: Promise<unknown> } = { rules: seed }
   const saved: SaveBookingRulesDto[] = []
@@ -44,7 +45,7 @@ export const rulesStore = (seed: BookingRulesDto) => {
       const pending = state.failNext
       if (pending) {
         state.failNext = undefined
-        return failure(pending.status, pending.code, pending.details)
+        return pending.status === 0 ? HttpResponse.error() : failure(pending.status, pending.code, pending.details)
       }
       const { rules } = state
       state.rules = {
@@ -53,6 +54,7 @@ export const rulesStore = (seed: BookingRulesDto) => {
         payLater: { ...body.payLater, trustedProfileCount: rules.payLater.trustedProfileCount },
         cancellation: { ...rules.cancellation, ...body.cancellation },
         lateCancel: body.lateCancel,
+        courtLimit: body.courtLimit ?? rules.courtLimit,
       }
       return HttpResponse.json(state.rules)
     }),

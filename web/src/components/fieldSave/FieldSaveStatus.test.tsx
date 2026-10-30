@@ -1,0 +1,62 @@
+import { screen } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { renderWithProviders } from 'src/test/render'
+
+import { FieldSaveStatus } from './FieldSaveStatus'
+
+import type { FieldSaveState } from './fieldSave'
+
+const renderStatus = (status: FieldSaveState, onAction = vi.fn()) => {
+  const user = userEvent.setup()
+  renderWithProviders(<FieldSaveStatus status={status} onAction={onAction} />)
+  return { user, onAction }
+}
+
+describe('FieldSaveStatus', () => {
+  it('is an empty, inert slot at rest', () => {
+    renderStatus({ state: 'idle' })
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('reads the saving state to screen readers', () => {
+    renderStatus({ state: 'saving' })
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+  })
+
+  it('reads the saved state in the success colour', () => {
+    renderStatus({ state: 'saved' })
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Saved')
+    expect(status.parentElement).toHaveStyle({ color: 'var(--mui-palette-success-main)' })
+  })
+
+  it('makes an error an X with the message and the click hint in its tooltip', async () => {
+    const { user, onAction } = renderStatus({
+      state: 'error',
+      error: { message: 'A rule that is on needs a deposit above zero.', action: 'fix' },
+    })
+
+    const fix = screen.getByRole('button', { name: 'Fix the value' })
+    expect(fix.parentElement).toHaveStyle({ color: 'var(--mui-palette-error-main)' })
+    expect(screen.getByRole('status')).toHaveTextContent('A rule that is on needs a deposit above zero.')
+    await user.hover(fix)
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent('A rule that is on needs a deposit above zero.')
+    expect(tooltip).toHaveTextContent('Click to go back to the field.')
+
+    await user.click(fix)
+    expect(onAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the retry action', () => {
+    renderStatus({ state: 'error', error: { message: 'Saving failed. Please try again.', action: 'retry' } })
+    expect(screen.getByRole('button', { name: 'Try saving again' })).toBeInTheDocument()
+  })
+
+  it('names the reload of a concurrent change', () => {
+    renderStatus({ state: 'error', error: { message: 'Someone else changed it.', action: 'reload' } })
+    expect(screen.getByRole('button', { name: 'Reload the page' })).toBeInTheDocument()
+  })
+})

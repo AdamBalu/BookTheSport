@@ -1,45 +1,33 @@
 import { type MouseEvent, useId, useRef, useState } from 'react'
-import {
-  type Control,
-  type FieldErrors,
-  useFieldArray,
-  type UseFormClearErrors,
-  type UseFormGetValues,
-  useWatch,
-} from 'react-hook-form'
+import { useFieldArray } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton, Typography } from '@mui/material'
+import { useSnackbar } from 'notistack'
+import { Button, Typography } from '@mui/material'
 
 import { bookingRulesSaveBodyCancellationTiersMax } from 'src/api/zod/booking-rules/booking-rules.zod'
-import { AlertIcon, CloseIcon, PlusIcon } from 'src/components/icons/icons'
+import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
 import { SectionCard } from 'src/components/SectionCard'
 
+import { AutosaveCell } from './AutosaveCell'
+import { savedTier, withoutTier } from './bookingRules.saved'
 import { sortedTiers } from './bookingRules.schema'
 import { NoThreshold, RuleRow, TierError, TierHead } from './BookingRulesView.styles'
-import { RuleCell } from './RuleCell'
-import { useRulesFormat } from './useRulesFormat'
+import { TIER_ROW, TierRow } from './TierRow'
 
-import type { BookingRulesValues } from './bookingRules.schema'
+import type { RulesForm } from './useRulesForm'
 
-type TierRowsProps = {
-  control: Control<BookingRulesValues>
-  errors: FieldErrors<BookingRulesValues>
-  getValues: UseFormGetValues<BookingRulesValues>
-  clearErrors: UseFormClearErrors<BookingRulesValues>
-}
-
-const ROW = 'data-tier-row'
-
-// "Storno poplatky" (BKG-6, G28): "less than N h before the start costs N %", longest threshold first and re-sorted
-// on blur; "Přidat stupeň" adds an empty row before the fixed "Nedostavení"; a centre without tiers says so.
-export const TierRows = ({ control, errors, getValues, clearErrors }: TierRowsProps) => {
+// "Storno poplatky" (BKG-6, G28, AS4, AS5): "less than N h before the start costs N %", longest threshold first and
+// re-sorted on blur; each row saves on its own, "Odebrat stupeň" saves the list without it; "Přidat stupeň" adds an
+// empty row before the fixed no-show row; a centre without tiers says so.
+export const TierRows = ({ form }: { form: RulesForm }) => {
   const { t } = useTranslation()
-  const format = useRulesFormat()
+  const { enqueueSnackbar } = useSnackbar()
+  const { control, getValues, clearErrors, formState } = form.methods
+  const { errors } = formState
   const errorId = useId()
   const [added, setAdded] = useState(0)
   const addRef = useRef<HTMLButtonElement>(null)
-  const { fields, append, remove, replace } = useFieldArray({ control, name: 'tiers' })
-  const typed = useWatch({ control, name: 'tiers' })
+  const { fields, append, remove, replace, insert } = useFieldArray({ control, name: 'tiers' })
   // One line under the rows (G28): the first row's message, else the no-show cell's.
   const problem =
     fields
@@ -47,21 +35,31 @@ export const TierRows = ({ control, errors, getValues, clearErrors }: TierRowsPr
       .find((message) => message !== undefined) ?? errors.noShowFee?.message
   const resort = () => {
     const tiers = getValues('tiers')
-    const sorted = sortedTiers(tiers, format)
+    const sorted = sortedTiers(tiers, form.format)
     if (sorted.every((tier, index) => tier.key === tiers[index]?.key)) return
-    // Messages are kept by position; after a move they would ring the wrong rows, so they go until the next save.
+    // Messages are kept by position; after a move they would ring the wrong rows, so they go until the next commit.
     clearErrors('tiers')
     replace(sorted)
   }
   // The removed row's focus goes to the next row's threshold (its DOM node is kept, the rows are keyed), else to
-  // "Přidat stupeň", else to the row above.
+  // "Přidat stupeň", else to the row above. A saved row is saved away; if that fails, it comes back with a toast.
   const removeRow = (index: number, event: MouseEvent<HTMLButtonElement>) => {
-    const row = event.currentTarget.closest(`[${ROW}]`)
-    const next = row?.nextElementSibling?.hasAttribute(ROW) ? row.nextElementSibling : null
-    const previous = row?.previousElementSibling?.hasAttribute(ROW) ? row.previousElementSibling : null
+    const row = event.currentTarget.closest(`[${TIER_ROW}]`)
+    const next = row?.nextElementSibling?.hasAttribute(TIER_ROW) ? row.nextElementSibling : null
+    const previous = row?.previousElementSibling?.hasAttribute(TIER_ROW) ? row.previousElementSibling : null
+    const removed = getValues(`tiers.${String(index)}` as `tiers.${number}`)
     remove(index)
     const target = next?.querySelector('input') ?? addRef.current ?? previous?.querySelector('input')
     target?.focus()
+    // A filled new row may have a save queued; removing it is saved too, after that one (a no-op save writes nothing).
+    const filled = removed.beforeStart.trim() !== '' && removed.fee.trim() !== ''
+    if (savedTier(form.saver.saved(), removed.key) === null && !filled) return
+    form.saver
+      .apply((state) => withoutTier(state, removed.key))
+      .catch((error: unknown) => {
+        insert(Math.min(index, getValues('tiers').length), removed)
+        enqueueSnackbar(form.saver.describe(error).message, { variant: 'error' })
+      })
   }
 
   return (
@@ -92,50 +90,26 @@ export const TierRows = ({ control, errors, getValues, clearErrors }: TierRowsPr
         <span>{t('bookingRules.tiers.lessThan')}</span>
         <span>{t('bookingRules.tiers.fee')}</span>
         <span />
+        <span />
       </TierHead>
       {fields.length === 0 && (
         <Typography variant="caption" component="p">
           {t('bookingRules.tiers.empty')}
         </Typography>
       )}
-      {fields.map((field, index) => {
-        const row = { row: index + 1 }
-        const threshold = typed[index]?.beforeStart.trim() ?? ''
-        return (
-          <RuleRow key={field.key} columns="tier" {...{ [ROW]: '' }}>
-            <Typography variant="subtitle1">{t('bookingRules.tiers.late')}</Typography>
-            <RuleCell
-              control={control}
-              name={`tiers.${String(index)}.beforeStart` as `tiers.${number}.beforeStart`}
-              label={t(`bookingRules.tiers.thresholdLabel.${field.unit}`, row)}
-              codec={format.threshold(field.unit)}
-              placeholder={t(`bookingRules.unitShort.${field.unit}`)}
-              errorId={errorId}
-              onBlur={resort}
-            />
-            <RuleCell
-              control={control}
-              name={`tiers.${String(index)}.fee` as `tiers.${number}.fee`}
-              label={t('bookingRules.tiers.feeLabel', row)}
-              codec={format.fee(field.feeKind)}
-              placeholder={field.feeKind === 'percent' ? t('bookingRules.tiers.percentShort') : undefined}
-              errorId={errorId}
-            />
-            <IconButton
-              aria-label={
-                threshold === ''
-                  ? t('bookingRules.tiers.removeEmpty', row)
-                  : t('bookingRules.tiers.remove', { ...row, threshold })
-              }
-              onClick={(event) => {
-                removeRow(index, event)
-              }}
-            >
-              <CloseIcon />
-            </IconButton>
-          </RuleRow>
-        )
-      })}
+      {fields.map((field, index) => (
+        <TierRow
+          key={field.key}
+          form={form}
+          tier={field}
+          index={index}
+          errorId={errorId}
+          onResort={resort}
+          onRemove={(event) => {
+            removeRow(index, event)
+          }}
+        />
+      ))}
       {problem && (
         <TierError id={errorId} role="alert">
           <AlertIcon />
@@ -145,11 +119,16 @@ export const TierRows = ({ control, errors, getValues, clearErrors }: TierRowsPr
       <RuleRow columns="tier">
         <Typography variant="subtitle1">{t('bookingRules.tiers.noShow')}</Typography>
         <NoThreshold aria-hidden>—</NoThreshold>
-        <RuleCell
-          control={control}
+        <AutosaveCell
+          form={form}
           name="noShowFee"
           label={t('bookingRules.tiers.noShowLabel')}
-          codec={format.fee(getValues('noShowFeeKind'))}
+          codec={form.format.fee(getValues('noShowFeeKind'))}
+          read={(body) => body.cancellation.noShow.feeValue}
+          write={(body, feeValue) => ({
+            ...body,
+            cancellation: { ...body.cancellation, noShow: { ...body.cancellation.noShow, feeValue } },
+          })}
           errorId={errorId}
         />
         <span />

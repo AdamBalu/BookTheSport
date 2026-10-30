@@ -3,7 +3,7 @@ import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 import { layout } from 'src/app/theme'
 
 // Mockup .grid2 with align-items: start: an editor page's two card columns, under each other below md.
-export const columnsGrid = (theme: Theme): CSSObject => ({
+const columnsGrid = (theme: Theme): CSSObject => ({
   display: 'grid',
   alignItems: 'start',
   gap: theme.spacing(layout.gap),

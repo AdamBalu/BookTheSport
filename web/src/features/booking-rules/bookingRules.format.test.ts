@@ -1,5 +1,5 @@
 import { parseAmount, parsePercent, parseWhole, rulesCodecs } from './bookingRules.format'
-import { sortedTiers, type TierValues, toRulesBody, toRulesValues } from './bookingRules.schema'
+import { sortedTiers, type TierValues, toRulesValues } from './bookingRules.schema'
 
 import type { BookingRulesDto } from 'src/api/model'
 
@@ -102,10 +102,16 @@ describe('the rules round trip', () => {
       ['2 dny', '150 Kč'],
       ['90 min', '12,5 %'],
     ])
-    const { cancellation, lateCancel, holdMinutes } = toRulesBody(values, codecs, rules.courtLimit)
-    expect(cancellation.tiers).toEqual(rules.cancellation.tiers)
-    expect(lateCancel).toEqual(rules.lateCancel)
-    expect(holdMinutes).toBe(15)
+    const read = values.tiers.map((row) => ({
+      beforeStart: codecs.threshold(row.unit).parse(row.beforeStart),
+      unit: row.unit,
+      feeKind: row.feeKind,
+      feeValue: codecs.fee(row.feeKind).parse(row.fee),
+    }))
+    expect(read).toEqual(rules.cancellation.tiers)
+    expect(codecs.money.parse(values.deposit)).toBe(rules.lateCancel.depositMinor)
+    expect(codecs.days.parse(values.periodDays)).toBe(90)
+    expect(codecs.minutes.parse(values.holdMinutes)).toBe(15)
   })
 })
 
