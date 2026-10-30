@@ -16,7 +16,9 @@
     "priceLists": "Ceníky",
     "myBookings": "Moje rezervace",
     "myBookingsTab": "Moje",
-    "book": "Rezervace"
+    "book": "Rezervace",
+    "desk": "Recepce",
+    "customers": "Zákazníci"
   },
   "languages": {
     "cs": "Čeština",
@@ -1729,6 +1731,57 @@
       "limit_one": "Máte {{count}} pozdní storno. Teď rezervujte na recepci.",
       "limit_few": "Máte {{count}} pozdní storna. Teď rezervujte na recepci.",
       "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci."
+    }
+  },
+  "customers": {
+    "title": "Zákazníci",
+    "search": {
+      "label": "Hledat zákazníka",
+      "placeholder": "Jméno, telefon, e-mail nebo číslo",
+      "results": "Výsledky hledání",
+      "keySelect": "vybrat",
+      "keyOpen": "otevřít",
+      "keyClose": "zavřít",
+      "count_one": "{{count}} zákazník",
+      "count_few": "{{count}} zákazníci",
+      "count_many": "{{count}} zákazníků",
+      "count_other": "{{count}} zákazníků",
+      "more": "Zobrazeno {{shown}} z {{total}} · upřesněte hledání",
+      "fullList": "Celý seznam",
+      "none": "Nikoho jsme nenašli pro „{{query}}“",
+      "failed": "Hledání se nepodařilo",
+      "retry": "Zkusit znovu",
+      "newCustomer": "Nový zákazník",
+      "newCustomerHint": "jméno + telefon"
+    },
+    "hit": {
+      "number": "č. {{number}}",
+      "noAccount": "bez účtu"
+    },
+    "badge": {
+      "blocked": "Blokace rezervací",
+      "limited": "Omezená online rezervace",
+      "debt": "Dluh {{amount}}",
+      "today": "Dnes",
+      "tomorrow": "Zítra",
+      "next": "{{day}} {{time}} · {{resource}}",
+      "groupUntil": "{{name}} do {{date}}",
+      "moreShort": "+{{count}}",
+      "more_one": "a {{count}} další",
+      "more_few": "a {{count}} další",
+      "more_many": "a {{count}} dalších",
+      "more_other": "a {{count}} dalších"
+    },
+    "new": {
+      "title": "Nový zákazník",
+      "firstName": "Jméno",
+      "lastName": "Příjmení",
+      "phone": "Telefon",
+      "email": "E-mail (nepovinné)",
+      "submit": "Vytvořit zákazníka",
+      "created": "Zákazník je založený.",
+      "phoneTaken": "Tento telefon už má {{name}}",
+      "openCard": "Otevřít kartu"
     }
   }
 }

@@ -1,0 +1,201 @@
+import { Route, Routes, useLocation } from 'react-router'
+import { screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { freezeDate } from 'src/test/clock'
+import {
+  hit,
+  janaHit,
+  noHits,
+  novaHits,
+  searchFailsHandler,
+  searchHandler,
+  walkInFailsHandler,
+  walkInHandler,
+} from 'src/test/mocks/customers.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { CustomerSearchField } from './CustomerSearchField'
+
+const Card = () => <p>Card {useLocation().pathname.split('/').pop()}</p>
+const List = () => <p>List {String((useLocation().state as { query?: string } | null)?.query)}</p>
+
+const renderSearch = () => {
+  const user = userEvent.setup()
+  renderWithProviders(
+    <Routes>
+      <Route path="/" element={<CustomerSearchField />} />
+      <Route path={CUSTOMER_ROUTE} element={<Card />} />
+      <Route path={CUSTOMERS_ROUTE} element={<List />} />
+    </Routes>,
+  )
+  const field = screen.getByRole('combobox', { name: 'Search customers' })
+  return { user, field }
+}
+
+const option = (index: number) => {
+  const row = screen.getAllByRole('option')[index]
+  if (!row) throw new Error(`no option ${index.toString()}`)
+  return row
+}
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+describe('CustomerSearchField', () => {
+  freezeDate('2026-10-30T10:00:00.000Z')
+
+  it('shows the ranked hits with the matched part, the contact line and the badges in priority', async () => {
+    const queries: string[] = []
+    server.use(searchHandler(undefined, (q) => queries.push(q)))
+    const { user, field } = renderSearch()
+
+    await user.type(field, '  nová ')
+
+    const listbox = await screen.findByRole('listbox', { name: 'Search results' })
+    expect(within(listbox).getAllByRole('option')).toHaveLength(novaHits.length + 1)
+    const jana = option(0)
+    expect(within(jana).getByText('Nová', { selector: 'mark' })).toBeInTheDocument()
+    expect(within(jana).getByText('+420 604 123 456 · jana.novakova@email.cz')).toBeInTheDocument()
+    expect(within(jana).getByText(/^Owes/)).toBeInTheDocument()
+    expect(within(jana).getByText('Today 18:00 · Kurt 2')).toBeInTheDocument()
+    expect(within(jana).getByText(/^Student until/)).toBeInTheDocument()
+    expect(within(jana).queryByText('Členové')).not.toBeInTheDocument()
+    expect(within(jana).getByLabelText('and 1 more')).toHaveTextContent('+1')
+    expect(within(option(1)).getByText('Tomorrow 7:00 · Kurt 1')).toBeInTheDocument()
+    expect(within(option(2)).getByText('+420 777 908 112 · no. 01482 · no account')).toBeInTheDocument()
+    expect(within(option(3)).getByText('Bookings blocked')).toBeInTheDocument()
+    expect(screen.getByText('4 customers')).toBeInTheDocument()
+    expect(queries).toEqual(['nová'])
+  })
+
+  it('moves the highlight with the arrows and opens the card with Enter', async () => {
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'nová')
+    await screen.findByRole('listbox')
+    expect(option(0)).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
+    expect(option(1)).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText('Card c0000000-0000-4000-8000-000000000318')).toBeInTheDocument()
+  })
+
+  it('closes on Esc and keeps a query shorter than 2 characters closed', async () => {
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'n')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    await user.type(field, 'o')
+    await screen.findByRole('listbox')
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(field).toHaveValue('no')
+  })
+
+  it('asks to refine beyond 8 hits and hands the query to the full list', async () => {
+    const eight = Array.from({ length: 8 }, (_, index) => hit(String(400 + index), { lastName: 'Novák' }))
+    server.use(searchHandler(() => ({ total: 14, items: eight })))
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'novak')
+
+    expect(await screen.findByText('Showing 8 of 14 · refine the search')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Full list' }))
+    expect(await screen.findByText('List novak')).toBeInTheDocument()
+  })
+
+  it('says when no one matched and offers a new customer', async () => {
+    server.use(searchHandler(noHits))
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'xyz123')
+
+    expect(await screen.findByText('No one found for “xyz123”')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /New customer/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows a failed search with a retry', async () => {
+    server.use(searchFailsHandler())
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'nová')
+
+    expect(await screen.findByText('The search failed')).toBeInTheDocument()
+    server.use(searchHandler())
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('listbox')).toBeInTheDocument()
+  })
+})
+
+describe('NewCustomerDialog from the search', () => {
+  freezeDate('2026-10-30T10:00:00.000Z')
+
+  const openDialog = async (query: string) => {
+    const view = renderSearch()
+    await view.user.type(view.field, query)
+    await screen.findByText(`No one found for “${query}”`)
+    await view.user.keyboard('{Enter}')
+    return { ...view, dialog: await screen.findByRole('dialog', { name: 'New customer' }) }
+  }
+
+  it('prefills the names, validates and creates the desk profile, then opens its card', async () => {
+    const bodies: Record<string, unknown>[] = []
+    server.use(
+      searchHandler(noHits),
+      walkInHandler((body) => bodies.push(body)),
+    )
+    const { user, dialog } = await openDialog('Martin Šťastný')
+
+    expect(within(dialog).getByRole('textbox', { name: 'First name' })).toHaveValue('Martin')
+    expect(within(dialog).getByRole('textbox', { name: 'Last name' })).toHaveValue('Šťastný')
+    await user.click(within(dialog).getByRole('button', { name: 'Create customer' }))
+    expect(await within(dialog).findByText('This field is required.')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByRole('textbox', { name: 'Phone' }), '+420 777 000 111')
+    await user.click(within(dialog).getByRole('button', { name: 'Create customer' }))
+
+    expect(await screen.findByText('Card c0000000-0000-4000-8000-000000000999')).toBeInTheDocument()
+    expect(screen.getByText('The customer has been created.')).toBeInTheDocument()
+    expect(bodies).toEqual([{ firstName: 'Martin', lastName: 'Šťastný', phone: '+420 777 000 111' }])
+  })
+
+  it('prefills the phone from a phone query and points out the profile that has it', async () => {
+    server.use(
+      searchHandler((q) =>
+        q.startsWith('+420') ? { total: 1, items: [{ ...janaHit, matchedBy: 'phone', exact: true }] } : noHits(),
+      ),
+    )
+    const { user, dialog } = await openDialog('604 123 456')
+    const phone = within(dialog).getByRole('textbox', { name: 'Phone' })
+    expect(phone).toHaveValue('604 123 456')
+
+    await user.clear(phone)
+    await user.type(phone, '+420 604 123 456')
+    expect(await within(dialog).findByText('This phone already belongs to Jana Nováková')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Open card' }))
+    expect(await screen.findByText('Card c0000000-0000-4000-8000-000000000317')).toBeInTheDocument()
+  })
+
+  it('puts EMAIL_TAKEN on the e-mail field and other failures in a toast', async () => {
+    server.use(searchHandler(noHits), walkInFailsHandler(409, 'EMAIL_TAKEN'))
+    const { user, dialog } = await openDialog('Martin Šťastný')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Phone' }), '+420 777 000 111')
+    await user.type(within(dialog).getByRole('textbox', { name: 'E-mail (optional)' }), 'martin@email.cz')
+    await user.click(within(dialog).getByRole('button', { name: 'Create customer' }))
+    expect(
+      await within(dialog).findByText('Another customer of this centre already has this e-mail.'),
+    ).toBeInTheDocument()
+
+    server.use(walkInFailsHandler(500, 'INTERNAL'))
+    await user.click(within(dialog).getByRole('button', { name: 'Create customer' }))
+    expect(await screen.findByText('Something went wrong.')).toBeInTheDocument()
+  })
+})

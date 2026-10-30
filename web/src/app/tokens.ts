@@ -339,4 +339,18 @@ export const mockupTokens = {
   toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
+  // The reception customer search (screen-reception-customer-search): .search-anchor, .kbd, the result rows,
+  // .rc-hl and the .cs-busy progress line.
+  customerSearch: {
+    fieldMaxWidth: 640,
+    panelOffset: 8,
+    kbdRadius: 6,
+    rowRadius: 12,
+    highlightRadius: 4,
+    busyHeight: 2,
+    busyInset: 18,
+    busyTurns: 3,
+    skeletonName: '38%',
+    skeletonLine: '64%',
+  },
 } as const

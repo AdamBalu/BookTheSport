@@ -1,9 +1,21 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
-import { ClockIcon, CourtIcon, ListIcon, PaletteIcon, StudentIcon, TagIcon, UserIcon } from 'src/components/icons/icons'
+import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
+import {
+  ClockIcon,
+  CourtIcon,
+  ListIcon,
+  PaletteIcon,
+  StudentIcon,
+  TagIcon,
+  UserIcon,
+  UsersIcon,
+} from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 import { SidebarWho } from 'src/components/SidebarWho'
@@ -19,6 +31,7 @@ import {
   ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
+  CUSTOMERS_ROUTE,
 } from './routes'
 import { NavCaption, SidebarLogo } from './StaffLayout.styles'
 
@@ -29,10 +42,27 @@ export const StaffLayout = () => {
   const me = useMe().data
   useApplyProfileLanguage(me?.profile?.language)
   const staff = me?.staff ?? null
+  const navigate = useNavigate()
+  // "/" focuses the customer search from any staff screen; without one mounted it opens the customers page.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (focusCustomerSearch(event) === 'missing') void navigate(CUSTOMERS_ROUTE)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [navigate])
   return (
     <Shell>
       <Sidebar>
         <SidebarLogo />
+        <SideNav aria-label={t('nav.desk')}>
+          <SideNavLink to={CUSTOMERS_ROUTE}>
+            <UsersIcon />
+            {t('nav.customers')}
+          </SideNavLink>
+        </SideNav>
         {staff && hasStaffRole(staff.role, 'centre_admin') && (
           <SideNav aria-label={t('nav.label')}>
             <NavCaption>{t('nav.settings')}</NavCaption>

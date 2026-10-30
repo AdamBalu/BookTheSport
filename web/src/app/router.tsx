@@ -15,6 +15,7 @@ import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
 import { CheckoutView } from 'src/features/checkout/CheckoutView'
 import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
+import { CustomersListView } from 'src/features/customers/list/CustomersListView'
 import { BookingDetailView } from 'src/features/my-bookings/BookingDetailView'
 import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
@@ -42,6 +43,7 @@ import {
   BOOKING_CONFIRMED_ROUTE,
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
+  CUSTOMERS_ROUTE,
   DEV_COMPONENTS_ROUTE,
   MY_BOOKING_ROUTE,
   MY_BOOKINGS_ROUTE,
@@ -140,7 +142,6 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        path: STAFF_HOME_ROUTE,
         element: (
           <RequireSignIn>
             <RequireStaff minRole="reception">
@@ -149,7 +150,8 @@ export const router = createBrowserRouter([
           </RequireSignIn>
         ),
         children: [
-          { index: true, element: <StaffHomeView /> },
+          { path: STAFF_HOME_ROUTE, element: <StaffHomeView /> },
+          { path: CUSTOMERS_ROUTE, element: <CustomersListView /> },
           {
             path: ADMIN_RESOURCES_ROUTE,
             element: (

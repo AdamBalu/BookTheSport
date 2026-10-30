@@ -106,6 +106,10 @@
 - T5: every desk write (contact, note add and delete, block, unblock, lift, pay later, grant, revoke) takes `CustomerProfileLock.share` before its first read. Only the contact edit's "change at least one field" 400 comes before the lock. Grants and revokes then take `ConfigScope.lockShared()` inside `GroupMembershipsService`. The order is always profile share, then config share. A merge takes only profile locks, and a group archive only the config lock, so no cycle can form.
 - T5: the staff block maps to `BOOKING_BLOCKED` with no details. Its message does not mention the reason: "Online booking is paused for you at this centre: please book at the reception." `DayMeDto.blocked` for `staff_block` has `owedMinor`, `strikes` and `depositMinor` null.
 - T5 (orchestrator hand-over from T6): `CustomerProfileLock` lower-cases the id inside `lockKey`, and `exclusive`/`shareMany` dedupe and sort the lower-cased ids. An upper-case uuid (which `ParseUUIDPipe` accepts) therefore locks the same key and keeps the same lock order. `profile-helpers.e2e-spec.ts` proves it for `share` and `exclusive`. A merged profile on every desk route (contact, note add and delete, block, unblock, lift, pay later, grant, renew, revoke) answers 409 `CUSTOMER_MERGED [survivorId]`. `customer-standing.e2e-spec.ts` asserts the profile, persons, notes, memberships and audit count are unchanged afterwards.
+- T8: the staff shell's route is now pathless (`/admin` became its `StaffHomeView` child), so `/customers` and `/customers/:customerId` (§11) sit in the same shell beside the `/admin/*` screens. `/customers` renders `features/customers/list/CustomersListView.tsx` with the header and the search only; T10 adds the list, T9 the card element on `CUSTOMER_ROUTE`.
+- T8: the panel is an absolutely positioned layer inside the field's anchor (mockup `.search-anchor` / `.search-pop`), not an MUI `Popper` portal: it floats over the page and scrolls with the field. "/" is a window key listener in `StaffLayout` that focuses the field marked `data-customer-search`, else opens `/customers` (whose field focuses on mount).
+- T8: search is debounced 150 ms; later keystrokes keep the previous hits (`keepPreviousData`) under the progress line, the first load shows skeleton rows through `useLoaderVisibility` (300 ms / 400 ms). The stagger plays once per opening (`useSettled`), never on a keystroke.
+- T8: the "Nový zákazník" phone notice reuses the search: the dialog searches the typed phone and shows the first `exact` hit with `matchedBy: phone`. "Otevřít kartu" hands that profile to the caller (navigate → card, pick → the picker).
 
 ### Deviations
 
@@ -138,6 +142,12 @@
 - T7: the desk's revoke path constant is `SUPPORT_REVOKE_PATH`, not §4's shared `REVOKE_PATH`, so T5's membership revoke and this one do not collide in `config.ts`. The support routes also use `SUPPORT_GRANTS_TAG` as their Swagger tag.
 - T7: files outside the §12 list: `src/auth/auth.module.ts` (provides `SupportGrantReader`), `test/utils/route-inventory.utils.ts` (the support checks), `test/utils/support.utils.ts` (new: grant fixtures in every derived state), `test/customer/me.e2e-spec.ts` and `test/customer-desk/personal-data-access.e2e-spec.ts` (the new `support` field and `recordSupportRead`), and `.dependency-cruiser.cjs` (the one path).
 - T7: there is no `PATCH /customers/:customerId` yet (T5). The "mutation with a grant → 404" check runs over the route inventory instead: under an active grant, every staff route without support answers the unknown-route 404 (`support-grants.e2e-spec.ts`). T5's and T6's routes are covered automatically when they land.
+- T8 (strict, D1): the footer reads "4 zákazníci" without the timing.
+- T8 (strict, orchestrator copy rule): the BKG-7 limit badge reads "Omezená online rezervace", not G-Q6's "Rezervace jen se zálohou" (credit is not in v1, no deposit is promised).
+- T8 (strict, D8 widened): every desk-verified group badge is drawn without the student icon. `HitGroupDto` carries no group kind, so the web cannot tell the student group from "Senioři 65+"; the icon returns when the api says which group it is (contract gap, reported).
+- T8 (strict): the contact line marks a desk profile with "bez účtu" on every row (G-Q6), including G-Q3's walk-in row that the frame drew without it. A row without an e-mail shows "č. <number>" (D9 padding).
+- T8 (strict): "Celý seznam" is hidden in `mode: 'pick'` (the booking picker must not leave its dialog). The key hints hide below the md breakpoint, where there is no keyboard to point at (G-Q7 draws the panel only).
+- T8: files outside §12's list: `web/src/app/tokens.ts` (`customerSearch` group), `web/src/app/StaffLayout.test.tsx`, `web/src/utils/customerNumber.ts`, `web/src/test/mocks/customers.mock.ts`, `web/src/features/customers/list/CustomersListView.tsx` (T10 grows it).
 
 ### Tradeoffs
 
@@ -150,6 +160,8 @@
 - T7: the guard runs one more query (`centre_support_grant`, indexed on `(centre_id, grantee_account_id)`) for a platform-admin token with no membership at the centre. Customers and staff pay nothing.
 
 ### Open questions
+
+- T8 (contract gap): `HitGroupDto` has no group kind (student vs other desk-verified), so the search cannot draw the student icon of the mockup's "Student do 30. 9. 2027". Owner: student-status / T2 follow-up (an additive `kind` or `icon` field).
 
 - T1: `PaginatedQuery` is fixed, but `StaffQueryDto` and `CentreSnapshotQueryDto` override `pageSize` with `@IsNumber()`. class-validator then drops the inherited `@IsInt()`, so those two lists still accept `pageSize=1.5`. Owner: staff and platform-administration (a one-word fix each).
 - T1: production needs `bts_customer_search` (NOLOGIN BYPASSRLS, the migration role a member) and the extensions `pg_trgm`, `unaccent` and `btree_gin` before `20261030134620_customers` deploys. Owner: hosting, with the production checklist.

@@ -13,6 +13,11 @@ export default defineConfig({
       clean: true,
       override: {
         mutator: { path: 'src/common/http.ts', name: 'customInstance' },
+        // Search and list are reads sent as POST so personal data never travels in a URL.
+        operations: {
+          CustomerSearch_find: { query: { useQuery: true, useMutation: false } },
+          CustomerList_getAll: { query: { useQuery: true, useMutation: false } },
+        },
       },
     },
   },

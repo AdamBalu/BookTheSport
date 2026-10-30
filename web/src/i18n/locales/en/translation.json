@@ -16,7 +16,9 @@
     "priceLists": "Price lists",
     "myBookings": "My bookings",
     "myBookingsTab": "Bookings",
-    "book": "Book"
+    "book": "Book",
+    "desk": "Front desk",
+    "customers": "Customers"
   },
   "languages": {
     "cs": "Čeština",
@@ -1679,6 +1681,53 @@
       "debt": "You owe {{amount}}. You can book online again once it is paid at the front desk.",
       "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",
       "limit_other": "You have {{count}} late cancellations. For now, book at the front desk."
+    }
+  },
+  "customers": {
+    "title": "Customers",
+    "search": {
+      "label": "Search customers",
+      "placeholder": "Name, phone, e-mail or number",
+      "results": "Search results",
+      "keySelect": "select",
+      "keyOpen": "open",
+      "keyClose": "close",
+      "count_one": "{{count}} customer",
+      "count_other": "{{count}} customers",
+      "more": "Showing {{shown}} of {{total}} · refine the search",
+      "fullList": "Full list",
+      "none": "No one found for “{{query}}”",
+      "failed": "The search failed",
+      "retry": "Try again",
+      "newCustomer": "New customer",
+      "newCustomerHint": "name + phone"
+    },
+    "hit": {
+      "number": "no. {{number}}",
+      "noAccount": "no account"
+    },
+    "badge": {
+      "blocked": "Bookings blocked",
+      "limited": "Online booking limited",
+      "debt": "Owes {{amount}}",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "next": "{{day}} {{time}} · {{resource}}",
+      "groupUntil": "{{name}} until {{date}}",
+      "moreShort": "+{{count}}",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more"
+    },
+    "new": {
+      "title": "New customer",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "email": "E-mail (optional)",
+      "submit": "Create customer",
+      "created": "The customer has been created.",
+      "phoneTaken": "This phone already belongs to {{name}}",
+      "openCard": "Open card"
     }
   }
 }
