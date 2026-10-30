@@ -169,6 +169,16 @@ export const mockupTokens = {
   // The platform console (screen-platform-centres): the search field, the row menu, the subdomain input and the
   // restore dialog.
   console: { searchMaxWidth: 420, menuWidth: 280, subdomainMaxWidth: 260, restoreDialogWidth: 560 },
+  // The public opening-hours card (screen-public-home): .hrow, the "Dnes" badge, and the "Celý týden" .btn.link.
+  hours: {
+    rowHeight: 36,
+    todayBadgeHeight: 20,
+    todayBadgeSize: 11,
+    chevron: 16,
+    linkUnderlineOffset: 4,
+    linkUnderline: 1.5,
+    linkPressedOpacity: 0.7,
+  },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
 } as const

@@ -352,7 +352,20 @@
     "texts": "Centre documents",
     "place": "Address",
     "previousPhoto": "Previous photo",
-    "nextPhoto": "Next photo"
+    "nextPhoto": "Next photo",
+    "hours": {
+      "title": "Opening hours",
+      "today": "Today {{hours}}",
+      "todayClosed": "Closed today",
+      "open": "Open",
+      "closed": "Closed",
+      "week": "Whole week",
+      "todayBadge": "Today",
+      "exceptions": "Exceptions",
+      "exception": "{{dates}} · {{reason}}",
+      "range": "{{from}}–{{to}}",
+      "rangeSeparator": ", "
+    }
   },
   "centreText": {
     "title": {
