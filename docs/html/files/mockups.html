@@ -452,7 +452,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 @media (prefers-reduced-motion:reduce){.bk-sk{animation:none}.bk-overlay .sheet{animation:fadeFrom calc(var(--enter)/2) linear backwards}}
 
 
-/* sign-in background options (BG1-BG3): thin accent lines behind the page, foundation tokens only, no animation */
+/* sign-in background options (BG1-BG3): thin accent lines behind the page, foundation tokens only; BG3 adds the faint lights below */
 .si-frame{position:relative;color:var(--text)}
 .si-frame>.bar-status,.si-frame>.content,.si-frame>.cd-page{position:relative;z-index:1}
 .si-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:var(--primary);opacity:var(--si-a,.06)}
@@ -462,6 +462,127 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .si-art{position:absolute;display:block;overflow:hidden;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .si-art *{vector-effect:non-scaling-stroke}
 .si-frame[data-si-bg="BG2"] .si-art{stroke-width:1.25}
+/* BG3 lights (owner 2026-10-30): three soft points in the accent run along the court lines with a short fading trail.
+   Peak 12 % (dark 14 %) at the core, one pass 8-14 s, cycles 31/34/37 s; transform and opacity only; none under reduced motion. */
+.si-lights{--si-light-peak:.12;position:absolute;inset:0;overflow:hidden;pointer-events:none;color:var(--primary);container-type:size}
+.si-frame[data-theme="dark"] .si-lights{--si-light-peak:.14}
+.si-lights-stage{position:absolute;left:50%;bottom:0;transform:translateX(-50%);container-type:size}
+.si-lights-p{width:max(100cqw,50cqh);height:max(200cqw,100cqh)}
+.si-lights-w{width:max(100cqw,169.231cqh);height:max(59.091cqw,100cqh)}
+.si-light{position:absolute;left:0;top:0;opacity:var(--si-light-peak)}
+.si-light i{position:absolute;left:0;top:0;opacity:0}
+.si-light i::before{content:"";position:absolute;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:radial-gradient(closest-side,currentColor 35%,transparent)}
+.si-light i:first-child::before{width:12px;height:12px;margin:-6px 0 0 -6px;background:radial-gradient(closest-side,currentColor 25%,color-mix(in srgb,currentColor 40%,transparent) 55%,transparent)}
+.si-lights-w .si-light-a i{animation:si-light-wa 34s linear infinite}
+.si-lights-w .si-light-b i{animation:si-light-wb 31s linear infinite}
+.si-lights-w .si-light-c i{animation:si-light-wc 37s linear infinite}
+.si-lights-p .si-light-a i{animation:si-light-pa 34s linear infinite}
+.si-lights-p .si-light-b i{animation:si-light-pb 31s linear infinite}
+.si-lights-p .si-light-c i{animation:si-light-pc 37s linear infinite}
+.si-light i:nth-child(2){animation-delay:60ms}.si-light i:nth-child(2)::before{opacity:0.727}
+.si-light i:nth-child(3){animation-delay:120ms}.si-light i:nth-child(3)::before{opacity:0.655}
+.si-light i:nth-child(4){animation-delay:180ms}.si-light i:nth-child(4)::before{opacity:0.582}
+.si-light i:nth-child(5){animation-delay:240ms}.si-light i:nth-child(5)::before{opacity:0.509}
+.si-light i:nth-child(6){animation-delay:300ms}.si-light i:nth-child(6)::before{opacity:0.436}
+.si-light i:nth-child(7){animation-delay:360ms}.si-light i:nth-child(7)::before{opacity:0.364}
+.si-light i:nth-child(8){animation-delay:420ms}.si-light i:nth-child(8)::before{opacity:0.291}
+.si-light i:nth-child(9){animation-delay:480ms}.si-light i:nth-child(9)::before{opacity:0.218}
+.si-light i:nth-child(10){animation-delay:540ms}.si-light i:nth-child(10)::before{opacity:0.145}
+.si-light i:nth-child(11){animation-delay:600ms}.si-light i:nth-child(11)::before{opacity:0.073}
+@media (prefers-reduced-motion:reduce){.si-lights{display:none}}
+@keyframes si-light-wa {
+  0% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+  1.765% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+  4.706% { opacity: 1; }
+  15.298% { transform: translate(9.49cqw, 69.65cqh); }
+  31.683% { transform: translate(22.8cqw, 38.35cqh); }
+  38.432% { opacity: 1; }
+  42.549% { transform: translate(7.69cqw, 38.35cqh); opacity: 0; }
+  55.882% { transform: translate(7.69cqw, 26.38cqh); opacity: 0; }
+  58.824% { opacity: 1; }
+  60.964% { transform: translate(7.69cqw, 38.35cqh); }
+  65.316% { transform: translate(13.74cqw, 38.35cqh); }
+  75.467% { opacity: 1; }
+  79.584% { transform: translate(27.48cqw, 14.1cqh); opacity: 0; }
+  100% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+}
+
+@keyframes si-light-wb {
+  0% { transform: translate(101.5cqw, 95.51cqh); opacity: 0; }
+  16.129% { transform: translate(101.5cqw, 95.51cqh); opacity: 0; }
+  19.355% { opacity: 1; }
+  30.972% { transform: translate(90.51cqw, 69.65cqh); }
+  40.476% { opacity: 1; }
+  44.992% { transform: translate(72.73cqw, 69.65cqh); opacity: 0; }
+  64.516% { transform: translate(98.67cqw, 60.26cqh); opacity: 0; }
+  67.742% { opacity: 1; }
+  78.661% { transform: translate(86.26cqw, 38.35cqh); }
+  83.434% { transform: translate(92.31cqw, 38.35cqh); }
+  84.492% { opacity: 1; }
+  89.008% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+  100% { transform: translate(101.5cqw, 95.51cqh); opacity: 0; }
+}
+
+@keyframes si-light-wc {
+  0% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+  32.432% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+  35.135% { opacity: 1; }
+  37.102% { transform: translate(92.31cqw, 38.35cqh); }
+  47.087% { transform: translate(77.2cqw, 38.35cqh); }
+  50.909% { opacity: 1; }
+  54.693% { transform: translate(70.48cqw, 22.53cqh); opacity: 0; }
+  71.622% { transform: translate(30.3cqw, 69.65cqh); opacity: 0; }
+  74.324% { opacity: 1; }
+  85.37% { transform: translate(9.49cqw, 69.65cqh); }
+  94.022% { opacity: 1; }
+  97.806% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+  100% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+}
+
+@keyframes si-light-pa {
+  0% { transform: translate(2.1cqw, 27.56cqh); opacity: 0; }
+  1.765% { transform: translate(2.1cqw, 27.56cqh); opacity: 0; }
+  4.706% { opacity: 1; }
+  11.346% { transform: translate(21.13cqw, 8.97cqh); }
+  22.675% { opacity: 1; }
+  26.793% { transform: translate(88.46cqw, 8.97cqh); opacity: 0; }
+  55.882% { transform: translate(-1.28cqw, 28.12cqh); opacity: 0; }
+  58.824% { opacity: 1; }
+  75.294% { opacity: 1; }
+  79.412% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+  100% { transform: translate(2.1cqw, 27.56cqh); opacity: 0; }
+}
+
+@keyframes si-light-pb {
+  0% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+  12.903% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+  16.129% { opacity: 1; }
+  25.806% { transform: translate(50cqw, 28.12cqh); }
+  32.181% { transform: translate(50cqw, 15.45cqh); }
+  41.11% { transform: translate(85.49cqw, 15.45cqh); }
+  43.879% { opacity: 1; }
+  48.395% { transform: translate(98.69cqw, 28.33cqh); opacity: 0; }
+  59.677% { transform: translate(98.69cqw, 28.33cqh); opacity: 0; }
+  62.903% { opacity: 1; }
+  70.622% { transform: translate(78.87cqw, 8.97cqh); }
+  87.065% { opacity: 1; }
+  87.564% { transform: translate(11.54cqw, 8.97cqh); }
+  91.581% { transform: translate(2.56cqw, 15.58cqh); opacity: 0; }
+  100% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+}
+
+@keyframes si-light-pc {
+  0% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+  27.027% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+  29.73% { opacity: 1; }
+  44.865% { opacity: 1; }
+  48.649% { transform: translate(101.28cqw, 55.4cqh); opacity: 0; }
+  70.27% { transform: translate(101.28cqw, 55.4cqh); opacity: 0; }
+  72.973% { opacity: 1; }
+  88.108% { opacity: 1; }
+  91.892% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+  100% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+}
 
 
 .cu-progress{height:8px;border-radius:4px;background:var(--primary-tint);overflow:hidden}
@@ -2815,10 +2936,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
 
       <p class="lbl" style="margin-top:12px">BG3 · Court in perspective</p>
-      <p class="cap">One large tennis court seen from behind the baseline, drawn behind everything; the card hides its centre, so only the sidelines, the service lines and the net reach out on both sides. Accent at 4 % (dark 5 %).</p>
+      <p class="cap">One large tennis court seen from behind the baseline, drawn behind everything; the card hides its centre, so only the sidelines, the service lines and the net reach out on both sides. Accent at 4 % (dark 5 %). Chosen (owner 2026-10-30). Three faint points of light in the accent run slowly along the lines with a short fading trail: 12 % at the core (dark 14 %), one pass 8-14 s, staggered on cycles of 31, 34 and 37 s, routed along the outer lines so they stay clear of the card. With reduced motion the court stays static.</p>
       <div class="row wrap" style="align-items:flex-start;gap:28px">
         <div class="stack"><p class="cap">Fresh snow</p><div class="phone si-frame" data-gap="BG3" data-theme="light" data-si-bg="BG3">
-        <div class="si-bg"><svg class="si-art" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-589.3 999.9L45 70M979.3 999.9L345 70M-393.4 999.9L82.4 70M783.4 999.9L307.6 70M-589.3 999.9L979.3 999.9M45 70L345 70M-102.8 432.1L492.8 432.1M56.6 120.5L333.4 120.5M195 432.1L195 120.5M195 999.9L195 941.7M195 70L195 72.3M-98.9 219.3L488.9 219.3M-98.9 219.3L-98.9 170.2M488.9 219.3L488.9 170.2M-98.9 170.2Q195 184.4 488.9 170.2"/></svg></div>
+        <div class="si-bg"><svg class="si-art" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-589.3 999.9L45 70M979.3 999.9L345 70M-393.4 999.9L82.4 70M783.4 999.9L307.6 70M-589.3 999.9L979.3 999.9M45 70L345 70M-102.8 432.1L492.8 432.1M56.6 120.5L333.4 120.5M195 432.1L195 120.5M195 999.9L195 941.7M195 70L195 72.3M-98.9 219.3L488.9 219.3M-98.9 219.3L-98.9 170.2M488.9 219.3L488.9 170.2M-98.9 170.2Q195 184.4 488.9 170.2"/></svg></div><div class="si-lights" aria-hidden="true"><div class="si-lights-stage si-lights-p"><span class="si-light si-light-a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
         <div class="bar-status"><span>9:41</span><span>●●●</span></div>
         <div class="content">
           <div class="appbar"><button class="icon-btn" aria-label="Zpět"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button></div>
@@ -2842,7 +2963,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         </div>
       </div></div>
         <div class="stack"><p class="cap">Winter night</p><div class="phone si-frame" data-gap="BG3" data-theme="dark" data-si-bg="BG3">
-        <div class="si-bg"><svg class="si-art" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-589.3 999.9L45 70M979.3 999.9L345 70M-393.4 999.9L82.4 70M783.4 999.9L307.6 70M-589.3 999.9L979.3 999.9M45 70L345 70M-102.8 432.1L492.8 432.1M56.6 120.5L333.4 120.5M195 432.1L195 120.5M195 999.9L195 941.7M195 70L195 72.3M-98.9 219.3L488.9 219.3M-98.9 219.3L-98.9 170.2M488.9 219.3L488.9 170.2M-98.9 170.2Q195 184.4 488.9 170.2"/></svg></div>
+        <div class="si-bg"><svg class="si-art" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-589.3 999.9L45 70M979.3 999.9L345 70M-393.4 999.9L82.4 70M783.4 999.9L307.6 70M-589.3 999.9L979.3 999.9M45 70L345 70M-102.8 432.1L492.8 432.1M56.6 120.5L333.4 120.5M195 432.1L195 120.5M195 999.9L195 941.7M195 70L195 72.3M-98.9 219.3L488.9 219.3M-98.9 219.3L-98.9 170.2M488.9 219.3L488.9 170.2M-98.9 170.2Q195 184.4 488.9 170.2"/></svg></div><div class="si-lights" aria-hidden="true"><div class="si-lights-stage si-lights-p"><span class="si-light si-light-a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
         <div class="bar-status"><span>9:41</span><span>●●●</span></div>
         <div class="content">
           <div class="appbar"><button class="icon-btn" aria-label="Zpět"><span class="ti"><svg><use href="#i-chev-l"/></svg></span></button></div>
@@ -2868,7 +2989,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
       <p class="cap">Desktop · Fresh snow</p>
       <div class="desktop no-side si-frame" data-gap="BG3" data-theme="light" data-si-bg="BG3">
-        <div class="si-bg"><svg class="si-art" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg></div>
+        <div class="si-bg"><svg class="si-art" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg></div><div class="si-lights" aria-hidden="true"><div class="si-lights-stage si-lights-w"><span class="si-light si-light-a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
           <div class="cd-body">
@@ -2895,7 +3016,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
       <p class="cap">Desktop · Winter night</p>
       <div class="desktop no-side si-frame" data-gap="BG3" data-theme="dark" data-si-bg="BG3">
-        <div class="si-bg"><svg class="si-art" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg></div>
+        <div class="si-bg"><svg class="si-art" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" style="inset:0;width:100%;height:100%" aria-hidden="true"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg></div><div class="si-lights" aria-hidden="true"><div class="si-lights-stage si-lights-w"><span class="si-light si-light-a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="si-light si-light-c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
         <div class="cd-page">
           <header class="cd-top"><a class="logo" href="#screen-public-home" style="text-decoration:none;color:inherit"><i>SJ</i>Sportcentrum Jih</a><nav class="cd-nav" aria-label="Sekce"><a href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje rezervace</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav><span class="grow"></span><a class="btn text sm" href="#screen-sign-in">Přihlásit se</a></header>
           <div class="cd-body">

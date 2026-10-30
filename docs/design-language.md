@@ -149,6 +149,23 @@ Never animated: hover, selection, anything re-rendered because the user interact
 - Hover feedback must keep up with the pointer. Single cards and buttons use `state-duration`; anything the pointer sweeps across (calendar slots, timeline cells, table rows) uses `track-in`/`track-out`, so no trail of fading highlights is left behind.
 - `prefers-reduced-motion`: rises and scales are dropped; opacity and colour changes stay, at half duration.
 
+### 5.4 Ambient motion: sign-in court lights (owner, 2026-10-30)
+
+The one ambient animation in the product. Behind the sign-in pages (BG3, the court in perspective), faint points of light in the centre accent run slowly along the court lines. It stays barely visible and never asks for attention.
+
+| Value | Setting |
+|---|---|
+| Lights | 3, each on its own cycle of 31, 34 and 37 s, so the combination does not visibly repeat. Each cycle holds two passes with rests between them, so usually one or two lights are on screen |
+| Pass | 8-14 s along 2-4 connected line segments (sidelines, service lines, net, net posts, baseline), constant speed (54 viewBox units/s wide, 50 phone), linear |
+| Fade | in over 1.0 s at the start of a pass, out over 1.4 s at its end |
+| Head | 12 px soft glow: solid core to 25%, 40% accent to 55%, transparent at the edge |
+| Trail | 10 beads of 4 px, 60 ms apart (about 40 px), bead opacity falling from 0.73 to 0.07 |
+| Peak | 12% at the core (dark 14%), against the court lines' 4% (dark 5%); the whole light is capped by one group opacity, so overlapping beads never exceed it |
+| Routes | Outer lines only, chosen to stay clear of the sign-in card and the top bar at every desktop size |
+| Reduced motion | No lights at all; the static court stays |
+
+Only `transform` and `opacity` animate, on the compositor; no script, no main-thread loop.
+
 ## 6. Components (call, following the above)
 
 - **Cards** are the main container: `surface`, `radius`, `card-padding`, `shadow-card`. No borders in light mode.
