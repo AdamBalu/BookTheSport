@@ -227,25 +227,6 @@ describe('BookingView', () => {
     expect(within(dock).getByText('18:00–19:00 · Kurt 3')).toBeInTheDocument()
   })
 
-  it('folds a long list on a phone and keeps the chosen time in view', async () => {
-    const all = Array.from({ length: 29 }, () => ({ resourceIds: [KURT(1)] }))
-    server.use(...bookingHandlers({ slots: (date, minutes) => slotsOf(date, minutes, all) }))
-    renderPicker({
-      route: pickerPath(SQUASH_ID, undefined, {
-        mode: 'time_slots',
-        minutes: '60',
-        blocks: `${KURT(1)}~${String(1080 + 28 * 30)}~60`,
-      }),
-    })
-    const kurt1 = await screen.findByRole('group', { name: 'Kurt 1' })
-    expect(within(kurt1).getAllByRole('button')).toHaveLength(11)
-    expect(within(kurt1).getByRole('button', { name: /^Kurt 1, 32:00/ })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'More times (18)' }))
-    expect(within(kurt1).getAllByRole('button')).toHaveLength(29)
-    await userEvent.click(screen.getByRole('button', { name: 'Fewer times' }))
-    expect(within(kurt1).getAllByRole('button')).toHaveLength(11)
-  })
-
   it('opens a link from before the per-court time slots on the same courts and time', async () => {
     server.use(...slotsHandlers())
     renderPicker({

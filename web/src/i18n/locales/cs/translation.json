@@ -1656,8 +1656,6 @@
       "surface": "Povrch",
       "surfaceAll": "Všechny povrchy",
       "full": "Plno",
-      "moreTimes": "Další časy ({{count}})",
-      "fewerTimes": "Méně časů",
       "courtTime": "{{court}}, {{time}} až {{end}}"
     },
     "summary": {

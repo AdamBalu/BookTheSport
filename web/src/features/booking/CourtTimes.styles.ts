@@ -69,21 +69,6 @@ export const CourtName = styled('h2', { shouldForwardProp: (prop) => prop !== 'f
   }),
 )
 
-// Mockup .ct-more: a 44 px target that keeps the name's line height.
-export const MoreTimes = styled(ButtonBase)(({ theme }) => ({
-  flex: 'none',
-  height: tokens.space.minTarget,
-  margin: theme.spacing(-5, -4),
-  padding: theme.spacing(0, 4),
-  borderRadius: space.optionRadius,
-  whiteSpace: 'nowrap',
-  ...theme.typography.caption,
-  fontWeight: tokens.type.label.weight,
-  color: theme.vars.palette.accentInk,
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  ...focusRing(theme),
-}))
-
 // Mockup .ct-times: five chips a row on a phone, ten on a tablet; from 1280 px as many as fit beside the name.
 export const TimesGrid = styled('div', { shouldForwardProp: (prop) => prop !== 'beside' })<{ beside: boolean }>(
   ({ theme, beside }) => ({

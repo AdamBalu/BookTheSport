@@ -335,3 +335,4 @@
 - Deviation (owner 2026-10-31, no redraw): from 1800 px the Časy time chips grow to 56 px tall, 96 px minimum width and 16 px text, as the owner found them small on big screens.
 - Deviation (owner 2026-10-31, no redraw): the Kalendář/Časy switch sits beside the date chips in both modes, so it stays put when switching; the Časy length control moves to its own row below.
 - Deviation (owner 2026-10-31, no redraw): from 1280 px the Časy summary is a sticky card beside the times instead of the bottom-right float, and the times grow to at most about ten a row. The calendar keeps its float, because it needs the width.
+- Deviation (owner 2026-10-31, no redraw): no fold in Časy; every free time shows on every screen, so the "Další časy" link of the frames is gone.

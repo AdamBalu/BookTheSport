@@ -1614,8 +1614,6 @@
       "surface": "Surface",
       "surfaceAll": "All surfaces",
       "full": "Full",
-      "moreTimes": "More times ({{count}})",
-      "fewerTimes": "Fewer times",
       "courtTime": "{{court}}, {{time}} to {{end}}"
     },
     "summary": {

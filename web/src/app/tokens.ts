@@ -285,8 +285,6 @@ export const mockupTokens = {
     timeCheckWide: 16,
     timeCheck: 14,
     fullCourtWeight: 500,
-    foldOverRows: 3,
-    foldToRows: 2,
     skeletonDateChip: 64,
     skeletonLine: 13,
     skeletonLineRadius: 7,
