@@ -301,6 +301,20 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .opt.dis{opacity:.45;cursor:default}
 .opt.dis:hover{background:transparent}
 .anchor{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.toast{display:flex;align-items:center;gap:12px;min-width:288px;max-width:440px;padding:12px var(--pad);border-radius:var(--radius);background:var(--paper);color:var(--text);box-shadow:0 18px 40px -18px rgba(20,32,43,.45),var(--shadow-card);font-size:15px;font-weight:600;line-height:1.4}
+.toast .msg{flex:1;min-width:0;overflow-wrap:anywhere}
+.toast.has-x{padding-right:4px}
+.toast .icon-btn{flex:0 0 auto;margin:-10px 0;color:var(--text-secondary)}
+.toast .icon-btn:hover{background:var(--stripe);color:var(--text)}
+.toast.ok{background:var(--success-tint)}.toast.ok>.ti{color:var(--primary-strong)}
+.toast.err{background:var(--danger-tint)}.toast.err>.ti{color:var(--danger)}
+.toast.warn{background:var(--warning-tint)}.toast.warn>.ti{color:var(--warning)}
+.toast.info{background:var(--primary-tint)}.toast.info>.ti{color:var(--primary-strong)}
+.toast-host{position:relative}
+.toast-layer{position:absolute;z-index:5;display:flex;flex-direction:column-reverse;gap:8px}
+.desktop>.toast-layer{left:20px;bottom:20px}
+.phone>.toast-layer{left:var(--pad);right:var(--pad)}
+.phone>.toast-layer .toast{min-width:0;max-width:none}
 /* month calendar */
 .mcal-wrap{background:var(--paper);border-radius:16px;box-shadow:0 18px 40px -18px rgba(20,32,43,.45),var(--shadow-card);padding:14px;width:340px;max-width:100%}
 .sheet .mcal-wrap{box-shadow:none;padding:0;width:100%}
@@ -5601,7 +5615,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
 
 <section class="group" id="group-components">
   <h2>Shared components — open states</h2>
-  <p class="cap">States the screens above only show closed: dropdowns open and date pickers. On desktop they open as popovers under their trigger; on a phone as a bottom sheet. Implementation note (spec §6): MUI Select / Autocomplete themed with these tokens; dates on MUI's free DateCalendar. The range picker below is built on the free calendar, because MUI's DateRangePicker is a paid Pro component.</p>
+  <p class="cap">States the screens above only show closed: dropdowns open, date pickers, and the toast that confirms an action. On desktop they open as popovers under their trigger; on a phone as a bottom sheet. Implementation note (spec §6): MUI Select / Autocomplete themed with these tokens; dates on MUI's free DateCalendar. The range picker below is built on the free calendar, because MUI's DateRangePicker is a paid Pro component.</p>
 
   <section class="screen" id="screen-component-dropdown">
     <header class="screen-h">
@@ -5676,6 +5690,94 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
       </div>
     </div>
   </section>
+
+  <section class="screen" id="screen-component-toast">
+    <header class="screen-h">
+      <span class="refs">NFR-5, §6</span>
+      <h3>Toast — variants and placement</h3>
+      <p>Short feedback after an action, one line where possible. Left: the four variants on their status tints: success on the success tint with an accent check, error on the danger tint, warning on the warning tint, info on the accent tint; the message is always in the text colour and only the outline icon carries the status colour. Surface: 16 px radius, the popover shadow, 12 × 16 px padding, label type (15 px / 600). Success and error hide by themselves after 5 s. Persistent toasts (the two that need an action from someone else) carry a close button (× icon, 44 px target, "Zavřít") and also close on Esc; auto-hiding toasts have none. Desktop (middle): bottom left, 20 px from the window edge, up to three stacked 8 px apart with the newest nearest the edge. Phone (right): full width inside the 16 px gutter, 12 px above the sheet footer, tab bar or dock, so it never covers the main action. The toast fades in with an 8 px rise and fades out in 160 ms; error and warning are announced as alerts, success and info as status.</p>
+    </header>
+    <div class="stage">
+      <div class="anchor" style="gap:12px;width:440px">
+        <div class="toast ok" role="status"><span class="ti"><svg><use href="#i-check"/></svg></span><p class="msg">Kurt Squash · Kurt 1 je uložený.</p></div>
+        <div class="toast err" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Uložení se nepovedlo. Zkuste to znovu.</p></div>
+        <div class="toast warn has-x" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Člen personálu je přidaný, pozvánku se ale nepodařilo odeslat. Zkuste „Poslat znovu pozvánku“.</p><button class="icon-btn" aria-label="Zavřít" data-toast-close><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+        <div class="toast info has-x" role="status"><span class="ti"><svg><use href="#i-info"/></svg></span><p class="msg">Na recepci evidují profil se stejným telefonem. Požádejte recepci, ať ho s vaším účtem propojí.</p><button class="icon-btn" aria-label="Zavřít" data-toast-close><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+      </div>
+      <div class="desktop toast-host" style="min-height:600px">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a class="on" href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row">
+            <div class="grow"><h1 class="t-page">Personál</h1><p class="cap">6 lidí · přihlášení vždy dvěma faktory</p></div>
+            <button class="btn sm"><span class="ti"><svg><use href="#i-mail"/></svg></span>Pozvat člena personálu</button>
+          </div>
+          <table class="table">
+            <thead><tr><th>Jméno</th><th>Role</th><th>Dvoufázové ověření</th><th>Poslední přihlášení</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><div class="row"><span class="avatar">MS</span><div><p class="lbl">Martin S.</p><p class="cap">martin@sportcentrumjih.cz</p></div></div></td><td>Správce centra</td><td><span class="badge b-checked">Aktivní</span></td><td class="tnum">Dnes 8:12</td><td><button class="icon-btn" aria-label="Další akce"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></td></tr>
+              <tr><td><div class="row"><span class="avatar">PK</span><div><p class="lbl">Petra K.</p><p class="cap">petra@sportcentrumjih.cz</p></div></div></td><td>Recepce</td><td><span class="badge b-checked">Aktivní</span></td><td class="tnum">Dnes 7:55</td><td><button class="icon-btn" aria-label="Další akce"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></td></tr>
+              <tr><td><div class="row"><span class="avatar">TM</span><div><p class="lbl">Tereza M.</p><p class="cap">tereza@sportcentrumjih.cz</p></div></div></td><td>Recepce</td><td><span class="badge b-unpaid">Čeká na nastavení</span></td><td class="muted">Pozvánka odeslána 28. 10.</td><td><button class="icon-btn" aria-label="Další akce"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></td></tr>
+              <tr><td><div class="row"><span class="avatar">OV</span><div><p class="lbl">Ondřej V.</p><p class="cap">ondrej@sportcentrumjih.cz</p></div></div></td><td>Recepce</td><td><span class="badge b-unpaid">Čeká na nastavení</span></td><td class="muted">Pozvánka neodeslána</td><td><button class="icon-btn" aria-label="Další akce"><span class="ti"><svg><use href="#i-dots"/></svg></span></button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="toast-layer">
+          <div class="toast warn has-x" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Člen personálu je přidaný, pozvánku se ale nepodařilo odeslat. Zkuste „Poslat znovu pozvánku“.</p><button class="icon-btn" aria-label="Zavřít" data-toast-close><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+        </div>
+      </div>
+      <div class="phone" style="min-height:640px">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content" style="justify-content:flex-end;padding:0;background:var(--scrim)">
+          <div class="sheet">
+            <div class="grabber"></div>
+            <div class="row between"><p class="t-card">Upravit údaje</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+            <div class="field"><label>Jméno</label><input class="input" value="Jana" aria-label="Jméno"></div>
+            <div class="field"><label>Příjmení</label><input class="input" value="Nováková" aria-label="Příjmení"></div>
+            <div class="field"><label>Telefon</label><input class="input" value="+420 604 123 456" aria-label="Telefon"></div>
+            <button class="btn block">Uložit</button>
+          </div>
+        </div>
+        <div class="toast-layer" style="bottom:92px">
+          <div class="toast err" role="alert"><span class="ti"><svg><use href="#i-alert"/></svg></span><p class="msg">Uložení se nepovedlo. Zkuste to znovu.</p></div>
+        </div>
+      </div>
+      <div class="phone" style="min-height:640px">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div class="appbar"><h1 class="t-page">Profil</h1></div>
+          <div class="card row">
+            <span class="avatar">JN</span>
+            <div class="grow"><p class="lbl">Jana Nováková</p><p class="cap">jana.novakova@example.cz · +420 604 123 456</p></div>
+            <button class="icon-btn" aria-label="Upravit údaje"><span class="ti"><svg><use href="#i-edit"/></svg></span></button>
+          </div>
+        </div>
+        <div class="toast-layer" style="bottom:88px">
+          <div class="toast info has-x" role="status"><span class="ti"><svg><use href="#i-info"/></svg></span><p class="msg">Na recepci evidují profil se stejným telefonem. Požádejte recepci, ať ho s vaším účtem propojí.</p><button class="icon-btn" aria-label="Zavřít" data-toast-close><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+        </div>
+        <nav class="tabbar"><a href="#screen-booking-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Rezervace</a><a href="#screen-account-bookings"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Moje</a><a href="#screen-account-wallet"><span class="ti"><svg><use href="#i-wallet"/></svg></span>Kredit</a><a class="on" href="#screen-account-profile"><span class="ti"><svg><use href="#i-user"/></svg></span>Profil</a></nav>
+      </div>
+    </div>
+  </section>
 </section>
 </main>
 </div>
@@ -5697,7 +5799,7 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
 
   var ENTER_SEL='.list,.grid2,.grid3,.grid4,.table tbody,.tgrid,.legend,.stack[data-select-group]';
   document.querySelectorAll(ENTER_SEL).forEach(function(el){if(el.closest('.doc-nav,.doc-top,.hovercard,.pop,[data-enter],[data-enter-self]'))return;if(el.querySelector('[data-enter]'))return;el.setAttribute('data-enter','')});
-  document.querySelectorAll('.dialog,.sheet,.pop,.mcal-wrap,.dock').forEach(function(el){if(el.closest('[data-enter]'))return;el.setAttribute('data-enter-self','')});
+  document.querySelectorAll('.dialog,.sheet,.pop,.mcal-wrap,.dock,.toast').forEach(function(el){if(el.closest('[data-enter]'))return;el.setAttribute('data-enter-self','')});
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var el=e.target;Array.prototype.forEach.call(el.children,function(c,i){c.style.animationDelay=(Math.min(i,8)*45)+'ms'});el.classList.add('in');io.unobserve(el)}})},{threshold:.15});
   document.querySelectorAll('[data-enter]').forEach(function(el){io.observe(el)});
   var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io2.unobserve(e.target)}})},{threshold:.1});
@@ -5716,6 +5818,8 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
     if(cb){confirmBtn(cb)}
     var cell=ev.target.closest('[data-avail] .c:not(.x)');
     if(cell){cell.classList.toggle('s')}
+    var tx=ev.target.closest('[data-toast-close]');
+    if(tx){var to=tx.closest('.toast');to.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'}).onfinish=function(){setTimeout(function(){to.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:470,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'})},1200)}}
   });
 
   function glide(el,to){if(!el)return;var from=parseInt(el.getAttribute('data-v')||el.textContent.replace(/\D/g,''),10)||0,st=performance.now(),d=470;el.setAttribute('data-v',to);
