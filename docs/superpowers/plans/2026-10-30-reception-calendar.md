@@ -95,6 +95,12 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 - T3: `desk-rules.ts` (pure) holds `deskMinutes` (multiples of the slot in [min, max]), `isOnSlotGrid` and `startsInTime` (`startsAt + slot > now`). T2's `deskMinutes` in `ReceptionActivityDto` can call it.
 - T3: `GET /reception/bookings/pay-later` names the group of a `group` reason as the first non-archived pay-later group (by `sortOrder`) holding a membership valid on the date. A walk-in gets only the activity's own rule. A foreign or unknown profile or activity answers 404.
 - T3: the order's charge part is due at the booking's end for pay later and at `now` for at the desk. `Booking.payLater` is true only for pay later; online confirmation always writes true.
+- T2: `RECEPTION_CALENDAR_PATH = 'calendar'`, `RECEPTION_CALENDAR_TAG`, `WEEK_PATH` and `STAMP_PATH` in `src/booking/config.ts`, beside T3's `RECEPTION_PATH`; the stamps are `day/stamp` and `week/stamp`. The calendar's `CalendarBookingSourceEnum` / `CalendarBookingOriginEnum` (`calendar/calendar.enum.ts`, OpenAPI `BookingSource` / `BookingOrigin`) are the pair T4 reuses.
+- T2: minutes are wall-clock minutes of the local day (1440 = the next midnight), as `customer-bookings.reader.ts` computes them. `grid` is walked in instants from the first slot start in the span, so the autumn DST day (2026-10-25) repeats the minutes 120–179 with different `startsAt` and the spring day (2027-03-28) skips 120–179; the web keys rows by `startsAt`, never by minute.
+- T2: `attention` is `null` for imported history (read-only, faded) and for a block that no longer blocks time; `closure` and `outside_hours` apply to every other shown booking (held, played and checked-in included); `unpaid` skips `held`. `outside_hours` = not inside the union of the resource's staff `open` ranges that day (adjacent ranges merged).
+- T2: the payment figures per block use `SETTLEMENT.settledByBooking` (not `settled(orderIds)` of §5.1), so a multi-court order's courts each show their own share (customer-booking §18.5), as `customer-bookings.reader.ts` does. `totalMinor` = Σ `TOTAL_LINE_KINDS`, read as a filtered `orderLines` relation of the bookings query (one JOIN) instead of §5.1's separate `groupBy`: at 1 200 bookings the `groupBy` over 1 200 ids cost about 57 ms, the join about 10 ms.
+- T2: `ReceptionActivityDto.deskMinutes` calls T3's `deskMinutes` (`desk/desk-rules.ts`), so the lengths the dialog offers are the lengths the create accepts.
+- T2: an archived activity or week resource answers 409 `CATALOGUE_ITEM_ARCHIVED`, as the booking reads do; a live resource not serving the activity 400 `RESOURCE_NOT_FOR_ACTIVITY`; unknown or foreign ids 404.
 
 ### Deviations
 
@@ -111,5 +117,8 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 ### Tradeoffs
 
 - T1: `npx prisma migrate dev --create-only` for the second migration applied the first one to the shared dev database (Prisma applies pending migrations first). It is additive and committed byte-for-byte as applied.
+- T2: the bookings query and the stamp bound `starts_at` below by the window start minus one day, so `booking (centre_id, resource_id, starts_at)` serves them instead of scanning every past booking of the courts. Native bookings never cross a local midnight and last at most 480 minutes; an imported row longer than a day starting before the previous day would not be shown (none exists; the import card must keep the bound true).
+- T2: the stamp hashes `max(updated_at)` at millisecond precision; two writes to the window in the same millisecond that leave the count unchanged are caught by the 60 s full refetch. `updated_at` is the client's clock, so the stamp spec advances its frozen clock before every write.
+- T2: performance on the dev PostgreSQL (`test/pg/reception-day-performance.e2e-spec.ts`, 40 courts, 1 200 bookings on the day, 20 400 on 17 other days, 50 000 jih and 20 000 sever profiles, 200 requests each after 20 warm-ups): day p50 157 ms, p95 200 ms, max 221 ms; stamp p50 15 ms, p95 20 ms, max 37 ms. Of the day, the interim `SETTLEMENT.settledByBooking` over 1 200 ids takes about 55 ms (its relation filter on `booking_event`); the ledger binding replaces it, so it was left as it is.
 
 ### Open questions

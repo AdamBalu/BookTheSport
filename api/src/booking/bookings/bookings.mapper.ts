@@ -27,7 +27,7 @@ type BookingSpan = Pick<BookingSpanDto, keyof BookingSpanDto>
 
 export type BookingWhenRow = Prisma.BookingGetPayload<{ select: typeof BOOKING_WHEN_SELECT }>
 
-const SURFACES: Record<CourtSurface, BookingSurfaceEnum> = {
+export const SURFACES: Record<CourtSurface, BookingSurfaceEnum> = {
   clay: BookingSurfaceEnum.CLAY,
   carpet: BookingSurfaceEnum.CARPET,
   concrete: BookingSurfaceEnum.CONCRETE,

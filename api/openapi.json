@@ -1638,6 +1638,378 @@
         ]
       }
     },
+    "/reception/calendar/activities": {
+      "get": {
+        "operationId": "Calendar_getActivities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceptionActivityDto"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-calendar"
+        ]
+      }
+    },
+    "/reception/calendar/day": {
+      "get": {
+        "operationId": "Calendar_getDay",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionDayDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-calendar"
+        ]
+      }
+    },
+    "/reception/calendar/day/stamp": {
+      "get": {
+        "operationId": "Calendar_getDayStamp",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarStampDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-calendar"
+        ]
+      }
+    },
+    "/reception/calendar/week": {
+      "get": {
+        "operationId": "Calendar_getWeek",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionWeekDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-calendar"
+        ]
+      }
+    },
+    "/reception/calendar/week/stamp": {
+      "get": {
+        "operationId": "Calendar_getWeekStamp",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarStampDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-calendar"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -10352,6 +10724,643 @@
           "payment"
         ]
       },
+      "CalendarCourtDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "surface": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoor": {
+            "type": "boolean"
+          },
+          "floodlights": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "surface",
+          "indoor",
+          "floodlights"
+        ]
+      },
+      "ReceptionActivityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "minMinutes": {
+            "type": "integer"
+          },
+          "maxMinutes": {
+            "type": "integer"
+          },
+          "deskMinutes": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarCourtDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slotMinutes",
+          "minMinutes",
+          "maxMinutes",
+          "deskMinutes",
+          "resources"
+        ]
+      },
+      "CalendarMinuteRangeDto": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "startMinute",
+          "endMinute"
+        ]
+      },
+      "CalendarDayState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed"
+        ]
+      },
+      "CalendarGridRowDto": {
+        "type": "object",
+        "properties": {
+          "minute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minute",
+          "startsAt"
+        ]
+      },
+      "ClosureReasonKind": {
+        "type": "string",
+        "enum": [
+          "repair",
+          "tournament",
+          "other"
+        ]
+      },
+      "CalendarClosureDto": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "closureId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reasonKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClosureReasonKind"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startMinute",
+          "endMinute",
+          "closureId",
+          "reasonKind",
+          "reason"
+        ]
+      },
+      "CalendarResourceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "surface": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoor": {
+            "type": "boolean"
+          },
+          "floodlights": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarMinuteRangeDto"
+            }
+          },
+          "closures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarClosureDto"
+            }
+          },
+          "bookable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarMinuteRangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "surface",
+          "indoor",
+          "floodlights",
+          "open",
+          "closures",
+          "bookable"
+        ]
+      },
+      "BookingSource": {
+        "type": "string",
+        "enum": [
+          "online",
+          "desk"
+        ]
+      },
+      "BookingOrigin": {
+        "type": "string",
+        "enum": [
+          "native",
+          "imported",
+          "imported_history"
+        ]
+      },
+      "CalendarAttention": {
+        "type": "string",
+        "enum": [
+          "no_show",
+          "closure",
+          "outside_hours",
+          "verify_benefit",
+          "unpaid"
+        ]
+      },
+      "CalendarPaymentDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              }
+            ]
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "outstandingMinor"
+        ]
+      },
+      "CalendarBookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingSource"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingOrigin"
+              }
+            ]
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "attention": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarAttention"
+              }
+            ]
+          },
+          "checkedIn": {
+            "type": "boolean"
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "payment": {
+            "$ref": "#/components/schemas/CalendarPaymentDto"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "resourceId",
+          "activityId",
+          "activityName",
+          "startMinute",
+          "endMinute",
+          "status",
+          "source",
+          "origin",
+          "customerName",
+          "attention",
+          "checkedIn",
+          "holdExpiresAt",
+          "payment"
+        ]
+      },
+      "ReceptionDayDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "span": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarMinuteRangeDto"
+              }
+            ]
+          },
+          "nowMinute": {
+            "type": "integer",
+            "nullable": true
+          },
+          "serverNow": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDayState"
+              }
+            ]
+          },
+          "grid": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarGridRowDto"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarResourceDto"
+            }
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarBookingDto"
+            }
+          }
+        },
+        "required": [
+          "activityId",
+          "slotMinutes",
+          "span",
+          "nowMinute",
+          "serverNow",
+          "stamp",
+          "date",
+          "state",
+          "grid",
+          "resources",
+          "bookings"
+        ]
+      },
+      "CalendarStampDto": {
+        "type": "object",
+        "properties": {
+          "stamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stamp"
+        ]
+      },
+      "CalendarWeekDayDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarMinuteRangeDto"
+            }
+          },
+          "closures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarClosureDto"
+            }
+          },
+          "bookable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarMinuteRangeDto"
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDayState"
+              }
+            ]
+          },
+          "grid": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarGridRowDto"
+            }
+          }
+        },
+        "required": [
+          "open",
+          "closures",
+          "bookable",
+          "date",
+          "state",
+          "grid"
+        ]
+      },
+      "CalendarWeekBookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingSource"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingOrigin"
+              }
+            ]
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "attention": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarAttention"
+              }
+            ]
+          },
+          "checkedIn": {
+            "type": "boolean"
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "payment": {
+            "$ref": "#/components/schemas/CalendarPaymentDto"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "resourceId",
+          "activityId",
+          "activityName",
+          "startMinute",
+          "endMinute",
+          "status",
+          "source",
+          "origin",
+          "customerName",
+          "attention",
+          "checkedIn",
+          "holdExpiresAt",
+          "payment",
+          "date"
+        ]
+      },
+      "ReceptionWeekDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "span": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarMinuteRangeDto"
+              }
+            ]
+          },
+          "nowMinute": {
+            "type": "integer",
+            "nullable": true
+          },
+          "serverNow": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/CalendarCourtDto"
+          },
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "todayDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarWeekDayDto"
+            }
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarWeekBookingDto"
+            }
+          }
+        },
+        "required": [
+          "activityId",
+          "slotMinutes",
+          "span",
+          "nowMinute",
+          "serverNow",
+          "stamp",
+          "resource",
+          "weekStart",
+          "todayDate",
+          "days",
+          "bookings"
+        ]
+      },
       "SeasonDto": {
         "type": "object",
         "properties": {
@@ -11146,14 +12155,6 @@
           "dateTo",
           "range",
           "reason"
-        ]
-      },
-      "ClosureReasonKind": {
-        "type": "string",
-        "enum": [
-          "repair",
-          "tournament",
-          "other"
         ]
       },
       "ResourceClosureDto": {
