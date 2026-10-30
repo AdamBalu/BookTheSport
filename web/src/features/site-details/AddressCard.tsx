@@ -4,8 +4,8 @@ import { Typography } from '@mui/material'
 import { FieldRow } from 'src/components/form/FieldRow'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { HomeIcon } from 'src/components/icons/icons'
+import { SectionCard } from 'src/components/SectionCard'
 
-import { DetailsSection } from './DetailsSection'
 import { MapImage, MapPlaceholder } from './SiteDetailsView.styles'
 
 import type { SiteDetailsValues } from './siteDetails.schema'
@@ -18,7 +18,7 @@ type AddressCardProps = { control: Control<SiteDetailsValues>; mapImage: ImageDt
 export const AddressCard = ({ control, mapImage }: AddressCardProps) => {
   const { t } = useTranslation()
   return (
-    <DetailsSection title={t('siteDetails.address.title')}>
+    <SectionCard title={t('siteDetails.address.title')}>
       <FormTextField
         control={control}
         name="addressStreet"
@@ -77,6 +77,6 @@ export const AddressCard = ({ control, mapImage }: AddressCardProps) => {
       <Typography variant="caption" component="p">
         {t('siteDetails.location.mapCaption')}
       </Typography>
-    </DetailsSection>
+    </SectionCard>
   )
 }

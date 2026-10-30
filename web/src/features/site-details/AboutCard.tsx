@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { siteDetailsUpdateBodyDescriptionMax } from 'src/api/zod/site/site.zod'
 import { FormTextField } from 'src/components/form/FormTextField'
-
-import { DetailsSection } from './DetailsSection'
+import { SectionCard } from 'src/components/SectionCard'
 
 import type { SiteDetailsValues } from './siteDetails.schema'
 import type { Control } from 'react-hook-form'
@@ -12,7 +11,7 @@ import type { Control } from 'react-hook-form'
 export const AboutCard = ({ control }: { control: Control<SiteDetailsValues> }) => {
   const { t } = useTranslation()
   return (
-    <DetailsSection title={t('siteDetails.about.title')}>
+    <SectionCard title={t('siteDetails.about.title')}>
       <FormTextField control={control} name="tagline" label={t('siteDetails.about.tagline')} onSurface />
       <FormTextField
         control={control}
@@ -22,6 +21,6 @@ export const AboutCard = ({ control }: { control: Control<SiteDetailsValues> }) 
         maxLength={siteDetailsUpdateBodyDescriptionMax}
         onSurface
       />
-    </DetailsSection>
+    </SectionCard>
   )
 }

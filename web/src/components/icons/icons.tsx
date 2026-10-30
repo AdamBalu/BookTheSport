@@ -126,10 +126,37 @@ export const HomeIcon = createOutlineIcon(
   </>,
   'HomeIcon',
 )
-export const ClockIcon = createOutlineIcon(
+export const CourtIcon = createOutlineIcon(
   <>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M12 7.5V12l3 2" />
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M12 5v14M3 12h18" />
   </>,
-  'ClockIcon',
+  'CourtIcon',
+)
+export const TagIcon = createOutlineIcon(
+  <>
+    <path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z" />
+    <circle cx="8" cy="8" r="1.5" />
+  </>,
+  'TagIcon',
+)
+export const GridIcon = createOutlineIcon(
+  <>
+    <rect x="4" y="4" width="7" height="7" rx="2" />
+    <rect x="13" y="4" width="7" height="7" rx="2" />
+    <rect x="4" y="13" width="7" height="7" rx="2" />
+    <rect x="13" y="13" width="7" height="7" rx="2" />
+  </>,
+  'GridIcon',
+)
+export const ListIcon = createOutlineIcon(
+  <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
+  'ListIcon',
+)
+export const IndoorIcon = createOutlineIcon(
+  <>
+    <path d="M3 11l9-6 9 6" />
+    <path d="M5 10v9h14v-9" />
+  </>,
+  'IndoorIcon',
 )

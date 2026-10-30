@@ -7,12 +7,13 @@ import { usePlatformCentresGetAll, usePlatformCentresGetSummary } from 'src/api/
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
 import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon, ShieldIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
+import { Chips, PillChip } from 'src/components/PillChip.styles'
 import { StateView } from 'src/components/StateView'
 
 import { CentresStats } from './CentresStats'
 import { CentresTable } from './CentresTable'
 import { CentresTableSkeleton } from './CentresTableSkeleton'
-import { Chip, Chips, PrivacyNote, SearchField, Toolbar } from './CentresView.styles'
+import { PrivacyNote, SearchField, Toolbar } from './CentresView.styles'
 import { CreateCentreDialog } from './CreateCentreDialog'
 import { InviteAdminDialog } from './InviteAdminDialog'
 import { RestoreDialog } from './RestoreDialog'
@@ -83,7 +84,7 @@ export const CentresView = () => {
         />
         <Chips role="group" aria-label={t('platform.centres.filter.label')}>
           {FILTERS.map((value) => (
-            <Chip
+            <PillChip
               key={value}
               aria-pressed={filter === value}
               onClick={() => {
@@ -91,7 +92,7 @@ export const CentresView = () => {
               }}
             >
               {t(`platform.centres.filter.${value}`)}
-            </Chip>
+            </PillChip>
           ))}
         </Chips>
       </Toolbar>

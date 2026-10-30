@@ -5,12 +5,11 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { PhotoBox } from './HeroPhotos.styles'
 import { Busy, Details, Hero, HeroText, Identity, PlaceCard } from './PublicHomeView.styles'
-import { PublicOpeningHoursSkeleton } from './PublicOpeningHoursSkeleton'
 
 const { space } = mockupTokens
 const CONTACT_ROWS = 2
 
-// The page's shape while the details load: photo box, logo and name, description, the hours, address and contacts.
+// The page's shape while the details load: photo box, logo and name, description, the address card and contacts.
 export const PublicHomeSkeleton = () => {
   const { t } = useTranslation()
   return (
@@ -29,7 +28,6 @@ export const PublicHomeSkeleton = () => {
         </HeroText>
       </Hero>
       <Details>
-        <PublicOpeningHoursSkeleton />
         <PlaceCard>
           <Skeleton variant="rounded" height={space.mapImageHeight} />
           <Skeleton variant="text" width="40%" />

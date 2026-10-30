@@ -1,0 +1,188 @@
+import { useForm, useWatch } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { useSnackbar } from 'notistack'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Typography } from '@mui/material'
+
+import {
+  useResourcesArchive,
+  useResourcesCreate,
+  useResourcesRestore,
+  useResourcesUpdate,
+} from 'src/api/endpoints/catalogue/catalogue'
+import { mockupTokens } from 'src/app/tokens'
+import { AppDialog } from 'src/components/AppDialog'
+import { FormMultiSelectField } from 'src/components/form/FormMultiSelectField'
+import { FormSegmentField } from 'src/components/form/FormSegmentField'
+import { FormSelectField } from 'src/components/form/FormSelectField'
+import { FormSwitchRow } from 'src/components/form/FormSwitchRow'
+import { FormTextField } from 'src/components/form/FormTextField'
+import { Grid2 } from 'src/components/Grid2'
+import { CourtIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { ListSurface } from 'src/components/ListSurface.styles'
+import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
+import { resourceLabel } from 'src/utils/resourceLabel'
+
+import { ArchiveButton } from './ArchiveButton'
+import { capitalize, isOutdoorActivity } from './catalogue.format'
+import {
+  NO_SURFACE,
+  resourceBody,
+  resourceSchema,
+  type ResourceValues,
+  SURFACE_CHOICES,
+  toResourceValues,
+} from './resource.schema'
+import { SeasonFields } from './ResourcesView.styles'
+import { useCatalogueRefresh } from './useCatalogueRefresh'
+
+import type { ActivityDto, ResourceDto } from 'src/api/model'
+
+type ResourceDialogProps = {
+  open: boolean
+  resource: ResourceDto | null
+  activity: ActivityDto
+  activities: readonly ActivityDto[]
+  resources: readonly ResourceDto[]
+  onClose: () => void
+}
+
+// G3 "Přidat / Upravit kurt": name, the sports it serves (a court may serve several, RES-1), surface, outdoor or
+// indoor and floodlights (RES-8), the season as d. m. (RES-3); Archivovat or Obnovit on an existing court.
+export const ResourceDialog = ({ open, resource, activity, activities, resources, onClose }: ResourceDialogProps) => {
+  const { t, i18n } = useTranslation()
+  const { enqueueSnackbar } = useSnackbar()
+  const refresh = useCatalogueRefresh()
+  const create = useResourcesCreate()
+  const update = useResourcesUpdate()
+  const archive = useResourcesArchive()
+  const restore = useResourcesRestore()
+  const { control, handleSubmit, reset, setError } = useForm<ResourceValues>({
+    resolver: zodResolver(resourceSchema),
+    values: toResourceValues(resource, activity.id),
+  })
+  const seasonal = useWatch({ control, name: 'seasonal' })
+  const archived = resource !== null && resource.archivedAt !== null
+  const served = activities.filter(
+    (candidate) => candidate.archivedAt === null || (resource?.activityIds.includes(candidate.id) ?? false),
+  )
+
+  const close = () => {
+    reset()
+    onClose()
+  }
+  const touched = (saved: ResourceDto) => ({
+    activityIds: [...new Set([...saved.activityIds, ...(resource?.activityIds ?? [])])],
+    resourceId: saved.id,
+  })
+  const feedback = (key: string) => ({
+    onSuccess: (saved: ResourceDto) => {
+      enqueueSnackbar(t(key, { name: resourceLabel(saved, activities) }), { variant: 'success' })
+      close()
+    },
+    onError: (error: unknown) => {
+      const code = apiErrorCode(error)
+      if (code === 'RESOURCE_NAME_TAKEN') setError('name', { message: 'errors.RESOURCE_NAME_TAKEN' })
+      if (code === 'INVALID_SEASON') setError('seasonStart', { message: 'errors.INVALID_SEASON' })
+      enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
+    },
+    onSettled: (saved: ResourceDto | undefined) => {
+      if (saved) refresh(touched(saved))
+    },
+  })
+  const onSubmit = handleSubmit((values) => {
+    const data = resourceBody(values)
+    if (resource) update.mutate({ resourceId: resource.id, data }, feedback('catalogue.resource.saved'))
+    else create.mutate({ data }, feedback('catalogue.resource.created'))
+  })
+  const toggleArchive = () => {
+    if (!resource) return
+    const mutation = archived ? restore : archive
+    mutation.mutate(
+      { resourceId: resource.id },
+      feedback(archived ? 'catalogue.resource.restored' : 'catalogue.resource.archived'),
+    )
+  }
+
+  return (
+    <AppDialog
+      open={open}
+      onClose={close}
+      title={resource ? t('catalogue.resource.editTitle', { name: resource.name }) : t('catalogue.resource.addTitle')}
+      onSubmit={(event) => void onSubmit(event)}
+      submitLabel={t('common.action.save')}
+      submitting={create.isPending || update.isPending}
+      width={mockupTokens.catalogue.resourceDialogWidth}
+      extraAction={
+        resource && (
+          <ArchiveButton archived={archived} pending={archive.isPending || restore.isPending} onClick={toggleArchive} />
+        )
+      }
+    >
+      <FormTextField control={control} name="name" label={t('catalogue.resource.name')} autoComplete="off" onSurface />
+      <Grid2 stackOnPhone>
+        <FormMultiSelectField
+          control={control}
+          name="activityIds"
+          label={t('catalogue.resource.activities')}
+          heading={t('catalogue.resource.activitiesHeading')}
+          options={served.map((candidate) => ({
+            value: candidate.id,
+            label: candidate.name,
+            icon: isOutdoorActivity(candidate.id, resources) ? <SunIcon /> : <CourtIcon />,
+          }))}
+          onSurface
+        />
+        <FormSelectField
+          control={control}
+          name="surface"
+          label={t('catalogue.resource.surface')}
+          options={SURFACE_CHOICES.map((surface) => ({
+            value: surface,
+            label:
+              surface === NO_SURFACE
+                ? t('catalogue.resource.surfaceNone')
+                : capitalize(t(`catalogue.surface.${surface}`), i18n.language),
+          }))}
+          onSurface
+        />
+      </Grid2>
+      <FormSegmentField
+        control={control}
+        name="placement"
+        label={t('catalogue.resource.placement')}
+        options={[
+          { value: 'outdoor', label: t('catalogue.courts.outdoor'), icon: <SunIcon /> },
+          { value: 'indoor', label: t('catalogue.courts.indoor'), icon: <IndoorIcon /> },
+        ]}
+        onSurface
+        fit
+      />
+      <ListSurface>
+        <FormSwitchRow
+          control={control}
+          name="floodlights"
+          title={t('catalogue.resource.floodlights')}
+          caption={t('catalogue.resource.floodlightsCaption')}
+        />
+        <FormSwitchRow
+          control={control}
+          name="seasonal"
+          title={t('catalogue.resource.seasonal')}
+          caption={t('catalogue.resource.seasonalCaption')}
+        />
+      </ListSurface>
+      {seasonal && (
+        <SeasonFields>
+          <Grid2>
+            <FormTextField control={control} name="seasonStart" label={t('catalogue.resource.seasonFrom')} onSurface />
+            <FormTextField control={control} name="seasonEnd" label={t('catalogue.resource.seasonTo')} onSurface />
+          </Grid2>
+          <Typography variant="caption" component="p">
+            {t('catalogue.resource.seasonHint')}
+          </Typography>
+        </SeasonFields>
+      )}
+    </AppDialog>
+  )
+}

@@ -1,6 +1,5 @@
 import { useAuth } from 'react-oidc-context'
 
-import { usePublicOpeningHoursGet } from 'src/api/endpoints/opening-hours/opening-hours'
 import { usePublicSiteGet } from 'src/api/endpoints/site/site'
 import { CentreLogo } from 'src/components/CentreLogo'
 import { ErrorView } from 'src/components/ErrorView'
@@ -12,11 +11,10 @@ import { PublicHomeHero } from './PublicHomeHero'
 import { PublicHomeSkeleton } from './PublicHomeSkeleton'
 import { BarSignIn } from './PublicHomeView.styles'
 
-// screen-public-home with only the data a centre has (design §1): no activity cards yet (customer-booking).
+// screen-public-home with only the data a centre has (design §1): no activity or opening-hours sections yet.
 export const PublicHomeView = () => {
   const auth = useAuth()
   const site = usePublicSiteGet()
-  const hours = usePublicOpeningHoursGet()
   const guest = !auth.isLoading && !auth.isAuthenticated
   return (
     <>
@@ -29,7 +27,7 @@ export const PublicHomeView = () => {
       {site.isSuccess && (
         <>
           <PublicHomeHero site={site.data} />
-          <PublicHomeDetails site={site.data} hours={hours.data} hoursPending={hours.isPending} />
+          <PublicHomeDetails site={site.data} />
           <CentreTextLinks site={site.data} />
         </>
       )}

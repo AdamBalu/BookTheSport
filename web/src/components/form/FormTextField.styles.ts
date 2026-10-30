@@ -67,3 +67,10 @@ export const Count = styled(Typography)({
   fontVariantNumeric: 'tabular-nums',
   whiteSpace: 'nowrap',
 })
+
+// Mockup .input-wrap .unit: the muted unit at the end of a number field ("Kč").
+export const Unit = styled('span')(({ theme }) => ({
+  flexShrink: 0,
+  marginLeft: theme.spacing(layout.gap / 2),
+  color: theme.vars.palette.text.secondary,
+}))

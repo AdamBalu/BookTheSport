@@ -6,6 +6,7 @@
     "account": "Účet",
     "signOut": "Odhlásit se",
     "settings": "Nastavení",
+    "resources": "Sporty a kurty",
     "look": "Vzhled",
     "admin": "Správa"
   },
@@ -215,14 +216,23 @@
     "RESTORE_ACCOUNT_CONFLICT": "Zálohu nelze obnovit, jeden z jejích účtů mezitím patří někomu jinému.",
     "INTERRUPTED": "Úloha byla přerušena, například restartem serveru. Zkuste to znovu.",
     "ARCHIVE_INVALID": "Záloha je poškozená nebo ji nelze přečíst.",
-    "COUNTS_MISMATCH": "Obnovená data neodpovídají záloze, proto jsme nic nezměnili."
+    "COUNTS_MISMATCH": "Obnovená data neodpovídají záloze, proto jsme nic nezměnili.",
+    "ACTIVITY_NAME_TAKEN": "Sport s tímto názvem už v centru je.",
+    "RESOURCE_NAME_TAKEN": "Kurt s tímto názvem už u některého z vybraných sportů je.",
+    "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
+    "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
+    "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
+    "INVALID_BOOKING_LENGTHS": "Délky rezervací musí být násobky slotu a nabízené délky musí ležet mezi nejkratší a nejdelší.",
+    "PICK_MODE_DISABLED": "Výchozí zobrazení musí být povolené.",
+    "INVALID_SEASON": "Sezóna potřebuje platný začátek a konec, které nejsou stejný den."
   },
   "components": {
     "select": {
       "trigger": "{{label}}: {{value}}",
       "search": "Hledat",
       "noResults": "Nic nenalezeno",
-      "confirm": "Potvrdit {{label}}"
+      "confirm": "Potvrdit {{label}}",
+      "done": "Hotovo"
     },
     "date": {
       "previousMonth": "Předchozí měsíc",
@@ -237,6 +247,11 @@
       "days_many": "{{count}} dne",
       "days_other": "{{count}} dní",
       "apply": "Použít"
+    },
+    "discard": {
+      "title": "Zahodit neuložené změny?",
+      "body": "Změny, které jste neuložili, se ztratí.",
+      "confirm": "Zahodit"
     }
   },
   "validation": {
@@ -341,20 +356,7 @@
     "texts": "Dokumenty centra",
     "place": "Adresa",
     "previousPhoto": "Předchozí fotografie",
-    "nextPhoto": "Další fotografie",
-    "hours": {
-      "title": "Otevírací doba",
-      "today": "Dnes {{hours}}",
-      "todayClosed": "Dnes zavřeno",
-      "open": "Otevřeno",
-      "closed": "Zavřeno",
-      "week": "Celý týden",
-      "todayBadge": "Dnes",
-      "exceptions": "Výjimky",
-      "exception": "{{dates}} · {{reason}}",
-      "range": "{{from}}–{{to}}",
-      "rangeSeparator": ", "
-    }
+    "nextPhoto": "Další fotografie"
   },
   "centreText": {
     "title": {
@@ -436,6 +438,144 @@
       "saved": "Text je uložený",
       "savedVersion": "Uloženo jako verze {{version}}",
       "versionNote": "Uložením vznikne verze {{version}}. Zákazníci, kteří souhlasili s dřívější verzí, mají u souhlasu uloženou svou verzi."
+    }
+  },
+  "catalogue": {
+    "title": "Sporty a kurty",
+    "summary": "{{activities}} · {{resources}}",
+    "summaryEmpty": "Zatím žádný sport",
+    "activityCount_one": "{{count}} sport",
+    "activityCount_few": "{{count}} sporty",
+    "activityCount_many": "{{count}} sportu",
+    "activityCount_other": "{{count}} sportů",
+    "resourceCount_one": "{{count}} kurt",
+    "resourceCount_few": "{{count}} kurty",
+    "resourceCount_many": "{{count}} kurtu",
+    "resourceCount_other": "{{count}} kurtů",
+    "minutes": "{{count}} min",
+    "days_one": "{{count}} den",
+    "days_few": "{{count}} dny",
+    "days_many": "{{count}} dne",
+    "days_other": "{{count}} dní",
+    "season": "sezóna {{from}}–{{to}}",
+    "newActivity": "Nový sport",
+    "save": "Uložit změny",
+    "saved": "Nastavení sportu {{name}} je uložené.",
+    "loadError": "Sporty a kurty se nepodařilo načíst.",
+    "empty": "Zatím tu není žádný sport.",
+    "listLabel": "Sporty",
+    "archived": "Archivované ({{count}})",
+    "archivedBadge": "Archivováno",
+    "archive": "Archivovat",
+    "restore": "Obnovit",
+    "activity": {
+      "slot": "slot {{minutes}} min",
+      "menu": "Další akce · {{name}}",
+      "rename": "Přejmenovat",
+      "renameTitle": "Přejmenovat sport",
+      "renamed": "Sport se teď jmenuje {{name}}.",
+      "created": "Sport {{name}} je vytvořený.",
+      "archived": "Sport {{name}} je archivovaný.",
+      "restored": "Sport {{name}} je obnovený.",
+      "name": "Název",
+      "slotLength": "Délka slotu",
+      "slotHint": "Délky rezervací budou násobky slotu.",
+      "defaultsNote": "Ostatní nastavení dostane výchozí hodnoty, upravíte je po vytvoření.",
+      "create": "Vytvořit sport"
+    },
+    "granularity": {
+      "title": "Délka a horizont rezervace",
+      "min": "Nejkratší rezervace",
+      "max": "Nejdelší rezervace",
+      "horizon": "Rezervovat dopředu",
+      "offered": "Nabízené délky",
+      "offeredHint": "Zákazník online vybírá jen z označených délek. Recepce může rezervovat jakoukoli délku od nejkratší po nejdelší.",
+      "staffNote": "Recepce a správce mohou rezervovat bez omezení horizontu.",
+      "minAboveMax": "Nejkratší rezervace nesmí být delší než nejdelší.",
+      "offeredRequired": "Označte aspoň jednu délku."
+    },
+    "pickMode": {
+      "title": "Jak zákazník vybírá termín",
+      "default": "Výchozí zobrazení",
+      "calendar": "Kalendář",
+      "time_slots": "Časy",
+      "calendarEnabled": "Povolit režim Kalendář",
+      "calendarCaption": "Zákazník si vybere konkrétní kurt v mřížce",
+      "timeSlotsEnabled": "Povolit režim Časy",
+      "timeSlotsCaption": "Zákazník vybere čas, volný kurt přidělí systém",
+      "defaultDisabled": "Výchozí zobrazení musí být povolené."
+    },
+    "courts": {
+      "title": "Kurty pro {{activity}}",
+      "add": "Přidat kurt",
+      "empty": "Tento sport zatím nemá žádný kurt.",
+      "multiNote": "Víceúčelový kurt patří k více sportům. Rezervace jednoho sportu ho blokuje pro všechny ostatní.",
+      "seasonal": "Sezónní",
+      "multiPurpose": "Víceúčelový",
+      "outdoor": "Venkovní",
+      "indoor": "Krytý",
+      "floodlights": "osvětlení",
+      "allYear": "celoročně"
+    },
+    "surface": {
+      "clay": "antuka",
+      "carpet": "koberec",
+      "concrete": "beton",
+      "hard": "tvrdý",
+      "artificial_grass": "umělá tráva",
+      "wood": "dřevo",
+      "sand": "písek",
+      "other": "jiný"
+    },
+    "resource": {
+      "addTitle": "Přidat kurt",
+      "editTitle": "Upravit kurt · {{name}}",
+      "name": "Název",
+      "activities": "Sporty",
+      "activitiesHeading": "Kurt může sloužit více sportům",
+      "activitiesRequired": "Vyberte aspoň jeden sport.",
+      "surface": "Povrch",
+      "surfaceNone": "Neuvedeno",
+      "placement": "Umístění",
+      "floodlights": "Osvětlení",
+      "floodlightsCaption": "Kurt má umělé osvětlení",
+      "seasonal": "Jen v sezóně",
+      "seasonalCaption": "Mimo sezónu kurt nejde rezervovat",
+      "seasonFrom": "Sezóna od",
+      "seasonTo": "Sezóna do",
+      "seasonHint": "Den a měsíc, opakuje se každý rok. Sezóna může přecházet přes Nový rok, např. 1. 10.–30. 4.",
+      "seasonInvalid": "Zadejte den a měsíc, např. 1. 5.",
+      "created": "Kurt {{name}} je přidaný.",
+      "saved": "Kurt {{name}} je uložený.",
+      "archived": "Kurt {{name}} je archivovaný.",
+      "restored": "Kurt {{name}} je obnovený."
+    },
+    "addOns": {
+      "title": "Doplňky",
+      "add": "Přidat doplněk",
+      "empty": "Zatím žádné doplňky.",
+      "stockNote": "Bez skladové evidence.",
+      "online": "Online i na recepci",
+      "deskOnly": "Jen na recepci",
+      "perHour": "za hodinu",
+      "toggle": "Nabízet online · {{name}}"
+    },
+    "addOn": {
+      "addTitle": "Přidat doplněk · {{activity}}",
+      "editTitle": "Upravit doplněk · {{activity}}",
+      "name": "Název",
+      "price": "Cena",
+      "priceInvalid": "Zadejte cenu, např. 50 nebo 12,50.",
+      "priceTooHigh": "Cena je příliš vysoká.",
+      "unit": "Účtovat",
+      "per_booking": "Za rezervaci",
+      "per_hour": "Za hodinu",
+      "online": "Nabízet online",
+      "onlineCaption": "Vypnuté: jen na recepci",
+      "created": "Doplněk {{name}} je přidaný.",
+      "saved": "Doplněk {{name}} je uložený.",
+      "archived": "Doplněk {{name}} je archivovaný.",
+      "restored": "Doplněk {{name}} je obnovený."
     }
   },
   "platform": {

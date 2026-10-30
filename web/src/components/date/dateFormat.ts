@@ -24,9 +24,3 @@ export const formatDayWithWeekday = (day: Dayjs, locale: string) =>
 
 export const formatDate = (day: Dayjs, locale: string) =>
   format(locale, { day: 'numeric', month: 'numeric', year: 'numeric' })(day)
-
-export const formatWeekdayName = (day: Dayjs, locale: string) => capitalize(format(locale, { weekday: 'long' })(day))
-
-export const formatDayOfMonth = (day: Dayjs, locale: string) => format(locale, { day: 'numeric' })(day)
-
-export const formatDayMonth = (day: Dayjs, locale: string) => format(locale, { day: 'numeric', month: 'numeric' })(day)

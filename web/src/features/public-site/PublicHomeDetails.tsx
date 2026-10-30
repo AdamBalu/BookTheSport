@@ -18,27 +18,19 @@ import {
   PlaceCard,
   PlaceRow,
 } from './PublicHomeView.styles'
-import { PublicOpeningHours } from './PublicOpeningHours'
-import { PublicOpeningHoursSkeleton } from './PublicOpeningHoursSkeleton'
 
-import type { PublicOpeningHoursDto, PublicSiteDto } from 'src/api/model'
+import type { PublicSiteDto } from 'src/api/model'
 
-type Props = { site: PublicSiteDto; hours: PublicOpeningHoursDto | undefined; hoursPending: boolean }
-
-// Mockup .grid3: the hours card (hidden when the centre has no week), the address card with the static map and
-// directions, then the contacts.
-export const PublicHomeDetails = ({ site, hours, hoursPending }: Props) => {
+// The address card with the static map and directions, then the contacts (mockup .grid3 without the hours card).
+export const PublicHomeDetails = ({ site }: { site: PublicSiteDto }) => {
   const { t } = useTranslation()
   const { address, location, mapImage, contactPhone, contactEmail } = site
   const lines = address ? addressLines(address) : null
   const hasPlace = lines !== null || location !== null
   const hasContacts = contactPhone !== null || contactEmail !== null
-  const hasHours = hours !== undefined && hours.week.length > 0
-  if (!hoursPending && !hasHours && !hasPlace && !hasContacts) return null
+  if (!hasPlace && !hasContacts) return null
   return (
     <Details>
-      {hoursPending && <PublicOpeningHoursSkeleton />}
-      {hasHours && <PublicOpeningHours hours={hours} />}
       {hasPlace && (
         <PlaceCard component="section" aria-label={t('publicHome.place')}>
           {mapImage && (

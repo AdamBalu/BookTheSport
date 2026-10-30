@@ -26,6 +26,8 @@ type AppSelectProps<V extends string> = {
   onSurface?: boolean
 }
 
+const chosenValues = <V extends string>(value: V | null) => (value === null ? [] : [value])
+
 const focusOnMount = (node: HTMLElement | null) => {
   node?.focus()
 }
@@ -123,7 +125,7 @@ export const AppSelect = <V extends string>({
         id={listboxId}
         label={label}
         options={visible}
-        selected={sheet ? pending : value}
+        selected={chosenValues(sheet ? pending : value)}
         activeIndex={activeIndex}
         sheet={sheet}
         focusable={!searchable}

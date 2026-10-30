@@ -8,6 +8,7 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { ResourcesView } from 'src/features/catalogue/ResourcesView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
@@ -20,6 +21,7 @@ import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
   ADMIN_LOOK_DETAILS_ROUTE,
   ADMIN_LOOK_ROUTE,
+  ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
   DEV_COMPONENTS_ROUTE,
   PRIVACY_ROUTE,
@@ -85,6 +87,14 @@ export const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: <StaffHomeView /> },
+          {
+            path: ADMIN_RESOURCES_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <ResourcesView />
+              </RequireStaff>
+            ),
+          },
           {
             path: ADMIN_LOOK_ROUTE,
             element: (

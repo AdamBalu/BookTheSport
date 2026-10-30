@@ -4,7 +4,7 @@ import { Button, IconButton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
-import { Actions, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
+import { Actions, ExtraAction, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
 import { CloseIcon } from './icons/icons'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
@@ -21,12 +21,14 @@ type AppDialogProps = {
   closeDisabled?: boolean
   wide?: boolean
   width?: number
+  extraAction?: ReactNode
   children: ReactNode
 }
 
 // A form dialog: title with a close button, the fields, then Zrušit and the one filled action (mockup .dialog);
 // `wide` is the 600 px dialog of a long text, `width` one the mockup sizes itself. `submittingLabel` keeps the
 // action's progress readable beside its spinner (mockup data-confirm); `closeDisabled` holds the dialog open meanwhile.
+// `extraAction` sits alone at the footer's start (an edit dialog's Smazat).
 export const AppDialog = ({
   open,
   onClose,
@@ -39,6 +41,7 @@ export const AppDialog = ({
   closeDisabled = false,
   wide = false,
   width,
+  extraAction,
   children,
 }: AppDialogProps) => {
   const { t } = useTranslation()
@@ -61,6 +64,7 @@ export const AppDialog = ({
         </Header>
         {children}
         <Actions>
+          {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
           <SecondaryButton size="small" onClick={onClose} disabled={closeDisabled}>
             {t('common.action.cancel')}
           </SecondaryButton>

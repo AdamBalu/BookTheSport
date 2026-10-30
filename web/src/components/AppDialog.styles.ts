@@ -25,6 +25,9 @@ export const Actions = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
 }))
 
+// Mockup .row with .grow after the first button: the destructive action alone at the footer's start.
+export const ExtraAction = styled('div')({ display: 'flex', marginRight: 'auto' })
+
 // Mockup .dialog .btn.secondary: the canvas fill on the white dialog, the accent tint on hover.
 export const SecondaryButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,

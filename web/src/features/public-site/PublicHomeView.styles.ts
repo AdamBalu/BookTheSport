@@ -48,17 +48,17 @@ export const Identity = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// Phone: the cards under each other; desktop (mockup .grid3): one equal column per card the centre has.
+// Phone: the cards under each other; desktop (mockup .grid3): side by side.
+// Address and contacts side by side until the opening-hours card joins them (mockup .grid3).
+const DETAIL_COLUMNS = 2
+const columns = (count: number) => `repeat(${String(count)}, minmax(0, 1fr))`
+
 export const Details = styled('div')(({ theme }) => ({
   display: 'grid',
   alignItems: 'start',
   gap: theme.spacing(layout.section),
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  [theme.breakpoints.up('md')]: {
-    gridTemplateColumns: 'none',
-    gridAutoFlow: 'column',
-    gridAutoColumns: 'minmax(0, 1fr)',
-  },
+  gridTemplateColumns: columns(1),
+  [theme.breakpoints.up('md')]: { gridTemplateColumns: columns(DETAIL_COLUMNS) },
 }))
 
 export const PlaceCard = styled(Card)(({ theme }) => ({

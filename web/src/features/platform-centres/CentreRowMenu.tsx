@@ -2,10 +2,12 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MenuItem, Typography } from '@mui/material'
 
+import { mockupTokens } from 'src/app/tokens'
 import { DownloadIcon, HistoryIcon, MailIcon } from 'src/components/icons/icons'
+import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
-import { RowMenu, TwoLines } from './CentresView.styles'
+import { TwoLines } from './CentresView.styles'
 
 import type { PlatformCentreDto } from 'src/api/model'
 
@@ -38,7 +40,8 @@ export const CentreRowMenu = ({ centre, onExport, onRestore, onInvite }: CentreR
         open={anchor !== null}
         onOpen={setAnchor}
       />
-      <RowMenu
+      <ListMenu
+        menuWidth={mockupTokens.console.menuWidth}
         id={menuId}
         anchorEl={anchor}
         open={anchor !== null}
@@ -63,7 +66,7 @@ export const CentreRowMenu = ({ centre, onExport, onRestore, onInvite }: CentreR
             {t('platform.centres.menu.invite')}
           </MenuItem>
         )}
-      </RowMenu>
+      </ListMenu>
     </>
   )
 }

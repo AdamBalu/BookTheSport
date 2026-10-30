@@ -1,4 +1,4 @@
-import { styled } from '@mui/material/styles'
+import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
 import { px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
@@ -6,6 +6,23 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 const { space } = mockupTokens
 
 type CardProps = { invalid?: boolean; flat?: boolean }
+
+// A surface holding a hidden radio or checkbox: the accent tint on hover, tint and ring while its input is checked,
+// the focus ring `focusOffset` away while the input has keyboard focus.
+export const selectableStates = (theme: Theme, focusOffset: number): CSSObject => ({
+  cursor: 'pointer',
+  userSelect: 'none',
+  transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}, box-shadow ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  '&:has(input:checked)': {
+    backgroundColor: theme.vars.palette.accentTint,
+    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
+  },
+  '&:has(input:focus-visible)': {
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
+    outlineOffset: px(focusOffset),
+  },
+})
 
 // Mockup .card.tap.selectable: a whole card that settles into the accent tint with a ring when selected.
 // flat: the canvas-filled card of a dialog (mockup .card.flat).
@@ -23,18 +40,7 @@ export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'inv
       : flat
         ? 'none'
         : theme.vars.palette.shadow.card,
-    cursor: 'pointer',
-    userSelect: 'none',
-    transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}, box-shadow ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
-    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-    '&:has(input:checked)': {
-      backgroundColor: theme.vars.palette.accentTint,
-      boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
-    },
-    '&:has(input:focus-visible)': {
-      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
-      outlineOffset: px(space.focusRing),
-    },
+    ...selectableStates(theme, space.focusRing),
   }),
 )
 

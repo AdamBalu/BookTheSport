@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton, Typography } from '@mui/material'
 
 import { sitePhotosUpdateOrderBodyPhotoIdsMax } from 'src/api/zod/site/site.zod'
+import { SectionCard } from 'src/components/SectionCard'
 import { moveItem } from 'src/utils/moveItem'
 
-import { DetailsSection } from './DetailsSection'
 import { PhotoAddTile } from './PhotoAddTile'
 import { Announcement, PhotoCount, PhotoGrid, UploadingTile } from './PhotosCard.styles'
 import { PhotoTile } from './PhotoTile'
@@ -71,7 +71,7 @@ export const PhotosCard = ({ photos }: { photos: CentrePhotoDto[] }) => {
   }
 
   return (
-    <DetailsSection
+    <SectionCard
       title={t('siteDetails.photos.title')}
       titleRef={title}
       aside={
@@ -124,6 +124,6 @@ export const PhotosCard = ({ photos }: { photos: CentrePhotoDto[] }) => {
         {t(full ? 'siteDetails.photos.limitReached' : 'siteDetails.photos.hint', { limit: PHOTO_LIMIT })}
       </Typography>
       <Announcement role="status">{actions.uploading ? t('siteDetails.photos.uploading') : announcement}</Announcement>
-    </DetailsSection>
+    </SectionCard>
   )
 }

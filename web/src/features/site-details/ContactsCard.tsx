@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { FormTextField } from 'src/components/form/FormTextField'
 import { MailIcon, PhoneIcon } from 'src/components/icons/icons'
-
-import { DetailsSection } from './DetailsSection'
+import { SectionCard } from 'src/components/SectionCard'
 
 import type { SiteDetailsValues } from './siteDetails.schema'
 import type { Control } from 'react-hook-form'
@@ -12,7 +11,7 @@ import type { Control } from 'react-hook-form'
 export const ContactsCard = ({ control }: { control: Control<SiteDetailsValues> }) => {
   const { t } = useTranslation()
   return (
-    <DetailsSection title={t('siteDetails.contacts.title')}>
+    <SectionCard title={t('siteDetails.contacts.title')}>
       <FormTextField
         control={control}
         name="contactPhone"
@@ -33,6 +32,6 @@ export const ContactsCard = ({ control }: { control: Control<SiteDetailsValues> 
         startIcon={<MailIcon />}
         onSurface
       />
-    </DetailsSection>
+    </SectionCard>
   )
 }

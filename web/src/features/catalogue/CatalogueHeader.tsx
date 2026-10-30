@@ -1,0 +1,35 @@
+import { useTranslation } from 'react-i18next'
+import { Button, Typography } from '@mui/material'
+
+import { PlusIcon } from 'src/components/icons/icons'
+import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
+import { PaperButton } from 'src/components/PaperButton'
+
+type CatalogueHeaderProps = {
+  summary: string
+  onNew: () => void
+  save?: { disabled: boolean; saving: boolean; onSave: () => void }
+}
+
+// The page's title row: "Sporty a kurty" with the counts, "Nový sport" and, once there is a sport, "Uložit změny".
+export const CatalogueHeader = ({ summary, onNew, save }: CatalogueHeaderProps) => {
+  const { t } = useTranslation()
+  return (
+    <PageHeader>
+      <TitleBlock>
+        <Typography variant="h1">{t('catalogue.title')}</Typography>
+        <Typography variant="caption" component="p">
+          {summary}
+        </Typography>
+      </TitleBlock>
+      <PaperButton size="small" startIcon={<PlusIcon />} onClick={onNew}>
+        {t('catalogue.newActivity')}
+      </PaperButton>
+      {save && (
+        <Button size="small" disabled={save.disabled} loading={save.saving} onClick={save.onSave}>
+          {t('catalogue.save')}
+        </Button>
+      )}
+    </PageHeader>
+  )
+}

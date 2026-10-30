@@ -4,9 +4,9 @@ import { Typography } from '@mui/material'
 import { useCentre } from 'src/centre/useCentre'
 import { ChevronRightIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { SectionCard } from 'src/components/SectionCard'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
-import { DetailsSection } from './DetailsSection'
 import { CENTRE_TEXTS, type CentreText } from './siteDetails.format'
 import { RowText } from './SiteDetailsView.styles'
 
@@ -30,7 +30,7 @@ export const TextsCard = ({ details, disabled, onOpen }: TextsCardProps) => {
       : t('siteDetails.texts.version', { version })
   }
   return (
-    <DetailsSection title={t('siteDetails.texts.title')}>
+    <SectionCard title={t('siteDetails.texts.title')}>
       <ListSurface>
         {CENTRE_TEXTS.map((text) => (
           <ListRowButton
@@ -50,6 +50,6 @@ export const TextsCard = ({ details, disabled, onOpen }: TextsCardProps) => {
           </ListRowButton>
         ))}
       </ListSurface>
-    </DetailsSection>
+    </SectionCard>
   )
 }

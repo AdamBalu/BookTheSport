@@ -6,6 +6,7 @@
     "account": "Account",
     "signOut": "Sign out",
     "settings": "Settings",
+    "resources": "Sports and courts",
     "look": "Look",
     "admin": "Admin"
   },
@@ -213,14 +214,23 @@
     "RESTORE_ACCOUNT_CONFLICT": "The backup cannot be restored; one of its accounts now belongs to someone else.",
     "INTERRUPTED": "The job was interrupted, for example by a server restart. Try again.",
     "ARCHIVE_INVALID": "The backup is damaged or cannot be read.",
-    "COUNTS_MISMATCH": "The restored data did not match the backup, so nothing was changed."
+    "COUNTS_MISMATCH": "The restored data did not match the backup, so nothing was changed.",
+    "ACTIVITY_NAME_TAKEN": "The centre already has a sport with this name.",
+    "RESOURCE_NAME_TAKEN": "One of the chosen sports already has a court with this name.",
+    "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
+    "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
+    "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
+    "INVALID_BOOKING_LENGTHS": "Booking lengths must be multiples of the slot, and the offered lengths must lie between the shortest and the longest.",
+    "PICK_MODE_DISABLED": "The default view must be allowed.",
+    "INVALID_SEASON": "The season needs a valid start and end that are not the same day."
   },
   "components": {
     "select": {
       "trigger": "{{label}}: {{value}}",
       "search": "Search",
       "noResults": "Nothing found",
-      "confirm": "Confirm {{label}}"
+      "confirm": "Confirm {{label}}",
+      "done": "Done"
     },
     "date": {
       "previousMonth": "Previous month",
@@ -233,6 +243,11 @@
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
       "apply": "Apply"
+    },
+    "discard": {
+      "title": "Discard unsaved changes?",
+      "body": "The changes you have not saved will be lost.",
+      "confirm": "Discard"
     }
   },
   "validation": {
@@ -337,20 +352,7 @@
     "texts": "Centre documents",
     "place": "Address",
     "previousPhoto": "Previous photo",
-    "nextPhoto": "Next photo",
-    "hours": {
-      "title": "Opening hours",
-      "today": "Today {{hours}}",
-      "todayClosed": "Closed today",
-      "open": "Open",
-      "closed": "Closed",
-      "week": "Whole week",
-      "todayBadge": "Today",
-      "exceptions": "Exceptions",
-      "exception": "{{dates}} · {{reason}}",
-      "range": "{{from}}–{{to}}",
-      "rangeSeparator": ", "
-    }
+    "nextPhoto": "Next photo"
   },
   "centreText": {
     "title": {
@@ -432,6 +434,138 @@
       "saved": "The text is saved",
       "savedVersion": "Saved as version {{version}}",
       "versionNote": "Saving creates version {{version}}. Customers who agreed to an earlier version keep that version on their consent."
+    }
+  },
+  "catalogue": {
+    "title": "Sports and courts",
+    "summary": "{{activities}} · {{resources}}",
+    "summaryEmpty": "No sport yet",
+    "activityCount_one": "{{count}} sport",
+    "activityCount_other": "{{count}} sports",
+    "resourceCount_one": "{{count}} court",
+    "resourceCount_other": "{{count}} courts",
+    "minutes": "{{count}} min",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "season": "season {{from}}–{{to}}",
+    "newActivity": "New sport",
+    "save": "Save changes",
+    "saved": "The settings of {{name}} are saved.",
+    "loadError": "Sports and courts could not be loaded.",
+    "empty": "There is no sport here yet.",
+    "listLabel": "Sports",
+    "archived": "Archived ({{count}})",
+    "archivedBadge": "Archived",
+    "archive": "Archive",
+    "restore": "Restore",
+    "activity": {
+      "slot": "slot {{minutes}} min",
+      "menu": "More actions: {{name}}",
+      "rename": "Rename",
+      "renameTitle": "Rename sport",
+      "renamed": "The sport is now called {{name}}.",
+      "created": "{{name}} is created.",
+      "archived": "{{name}} is archived.",
+      "restored": "{{name}} is restored.",
+      "name": "Name",
+      "slotLength": "Slot length",
+      "slotHint": "Booking lengths will be multiples of the slot.",
+      "defaultsNote": "The other settings get default values; you can change them after creating.",
+      "create": "Create sport"
+    },
+    "granularity": {
+      "title": "Booking length and horizon",
+      "min": "Shortest booking",
+      "max": "Longest booking",
+      "horizon": "Book ahead",
+      "offered": "Offered lengths",
+      "offeredHint": "Online, customers choose only from the marked lengths. Reception can book any length from the shortest to the longest.",
+      "staffNote": "Reception and admins can book without the horizon limit.",
+      "minAboveMax": "The shortest booking cannot be longer than the longest.",
+      "offeredRequired": "Mark at least one length."
+    },
+    "pickMode": {
+      "title": "How customers pick a time",
+      "default": "Default view",
+      "calendar": "Calendar",
+      "time_slots": "Times",
+      "calendarEnabled": "Allow the Calendar mode",
+      "calendarCaption": "Customers pick a specific court in the grid",
+      "timeSlotsEnabled": "Allow the Times mode",
+      "timeSlotsCaption": "Customers pick a time; the system assigns a free court",
+      "defaultDisabled": "The default view must be allowed."
+    },
+    "courts": {
+      "title": "Courts for {{activity}}",
+      "add": "Add court",
+      "empty": "This sport has no court yet.",
+      "multiNote": "A multi-purpose court belongs to several sports. A booking for one sport blocks it for all the others.",
+      "seasonal": "Seasonal",
+      "multiPurpose": "Multi-purpose",
+      "outdoor": "Outdoor",
+      "indoor": "Indoor",
+      "floodlights": "floodlights",
+      "allYear": "all year"
+    },
+    "surface": {
+      "clay": "clay",
+      "carpet": "carpet",
+      "concrete": "concrete",
+      "hard": "hard court",
+      "artificial_grass": "artificial grass",
+      "wood": "wood",
+      "sand": "sand",
+      "other": "other"
+    },
+    "resource": {
+      "addTitle": "Add court",
+      "editTitle": "Edit court · {{name}}",
+      "name": "Name",
+      "activities": "Sports",
+      "activitiesHeading": "A court can serve several sports",
+      "activitiesRequired": "Choose at least one sport.",
+      "surface": "Surface",
+      "surfaceNone": "Not stated",
+      "placement": "Location",
+      "floodlights": "Floodlights",
+      "floodlightsCaption": "The court has artificial lighting",
+      "seasonal": "Only in season",
+      "seasonalCaption": "Outside the season the court cannot be booked",
+      "seasonFrom": "Season from",
+      "seasonTo": "Season to",
+      "seasonHint": "Day and month, repeated every year. A season may run over the New Year, e.g. 1. 10.–30. 4.",
+      "seasonInvalid": "Enter a day and month, e.g. 1. 5.",
+      "created": "{{name}} is added.",
+      "saved": "{{name}} is saved.",
+      "archived": "{{name}} is archived.",
+      "restored": "{{name}} is restored."
+    },
+    "addOns": {
+      "title": "Add-ons",
+      "add": "Add add-on",
+      "empty": "No add-ons yet.",
+      "stockNote": "No stock is kept.",
+      "online": "Online and at reception",
+      "deskOnly": "At reception only",
+      "perHour": "per hour",
+      "toggle": "Offer online: {{name}}"
+    },
+    "addOn": {
+      "addTitle": "Add add-on · {{activity}}",
+      "editTitle": "Edit add-on · {{activity}}",
+      "name": "Name",
+      "price": "Price",
+      "priceInvalid": "Enter a price, e.g. 50 or 12.50.",
+      "priceTooHigh": "The price is too high.",
+      "unit": "Charge",
+      "per_booking": "Per booking",
+      "per_hour": "Per hour",
+      "online": "Offer online",
+      "onlineCaption": "Off: at reception only",
+      "created": "{{name}} is added.",
+      "saved": "{{name}} is saved.",
+      "archived": "{{name}} is archived.",
+      "restored": "{{name}} is restored."
     }
   },
   "platform": {

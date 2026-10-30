@@ -13,7 +13,8 @@ type SelectListboxProps<V extends string> = {
   id: string
   label: string
   options: readonly AppSelectOption<V>[]
-  selected: V | null
+  selected: readonly V[]
+  multiselectable?: boolean
   activeIndex: number
   sheet: boolean
   focusable: boolean
@@ -31,6 +32,7 @@ export const SelectListbox = <V extends string>({
   label,
   options,
   selected,
+  multiselectable = false,
   activeIndex,
   sheet,
   focusable,
@@ -47,7 +49,7 @@ export const SelectListbox = <V extends string>({
         key={option.value}
         id={optionId(id, index)}
         role="option"
-        aria-selected={option.value === selected}
+        aria-selected={selected.includes(option.value)}
         aria-disabled={option.disabledReason ? true : undefined}
         data-active={index === activeIndex}
         onClick={() => {
@@ -85,6 +87,7 @@ export const SelectListbox = <V extends string>({
     id,
     role: 'listbox',
     'aria-label': label,
+    'aria-multiselectable': multiselectable || undefined,
     ...(focusable
       ? {
           ref: focusOnMount,

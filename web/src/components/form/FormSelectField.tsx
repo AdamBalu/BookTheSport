@@ -2,7 +2,7 @@ import { type Control, Controller, type FieldPath, type FieldValues } from 'reac
 
 import { AppSelect } from 'src/components/select/AppSelect'
 
-import { Field, Label } from './FormTextField.styles'
+import { FieldFrame } from './FieldFrame'
 
 import type { AppSelectOption } from 'src/components/select/selectOption'
 
@@ -12,23 +12,26 @@ type FormSelectFieldProps<T extends FieldValues, V extends string> = {
   label: string
   options: readonly AppSelectOption<V>[]
   onSurface?: boolean
+  onChange?: (value: V) => void
+  hint?: string
 }
 
 // The react-hook-form binding for a dropdown in a form (mockup .field with .ad-sel): label above, the field-sized
-// AppSelect below.
+// AppSelect below, the field's error or a hint under it. `onChange` follows a pick (e.g. to adjust other fields).
 export const FormSelectField = <T extends FieldValues, V extends string>({
   control,
   name,
   label,
   options,
   onSurface = false,
+  onChange,
+  hint,
 }: FormSelectFieldProps<T, V>) => (
   <Controller
     name={name}
     control={control}
-    render={({ field }) => (
-      <Field>
-        <Label as="span">{label}</Label>
+    render={({ field, fieldState }) => (
+      <FieldFrame label={label} error={fieldState.error?.message} hint={hint}>
         <AppSelect<V>
           field
           onSurface={onSurface}
@@ -37,10 +40,11 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
           value={field.value}
           onChange={(value) => {
             field.onChange(value)
+            onChange?.(value)
           }}
           options={options}
         />
-      </Field>
+      </FieldFrame>
     )}
   />
 )

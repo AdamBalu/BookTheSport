@@ -3,7 +3,7 @@ import { type Control, Controller, type FieldPath, type FieldValues } from 'reac
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { Count, ErrorText, Field, Footer, Input, Label } from './FormTextField.styles'
+import { Count, ErrorText, Field, Footer, Input, Label, Unit } from './FormTextField.styles'
 
 import type { HTMLInputTypeAttribute, ReactNode } from 'react'
 
@@ -23,10 +23,12 @@ type FormTextFieldProps<T extends FieldValues> = {
   multiline?: 'short' | 'tall'
   maxLength?: number
   startIcon?: ReactNode
+  unit?: string
+  placeholder?: string
 }
 
 // The one react-hook-form binding for text inputs: label above, error (an i18n key) or hint below, an optional
-// character counter (mockup .ad-count) and a leading icon (mockup .input-wrap).
+// character counter (mockup .ad-count), a leading icon and a trailing unit (mockup .input-wrap, .unit).
 export const FormTextField = <T extends FieldValues>({
   control,
   name,
@@ -40,6 +42,8 @@ export const FormTextField = <T extends FieldValues>({
   multiline,
   maxLength,
   startIcon,
+  unit,
+  placeholder,
 }: FormTextFieldProps<T>) => {
   const { t, i18n } = useTranslation()
   const id = useId()
@@ -72,6 +76,8 @@ export const FormTextField = <T extends FieldValues>({
               maxRows={multiline === 'tall' ? TALL_MAX_ROWS : undefined}
               data-size={multiline}
               startAdornment={startIcon}
+              endAdornment={unit && <Unit>{unit}</Unit>}
+              placeholder={placeholder}
               inputProps={{ inputMode, 'aria-describedby': describedBy, 'aria-invalid': error !== undefined }}
             />
             {(error ?? hint ?? maxLength) !== undefined && (

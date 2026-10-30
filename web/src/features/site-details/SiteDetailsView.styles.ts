@@ -14,13 +14,6 @@ export const DetailsGrid = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }))
 
-export const CardTitleRow = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.spacing(layout.gap),
-}))
-
 // Mockup .cu-stripe: the hatched box that stands in for the map until one is drawn.
 export const MapPlaceholder = styled('div')(({ theme }) => ({
   display: 'flex',
