@@ -1399,8 +1399,8 @@
     "courtRow": "{{resource}} · {{from}}–{{to}}",
     "addOnsFor": "Doplňky · {{resource}}",
     "expiredBody_one": "Termín jsme uvolnili. Jestli je pořád volný, můžete ho vybrat znovu.",
-    "expiredBody_few": "Kurty jsme uvolnili. Jestli jsou pořád volné, můžete je vybrat znovu.",
-    "expiredBody_other": "Kurty jsme uvolnili. Jestli jsou pořád volné, můžete je vybrat znovu."
+    "expiredBody_few": "Kurty jsme uvolnili.",
+    "expiredBody_other": "Kurty jsme uvolnili."
   },
   "myBookings": {
     "title": "Moje rezervace",

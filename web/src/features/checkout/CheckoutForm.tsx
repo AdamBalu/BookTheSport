@@ -4,8 +4,10 @@ import { Trans, useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, Typography } from '@mui/material'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 
+import { useBookingsConfirm } from 'src/api/endpoints/bookings/bookings'
+import { getMyOrdersGetQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
 import { useMoney } from 'src/centre/useMoney'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { InfoIcon } from 'src/components/icons/icons'
@@ -20,7 +22,6 @@ import { CheckoutTitle } from './CheckoutTitle'
 import { Actions, FormPage, MainColumn, Page, SideCard } from './CheckoutView.styles'
 import { HoldCountdown } from './HoldCountdown'
 import { OrderAddOnsLists } from './OrderAddOnsLists'
-import { bookingsConfirmOrder, type ConfirmOrderDto, getMyOrdersGetQueryKey } from './orders.api'
 import { PaymentMethods } from './PaymentMethods'
 import { PriceSummary } from './PriceSummary'
 import { TermsConsent } from './TermsConsent'
@@ -59,9 +60,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
   const [gone, setGone] = useState<string[]>([])
   const [goneNotice, setGoneNotice] = useState<string[]>([])
   const [checking, setChecking] = useState(false)
-  const confirm = useMutation({
-    mutationFn: (body: ConfirmOrderDto) => bookingsConfirmOrder(order.orderId, body),
-  })
+  const confirm = useBookingsConfirm()
 
   const dropGone = async () => {
     const removed = await goneAddOns(queryClient, order, chosen)
@@ -101,12 +100,15 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
     try {
       const quote = await queryClient.query(priceQuery(request))
       const confirmed = await confirm.mutateAsync({
-        remainder: 'pay_later',
-        addOns: Object.entries(chosen).flatMap(([bookingId, addOns]) =>
-          addOns.map((addOn) => ({ bookingId, ...addOn })),
-        ),
-        expectedFingerprint: quote.fingerprint,
-        acceptTermsVersion: termsVersion,
+        orderId: order.orderId,
+        data: {
+          remainder: 'pay_later',
+          addOns: Object.entries(chosen).flatMap(([bookingId, addOns]) =>
+            addOns.map((addOn) => ({ bookingId, ...addOn })),
+          ),
+          expectedFingerprint: quote.fingerprint,
+          acceptTermsVersion: termsVersion,
+        },
       })
       queryClient.setQueryData(getMyOrdersGetQueryKey(order.orderId), confirmed)
       invalidateAvailability(queryClient)

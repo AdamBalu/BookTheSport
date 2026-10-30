@@ -6,7 +6,7 @@ import { PageStack } from 'src/components/PageStack'
 import { QrCodeCard } from 'src/components/QrCodeCard'
 
 import { MainColumn } from './CheckoutView.styles'
-import { Body, Codes, Hero } from './ConfirmedView.styles'
+import { Body, Hero } from './ConfirmedView.styles'
 
 // The confirmed page's shape while the order loads (a reload): the badge and title, the code card, the details.
 export const ConfirmedSkeleton = () => {
@@ -18,11 +18,9 @@ export const ConfirmedSkeleton = () => {
         <Skeleton variant="text" width="40%" />
       </Hero>
       <Body several={false}>
-        <Codes>
-          <QrCodeCard>
-            <Skeleton variant="rounded" width={mockupTokens.checkout.qr} height={mockupTokens.checkout.qr} />
-          </QrCodeCard>
-        </Codes>
+        <QrCodeCard>
+          <Skeleton variant="rounded" width={mockupTokens.checkout.qr} height={mockupTokens.checkout.qr} />
+        </QrCodeCard>
         <MainColumn>
           <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight * 3} />
           <Skeleton variant="rounded" height={tokens.space.buttonHeight} />

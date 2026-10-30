@@ -1365,7 +1365,7 @@
     "courtRow": "{{resource}} · {{from}}–{{to}}",
     "addOnsFor": "Add-ons · {{resource}}",
     "expiredBody_one": "We released the time. If it is still free, you can choose it again.",
-    "expiredBody_other": "We released the courts. If they are still free, you can choose them again."
+    "expiredBody_other": "We released the courts."
   },
   "myBookings": {
     "title": "My bookings",

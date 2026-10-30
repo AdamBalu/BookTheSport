@@ -2,16 +2,17 @@ import { http, HttpResponse } from 'msw'
 
 import { failure, isAuthorized, unauthorized } from './respond'
 
-import type { ErrorCode, MyBookingDto } from 'src/api/model'
 import type {
+  BookingLineDto,
+  BookingPriceDto,
+  BookingPriceRequestDto,
   ConfirmOrderDto,
-  CreateOrderHoldDto,
+  CreateHoldDto,
+  ErrorCode,
   HeldOrderDto,
+  MyBookingDto,
   MyOrderDto,
-  OrderLineDto,
-  OrderPriceDto,
-  OrderPriceRequestDto,
-} from 'src/features/checkout/orders.api'
+} from 'src/api/model'
 
 const API = 'http://localhost/api'
 const PRICE_URL = `${API}/booking/price`
@@ -32,7 +33,7 @@ const BOOKING_3_ID = 'e1000000-0000-4000-8000-000000000003'
 const COURT_NAMES: Record<string, string> = { [KURT_2_ID]: 'Kurt 2', [KURT_3_ID]: 'Kurt 3' }
 const BOOKING_IDS: Record<string, string> = { [KURT_2_ID]: BOOKING_2_ID, [KURT_3_ID]: BOOKING_3_ID }
 
-export const selection = (resourceIds: string[] = [KURT_2_ID]): CreateOrderHoldDto => ({
+export const selection = (resourceIds: string[] = [KURT_2_ID]): CreateHoldDto => ({
   activityId: SQUASH_ID,
   resourceIds,
   startsAt: '2026-11-02T18:00:00.000+01:00',
@@ -42,7 +43,7 @@ export const selection = (resourceIds: string[] = [KURT_2_ID]): CreateOrderHoldD
 const FINGERPRINT = 'a'.repeat(64)
 const UNIT_PRICE: Record<string, number> = { [RACKET_ID]: 5000, [BALLS_ID]: 2000 }
 
-const line = (resourceId: string, change: Partial<OrderLineDto>): OrderLineDto => ({
+const line = (resourceId: string, change: Partial<BookingLineDto>): BookingLineDto => ({
   kind: 'court_time',
   label: null,
   addOnId: null,
@@ -58,10 +59,10 @@ const line = (resourceId: string, change: Partial<OrderLineDto>): OrderLineDto =
 
 // The api's quote for a `courts` request: each court at `courtMinor` plus its add-ons at their seeded prices.
 export const quoteOf = (
-  request: Pick<OrderPriceRequestDto, 'courts'>,
+  request: Pick<BookingPriceRequestDto, 'courts'>,
   { courtMinor = 37000, fingerprint = FINGERPRINT, payLater = true } = {},
-): OrderPriceDto => {
-  const courts = request.courts.map(({ resourceId, addOns }) => {
+): BookingPriceDto => {
+  const courts = (request.courts ?? []).map(({ resourceId, addOns }) => {
     const lines = [
       line(resourceId, { unitPriceMinor: courtMinor, amountMinor: courtMinor }),
       ...addOns.map(({ addOnId, quantity }) => {
@@ -152,22 +153,22 @@ export const confirmedOrder = (totalMinor: number, resourceIds: string[] = [KURT
 
 /** POST /booking/price records each request and answers `answer(request)` (the quote of the request by default). */
 export const priceHandler = (
-  requests: OrderPriceRequestDto[] = [],
-  answer: (body: OrderPriceRequestDto) => OrderPriceDto | Response = (body) => quoteOf(body),
+  requests: BookingPriceRequestDto[] = [],
+  answer: (body: BookingPriceRequestDto) => BookingPriceDto | Response = (body) => quoteOf(body),
 ) =>
   http.post(PRICE_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
-    const body = (await request.json()) as OrderPriceRequestDto
+    const body = (await request.json()) as BookingPriceRequestDto
     requests.push(body)
     const answered = answer(body)
     return answered instanceof Response ? answered : HttpResponse.json(answered)
   })
 
 /** POST /bookings records each hold and answers `order`, or the api's refusal `[code, details]`. */
-export const holdHandler = (holds: CreateOrderHoldDto[], order: HeldOrderDto | [ErrorCode, string[]] = heldOrder()) =>
+export const holdHandler = (holds: CreateHoldDto[], order: HeldOrderDto | [ErrorCode, string[]] = heldOrder()) =>
   http.post(HOLD_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
-    holds.push((await request.json()) as CreateOrderHoldDto)
+    holds.push((await request.json()) as CreateHoldDto)
     return Array.isArray(order) ? failure(409, ...order) : HttpResponse.json(order, { status: 201 })
   })
 

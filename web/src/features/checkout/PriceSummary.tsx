@@ -8,11 +8,11 @@ import { MINOR_PER_MAJOR } from 'src/utils/money'
 import { courtSummary } from './checkout.format'
 import { Divider, Figure, Summary, SummaryRow, SummaryRows, TotalRow } from './CheckoutView.styles'
 
-import type { HeldOrderDto, OrderPriceDto } from './orders.api'
+import type { BookingPriceDto, HeldOrderDto } from 'src/api/model'
 
 // The order summary from the quote alone: per court "Kurt 2 · 60 min", its surcharges (D3) and its chosen add-ons,
 // then the order total gliding to each quote (G38: one group of rows per court).
-export const PriceSummary = ({ order, price }: { order: HeldOrderDto; price: OrderPriceDto }) => {
+export const PriceSummary = ({ order, price }: { order: HeldOrderDto; price: BookingPriceDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
   const addOnOf = (addOnId: string | null) => order.addOns.find((addOn) => addOn.addOnId === addOnId)

@@ -12,15 +12,14 @@ import { MINOR_PER_MAJOR } from 'src/utils/money'
 import { AddOnCard, AddOnStack, AddOnToggle, Amount, Quantity, StepButton, StepperRow } from './AddOnsList.styles'
 import { Section } from './CheckoutView.styles'
 
-import type { OrderLineDto } from './orders.api'
 import type { ReactNode } from 'react'
-import type { HeldAddOnDto } from 'src/api/model'
+import type { BookingLineDto, HeldAddOnDto } from 'src/api/model'
 
 type AddOnsListProps = {
   title: string
   addOns: HeldAddOnDto[]
   value: Record<string, number>
-  lines: OrderLineDto[]
+  lines: BookingLineDto[]
   max: number
   onChange: (value: Record<string, number>) => void
   children?: ReactNode

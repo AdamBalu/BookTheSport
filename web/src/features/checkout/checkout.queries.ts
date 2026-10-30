@@ -1,43 +1,36 @@
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { getBookingAvailabilityGetPriceMutationKey } from 'src/api/endpoints/booking-availability/booking-availability'
-import { getBookingsHoldMutationKey } from 'src/api/endpoints/bookings/bookings'
+import {
+  bookingAvailabilityGetPrice,
+  getBookingAvailabilityGetPriceMutationKey,
+} from 'src/api/endpoints/booking-availability/booking-availability'
+import { bookingsGetOrder, bookingsHold, getBookingsHoldMutationKey } from 'src/api/endpoints/bookings/bookings'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
 import { apiErrorCode } from 'src/utils/apiError'
 
-import {
-  bookingAvailabilityGetOrderPrice,
-  bookingsGetOrder,
-  bookingsHoldOrder,
-  type CourtAddOnReqDto,
-  type CreateOrderHoldDto,
-  type HeldOrderDto,
-  type OrderPriceRequestDto,
-} from './orders.api'
-
 import type { QueryClient } from '@tanstack/react-query'
-import type { ErrorCode } from 'src/api/model'
+import type { BookingAddOnReqDto, BookingPriceRequestDto, CreateHoldDto, ErrorCode, HeldOrderDto } from 'src/api/model'
 
 const PRICE_DEBOUNCE_MS = 200
 
 // The chosen add-ons of each booking of the order (bookingId → its add-ons, in one order).
-export type OrderAddOns = Record<string, CourtAddOnReqDto[]>
+export type OrderAddOns = Record<string, BookingAddOnReqDto[]>
 
 // `deadline` 0: released or ran out; `confirmed`: the order was confirmed from this page.
 export type Checkout = { order: HeldOrderDto; deadline: number; confirmed: boolean }
 
 // The price check is a read over the POST route; one request is one quote, so its answer is kept until the
 // confirmation says otherwise (PRICE_CHANGED invalidates it).
-export const priceQuery = (request: OrderPriceRequestDto) =>
+export const priceQuery = (request: BookingPriceRequestDto) =>
   queryOptions({
     queryKey: [...getBookingAvailabilityGetPriceMutationKey(), request],
-    queryFn: ({ signal }) => bookingAvailabilityGetOrderPrice(request, signal),
+    queryFn: ({ signal }) => bookingAvailabilityGetPrice(request, signal),
     staleTime: Infinity,
   })
 
 // The order's quote request in `courts` form (§18.3), the courts in the order's display order.
-const orderPriceRequest = (order: HeldOrderDto, addOns: OrderAddOns): OrderPriceRequestDto => ({
+const orderPriceRequest = (order: HeldOrderDto, addOns: OrderAddOns): BookingPriceRequestDto => ({
   activityId: order.activity.id,
   startsAt: order.startsAt,
   minutes: order.minutes,
@@ -63,11 +56,11 @@ const checkoutQuery = (orderId: string) =>
 
 // The hold of a selection: one per visit of the entry (a history entry), never retried or refetched, each run a new
 // hold. There is no event to fire a mutation from, and an effect would hold twice.
-const holdQuery = (selection: CreateOrderHoldDto, visit: string, queryClient: QueryClient) =>
+const holdQuery = (selection: CreateHoldDto, visit: string, queryClient: QueryClient) =>
   queryOptions({
     queryKey: [...getBookingsHoldMutationKey(), selection, visit],
     queryFn: async () => {
-      const order = await bookingsHoldOrder(selection)
+      const order = await bookingsHold(selection)
       queryClient.setQueryData(checkoutQuery(order.orderId).queryKey, checkoutOf(order))
       queryClient.setQueryData(priceQuery(orderPriceRequest(order, {})).queryKey, order.price)
       invalidateAvailability(queryClient)
@@ -78,7 +71,7 @@ const holdQuery = (selection: CreateOrderHoldDto, visit: string, queryClient: Qu
   })
 
 // Checkout's entry (G12): the price check first, so a customer who must prepay is told so before any hold is made.
-export const useCheckoutStart = (selection: CreateOrderHoldDto, visit: string) => {
+export const useCheckoutStart = (selection: CreateHoldDto, visit: string) => {
   const queryClient = useQueryClient()
   const check = useQuery(
     priceQuery({
@@ -145,3 +138,6 @@ export const goneAddOns = async (queryClient: QueryClient, order: HeldOrderDto, 
   )
   return chosen.filter((_, index) => refused[index]).map(({ bookingId, addOn }) => ({ bookingId, ...addOn }))
 }
+
+// GET /me/orders/:orderId/calendar.ics (§18.3), saved with the bearer as T9's per-booking file is.
+export const orderCalendarPath = (orderId: string) => `/me/orders/${orderId}/calendar.ics`

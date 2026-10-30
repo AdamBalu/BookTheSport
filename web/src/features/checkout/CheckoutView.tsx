@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Navigate, useParams } from 'react-router'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 
+import { useBookingsRelease } from 'src/api/endpoints/bookings/bookings'
 import { BOOK_ROUTE } from 'src/app/routes'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
@@ -13,7 +14,6 @@ import { CheckoutSkeleton } from './CheckoutSkeleton'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
 import { Page } from './CheckoutView.styles'
-import { bookingsReleaseOrder } from './orders.api'
 
 // screen-booking-checkout for one held order (§18.3: `GET /bookings/orders/:orderId` on a reload). An order that is
 // no longer held shows why, with the way back to the picker.
@@ -22,10 +22,11 @@ export const CheckoutView = () => {
   const { orderId = '' } = useParams()
   const queryClient = useQueryClient()
   const { checkout, settle } = useCheckout(orderId)
-  const release = useMutation({
-    mutationFn: bookingsReleaseOrder,
-    onSettled: () => {
-      invalidateAvailability(queryClient)
+  const release = useBookingsRelease({
+    mutation: {
+      onSettled: () => {
+        invalidateAvailability(queryClient)
+      },
     },
   })
 
@@ -49,7 +50,7 @@ export const CheckoutView = () => {
 
   // Leaving checkout gives the courts back at once instead of at the hold's end (design §9).
   const leave = () => {
-    if (deadline > Date.now()) release.mutate(order.orderId)
+    if (deadline > Date.now()) release.mutate({ orderId: order.orderId })
     settle({ deadline: 0 })
   }
   return (

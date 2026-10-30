@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { BookingsHoldBody } from 'src/api/zod/bookings/bookings.zod'
 import { BOOK_ROUTE, BOOKING_CONFIRMED_ROUTE, CHECKOUT_ROUTE, CHECKOUT_START_ROUTE } from 'src/app/routes'
 
-import type { CreateOrderHoldDto } from './orders.api'
+import type { CreateHoldDto } from 'src/api/model'
 
 // §18.1: one activity, start and length on 1–8 distinct courts.
 const MAX_COURTS = 8
@@ -19,7 +19,7 @@ const selectionSchema = BookingsHoldBody.pick({ activityId: true, startsAt: true
 
 // The picker's selection as the checkout entry takes it (§18.7 restore params: `resources=<id>,<id>`): the start is
 // the api's own `startsAt` (a free slot or chip), never an instant the web computed (ADR-0037).
-export const readSelection = (params: URLSearchParams): CreateOrderHoldDto | null => {
+export const readSelection = (params: URLSearchParams): CreateHoldDto | null => {
   const parsed = selectionSchema.safeParse({
     activityId: params.get('activity'),
     resourceIds: (params.get('resources') ?? '').split(',').filter(Boolean),
@@ -29,7 +29,7 @@ export const readSelection = (params: URLSearchParams): CreateOrderHoldDto | nul
   return parsed.success ? parsed.data : null
 }
 
-export const checkoutStartPath = (selection: CreateOrderHoldDto) =>
+export const checkoutStartPath = (selection: CreateHoldDto) =>
   `${CHECKOUT_START_ROUTE}?${new URLSearchParams({
     activity: selection.activityId,
     resources: selection.resourceIds.join(','),

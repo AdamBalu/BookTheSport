@@ -4,14 +4,14 @@ import { AddOnsList } from './AddOnsList'
 import { courtSummary } from './checkout.format'
 import { ADD_ON_MAX_QUANTITY, type CheckoutValues } from './checkout.schema'
 
-import type { HeldOrderDto, OrderLineDto } from './orders.api'
 import type { ReactNode } from 'react'
+import type { BookingLineDto, HeldOrderDto } from 'src/api/model'
 
 type OrderAddOnsListsProps = {
   order: HeldOrderDto
   gone: string[]
   value: CheckoutValues['addOns']
-  lines: OrderLineDto[]
+  lines: BookingLineDto[]
   onChange: (value: CheckoutValues['addOns']) => void
   children?: ReactNode
 }

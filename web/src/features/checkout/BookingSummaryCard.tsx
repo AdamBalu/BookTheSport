@@ -11,9 +11,9 @@ import { MINOR_PER_MAJOR } from 'src/utils/money'
 import { courtSummary } from './checkout.format'
 import { BookingRow, CourtRow, CourtRows, Figure, Grow, OrderCard, OrderHeader } from './CheckoutView.styles'
 
-import type { HeldOrderDto, OrderLineDto } from './orders.api'
+import type { BookingLineDto, HeldOrderDto } from 'src/api/model'
 
-type BookingSummaryCardProps = { order: HeldOrderDto; lines: OrderLineDto[]; off?: boolean }
+type BookingSummaryCardProps = { order: HeldOrderDto; lines: BookingLineDto[]; off?: boolean }
 
 // The held order with each court's own price (court time and surcharges). One court as drawn: "Squash · Kurt 2",
 // "Čt 30. 10. · 18:00–19:00 · 60 min" and its price; more courts (G38): "Squash · 2 kurty" and a row per court.

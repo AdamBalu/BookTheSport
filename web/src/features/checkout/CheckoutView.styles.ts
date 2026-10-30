@@ -107,7 +107,7 @@ export const CourtRow = styled('div')(({ theme }) => ({
   justifyContent: 'space-between',
   alignItems: 'baseline',
   gap: theme.spacing(layout.gap),
-  ...theme.typography.subtitle1,
+  '& > :last-child': { ...theme.typography.subtitle1, fontVariantNumeric: 'tabular-nums' },
 }))
 
 export const Grow = styled('div')({ flex: 1, minWidth: 0, overflowWrap: 'anywhere' })

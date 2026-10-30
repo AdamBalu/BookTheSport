@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useSnackbar } from 'notistack'
 import { Button, Typography } from '@mui/material'
-import { useQuery } from '@tanstack/react-query'
 
+import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
+import { Grid2 } from 'src/components/Grid2'
 import { CalendarIcon, CashIcon, CheckIcon, CourtIcon, DownloadIcon } from 'src/components/icons/icons'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { NotFoundView } from 'src/components/NotFoundView'
@@ -20,10 +21,10 @@ import { apiErrorStatus, errorMessageKey } from 'src/utils/apiError'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 import { downloadFile } from 'src/utils/downloadFile'
 
+import { orderCalendarPath } from './checkout.queries'
 import { MainColumn } from './CheckoutView.styles'
 import { ConfirmedSkeleton } from './ConfirmedSkeleton'
-import { ActionStack, Body, Codes, DetailList, DetailText, Hero, OkBadge } from './ConfirmedView.styles'
-import { getMyOrdersGetQueryKey, myOrdersGet, orderCalendarPath } from './orders.api'
+import { ActionStack, Body, CourtCodeCard, DetailList, DetailText, Hero, Narrow, OkBadge } from './ConfirmedView.styles'
 
 const CALENDAR_FILE = 'booking.ics'
 const NOT_FOUND = 404
@@ -36,10 +37,7 @@ export const ConfirmedView = () => {
   const money = useMoney()
   const { enqueueSnackbar } = useSnackbar()
   const { orderId = '' } = useParams()
-  const order = useQuery({
-    queryKey: getMyOrdersGetQueryKey(orderId),
-    queryFn: ({ signal }) => myOrdersGet(orderId, signal),
-  })
+  const order = useMyOrdersGet(orderId)
   const [downloading, setDownloading] = useState(false)
   if (order.isError) return apiErrorStatus(order.error) === NOT_FOUND ? <NotFoundView /> : <ErrorView />
   const [first] = order.data?.bookings ?? []
@@ -59,6 +57,29 @@ export const ConfirmedView = () => {
   }
   const paid = payment.state === 'paid'
 
+  const when = formatBookingWhen(first.date, first.startMinute, first.endMinute, i18n.language)
+  const paymentRow = (
+    <ListRow>
+      <CashIcon />
+      <DetailText>{t('checkout.confirmed.payment')}</DetailText>
+      <StatusBadge tone={paid ? 'accent' : 'pending'}>
+        {t(paid ? 'checkout.confirmed.paid' : 'checkout.confirmed.payAtDesk', {
+          price: money(paid ? payment.settledMinor : payment.outstandingMinor),
+        })}
+      </StatusBadge>
+    </ListRow>
+  )
+  const actions = (
+    <ActionStack>
+      <CardPaperButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
+        {t('checkout.confirmed.calendar')}
+      </CardPaperButton>
+      <Button variant="text" component={Link} to={MY_BOOKINGS_ROUTE}>
+        {t('checkout.confirmed.myBookings')}
+      </Button>
+    </ActionStack>
+  )
+
   return (
     <PageStack>
       <Hero>
@@ -66,70 +87,73 @@ export const ConfirmedView = () => {
           <CheckIcon />
         </OkBadge>
         <Typography variant="h1">{t('checkout.confirmed.title')}</Typography>
+        {several && (
+          <>
+            <Typography variant="h2" component="p">
+              {t('checkout.booking', {
+                activity: first.activity.name,
+                resource: t('checkout.courtCount', { count: bookings.length }),
+              })}
+            </Typography>
+            <Typography variant="caption" component="p">
+              {when}
+            </Typography>
+          </>
+        )}
       </Hero>
-      <Body several={several}>
-        <Codes>
-          {bookings.map(
-            (booking) =>
-              booking.qrToken && (
-                <QrCodeCard key={booking.id}>
-                  {several && (
-                    <Typography variant="subtitle1" component="h2">
+      {several ? (
+        <Narrow>
+          <Grid2 stackOnPhone>
+            {bookings.map(
+              (booking) =>
+                booking.qrToken && (
+                  <CourtCodeCard key={booking.id}>
+                    <Typography variant="h2" component="h2">
                       {booking.resource.name}
                     </Typography>
-                  )}
-                  <QrCode value={booking.qrToken} />
-                  {!several && (
-                    <Typography variant="caption" component="p">
-                      {t('checkout.confirmed.showCode')}
-                    </Typography>
-                  )}
-                </QrCodeCard>
-              ),
+                    <QrCode value={booking.qrToken} />
+                  </CourtCodeCard>
+                ),
+            )}
+          </Grid2>
+          <Typography variant="caption" component="p" align="center">
+            {t('checkout.confirmed.eachCode')}
+          </Typography>
+          <Body several>
+            <MainColumn>
+              <DetailList>{paymentRow}</DetailList>
+              {actions}
+            </MainColumn>
+          </Body>
+        </Narrow>
+      ) : (
+        <Body several={false}>
+          {first.qrToken && (
+            <QrCodeCard>
+              <QrCode value={first.qrToken} />
+              <Typography variant="caption" component="p">
+                {t('checkout.confirmed.showCode')}
+              </Typography>
+            </QrCodeCard>
           )}
-        </Codes>
-        <MainColumn>
-          {several && (
-            <Typography variant="caption" component="p" align="center">
-              {t('checkout.confirmed.eachCode')}
-            </Typography>
-          )}
-          <DetailList>
-            <ListRow>
-              <CourtIcon />
-              <DetailText>
-                {t('checkout.booking', {
-                  activity: first.activity.name,
-                  resource: several ? t('checkout.courtCount', { count: bookings.length }) : first.resource.name,
-                })}
-              </DetailText>
-            </ListRow>
-            <ListRow>
-              <CalendarIcon />
-              <DetailText>
-                {formatBookingWhen(first.date, first.startMinute, first.endMinute, i18n.language)}
-              </DetailText>
-            </ListRow>
-            <ListRow>
-              <CashIcon />
-              <DetailText>{t('checkout.confirmed.payment')}</DetailText>
-              <StatusBadge tone={paid ? 'accent' : 'pending'}>
-                {t(paid ? 'checkout.confirmed.paid' : 'checkout.confirmed.payAtDesk', {
-                  price: money(paid ? payment.settledMinor : payment.outstandingMinor),
-                })}
-              </StatusBadge>
-            </ListRow>
-          </DetailList>
-          <ActionStack>
-            <CardPaperButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
-              {t('checkout.confirmed.calendar')}
-            </CardPaperButton>
-            <Button variant="text" component={Link} to={MY_BOOKINGS_ROUTE}>
-              {t('checkout.confirmed.myBookings')}
-            </Button>
-          </ActionStack>
-        </MainColumn>
-      </Body>
+          <MainColumn>
+            <DetailList>
+              <ListRow>
+                <CourtIcon />
+                <DetailText>
+                  {t('checkout.booking', { activity: first.activity.name, resource: first.resource.name })}
+                </DetailText>
+              </ListRow>
+              <ListRow>
+                <CalendarIcon />
+                <DetailText>{when}</DetailText>
+              </ListRow>
+              {paymentRow}
+            </DetailList>
+            {actions}
+          </MainColumn>
+        </Body>
+      )}
     </PageStack>
   )
 }

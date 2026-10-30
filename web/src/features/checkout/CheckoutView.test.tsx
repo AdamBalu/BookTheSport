@@ -31,14 +31,14 @@ import { CheckoutView } from './CheckoutView'
 import { ConfirmedView } from './ConfirmedView'
 
 import type {
+  BookingPriceDto,
+  BookingPriceRequestDto,
   ConfirmOrderDto,
-  CreateOrderHoldDto,
+  CreateHoldDto,
+  ErrorCode,
   HeldOrderDto,
   MyOrderDto,
-  OrderPriceDto,
-  OrderPriceRequestDto,
-} from './orders.api'
-import type { ErrorCode } from 'src/api/model'
+} from 'src/api/model'
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
 // Intl writes a no-break space into amounts; match any space where the copy has one.
@@ -49,7 +49,7 @@ type Scenario = {
   order?: HeldOrderDto | [ErrorCode, string[]]
   payLater?: boolean
   confirmAnswers?: (MyOrderDto | Response)[]
-  price?: (body: OrderPriceRequestDto) => OrderPriceDto | Response
+  price?: (body: BookingPriceRequestDto) => BookingPriceDto | Response
   route?: string
 }
 
@@ -61,8 +61,8 @@ const renderCheckout = ({
   price,
   route,
 }: Scenario = {}) => {
-  const holds: CreateOrderHoldDto[] = []
-  const prices: OrderPriceRequestDto[] = []
+  const holds: CreateHoldDto[] = []
+  const prices: BookingPriceRequestDto[] = []
   const confirms: ConfirmOrderDto[] = []
   const released: string[] = []
   server.use(
@@ -231,8 +231,9 @@ describe('CheckoutView', () => {
   it('drops an add-on that stopped being offered and says so', async () => {
     const { user } = renderCheckout({
       price: (body) => {
-        const [only] = body.courts
-        return body.courts.length === 1 && only?.addOns.length === 1 && only.addOns[0]?.addOnId === RACKET_ID
+        const courts = body.courts ?? []
+        const [only] = courts
+        return courts.length === 1 && only?.addOns.length === 1 && only.addOns[0]?.addOnId === RACKET_ID
           ? failure(400, 'ADD_ON_NOT_OFFERED')
           : quoteOf(body)
       },
@@ -259,9 +260,7 @@ describe('CheckoutView', () => {
     })
 
     expect(await screen.findByText('Your time to finish ran out')).toBeInTheDocument()
-    expect(
-      screen.getByText('We released the courts. If they are still free, you can choose them again.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('We released the courts.')).toBeInTheDocument()
     expect(screen.getByRole('timer')).toHaveTextContent('0:00')
     expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Choose again' }))

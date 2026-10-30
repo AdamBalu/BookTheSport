@@ -18,7 +18,7 @@ import { server } from 'src/test/server'
 import { confirmedPath } from './checkout.selection'
 import { ConfirmedView } from './ConfirmedView'
 
-import type { MyOrderDto } from './orders.api'
+import type { MyOrderDto } from 'src/api/model'
 
 const renderConfirmed = (order: MyOrderDto | Response = confirmedOrder(37000)) => {
   const downloads: string[] = []

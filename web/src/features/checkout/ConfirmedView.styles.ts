@@ -4,6 +4,7 @@ import { enterAnimation, motion } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { QrCodeCard } from 'src/components/QrCodeCard'
 
 const { checkout, space } = mockupTokens
 
@@ -33,7 +34,7 @@ export const OkBadge = styled('span')(({ theme }) => ({
 
 // Phone: the code card, the details and the actions under each other. Desktop (mockup .card.cd-narrow.cd-split):
 // one card, the code on the left, details and actions on the right.
-// Several courts (G41): the codes side by side over the details, in the same card.
+// Several courts (G41): the details card alone, under the code cards.
 export const Body = styled('div', { shouldForwardProp: (prop) => prop !== 'several' })<{ several: boolean }>(
   ({ theme, several }) => ({
     display: 'contents',
@@ -48,17 +49,28 @@ export const Body = styled('div', { shouldForwardProp: (prop) => prop !== 'sever
       padding: theme.spacing(layout.section),
       borderRadius: theme.shape.borderRadius,
       backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: theme.vars.palette.shadow.container,
+      boxShadow: theme.vars.palette.shadow.card,
     },
   }),
 )
 
-// The courts' code cards: stacked on the phone, side by side on the desktop (G41).
-export const Codes = styled('div')(({ theme }) => ({
+// Several courts (G41, mockup .cd-narrow.stack-s): the code cards, the caption and the details card in one column.
+export const Narrow = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-  [theme.breakpoints.up('md')]: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  gap: theme.spacing(layout.section),
+  width: '100%',
+  maxWidth: px(checkout.narrowColumn),
+  margin: '0 auto',
+}))
+
+// G41: a court's code card keeps its own surface on the desktop too (the one-court card drops it inside its split).
+export const CourtCodeCard = styled(QrCodeCard)(({ theme }) => ({
+  [theme.breakpoints.up('md')]: {
+    padding: theme.spacing(layout.card),
+    backgroundColor: theme.vars.palette.background.paper,
+    boxShadow: theme.vars.palette.shadow.container,
+  },
 }))
 
 // Mockup .list; inside the desktop card it takes the canvas fill without a shadow.
