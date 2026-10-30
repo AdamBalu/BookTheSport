@@ -4,9 +4,9 @@ import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { ChevronDownIcon, ClockIcon } from 'src/components/icons/icons'
-import { StackCard } from 'src/components/StackCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 
+import { InfoCaption, InfoSection } from './PublicHomeDetails.styles'
 import {
   formatExceptionDates,
   formatMinuteRanges,
@@ -29,7 +29,7 @@ import { useHoursClock } from './useHoursClock'
 
 import type { PublicOpeningHoursDto } from 'src/api/model'
 
-// The mockup's hours card: today first with an open / closed badge (D7), "Celý týden" opens the week and exceptions.
+// The info card's hours: today first with an open / closed badge (D7), "Celý týden" opens the week and exceptions.
 export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) => {
   const { t, i18n } = useTranslation()
   const centre = useCentre()
@@ -41,7 +41,8 @@ export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) 
   const todayWeekday = isoWeekday(today.date)
   const closed = t('publicHome.hours.closed')
   return (
-    <StackCard component="section" aria-label={t('publicHome.hours.title')}>
+    <InfoSection aria-label={t('publicHome.hours.title')}>
+      <InfoCaption>{t('publicHome.hours.title')}</InfoCaption>
       <TodayRow>
         <TodayLabel>
           <ClockIcon />
@@ -99,6 +100,6 @@ export const PublicOpeningHours = ({ hours }: { hours: PublicOpeningHoursDto }) 
           </>
         )}
       </Expand>
-    </StackCard>
+    </InfoSection>
   )
 }

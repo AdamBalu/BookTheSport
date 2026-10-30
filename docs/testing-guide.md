@@ -34,10 +34,14 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 
 ### Public site and accounts (signed out, then as `test-customer`)
 
-- [ ] The home page is in the centre's own look: logo, colours and the photo carousel. Arrows move the photos, and the press effect is subtle.
-- [ ] Opening hours: "Celý týden" opens with an animation.
-- [ ] "Navigovat" shows the map preview and opens directions.
-- [ ] Footer pages: Obchodní podmínky, Provozní řád, Ochrana osobních údajů.
+- [ ] The home page puts booking first. Check:
+  - the centre's name and tagline, then "Rezervovat" with one tile per sport: "6 kurtů" and "● Dnes N volných", or a muted "Dnes plno" / "Dnes zavřeno";
+  - a whole tile, a muted one too, opens that sport's picker;
+  - on a phone the photo comes after the tiles; on a wide screen it sits beside them;
+  - on a very wide screen (2560 px) the page stops at the calendar's width and is centred, while the top bar stays full width.
+- [ ] Photos: the "1 / 3" counter and the arrows in the corner move the photos, and the press effect is subtle.
+- [ ] One info card holds hours, address and contact (three columns on a wide screen). "Celý týden" opens with an animation, and "Navigovat" beside the map thumbnail opens directions.
+- [ ] Documents close the page as quiet text links: Obchodní podmínky, Provozní řád, Ochrana osobních údajů.
 - [ ] "Přihlásit se" goes to the centre-styled Keycloak page. Try a wrong password, then the right one.
 - [ ] As `test-claimer`, signing in asks you to link the existing desk profile.
 - [ ] Profile shows name, phone and language, and editing saves with a toast. "← Domů" returns to the home page.

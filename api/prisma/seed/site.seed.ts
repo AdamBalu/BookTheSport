@@ -102,7 +102,7 @@ const SITES: readonly SiteSeed[] = [
     details: {
       tagline: 'Squash, badminton, padel a tenis v Brně-Jihu',
       description:
-        'Osm kurtů pod jednou střechou, půjčovna vybavení a kavárna. Rezervujte si kurt online a zaplaťte rovnou v telefonu.',
+        'Squash, badminton, padel, tenis, stolní tenis a pickleball pod jednou střechou. Rezervujte si čas online, platí se na recepci.',
       addressStreet: 'Jižní 1234/5',
       addressPostalCode: '639 00',
       addressCity: 'Brno',

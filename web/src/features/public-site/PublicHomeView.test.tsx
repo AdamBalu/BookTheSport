@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 import { motion } from 'src/app/motion'
 import { START_ROUTE } from 'src/app/routes'
 import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
+import { bookingHandlers } from 'src/test/mocks/booking.mock'
 import {
   jihPublicSite,
   publicSiteFailsHandler,
@@ -44,7 +45,7 @@ describe('PublicHomeView', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: jihCentre.name })).toBeInTheDocument()
     expect(screen.getByText('Squash, badminton, padel a tenis v Brně-Jihu')).toBeInTheDocument()
-    expect(screen.getByText(/Osm kurtů pod jednou střechou/)).toBeInTheDocument()
+    expect(screen.getByText(/platí se na recepci/)).toBeInTheDocument()
     const photos = within(screen.getByRole('region', { name: 'Photos of the centre' })).getAllByRole('img')
     expect(photos).toHaveLength(3)
     expect(photos[0]).toHaveAccessibleName('Photo of the centre 1 of 3')
@@ -140,16 +141,30 @@ describe('PublicHomeView', () => {
     expect(screen.queryByRole('button', { name: 'Next photo' })).not.toBeInTheDocument()
   })
 
-  it('keeps the arrows in place while pressed: centred by margins, so the press scale replaces no positioning', async () => {
+  it('counts the photos and keeps the arrows together in the corner, pressing in only by the press scale', async () => {
     renderHome(jihPublicSite)
 
+    expect(await screen.findByText('1 / 3')).toBeInTheDocument()
     for (const name of ['Previous photo', 'Next photo']) {
-      const arrow = await screen.findByRole('button', { name })
-      expect(arrow).toHaveStyle({ position: 'absolute', top: '0px', bottom: '0px' })
+      const arrow = screen.getByRole('button', { name })
       expect(getComputedStyle(arrow).transform).toMatch(/^(none)?$/u)
       const pressed = pressedTransforms(arrow)
       expect(pressed).toContain(`scale(${motion.pressScale.toString()})`)
       expect(pressed.every((transform) => /^(none|scale\([\d.]+\))$/u.test(transform))).toBe(true)
     }
+  })
+
+  it('puts booking first: the sport tiles come before the photos, the description and the details', async () => {
+    server.use(...bookingHandlers())
+    renderHome(jihPublicSite)
+
+    const tile = await screen.findByRole('link', { name: 'Book Squash' })
+    const photos = screen.getByRole('region', { name: 'Photos of the centre' })
+    const description = screen.getByText(/platí se na recepci/)
+    const place = screen.getByRole('region', { name: 'Address' })
+    const follows = (a: Element, b: Element) => a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING
+    expect(follows(tile, photos)).toBe(true)
+    expect(follows(photos, description)).toBe(true)
+    expect(follows(description, place)).toBe(true)
   })
 })

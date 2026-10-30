@@ -1,154 +1,82 @@
 import { Link } from 'react-router'
-import { Card } from '@mui/material'
-import { styled, type Theme } from '@mui/material/styles'
+import { styled } from '@mui/material/styles'
 
-import { focusRing, layout, px } from 'src/app/theme'
+import { focusRing, layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { SignInButton } from 'src/auth/SignInButton'
-import { ListSurface } from 'src/components/ListSurface.styles'
 
-const { space } = mockupTokens
+import { desktopUp, wideUp } from './publicHome.media'
+
+const { publicHome, space } = mockupTokens
 
 export const BarSignIn = styled(SignInButton)({ marginLeft: 'auto' })
 
-export const Busy = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-}))
-
-// Phone: the photos on top, then the centre; desktop (mockup .cd-hero): the centre left, the photos right.
-export const Hero = styled('section')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-  [theme.breakpoints.up('md')]: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gridTemplateAreas: '"text photos"',
+// Phone and tablet: identity, booking, the photo, the description, the info card and the texts under each other.
+// From 1280 px (mockup .ph-hero): the identity, description and booking left of the photo, which spans their height.
+export const Page = styled('div', { shouldForwardProp: (prop) => prop !== 'photos' })<{ photos: boolean }>(
+  ({ theme, photos }) => ({
+    display: 'flex',
+    flexDirection: 'column',
     gap: theme.spacing(layout.section),
-    alignItems: 'center',
-  },
-}))
+    minWidth: 0,
+    [desktopUp]: {
+      display: 'grid',
+      gap: theme.spacing(0, layout.section * 2),
+      gridTemplateColumns: photos ? 'minmax(0, 3fr) minmax(0, 2fr)' : 'minmax(0, 1fr)',
+      gridTemplateRows: 'auto auto 1fr auto auto',
+      gridTemplateAreas: photos
+        ? '"identity photos" "description photos" "booking photos" "details details" "texts texts"'
+        : '"identity" "description" "booking" "details" "texts"',
+    },
+    [wideUp]: photos ? { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' } : {},
+  }),
+)
 
-export const HeroText = styled('div')(({ theme }) => ({
-  gridArea: 'text',
+export const Identity = styled('div')(({ theme }) => ({
+  gridArea: 'identity',
   display: 'flex',
-  flexDirection: 'column',
+  alignItems: 'center',
   gap: theme.spacing(layout.gap),
   minWidth: 0,
   overflowWrap: 'anywhere',
-  [theme.breakpoints.up('md')]: { gap: theme.spacing(layout.section) },
 }))
 
-export const Identity = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-  minWidth: 0,
+// The phone's app bar already shows the logo (mockup .appbar); the identity carries it once the top bar takes over.
+export const IdentityLogo = styled('span')(({ theme }) => ({
+  display: 'none',
+  [theme.breakpoints.up('md')]: { display: 'flex' },
 }))
 
-// Phone: the cards under each other; desktop (mockup .grid3): one equal column per card the centre has.
-export const Details = styled('div')(({ theme }) => ({
-  display: 'grid',
-  alignItems: 'start',
-  gap: theme.spacing(layout.section),
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  [theme.breakpoints.up('md')]: {
-    gridTemplateColumns: 'none',
-    gridAutoFlow: 'column',
-    gridAutoColumns: 'minmax(0, 1fr)',
-  },
-}))
-
-export const PlaceCard = styled(Card)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-  minWidth: 0,
-})) as typeof Card
-
-export const MapFigure = styled('figure')(({ theme }) => ({
+export const Description = styled('p')(({ theme }) => ({
+  ...theme.typography.body1,
+  gridArea: 'description',
   margin: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(2),
-}))
-
-export const MapImage = styled('img')({
-  display: 'block',
-  width: '100%',
-  height: space.mapImageHeight,
-  borderRadius: tokens.space.radius,
-  objectFit: 'cover',
-})
-
-export const Attribution = styled('a')(({ theme }) => ({
-  ...theme.typography.legend,
-  alignSelf: 'flex-end',
-  display: 'inline-flex',
-  alignItems: 'center',
-  minHeight: tokens.space.minTarget,
+  maxWidth: publicHome.descriptionMaxWidth,
   color: theme.vars.palette.text.secondary,
-  ...focusRing(theme),
+  overflowWrap: 'anywhere',
+  [desktopUp]: { marginTop: theme.spacing(layout.gap) },
 }))
 
-export const PlaceRow = styled('div')(({ theme }) => ({
+// Mockup .ph-foot: the texts close the page as muted 44 px text links.
+export const TextLinks = styled('nav')(({ theme }) => ({
+  gridArea: 'texts',
   display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-}))
-
-export const Address = styled('address')({ fontStyle: 'normal', minWidth: 0, overflowWrap: 'anywhere' })
-
-// Mockup .list .item as a link: icon and text, the accent tint on hover.
-const rowLink = (theme: Theme) =>
-  ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: theme.spacing(6),
-    minHeight: space.listItemHeight,
-    padding: theme.spacing(7, layout.card),
-    ...theme.typography.body1,
-    color: theme.vars.palette.text.primary,
-    textDecoration: 'none',
-    transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
-    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-    '& > svg': { flex: '0 0 auto', color: theme.vars.palette.text.secondary },
-    '&:focus-visible': {
-      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
-      outlineOffset: px(-space.focusRing * 2),
-    },
-  }) as const
-
-export const ContactLink = styled('a')(({ theme }) => ({ ...rowLink(theme), overflowWrap: 'anywhere' }))
-
-// Phone: the texts as list rows with a chevron; desktop: a row of text buttons (mockup .row.wrap .btn.text.sm).
-export const TextLinks = styled(ListSurface)(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  [theme.breakpoints.up('md')]: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing(layout.gap),
-    backgroundColor: 'transparent',
-    boxShadow: 'none',
-    overflow: 'visible',
-    '& > * + *': { boxShadow: 'none' },
-  },
+  flexWrap: 'wrap',
+  gap: theme.spacing(0, 2),
+  margin: theme.spacing(0, -6),
+  [desktopUp]: { marginTop: theme.spacing(layout.section * 2) },
 }))
 
 export const TextLink = styled(Link)(({ theme }) => ({
-  ...rowLink(theme),
-  '& > span': { flex: 1 },
-  [theme.breakpoints.up('md')]: {
-    minHeight: tokens.space.minTarget,
-    padding: theme.spacing(0, 8),
-    borderRadius: space.controlRadius,
-    ...theme.typography.subtitle1,
-    color: theme.vars.palette.accentInk,
-    '& > svg': { display: 'none' },
-    ...focusRing(theme),
-  },
+  ...theme.typography.subtitle1,
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(0, 6),
+  borderRadius: space.controlRadius,
+  color: theme.vars.palette.text.secondary,
+  textDecoration: 'none',
+  transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint, color: theme.vars.palette.text.primary },
+  ...focusRing(theme),
 }))

@@ -489,10 +489,12 @@
       "courts_other": "{{count}} courts",
       "todayFree_one": "{{count}} free today",
       "todayFree_other": "{{count}} free today",
-      "todayFull": "full today",
-      "todayClosed": "closed today",
-      "line": "{{courts}} · {{today}}"
-    }
+      "todayFull": "Full today",
+      "todayClosed": "Closed today",
+      "book": "Book {{name}}",
+      "loading": "Loading sports…"
+    },
+    "photoCounter": "{{index}} / {{count}}"
   },
   "centreText": {
     "title": {

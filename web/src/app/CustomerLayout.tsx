@@ -27,6 +27,7 @@ import {
   BOOK_ROUTE,
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
+  HOME_ROUTE,
   MY_BOOKINGS_ROUTE,
   PROFILE_ROUTE,
   STAFF_HOME_ROUTE,
@@ -43,6 +44,8 @@ export const CustomerLayout = () => {
   // Checkout is a focused flow: the phone draws it without the tab bar (screen-booking-checkout).
   const { pathname } = useLocation()
   const focused = [CHECKOUT_START_ROUTE, CHECKOUT_ROUTE].some((route) => matchPath(route, pathname) !== null)
+  const wide = !focused && [BOOK_ROUTE, BOOK_ACTIVITY_ROUTE].some((route) => matchPath(route, pathname) !== null)
+  const page = matchPath(HOME_ROUTE, pathname) ? 'home' : wide ? 'wide' : 'column'
   const profile = me?.profile ?? null
   const isStaff = (me?.staff ?? null) !== null
   useApplyProfileLanguage(profile?.language)
@@ -75,7 +78,7 @@ export const CustomerLayout = () => {
         )}
         {guest && <SignInButton />}
       </TopBar>
-      <Main wide={!focused && [BOOK_ROUTE, BOOK_ACTIVITY_ROUTE].some((route) => matchPath(route, pathname) !== null)}>
+      <Main page={page}>
         <ShellOutlet />
       </Main>
       {auth.isAuthenticated && !focused && (

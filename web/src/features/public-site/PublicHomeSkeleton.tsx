@@ -3,43 +3,56 @@ import { Skeleton } from '@mui/material'
 
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-import { PhotoBox } from './HeroPhotos.styles'
-import { Busy, Details, Hero, HeroText, Identity, PlaceCard } from './PublicHomeView.styles'
+import { Section } from './ActivityCards.styles'
+import { ActivityTilesSkeleton } from './ActivityTilesSkeleton'
+import { PhotoBox, PhotoStrip } from './HeroPhotos.styles'
+import { ContactSection, InfoCard, InfoSection, PlaceRow } from './PublicHomeDetails.styles'
+import { Description, Identity, IdentityLogo, Page } from './PublicHomeView.styles'
 import { PublicOpeningHoursSkeleton } from './PublicOpeningHoursSkeleton'
 
-const { space } = mockupTokens
+const { publicHome, space } = mockupTokens
 const CONTACT_ROWS = 2
 
-// The page's shape while the details load: photo box, logo and name, description, the hours, address and contacts.
+// The page's shape while the details load: identity, the tiles, the photo, the description and the info card.
 export const PublicHomeSkeleton = () => {
   const { t } = useTranslation()
   return (
-    <Busy role="status" aria-busy="true" aria-label={t('common.loading')}>
-      <Hero as="div">
-        <PhotoBox>
+    <Page photos role="status" aria-busy="true" aria-label={t('common.loading')}>
+      <Identity>
+        <IdentityLogo>
+          <Skeleton variant="rounded" width={space.heroLogo} height={space.heroLogo} />
+        </IdentityLogo>
+        <Skeleton variant="text" width="50%" height={tokens.type.pageTitle.size * 2} />
+      </Identity>
+      <Section as="div">
+        <Skeleton variant="text" width="25%" height={tokens.type.cardTitle.size * 2} />
+        <ActivityTilesSkeleton />
+      </Section>
+      <PhotoBox>
+        <PhotoStrip>
           <Skeleton variant="rectangular" width="100%" height="100%" />
-        </PhotoBox>
-        <HeroText>
-          <Identity>
-            <Skeleton variant="rounded" width={space.heroLogo} height={space.heroLogo} />
-            <Skeleton variant="text" width="50%" height={tokens.type.pageTitle.size * 2} />
-          </Identity>
-          <Skeleton variant="text" />
-          <Skeleton variant="text" width="70%" />
-        </HeroText>
-      </Hero>
-      <Details>
+        </PhotoStrip>
+      </PhotoBox>
+      <Description as="div">
+        <Skeleton variant="text" />
+        <Skeleton variant="text" width="70%" />
+      </Description>
+      <InfoCard>
         <PublicOpeningHoursSkeleton />
-        <PlaceCard>
-          <Skeleton variant="rounded" height={space.mapImageHeight} />
-          <Skeleton variant="text" width="40%" />
-        </PlaceCard>
-        <PlaceCard>
+        <InfoSection as="div">
+          <PlaceRow>
+            <Skeleton variant="rounded" width={publicHome.mapThumb} height={publicHome.mapThumb} />
+            <Skeleton variant="text" width="50%" />
+          </PlaceRow>
+        </InfoSection>
+        <ContactSection as="div">
           {Array.from({ length: CONTACT_ROWS }, (_, row) => (
-            <Skeleton key={row} variant="text" />
+            <InfoSection as="div" key={row}>
+              <Skeleton variant="text" />
+            </InfoSection>
           ))}
-        </PlaceCard>
-      </Details>
-    </Busy>
+        </ContactSection>
+      </InfoCard>
+    </Page>
   )
 }

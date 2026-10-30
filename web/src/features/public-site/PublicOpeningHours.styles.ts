@@ -6,6 +6,8 @@ import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { StatusBadge } from 'src/components/StatusBadge'
 
+import { desktopUp } from './publicHome.media'
+
 const { hours, space } = mockupTokens
 
 // Mockup .row.between: the clock and today's hours left, the open / closed badge right.
@@ -21,7 +23,7 @@ export const TodayLabel = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   minWidth: 0,
-  '& > svg': { color: theme.vars.palette.text.secondary },
+  '& > svg': { color: theme.vars.palette.text.secondary, [desktopUp]: { display: 'none' } },
 }))
 
 // Mockup .btn.link with its chevron, which turns over while the week is open.

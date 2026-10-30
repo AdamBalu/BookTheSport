@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next'
 
 import { ChevronLeftIcon, ChevronRightIcon } from 'src/components/icons/icons'
 
-import { Dot, Dots, Photo, PhotoBox, PhotoStrip, StepButton } from './HeroPhotos.styles'
+import { Counter, Photo, PhotoBox, PhotoStrip, StepButton, Steps } from './HeroPhotos.styles'
 
 import type { ImageDto } from 'src/api/model'
 
-// The centre's photos in the hero's photo box: swipe or scroll, the arrows, or the keyboard on the focused strip.
+// The centre's photos (mockup .ph-photo): swipe or scroll, the arrows, or the keyboard on the focused strip.
 export const HeroPhotos = ({ photos }: { photos: ImageDto[] }) => {
   const { t } = useTranslation()
   const strip = useRef<HTMLDivElement>(null)
@@ -42,31 +42,27 @@ export const HeroPhotos = ({ photos }: { photos: ImageDto[] }) => {
       </PhotoStrip>
       {several && (
         <>
-          <StepButton
-            side="start"
-            aria-label={t('publicHome.previousPhoto')}
-            disabled={current === 0}
-            onClick={() => {
-              show(current - 1)
-            }}
-          >
-            <ChevronLeftIcon />
-          </StepButton>
-          <StepButton
-            side="end"
-            aria-label={t('publicHome.nextPhoto')}
-            disabled={current === photos.length - 1}
-            onClick={() => {
-              show(current + 1)
-            }}
-          >
-            <ChevronRightIcon />
-          </StepButton>
-          <Dots aria-hidden>
-            {photos.map((photo, index) => (
-              <Dot key={photo.url} current={index === current} />
-            ))}
-          </Dots>
+          <Counter aria-hidden>{t('publicHome.photoCounter', { index: current + 1, count: photos.length })}</Counter>
+          <Steps>
+            <StepButton
+              aria-label={t('publicHome.previousPhoto')}
+              disabled={current === 0}
+              onClick={() => {
+                show(current - 1)
+              }}
+            >
+              <ChevronLeftIcon />
+            </StepButton>
+            <StepButton
+              aria-label={t('publicHome.nextPhoto')}
+              disabled={current === photos.length - 1}
+              onClick={() => {
+                show(current + 1)
+              }}
+            >
+              <ChevronRightIcon />
+            </StepButton>
+          </Steps>
         </>
       )}
     </PhotoBox>

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
 import { PRIVACY_ROUTE, RULES_ROUTE, TERMS_ROUTE } from 'src/app/routes'
-import { ChevronRightIcon } from 'src/components/icons/icons'
 
 import { TextLink, TextLinks } from './PublicHomeView.styles'
 
@@ -17,11 +16,10 @@ export const CentreTextLinks = ({ site }: { site: PublicSiteDto }) => {
   ].filter((link) => link.present)
   if (links.length === 0) return null
   return (
-    <TextLinks as="nav" aria-label={t('publicHome.texts')}>
+    <TextLinks aria-label={t('publicHome.texts')}>
       {links.map((link) => (
         <TextLink key={link.to} to={link.to}>
-          <span>{link.label}</span>
-          <ChevronRightIcon />
+          {link.label}
         </TextLink>
       ))}
     </TextLinks>

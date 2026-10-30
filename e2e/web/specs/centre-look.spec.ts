@@ -213,7 +213,9 @@ test.describe('public home in the centre look (TEN-1, TEN-2, TEN-6, XC-24)', () 
     await expect(heading).toBeVisible()
     await expect(heading).toHaveCSS('font-family', /^"Manrope Variable"/)
     await expect(page.getByText('Squash, badminton, padel a tenis v Brně-Jihu')).toBeVisible()
-    await expect(page.getByText(/^Osm kurtů pod jednou střechou/)).toBeVisible()
+    await expect(
+      page.getByText(/^Squash, badminton, padel, tenis, stolní tenis a pickleball pod jednou střechou/),
+    ).toBeVisible()
     expect(await cssVar(page, '--mui-palette-primary-main')).toBe(context.look.palette.light.accent)
     expect(await cssVar(page, '--mui-palette-accentInk')).toBe(context.look.palette.light.accentInk)
 

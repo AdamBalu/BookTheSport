@@ -159,9 +159,6 @@ export const mockupTokens = {
     appBarHeight: 48,
     authColumnWidth: 440,
     heroLogo: 56,
-    heroPhotoPhone: 150,
-    heroPhotoDesktop: 240,
-    mapImageHeight: 120,
     readingColumnWidth: 720,
     check: 26,
     checkRadius: 8,
@@ -184,6 +181,34 @@ export const mockupTokens = {
   // The platform console (screen-platform-centres): the search field, the row menu, the subdomain input and the
   // restore dialog.
   console: { searchMaxWidth: 420, menuWidth: 280, subdomainMaxWidth: 260, restoreDialogWidth: 560 },
+  // The centre home (screen-public-home H1–H11): the sport tiles per size (phone, from 1280 px, from 1800 px; the
+  // calendar's breakpoints), the photo per size, its counter, the map thumbnails and the info rows; tablets from 768 px.
+  publicHome: {
+    tabletFrom: 768,
+    tileHeight: 76,
+    tileHeightDesktop: 88,
+    tileHeightWide: 104,
+    tileIcon: 44,
+    tileIconDesktop: 48,
+    tileIconWide: 56,
+    tileIconRadiusWide: 16,
+    tileGlyph: 24,
+    tileGlyphWide: 28,
+    availabilityDot: 8,
+    mutedDotOpacity: 0.5,
+    skeletonTiles: 6,
+    skeletonName: 18,
+    photoPhone: 200,
+    photoTablet: 280,
+    photoDesktopMin: 360,
+    counterHeight: 28,
+    counterRadius: 14,
+    mapThumb: 56,
+    mapThumbRadius: 12,
+    mapWidthDesktop: 120,
+    mapHeightDesktop: 88,
+    descriptionMaxWidth: '68ch',
+  },
   // The public opening-hours card (screen-public-home): .hrow, the "Dnes" badge, and the "Celý týden" .btn.link.
   hours: {
     rowHeight: 36,

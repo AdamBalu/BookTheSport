@@ -6,7 +6,7 @@ import { focusRing, layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { CentreHomeLink } from 'src/components/CentreHomeLink'
 
-const { space, type } = mockupTokens
+const { calendar, space, type } = mockupTokens
 
 export const Shell = styled('div')(({ theme }) => ({
   minHeight: '100dvh',
@@ -50,9 +50,12 @@ export const AccountLink = styled(NavLink)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
-// The booking picker breaks out of the 1120 px customer column up to 2080 px, centred (screen-booking-calendar C9).
-export const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'wide' })<{ wide: boolean }>(
-  ({ theme, wide }) => ({
+type MainPage = 'column' | 'wide' | 'home'
+
+// The booking picker breaks out of the 1120 px customer column up to 2080 px, centred (screen-booking-calendar C9);
+// the centre home uses the same cap with its own page padding from 1280 and 1800 px (screen-public-home H4–H9).
+export const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'page' })<{ page: MainPage }>(
+  ({ theme, page }) => ({
     flex: 1,
     width: '100%',
     display: 'flex',
@@ -60,10 +63,14 @@ export const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'wide
     gap: theme.spacing(layout.section),
     padding: theme.spacing(2, layout.card, layout.section),
     [theme.breakpoints.up('md')]: {
-      maxWidth: wide ? mockupTokens.calendar.pageMaxWidth : space.contentMaxWidth,
+      maxWidth: page === 'column' ? space.contentMaxWidth : calendar.pageMaxWidth,
       margin: '0 auto',
       padding: theme.spacing(14, 12, 18),
     },
+    ...(page === 'home' && {
+      [theme.breakpoints.up(calendar.horizontalFrom)]: { padding: theme.spacing(16, 16, 20) },
+      [theme.breakpoints.up(calendar.wideFrom)]: { padding: theme.spacing(20, 20, 24) },
+    }),
   }),
 )
 

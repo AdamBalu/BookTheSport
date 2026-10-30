@@ -8,12 +8,14 @@ import { PhoneAppBar } from 'src/components/PhoneAppBar'
 
 import { ActivityCards } from './ActivityCards'
 import { CentreTextLinks } from './CentreTextLinks'
+import { HeroPhotos } from './HeroPhotos'
 import { PublicHomeDetails } from './PublicHomeDetails'
 import { PublicHomeHero } from './PublicHomeHero'
 import { PublicHomeSkeleton } from './PublicHomeSkeleton'
-import { BarSignIn } from './PublicHomeView.styles'
+import { BarSignIn, Description, Page } from './PublicHomeView.styles'
 
-// screen-public-home with only the data a centre has (design §1): the activity cards above the hours (customer booking).
+// screen-public-home H1–H11, booking first: the identity, the sport tiles, the photos, the description, one info
+// card and the texts; only the data a centre has (design §1).
 export const PublicHomeView = () => {
   const auth = useAuth()
   const site = usePublicSiteGet()
@@ -28,12 +30,14 @@ export const PublicHomeView = () => {
       {site.isError && <ErrorView inline />}
       {site.isPending && <PublicHomeSkeleton />}
       {site.isSuccess && (
-        <>
+        <Page photos={site.data.photos.length > 0}>
           <PublicHomeHero site={site.data} />
           <ActivityCards />
+          {site.data.photos.length > 0 && <HeroPhotos photos={site.data.photos} />}
+          {site.data.description && <Description>{site.data.description}</Description>}
           <PublicHomeDetails site={site.data} hours={hours.data} hoursPending={hours.isPending} />
           <CentreTextLinks site={site.data} />
-        </>
+        </Page>
       )}
     </>
   )

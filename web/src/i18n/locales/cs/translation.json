@@ -493,13 +493,15 @@
       "courts_one": "{{count}} kurt",
       "courts_few": "{{count}} kurty",
       "courts_other": "{{count}} kurtů",
-      "todayFree_one": "dnes {{count}} volný",
-      "todayFree_few": "dnes {{count}} volné",
-      "todayFree_other": "dnes {{count}} volných",
-      "todayFull": "dnes plno",
-      "todayClosed": "dnes zavřeno",
-      "line": "{{courts}} · {{today}}"
-    }
+      "todayFree_one": "Dnes {{count}} volný",
+      "todayFree_few": "Dnes {{count}} volné",
+      "todayFree_other": "Dnes {{count}} volných",
+      "todayFull": "Dnes plno",
+      "todayClosed": "Dnes zavřeno",
+      "book": "Rezervovat {{name}}",
+      "loading": "Načítám sporty…"
+    },
+    "photoCounter": "{{index}} / {{count}}"
   },
   "centreText": {
     "title": {
