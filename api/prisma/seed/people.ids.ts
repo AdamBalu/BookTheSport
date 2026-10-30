@@ -16,4 +16,9 @@ export const PEOPLE_IDS = {
   jihDebt: 'c2000000-0000-4000-8000-000000000105',
   jihWatch: 'c2000000-0000-4000-8000-000000000106',
   martinKratky: 'c2000000-0000-4000-8000-000000000204',
+  // customers design §10.1 (ADR draft G): the blocked customer's jih and sever profiles and the duplicate's account
+  // profile (written by `identities.seed.ts`; the block and the desk twin by `customers.seed.ts`).
+  jihBlocked: 'c2000000-0000-4000-8000-000000000107',
+  jihDup: 'c2000000-0000-4000-8000-000000000108',
+  severBlocked: 'c2000000-0000-4000-8000-000000000109',
 } as const

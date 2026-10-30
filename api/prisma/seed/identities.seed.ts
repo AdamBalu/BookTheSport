@@ -12,6 +12,8 @@ export type TestUsername =
   | 'test-customer-limited'
   | 'test-customer-debt'
   | 'test-customer-watch'
+  | 'test-customer-blocked'
+  | 'test-customer-dup'
   | 'test-reception'
   | 'test-reception-refund'
   | 'test-centre-admin'
@@ -38,6 +40,8 @@ export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
   'test-customer-limited': identity('test-customer-limited', '104'),
   'test-customer-debt': identity('test-customer-debt', '105'),
   'test-customer-watch': identity('test-customer-watch', '106'),
+  'test-customer-blocked': identity('test-customer-blocked', '107'),
+  'test-customer-dup': identity('test-customer-dup', '108'),
   'test-reception': identity('test-reception', '201'),
   'test-reception-refund': identity('test-reception-refund', '202'),
   'test-centre-admin': identity('test-centre-admin', '203'),
@@ -54,6 +58,8 @@ const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName
   'test-customer-limited': { firstName: 'Tomáš', lastName: 'Pokorný' },
   'test-customer-debt': { firstName: 'Petr', lastName: 'Dlužník' },
   'test-customer-watch': { firstName: 'Lucie', lastName: 'Malá' },
+  'test-customer-blocked': { firstName: 'Petr', lastName: 'Dvořák' },
+  'test-customer-dup': { firstName: 'Tomas', lastName: 'Cerny' },
   'test-reception': { firstName: 'Test', lastName: 'Reception' },
   'test-reception-refund': { firstName: 'Test', lastName: 'ReceptionRefund' },
   'test-centre-admin': { firstName: 'Test', lastName: 'CentreAdmin' },
@@ -219,6 +225,21 @@ const PROFILES: readonly ProfileSeed[] = [
   bookingCustomer(PEOPLE_IDS.jihLimited, 'test-customer-limited', '+420604200104'),
   bookingCustomer(PEOPLE_IDS.jihDebt, 'test-customer-debt', '+420604200105'),
   bookingCustomer(PEOPLE_IDS.jihWatch, 'test-customer-watch', '+420604200106'),
+  // customers design §10.1 (ADR draft G): the block is at jih only (customers.seed.ts), so the sever profile shows it is
+  // per centre; the duplicate shares its phone with the desk profile Tomáš Černý (customers.seed.ts).
+  bookingCustomer(PEOPLE_IDS.jihBlocked, 'test-customer-blocked', '+420604200107'),
+  {
+    id: PEOPLE_IDS.severBlocked,
+    centreId: CENTRE_IDS.sever,
+    username: 'test-customer-blocked',
+    emailNormalized: TEST_IDENTITIES['test-customer-blocked'].email,
+    phoneE164: '+421905200107',
+    phoneRaw: '+421 905 200 107',
+    language: Language.en,
+    person: ACCOUNT_NAMES['test-customer-blocked'],
+    signUpConsents: true,
+  },
+  bookingCustomer(PEOPLE_IDS.jihDup, 'test-customer-dup', '+420731222333'),
   {
     // A desk profile without an account: the filler bookings of the booking seed.
     id: PEOPLE_IDS.martinKratky,

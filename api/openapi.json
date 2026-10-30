@@ -752,8 +752,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -761,8 +763,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -1048,8 +1051,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -1057,8 +1062,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -1381,8 +1387,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -1390,8 +1398,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -1811,8 +1820,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -1820,8 +1831,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -2049,8 +2061,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -2058,8 +2072,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -2788,8 +2803,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -2797,8 +2814,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -3334,8 +3352,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -3343,8 +3363,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -4089,8 +4110,10 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 100,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -4098,8 +4121,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -4459,6 +4483,8 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 50,
               "type": "number"
             }
@@ -4468,8 +4494,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           }
         ],
@@ -4737,6 +4764,8 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000,
               "default": 20,
               "type": "number"
             }
@@ -4746,8 +4775,9 @@
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 0,
               "default": 0,
-              "type": "number"
+              "type": "integer"
             }
           }
         ],
@@ -5510,7 +5540,21 @@
           "REFUND_TARGET_UNAVAILABLE",
           "INVALID_CANCELLATION_TIERS",
           "WATCH_NOT_NEEDED",
-          "WATCH_LIMIT_REACHED"
+          "WATCH_LIMIT_REACHED",
+          "INVALID_SEARCH_QUERY",
+          "CUSTOMER_MERGED",
+          "MERGE_SAME_PROFILE",
+          "MERGE_BOTH_SIGNED_IN",
+          "MERGE_ACCOUNT_ON_DUPLICATE",
+          "CUSTOMER_FIELD_OWNED_BY_ACCOUNT",
+          "CUSTOMER_NOTE_LIMIT",
+          "GROUP_NOT_GRANTABLE",
+          "GROUP_MEMBERSHIP_MANAGED",
+          "NOT_A_DUPLICATE_PAIR",
+          "BOOKING_BLOCKED",
+          "SUPPORT_REQUEST_OPEN",
+          "SUPPORT_GRANT_NOT_PENDING",
+          "SUPPORT_GRANT_NOT_ACTIVE"
         ]
       },
       "ErrorDto": {

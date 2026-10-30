@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common'
+
+import { AuditModule } from '../audit/audit.module'
+import { AuthModule } from '../auth/auth.module'
+import { BookingModule } from '../booking/booking.module'
+import { CustomerModule } from '../customer/customer.module'
+import { LoggingModule } from '../logging/logging.module'
+import { PricingModule } from '../pricing/pricing.module'
+import { TenancyModule } from '../tenancy/tenancy.module'
+
+/**
+ * The staff-facing customer desk (customers design §4): search and list, the card, desk writes, duplicates and merge,
+ * and the centre admin's support grants. Its own module, so booking (which imports `CustomerModule`) and the desk never
+ * form a cycle. T1 lands the skeleton; T2–T7 add their controllers and providers here.
+ */
+@Module({
+  imports: [AuditModule, AuthModule, BookingModule, CustomerModule, LoggingModule, PricingModule, TenancyModule],
+})
+export class CustomerDeskModule {}

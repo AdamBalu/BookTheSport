@@ -162,11 +162,11 @@ module.exports = {
     {
       name: 'pricing-public-surface',
       comment:
-        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the validity rule and the default group are reachable (AppModule imports the module).',
+        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the validity rule, the default group and the membership grants (customers design §2.4) are reachable (AppModule imports the module).',
       severity: 'error',
       from: { path: '^src/(?!pricing/|app\\.module\\.ts$)' },
       to: {
-        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|customer-groups/(group-validity|default-group))\\.ts$)',
+        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|customer-groups/(group-validity|default-group|group-memberships\\.service))\\.ts$)',
       },
     },
     {
@@ -187,11 +187,55 @@ module.exports = {
     {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, and the default booking rules (for PlatformCentresService.create and the seed) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
-      from: { path: '^src/(?!booking/)' },
+      from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
         path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules)\\.ts$)',
+      },
+    },
+    {
+      name: 'booking-public-surface-desk',
+      comment:
+        'customers design §7.2, §9: the customer desk reaches booking through the same surface plus the customer bookings reader and the booking merge step (the step only from the merge module, booking-merge-step-binding).',
+      severity: 'error',
+      from: { path: '^src/customer-desk/' },
+      to: {
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules|customer-summary/customer-bookings\\.reader|merge/booking-profile-merge)\\.ts$)',
+      },
+    },
+    {
+      name: 'booking-merge-step-binding',
+      comment:
+        'customers design §7.3: the booking merge step is listed in the one fixed PROFILE_MERGE_STEPS array of profile-merge.module.ts, which imports its class file only (as ADR-0038 binds closure impact).',
+      severity: 'error',
+      from: { path: '^src/customer-desk/(?!merge/profile-merge\\.module\\.ts$)' },
+      to: { path: '^src/booking/merge/booking-profile-merge\\.ts$' },
+    },
+    {
+      name: 'customer-desk-public-surface',
+      comment:
+        'customers design §9: outside src/customer-desk/ only the module (AppModule) and the merge step port (the steps later cards add) are reachable.',
+      severity: 'error',
+      from: { path: '^src/(?!customer-desk/|app\\.module\\.ts$)' },
+      to: { path: '^src/customer-desk/(?!(customer-desk\\.module|merge/profile-merge\\.port)\\.ts$)' },
+    },
+    {
+      name: 'customer-search-query-pure',
+      comment:
+        'customers design §2.2, §9: the search query classifier and the support grant state derivation are pure: no Nest, no Prisma, no generated client, no other source file.',
+      severity: 'error',
+      from: { path: '^src/customer-desk/(search/search-query|support/support-grant-state)\\.ts$' },
+      to: { path: '^(src/|generated|node_modules/@nestjs|node_modules/@prisma)' },
+    },
+    {
+      name: 'merge-steps-inject-nothing',
+      comment:
+        'customers design §7.3: a merge step injects nothing (the transaction is an argument) and imports only the port, the booking status helpers and the client type, so no module cycle forms.',
+      severity: 'error',
+      from: { path: '^src/booking/merge/booking-profile-merge\\.ts$' },
+      to: {
+        path: '^(node_modules/@nestjs/|src/(?!(customer-desk/merge/profile-merge\\.port|booking/bookings/booking-status|prisma/prisma\\.client)\\.ts$))',
       },
     },
     {

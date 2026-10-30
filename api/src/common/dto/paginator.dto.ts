@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { IsNumber, IsOptional, Max, Min } from 'class-validator'
+import { IsInt, IsOptional, Max, Min } from 'class-validator'
 
 export interface Paginator<T> {
   data: T[]
@@ -38,17 +38,19 @@ export function GetPaginatedDto<T>(ResourceClass: new () => T) {
 
 /** Base class of every paginated list query DTO: `class ProductsQuery extends PaginatedQuery { ...filters }`. */
 export class PaginatedQuery {
-  @ApiProperty({ required: false, default: 100, type: Number })
+  // Whole numbers only, and at least one row per page: 0 made `pageCount` infinite, 1.5 a fractional offset.
+  @ApiProperty({ required: false, default: 100, type: 'integer', minimum: 1, maximum: 1000 })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @Max(1000)
   pageSize = 100
 
-  @ApiProperty({ required: false, default: 0, type: Number })
+  @ApiProperty({ required: false, default: 0, type: 'integer', minimum: 0 })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
   @Min(0)
   pageNumber = 0
 }

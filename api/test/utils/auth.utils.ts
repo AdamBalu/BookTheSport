@@ -16,6 +16,8 @@ const REALM_ROLES: Readonly<Record<TestUsername, readonly string[]>> = {
   'test-customer-limited': [],
   'test-customer-debt': [],
   'test-customer-watch': [],
+  'test-customer-blocked': [],
+  'test-customer-dup': [],
   'test-reception': ['staff'],
   'test-reception-refund': ['staff'],
   'test-centre-admin': ['staff'],

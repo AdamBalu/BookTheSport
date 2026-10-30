@@ -51,8 +51,33 @@
 
 ### Design decisions
 
+- T1: `app_customer_search` (migration `20261030134620_customers`) drives each query shape through one index, gated by one-time filters, and applies every criterion afterwards in `matched`. Name tokens use the trigram index; a 2-character prefix uses a `[lo, lo || U+10FFFF)` range on the `COLLATE "C"` prefix indexes, because a LIKE with a parameter pattern gets no btree range. Phone fragments and the e-mail fragment use their trigram indexes. PostgreSQL < 18 plans a SQL function body generically, so `$1 IS NULL OR …` would never become an index condition. T2's `EXPLAIN` assertion (§5.3) is the check on this.
+- T1: the semantics T2 builds on:
+  - A query of exactly one name token and nothing else also matches that token as an e-mail fragment (`email_alt`).
+  - No criterion at all lists every live profile (the list without `q`). The search service must not call the function when every token was dropped.
+  - Identifier hits (number, exact phone, exact e-mail, QR) resolve a merged profile to its survivor. Name and fragment hits skip merged profiles.
+  - `word_start`: every name token starts a word (after a space or a hyphen). It is false for phone and e-mail hits.
+  - Tier 2 orders by the latest visit, then by word start, then by folded last name, first name and id.
+  - `today` and `recent` look only at the bookings of the hit profiles (`IN (ranked)`). Scanning the whole 90-day window per call was not needed.
+- T1: `bts_customer_search` on the existing dev cluster was created by a one-off as the cluster owner (`CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS; GRANT bts_customer_search TO bookthesport;`), not by the migration. Reason: ADR-0010 says no migration creates roles, and BYPASSRLS needs a superuser, which production's migration role is not. The migration asserts the role and refuses to run without it, as `20261029184852_identity_writer_provisioned` does. `pg-global-setup.ts` now requires the role, and `pglite-db.ts` creates it.
+- T1: the trigram indexes on plain columns and `booking_centre_starts` are also declared in `schema.prisma` (`type: Gin`, `ops: raw(...)`, `map:`). Without that, the drift check generated `DROP INDEX` for them. Expression and partial indexes are invisible to the diff. The drift check (`migrate dev --create-only`) is now empty.
+- T1: `NoStoreInterceptor` is already on `WalkInController`. `POST /customers/walk-in` answers a customer's contact, and it is the desk's "Nový zákazník" path (§7.6). The T2/T3 controllers add the same `@UseInterceptors(NoStoreInterceptor)`.
+- T1: `PersonalDataAccessService` writes `createdAt` from the api clock, not the database default, so the 5-minute window (`CARD_VIEW_COALESCE_MS`) and a frozen test clock agree. `recordSupport` resolves the platform admin's `UserAccount` by token subject. T7 may switch that to the actor context's support grant.
+- T1: the seed's new account profiles are `jihBlocked` (…107), `jihDup` (…108) and `severBlocked` (…109) in `PEOPLE_IDS`. The block, Tomáš Černý and the other customers fixtures are T4's (`CUSTOMER_IDS`).
+
 ### Deviations
+
+- T1: `src/customer-desk/config.ts` is not shipped. knip (unused file) and the dependency-cruiser `no-orphans` rule both refuse a file nothing imports. The first of T2/T3 to land creates it with §4's full constant list, and the second rebases onto it.
+- T1: §3.3's `StaffMember |o--o{ CustomerGroupMembership : grants` is not drawn in diagram 1. The ERD conventions draw a foreign key into another diagram as an attribute only, so diagram 2 shows `grantedByStaffId`, and Choice 52 says so. The existing `SupportGrant` lines now carry their nullable cardinality (`UserAccount |o--o{ SupportGrant : requests`, `StaffMember |o--o{ SupportGrant : approves`, `UserAccount |o--o{ PersonalDataAccess`).
+- T1: `app_customer_search` takes one parameter more than §5.2: `p_today date`, after `p_group_id`. The group filter needs the centre's local date, and the function cannot derive it without reading `centre.timezone`, which is outside its column grants.
+- T1: `customer-constraints.e2e-spec.ts` is in the curated `test:e2e:pg` list, because it maps a unique violation by index name. The new `test/customer/profile-helpers.e2e-spec.ts` covers `CustomerProfileLock`, `OnlineStandingService` and `mergedProfileIds`, which have no route yet.
+- T1: `test/utils/auth.utils.ts` (realm roles) and `tenancy-invariants.e2e-spec.ts` (`IDENTITY_PROFILES`) gain the two new users and three profiles. Their types require it.
 
 ### Tradeoffs
 
+- T1: the fold is `SET search_path`-pinned, so PostgreSQL never inlines it. The index side is precomputed. The query side folds each token once, plus each candidate row on the trigram recheck and the name sort. T2's performance spec measures it.
+
 ### Open questions
+
+- T1: `PaginatedQuery` is fixed, but `StaffQueryDto` and `CentreSnapshotQueryDto` override `pageSize` with `@IsNumber()`. class-validator then drops the inherited `@IsInt()`, so those two lists still accept `pageSize=1.5`. Owner: staff and platform-administration (a one-word fix each).
+- T1: production needs `bts_customer_search` (NOLOGIN BYPASSRLS, the migration role a member) and the extensions `pg_trgm`, `unaccent` and `btree_gin` before `20261030134620_customers` deploys. Owner: hosting, with the production checklist.

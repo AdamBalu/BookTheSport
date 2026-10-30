@@ -2,7 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PrismaPGlite } from 'pglite-prisma-adapter'
 import { PGlite } from '@electric-sql/pglite'
+import { btree_gin } from '@electric-sql/pglite/contrib/btree_gin'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
+import { unaccent } from '@electric-sql/pglite/contrib/unaccent'
 
 import { createPrismaClient, ExtendedPrismaClient } from '../src/prisma/prisma.client'
 import { SessionLock } from '../src/prisma/session-lock'
@@ -15,7 +18,8 @@ const MIGRATIONS_DIR = join(__dirname, '..', 'prisma', 'migrations')
  * NOLOGIN here: PGlite has one superuser session, so RLS is exercised through `SET LOCAL ROLE bts_app`.
  */
 const PROVISION_ROLES =
-  'CREATE ROLE bts_app NOLOGIN; CREATE ROLE bts_platform NOLOGIN BYPASSRLS; CREATE ROLE bts_identity_writer NOLOGIN;'
+  'CREATE ROLE bts_app NOLOGIN; CREATE ROLE bts_platform NOLOGIN BYPASSRLS; CREATE ROLE bts_identity_writer NOLOGIN; ' +
+  'CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS;'
 
 /** Applies every committed migration.sql in order — tests always run on the exact schema prod will get. */
 async function applyMigrations(db: PGlite): Promise<void> {
@@ -49,7 +53,7 @@ const pgliteSessionLock = (client: ExtendedPrismaClient): SessionLock => ({
  * released by Prisma's `$disconnect()`, so `close` closes it (else "Jest did not exit...").
  */
 export async function createPgliteTestDb(): Promise<TestDb> {
-  const pglite = new PGlite({ extensions: { btree_gist } }) // in-memory, isolated per call
+  const pglite = new PGlite({ extensions: { btree_gin, btree_gist, pg_trgm, unaccent } }) // in-memory, isolated per call
   await pglite.exec(PROVISION_ROLES)
   await applyMigrations(pglite)
   const adapter = new PrismaPGlite(pglite)

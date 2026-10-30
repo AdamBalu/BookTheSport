@@ -434,6 +434,37 @@ describe('MeController', () => {
         await seedIdentities(db)
       }
     })
+
+    it('never claims, hints at or counts a merged desk profile (customers §7.1)', async () => {
+      const email = 'merged-claim@example.com'
+      const merged = await db.customerProfile.create({
+        data: {
+          centreId: CENTRE_IDS.jih,
+          emailNormalized: email,
+          phoneE164: '+420603777888',
+          phoneRaw: '603 777 888',
+          language: 'cs',
+          mergedIntoId: WALK_IN_PROFILE,
+          mergedAt: new Date('2026-10-30T09:00:00Z'),
+          people: { create: { firstName: 'Sloučená', lastName: 'Zákaznice' } },
+        },
+      })
+      const header = getAuthHeader('test-reception-refund', { email })
+      const me = await api().get(jih(ME_PATH)).set(header)
+      expect(me.body).toEqual(expect.objectContaining({ profile: null, claimableProfile: false }))
+      const res = await api()
+        .post(jih(PROFILE))
+        .set(header)
+        .send({ ...onboarding, phone: '603 777 888' })
+      expect(res.status).toBe(201)
+      expect(res.body).toEqual(
+        expect.objectContaining({ email, phone: '+420603777888', claimed: false, deskProfileHint: false }),
+      )
+      expect(res.body.id).not.toBe(merged.id)
+      expect(await db.customerProfile.findUniqueOrThrow({ where: { id: merged.id } })).toEqual(
+        expect.objectContaining({ userAccountId: null, mergedIntoId: WALK_IN_PROFILE, emailNormalized: email }),
+      )
+    })
   })
 
   describe(`[PATCH] ${PROFILE}`, () => {

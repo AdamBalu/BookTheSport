@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { CUSTOMERS_TAG, WALK_IN_PATH } from '../../src/customer/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -93,6 +95,33 @@ describe('WalkInController', () => {
         code: 'EMAIL_TAKEN',
         message: 'A customer with this e-mail already exists here.',
       })
+    })
+
+    it('takes an e-mail that only a merged profile holds (customers §7.1), and is never cached', async () => {
+      const email = 'merged-walk-in@example.com'
+      await db.customerProfile.create({
+        data: {
+          centreId: CENTRE_IDS.jih,
+          emailNormalized: email,
+          language: 'cs',
+          mergedIntoId: PEOPLE_IDS.walkIn,
+          mergedAt: new Date('2026-10-30T09:00:00Z'),
+        },
+      })
+      const res = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Iva', lastName: 'Nová', phone: '777 999 111', email })
+      expect(res.status).toBe(201)
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(res.body).toEqual(expect.objectContaining({ email, phone: '+420777999111' }))
+      const again = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Iva', lastName: 'Nová', phone: '777 999 111', email })
+      expect(again.status).toBe(409)
+      expect(again.headers['cache-control']).toBe('no-store')
+      expect(again.body.code).toBe('EMAIL_TAKEN')
     })
 
     it('answers 400 INVALID_PHONE', async () => {

@@ -9,6 +9,7 @@ import { CentreModule } from './centre/centre.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
 import { CustomerModule } from './customer/customer.module'
+import { CustomerDeskModule } from './customer-desk/customer-desk.module'
 import { DocumentsModule } from './documents/documents.module'
 import { FilesModule } from './files/files.module'
 import { HealthModule } from './health/health.module'
@@ -36,6 +37,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     CatalogueModule,
     CentreModule,
     CustomerModule,
+    CustomerDeskModule,
     DocumentsModule,
     FilesModule,
     HealthModule,

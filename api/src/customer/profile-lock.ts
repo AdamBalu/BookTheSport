@@ -1,0 +1,49 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { CustomerProfile } from '../../generated/prisma'
+import { ErrorCodeEnum } from '../common/dto/error.dto'
+import { AppException } from '../common/exceptions/app.exception'
+import { ExtendedPrismaClient } from '../prisma/prisma.client'
+
+/** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+/** A profile that is not merged, read after its shared lock was granted. */
+export type LiveProfile = CustomerProfile & { mergedIntoId: null }
+
+const lockKey = (profileId: string) => `customer:${profileId}`
+
+/**
+ * The profile lock protocol (customers design §6.1, ADR draft B): a merge takes `exclusive` on both profiles; every desk
+ * write that attaches a row to a profile takes `share` before its first read. A desk write racing a merge therefore
+ * lands before it (and is moved) or waits and answers `CUSTOMER_MERGED`. Transaction-scoped advisory locks only.
+ */
+@Injectable()
+export class CustomerProfileLock {
+  /** Exclusive locks on every profile, in sorted order, so two crossed merges never deadlock. */
+  async exclusive(tx: TenantTx, profileIds: readonly string[]): Promise<void> {
+    for (const id of [...new Set(profileIds)].sort()) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey(id)}, 0))`
+    }
+  }
+
+  /**
+   * The shared lock, then the profile as it is now: gone or foreign → 404 (P2025 through the global filter); merged →
+   * 409 `CUSTOMER_MERGED` with the survivor's id.
+   */
+  async share(tx: TenantTx, profileId: string): Promise<LiveProfile> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey(profileId)}, 0))`
+    const profile = await tx.customerProfile.findUniqueOrThrow({ where: { id: profileId } })
+    if (profile.mergedIntoId !== null) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CUSTOMER_MERGED,
+        'This customer was merged into another profile.',
+        [profile.mergedIntoId],
+      )
+    }
+    return { ...profile, mergedIntoId: null }
+  }
+}

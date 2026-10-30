@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — customer-booking
+Last updated: 2026-10-30 — customers
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -22,15 +22,17 @@ erDiagram
   Centre ||--o{ SupportGrant : grants
   UserAccount ||--o{ StaffMember : "works as"
   UserAccount |o--o{ CustomerProfile : "signs in to"
-  UserAccount ||--o{ SupportGrant : receives
-  StaffMember ||--o{ SupportGrant : issues
+  UserAccount |o--o{ SupportGrant : requests
+  StaffMember |o--o{ SupportGrant : approves
   CustomerProfile ||--|{ Person : "holds people"
   CustomerProfile |o--o{ CustomerProfile : "merged into"
   CustomerProfile ||--o{ CustomerNote : has
   StaffMember ||--o{ CustomerNote : writes
   StaffMember |o--o{ CustomerProfile : blocks
+  CustomerProfile ||--o{ CustomerDuplicateDismissal : "is dismissed as duplicate"
+  StaffMember ||--o{ CustomerDuplicateDismissal : dismisses
   CustomerProfile ||--o{ PersonalDataAccess : "is subject of"
-  UserAccount ||--o{ PersonalDataAccess : performs
+  UserAccount |o--o{ PersonalDataAccess : performs
   SupportGrant |o--o{ PersonalDataAccess : authorises
   UserAccount |o--o{ AuditLogEntry : performs
   UserAccount |o--o{ CentreSnapshot : requests
@@ -108,9 +110,12 @@ erDiagram
   SupportGrant {
     uuid id PK
     uuid centreId FK
-    uuid grantedByStaffId FK
-    uuid granteeAccountId FK
-    timestamptz validUntil
+    uuid granteeAccountId FK "the requesting platform admin"
+    string reason
+    timestamptz approvedAt "nullable = not yet approved"
+    timestamptz validUntil "approvedAt + at most 72 h"
+    uuid grantedByStaffId FK "nullable until approved"
+    timestamptz declinedAt
     timestamptz revokedAt
   }
   UserAccount {
@@ -135,21 +140,22 @@ erDiagram
   CustomerProfile {
     uuid id PK
     uuid centreId FK
-    uuid userAccountId FK "nullable = walk-in; UK with centreId"
-    uuid mergedIntoId FK "nullable"
+    uuid userAccountId FK "nullable = desk profile; UK with centreId"
+    uuid mergedIntoId FK "nullable; always a live profile (chains flattened)"
+    timestamptz mergedAt "set iff mergedIntoId"
     string customerNumber UK "per centre; default from customer_number_seq, imported kept"
-    string emailNormalized UK "lower-cased and trimmed (CHECK), per centre, partial, nullable"
-    string phoneE164 "libphonenumber, centre default region, indexed, not unique"
+    string emailNormalized UK "per centre among unmerged profiles (partial)"
+    string phoneE164 "indexed, trigram-indexed, not unique"
     string phoneRaw "as entered or imported"
     Language language
     BookingPickMode preferredPickMode
     bool trustedPayLater
     timestamptz bookingLimitLiftedAt
-    uuid blockedByStaffId FK "nullable; pending: customers (CUS-7)"
-    timestamptz blockedAt "manual block, nullable; pending: customers (CUS-7)"
-    string blockReason "pending: customers (CUS-7)"
-    timestamptz lastActivityAt "from source last visit on import"
-    timestamptz anonymisedAt
+    uuid blockedByStaffId FK "nullable"
+    timestamptz blockedAt "manual block, nullable"
+    string blockReason "staff-internal"
+    timestamptz lastActivityAt "pending: customer-data-gdpr"
+    timestamptz anonymisedAt "pending: customer-data-gdpr"
   }
   Person {
     uuid id PK
@@ -165,15 +171,23 @@ erDiagram
     uuid centreId FK
     uuid customerProfileId FK
     uuid authorStaffId FK
+    string text "1-500, plain"
   }
   PersonalDataAccess {
     bigint id PK
     uuid centreId FK
-    uuid actorAccountId FK
+    uuid actorAccountId FK "nullable, SetNull"
     uuid customerProfileId FK
-    uuid documentId FK "nullable"
-    uuid supportGrantId FK "nullable"
+    uuid documentId FK "nullable, pending: document access"
+    uuid supportGrantId FK "nullable, set for support_view"
     DataAccessKind kind
+  }
+  CustomerDuplicateDismissal {
+    int id PK
+    uuid centreId FK
+    uuid profileAId FK "the smaller id"
+    uuid profileBId FK "UK with profileAId"
+    uuid dismissedByStaffId FK
   }
   AuditLogEntry {
     bigint id PK
@@ -315,7 +329,7 @@ erDiagram
     uuid centreId FK
     uuid groupId FK
     uuid customerProfileId FK
-    uuid verifiedByStaffId FK "nullable, pending: student-status"
+    uuid grantedByStaffId FK "nullable; staff who granted or verified at the desk"
     uuid membershipId FK "nullable, pending: passes"
     GroupMembershipSource source
     StudentCardType cardType "nullable, pending: student-status"
@@ -857,13 +871,14 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
-| SupportGrant | `centre_support_grant` | A time-limited grant from the centre admin to one platform admin to see customer data. Every use is logged in PersonalDataAccess. | XC-20 |
+| SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
 | UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
 | StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Invitation, activation (first 2FA sign-in) and last sign-in for the staff screen (Choice 23). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
-| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). A merge points the duplicate at the survivor. GDPR deletion anonymises the profile in place. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-14, CUS-1, CUS-4, GDPR-1–4, PLT-4 |
+| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
 | Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
-| CustomerNote | `customer_note` | Staff notes on the customer card. Soft-deleted. | CUS-2 |
-| PersonalDataAccess | `audit_personal_data_access` | Append-only log of every staff view, hover, export, document download and support access of personal data. | XC-16, CUS-5, XC-20, XC-25 (document access) |
+| CustomerNote | `customer_note` | Staff notes on the customer card: plain text, author, date. Soft-deleted. | CUS-2 |
+| PersonalDataAccess | `audit_personal_data_access` | Append-only log of staff and support views of a customer's personal data: card opens (once per actor and profile per 5 minutes), every support read with its grant; later hovers, exports and document downloads. | XC-16, CUS-5, XC-20, XC-25 |
+| CustomerDuplicateDismissal | `customer_duplicate_dismissal` | A pair of profiles staff marked as not duplicates, so the suggestion does not return. | CUS-4 |
 | AuditLogEntry | `audit_log_entry` | Append-only log of staff and platform actions on bookings, money, customers and settings, with old and new values. A null `centre_id` means a platform action (seen by platform admins only). | ADM-5, XC-26, XC-11 |
 | NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key makes sending exactly-once per event (for example one closure e-mail per booking). The payload holds ids only. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
 | Activity | `catalogue_activity` | A bookable sport. Holds the granularity (slot, min/max, offered lengths), the customer horizon and the pick modes; payment methods, pay-later, cancellation policy and desk-only flag arrive with their cards. Archived, never deleted. | RES-1, RES-4, BKG-14, BKG-3, BKG-5, PAS-1 |
@@ -1032,6 +1047,14 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 48. **A watch stores a named part of the day**, not a free time range. Alternative: the approved `fromTime` / `toTime`. Why: the mockup offers three fixed parts; minutes would invite ranges nobody can pick.
 49. **The QR token is unique per centre**, not globally. Why: a single-centre restore (XC-6) must not collide with rows of another database; check-in always knows the centre.
 50. **One centre-wide cancellation policy in v1.** Alternative: `Activity.cancellationPolicyId` now. Why: not drawn; the column stays pending (Choice 33).
+51. **Search folds through one immutable function in expression indexes** (`app_search_fold`), with `btree_gin` putting `centre_id` into each trigram index. Alternative: a stored search column, or one global trigram index. Why: one definition with nothing to keep in sync, and a centre's search never scans other centres' rows.
+52. **`CustomerGroupMembership.grantedByStaffId`** replaces the pending `verifiedByStaffId`. Why: manual grants and desk verifications are both desk grants; one column answers "who" for both (the card's "ověřila Petra K."). Drawn as an attribute in diagram 2 only, as every foreign key into another diagram is.
+53. **A support grant starts as the platform admin's request** (`reason`, `approvedAt`, `declinedAt`; `grantedByStaffId` null until approved). Alternative: the centre admin types the grantee's e-mail. Why: the grant binds the requester's own account, never an e-mail (ADR-0018), and the centre admin cannot list platform admins.
+54. **Duplicate dismissals are their own table.** Alternative: a flag on the profile. Why: "not a duplicate" is a fact about a pair, and a third profile with the same phone must still be suggested.
+55. **E-mail is unique among unmerged profiles only** (partial unique). Why: a merged duplicate keeps its row as evidence without blocking the survivor from taking its e-mail.
+56. **A merge moves ownership and leaves evidence.** Mutable rows that belong to the customer re-point to the survivor; append-only rows and the duplicate's self person stay and are reached through `mergedIntoId`. Alternative: re-point everything, or union at every reader. Why: append-only tables cannot be updated by design, and eligibility, debt, strikes and prices must see one profile without each reader knowing about merges.
+57. **Booking today and last visit are derived from bookings**, not stored. Alternative: maintain `lastActivityAt` on every booking write. Why: no second source of truth; `lastActivityAt` keeps its approved GDPR meaning and arrives with that card.
+58. **`CustomerNote.text`** is added (the approved block listed keys only).
 
 ## Notes for implementation
 
@@ -1041,7 +1064,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
   - A constraint violation (23P01) answers 409.
   - A second exclusion constraint stops published PriceLists for the same activity and filter from overlapping on `daterange`.
 - **Other hand-SQL:**
-  - Partial uniques: one default group per centre; one `self` Person per profile; `emailNormalized` unique per centre; one active gateway account per provider; one ledger account per owner.
+  - Partial uniques: one default group per centre; one `self` Person per profile; `emailNormalized` unique per centre among unmerged profiles; one active gateway account per provider; one ledger account per owner.
   - CHECK constraints: Product kind columns; ledger account owner per kind; `cardsUsed <= cardsDeclared`; every window has start before end.
   - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up.
   - Search: `pg_trgm` + `unaccent` indexes on Person names, plus `phoneE164`, `emailNormalized` and customer number (CUS-1).

@@ -29,6 +29,11 @@ type AuditedEntity =
   | 'PriceList'
   | 'CentreSettings'
   | 'CancellationPolicy'
+  // customers (design §6.3, ADR draft E): ids, dates, enums, booleans and field names only, never personal values.
+  | 'CustomerProfile'
+  | 'CustomerGroupMembership'
+  | 'CustomerNote'
+  | 'SupportGrant'
 
 type AuditValues = Record<string, unknown>
 

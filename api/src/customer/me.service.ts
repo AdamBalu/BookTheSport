@@ -15,6 +15,7 @@ import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
 import { ConsentService } from './consent.service'
+import { LIVE_PROFILE } from './live-profile'
 import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyProfileDto } from './me.dto'
 import { MeMapper, ProfileWithSelf } from './me.mapper'
 import { normalizePhone, phoneRegionFor } from './phone'
@@ -197,7 +198,10 @@ export class MeService {
   }
 
   private findOwnProfile(userAccountId: string): Promise<ProfileWithSelf | null> {
-    return this.txHost.tx.customerProfile.findFirst({ where: { userAccountId }, include: PROFILE_INCLUDE })
+    return this.txHost.tx.customerProfile.findFirst({
+      where: { userAccountId, ...LIVE_PROFILE },
+      include: PROFILE_INCLUDE,
+    })
   }
 
   private async requireOwnProfile(user: AuthenticatedUser): Promise<{ profile: ProfileWithSelf; accountId: string }> {
@@ -215,14 +219,14 @@ export class MeService {
     const email = normalizeEmail(user.email)
     if (!user.emailVerified || !email) return null
     return this.txHost.tx.customerProfile.findFirst({
-      where: { centreId: this.centre().id, userAccountId: null, emailNormalized: email },
+      where: { centreId: this.centre().id, userAccountId: null, emailNormalized: email, ...LIVE_PROFILE },
       select: { id: true, phoneE164: true },
     })
   }
 
   private async findUnclaimedByPhone(phoneE164: string): Promise<boolean> {
     const match = await this.txHost.tx.customerProfile.findFirst({
-      where: { centreId: this.centre().id, userAccountId: null, phoneE164 },
+      where: { centreId: this.centre().id, userAccountId: null, phoneE164, ...LIVE_PROFILE },
       select: { id: true },
     })
     return match !== null
@@ -230,7 +234,10 @@ export class MeService {
 
   /** The e-mail is held by a profile another account claimed (its sign-in e-mail has since changed). */
   private async assertEmailFree(emailNormalized: string): Promise<void> {
-    const holder = await this.txHost.tx.customerProfile.findFirst({ where: { emailNormalized }, select: { id: true } })
+    const holder = await this.txHost.tx.customerProfile.findFirst({
+      where: { emailNormalized, ...LIVE_PROFILE },
+      select: { id: true },
+    })
     if (holder) throw emailHeldElsewhere()
   }
 
@@ -276,7 +283,7 @@ export class MeService {
     const email = normalizeEmail(user.email)
     if (!user.emailVerified || !email || profile.emailNormalized === email) return
     const clash = await this.txHost.tx.customerProfile.findFirst({
-      where: { emailNormalized: email, id: { not: profile.id } },
+      where: { emailNormalized: email, id: { not: profile.id }, ...LIVE_PROFILE },
       select: { id: true },
     })
     if (clash) {

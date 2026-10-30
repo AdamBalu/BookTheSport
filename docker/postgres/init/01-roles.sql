@@ -8,3 +8,9 @@ CREATE ROLE bts_app LOGIN PASSWORD 'bts_app';
 CREATE ROLE bts_platform LOGIN BYPASSRLS PASSWORD 'bts_platform';
 -- bts_identity_writer: owner of the SECURITY DEFINER app_sync_user_account; never logs in (ADR-0018 draft).
 CREATE ROLE bts_identity_writer NOLOGIN NOBYPASSRLS;
+-- bts_customer_search: owner of the SECURITY DEFINER app_customer_search (customers design §5); never logs in, reads
+-- only the columns the search needs, and filters by app.centre_id itself. BYPASSRLS needs a superuser, so it is
+-- provisioned here, never by a migration; the owner must be a member for the ownership change. An older volume needs
+-- both statements by hand, as the owner: migration 20261030134620_customers refuses to run without them.
+CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS;
+GRANT bts_customer_search TO CURRENT_USER;

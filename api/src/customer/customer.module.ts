@@ -8,6 +8,8 @@ import { ConsentService } from './consent.service'
 import { MeController } from './me.controller'
 import { MeMapper } from './me.mapper'
 import { MeService } from './me.service'
+import { OnlineStandingService } from './online-standing'
+import { CustomerProfileLock } from './profile-lock'
 import { WalkInController } from './walk-in.controller'
 import { WalkInMapper } from './walk-in.mapper'
 import { WalkInService } from './walk-in.service'
@@ -15,7 +17,16 @@ import { WalkInService } from './walk-in.service'
 @Module({
   imports: [AuthModule, IdentityModule, LoggingModule, TenancyModule],
   controllers: [MeController, WalkInController],
-  providers: [MeService, MeMapper, ConsentService, WalkInService, WalkInMapper],
-  exports: [ConsentService],
+  providers: [
+    MeService,
+    MeMapper,
+    ConsentService,
+    WalkInService,
+    WalkInMapper,
+    CustomerProfileLock,
+    OnlineStandingService,
+  ],
+  // The shared profile helpers of customers design §7.1: the desk, booking and later online sale paths use them.
+  exports: [ConsentService, CustomerProfileLock, OnlineStandingService],
 })
 export class CustomerModule {}

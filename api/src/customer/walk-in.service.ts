@@ -9,6 +9,7 @@ import { uniqueViolationFields } from '../common/exceptions/unique-violation'
 import { normalizeEmail } from '../identity/user-account.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore } from '../tenancy/centre-context.store'
+import { LIVE_PROFILE } from './live-profile'
 import { normalizePhone, phoneRegionFor } from './phone'
 import { CreateWalkInDto, WalkInCustomerDto } from './walk-in.dto'
 import { WalkInMapper } from './walk-in.mapper'
@@ -34,7 +35,7 @@ export class WalkInService {
     const emailNormalized = body.email === undefined ? null : normalizeEmail(body.email)
     if (emailNormalized) {
       const holder = await this.txHost.tx.customerProfile.findFirst({
-        where: { emailNormalized },
+        where: { emailNormalized, ...LIVE_PROFILE },
         select: { id: true },
       })
       if (holder) throw emailTaken()

@@ -55,15 +55,15 @@ enum Language {
 /// Platform-level tenant root (XC-1, XC-4): no RLS, the runtime role bts_app reads it only (ADR-0010).
 /// suspendedAt is set iff status = suspended (hand-SQL CHECK centre_suspension_consistent; PLT-2).
 model Centre {
-  id                   String                    @id @default(uuid(7)) @db.Uuid
-  slug                 String                    @unique
-  customDomain         String?                   @unique @map("custom_domain")
+  id                   String                       @id @default(uuid(7)) @db.Uuid
+  slug                 String                       @unique
+  customDomain         String?                      @unique @map("custom_domain")
   name                 String
-  status               CentreStatus              @default(active)
+  status               CentreStatus                 @default(active)
   currency             Currency
-  defaultLanguage      Language                  @map("default_language")
-  timezone             String                    @default("Europe/Prague")
-  suspendedAt          DateTime?                 @map("suspended_at") @db.Timestamptz(3)
+  defaultLanguage      Language                     @map("default_language")
+  timezone             String                       @default("Europe/Prague")
+  suspendedAt          DateTime?                    @map("suspended_at") @db.Timestamptz(3)
   site                 CentreSite?
   staffMembers         StaffMember[]
   customerProfiles     CustomerProfile[]
@@ -97,6 +97,10 @@ model Centre {
   bookingEvents        BookingEvent[]
   bookingWatches       BookingWatch[]
   notifications        NotificationOutbox[]
+  customerNotes        CustomerNote[]
+  duplicateDismissals  CustomerDuplicateDismissal[]
+  personalDataAccesses PersonalDataAccess[]
+  supportGrants        SupportGrant[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -372,17 +376,19 @@ enum ConsentSource {
 /// Platform-level (no RLS): bts_app reads only and writes through app_sync_user_account (ADR-0010, ADR-0018 draft).
 /// email is lower-cased and trimmed, CHECK-constrained (ERD Choice 22).
 model UserAccount {
-  id               String            @id @default(uuid(7)) @db.Uuid
-  keycloakSubject  String            @unique @map("keycloak_subject")
-  email            String            @unique
-  firstName        String?           @map("first_name")
-  lastName         String?           @map("last_name")
+  id               String               @id @default(uuid(7)) @db.Uuid
+  keycloakSubject  String               @unique @map("keycloak_subject")
+  email            String               @unique
+  firstName        String?              @map("first_name")
+  lastName         String?              @map("last_name")
   staffMemberships StaffMember[]
   customerProfiles CustomerProfile[]
   auditLogEntries  AuditLogEntry[]
   snapshots        CentreSnapshot[]
   restores         CentreRestore[]
   bookingEvents    BookingEvent[]
+  dataAccesses     PersonalDataAccess[]
+  supportGrants    SupportGrant[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -394,20 +400,25 @@ model UserAccount {
 
 /// Tenant-scoped (ADR-0004): the api's staff authorisation source (ERD Choice 2). Deactivated, never deleted.
 model StaffMember {
-  id               String      @id @default(uuid(7)) @db.Uuid
-  centreId         String      @map("centre_id") @db.Uuid
-  userAccountId    String      @map("user_account_id") @db.Uuid
+  id               String                       @id @default(uuid(7)) @db.Uuid
+  centreId         String                       @map("centre_id") @db.Uuid
+  userAccountId    String                       @map("user_account_id") @db.Uuid
   role             StaffRole
-  canRefund        Boolean     @default(false) @map("can_refund")
-  canExport        Boolean     @default(false) @map("can_export")
-  invitationSentAt DateTime?   @map("invitation_sent_at") @db.Timestamptz(3)
-  activatedAt      DateTime?   @map("activated_at") @db.Timestamptz(3)
-  lastSignInAt     DateTime?   @map("last_sign_in_at") @db.Timestamptz(3)
-  deactivatedAt    DateTime?   @map("deactivated_at") @db.Timestamptz(3)
-  centre           Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  userAccount      UserAccount @relation(fields: [userAccountId], references: [id], onDelete: Restrict)
+  canRefund        Boolean                      @default(false) @map("can_refund")
+  canExport        Boolean                      @default(false) @map("can_export")
+  invitationSentAt DateTime?                    @map("invitation_sent_at") @db.Timestamptz(3)
+  activatedAt      DateTime?                    @map("activated_at") @db.Timestamptz(3)
+  lastSignInAt     DateTime?                    @map("last_sign_in_at") @db.Timestamptz(3)
+  deactivatedAt    DateTime?                    @map("deactivated_at") @db.Timestamptz(3)
+  centre           Centre                       @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  userAccount      UserAccount                  @relation(fields: [userAccountId], references: [id], onDelete: Restrict)
   createdOrders    Order[]
   createdBookings  Booking[]
+  blockedProfiles  CustomerProfile[]
+  notes            CustomerNote[]
+  dismissals       CustomerDuplicateDismissal[]
+  grantedGroups    CustomerGroupMembership[]
+  supportGrants    SupportGrant[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -423,23 +434,35 @@ model StaffMember {
 /// Tenant-scoped (ADR-0004): the customer at one centre. Walk-in and imported profiles have no account until claimed
 /// (ADR-0008). customerNumber defaults from the global customer_number_seq
 /// (it can collide with an imported numeric number; the import card decides); emailNormalized and phoneE164 are CHECK-constrained.
+/// Live = mergedIntoId null (customers design §2.1). Hand-SQL: partial unique customer_profile_email_live (e-mail unique
+/// among live profiles); CHECKs customer_profile_block and customer_profile_merge; trigram indexes for the search.
 model CustomerProfile {
-  id                   String                    @id @default(uuid(7)) @db.Uuid
-  centreId             String                    @map("centre_id") @db.Uuid
-  userAccountId        String?                   @map("user_account_id") @db.Uuid
-  customerNumber       String                    @default(dbgenerated("(nextval('customer_number_seq'::regclass))::text")) @map("customer_number")
-  emailNormalized      String?                   @map("email_normalized")
-  phoneE164            String?                   @map("phone_e164")
-  phoneRaw             String?                   @map("phone_raw")
+  id                   String                       @id @default(uuid(7)) @db.Uuid
+  centreId             String                       @map("centre_id") @db.Uuid
+  userAccountId        String?                      @map("user_account_id") @db.Uuid
+  customerNumber       String                       @default(dbgenerated("(nextval('customer_number_seq'::regclass))::text")) @map("customer_number")
+  emailNormalized      String?                      @map("email_normalized")
+  phoneE164            String?                      @map("phone_e164")
+  phoneRaw             String?                      @map("phone_raw")
   language             Language
   /// BKG-5 (customer-booking design §2.6): pay later whatever the activity or group; set on the customer card.
-  trustedPayLater      Boolean                   @default(false) @map("trusted_pay_later")
+  trustedPayLater      Boolean                      @default(false) @map("trusted_pay_later")
   /// BKG-7: strikes before this instant no longer count; written by staff (customers card).
-  bookingLimitLiftedAt DateTime?                 @map("booking_limit_lifted_at") @db.Timestamptz(3)
+  bookingLimitLiftedAt DateTime?                    @map("booking_limit_lifted_at") @db.Timestamptz(3)
   /// BKG-14: the account's remembered pick mode; null = the activity's default.
-  preferredPickMode    BookingPickMode?          @map("preferred_pick_mode")
-  centre               Centre                    @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  userAccount          UserAccount?              @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
+  preferredPickMode    BookingPickMode?             @map("preferred_pick_mode")
+  /// CUS-4: the live survivor this duplicate was merged into (chains flattened); set iff mergedAt.
+  mergedIntoId         String?                      @map("merged_into_id") @db.Uuid
+  mergedAt             DateTime?                    @map("merged_at") @db.Timestamptz(3)
+  /// CUS-7: the staff block of online booking and sale at this centre; all three set or all null. The reason is staff-internal.
+  blockedAt            DateTime?                    @map("blocked_at") @db.Timestamptz(3)
+  blockReason          String?                      @map("block_reason")
+  blockedByStaffId     String?                      @map("blocked_by_staff_id") @db.Uuid
+  centre               Centre                       @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  userAccount          UserAccount?                 @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
+  mergedInto           CustomerProfile?             @relation("ProfileMerge", fields: [centreId, mergedIntoId], references: [centreId, id], onDelete: Restrict)
+  mergedProfiles       CustomerProfile[]            @relation("ProfileMerge")
+  blockedByStaff       StaffMember?                 @relation(fields: [centreId, blockedByStaffId], references: [centreId, id], onDelete: Restrict)
   people               Person[]
   consents             ConsentRecord[]
   documents            Document[]
@@ -448,6 +471,10 @@ model CustomerProfile {
   bookings             Booking[]
   watches              BookingWatch[]
   notifications        NotificationOutbox[]
+  notes                CustomerNote[]
+  dataAccesses         PersonalDataAccess[]
+  dismissalsAsA        CustomerDuplicateDismissal[] @relation("DismissalProfileA")
+  dismissalsAsB        CustomerDuplicateDismissal[] @relation("DismissalProfileB")
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -457,10 +484,126 @@ model CustomerProfile {
 
   @@unique([centreId, userAccountId])
   @@unique([centreId, customerNumber])
-  @@unique([centreId, emailNormalized])
   @@unique([centreId, id])
   @@index([centreId, phoneE164])
+  @@index([centreId, mergedIntoId])
+  // Trigram indexes of the search (customers design §3.2), created by the migration's hand-SQL with btree_gin for
+  // centre_id; declared here so the schema diff keeps them.
+  @@index([centreId(ops: raw("uuid_ops")), phoneE164(ops: raw("gin_trgm_ops"))], map: "customer_profile_phone_trgm", type: Gin)
+  @@index([centreId(ops: raw("uuid_ops")), emailNormalized(ops: raw("gin_trgm_ops"))], map: "customer_profile_email_trgm", type: Gin)
   @@map("customer_profile")
+}
+
+/// Tenant-scoped (ADR-0004): a staff note on the customer card (CUS-2), plain text, never edited. Soft-deleted
+/// (SOFT_DELETE_MODELS, ERD Choice 7). Hand-SQL: CHECK customer_note_text (1–500 characters).
+model CustomerNote {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  centreId          String          @map("centre_id") @db.Uuid
+  customerProfileId String          @map("customer_profile_id") @db.Uuid
+  authorStaffId     String          @map("author_staff_id") @db.Uuid
+  text              String
+  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  profile           CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  authorStaff       StaffMember     @relation(fields: [centreId, authorStaffId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, customerProfileId, createdAt])
+  @@map("customer_note")
+}
+
+/// Tenant-scoped (ADR-0004): one pair of profiles staff marked as not duplicates (CUS-4, ERD Choice 54), stored ordered.
+/// Hand-SQL: CHECK customer_duplicate_dismissal_order (profileAId < profileBId).
+model CustomerDuplicateDismissal {
+  id                 Int             @id @default(autoincrement())
+  centreId           String          @map("centre_id") @db.Uuid
+  profileAId         String          @map("profile_a_id") @db.Uuid
+  profileBId         String          @map("profile_b_id") @db.Uuid
+  dismissedByStaffId String          @map("dismissed_by_staff_id") @db.Uuid
+  centre             Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  profileA           CustomerProfile @relation("DismissalProfileA", fields: [centreId, profileAId], references: [centreId, id], onDelete: Restrict)
+  profileB           CustomerProfile @relation("DismissalProfileB", fields: [centreId, profileBId], references: [centreId, id], onDelete: Restrict)
+  dismissedByStaff   StaffMember     @relation(fields: [centreId, dismissedByStaffId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, profileAId, profileBId])
+  @@map("customer_duplicate_dismissal")
+}
+
+enum DataAccessKind {
+  card_view
+  hover_view
+  export
+  document_download
+  support_view
+
+  @@map("data_access_kind")
+}
+
+/// Tenant-scoped (ADR-0004), append-only for bts_app (no UPDATE/DELETE, ADR draft C): who viewed whose personal data
+/// (XC-16, CUS-5, XC-20). No content, only who, whom, kind and grant. actorAccountId is a plain FK with SetNull like
+/// AuditLogEntry (UserAccount is hard-deleted, ERD Choice 7).
+model PersonalDataAccess {
+  id                BigInt          @id @default(autoincrement())
+  centreId          String          @map("centre_id") @db.Uuid
+  actorAccountId    String?         @map("actor_account_id") @db.Uuid
+  customerProfileId String          @map("customer_profile_id") @db.Uuid
+  supportGrantId    String?         @map("support_grant_id") @db.Uuid
+  kind              DataAccessKind
+  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  actorAccount      UserAccount?    @relation(fields: [actorAccountId], references: [id], onDelete: SetNull)
+  profile           CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  supportGrant      SupportGrant?   @relation(fields: [centreId, supportGrantId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@index([centreId, customerProfileId, createdAt])
+  @@index([centreId, actorAccountId, customerProfileId, createdAt])
+  @@map("audit_personal_data_access")
+}
+
+/// Tenant-scoped (ADR-0004): a platform admin's request for access to one centre's customer data, approved by the
+/// centre admin for at most 72 h (XC-20, ERD Choice 53). States are derived from the timestamps, never stored.
+/// granteeAccountId is a plain FK with SetNull (UserAccount is hard-deleted). Hand-SQL: CHECK centre_support_grant_shape.
+model SupportGrant {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  centreId         String               @map("centre_id") @db.Uuid
+  granteeAccountId String?              @map("grantee_account_id") @db.Uuid
+  reason           String
+  approvedAt       DateTime?            @map("approved_at") @db.Timestamptz(3)
+  validUntil       DateTime?            @map("valid_until") @db.Timestamptz(3)
+  grantedByStaffId String?              @map("granted_by_staff_id") @db.Uuid
+  declinedAt       DateTime?            @map("declined_at") @db.Timestamptz(3)
+  revokedAt        DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  centre           Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  granteeAccount   UserAccount?         @relation(fields: [granteeAccountId], references: [id], onDelete: SetNull)
+  grantedByStaff   StaffMember?         @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
+  dataAccesses     PersonalDataAccess[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, granteeAccountId])
+  @@map("centre_support_grant")
 }
 
 /// Tenant-scoped (ADR-0004): a human attendee owned by a profile (XC-25). Version 1 has exactly one `self` person per
@@ -858,9 +1001,12 @@ model CustomerGroupMembership {
   validFrom         DateTime              @map("valid_from") @db.Date
   validUntil        DateTime?             @map("valid_until") @db.Date
   revokedAt         DateTime?             @map("revoked_at") @db.Timestamptz(3)
+  /// The staff member who granted or verified it at the desk (ERD Choice 52); null for customer, import and membership rows.
+  grantedByStaffId  String?               @map("granted_by_staff_id") @db.Uuid
   centre            Centre                @relation(fields: [centreId], references: [id], onDelete: Restrict)
   group             CustomerGroup         @relation(fields: [centreId, groupId], references: [centreId, id], onDelete: Restrict)
   profile           CustomerProfile       @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  grantedByStaff    StaffMember?          @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1322,6 +1468,8 @@ model Booking {
   @@index([centreId, resourceId, startsAt])
   @@index([centreId, bookerProfileId, startsAt])
   @@index([centreId, status, holdExpiresAt])
+  // The customer search's today and last-90-days bookings (customers design §3.2).
+  @@index([centreId, startsAt], map: "booking_centre_starts")
   @@map("booking")
 }
 
