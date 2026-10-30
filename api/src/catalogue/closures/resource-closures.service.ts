@@ -80,24 +80,23 @@ export class ResourceClosuresService {
       skip: query.pageNumber * query.pageSize,
     })
     const total = await this.txHost.tx.resourceClosure.count({ where })
-    // The port counts one window at a time; one call per row of the page, in the request transaction.
-    const data: ResourceClosureDto[] = []
-    for (const closure of closures) {
-      const affectedBookingCount = await this.impact.countAffected(this.txHost.tx, this.windowOf(closure))
-      data.push(this.toDto(closure, affectedBookingCount))
-    }
-    return { data, total }
+    // One batched count for the page, in the request transaction.
+    const counts = await this.impact.countAffectedMany(
+      this.txHost.tx,
+      closures.map((closure) => this.windowOf(closure)),
+    )
+    return { data: closures.map((closure, i) => this.toDto(closure, counts[i] ?? 0)), total }
   }
 
   /** The dialog's banner: the total of active bookings the window overlaps, read-only. */
   async getImpact(query: ClosureImpactQueryDto): Promise<ClosureImpactDto> {
     const instants = this.instantsOf(query)
     await this.resources.get(query.resourceId)
-    if (query.excludeClosureId !== undefined) await this.getActive(query.excludeClosureId)
+    const edited = query.excludeClosureId !== undefined ? await this.getActive(query.excludeClosureId) : null
     const window: ClosureWindow = {
       resourceId: query.resourceId,
       ...instants,
-      ...(query.excludeClosureId !== undefined ? { excludeClosureId: query.excludeClosureId } : {}),
+      ...(edited !== null ? { excludeClosureId: edited.id } : {}),
     }
     return { affectedBookingCount: await this.impact.countAffected(this.txHost.tx, window) }
   }
@@ -139,14 +138,14 @@ export class ResourceClosuresService {
       reason: dto.reason,
     })
     if (JSON.stringify(previous) === JSON.stringify(next)) {
-      const window = { ...this.windowOf(existing), excludeClosureId: closureId }
+      const window = { ...this.windowOf(existing), excludeClosureId: existing.id }
       return this.toDto(existing, await this.impact.countAffected(this.txHost.tx, window))
     }
     await this.checkResource(dto.resourceId)
-    if (await this.overlaps(dto.resourceId, instants, closureId)) throw overlap()
+    if (await this.overlaps(dto.resourceId, instants, existing.id)) throw overlap()
     const updated = await this.txHost.tx.resourceClosure
       .update({
-        where: { centreId_id: { centreId: existing.centreId, id: closureId } },
+        where: { centreId_id: { centreId: existing.centreId, id: existing.id }, deletedAt: null },
         data: this.mapper.mutateResourceClosureFromDto(dto, { ...instants, updatedBy: this.scope.updatedBy() }),
       })
       .catch((err: unknown) => rethrowOverlap(err, NO_OVERLAP_CONSTRAINT, overlap))
@@ -157,7 +156,7 @@ export class ResourceClosuresService {
     )
     await this.audit.record(this.txHost.tx, {
       entityType: 'ResourceClosure',
-      entityId: closureId,
+      entityId: existing.id,
       oldValues: { ...previous },
       newValues: { ...this.mapper.mapResourceClosureToAudit(updated) },
     })
@@ -166,13 +165,18 @@ export class ResourceClosuresService {
 
   /** Soft delete: the closure stops counting (and, once bookings exist, stops flagging them, design §2.7). */
   async delete(closureId: string): Promise<void> {
+    await this.catalogue.lock()
     const existing = await this.getActive(closureId)
     if (existing.endsAt.getTime() <= Date.now()) throw closurePast()
-    await this.txHost.tx.resourceClosure.softDelete({ centreId_id: { centreId: existing.centreId, id: closureId } })
-    await this.impact.closureRemoved(this.txHost.tx, closureId)
+    // `deletedAt: null` again: a concurrent delete that won makes this one P2025 → 404, never a second entry.
+    await this.txHost.tx.resourceClosure.softDelete({
+      centreId_id: { centreId: existing.centreId, id: existing.id },
+      deletedAt: null,
+    })
+    await this.impact.closureRemoved(this.txHost.tx, existing.id)
     await this.audit.record(this.txHost.tx, {
       entityType: 'ResourceClosure',
-      entityId: closureId,
+      entityId: existing.id,
       oldValues: { ...this.mapper.mapResourceClosureToAudit(existing) },
       newValues: null,
     })

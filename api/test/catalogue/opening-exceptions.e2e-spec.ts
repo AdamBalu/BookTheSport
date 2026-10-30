@@ -229,6 +229,14 @@ describe('OpeningExceptionsController', () => {
       })
       const holiday = body({ resourceId: null, kind: 'public_holiday', dateFrom: day(30), dateTo: day(30) })
       expect((await post(holiday).expect(201)).body).toEqual({ id: expect.any(String), ...holiday })
+      // A public holiday with shortened hours, like the seeded 8–20 ones.
+      const shortened = {
+        ...holiday,
+        dateFrom: day(31),
+        dateTo: day(31),
+        range: { opensMinute: 480, closesMinute: 1200 },
+      }
+      expect((await post(shortened).expect(201)).body).toEqual({ id: expect.any(String), ...shortened })
     })
 
     it.each([
@@ -281,8 +289,9 @@ describe('OpeningExceptionsController', () => {
 
     it('maps the exclusion constraint (23P01, Prisma P2039) to 409 OPENING_EXCEPTION_OVERLAP when the pre-check misses', async () => {
       await post(body()).expect(201)
-      skipPreCheck()
+      const spy = skipPreCheck()
       expect((await post(body()).expect(409)).body).toEqual(OVERLAP)
+      expect(spy).toHaveBeenCalledTimes(1)
       expect(
         await inCentre(db, CENTRE_IDS.jih, (tx) =>
           tx.openingException.count({ where: { resourceId: HOURS_IDS.squashKurt1 } }),
@@ -366,8 +375,9 @@ describe('OpeningExceptionsController', () => {
       const second = await createdId({ dateFrom: day(20), dateTo: day(21) })
       await patch(first, body({ dateTo: day(12) })).expect(200)
       expect((await patch(second, body({ dateFrom: day(12), dateTo: day(21) })).expect(409)).body).toEqual(OVERLAP)
-      skipPreCheck()
+      const spy = skipPreCheck()
       expect((await patch(second, body({ dateFrom: day(12), dateTo: day(21) })).expect(409)).body).toEqual(OVERLAP)
+      expect(spy).toHaveBeenCalledTimes(1)
     })
 
     it('answers 409 OPENING_EXCEPTION_PAST for an exception that ended, and 404 for a deleted or unknown one', async () => {
@@ -379,6 +389,20 @@ describe('OpeningExceptionsController', () => {
       await patch(id, body()).expect(404)
       await patch(UNKNOWN_ID, body()).expect(404)
       expect(await hoursAuditEntries(db)).toHaveLength(2)
+    })
+  })
+
+  describe('canonical ids', () => {
+    it('an upper-case path id writes the row id: lower-case in the audit entries', async () => {
+      const id = await createdId()
+      await patch(id.toUpperCase(), body({ dateTo: day(12) })).expect(200)
+      await remove(id.toUpperCase()).expect(204)
+      expect((await hoursAuditEntries(db)).map((entry) => entry.entityId)).toEqual([id, id, id])
+    })
+
+    it('answers 400 for a date outside 2000–2100', async () => {
+      const res = await post(body({ dateTo: '2101-01-01' })).expect(400)
+      expect(res.body).toEqual({ ...BAD_REQUEST, details: ['dateTo must be a calendar date YYYY-MM-DD.'] })
     })
   })
 

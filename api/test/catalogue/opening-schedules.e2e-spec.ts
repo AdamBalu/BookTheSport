@@ -308,6 +308,13 @@ describe('OpeningSchedulesController', () => {
   })
 
   describe('[DELETE] /opening-hours/schedules/:scheduleId', () => {
+    it('an upper-case path id deletes the version and audits its row id, lower-case', async () => {
+      const res = await put(save()).expect(200)
+      const id = (res.body as { upcoming: { id: string }[] }).upcoming[0]?.id ?? ''
+      await remove(id.toUpperCase()).expect(204)
+      expect((await hoursAuditEntries(db)).map((entry) => entry.entityId)).toEqual([id, id])
+    })
+
     it('answers 404 for an unknown id and 400 for a malformed one', async () => {
       await remove(UNKNOWN_ID).expect(404)
       const res = await remove('not-a-uuid').expect(400)

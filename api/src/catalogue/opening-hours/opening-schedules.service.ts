@@ -75,8 +75,13 @@ export class OpeningSchedulesService {
     return this.schedulesOf(dto.resourceId)
   }
 
-  /** Only an upcoming version (`validFrom` after today); its hours go with it. Nothing a customer holds refers to it. */
+  /**
+   * Only an upcoming version (`validFrom` after today); its hours go with it. Nothing a customer holds refers to it.
+   * Under the catalogue lock, like `save`: a save of the same version waits and then creates it anew, so it never
+   * inserts hours for a schedule deleted under it (P2003).
+   */
   async delete(scheduleId: string): Promise<void> {
+    await this.catalogue.lock()
     const centreId = this.scope.centre().id
     const schedule = await this.txHost.tx.openingSchedule.findUniqueOrThrow({
       where: { centreId_id: { centreId, id: scheduleId }, deletedAt: null },
@@ -86,11 +91,11 @@ export class OpeningSchedulesService {
     if (previous.validFrom <= this.scope.today()) {
       throw schedulePast('Only an upcoming schedule version can be deleted.')
     }
-    await this.txHost.tx.openingHours.deleteMany({ where: { centreId, scheduleId } })
-    await this.txHost.tx.openingSchedule.delete({ where: { centreId_id: { centreId, id: scheduleId } } })
+    await this.txHost.tx.openingHours.deleteMany({ where: { centreId, scheduleId: schedule.id } })
+    await this.txHost.tx.openingSchedule.delete({ where: { centreId_id: { centreId, id: schedule.id } } })
     await this.audit.record(this.txHost.tx, {
       entityType: 'OpeningSchedule',
-      entityId: scheduleId,
+      entityId: schedule.id,
       oldValues: { ...previous },
       newValues: null,
     })
@@ -170,7 +175,7 @@ export class OpeningSchedulesService {
       data: this.mapper.createOpeningHoursFromDto(dto, { centreId, scheduleId, updatedBy }),
     })
     await this.txHost.tx.openingSchedule.update({
-      where: { centreId_id: { centreId, id: scheduleId } },
+      where: { centreId_id: { centreId, id: scheduleId }, deletedAt: null },
       data: { usesCentreHours: dto.usesCentreHours, updatedBy },
     })
   }

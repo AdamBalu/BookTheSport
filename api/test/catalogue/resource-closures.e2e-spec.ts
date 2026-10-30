@@ -58,6 +58,7 @@ interface OverlapCheck {
 /** What the recording `CLOSURE_IMPACT` fake saw; `sameTransaction`: the closure row was written by the port's own transaction. */
 type PortCall =
   | { countAffected: ClosureWindow }
+  | { countAffectedMany: ClosureWindow[] }
   | { closureSaved: SavedClosure; previous: ClosureWindow | null; sameTransaction: boolean; role: string }
   | { closureRemoved: string; deletedInTransaction: boolean }
 
@@ -71,6 +72,10 @@ function recordingImpact() {
     countAffected(_tx, closureWindow) {
       state.calls.push({ countAffected: closureWindow })
       return Promise.resolve(state.count)
+    },
+    countAffectedMany(_tx, windows) {
+      state.calls.push({ countAffectedMany: windows })
+      return Promise.resolve(windows.map(() => state.count))
     },
     async closureSaved(tx, closure, previous) {
       const [row] = await tx.$queryRaw<{ xmin: string; txid: string; role: string }[]>`
@@ -282,7 +287,7 @@ describe('ResourceClosuresController', () => {
         pageCount: 1,
         total: 1,
       })
-      expect(port.state.calls).toEqual([{ countAffected: { resourceId: floor.resourceId, ...instants(floor) } }])
+      expect(port.state.calls).toEqual([{ countAffectedMany: [{ resourceId: floor.resourceId, ...instants(floor) }] }])
     })
 
     it('lists closures ending after `endsAfter` (default now), by start, filtered by resource', async () => {
@@ -302,6 +307,7 @@ describe('ResourceClosuresController', () => {
         ...BAD_REQUEST,
         details: [
           'property reason should not exist',
+          'endsAfter must name its offset (Z or ±hh:mm).',
           'endsAfter must be a valid ISO 8601 date string',
           'resourceId must be a UUID',
         ],
@@ -340,6 +346,26 @@ describe('ResourceClosuresController', () => {
       })
     })
 
+    it('an end at 24:00 is the next day 0:00 and lists back as such', async () => {
+      const midnight = body({ startsOn: day(7), startsAtMinute: 1200, endsOn: day(7), endsAtMinute: 1440 })
+      const res = await post(midnight).expect(201)
+      expect(res.body).toEqual({ ...answer(midnight), endsOn: day(8), endsAtMinute: 0 })
+      expect((res.body as { endsAt: string }).endsAt).toBe(instantAt(day(8), 0, JIH_TZ).toISOString())
+      const listed = await list(`?resourceId=${HOURS_IDS.squashKurt1}`).expect(200)
+      expect(listed.body).toMatchObject({ data: [{ endsOn: day(8), endsAtMinute: 0 }] })
+    })
+
+    it('stores a closure over the 2026-03-29 spring-forward night as exact instants: 22:00–6:00 local is 7 hours', async () => {
+      jest.useFakeTimers({ now: new Date('2026-03-20T08:00:00.000Z'), doNotFake: [...REAL_TIMERS] })
+      const dst = body({ startsOn: '2026-03-28', startsAtMinute: 1320, endsOn: '2026-03-29', endsAtMinute: 360 })
+      const res = await post(dst).expect(201)
+      expect(res.body).toEqual({
+        ...answer(dst),
+        startsAt: '2026-03-28T21:00:00.000Z',
+        endsAt: '2026-03-29T04:00:00.000Z',
+      })
+    })
+
     it('answers 400 INVALID_TIME_WINDOW for a start not before the end, more than 366 days, and an end in the past', async () => {
       const cases: [object, string][] = [
         [{ endsOn: day(7), endsAtMinute: 1320 }, 'The closure must end after it starts.'],
@@ -366,8 +392,9 @@ describe('ResourceClosuresController', () => {
 
     it('maps the exclusion constraint (23P01, Prisma P2039) to 409 RESOURCE_CLOSURE_OVERLAP when the pre-check misses', async () => {
       await post(body()).expect(201)
-      skipPreCheck()
+      const spy = skipPreCheck()
       expect((await post(body()).expect(409)).body).toEqual(OVERLAP)
+      expect(spy).toHaveBeenCalledTimes(1)
       expect(await closureRows()).toHaveLength(1)
       expect(await hoursAuditEntries(db)).toHaveLength(1)
     })
@@ -450,7 +477,11 @@ describe('ResourceClosuresController', () => {
       const id = await createdId()
       const moved = body({ startsAtMinute: 1200, reasonKind: 'repair', reason: 'Výměna osvětlení' })
       expect((await patch(id, moved).expect(200)).body).toEqual({ ...answer(moved), id })
+      port.state.calls = []
       expect((await patch(id, moved).expect(200)).body).toEqual({ ...answer(moved), id })
+      expect(port.state.calls).toEqual([
+        { countAffected: { resourceId: HOURS_IDS.squashKurt1, ...instants(moved), excludeClosureId: id } },
+      ])
       const before = audited(body())
       const after = audited(moved)
       expect(await hoursAuditEntries(db)).toEqual([
@@ -469,8 +500,9 @@ describe('ResourceClosuresController', () => {
       await patch(first, body({ startsAtMinute: 1200 })).expect(200)
       const onFirst = body({ startsOn: day(8), startsAtMinute: 0, endsOn: day(10) })
       expect((await patch(second, onFirst).expect(409)).body).toEqual(OVERLAP)
-      skipPreCheck()
+      const spy = skipPreCheck()
       expect((await patch(second, onFirst).expect(409)).body).toEqual(OVERLAP)
+      expect(spy).toHaveBeenCalledTimes(1)
       expect(await hoursAuditEntries(db)).toHaveLength(3)
     })
 
@@ -483,6 +515,35 @@ describe('ResourceClosuresController', () => {
       await patch(id, body()).expect(404)
       await patch(UNKNOWN_ID, body()).expect(404)
       expect(await hoursAuditEntries(db)).toHaveLength(2)
+    })
+  })
+
+  describe('canonical ids', () => {
+    it('an upper-case path id writes the row id: lower-case in the audit entries and the port calls', async () => {
+      const id = await createdId()
+      port.state.calls = []
+      const moved = body({ startsAtMinute: 1200 })
+      await patch(id.toUpperCase(), moved).expect(200)
+      await patch(id.toUpperCase(), moved).expect(200)
+      await remove(id.toUpperCase()).expect(204)
+      expect((await hoursAuditEntries(db)).map((entry) => entry.entityId)).toEqual([id, id, id])
+      expect(port.state.calls).toEqual([
+        expect.objectContaining({ closureSaved: expect.objectContaining({ closureId: id }) }),
+        { countAffected: { resourceId: HOURS_IDS.squashKurt1, ...instants(moved), excludeClosureId: id } },
+        { closureRemoved: id, deletedInTransaction: true },
+      ])
+      const otherId = await createdId()
+      port.state.calls = []
+      await impact(impactQuery(body(), `&excludeClosureId=${otherId.toUpperCase()}`)).expect(200)
+      expect(port.state.calls).toEqual([
+        { countAffected: { resourceId: HOURS_IDS.squashKurt1, ...instants(body()), excludeClosureId: otherId } },
+      ])
+    })
+
+    it('answers 400 for an endsAfter without an offset', async () => {
+      const res = await list('?endsAfter=2026-11-01T10:00:00').expect(400)
+      expect(res.body).toEqual({ ...BAD_REQUEST, details: ['endsAfter must name its offset (Z or ±hh:mm).'] })
+      await list('?endsAfter=2026-11-01T10:00:00%2B01:00').expect(200)
     })
   })
 

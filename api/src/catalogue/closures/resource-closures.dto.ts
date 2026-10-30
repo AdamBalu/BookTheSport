@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { IsEnum, IsInt, IsISO8601, IsUUID, Max, Min } from 'class-validator'
+import { IsEnum, IsInt, IsISO8601, IsUUID, Matches, Max, Min } from 'class-validator'
 
 import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
@@ -10,12 +10,15 @@ import { ReasonText } from '../opening-hours/reason-text'
 import { ClosureReasonKindEnum } from './resource-closures.enum'
 
 const REASON_MAX = 120
+/** An instant names its offset: a bare local time would be read in the server's zone. */
+const EXPLICIT_OFFSET = /T.*(Z|[+-]\d{2}:?\d{2})$/
 
 export class ResourceClosureQueryDto extends PaginatedQuery {
-  /** Closures ending after this instant (ISO 8601); default now. */
+  /** Closures ending after this instant (ISO 8601 with `Z` or an offset, never local time); default now. */
   @ApiProperty({ required: false, format: 'date-time' })
   @NotRequired()
   @IsISO8601({ strict: true })
+  @Matches(EXPLICIT_OFFSET, { message: 'endsAfter must name its offset (Z or ±hh:mm).' })
   endsAfter?: string
 
   /** Only this resource's closures. */

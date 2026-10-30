@@ -66,6 +66,10 @@ describe('CLOSURE_IMPACT port', () => {
         calls.push({ countAffected: window, role: session?.role })
         return 7
       },
+      countAffectedMany(_tx, windows) {
+        calls.push({ countAffectedMany: windows })
+        return Promise.resolve(windows.map(() => 7))
+      },
       closureSaved(_tx, closure, previous) {
         calls.push({ closureSaved: closure, previous })
         return Promise.resolve(2)

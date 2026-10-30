@@ -92,16 +92,16 @@ export class OpeningExceptionsService {
     const previous = this.mapper.mapOpeningExceptionToAudit(existing)
     const next = this.mapper.mapSaveOpeningExceptionToAudit(dto)
     if (JSON.stringify(previous) === JSON.stringify(next)) return this.mapper.mapOpeningExceptionToDto(existing)
-    await this.check(dto, exceptionId)
+    await this.check(dto, existing.id)
     const updated = await this.txHost.tx.openingException
       .update({
-        where: { centreId_id: { centreId: existing.centreId, id: exceptionId } },
+        where: { centreId_id: { centreId: existing.centreId, id: existing.id }, deletedAt: null },
         data: this.mapper.mutateOpeningExceptionFromDto(dto, { updatedBy: this.scope.updatedBy() }),
       })
       .catch((err: unknown) => rethrowOverlap(err, NO_OVERLAP_CONSTRAINT, overlap))
     await this.audit.record(this.txHost.tx, {
       entityType: 'OpeningException',
-      entityId: exceptionId,
+      entityId: existing.id,
       oldValues: { ...previous },
       newValues: { ...this.mapper.mapOpeningExceptionToAudit(updated) },
     })
@@ -110,12 +110,17 @@ export class OpeningExceptionsService {
 
   /** Soft delete (ERD Choice 7): the row stays for the audit trail and stops counting at once. */
   async delete(exceptionId: string): Promise<void> {
+    await this.catalogue.lock()
     const existing = await this.getActive(exceptionId)
     this.checkNotPast(existing)
-    await this.txHost.tx.openingException.softDelete({ centreId_id: { centreId: existing.centreId, id: exceptionId } })
+    // `deletedAt: null` again: a concurrent delete that won makes this one P2025 → 404, never a second entry.
+    await this.txHost.tx.openingException.softDelete({
+      centreId_id: { centreId: existing.centreId, id: existing.id },
+      deletedAt: null,
+    })
     await this.audit.record(this.txHost.tx, {
       entityType: 'OpeningException',
-      entityId: exceptionId,
+      entityId: existing.id,
       oldValues: { ...this.mapper.mapOpeningExceptionToAudit(existing) },
       newValues: null,
     })

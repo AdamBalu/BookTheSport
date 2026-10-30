@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { ClosureImpact } from './closure-impact.port'
+import { ClosureImpact, ClosureWindow } from './closure-impact.port'
 
 /**
  * The default `CLOSURE_IMPACT` binding (design §1.1): no booking table exists yet, so no closure affects a booking. It
@@ -10,6 +10,10 @@ import { ClosureImpact } from './closure-impact.port'
 export class NoBookingsClosureImpact implements ClosureImpact {
   countAffected(): Promise<number> {
     return Promise.resolve(0)
+  }
+
+  countAffectedMany(_tx: unknown, windows: ClosureWindow[]): Promise<number[]> {
+    return Promise.resolve(windows.map(() => 0))
   }
 
   closureSaved(): Promise<number> {
