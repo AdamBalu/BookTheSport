@@ -34,7 +34,8 @@ const ALL_SURFACES = 'all'
 // Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then a
 // section per court with its own free starts, so a time is never picked only to find it full. Each court may have its
 // own time; the summary is the phone's dock or, from 1280 px, a card beside the times (owner 2026-10-31: the corner was
-// too far from the times, and unlike the calendar this view has the room). A sold-out or closed day shows its card.
+// too far from the times, and unlike the calendar this view has the room). The card starts under the header row, so the
+// switch stays where the calendar has it. A sold-out or closed day shows its card.
 export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
   const beside = !useCalendarLayout().vertical
@@ -92,7 +93,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
 
   const holding = useHolding()
   const page = (body: ReactNode, side?: ReactNode) => (
-    <Page withSide={side !== undefined} sideWidth={calendar.sideColumnWide}>
+    <Page withSide={false}>
       <Column disabled={holding}>
         <Controls>
           {title}
@@ -101,13 +102,17 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
             {toggle}
           </Between>
         </Controls>
-        <Between>
-          {lengthControls}
-          {surfaceControl}
-        </Between>
-        {body}
       </Column>
-      {side !== undefined && <SideColumn>{side}</SideColumn>}
+      <Page withSide={side !== undefined} sideWidth={calendar.sideColumnWide}>
+        <Column disabled={holding}>
+          <Between>
+            {lengthControls}
+            {surfaceControl}
+          </Between>
+          {body}
+        </Column>
+        {side !== undefined && <SideColumn>{side}</SideColumn>}
+      </Page>
     </Page>
   )
 
