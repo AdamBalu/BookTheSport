@@ -11,6 +11,17 @@ import { AddOnsMapper } from './add-ons/add-ons.mapper'
 import { AddOnsService } from './add-ons/add-ons.service'
 import { CatalogueScope } from './catalogue-scope'
 import { ClosureImpactModule } from './closures/closure-impact.module'
+import { ResourceClosuresController } from './closures/resource-closures.controller'
+import { ResourceClosuresMapper } from './closures/resource-closures.mapper'
+import { ResourceClosuresService } from './closures/resource-closures.service'
+import { HoursScope } from './opening-hours/hours-scope'
+import { OpeningExceptionsController } from './opening-hours/opening-exceptions.controller'
+import { OpeningExceptionsMapper } from './opening-hours/opening-exceptions.mapper'
+import { OpeningExceptionsService } from './opening-hours/opening-exceptions.service'
+import { OpeningSchedulesController } from './opening-hours/opening-schedules.controller'
+import { OpeningSchedulesMapper } from './opening-hours/opening-schedules.mapper'
+import { OpeningSchedulesService } from './opening-hours/opening-schedules.service'
+import { ResourceLookup } from './opening-hours/resource-lookup'
 import { ResourcesController } from './resources/resources.controller'
 import { ResourcesMapper } from './resources/resources.mapper'
 import { ResourcesService } from './resources/resources.service'
@@ -22,7 +33,14 @@ import { ResourcesService } from './resources/resources.service'
  */
 @Module({
   imports: [AuditModule, AuthModule, ClosureImpactModule, TenancyModule],
-  controllers: [ActivitiesController, ResourcesController, AddOnsController],
+  controllers: [
+    ActivitiesController,
+    ResourcesController,
+    AddOnsController,
+    OpeningSchedulesController,
+    OpeningExceptionsController,
+    ResourceClosuresController,
+  ],
   providers: [
     CatalogueScope,
     ActivitiesService,
@@ -31,6 +49,14 @@ import { ResourcesService } from './resources/resources.service'
     ResourcesMapper,
     AddOnsService,
     AddOnsMapper,
+    HoursScope,
+    ResourceLookup,
+    OpeningSchedulesService,
+    OpeningSchedulesMapper,
+    OpeningExceptionsService,
+    OpeningExceptionsMapper,
+    ResourceClosuresService,
+    ResourceClosuresMapper,
   ],
 })
 export class CatalogueModule {}

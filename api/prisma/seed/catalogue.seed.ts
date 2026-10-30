@@ -304,6 +304,9 @@ async function seedCentreCatalogue(tx: Tx, seed: CatalogueSeed, timezone: string
  * Idempotent demo catalogue (design §9): jih's six activities, nineteen courts, add-ons, weekly hours, public holidays
  * and next Wednesday's closure; sever's tennis for the cross-centre checks. Runs as the schema owner with `app.centre_id`
  * set per centre, because FORCE row level security applies to the owner too (ADR-0010).
+ *
+ * The closure's date moves with the clock: an e2e spec that asserts on it re-seeds first (so "next Wednesday" is
+ * computed for the spec's own today) or derives next Wednesday the same way, never a literal date (design §13).
  */
 export async function seedCatalogue(client: ExtendedPrismaClient): Promise<void> {
   for (const seed of [JIH, SEVER]) {
