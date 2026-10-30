@@ -67,4 +67,6 @@ _Indicative, the architect's plan decides._
 
 ## Notes
 
+- Seed line from resources-opening-hours: the two bookings under the seeded Squash Kurt 4 closure (next Wednesday 15:00–18:00, not today) show as blocked by a closure, derived from the closures `AvailabilityService.resolve` reports, never stored (ERD Choice 35, ADR-0038); RES-8 attribute icons in the columns read the resource attributes.
+
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

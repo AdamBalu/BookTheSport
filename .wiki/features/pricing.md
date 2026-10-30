@@ -68,4 +68,6 @@ _Indicative, the architect's plan decides._
 
 ## Notes
 
+- Seed line from resources-opening-hours: the multi-purpose Hřiště (serves Tenis and Nohejbal) needs a different price per activity (RES-1); the PRC-2 holiday row reads `AvailabilityService.publicHolidays` (centre `public_holiday` exceptions; 17. 11. 2026 is seeded); the add-on VAT rate is this card's (PRC-8).
+
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

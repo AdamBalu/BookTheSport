@@ -2,107 +2,7 @@
 
 Architecture decision records for BookTheSport. **Append-only**: an existing ADR is never edited — it is superseded by a new ADR that references the old one by ID. Entries land only via `/wiki-sync`.
 
-## ADR-0001 — Stack lock: agent-stack default stacks
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `api/`, `web/` and `mobile/` use the agent-stack default stacks, as scaffolded by `/setup-project`: NestJS 11 + Prisma 7 + PostgreSQL 17 + Keycloak 26 (realm `bookthesport`); React 19 + Vite 8 + MUI 9 + TanStack Query 5; Expo SDK 58 + React Native 0.88 + Paper 5. TypeScript ~6.0 everywhere. Gate tools: ESLint 10, knip 6, jscpd 5 (threshold 3), dependency-cruiser 18.
-- **Supersedes:** the "Stack (decided)" section of `docs/materials/booking-system-handoff.md` (Spring Boot 3 + Next.js). Owner decision, 2026-10-29.
-- **Why:** every agent-stack agent, reference blueprint, `/generate-erd` sync mode and the OpenAPI → Orval client pipeline assume the defaults. The handoff's binding rules carry over unchanged and are implemented in this stack: PostgreSQL row-level security per `centre_id`, the exclusion constraint against double bookings, ledger-based balances, prices computed only on the server, per-centre look applied as CSS variables without a flash of the wrong design.
-- **Deviations from the reference implementations:**
-  - Sample modules are named `demo` (`DemoItem`, `/demo/items`) instead of `products`; deletable.
-  - Placeholder roles `USER`, `TECH_ADMIN`, `PRODUCTS_ADMIN` remain until the first feature that defines the BookTheSport role model.
-  - CI (`.github/workflows/ci.yml`) runs one matrix job per tool per workspace.
-  - Keycloak runs `start-dev` with its embedded database; two public PKCE clients, `bookthesport-web` and `bookthesport-mobile` (`keycloak/realm-export.json`).
-  - web: `useRoles` narrows roles with a type guard because typescript-eslint flags the reference's cast (`no-unsafe-enum-assignment`).
-  - mobile: Expo SDK 58 instead of the validated 57, which brings Jest 30, `@react-native/jest-preset`, the expo-router route root pinned to `./app` in `mobile/app.config.ts` (SDK 58 otherwise picks `src/app/`), the MMKV v4 API, and the async query persister (the sync one is deprecated). knip `ignoreBinaries: ["maestro"]` (external CLI) and an eslint ignore for the generated `expo-env.d.ts`, each with its reason inline.
-  - Dependency overrides within current majors to clear audited advisories (`api/package.json`, `mobile/package.json`, commit 86d9771). The remaining findings need a major bump inside expo, eas-cli or jest tooling, or have no fixed release (`deepmerge`); all of them are dev/build tooling, not shipped code.
-
-## ADR-0002 — One base design, no skin families in version 1
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Version 1 ships one base design built on the owner's own design language. The skin families in the handoff (Clean, Sport, Handmade, Premium) are not built now. A centre's own look in version 1 is its logo and brand colours, possibly a font pair from a curated list, applied as values on top of the base design.
-- **Supersedes:** the "Each centre its own look" skin-family requirement in `docs/materials/booking-system-handoff.md`, for version 1.
-- **Why:** one genuinely great base design brings more value than several themes; building skins now would cost time without customer value.
-- **Binding:** components read only named design values (CSS variables / theme tokens), never hardcoded colours, fonts or radii, so skins remain a cheap later addition.
-
-## ADR-0003 — Staff authorisation lives in the api database
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Keycloak holds identity, passwords, 2FA and two realm roles only (`staff`, `platform_admin`). A staff member's centres, role per centre and the Refund / Export grants are rows in `identity_staff_member` (`StaffMember` in `docs/erd.md`), read by the api on every request. One customer identity spans centres, with one `CustomerProfile` per centre.
-- **Supersedes:** the spec §6 recommendation to carry centre memberships and roles as token claims (open question "Keycloak tenant model").
-- **Why:** revoking a role takes effect at once instead of at token expiry, one person can hold different roles at different centres, and no Keycloak admin-API sync is needed.
-
-## ADR-0004 — Tenant isolation: forced RLS plus composite tenant foreign keys
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Every tenant table has `ENABLE` + `FORCE ROW LEVEL SECURITY` with the policy `centre_id = current_setting('app.centre_id')::uuid`; the api connects as a non-owner role and sets `SET LOCAL app.centre_id` per transaction. Every tenant-to-tenant reference is a composite FK `(centre_id, x_id) → (centre_id, id)`, backed by `@@unique([centreId, id])` on every tenant model. Only the platform module uses a BYPASSRLS role. All of it lands in the first migrations.
-- **Why:** PostgreSQL FK checks bypass RLS, so a plain FK can silently link rows of two centres; the composite key makes that impossible. Consequence: optional composite FKs cannot use `SetNull`, so they use `Restrict`.
-
-## ADR-0005 — Money: double-entry ledger, every sale an Order
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** All money and use balances are double-entry `LedgerEntry` rows (per customer credit, order, voucher, pass and provider, plus centre system accounts); a deferred trigger keeps every transaction at zero sum, and postings use an optimistic `version` check. Every sale is an `Order` with immutable lines (the PRC-7 price snapshot) and due parts; a debt (BKG-13) is a due part past its due time. Balances are queries or views, never stored columns.
-- **Why:** combined payments (benefit card + credit + card), receivables, refunds, fee waivers and imported opening balances all reconcile through one mechanism, and instalments (XC-25) need no new structure.
-
-## ADR-0006 — Configuration changes never rewrite the past (XC-26 mechanics)
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** What a customer holds either copies its terms (pass allowances, membership horizon, group `validUntil`) or references an immutable version. A `PriceList` or `CancellationPolicy` that has been used is never edited: an edit inserts a superseding row with its children from an effective date and closes the predecessor. Configuration in use is archived (`archivedAt`, FK `Restrict`), never deleted. Live centre settings are plain current values, with old and new values in the audit log.
-- **Why:** covers every case spec XC-26 names with less machinery than generic temporal versioning on every table.
-
-## ADR-0007 — Built for import from other systems (XC-27)
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:**
-  - One generic `ExternalRef` table maps (source, entity type, external id) to our row, so an import re-run upserts instead of duplicating, and merged duplicates keep all their old ids.
-  - Credit, voucher, debt and pass-use balances arrive as one `opening_balance` entry per account at cutover, against a per-centre `migration_equity` account; the source statement is kept read-only in the batch report.
-  - Past bookings are stored with `origin = imported_history`: immutable and outside the double-booking constraint. Imported future bookings are fully constrained.
-  - Consents are an append-only `ConsentRecord` log with source and original date; imported prices, courts and activities land as drafts; billing numbering continues from a `startNumber`.
-  - Source files load into an `import_staging` schema outside the ERD; a dry-run report precedes every commit; a bad import is undone by restoring the per-centre snapshot taken just before commit (XC-6).
-- **Why:** owner: migrating centres in is "extremely important". Designing it into the first schema avoids a later refactor of every table.
-
-## ADR-0008 — Profiles are claimed automatically only by a verified e-mail
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** A walk-in or imported profile is linked to a new account automatically only when the sign-up e-mail matches and Keycloak reports it verified. A phone-number match only offers the claim; reception confirms it at the desk. Spec AUTH-5 is updated accordingly.
-- **Why:** phone numbers are not verified before SMS (P4); automatic claim by phone would let anyone take over a profile with its credit and passes.
-
-## ADR-0009 — The centre is resolved from the request address; the api is same-origin
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** The api is served under `/api` on every centre host (ingress in production, the Vite proxy with the Host header kept in dev; no CORS). It resolves the centre, in order, from the path prefix `/c/<slug>` (only when `CENTRE_PATH_PREFIX_ENABLED`, allowed only for ENV development/test/local), a single label under the longest matching `CENTRE_BASE_DOMAINS` entry, then `centre.custom_domain`. `X-Forwarded-*` is trusted only per `TRUST_PROXY` (a hop count or proxy list, never `true`; required in stage and production), and the ingress must overwrite, not append, `X-Forwarded-Host` / `X-Forwarded-For`. Dev serves the web on `<slug>.localhost`, with explicit Keycloak redirect URIs per seeded centre.
-- **Why:** XC-4 with no centre header to forge or forget; Keycloak has no host wildcards in redirect URIs; same-origin removes CORS.
-- **Consequence:** each production centre host needs its redirect URI registered; resolutions are cached for 60 s (`CentreResolver.invalidate` exists for the platform card).
-
-## ADR-0010 — One tenant transaction per request; database roles
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Every centre-scoped request runs in one interactive transaction opened by a global interceptor, with `SET LOCAL ROLE bts_app` and `set_config('app.centre_id', …, true)`, reads included (deviates from the reference rule "no transaction on reads"). Guards and jobs use `TenantDb.run(centreId, fn)`, which refuses to nest. `bts_app` is the runtime login (data read/write, read-only on platform tables, no CREATE on `public`); `bts_platform` has BYPASSRLS for the platform module only; migrations and the seed run as the owner via `MIGRATION_DATABASE_URL`. Every tenant table calls `app_enable_tenant_rls()` in its creating migration; `api/test/tenancy/tenancy-invariants.e2e-spec.ts` enforces RLS shape, `(centre_id, id)` uniqueness, composite FKs and platform-table grants from the catalog. Streams or long external calls must not run inside the request transaction.
-- **Why:** implements ADR-0004; the forced role per transaction keeps tests under the PGlite superuser honest and makes owner credentials in the runtime fail closed. XC-7 concurrency is provable only on real PostgreSQL (PGlite has one connection).
-
-## ADR-0011 — Centre design values before first paint (ARC-4)
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `web/index.html` loads `/api/centre-context.js` synchronously after `/env.js`; the api serialises `CentreContextDto` as escaped JSON into `window.__CENTRE_CONTEXT__` (`Cache-Control: private, no-cache`, `Vary: Host, X-Forwarded-Host`). The SPA validates it with the generated zod schema and builds the MUI theme (`cssVariables`) and i18n synchronously before the first render. `null` = no centre at this address; `undefined` = load failure; invalid = error. Brand colours are `#RRGGBB` (DB CHECK + OpenAPI pattern); the web falls back to the base design on anything else.
-- **Why:** an SPA with no server rendering; the script carries data only, so XC-19 (no centre JavaScript) holds.
-
-## ADR-0012 — Per-centre rate limits (XC-5)
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `@nestjs/throttler` with a per centre+IP limiter (600/min) and a per-centre total (6000/min), plus a per-IP limiter on unknown-centre lookups (60/min) that blocks before the database is queried. Env-configured, applied before authentication, health exempt; 429 `RATE_LIMITED` with a standard `Retry-After`. In-memory storage while the api runs as one replica; a shared store is mandatory with a second replica.
-- **Why:** the smallest correct noisy-neighbour guard within the Nest ecosystem.
+ADR-0001–ADR-0012 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
 
 ## ADR-0013 — `HOSTNAME` renamed to `HOST`
 
@@ -277,3 +177,57 @@ Architecture decision records for BookTheSport. **Append-only**: an existing ADR
 - **Decision:** `src/cron/staff-role-reconcile.ts` grants `staff` to every account with a qualifying membership (active and activated, or invited within the lifespan) and revokes it from the rest; a membership written in the last 15 minutes only holds off a revoke. It never touches `platform_admin` holders or an inherited `staff`. Invite grants again after its membership commits; reactivating a qualifying member grants after commit. Candidates come from the database memberships, because the api's admin client cannot list role members. `src/identity/` reaches Keycloak only through the read-only `KeycloakUserReader` (depcruise `identity-reads-keycloak-users-only`), used to release an e-mail held by a stale account mirror.
 - **Clarifies:** ADR-0017.
 - **Why:** a deactivated member must not keep a role that changes their sign-in, and a reactivated one must get it back without a manual step.
+
+## ADR-0036 — Catalogue changes: schedule versions, archive, immutable past
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Weekly hours are `OpeningSchedule` versions per scope (the centre, or one resource, which may follow the centre with `usesCentreHours`); the version in force on a day is the scope's latest `validFrom` on or before it. A version that started before the centre's today is immutable; today's is in force (editable, not deletable: 409 `OPENING_SCHEDULE_PAST`); a save from today on upserts that date's version, and an upcoming one is hard-deleted with its hours. Exceptions and closures are soft-deleted; an exception that ended before today and a closure that has ended are immutable (409 `OPENING_EXCEPTION_PAST` / `RESOURCE_CLOSURE_PAST`), and no edit moves an exception's end before today. Activities, resources and add-ons have no delete route: archive and restore are idempotent, an archived item gets no new courts or add-ons (409 `CATALOGUE_ITEM_ARCHIVED`), leaves the resolver and stays readable by id. A write audits only a change.
+- **Implements:** ADR-0006 and ADR-0028 for RES; ERD Choice 30.
+- **Why:** bookings store instants and reference no version, so the past stays true without copies; "in use" spans tables later cards add, and one archive rule never needs extending.
+
+## ADR-0037 — Centre-local configuration, instant events
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Configuration is centre-local: days as `YYYY-MM-DD` (`@db.Date`), times of day as minutes 0–1440 (1440 = 24:00; no overnight range, past midnight is two days' ranges), seasons as MMDD (a start after the end wraps the year; start equal to end is refused, 400 `INVALID_SEASON`; 0229 reads as 0228 in a non-leap year). Events (closures now, bookings later) are `timestamptz` instants. Only `api/src/catalogue/availability/local-time.ts` converts, on `@date-fns/tz` (depcruise `local-time-only-in-catalogue`): a day is as long as it is, a spring-forward gap resolves to the transition instant, a fall-back time to the earlier offset, an unknown zone throws. The calendar-date check lives once in `api/src/common/validation/local-date.ts`; `IsLocalDate` adds the wire bound of years 2000–2100, an instant query parameter must name its offset, and date windows are bounded arithmetically before any list of days is built. The web sends and receives local dates and minutes and never builds an instant; it reads the centre's day and clock only through `Intl` in the centre timezone (`web/src/utils/localTime.ts`).
+- **Implements:** NFR-8; ERD Choice 32.
+- **Why:** "7:00" means local time whatever the offset, a closure crosses midnight and DST as entered, and one conversion point keeps DST bugs testable in one place.
+
+## ADR-0038 — Closures never cancel; impact through the `CLOSURE_IMPACT` port (RES-7)
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Every closure create, update and delete calls `CLOSURE_IMPACT` (`api/src/catalogue/closures/closure-impact.port.ts`) in the closure's own transaction after the write; a port that throws rolls back the closure and its audit entry. `closureSaved(tx, closure, previous)` returns the total of affected bookings under the saved window (the answer's `affectedBookingCount`); an unchanged `PATCH` calls `countAffected` instead; `GET /resource-closures/impact` and the list (`countAffectedMany`, one call per page) are read-only totals, the edited closure's own bookings included. `ClosureImpactModule` (global) binds `NoBookingsClosureImpact` (zeros) until customer-booking swaps `useClass` in `closure-impact.module.ts` for its implementation, which injects only global providers and is imported there as its class file only. That implementation writes one `NotificationOutbox` row per newly affected booking (kind `resource_closure`, `dedupeKey` `resource_closure:<closureId>:<bookingId>`, ids-only payload) and never cancels, moves or re-statuses a booking. "Affected" is defined in the port file. The reception flag is derived from the overlap, never stored. The web shows the impact banner only when the count is above 0.
+- **Implements:** RES-7; ERD Choice 35.
+- **Why:** the closure ships before bookings exist without claiming flags or e-mails it cannot deliver, and the booking side binds later with no catalogue or web change and no module cycle.
+
+## ADR-0039 — One availability resolver
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `AvailabilityService.resolve` is the only computation of open and bookable resource time. In the caller's tenant transaction it loads the resources, the schedule version in force on `from` per scope plus those starting inside the window, the exceptions and the closures, and hands them to the pure `resolveAvailability` (`availability.resolver.ts`: no Nest, Prisma or generated imports, depcruise `catalogue-resolver-pure`). Precedence per resource and day: outside the season nothing is open; then the resource's exception, the centre's exception, the resource's version (unless it follows the centre), the centre's version, else closed. Ranges become instants; closures overlapping the day are clipped to it and subtracted into `bookable`. Only a live resource serving a live activity takes part. For `audience=customer` (needs `activityId`) `bookable` starts at now, and days after today + `horizonDays` keep `open` and `inSeason` with an empty `bookable`; staff are never limited. A window is at most 31 days. Consumers subtract bookings themselves. Outside `src/catalogue` only `catalogue.module`, `availability.service`, `availability.types` and the closure-impact port and module are importable (depcruise `catalogue-public-surface`). Staff read it at `GET /catalogue/availability`; the public card uses `centreHours`, pricing `publicHolidays`.
+- **Implements:** RES-2, RES-3, RES-4; XC-25 (camp sessions consume the same windows).
+- **Why:** booking, the reception calendar and pricing must agree on when a court is open, and a pure function tests precedence and DST without a database.
+
+## ADR-0040 — Per-centre catalogue write lock
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Every activity, resource, add-on, schedule, exception and closure write (archive, restore and delete included) first takes `CatalogueScope.lock()` (`api/src/catalogue/catalogue-scope.ts`), a transaction-scoped `pg_advisory_xact_lock` on `catalogue:<centreId>`. Reads take none. It replaces the design's `FOR UPDATE` on the involved activity rows.
+- **Why:** the per-centre limits, the resource name rule (no other live resource sharing an activity may carry the name, case-insensitively, which no index can express), the archived-parent rules and a closure racing its court's archive are checked with no concurrent write in between; catalogue writes are rare admin actions, so one lock per centre costs nothing. The lock per activity, resource and add-on write path is asserted in `api/test/catalogue/catalogue-write-lock.e2e-spec.ts`; concurrency itself cannot be tested on PGlite (ADR-0010).
+
+## ADR-0041 — Soft-deleted models are queried explicitly
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `SOFT_DELETE_MODELS` (`api/src/prisma/soft-delete.extension.ts`) is `OpeningException` and `ResourceClosure` for now (ERD Choice 7). Their rows are always queried directly with an explicit `deletedAt: null`, never through a relation `include`. A by-id write reads the active row first (404 otherwise), repeats `deletedAt: null` in its `update` / `softDelete` `where`, so the loser of a write/delete race gets P2025 → 404, and from then on uses the row's id rather than the path parameter (audit `entityId`, filters, port arguments). Configuration (activities, resources, add-ons) is archived, not soft-deleted.
+- **Why:** the extension filters only top-level reads (`findMany`, `findFirst`, `findUnique`, `count`), never a nested `include` or an `update`, so an implicit read would resurrect deleted rows; an upper-case path UUID would otherwise audit a second spelling of the id.
+
+## ADR-0042 — Constraint violations are mapped by the model written
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A P2002 from a create, rename or restore of a model whose only other unique is `(centre_id, id)` is mapped by that model (`withNameRule` in `api/src/catalogue/catalogue-scope.ts` → `ACTIVITY_NAME_TAKEN` / `ADD_ON_NAME_TAKEN`), never by the column list: a `lower(name)` partial unique reports `["centre_id", "lower(name"]` on PGlite and `["centre_id"]` under `@prisma/adapter-pg`. A 23P01 arrives on both adapters as P2039 with the SQLSTATE in `meta.driverAdapterError.cause.originalCode` and the constraint only in the message; `rethrowOverlap` (`api/src/catalogue/opening-hours/overlap.ts`) maps it by the model written to `OPENING_EXCEPTION_OVERLAP` / `RESOURCE_CLOSURE_OVERLAP`, with the constraint name (`exclusionViolation`) only as a cross-check, so an empty name under a localised `lc_messages` still maps. Services pre-check in the same transaction; the constraint is the race backstop. Each mapping is proven on real PostgreSQL as well as PGlite.
+- **Clarifies:** ADR-0014 and the "Unique violations" pattern.
+- **Why:** an unmapped race answered 500, and a mapping that holds on one adapter only passes the PGlite suite and fails in production.

@@ -78,6 +78,10 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - A Vite run from a snapshot with a linked `node_modules` needs `server.fs.allow` widened or fonts fail; keep its `cacheDir` outside the tree (ESLint otherwise lints it).
 - `E2E_WEB_ADDRESS` is needed when the web server binds a 127.0.0.x address other than localhost.
 - GitHub Actions CI is disabled to save the owner's Actions minutes; the local `npm run verify` / `node scripts/verify.mjs` is the gate.
+- After every commit, check that `git rev-parse HEAD^` is the `HEAD` the private index was built from. If not, the tree may have dropped another task's work: fix forward with a commit that puts it back (the catalogue web commit once dropped the public hours card this way), never a reset.
+- Read a shared document before writing it and change it with an edit of what you read; never open it for writing first or rewrite it wholesale. The LOCKED plan of resources-opening-hours was emptied twice by scripts that truncated it before reading.
+- Keycloak's web redirect URIs allow only port 5173 (and 4173). Several agents each bind Vite to their own loopback address (`npx vite --host 127.0.0.<n> --port 5173`) and run Chrome / Playwright with `--host-resolver-rules="MAP *localhost 127.0.0.<n>"` (`E2E_HOST_RESOLVER_RULES`, plus `E2E_WEB_ADDRESS=127.0.0.<n>`), so every agent keeps the allowed port.
+- Ports 4173 and 8113 run the owner's live copy: never bind them and never stop those processes.
 
 ## Platform console in dev
 
@@ -89,3 +93,11 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - e2e: `hostApi` reaches centre hosts through the Vite proxy with a `Host` header; `platform-snapshots.spec.ts` needs docker CLI access to the PostgreSQL container (`E2E_PG_CONTAINER`, default `bookthesport-postgres-1`).
 - A web run from a git worktree needs `npm run generate-api` first (`web/src/api` is gitignored).
 - After another agent commits from a private index, the shared index looks stale (phantom deletions); `git reset -q` refreshes the index without touching files.
+
+## Catalogue in dev
+
+- `@date-fns/tz` is the api's only date library; only `api/src/catalogue/availability/local-time.ts` imports it (depcruise `local-time-only-in-catalogue`).
+- The seed (`api/prisma/seed/catalogue.seed.ts`, ids in `CATALOGUE_IDS`) builds jih's catalogue, hours and holidays per the design §9 and sever's "Tennis"; each run resets `archivedAt` / `deletedAt` of the seeded rows.
+- The seeded Squash Kurt 4 closure is the next Wednesday strictly after today, 15:00–18:00, recomputed on every run with the same id. Never assert its date literally; derive it (`nextWeekday` in `e2e/web/support/catalogue.ts`).
+- `e2e/web/support/catalogue.ts`: `SEED` ids, `centreClient` (api calls as a test user), `expectApiError`, centre-calendar helpers (`centreToday`, `addDays`, `nextWeekday`, `centreInstant`, `localRange`), `pickDate`, `expectThemeColour`. Rows a spec creates carry `QE_PREFIX` ("QE "), so a spec sweeps what an interrupted run left behind.
+- Staff evidence for hours, seasons and the horizon: `GET /catalogue/availability` as test-reception (dates in the centre's calendar, at most 31 days).

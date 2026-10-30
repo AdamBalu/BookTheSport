@@ -91,3 +91,27 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Platform console details.** No phone mockup; suspend acts without a confirmation; the list loads 100 centres without paging; centre contexts reach the console bundle through `web/src/app/providers.tsx` (never mounted there).
 - **Lost authenticator reset** moves to centre-administration.
 - Resolved: **centre name length** is 1–120 on create (PLT-1).
+
+## Resources and opening hours (2026-10-30)
+
+- **An exception may start in the past.** Only `dateTo` before today is refused, so a create or edit that ends today or later changes the hours of past days. Refuse `dateFrom` before today on create, and a change of a past `dateFrom` on edit? Owner: design.
+- **"Platí od" on an upcoming version adds, it does not move.** Picking another day while an upcoming version is open saves a second version; the opened one stays until deleted. Should it move the version (delete and save as one step)? Owner: design.
+- **`PUT /opening-hours/schedules` upserts an existing upcoming `validFrom` silently.** The web now opens that version instead of saving over it; should the api refuse it unless the client asks to replace? Owner: design.
+- **Rename and restore have no drawings.** Renaming a sport (the ⋯ menu's Přejmenovat) reuses the "Nový sport" dialog with Název only; restoring an archived court or add-on shows Obnovit where Archivovat is drawn. Draw them as G2 / G5 states? Owner: orchestrator (`/generate-mockups`).
+- **Christmas hours.** The seed has 24.–26. 12. as a public holiday 8–20; the mockup's exceptions list and public card draw "Vánoce · Zavřeno". Which is the demo truth? Owner: owner.
+- **Public hours card on error** is hidden (the card disappears), since no error state is drawn for it. Draw one, or keep hiding? Owner: design.
+- **Scope select width on `screen-admin-opening-hours`.** The mockup stretches the scope dropdown across the column; the shipped one is content-width. Being fixed (`web/src/features/opening-hours/ScopeSelect.tsx`).
+- **"Kurty pro <sport>" lowercases the sport name** (`web/src/features/catalogue/CourtsCard.tsx`, as the mockup's "Kurty pro tenis"); a name such as an acronym or a brand reads wrong. Keep the name as entered? Owner: design.
+- **`PaginatedQuery` accepts `pageSize` 0 and 1.5** (`api/src/common/dto/paginator.dto.ts`: `@IsNumber` and `@Max(1000)`, no integer or minimum check). It is the base of every list query. Owner: architect.
+- **Resolver load on large windows.** A 31-day staff window over 200 resources is 6 200 resource-days in memory per call; the public booking card must call it per activity and day. Measure before customer-booking ships. Owner: customer-booking.
+- **`wallClock` and `centreToday` overlap** in `web/src/utils/localTime.ts`: both read the centre's calendar through `Intl`, one memoised per zone, the other building a formatter per call. Fold into one. Owner: web.
+- **The staff-role reconciler's 15-minute in-flight grace** (`api/src/platform/cron/staff-role-reconcile.task.ts`) keys on any active membership's `updatedAt`, so any recent write to a membership, not only an invitation, holds off a revoke for 15 minutes. Raised during this card, outside its scope. Owner: platform-administration.
+- **Reordering activities and resources.** `sortOrder` has no UI; new items are appended. Owner: design, when a centre asks.
+- **Several ranges per weekday** (a lunch break): the model and the `ranges` contract allow it, v1 validates one. Owner: design.
+- **Add-on VAT rate** (`AddOn.vatRateBp` in the ERD) is not stored yet. Owner: pricing (PRC-8, with the VAT question).
+- **Flag bookings left outside shortened hours, a new closed day or a shortened season** (without e-mail), through the same derived flag as closures. Recommended yes. Owner: customer-booking.
+- **Review flow for imported (archived) catalogue items** (ERD Choice 18). Owner: the import card (XC-27).
+- Resolved: **a season whose start equals its end** (e.g. 0501–0501) is ambiguous, so the api refuses it with 400 `INVALID_SEASON`; the CHECK still allows it (ADR-0037).
+- Resolved: **ERD Choice 7** names `ResourceClosure` (Choice 31) among the soft-deleted models (ADR-0041).
+- Resolved: **existing bookings inside a new closure** (the mockup's own note) are never cancelled; impact goes through `CLOSURE_IMPACT` (ADR-0038).
+- Resolved: **the per-record foreign-centre 404 helper** handed over by platform-foundation is `expectForeignCentre404` (`api/test/utils`), used by the catalogue and staff specs.

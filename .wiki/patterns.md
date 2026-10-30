@@ -32,7 +32,7 @@ A new api failure case adds an `ErrorCode` value, documents it on the route, and
 
 ## Settings that apply on tap
 
-A setting the user changes with one tap (language, marketing consent) shows the new value at once, saves in a serialized mutation scope so the last tap is the last write, writes the server's answer into the query cache, and rolls back only when the last tap fails (`web/src/features/account/useImmediateSetting.ts`). Never `isPending ? variables : server`, and never an effect triggered only by react-i18next's `i18n` object, which changes on every language switch.
+A setting the user changes with one tap (language, marketing consent) shows the new value at once, saves in a serialized mutation scope so the last tap is the last write, writes the server's answer into the query cache, and rolls back only when the last tap fails (`web/src/common/useImmediateSetting.ts`). Never `isPending ? variables : server`, and never an effect triggered only by react-i18next's `i18n` object, which changes on every language switch.
 
 ## Centre text is data
 
@@ -40,8 +40,28 @@ Every centre-provided string renders as a React text child or `textContent`; lon
 
 ## Unique violations
 
-Map a P2002 to a specific code with `uniqueViolationFields` (`api/src/common/exceptions/unique-violation.ts`), never by reading `meta.target` directly: the pg driver adapter reports only the index name, which the helper resolves through a catalog loaded at boot. A spec on PGlite alone does not prove the mapping.
+Map a P2002 to a specific code with `uniqueViolationFields` (`api/src/common/exceptions/unique-violation.ts`), never by reading `meta.target` directly: the pg driver adapter reports only the index name, which the helper resolves through a catalog loaded at boot. A spec on PGlite alone does not prove the mapping. When a model has one business unique or one exclusion constraint, map its P2002 / P2039 by the model written, not by the reported columns or constraint name (ADR-0042).
 
 ## Cron tasks
 
 A scheduled task is a provider in `src/platform/cron/` run by an entry in `src/cron/` through `runTask(PlatformCronModule, token)`. It boots its own module, never `AppModule`, and does each database step in its own `PlatformDb.run` with external calls between steps. See ADR-0031.
+
+## Times of day and centre-local dates
+
+Times of day are minutes 0–1440, days `YYYY-MM-DD` strings, seasons MMDD, in the api and on the wire. Only `api/src/catalogue/availability/local-time.ts` turns them into instants, and `@db.Date` values pass only through its `toLocalDate` / `fromLocalDate`; other modules take the availability types. The web formats and parses with `web/src/utils/localTime.ts` (`formatMinute`, `parseMinute`, `parseLocalDateTime`, `centreToday`, `minuteOfDay`) in `useCentre().timezone`, never the browser's zone, and sends parts, never instants. See ADR-0037.
+
+## Catalogue writes take the centre lock
+
+A new write under `src/catalogue` calls `CatalogueScope.lock()` before its first read, deletes included, and gets a case in `api/test/catalogue/catalogue-write-lock.e2e-spec.ts`. A rule that compares rows (limits, names, archived parents) is then checked without a concurrent write. See ADR-0040.
+
+## Soft-deleted models
+
+Query a model in `SOFT_DELETE_MODELS` directly with an explicit `deletedAt: null`, never through an `include`; a by-id write reads the active row first, repeats `deletedAt: null` in its `update` / `softDelete`, and then uses the row's id, not the path parameter. See ADR-0041.
+
+## Web tests in a far timezone
+
+`web/vite.config.ts` pins `test.env` `TZ=America/Los_Angeles`, far from the fixtures' `Europe/Prague`, so a component that reads the browser's zone instead of the centre's fails. Suite-wide MSW baselines answer fixed data (`noOpeningHours`) where faker data would make a date assertion flaky.
+
+## Paste, don't type, in heavy dialogs
+
+In RTL suites, a dialog that re-renders or debounces on every keystroke gets its text with `user.click` + `user.paste` (`enter` / `retype` in `web/src/test/renderOpeningHours.tsx`), not `user.type`; typing per key made the closure suites time out under the full run.

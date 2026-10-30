@@ -80,5 +80,7 @@ _Indicative, the architect's plan decides._
 ## Notes
 
 - From platform-foundation: this card lands the XC-7 exclusion constraint (`btree_gist` is already enabled), its concurrency proof on real PostgreSQL (not PGlite), the DST seed bookings, and maps 23P01 to 409.
+- From resources-opening-hours, RES-7 to bind (ADR-0038): swap `useClass` of `CLOSURE_IMPACT` in `api/src/catalogue/closures/closure-impact.module.ts` for an implementation under `src/booking/` (global providers only; the binding imports its class file only); `closureSaved` writes one `NotificationOutbox` row per newly affected booking (kind `resource_closure`, `dedupeKey` `resource_closure:<closureId>:<bookingId>`, ids-only payload) and returns the total; never cancel, move or re-status a booking; "affected" as in `closure-impact.port.ts`. Also owned here: the visible surface filter (`ActivityDto.surfaces` longer than 1) and the public home's activity cards ("6 kurtů · dnes 2 volné"); customer availability comes from `AvailabilityService.resolve` with `audience: 'customer'` (ADR-0039). QE asserts a non-zero impact banner.
+- Seed lines from resources-opening-hours: two bookings under the seeded Squash Kurt 4 closure (next Wednesday 15:00–18:00, `CATALOGUE_IDS`) are e-mailed once each and none is cancelled (RES-7); Tenis shows the surface filter (3 surfaces), Squash does not (RES-8).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._
