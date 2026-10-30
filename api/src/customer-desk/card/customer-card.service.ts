@@ -118,6 +118,7 @@ export class CustomerCardService {
     assertLive(profile)
     const scope = query.scope === CustomerBookingScopeEnum.UPCOMING ? 'upcoming' : 'past'
     const page = await this.bookings.page(tx, customerId, scope, query, new Date())
+    await this.dataAccess.recordSupportRead(tx, [customerId])
     return { data: this.mapper.mapArrayCustomerBookingToDto(page.data), total: page.total }
   }
 

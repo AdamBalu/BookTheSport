@@ -4,6 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { DataAccessKind } from '../../generated/prisma'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
+import { SupportAccess } from '../auth/authorization/support-grant.reader'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore } from '../tenancy/centre-context.store'
 
@@ -24,11 +25,15 @@ export class PersonalDataAccessService {
     private readonly centres: CentreContextStore,
   ) {}
 
-  /** A staff member opened the customer card: at most one `card_view` per actor and profile per 5 minutes. */
+  /**
+   * The customer card was opened: by staff, at most one `card_view` per actor and profile per 5 minutes; under a support
+   * grant, one `support_view` every time (customers design §8.2).
+   */
   async recordCardView(tx: TenantTx, profileId: string): Promise<void> {
     const centreId = this.centreId()
-    const { staff } = this.actors.get()
-    // Fail closed: only staff of the resolved centre open a card here (support reads go through recordSupport).
+    const { staff, support } = this.actors.get()
+    if (!staff && support) return this.writeSupport(tx, [profileId], support)
+    // Fail closed: only staff of the resolved centre or a support reader open a card.
     if (!staff) throw new Error('A card view needs a staff actor.')
     const now = new Date()
     const recent = await tx.personalDataAccess.findFirst({
@@ -53,27 +58,29 @@ export class PersonalDataAccessService {
   }
 
   /**
-   * A platform admin read customers under a support grant (XC-20): one `support_view` per profile, never coalesced.
-   * The caller must have verified that `grantId` is active now and was granted to this actor (T7's support guard): this
-   * method only records it, and the log has no foreign key that would catch a wrong id.
+   * A read on one of the four support routes (`SUPPORT_ROUTES`) returned these profiles (XC-20): under a support grant,
+   * one `support_view` per profile, never coalesced; for staff nothing (staff search, lists and history are not logged,
+   * owner Q1). The grant is the one `AccessGuard` found active for this actor at this centre (`ActorContext.support`),
+   * never an id a caller passes: the log has no foreign key that would catch a wrong one.
    */
-  async recordSupport(tx: TenantTx, profileIds: readonly string[], grantId: string): Promise<void> {
+  async recordSupportRead(tx: TenantTx, profileIds: readonly string[]): Promise<void> {
+    const { staff, support } = this.actors.get()
+    if (staff) return
+    // Fail closed: a support route admits staff or a support reader only.
+    if (!support) throw new Error('A support view needs a platform admin actor with an active grant.')
+    await this.writeSupport(tx, profileIds, support)
+  }
+
+  private async writeSupport(tx: TenantTx, profileIds: readonly string[], support: SupportAccess): Promise<void> {
     if (profileIds.length === 0) return
     const centreId = this.centreId()
-    const actor = this.actors.get()
-    // Fail closed: only a platform admin with 2FA reads under a grant.
-    if (!actor.platformAdmin) throw new Error('A support view needs a platform admin actor.')
-    const account = await tx.userAccount.findUniqueOrThrow({
-      where: { keycloakSubject: actor.subject },
-      select: { id: true },
-    })
     const now = new Date()
     await tx.personalDataAccess.createMany({
       data: profileIds.map((customerProfileId) => ({
         centreId,
-        actorAccountId: account.id,
+        actorAccountId: support.granteeAccountId,
         customerProfileId,
-        supportGrantId: grantId,
+        supportGrantId: support.grantId,
         kind: DataAccessKind.support_view,
         createdAt: now,
       })),

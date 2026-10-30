@@ -8,7 +8,7 @@ export const ACCESS_KEY = 'access'
 export type AccessRequirement =
   | { kind: 'signedIn' }
   | { kind: 'optionalSignIn' }
-  | { kind: 'staff'; minRole: StaffRoleEnum }
+  | { kind: 'staff'; minRole: StaffRoleEnum; support?: true }
   | { kind: 'platformAdmin' }
 
 /** Class level with per-method override, like `@Public()`. */
@@ -27,8 +27,17 @@ export const Access = {
   /**
    * An active staff member of the resolved centre, signed in with 2FA, with at least `minRole`. Needs the default
    * `required` centre scope: the route inventory spec fails on `Access.staff` with scope `optional` or `none`.
+   *
+   * `{ support: true }` (XC-20, customers design §2.11) also admits a platform admin with 2FA and an active support grant
+   * at this centre. Only the reads pinned in `SUPPORT_ROUTES` (`src/auth/route-access.ts`) declare it, which the route
+   * inventory spec enforces: support access is read-only.
    */
-  staff: (minRole: StaffRoleEnum) => SetMetadata(ACCESS_KEY, { kind: 'staff', minRole } satisfies AccessRequirement),
+  staff: (minRole: StaffRoleEnum, options: { support?: true } = {}) =>
+    SetMetadata(ACCESS_KEY, {
+      kind: 'staff',
+      minRole,
+      ...(options.support ? { support: true as const } : {}),
+    } satisfies AccessRequirement),
   /**
    * Realm role `platform_admin`, signed in with 2FA, on `PLATFORM_HOST` only (ADR-0030 draft). No centre, no
    * `StaffMember` read: the route must be `@CentreScope('none')`, which the route inventory spec enforces.

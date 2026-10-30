@@ -82,6 +82,15 @@ export class MeStaffDto {
   canExport: boolean
 }
 
+/** XC-20: the caller reads this centre under a support grant; the web shows the read-only support layout. */
+export class MeSupportDto {
+  @ApiProperty({ format: 'uuid' })
+  grantId: string
+
+  @ApiProperty({ type: Date })
+  validUntil: Date
+}
+
 export class MeDto {
   @ApiProperty({ type: MeAccountDto })
   account: MeAccountDto
@@ -102,6 +111,10 @@ export class MeDto {
 
   @ApiProperty()
   twoFactor: boolean
+
+  /** A platform admin with 2FA, no membership here and an active support grant at this centre; else null. */
+  @ApiProperty({ type: MeSupportDto, nullable: true })
+  support: MeSupportDto | null
 }
 
 export class CreateMyProfileDto extends CustomerNameReqDto {

@@ -45,6 +45,9 @@ export class MeMapper {
       staff: extra.actor.staff ? this.mapStaffToDto(extra.actor.staff) : null,
       platformAdmin: extra.actor.platformAdmin,
       twoFactor: extra.actor.twoFactor,
+      support: extra.actor.support
+        ? { grantId: extra.actor.support.grantId, validUntil: extra.actor.support.validUntil }
+        : null,
     }
   }
 

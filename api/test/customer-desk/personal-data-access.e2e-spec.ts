@@ -85,6 +85,7 @@ describe('PersonalDataAccessService', () => {
               canExport: member.canExport,
             }
           : null,
+        support: null,
         ...actor,
       })
       return app.get(TenantDb).run(JIH, fn)
@@ -141,8 +142,8 @@ describe('PersonalDataAccessService', () => {
     })
   })
 
-  describe('recordSupport', () => {
-    let grantId: string
+  describe('recordSupportRead', () => {
+    let support: { grantId: string; granteeAccountId: string; validUntil: Date }
 
     beforeAll(async () => {
       const grant = await db.supportGrant.create({
@@ -154,34 +155,42 @@ describe('PersonalDataAccessService', () => {
           validUntil: new Date(later(24 * 3_600_000)),
         },
       })
-      grantId = grant.id
+      support = { grantId: grant.id, granteeAccountId: accounts.platform, validUntil: new Date(later(24 * 3_600_000)) }
     })
 
-    it('writes one support_view per profile with the grant, never coalesced', async () => {
+    const asSupport = <T>(fn: (tx: Parameters<Parameters<TenantDb['run']>[1]>[0]) => Promise<T>) =>
+      asRequest('test-platform-admin', { platformAdmin: true, support }, fn)
+    const row = (customerProfileId: string) => ({
+      centreId: JIH,
+      actorAccountId: accounts.platform,
+      customerProfileId,
+      supportGrantId: support.grantId,
+      kind: 'support_view',
+      createdAt: new Date(AT),
+      deletedAt: null,
+    })
+
+    it('writes one support_view per profile with the actor context grant, never coalesced', async () => {
       freezeDate(AT)
-      const read = () =>
-        asRequest('test-platform-admin', { platformAdmin: true }, (tx) =>
-          service().recordSupport(tx, [EVA, PETR], grantId),
-        )
+      const read = () => asSupport((tx) => service().recordSupportRead(tx, [EVA, PETR]))
       await read()
       await read()
-      const row = (customerProfileId: string) => ({
-        centreId: JIH,
-        actorAccountId: accounts.platform,
-        customerProfileId,
-        supportGrantId: grantId,
-        kind: 'support_view',
-        createdAt: new Date(AT),
-        deletedAt: null,
-      })
       expect(await rows()).toEqual([row(EVA), row(PETR), row(EVA), row(PETR)])
     })
 
-    it('writes nothing for no profile, and fails closed without a platform admin', async () => {
-      await asRequest('test-platform-admin', { platformAdmin: true }, (tx) => service().recordSupport(tx, [], grantId))
+    it('logs a card open under a grant as support_view every time, with no coalescing', async () => {
+      freezeDate(AT)
+      await asSupport((tx) => service().recordCardView(tx, EVA))
+      await asSupport((tx) => service().recordCardView(tx, EVA))
+      expect(await rows()).toEqual([row(EVA), row(EVA)])
+    })
+
+    it('writes nothing for staff or for no profile, and fails closed for anyone else', async () => {
+      await asSupport((tx) => service().recordSupportRead(tx, []))
+      await asRequest('test-reception', {}, (tx) => service().recordSupportRead(tx, [EVA]))
       await expect(
-        asRequest('test-reception', {}, (tx) => service().recordSupport(tx, [EVA], grantId)),
-      ).rejects.toThrow('A support view needs a platform admin actor.')
+        asRequest('test-platform-admin', { platformAdmin: true }, (tx) => service().recordSupportRead(tx, [EVA])),
+      ).rejects.toThrow('A support view needs a platform admin actor with an active grant.')
       expect(await rows()).toEqual([])
     })
   })

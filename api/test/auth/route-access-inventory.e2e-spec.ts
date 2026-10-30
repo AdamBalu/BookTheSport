@@ -1,10 +1,11 @@
-import { Controller, Get, INestApplication, Module } from '@nestjs/common'
+import { Controller, Get, INestApplication, Module, Patch } from '@nestjs/common'
 import { PATH_METADATA } from '@nestjs/common/constants'
 import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core'
 
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { SUPPORT_ROUTES } from '../../src/auth/route-access'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { isAvailableWhenSuspendedOf } from '../../src/tenancy/available-when-suspended.decorator'
 import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
@@ -100,8 +101,28 @@ class OptionalSignInController {
   }
 }
 
+/**
+ * XC-20: a write declaring support (not pinned), and a pinned read redeclared without it (the real card route stays
+ * declared, so only the probe's entry is a problem).
+ */
+@Access.staff(StaffRoleEnum.RECEPTION)
+@Controller('customers')
+class SupportProbeController {
+  @Access.staff(StaffRoleEnum.RECEPTION, { support: true })
+  @Patch(':customerId')
+  patch(): string {
+    return 'reached'
+  }
+
+  @Get(':customerId/card')
+  card(): string {
+    return 'reached'
+  }
+}
+
 @Module({
   controllers: [
+    SupportProbeController,
     OptionalSignInController,
     UndeclaredController,
     InheritingController,
@@ -130,6 +151,16 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
         ]),
       )
       expect(problems(routes)).toEqual([])
+      // XC-20: exactly the four pinned reads declare support, all staff routes.
+      const support = routes.filter((r) => r.support)
+      expect(support.map((r) => r.route)).toEqual([...SUPPORT_ROUTES].sort((a, b) => a.localeCompare(b)))
+      expect(support.map((r) => r.route)).toEqual([
+        'GET /customers/:customerId/bookings',
+        'GET /customers/:customerId/card',
+        'POST /customers/list',
+        'POST /customers/search',
+      ])
+      expect(support.every((r) => r.access === 'staff')).toBe(true)
     } finally {
       await app.close()
     }
@@ -143,6 +174,7 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
         expect.arrayContaining([{ route: 'GET /inventory-optional-sign-in', access: 'optionalSignIn' }]),
       )
       expect(problems(routes)).toEqual([
+        { route: 'GET /customers/:customerId/card', access: 'staff', problem: 'pinned support route without support' },
         { route: 'GET /inventory-inherited/inherited', access: 'none', problem: 'undeclared' },
         {
           route: 'GET /inventory-optional-sign-in/unscoped',
@@ -171,6 +203,7 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
           access: 'public',
           problem: 'non-platform route under /platform',
         },
+        { route: 'PATCH /customers/:customerId', access: 'staff', support: true, problem: 'support route not pinned' },
       ])
     } finally {
       await app.close()

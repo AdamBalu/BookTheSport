@@ -16,6 +16,7 @@ import { JwtStrategy } from './authentication/strategies/jwt.strategy'
 import { AccessGuard } from './authorization/access.guard'
 import { ActorContextStore } from './authorization/actor-context.store'
 import { StaffAccessReader } from './authorization/staff-access.reader'
+import { SupportGrantReader } from './authorization/support-grant.reader'
 
 @Module({
   imports: [PassportModule, LoggingModule, AppConfigModule, TenancyModule, ThrottlingModule],
@@ -29,6 +30,7 @@ import { StaffAccessReader } from './authorization/staff-access.reader'
       inject: [AppConfigService, ModuleRef],
     },
     StaffAccessReader,
+    SupportGrantReader,
     ActorContextStore,
     // The one ordered global guard list (design §b, ADR-0016 draft): unknown centre 404 → rate limit 429 → 401 →
     // access (deny by default; not staff here 404, no 2FA 403, role too low 403).

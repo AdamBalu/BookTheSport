@@ -19,6 +19,7 @@ import { CustomerSearchService } from './customer-search.service'
 export class CustomerSearchController {
   constructor(private readonly search: CustomerSearchService) {}
 
+  @Access.staff(StaffRoleEnum.RECEPTION, { support: true })
   @Post(SEARCH_PATH)
   @ApiOkResponse({ type: CustomerSearchResultDto })
   @ApiBadRequestResponse({ type: ErrorDto })

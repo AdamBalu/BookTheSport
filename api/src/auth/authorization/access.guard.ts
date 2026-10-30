@@ -13,6 +13,7 @@ import { getRouteAccess } from '../route-access'
 import { ActorContextStore } from './actor-context.store'
 import { StaffAccess, StaffAccessReader } from './staff-access.reader'
 import { StaffRoleEnum } from './staff-role.enum'
+import { SupportGrantReader } from './support-grant.reader'
 
 const OTP_METHOD = 'otp'
 const PLATFORM_ADMIN_ROLE = 'platform_admin'
@@ -24,7 +25,9 @@ const ROLE_RANK: Record<StaffRoleEnum, number> = {
 /**
  * The fourth global guard (ADR-0016 draft), after the centre, the rate limit and the token: deny by default, staff
  * authorised per request from `StaffMember`. A caller who is not active staff at this centre gets the same 404 as a
- * route that does not exist (XC-3); active staff without 2FA get 403 TWO_FACTOR_REQUIRED (XC-15).
+ * route that does not exist (XC-3); active staff without 2FA get 403 TWO_FACTOR_REQUIRED (XC-15). On a route declared
+ * `Access.staff(min, { support: true })`, a platform admin with no membership here and an active support grant at this
+ * centre passes too (XC-20), after the same 2FA check; without a grant it is the same 404.
  */
 @Injectable()
 export class AccessGuard implements CanActivate {
@@ -33,6 +36,7 @@ export class AccessGuard implements CanActivate {
     private readonly centres: CentreContextStore,
     private readonly tenantDb: TenantDb,
     private readonly staffReader: StaffAccessReader,
+    private readonly supportReader: SupportGrantReader,
     private readonly actors: ActorContextStore,
     private readonly config: AppConfigService,
   ) {}
@@ -63,17 +67,31 @@ export class AccessGuard implements CanActivate {
       throw new Error('A route that needs a token was reached without an authenticated user.')
     }
     const twoFactor = user.amr.includes(OTP_METHOD)
+    const platformAdmin = user.roles.includes(PLATFORM_ADMIN_ROLE)
     // Guards run before the tenant transaction opens, so this never nests (TenantDb.run refuses to).
-    const staff = centre ? await this.tenantDb.run(centre.id, (tx) => this.staffReader.findActive(tx, user.id)) : null
+    const { staff, grant } = centre
+      ? await this.tenantDb.run(centre.id, async (tx) => {
+          const member = await this.staffReader.findActive(tx, user.id)
+          // XC-20: only a platform admin who is not staff here can read under a grant; staff stay on the staff path.
+          const active = !member && platformAdmin ? await this.supportReader.findActive(tx, user.id, new Date()) : null
+          return { staff: member, grant: active }
+        })
+      : { staff: null, grant: null }
     this.actors.set({
       subject: user.id,
       email: user.email,
       emailVerified: user.emailVerified,
       twoFactor,
-      platformAdmin: twoFactor && user.roles.includes(PLATFORM_ADMIN_ROLE),
+      platformAdmin: twoFactor && platformAdmin,
       staff,
+      support: twoFactor ? grant : null,
     })
-    if (requirement.kind === 'staff') this.checkStaff(req, staff, twoFactor, requirement.minRole)
+    if (requirement.kind !== 'staff') return true
+    if (!staff && requirement.support && grant) {
+      this.checkTwoFactor(twoFactor)
+      return true
+    }
+    this.checkStaff(req, staff, twoFactor, requirement.minRole)
     return true
   }
 
@@ -100,6 +118,7 @@ export class AccessGuard implements CanActivate {
       twoFactor: true,
       platformAdmin: true,
       staff: null,
+      support: null,
     })
     return true
   }
@@ -107,15 +126,20 @@ export class AccessGuard implements CanActivate {
   private checkStaff(req: Request, staff: StaffAccess | null, twoFactor: boolean, minRole: StaffRoleEnum): void {
     // Word for word what Nest answers for a route that does not exist.
     if (!staff) throw new NotFoundException(`Cannot ${req.method} ${req.originalUrl}`)
+    this.checkTwoFactor(twoFactor)
+    if (ROLE_RANK[staff.role] < ROLE_RANK[minRole]) {
+      throw new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, 'Your role does not allow this.')
+    }
+  }
+
+  /** XC-15 for staff, ADR-0017 for a support reader: the staff realm role always signs in with two factors. */
+  private checkTwoFactor(twoFactor: boolean): void {
     if (!twoFactor) {
       throw new AppException(
         HttpStatus.FORBIDDEN,
         ErrorCodeEnum.TWO_FACTOR_REQUIRED,
         'Staff routes require a sign-in with two factors.',
       )
-    }
-    if (ROLE_RANK[staff.role] < ROLE_RANK[minRole]) {
-      throw new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, 'Your role does not allow this.')
     }
   }
 }

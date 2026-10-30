@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { CustomerBookingsReader } from '../../booking/customer-summary/customer-bookings.reader'
 import { fromLocalDate, instantAt, todayIn } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -56,6 +57,7 @@ export class CustomerSearchService {
     private readonly centres: CentreContextStore,
     private readonly repository: CustomerSearchRepository,
     private readonly bookings: CustomerBookingsReader,
+    private readonly dataAccess: PersonalDataAccessService,
     private readonly mapper: CustomerSearchMapper,
     private readonly logger: CustomLogger,
   ) {}
@@ -92,7 +94,8 @@ export class CustomerSearchService {
 
   /**
    * The function's rows re-read under RLS, in the function's order, with today's groups and the booking summary. A row
-   * RLS hides (the definer function returned another centre's profile) is logged and dropped, never returned.
+   * RLS hides (the definer function returned another centre's profile) is logged and dropped, never returned. Under a
+   * support grant every returned profile is a `support_view` (XC-20); staff searches and lists are not logged (Q1).
    */
   async load(rows: readonly CustomerSearchRow[], now: Date): Promise<SearchMatch[]> {
     if (rows.length === 0) return []
@@ -114,6 +117,7 @@ export class CustomerSearchService {
       this.logger.error({ message: 'customer search returned a row outside the centre', code: 'CUSTOMER_SEARCH_RLS' })
     }
     const ids = visible.map((row) => row.profileId)
+    await this.dataAccess.recordSupportRead(this.txHost.tx, ids)
     const today = fromLocalDate(todayIn(this.centre().timezone, now))
     const memberships = await this.txHost.tx.customerGroupMembership.findMany({
       where: {

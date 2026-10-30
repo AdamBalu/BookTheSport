@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { ClsService, ClsStore } from 'nestjs-cls'
 
 import { StaffAccess } from './staff-access.reader'
+import { SupportAccess } from './support-grant.reader'
 
 /** Who is calling, as `AccessGuard` established it for this request. */
 export interface ActorContext {
@@ -15,6 +16,11 @@ export interface ActorContext {
   platformAdmin: boolean
   /** The active membership at the resolved centre, or null (customer, platform admin, no centre). */
   staff: StaffAccess | null
+  /**
+   * XC-20: a platform admin with 2FA and no membership here, holding an active support grant at the resolved centre.
+   * Null for everyone else; a staff member who is also a platform admin is staff.
+   */
+  support: SupportAccess | null
 }
 
 interface ActorClsStore extends ClsStore {

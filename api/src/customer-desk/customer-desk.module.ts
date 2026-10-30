@@ -25,6 +25,9 @@ import { CustomerSearchController } from './search/customer-search.controller'
 import { CustomerSearchMapper } from './search/customer-search.mapper'
 import { CustomerSearchRepository } from './search/customer-search.repository'
 import { CustomerSearchService } from './search/customer-search.service'
+import { SupportGrantsController } from './support/support-grants.controller'
+import { SupportGrantsMapper } from './support/support-grants.mapper'
+import { SupportGrantsService } from './support/support-grants.service'
 
 /**
  * The staff-facing customer desk (customers design §4): search and list, the card, desk writes, duplicates and merge,
@@ -49,6 +52,7 @@ import { CustomerSearchService } from './search/customer-search.service'
     MergeController,
     CustomerSearchController,
     CustomerListController,
+    SupportGrantsController,
   ],
   providers: [
     CustomerCardService,
@@ -62,6 +66,8 @@ import { CustomerSearchService } from './search/customer-search.service'
     CustomerSearchMapper,
     CustomerListService,
     CustomerListMapper,
+    SupportGrantsService,
+    SupportGrantsMapper,
   ],
 })
 export class CustomerDeskModule {}

@@ -18,6 +18,7 @@ import { CustomerCardService } from './customer-card.service'
 export class CustomerCardController {
   constructor(private readonly cards: CustomerCardService) {}
 
+  @Access.staff(StaffRoleEnum.RECEPTION, { support: true })
   @Get(CARD_PATH)
   @ApiOkResponse({ type: CustomerCardDto })
   @ApiNotFoundResponse({ type: ErrorDto })

@@ -26,6 +26,7 @@ import { CustomerCardService } from './customer-card.service'
 export class CustomerBookingsController {
   constructor(private readonly cards: CustomerCardService) {}
 
+  @Access.staff(StaffRoleEnum.RECEPTION, { support: true })
   @Get(BOOKINGS_PATH)
   @ApiOkResponse({ type: GetPaginatedDto(CustomerBookingDto) })
   @ApiBadRequestResponse({ type: ErrorDto })

@@ -16,3 +16,10 @@ export const MERGE_PATH = `:${CUSTOMER_PARAM}/merge`
 // Search and the full list (customers T2): POST with a body, so no search text reaches a URL.
 export const SEARCH_PATH = 'search'
 export const LIST_PATH = 'list'
+
+// The centre admin's support grants (customers T7, XC-20): their own route prefix, not under `/customers`.
+export const SUPPORT_GRANTS_TAG = 'support-grants'
+export const GRANT_PARAM = 'grantId'
+export const APPROVE_PATH = `:${GRANT_PARAM}/approve`
+export const DECLINE_PATH = `:${GRANT_PARAM}/decline`
+export const SUPPORT_REVOKE_PATH = `:${GRANT_PARAM}/revoke`

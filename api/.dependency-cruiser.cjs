@@ -240,9 +240,9 @@ module.exports = {
     {
       name: 'customer-search-query-pure',
       comment:
-        'customers design §2.2, §9: the search query classifier and the support grant state derivation are pure: no Nest, no Prisma, no generated client, no other source file.',
+        'customers design §2.2, §9: the search query classifier and the support grant state derivation (in src/auth/, which the desk and the platform console share) are pure: no Nest, no Prisma, no generated client, no other source file.',
       severity: 'error',
-      from: { path: '^src/customer-desk/(search/search-query|support/support-grant-state)\\.ts$' },
+      from: { path: '^src/(customer-desk/search/search-query|auth/authorization/support-grant-state)\\.ts$' },
       to: { path: '^(src/|generated|node_modules/@nestjs|node_modules/@prisma)' },
     },
     {

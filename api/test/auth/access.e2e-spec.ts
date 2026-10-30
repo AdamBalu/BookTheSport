@@ -190,6 +190,7 @@ describe('AccessGuard', () => {
         twoFactor: false,
         platformAdmin: false,
         staff: null,
+        support: null,
       })
     })
 
@@ -211,6 +212,7 @@ describe('AccessGuard', () => {
         twoFactor: true,
         platformAdmin: false,
         staff: staffOf(staffIds['test-reception-refund'], StaffRoleEnum.RECEPTION, true, true),
+        support: null,
       })
     })
 
@@ -376,6 +378,7 @@ describe('AccessGuard', () => {
           twoFactor: false,
           platformAdmin: false,
           staff: null,
+          support: null,
         },
       })
     })

@@ -2,7 +2,7 @@ import { INestApplication, RequestMethod } from '@nestjs/common'
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
 import { ModulesContainer, Reflector } from '@nestjs/core'
 
-import { getRouteAccess } from '../../src/auth/route-access'
+import { getRouteAccess, SUPPORT_ROUTES } from '../../src/auth/route-access'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { getCentreScopeOf } from '../../src/tenancy/centre-scope.decorator'
 
@@ -10,6 +10,8 @@ export interface RouteEntry {
   /** `<METHOD> /<path>`, path parameters as declared (`:centreId`). */
   route: string
   access: 'public' | 'signedIn' | 'optionalSignIn' | 'staff' | 'platformAdmin' | 'none'
+  /** `Access.staff(min, { support: true })` (XC-20). */
+  support?: true
   /** A declaration the guards would deny or that cannot work; the app must have none. */
   problem?:
     | 'undeclared'
@@ -18,6 +20,8 @@ export interface RouteEntry {
     | 'platform route with a centre scope'
     | 'non-platform route under /platform'
     | 'platform route outside /platform'
+    | 'support route not pinned'
+    | 'pinned support route without support'
 }
 
 type ControllerClass = new (...args: never[]) => object
@@ -59,6 +63,14 @@ export function pathProblem(access: RouteEntry['access'], declared: string): Rou
   return undefined
 }
 
+/** XC-20: support only on the routes `SUPPORT_ROUTES` pins, and every pinned route that exists declares it. */
+function supportProblem(route: string, support: boolean): RouteEntry['problem'] {
+  const pinned = SUPPORT_ROUTES.includes(route)
+  if (support && !pinned) return 'support route not pinned'
+  if (!support && pinned) return 'pinned support route without support'
+  return undefined
+}
+
 /** Every route of the app with what it declares, resolved exactly as JwtAuthGuard and AccessGuard resolve it. */
 export function inventory(app: INestApplication): RouteEntry[] {
   const reflector = app.get(Reflector)
@@ -81,8 +93,17 @@ export function inventory(app: INestApplication): RouteEntry[] {
           routes.push({ route, access: 'none', problem: 'undeclared' })
           continue
         }
-        const problem = scopeProblem(access.kind, getCentreScopeOf(reflector, targets)) ?? pathProblem(access.kind, url)
-        routes.push(problem ? { route, access: access.kind, problem } : { route, access: access.kind })
+        const support = access.kind === 'staff' && access.support === true
+        const problem =
+          scopeProblem(access.kind, getCentreScopeOf(reflector, targets)) ??
+          pathProblem(access.kind, url) ??
+          supportProblem(route, support)
+        routes.push({
+          route,
+          access: access.kind,
+          ...(support ? { support: true as const } : {}),
+          ...(problem ? { problem } : {}),
+        })
       }
     }
   }

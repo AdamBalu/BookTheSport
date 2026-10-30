@@ -20,6 +20,7 @@ import { CustomerListService } from './customer-list.service'
 export class CustomerListController {
   constructor(private readonly list: CustomerListService) {}
 
+  @Access.staff(StaffRoleEnum.RECEPTION, { support: true })
   @Post(LIST_PATH)
   @ApiOkResponse({ type: CustomerRowPage })
   @ApiBadRequestResponse({ type: ErrorDto })

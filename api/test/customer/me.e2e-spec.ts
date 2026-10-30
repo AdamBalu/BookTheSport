@@ -92,6 +92,7 @@ describe('MeController', () => {
         staff: null,
         platformAdmin: false,
         twoFactor: false,
+        support: null,
       })
       const resSever = await api().get(sever(ME_PATH)).set(getAuthHeader('test-customer'))
       expect(resSever.status).toBe(200)

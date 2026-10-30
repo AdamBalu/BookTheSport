@@ -1,8 +1,11 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { getAuthHeader } from './auth.utils'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { getAuthHeader, platformAdminToken } from './auth.utils'
+import { createSupportGrant, deleteSupportGrants, otherPlatformAdminId } from './support.utils'
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
@@ -69,4 +72,47 @@ export async function expectForeignCentre404(app: INestApplication, method: Meth
     status: 404,
     body: { statusCode: 404, code: 'NOT_FOUND', message: expect.any(String) },
   })
+}
+
+/**
+ * XC-20 (customers design §12.1): a support read at a jih url. test-platform-admin (no membership at jih) gets the
+ * unknown-route 404 with no grant, a pending, lapsed, expired, declined or revoked one, another platform admin's active
+ * grant, or an active grant at another centre; 403 TWO_FACTOR_REQUIRED without `otp`; and through with an active grant
+ * of its own here, whose answer is returned for the spec's own assertions. Leaves no grant behind.
+ */
+export async function expectSupportProtected(
+  app: INestApplication,
+  db: ExtendedPrismaClient,
+  method: Method,
+  url: string,
+  body?: object,
+): Promise<request.Response> {
+  const call = (options: { twoFactor?: boolean } = {}) => {
+    const req = request(app.getHttpServer())[method](url).set(platformAdminToken(options))
+    return body === undefined ? req : req.send(body)
+  }
+  const expectUnknownRoute = async (grant: string) => {
+    const res = await call()
+    expect({ grant, status: res.status, code: res.body.code }).toEqual({ grant, status: 404, code: 'NOT_FOUND' })
+  }
+  try {
+    await deleteSupportGrants(db)
+    await expectUnknownRoute('none')
+    for (const shape of ['pending', 'lapsed', 'expired', 'declined', 'revoked'] as const) {
+      await createSupportGrant(db, shape)
+      await expectUnknownRoute(shape)
+      await deleteSupportGrants(db)
+    }
+    await createSupportGrant(db, 'active', { granteeAccountId: await otherPlatformAdminId(db) })
+    await createSupportGrant(db, 'active', { centreId: CENTRE_IDS.sever })
+    await expectUnknownRoute("another admin's, and one at sever")
+    await createSupportGrant(db, 'active')
+    const noOtp = await call({ twoFactor: false })
+    expect({ status: noOtp.status, code: noOtp.body.code }).toEqual({ status: 403, code: 'TWO_FACTOR_REQUIRED' })
+    const res = await call()
+    expect(res.status).toBeLessThan(300)
+    return res
+  } finally {
+    await deleteSupportGrants(db)
+  }
 }
