@@ -3,7 +3,6 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { Prisma } from '../../generated/prisma'
-import { KeycloakUser } from '../apis/keycloak-admin/keycloak-admin.dto'
 import { KeycloakUserReader } from '../apis/keycloak-admin/keycloak-user.reader'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
@@ -14,6 +13,12 @@ import { ExtendedPrismaClient } from '../prisma/prisma.client'
 type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
 const UNIQUE_VIOLATION = '23505'
+
+/**
+ * The e-mail a mirror of a deleted Keycloak user is released to: unique per account, and never a real address (the
+ * `.invalid` TLD is reserved, RFC 2606), so it can never collide with or claim anything.
+ */
+const tombstoneEmail = (accountId: string): string => `deleted+${accountId}@invalid`
 
 /** E-mail normalisation everywhere in the api (design §6): trimmed and lower-cased. */
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
@@ -73,9 +78,9 @@ export class UserAccountService {
   async syncIdentity(tx: Tx, identity: AccountIdentity): Promise<string> {
     const { subject, email, firstName, lastName } = identity
     try {
-      const [row] = await tx.$queryRaw<{ id: string }[]>`
+      const [row] = await tx.$queryRaw<{ id: string | null }[]>`
         SELECT app_sync_user_account(${subject}, ${email}, ${firstName}, ${lastName})::text AS id`
-      if (!row) throw new Error('app_sync_user_account returned no row.')
+      if (!row?.id) throw new Error('app_sync_user_account returned no account id.')
       return row.id
     } catch (err: unknown) {
       if (rawQuerySqlState(err) === UNIQUE_VIOLATION) {
@@ -91,42 +96,47 @@ export class UserAccountService {
 
   /**
    * Design §10 T6, the stale mirror: an `ACCOUNT_CONFLICT` can mean that the mirror of the e-mail's holder is out of
-   * date (they changed their e-mail in Keycloak and have not signed in since). The holder is re-read from Keycloak,
-   * outside any transaction, and re-synced in its own step. True when the e-mail is free afterwards, so the caller
-   * retries its sync once; false when the holder still has it, is gone from Keycloak, or cannot be synced.
+   * date — they changed their e-mail in Keycloak and have not signed in since, or their Keycloak user was deleted. The
+   * holder is re-read from Keycloak, outside any transaction, and repaired in its own step: re-synced to its current
+   * e-mail, or, when Keycloak no longer has it, given a tombstone e-mail (its profiles and memberships stay with it).
+   * True when the e-mail is free afterwards, so the caller retries its sync once; false when the holder still has it or
+   * cannot be repaired.
    */
   async releaseStaleEmail(step: AccountStep, email: string): Promise<boolean> {
     const wanted = normalizeEmail(email)
     const holder = await step((tx) =>
-      tx.userAccount.findUnique({ where: { email: wanted }, select: { keycloakSubject: true } }),
+      tx.userAccount.findUnique({
+        where: { email: wanted },
+        select: { id: true, keycloakSubject: true, firstName: true, lastName: true },
+      }),
     )
     if (!holder) return true
-    let user: KeycloakUser
+    let repair: AccountIdentity
+    let code: string
     try {
-      user = await this.keycloak.getUser(holder.keycloakSubject)
+      const user = await this.keycloak.getUser(holder.keycloakSubject)
+      const current = normalizeEmail(user.email)
+      if (!current || current === wanted) return false
+      repair = { subject: user.id, email: current, firstName: user.firstName, lastName: user.lastName }
+      code = 'ACCOUNT_MIRROR_RESYNCED'
     } catch (err: unknown) {
       if (!(err instanceof NotFoundException)) throw err
-      // A mirror of a deleted Keycloak user keeps its e-mail: releasing it needs a decision (open question, T6).
-      this.logger.warn({ message: 'E-mail held by a deleted account', code: 'ACCOUNT_CONFLICT_DELETED_HOLDER' })
-      return false
+      repair = {
+        subject: holder.keycloakSubject,
+        email: tombstoneEmail(holder.id),
+        firstName: holder.firstName,
+        lastName: holder.lastName,
+      }
+      code = 'ACCOUNT_MIRROR_RELEASED'
     }
-    const current = normalizeEmail(user.email)
-    if (!current || current === wanted) return false
     try {
-      await step((tx) =>
-        this.syncIdentity(tx, {
-          subject: user.id,
-          email: current,
-          firstName: user.firstName,
-          lastName: user.lastName,
-        }),
-      )
+      await step((tx) => this.syncIdentity(tx, repair))
     } catch (err: unknown) {
       // The holder's new e-mail is held by yet another stale mirror: one repair per request, never a chain.
       if (isAccountConflict(err)) return false
       throw err
     }
-    this.logger.log({ message: 'Stale account mirror re-synced', code: 'ACCOUNT_MIRROR_RESYNCED' })
+    this.logger.log({ message: 'Stale account mirror repaired', code, userAccountId: holder.id })
     return true
   }
 }

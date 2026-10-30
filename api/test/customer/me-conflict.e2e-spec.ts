@@ -101,12 +101,39 @@ describe('MeController: a stale e-mail mirror (design §10 T6)', () => {
     expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
   })
 
-  it('answers 409 when the holder is gone from Keycloak, and leaves its mirror alone', async () => {
+  it("releases a deleted holder's e-mail to a tombstone, keeps its profiles there, and lets the caller in", async () => {
     keycloakAdminFake.users.delete(TEST_IDENTITIES['test-customer'].subject)
+    const holder = await db.userAccount.findUniqueOrThrow({
+      where: { keycloakSubject: TEST_IDENTITIES['test-customer'].subject },
+      select: { id: true },
+    })
+    const holderBefore = await mirrorOf('test-customer')
+    const holderProfiles = await db.customerProfile.findMany({
+      where: { userAccountId: holder.id },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    })
     const res = await getMe()
-    expect(res.status).toBe(409)
-    expect(res.body).toEqual(CONFLICT)
-    expect(await mirrorOf('test-customer')).toEqual(expect.objectContaining({ email: CUSTOMER_EMAIL }))
+    expect(res.status).toBe(200)
+    expect(res.body.account).toEqual(expect.objectContaining({ email: CUSTOMER_EMAIL, lastName: 'test-claimer' }))
+    expect(res.body.profile).toBeNull()
+    expect(await mirrorOf('test-customer')).toEqual({ ...holderBefore, email: `deleted+${holder.id}@invalid` })
+    expect(await mirrorOf('test-claimer')).toEqual(expect.objectContaining({ email: CUSTOMER_EMAIL }))
+    // Nothing moves to the new account: the deleted user's profiles stay on its released mirror.
+    expect(holderProfiles).toHaveLength(2)
+    expect(
+      await db.customerProfile.findMany({
+        where: { userAccountId: holder.id },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      }),
+    ).toEqual(holderProfiles)
+    const claimer = await db.userAccount.findUniqueOrThrow({
+      where: { keycloakSubject: TEST_IDENTITIES['test-claimer'].subject },
+      select: { id: true },
+    })
+    expect(await db.customerProfile.count({ where: { userAccountId: claimer.id } })).toBe(0)
+    expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
   })
 
   it("answers 409 when the holder's new e-mail is held by yet another stale mirror (one repair, never a chain)", async () => {

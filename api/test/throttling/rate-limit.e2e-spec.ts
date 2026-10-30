@@ -3,11 +3,14 @@ import request from 'supertest'
 
 import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { HEALTH_PATH } from '../../src/health/health.controller'
+import { PLATFORM_ME_PATH, PLATFORM_TAG } from '../../src/platform/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
+import { platformAdminToken, platformHost } from '../utils/auth.utils'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
 const CONTEXT_PATH = `/${CENTRE_CONTEXT_TAG}`
+const PLATFORM_ME_URL = `/${PLATFORM_TAG}/${PLATFORM_ME_PATH}`
 const LIMIT = 3
 const UNLIMITED = 100_000
 const RATE_LIMITED = { statusCode: 429, code: 'RATE_LIMITED', message: 'Too many requests.' }
@@ -20,8 +23,14 @@ describe('CentreThrottlerGuard', () => {
   }
 
   describe.each([
-    ['client (centre + IP)', { clientPerMinute: LIMIT, centrePerMinute: UNLIMITED, missPerMinute: UNLIMITED }],
-    ['centre', { clientPerMinute: UNLIMITED, centrePerMinute: LIMIT, missPerMinute: UNLIMITED }],
+    [
+      'client (centre + IP)',
+      { clientPerMinute: LIMIT, centrePerMinute: UNLIMITED, missPerMinute: UNLIMITED, platformPerMinute: UNLIMITED },
+    ],
+    [
+      'centre',
+      { clientPerMinute: UNLIMITED, centrePerMinute: LIMIT, missPerMinute: UNLIMITED, platformPerMinute: UNLIMITED },
+    ],
   ])('the %s limiter', (_name, rateLimits) => {
     let app: INestApplication
 
@@ -57,7 +66,12 @@ describe('CentreThrottlerGuard', () => {
 
     beforeAll(async () => {
       app = await createTestApp({
-        rateLimits: { clientPerMinute: UNLIMITED, centrePerMinute: UNLIMITED, missPerMinute: LIMIT },
+        rateLimits: {
+          clientPerMinute: UNLIMITED,
+          centrePerMinute: UNLIMITED,
+          missPerMinute: LIMIT,
+          platformPerMinute: UNLIMITED,
+        },
       })
       db = await seedTestCentres(app)
       await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(200) // jih is now cached
@@ -92,6 +106,42 @@ describe('CentreThrottlerGuard', () => {
       // A centre already in the resolver cache still answers.
       await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(200)
       lookup.mockRestore()
+    })
+  })
+
+  describe('the platform limiter (platform routes, per client IP)', () => {
+    let app: INestApplication
+
+    beforeAll(async () => {
+      app = await createTestApp({
+        rateLimits: { clientPerMinute: LIMIT, centrePerMinute: LIMIT, missPerMinute: LIMIT, platformPerMinute: LIMIT },
+      })
+      await seedTestCentres(app)
+    })
+
+    afterAll(async () => {
+      await app.close()
+    })
+
+    const platformMe = () => request(app.getHttpServer()).get(PLATFORM_ME_URL).set({ Host: platformHost })
+
+    it('answers 429 RATE_LIMITED past the limit, before authentication, and counts no centre limiter', async () => {
+      await platformMe().set(platformAdminToken()).expect(200)
+      for (let i = 1; i < LIMIT; i++) await platformMe().expect(401)
+      const res = await platformMe().set(platformAdminToken())
+      expect(res.status).toBe(429)
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0)
+      expect(res.body).toEqual(RATE_LIMITED)
+
+      // Centre routes keep their own budget, and a throttled platform client still reaches them.
+      await exhaust(app, 'jih')
+      await request(app.getHttpServer()).get(centreUrl('jih', CONTEXT_PATH)).expect(429)
+    })
+
+    it('never limits /health', async () => {
+      for (let i = 0; i < LIMIT * 2; i++) {
+        await request(app.getHttpServer()).get(HEALTH_PATH).expect(200)
+      }
     })
   })
 })

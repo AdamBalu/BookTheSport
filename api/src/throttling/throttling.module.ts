@@ -4,14 +4,20 @@ import { ThrottlerModule, ThrottlerModuleOptions } from '@nestjs/throttler'
 import { RateLimitConfigData } from '../config/app-config.service'
 import { CentreContextStore } from '../tenancy/centre-context.store'
 import { TenancyModule } from '../tenancy/tenancy.module'
-import { RATE_LIMIT_OPTIONS, RATE_LIMIT_WINDOW_MS, RateLimitOptionsModule } from './rate-limit.options'
+import {
+  PLATFORM_LIMITER,
+  RATE_LIMIT_OPTIONS,
+  RATE_LIMIT_WINDOW_MS,
+  RateLimitOptionsModule,
+} from './rate-limit.options'
 
 const NO_CENTRE = 'none'
 
 /**
  * ADR-0012 (XC-5): two limiters, keyed across every route — `client` per centre and client IP, `centre` per centre in
- * total (skipped when no centre resolved). In-memory storage while the api runs as one replica. `CentreGuard` uses the
- * same storage for its per-IP `miss` limiter.
+ * total (skipped when no centre resolved) — plus `platform` per client IP across the platform routes, which count
+ * against it alone (`CentreThrottlerGuard`). In-memory storage while the api runs as one replica. `CentreGuard` uses
+ * the same storage for its per-IP `miss` limiter.
  */
 @Module({
   imports: [
@@ -34,6 +40,12 @@ const NO_CENTRE = 'none'
             limit: limits.centrePerMinute,
             skipIf: () => !store.get(),
             getTracker: () => store.get()?.id ?? NO_CENTRE,
+          },
+          {
+            name: PLATFORM_LIMITER,
+            ttl: RATE_LIMIT_WINDOW_MS,
+            limit: limits.platformPerMinute,
+            getTracker: (req: { ip?: string }) => req.ip ?? '',
           },
         ],
         errorMessage: 'Too many requests.',

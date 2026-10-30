@@ -31,11 +31,13 @@ interface TokenOptions {
   email?: string
   /** `auth_time` in seconds; null omits the claim, like a Keycloak password grant. Defaults to now. */
   authTime?: number | null
+  /** Replaces the identity's `sub`: a Keycloak user the api has never seen (e.g. right after a sign-up). */
+  subject?: string
 }
 
 /** A Bearer header for a realm test user, shaped like a Keycloak access token from the bts flows. */
 export function getAuthHeader(identity: TestUsername, options: TokenOptions = {}) {
-  const { subject } = TEST_IDENTITIES[identity]
+  const subject = options.subject ?? TEST_IDENTITIES[identity].subject
   const email = options.email ?? TEST_IDENTITIES[identity].email
   const roles = REALM_ROLES[identity]
   const twoFactor = options.twoFactor ?? roles.includes('staff')

@@ -3,7 +3,8 @@ import { Reflector } from '@nestjs/core'
 
 /**
  * `required` (the default): the route answers 404 CENTRE_NOT_FOUND unless a centre resolves.
- * `optional`: the route runs with or without a centre. `none`: no resolution, no tenant transaction, no rate limit.
+ * `optional`: the route runs with or without a centre. `none`: no resolution, no tenant transaction, no per-centre rate limit
+ * (platform routes have their own per-IP limiter).
  */
 type CentreScopeValue = 'required' | 'optional' | 'none'
 

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
@@ -108,6 +109,19 @@ describe('MeController', () => {
       await api().get(jih(ME_PATH)).set(getAuthHeader('test-customer')).expect(200)
       const accounts = await db.userAccount.count({ where: { email: TEST_IDENTITIES['test-customer'].email } })
       expect(accounts).toBe(1)
+    })
+
+    it("creates exactly one account when a new subject's first calls arrive in parallel", async () => {
+      const subject = randomUUID()
+      const email = 'parallel.first@example.com'
+      const header = getAuthHeader('test-claimer', { subject, email })
+      const responses = await Promise.all(Array.from({ length: 5 }, () => api().get(jih(ME_PATH)).set(header)))
+      expect(responses.map((res) => res.status)).toEqual([200, 200, 200, 200, 200])
+      const accounts = await db.userAccount.findMany({ where: { keycloakSubject: subject }, select: { id: true } })
+      expect(accounts).toEqual([{ id: expect.any(String) }])
+      expect(responses.map((res) => (res.body as { account: { id: string } }).account.id)).toEqual(
+        Array.from({ length: 5 }, () => accounts[0]?.id),
+      )
     })
 
     it('shows staff their membership with effective grants, and records the 2FA sign-in', async () => {

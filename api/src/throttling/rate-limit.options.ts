@@ -8,6 +8,9 @@ export const RATE_LIMIT_OPTIONS = Symbol('RATE_LIMIT_OPTIONS')
 
 export const RATE_LIMIT_WINDOW_MS = 60_000
 
+/** The per-client-IP limiter of the platform routes, which resolve no centre. */
+export const PLATFORM_LIMITER = 'platform'
+
 @Module({
   imports: [AppConfigModule],
   providers: [

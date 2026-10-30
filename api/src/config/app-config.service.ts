@@ -20,6 +20,7 @@ export interface RateLimitConfigData {
   clientPerMinute: number
   centrePerMinute: number
   missPerMinute: number
+  platformPerMinute: number
 }
 
 export interface OAuthConfigData {
@@ -113,6 +114,7 @@ export class AppConfigService {
       clientPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CLIENT_PER_MINUTE'),
       centrePerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CENTRE_PER_MINUTE'),
       missPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_MISS_PER_MINUTE'),
+      platformPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_PLATFORM_PER_MINUTE'),
     }
   }
 

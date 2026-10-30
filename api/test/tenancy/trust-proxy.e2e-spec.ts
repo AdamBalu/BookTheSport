@@ -22,7 +22,12 @@ describe('TRUST_PROXY=1 (one trusted ingress hop)', () => {
     process.env.TRUST_PROXY = '1'
     const { createTestApp } = await import('../create-app')
     app = await createTestApp({
-      rateLimits: { clientPerMinute: LIMIT, centrePerMinute: UNLIMITED, missPerMinute: UNLIMITED },
+      rateLimits: {
+        clientPerMinute: LIMIT,
+        centrePerMinute: UNLIMITED,
+        missPerMinute: UNLIMITED,
+        platformPerMinute: UNLIMITED,
+      },
     })
     await seedTestCentres(app)
   })

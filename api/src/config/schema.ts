@@ -73,6 +73,8 @@ export const ConfigSchema = Joi.object({
   RATE_LIMIT_CENTRE_PER_MINUTE: Joi.number().integer().positive().default(6000),
   // Addresses that resolve to no centre, per client IP (keeps Host-header probing off the database).
   RATE_LIMIT_MISS_PER_MINUTE: Joi.number().integer().positive().default(60),
+  // Platform routes (no centre), per client IP.
+  RATE_LIMIT_PLATFORM_PER_MINUTE: Joi.number().integer().positive().default(120),
 
   JWT_STRATEGY: Joi.string().valid('JWKS', 'PUBLIC_KEY').default('JWKS'),
   ISSUER: Joi.alternatives().conditional('JWT_STRATEGY', {
