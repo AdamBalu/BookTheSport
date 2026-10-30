@@ -3,6 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
+import { PlatformStepStore } from './platform-step.store'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
@@ -13,9 +14,16 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
  */
 @Injectable()
 export class TenantDb {
-  constructor(private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>) {}
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly platformStep: PlatformStepStore,
+  ) {}
 
   run<T>(centreId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T> {
+    // ADR-0031 draft: a platform step and a tenant step never nest; each is its own transaction on its own client.
+    if (this.platformStep.isActive()) {
+      throw new Error('TenantDb.run cannot run inside PlatformDb.run.')
+    }
     // Joining an outer transaction would switch its centre half-way: fail closed instead.
     if (this.txHost.isTransactionActive()) {
       throw new Error('TenantDb.run cannot be nested in another transaction.')

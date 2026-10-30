@@ -89,6 +89,16 @@ export class AppConfigService {
     }
   }
 
+  /** The one host platform routes answer on (design §2), lower case, no port. */
+  get platformHost(): string {
+    return this.configService.getOrThrow<string>('PLATFORM_HOST')
+  }
+
+  /** The `bts_platform` login of `PLATFORM_PRISMA_CLIENT` (design §3). */
+  get platformDatabaseUrl(): string {
+    return this.configService.getOrThrow<string>('PLATFORM_DATABASE_URL')
+  }
+
   get rateLimit(): RateLimitConfigData {
     return {
       clientPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CLIENT_PER_MINUTE'),

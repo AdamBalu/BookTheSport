@@ -14,6 +14,7 @@ import { DocumentsModule } from './documents/documents.module'
 import { FilesModule } from './files/files.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
+import { PlatformModule } from './platform/platform.module'
 import { PRISMA_CLIENT } from './prisma/prisma.client'
 import { PrismaModule } from './prisma/prisma.module'
 import { SiteModule } from './site/site.module'
@@ -48,6 +49,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     DocumentsModule,
     FilesModule,
     HealthModule,
+    PlatformModule,
     SiteModule,
     StaffModule,
   ],

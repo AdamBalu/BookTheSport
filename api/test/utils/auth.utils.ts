@@ -66,3 +66,10 @@ export async function accountIdOf(db: ExtendedPrismaClient, identity: TestUserna
   })
   return account.id
 }
+
+/** PLATFORM_HOST in test/config/.env.test: the one host platform routes answer on (design §2). */
+export const platformHost = 'platform.bookthesport.test'
+
+/** A Bearer header for test-platform-admin (realm role `platform_admin`); `otp` in `amr` unless `twoFactor: false`. */
+export const platformAdminToken = (options: Pick<TokenOptions, 'twoFactor'> = {}) =>
+  getAuthHeader('test-platform-admin', { twoFactor: options.twoFactor ?? true })

@@ -4,6 +4,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core'
 import { AppConfigModule } from '../config/app-config.module'
 import { CentreContextStore } from './centre-context.store'
 import { CentreResolver } from './centre-resolver.service'
+import { PlatformStepStore } from './platform-step.store'
 import { TenantDb } from './tenant-db.service'
 import { TenantTransactionInterceptor } from './tenant-transaction.interceptor'
 
@@ -16,9 +17,10 @@ import { TenantTransactionInterceptor } from './tenant-transaction.interceptor'
   providers: [
     CentreContextStore,
     CentreResolver,
+    PlatformStepStore,
     TenantDb,
     { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },
   ],
-  exports: [CentreContextStore, CentreResolver, TenantDb],
+  exports: [CentreContextStore, CentreResolver, PlatformStepStore, TenantDb],
 })
 export class TenancyModule {}

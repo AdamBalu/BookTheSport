@@ -5,7 +5,8 @@ import { StaffRoleEnum } from './staff-role.enum'
 export const ACCESS_KEY = 'access'
 
 /** What `AccessGuard` requires of a route; a route with neither this nor `@Public()` is denied (ADR-0016 draft). */
-export type AccessRequirement = { kind: 'signedIn' } | { kind: 'staff'; minRole: StaffRoleEnum }
+export type AccessRequirement =
+  { kind: 'signedIn' } | { kind: 'staff'; minRole: StaffRoleEnum } | { kind: 'platformAdmin' }
 
 /** Class level with per-method override, like `@Public()`. */
 export const Access = {
@@ -19,4 +20,9 @@ export const Access = {
    * `required` centre scope: the route inventory spec fails on `Access.staff` with scope `optional` or `none`.
    */
   staff: (minRole: StaffRoleEnum) => SetMetadata(ACCESS_KEY, { kind: 'staff', minRole } satisfies AccessRequirement),
+  /**
+   * Realm role `platform_admin`, signed in with 2FA, on `PLATFORM_HOST` only (ADR-0030 draft). No centre, no
+   * `StaffMember` read: the route must be `@CentreScope('none')`, which the route inventory spec enforces.
+   */
+  platformAdmin: () => SetMetadata(ACCESS_KEY, { kind: 'platformAdmin' } satisfies AccessRequirement),
 }

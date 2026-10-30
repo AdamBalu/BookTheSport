@@ -514,6 +514,47 @@
         ]
       }
     },
+    "/platform/me": {
+      "get": {
+        "operationId": "PlatformMe_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformMeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/site": {
       "get": {
         "operationId": "Site_get",
@@ -1352,7 +1393,18 @@
           "PHOTO_ORDER_MISMATCH",
           "MAP_LOCATION_INCOMPLETE",
           "SVG_NOT_SUPPORTED",
-          "LOGO_UPLOAD_LIMIT_REACHED"
+          "LOGO_UPLOAD_LIMIT_REACHED",
+          "CENTRE_SLUG_TAKEN",
+          "CENTRE_SLUG_RESERVED",
+          "CENTRE_DOMAIN_TAKEN",
+          "CENTRE_DOMAIN_NOT_ALLOWED",
+          "CENTRE_SUSPENDED",
+          "CENTRE_HAS_ADMIN",
+          "CENTRE_NOT_SUSPENDED",
+          "DATA_JOB_RUNNING",
+          "SNAPSHOT_NOT_READY",
+          "SNAPSHOT_SCHEMA_MISMATCH",
+          "RESTORE_ACCOUNT_CONFLICT"
         ]
       },
       "ErrorDto": {
@@ -1729,6 +1781,27 @@
           "lastName",
           "phone",
           "email"
+        ]
+      },
+      "PlatformMeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "email",
+          "firstName",
+          "lastName"
         ]
       },
       "ColourSuggestionDto": {

@@ -88,6 +88,30 @@ module.exports = {
       from: { path: '^src/', pathNot: '^src/documents/' },
       to: { path: '^src/documents/store/' },
     },
+    {
+      name: 'platform-db-private',
+      comment:
+        'platform-administration design §3 (ADR-0031 draft): the bts_platform client (BYPASSRLS) and PlatformDb are reachable from the platform module only.',
+      severity: 'error',
+      from: { path: '^src/(?!platform/)' },
+      to: { path: '^src/platform/db/' },
+    },
+    {
+      name: 'platform-module-leaf',
+      comment:
+        'platform-administration design §3: the platform module is a leaf; outside src/platform/ only AppModule and cron jobs import it.',
+      severity: 'error',
+      from: { path: '^src/(?!platform/|app\\.module\\.ts$|cron/)' },
+      to: { path: '^src/platform/' },
+    },
+    {
+      name: 'snapshot-store-private',
+      comment:
+        'platform-administration design §3 (ADR-0034 draft): only SnapshotService and the store itself touch the encrypted snapshot store.',
+      severity: 'error',
+      from: { path: '^src/(?!platform/snapshots/snapshot\\.service\\.ts$|platform/snapshots/store/)' },
+      to: { path: '^src/platform/snapshots/store/' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },

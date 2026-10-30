@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { AppModule } from '../src/app.module'
 import { configureApp } from '../src/app.setup'
 import { RateLimitConfigData } from '../src/config/app-config.service'
+import { PLATFORM_PRISMA_CLIENT } from '../src/platform/db/platform-prisma.client'
 import { PRISMA_CLIENT } from '../src/prisma/prisma.client'
 import { RATE_LIMIT_OPTIONS } from '../src/throttling/rate-limit.options'
 import { createPgliteClient } from './pglite-db'
@@ -43,12 +44,15 @@ interface TestAppOptions {
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
-  const { client, pglite } = await createPgliteClient()
+  const { client, platformClient, pglite } = await createPgliteClient()
   let builder = Test.createTestingModule({
     imports: [AppModule, createPgliteCleanupModule([pglite]), ...(options.imports ?? [])],
   })
     .overrideProvider(PRISMA_CLIENT)
     .useValue(client)
+    // The bts_platform client on the same PGlite adapter: one connection, one transaction mutex (ADR-0031 draft).
+    .overrideProvider(PLATFORM_PRISMA_CLIENT)
+    .useValue(platformClient)
   if (options.rateLimits) builder = builder.overrideProvider(RATE_LIMIT_OPTIONS).useValue(options.rateLimits)
   const moduleFixture = await builder.compile()
   const app = moduleFixture.createNestApplication<NestExpressApplication>()

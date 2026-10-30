@@ -4,6 +4,8 @@ const DOMAIN_LABEL = '[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
 const DOMAIN_NAME = String.raw`${DOMAIN_LABEL}(\.${DOMAIN_LABEL})*`
 /** A comma list of lower-case domain names, checked label by label. */
 const DOMAIN_NAME_LIST = new RegExp(`^${DOMAIN_NAME}(,${DOMAIN_NAME})*$`)
+/** One lower-case domain name, checked label by label. */
+const SINGLE_DOMAIN_NAME = new RegExp(`^${DOMAIN_NAME}$`)
 
 const PROXY_ADDRESS = '(loopback|linklocal|uniquelocal|[0-9a-fA-F:.]+(/[0-9]{1,3})?)'
 /** Express `trust proxy` addresses: IPs, CIDRs or the named subnets, comma separated. Never a bare `true`. */
@@ -75,6 +77,10 @@ export const ConfigSchema = Joi.object({
     .when('ENV', { is: Joi.valid('production', 'stage'), then: Joi.valid(false) }),
 
   DATABASE_URL: Joi.string().required(),
+  // ADR-0031 draft: the platform module's own login (bts_platform, BYPASSRLS), used only through PlatformDb.run.
+  PLATFORM_DATABASE_URL: Joi.string().required(),
+  // ADR-0030 draft: platform routes answer 404 on every other host (compared with the request's hostname).
+  PLATFORM_HOST: Joi.string().lowercase().pattern(SINGLE_DOMAIN_NAME).required(),
   // Optional patterns add theirs when adopted: SECONDARY_DATABASE_URL (SECONDARY client),
   // X_BACKEND_SECRET (external-api profile).
   // Outbound HTTP (src/apis/): per-request timeout in ms; redirects are never followed by default.

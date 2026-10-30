@@ -4,6 +4,7 @@ import { Request } from 'express'
 
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { AppConfigService } from '../../config/app-config.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { getCentreScopeOf } from '../../tenancy/centre-scope.decorator'
 import { TenantDb } from '../../tenancy/tenant-db.service'
@@ -33,6 +34,7 @@ export class AccessGuard implements CanActivate {
     private readonly tenantDb: TenantDb,
     private readonly staffReader: StaffAccessReader,
     private readonly actors: ActorContextStore,
+    private readonly config: AppConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -42,6 +44,7 @@ export class AccessGuard implements CanActivate {
       throw new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, 'The route declares no access rule.')
     }
     if (requirement.kind === 'public') return true
+    if (requirement.kind === 'platformAdmin') return this.checkPlatformAdmin(context)
 
     const centre = this.centres.get()
     // Fail closed: CentreGuard already answers this for scope `required`; staff routes never run without a centre.
@@ -66,6 +69,31 @@ export class AccessGuard implements CanActivate {
       staff,
     })
     if (requirement.kind === 'staff') this.checkStaff(req, staff, twoFactor, requirement.minRole)
+    return true
+  }
+
+  /** ADR-0030 draft: no centre, no StaffMember read. Wrong host or no role = the unknown-route 404; no 2FA = 403. */
+  private checkPlatformAdmin(context: ExecutionContext): true {
+    const req = context.switchToHttp().getRequest<Request & { user: AuthenticatedUser }>()
+    const { user } = req
+    if (req.hostname !== this.config.platformHost || !user.roles.includes(PLATFORM_ADMIN_ROLE)) {
+      throw new NotFoundException(`Cannot ${req.method} ${req.originalUrl}`)
+    }
+    if (!user.amr.includes(OTP_METHOD)) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        ErrorCodeEnum.TWO_FACTOR_REQUIRED,
+        'Platform routes require a sign-in with two factors.',
+      )
+    }
+    this.actors.set({
+      subject: user.id,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      twoFactor: true,
+      platformAdmin: true,
+      staff: null,
+    })
     return true
   }
 

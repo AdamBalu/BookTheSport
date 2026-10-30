@@ -28,11 +28,13 @@ async function applyMigrations(db: PGlite): Promise<void> {
 
 export async function createPgliteClient(): Promise<{
   client: ExtendedPrismaClient
+  /** A second client on the same adapter instance, so both share its one transaction mutex (design §3). */
+  platformClient: ExtendedPrismaClient
   pglite: PGlite
 }> {
   const pglite = new PGlite({ extensions: { btree_gist } }) // in-memory, isolated per call
   await pglite.exec(PROVISION_ROLES)
   await applyMigrations(pglite)
   const adapter = new PrismaPGlite(pglite)
-  return { client: createPrismaClient({ adapter }), pglite }
+  return { client: createPrismaClient({ adapter }), platformClient: createPrismaClient({ adapter }), pglite }
 }
