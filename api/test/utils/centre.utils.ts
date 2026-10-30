@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common'
 
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { ownerDb } from '../create-app'
+import { ownerDb } from '../test-db'
 
 /** CENTRE_BASE_DOMAINS in test/config/.env.test. */
 export const TEST_BASE_DOMAIN = 'bookthesport.test'

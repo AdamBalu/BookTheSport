@@ -19,15 +19,9 @@ import { SESSION_LOCK } from '../src/prisma/session-lock'
 import { RATE_LIMIT_OPTIONS } from '../src/throttling/rate-limit.options'
 import { createPgTestDb, readPgSmokeRun } from './pg-db'
 import { createPgliteTestDb } from './pglite-db'
-import { TestDb } from './test-db'
+import { OWNER_CLIENT, TestDb } from './test-db'
 
 const TEST_DB = Symbol('TEST_DB')
-
-/** The schema owner of a test app's database: `PRISMA_CLIENT` is the `bts_app` login on real PostgreSQL. */
-const OWNER_CLIENT = Symbol('OWNER_CLIENT')
-
-/** The owner client of a test app (or task context), for seeding and inspecting its database. */
-export const ownerDb = (app: INestApplicationContext): ExtendedPrismaClient => app.get(OWNER_CLIENT)
 
 /** PGlite in memory, or a throwaway database on the real PostgreSQL under `npm run test:e2e:pg` (test/pg-db.ts). */
 function createTestDb(): Promise<TestDb> {
