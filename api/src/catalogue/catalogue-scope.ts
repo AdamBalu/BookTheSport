@@ -1,0 +1,98 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { AuditService } from '../audit/audit.service'
+import { ActorContextStore } from '../auth/authorization/actor-context.store'
+import { ErrorCodeEnum } from '../common/dto/error.dto'
+import { AppException } from '../common/exceptions/app.exception'
+import { uniqueViolationFields } from '../common/exceptions/unique-violation'
+import { ExtendedPrismaClient } from '../prisma/prisma.client'
+import { CentreContextStore } from '../tenancy/centre-context.store'
+
+/** Design §4: non-archived items per centre (activities, resources) and per activity (add-ons); one page holds them. */
+export const CATALOGUE_LIMITS = { activities: 50, resources: 200, addOnsPerActivity: 30 } as const
+
+export const limitReached = (message: string) =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_LIMIT_REACHED, message)
+
+export const itemArchived = (message: string) =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, message)
+
+/**
+ * Runs an activity's or add-on's create, rename or restore and answers `nameTaken()` for its P2002, which can only be
+ * the model's `lower(name)` partial unique (the other unique is `(centre_id, id)`). Mapped by model, never by the
+ * column list: the pg adapter resolves that index to `["centre_id"]` and PGlite to `["centre_id", "lower(name"]` (T1,
+ * measured).
+ */
+export async function withNameRule<T>(write: () => Promise<T>, nameTaken: () => AppException): Promise<T> {
+  try {
+    return await write()
+  } catch (err: unknown) {
+    if (uniqueViolationFields(err) !== null) throw nameTaken()
+    throw err
+  }
+}
+
+/** The next `sortOrder` of a centre's (or an activity's) list: appended after the last one, archived ones included. */
+export const nextSortOrder = (max: { _max: { sortOrder: number | null } }): number => (max._max.sortOrder ?? -1) + 1
+
+/** An activity, resource or add-on as archive and restore see it. */
+interface ArchivableItem {
+  entityType: 'Activity' | 'Resource' | 'AddOn'
+  id: string
+  archivedAt: Date | null
+}
+
+/** The resolved centre, the acting staff member and the catalogue write lock of a `/catalogue` route. */
+@Injectable()
+export class CatalogueScope {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly centres: CentreContextStore,
+    private readonly actors: ActorContextStore,
+    private readonly audit: AuditService,
+  ) {}
+
+  centreId(): string {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A /catalogue route needs a resolved centre (CentreScope required).')
+    return centre.id
+  }
+
+  /** The acting staff member's UserAccount id: the `updatedBy` of every write (NFR-11). */
+  updatedBy(): string {
+    const { staff } = this.actors.get()
+    if (!staff) throw new Error('A /catalogue route needs a staff actor (Access.staff).')
+    return staff.userAccountId
+  }
+
+  /**
+   * Archive or restore (design §2.7), idempotent: an item already in the wanted state is left as it is and audited
+   * nothing; otherwise `write` checks its rules and stores the new `archivedAt`, and one entry records it.
+   */
+  async setArchived(
+    item: ArchivableItem,
+    archived: boolean,
+    write: (archivedAt: Date | null) => Promise<void>,
+  ): Promise<void> {
+    if ((item.archivedAt !== null) === archived) return
+    const archivedAt = archived ? new Date() : null
+    await write(archivedAt)
+    await this.audit.record(this.txHost.tx, {
+      entityType: item.entityType,
+      entityId: item.id,
+      oldValues: { archivedAt: item.archivedAt },
+      newValues: { archivedAt },
+    })
+  }
+
+  /**
+   * Serialises the centre's activity, resource and add-on writes until the request transaction ends: the limits, the
+   * resource name rule and the archived-parent rules are checked and written without a concurrent write in between.
+   */
+  async lock(): Promise<void> {
+    await this.txHost.tx
+      .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`catalogue:${this.centreId()}`}, 0))`
+  }
+}

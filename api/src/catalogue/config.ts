@@ -1,0 +1,10 @@
+// Activities, resources and add-ons (resources-opening-hours T2, design §4).
+export const CATALOGUE_TAG = 'catalogue'
+export const ACTIVITIES_PATH = 'activities'
+export const RESOURCES_PATH = 'resources'
+export const ADD_ONS_PATH = 'add-ons'
+export const ARCHIVE_PATH = 'archive'
+export const RESTORE_PATH = 'restore'
+export const ACTIVITY_PARAM = 'activityId'
+export const RESOURCE_PARAM = 'resourceId'
+export const ADD_ON_PARAM = 'addOnId'

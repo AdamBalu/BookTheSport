@@ -292,6 +292,7 @@ erDiagram
     uuid id PK
     uuid centreId FK
     uuid activityId FK
+    string name "UK per activity among non-archived, case-insensitive"
     int priceMinor
     ChargeUnit unit
     bool onlineEnabled
