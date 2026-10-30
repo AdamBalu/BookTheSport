@@ -43,12 +43,13 @@ export const TiersTable = styled(DataTable)(({ theme }) => ({
   '& th': { borderBottom: `${px(space.hairline)} solid ${theme.vars.palette.divider}` },
 }))
 
-// Phone: the cancel and keep buttons stacked full width; desktop dialog: Ponechat, then the cancel, at the end.
+// Ponechat, then the cancel, in the DOM (the desktop dialog's order, at the end of the row); the phone sheet stacks
+// them full width with the cancel on top, as drawn.
 export const Actions = styled('div', { shouldForwardProp: (prop) => prop !== 'sheet' })<{ sheet: boolean }>(
   ({ theme, sheet }) => ({
     display: 'flex',
     gap: theme.spacing(layout.gap),
-    ...(sheet ? { flexDirection: 'column' } : { flexDirection: 'row-reverse', justifyContent: 'flex-start' }),
+    ...(sheet ? { flexDirection: 'column-reverse' } : { justifyContent: 'flex-end' }),
   }),
 )
 

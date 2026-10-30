@@ -9,17 +9,18 @@ import { MINOR_PER_MAJOR } from 'src/utils/money'
 import { FeeCard, FeeLine } from './CancelSheet.styles'
 import { useBookingCopy } from './useBookingCopy'
 
-import type { MyBookingDto } from 'src/api/model'
+import type { CancellationPreviewDto, MyBookingDto } from 'src/api/model'
 
 const MS_PER_MINUTE = 60_000
 
 // What cancelling now costs (G22, G23, G26): how long ahead, the tier and its amount (gliding when the fee changed),
-// the debt it leaves on an unpaid booking, and which courts of the order stay booked (G43).
-export const CancelFeeCard = ({ booking }: { booking: MyBookingDto }) => {
+// the debt it leaves on an unpaid booking, and which courts of the order stay booked (G43). "Rušíte … předem" counts
+// from `readAt`, when the api computed the shown fee, so a refreshed fee comes with its own lead time (G26).
+type CancelFeeCardProps = { booking: MyBookingDto; preview: CancellationPreviewDto; readAt: number }
+
+export const CancelFeeCard = ({ booking, preview, readAt }: CancelFeeCardProps) => {
   const { t } = useTranslation()
   const copy = useBookingCopy()
-  const preview = booking.cancellation
-  if (!preview) return null
   const stays = booking.siblings.map((sibling) => sibling.resourceName)
   const staysLine = stays.length > 0 && (
     <FeeLine>
@@ -40,7 +41,7 @@ export const CancelFeeCard = ({ booking }: { booking: MyBookingDto }) => {
       </FeeCard>
     )
 
-  const ahead = copy.duration(leadTime((Date.parse(booking.startsAt) - copy.now) / MS_PER_MINUTE))
+  const ahead = copy.duration(leadTime((Date.parse(booking.startsAt) - readAt) / MS_PER_MINUTE))
   const tier = preview.tiers.find((candidate) => candidate.current)
   const amount = (
     <span className="tnum">

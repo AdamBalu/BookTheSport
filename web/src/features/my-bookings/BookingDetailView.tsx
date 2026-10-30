@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useSnackbar } from 'notistack'
@@ -36,7 +36,8 @@ import { bookingCalendarPath } from './myBookings.queries'
 import { useBookingCopy } from './useBookingCopy'
 
 const CALENDAR_FILE = 'booking.ics'
-const NOT_FOUND = 404
+// A made-up id is refused as malformed (400) or unknown (404): either way there is no such booking.
+const NO_SUCH_BOOKING = [400, 404]
 
 // screen-booking-detail: the court and when, the check-in code of an upcoming booking (the api sends none for any
 // other), the details, the policy line, "Přidat do kalendáře" and "Zrušit rezervaci" (CancelSheet). Past bookings
@@ -49,7 +50,9 @@ export const BookingDetailView = () => {
   const detail = useMyBookingsGet(bookingId)
   const [sheet, setSheet] = useState({ open: false, key: 0 })
   const [downloading, setDownloading] = useState(false)
-  if (detail.isError) return apiErrorStatus(detail.error) === NOT_FOUND ? <NotFoundView /> : <ErrorView inline />
+  const title = useRef<HTMLHeadingElement>(null)
+  if (detail.isError)
+    return NO_SUCH_BOOKING.includes(apiErrorStatus(detail.error) ?? 0) ? <NotFoundView /> : <ErrorView inline />
   if (!detail.data) return <BookingDetailSkeleton />
 
   const booking = detail.data
@@ -81,7 +84,7 @@ export const BookingDetailView = () => {
       <TitleRow>
         {back}
         <TitleText>
-          <Typography variant="h1">
+          <Typography variant="h1" ref={title} tabIndex={-1}>
             {t('myBookings.booking', { activity: booking.activity.name, resource: booking.resource.name })}
           </Typography>
           <Typography variant="caption" component="p" className="tnum">
@@ -117,6 +120,7 @@ export const BookingDetailView = () => {
                   fullWidth
                   onClick={() => {
                     setSheet(({ key }) => ({ open: true, key: key + 1 }))
+                    void detail.refetch()
                   }}
                 >
                   {t('myBookings.detail.cancel')}
@@ -126,13 +130,18 @@ export const BookingDetailView = () => {
           </SideCard>
         )}
       </Columns>
-      {booking.cancellation && (
+      {sheet.key > 0 && (
         <CancelSheet
           key={sheet.key}
           booking={booking}
+          readAt={detail.dataUpdatedAt}
+          refreshing={detail.isFetching}
           open={sheet.open}
           onClose={() => {
             setSheet(({ key }) => ({ open: false, key }))
+          }}
+          onCancelled={() => {
+            title.current?.focus()
           }}
         />
       )}

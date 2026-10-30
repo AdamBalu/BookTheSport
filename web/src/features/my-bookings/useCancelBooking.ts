@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   getMyBookingsGetAllQueryKey,
   getMyBookingsGetQueryKey,
+  getMyOrdersGetQueryKey,
   useMyBookingsCancel,
 } from 'src/api/endpoints/my-bookings/my-bookings'
 import { motion } from 'src/app/motion'
@@ -18,8 +19,8 @@ import type { MyBookingDto } from 'src/api/model'
 const DONE_MS = motion.enter * 2
 
 // The cancel sheet's submit (§9, G26): the shown fee is the expected fee; FEE_CHANGED re-reads the booking and keeps
-// the sheet open with the new amount. Success updates the booking, both lists, its order's other courts and every
-// picker read (the court is free again).
+// the sheet open with the new amount. Success updates the booking, both lists, its order (the confirmed page drops
+// the court's code), the order's other courts and every picker read (the court is free again).
 export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
@@ -33,6 +34,7 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
     onClose()
     queryClient.setQueryData(detailKey, cancelled)
     void queryClient.invalidateQueries({ queryKey: getMyBookingsGetAllQueryKey() })
+    void queryClient.invalidateQueries({ queryKey: getMyOrdersGetQueryKey(booking.orderId) })
     for (const sibling of booking.siblings)
       void queryClient.invalidateQueries({ queryKey: getMyBookingsGetQueryKey(sibling.id) })
     invalidateAvailability(queryClient)

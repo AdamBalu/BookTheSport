@@ -22,10 +22,12 @@ export const statusBadge = (status: BookingStatus): Badge | null => {
   }
 }
 
-const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>): Badge =>
-  payment.state === 'paid'
-    ? { tone: 'accent', key: 'myBookings.badge.paid' }
-    : { tone: 'pending', key: 'myBookings.badge.unpaid', minor: payment.outstandingMinor }
+// Partly paid: the rest is due at the desk ("Na recepci · …"), not unpaid as a whole.
+const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>): Badge => {
+  if (payment.state === 'paid') return { tone: 'accent', key: 'myBookings.badge.paid' }
+  const key = payment.state === 'partly_paid' ? 'myBookings.detail.payAtDesk' : 'myBookings.badge.unpaid'
+  return { tone: 'pending', key, minor: payment.outstandingMinor }
+}
 
 // A card's badges: the payment of an upcoming booking, the status of a past one (Zrušeno with its storno when one
 // was charged), then the debt a fee left (G20 "Dluh 150 Kč").

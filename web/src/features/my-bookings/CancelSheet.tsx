@@ -7,7 +7,9 @@ import { CheckIcon, InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { Grabber, Sheet } from 'src/components/surface/ResponsiveSurface.styles'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
+import { useSurfaceDurations } from 'src/components/surface/useSurfaceDurations'
 import { DialogBody, DialogHeading } from 'src/components/TermsDialog.styles'
+import { useLastNonNull } from 'src/components/useLastNonNull'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 
 import { CancelFeeCard } from './CancelFeeCard'
@@ -17,21 +19,44 @@ import { useCancelBooking } from './useCancelBooking'
 
 import type { MyBookingDto } from 'src/api/model'
 
-type CancelSheetProps = { booking: MyBookingDto; open: boolean; onClose: () => void }
+type CancelSheetProps = {
+  booking: MyBookingDto
+  // When the api answered `booking` (the fee and "Rušíte … předem" are as of then).
+  readAt: number
+  // The booking is being re-read (on open, after FEE_CHANGED): the shown fee may be stale, so it cannot be confirmed.
+  refreshing: boolean
+  open: boolean
+  onClose: () => void
+  // After a cancellation, once the sheet has faded out: where focus goes instead of the removed cancel button.
+  onCancelled: () => void
+}
+
+const REASON_KEY = {
+  started: 'myBookings.detail.started',
+  refund_unavailable: 'myBookings.detail.paidAtDesk',
+  not_active: 'errors.CANCELLATION_NOT_ALLOWED',
+} as const
 
 // screen-booking-detail's cancel sheet (phone) / dialog (desktop): the fee now, the debt or the courts that stay, the
-// tiers, "Zrušit a zapsat poplatek …" or "Zrušit rezervaci", and "Ponechat rezervaci". No refund is promised (v1).
-export const CancelSheet = ({ booking, open, onClose }: CancelSheetProps) => {
+// tiers, "Ponechat rezervaci" and "Zrušit a zapsat poplatek …" / "Zrušit rezervaci". No refund is promised (v1). The
+// last preview stays shown while the sheet fades out after the booking was cancelled.
+export const CancelSheet = ({ booking, readAt, refreshing, open, onClose, onCancelled }: CancelSheetProps) => {
   const { t, i18n } = useTranslation()
   const titleId = useId()
   const sheet = useSheetLayout()
   const money = useMoney()
+  const { exitOnly, backdrop } = useSurfaceDurations()
   const { submit, pending, done, feeChanged } = useCancelBooking(booking, onClose)
-  const preview = booking.cancellation
+  const preview = useLastNonNull(booking.cancellation)
   if (!preview) return null
   const busy = pending || done
+  const allowed = booking.cancellation?.allowed ?? false
+  const refused = !done && !refreshing && !allowed
   const close = () => {
     if (!busy) onClose()
+  }
+  const exited = () => {
+    if (done) onCancelled()
   }
 
   const body = (
@@ -47,22 +72,27 @@ export const CancelSheet = ({ booking, open, onClose }: CancelSheetProps) => {
           })}
         </Typography>
       </DialogHeading>
-      {feeChanged && (
+      {(feeChanged || refused) && (
         <Notice tone="accent" role="status">
           <InfoIcon />
-          <span>{t('myBookings.cancel.feeChanged')}</span>
+          <span>
+            {refused ? t(REASON_KEY[booking.cancellation?.reason ?? 'not_active']) : t('myBookings.cancel.feeChanged')}
+          </span>
         </Notice>
       )}
-      <CancelFeeCard booking={booking} />
+      <CancelFeeCard booking={booking} preview={preview} readAt={readAt} />
       <CancelTiers preview={preview} />
       <Actions sheet={sheet}>
+        <Button variant="text" fullWidth={sheet} onClick={close} disabled={busy}>
+          {t('myBookings.cancel.keep')}
+        </Button>
         <ConfirmButton
           fullWidth={sheet}
           loading={pending}
           onClick={() => {
             if (!busy) submit(preview.feeMinor)
           }}
-          disabled={!preview.allowed}
+          disabled={!done && (refreshing || !allowed)}
         >
           {done ? (
             <span className="done">
@@ -75,22 +105,32 @@ export const CancelSheet = ({ booking, open, onClose }: CancelSheetProps) => {
             t('myBookings.cancel.confirm')
           )}
         </ConfirmButton>
-        <Button variant="text" fullWidth={sheet} onClick={close} disabled={busy}>
-          {t('myBookings.cancel.keep')}
-        </Button>
       </Actions>
     </>
   )
 
   if (!sheet)
     return (
-      <Dialog open={open} onClose={close} aria-labelledby={titleId} fullWidth>
+      <Dialog
+        open={open}
+        onClose={close}
+        aria-labelledby={titleId}
+        fullWidth
+        disableRestoreFocus={done}
+        slotProps={{ transition: { onExited: exited } }}
+      >
         <DialogBody>{body}</DialogBody>
       </Dialog>
     )
   return (
-    <Modal open={open} onClose={close} aria-labelledby={titleId}>
-      <Fade in={open}>
+    <Modal
+      open={open}
+      onClose={close}
+      aria-labelledby={titleId}
+      disableRestoreFocus={done}
+      slotProps={{ backdrop: { transitionDuration: backdrop } }}
+    >
+      <Fade in={open} timeout={exitOnly} onExited={exited}>
         <Sheet role="dialog" aria-modal="true" aria-labelledby={titleId} elevation={0}>
           <Grabber />
           {body}

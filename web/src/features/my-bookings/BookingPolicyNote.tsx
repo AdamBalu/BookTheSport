@@ -33,8 +33,7 @@ export const BookingPolicyNote = ({ booking }: { booking: MyBookingDto }) => {
     if (preview.freeUntil === null) return note(t('myBookings.detail.freeAlways'))
     const until = copy.instant(preview.freeUntil)
     const tier = preview.tiers.find((candidate) => candidate.current)
-    if (preview.feeMinor > 0 && tier)
-      return note(t('myBookings.detail.feeNow', { fee: copy.fee(tier.feeKind, tier.feeValue), until }))
+    if (tier) return note(t('myBookings.detail.feeNow', { fee: copy.fee(tier.feeKind, tier.feeValue), until }))
     return note(t('myBookings.detail.freeNow', { until }))
   }
   if (booking.fee && booking.fee.outstandingMinor > 0) return note(t('myBookings.detail.debt'))

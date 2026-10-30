@@ -69,6 +69,21 @@ describe('MyBookingsView', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
 
+  it('asks for the rest of a partly paid booking at the desk', async () => {
+    renderList({
+      upcoming: [
+        summaryOf(
+          myBooking({
+            payment: { state: 'partly_paid', payLater: true, settledMinor: 17000, outstandingMinor: 20000 },
+          }),
+        ),
+      ],
+    })
+
+    expect(await screen.findByText(/^At the reception · CZK\s200$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Unpaid/)).not.toBeInTheDocument()
+  })
+
   it('says when there is nothing upcoming, with the way to book, and nothing past (G19)', async () => {
     const { user } = renderList({ upcoming: [], past: [] })
 

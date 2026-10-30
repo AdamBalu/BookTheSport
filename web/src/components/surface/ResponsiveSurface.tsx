@@ -1,13 +1,13 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Fade, IconButton, Modal, Popover, Typography, useMediaQuery } from '@mui/material'
+import { Fade, IconButton, Modal, Popover, Typography } from '@mui/material'
 
-import { motion, reducedMotionQuery } from 'src/app/motion'
 import { CloseIcon } from 'src/components/icons/icons'
 import { toastFloor } from 'src/components/toastFloor'
 
 import { Grabber, PopoverPaper, Sheet, SheetHeader } from './ResponsiveSurface.styles'
 import { useSheetLayout } from './useSheetLayout'
+import { useSurfaceDurations } from './useSurfaceDurations'
 
 import type { ReactNode } from 'react'
 
@@ -19,15 +19,6 @@ type ResponsiveSurfaceProps = {
   subtitle?: string
   footer?: ReactNode
   children: ReactNode
-}
-
-// Surfaces enter through a CSS animation (reduced-motion aware); the transition only fades them out.
-const durations = (reduced: boolean) => {
-  const scale = reduced ? 1 / 2 : 1
-  return {
-    exitOnly: { enter: 0, exit: motion.exit * scale },
-    backdrop: { enter: motion.enter * scale, exit: motion.exit * scale },
-  }
 }
 
 export const ResponsiveSurface = ({
@@ -42,7 +33,7 @@ export const ResponsiveSurface = ({
   const { t } = useTranslation()
   const titleId = useId()
   const sheet = useSheetLayout()
-  const { exitOnly, backdrop } = durations(useMediaQuery(reducedMotionQuery, { noSsr: true }))
+  const { exitOnly, backdrop } = useSurfaceDurations()
 
   if (!sheet) {
     return (

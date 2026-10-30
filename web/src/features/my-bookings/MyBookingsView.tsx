@@ -23,7 +23,10 @@ export const MyBookingsView = () => {
   const [params, setParams] = useSearchParams()
   const scope: MyBookingsScope = params.get(SCOPE_PARAM) === 'past' ? 'past' : 'upcoming'
   const pages = useMyBookingPages(scope)
-  const bookings = pages.data?.pages.flatMap((page) => page.data) ?? []
+  // A booking that moved between two page reads (a new one before it) comes back on the next page too.
+  const bookings = [
+    ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((booking) => [booking.id, booking])).values(),
+  ]
 
   const list = () => {
     if (pages.isError) return <ErrorView inline title={t('myBookings.loadError')} />

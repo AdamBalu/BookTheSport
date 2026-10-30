@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { getMyOrdersGetQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
 import { MY_BOOKING_ROUTE } from 'src/app/routes'
 import { freezeDate } from 'src/test/clock'
 import {
@@ -27,13 +28,23 @@ const cancelled = myBooking({ status: 'cancelled', qrToken: null, cancellation: 
 const renderDetail = (answers: (MyBookingDto | Response)[], cancelAnswer: MyBookingDto | Response = cancelled) => {
   const bodies: unknown[] = []
   server.use(myBookingHandler(answers), cancelHandler(bodies, cancelAnswer))
-  renderWithProviders(
+  const { queryClient } = renderWithProviders(
     <Routes>
       <Route path={MY_BOOKING_ROUTE} element={<BookingDetailView />} />
     </Routes>,
     { route: myBookingPath(SQUASH_K2_ID) },
   )
-  return { user: userEvent.setup(), bodies }
+  return { user: userEvent.setup(), bodies, queryClient }
+}
+
+// Opening the sheet re-reads the booking; its confirm button waits for that answer.
+const openSheet = async (user: ReturnType<typeof userEvent.setup>, confirm: RegExp | string) => {
+  await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+  const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
+  await waitFor(() => {
+    expect(within(sheet).getByRole('button', { name: confirm })).toBeEnabled()
+  })
+  return sheet
 }
 
 describe('BookingDetailView', () => {
@@ -53,11 +64,10 @@ describe('BookingDetailView', () => {
   })
 
   it('cancels an unpaid booking inside a tier, saying the fee becomes a debt', async () => {
-    const { user, bodies } = renderDetail([myBooking(), cancelled])
+    const { user, bodies, queryClient } = renderDetail([myBooking()])
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
 
-    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
-
-    const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
+    const sheet = await openSheet(user, /^Cancel and record the CZK\s185 fee$/)
     expect(within(sheet).getByText(/^Cancelling 8 h ahead: 50 % fee =/)).toHaveTextContent(/= CZK\s185$/)
     expect(
       within(sheet).getByText(/^The CZK\s185 fee is recorded as a debt\. Online booking pauses until you pay it\.$/),
@@ -70,20 +80,38 @@ describe('BookingDetailView', () => {
     await user.click(within(sheet).getByRole('button', { name: /^Cancel and record the CZK\s185 fee$/ }))
 
     expect(await screen.findByText('The booking is cancelled.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Squash · Kurt 2' })).toHaveFocus()
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(bodies).toEqual([{ expectedFeeMinor: 18500 }])
     expect(screen.getByText('Cancelled')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Code for the reception' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: getMyOrdersGetQueryKey(myBooking().orderId) })
+  })
+
+  it('re-reads the booking when the sheet opens and says why it can no longer be cancelled', async () => {
+    const started = myBooking({ cancellation: preview({ allowed: false, reason: 'started' }) })
+    const { user, bodies } = renderDetail([myBooking(), started])
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+
+    const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
+    expect(
+      await within(sheet).findByText('The booking has started; it can no longer be cancelled online.'),
+    ).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Cancel booking' })).toBeDisabled()
+    expect(bodies).toEqual([])
   })
 
   it('refreshes the sheet with the new fee when it changed meanwhile (G26)', async () => {
     const later = myBooking({ cancellation: preview({ currentMinutes: 360, feeMinor: 27750, becomesDebt: true }) })
-    const { user, bodies } = renderDetail([myBooking(), later], failure(409, 'FEE_CHANGED', ['27750']))
+    const { user, bodies } = renderDetail([myBooking(), myBooking(), later], failure(409, 'FEE_CHANGED', ['27750']))
 
-    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
-    await user.click(screen.getByRole('button', { name: /^Cancel and record the CZK\s185 fee$/ }))
+    const sheet = await openSheet(user, /^Cancel and record the CZK\s185 fee$/)
+    await user.click(within(sheet).getByRole('button', { name: /^Cancel and record the CZK\s185 fee$/ }))
 
-    const sheet = screen.getByRole('dialog', { name: 'Cancel the booking?' })
     expect(
       await within(sheet).findByText('The cancellation fee changed in the meantime. This is the current amount.'),
     ).toBeInTheDocument()
@@ -157,14 +185,20 @@ describe('BookingDetailView', () => {
   it('tells why when the api refuses the cancellation', async () => {
     const { user } = renderDetail([myBooking()], failure(409, 'CANCELLATION_NOT_ALLOWED'))
 
-    await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
-    await user.click(screen.getByRole('button', { name: /^Cancel and record/ }))
+    const sheet = await openSheet(user, /^Cancel and record/)
+    await user.click(within(sheet).getByRole('button', { name: /^Cancel and record/ }))
 
     expect(await screen.findByText('This booking can no longer be cancelled online.')).toBeInTheDocument()
   })
 
   it('is no page for a booking that is not the customer’s', async () => {
     renderDetail([failure(404, 'NOT_FOUND')])
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('is no page for a malformed booking id', async () => {
+    renderDetail([failure(400, 'VALIDATION_FAILED')])
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
