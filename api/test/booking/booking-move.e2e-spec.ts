@@ -5,9 +5,10 @@ import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { MOVE_PATH, MOVE_PREVIEW_PATH } from '../../src/booking/config'
+import { CANCEL_PATH, MOVE_PATH, MOVE_PREVIEW_PATH } from '../../src/booking/config'
 import { DeskBookingsService } from '../../src/booking/desk/desk-bookings.service'
 import { fromLocalDate } from '../../src/catalogue/availability/local-time'
+import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import {
@@ -31,6 +32,7 @@ type Route = typeof MOVE_PREVIEW_PATH | typeof MOVE_PATH
 
 const KURT_5 = 'ca7a0000-0000-4000-8000-000000020005'
 const TENIS_KURT_3 = 'ca7a0000-0000-4000-8000-000000020015'
+const SQUASH = CATALOGUE_IDS.activities.squash
 const routeUrl = (id: string, route: Route) => jihUrl(`${RECEPTION_BOOKINGS}/${id}/${route}`)
 const ZEROS = '0'.repeat(64)
 
@@ -560,6 +562,158 @@ describe('ReceptionBookingsController', () => {
       expect({ status: race.status, body: race.body }).toEqual({ status: 409, body: bookingChanged(1) })
       const row = await stored(bookingId)
       expect({ resourceId: row.resourceId, lines: row.orderLines.length }).toEqual({ resourceId: KURT_4, lines: 1 })
+    })
+
+    describe('a court of an order whose sibling has ended', () => {
+      const STAFF_CANCEL = (id: string) => jihUrl(`${RECEPTION_BOOKINGS}/${id}/${CANCEL_PATH}`)
+      const orderOf = (orderId: string) =>
+        onJih((tx) =>
+          tx.order.findUniqueOrThrow({
+            where: { id: orderId },
+            select: {
+              status: true,
+              dueParts: { select: { purpose: true, amountMinor: true, dueAt: true }, orderBy: { seq: 'asc' } },
+              bookings: {
+                select: {
+                  resourceId: true,
+                  status: true,
+                  orderLines: { select: { kind: true, revision: true, amountMinor: true }, orderBy: { id: 'asc' } },
+                },
+                orderBy: { resource: { sortOrder: 'asc' } },
+              },
+            },
+          }),
+        )
+      /** A pay-later desk order of Kurt 4 and Kurt 5 at 9:00 on D (300 each): the first court's panel. */
+      const twoCourts = async () => {
+        const { profileId } = await booking(jihAt(D, '7:00'))
+        await onJih((tx) => tx.customerProfile.update({ where: { id: profileId }, data: { trustedPayLater: true } }))
+        const slot = {
+          activityId: SQUASH,
+          startsAt: jihAt(D, '9:00').toISOString(),
+          minutes: 60,
+          courts: [KURT_4, KURT_5].map((resourceId) => ({ resourceId, addOns: [] })),
+        }
+        const server = app.getHttpServer()
+        const quote = await request(server)
+          .post(jihUrl(`/${PRICING_PATH}/${DESK_QUOTES_PATH}`))
+          .set(getAuthHeader('test-reception'))
+          .send({ ...slot, customerProfileId: profileId })
+          .expect(200)
+        const created = await request(server)
+          .post(jihUrl(RECEPTION_BOOKINGS))
+          .set(getAuthHeader('test-reception'))
+          .send({
+            ...slot,
+            customerProfileId: profileId,
+            payment: 'pay_later',
+            expectedFingerprint: (quote.body as { fingerprint: string }).fingerprint,
+          })
+          .expect(201)
+        return {
+          first: created.body as { id: string; orderId: string; siblings: { id: string }[] },
+          siblingId: (created.body as { siblings: { id: string }[] }).siblings[0]?.id ?? '',
+        }
+      }
+      const COURT_LINES = [{ kind: 'court_time', revision: 0, amountMinor: 30_000 }]
+      const MOVED_LINES = [
+        { kind: 'court_time', revision: 0, amountMinor: 30_000 },
+        { kind: 'reversal', revision: 1, amountMinor: -30_000 },
+        { kind: 'court_time', revision: 1, amountMinor: 40_000 },
+      ]
+
+      it('moves it after the sibling was cancelled: the charge covers the live court, the sibling stays as it is', async () => {
+        const { first, siblingId } = await twoCourts()
+        const cancel = await request(app.getHttpServer())
+          .post(STAFF_CANCEL(first.id))
+          .set(getAuthHeader('test-reception'))
+          .send({ expectedFeeMinor: 0, expectedVersion: 0 })
+        expect(cancel.status).toBe(200)
+
+        const panel = await request(app.getHttpServer())
+          .get(jihUrl(`${RECEPTION_BOOKINGS}/${siblingId}`))
+          .set(getAuthHeader('test-reception'))
+          .expect(200)
+        expect(panel.body.actions.move).toEqual({ allowed: true, reason: null })
+        // The cancelled court is no longer among the panel's siblings.
+        expect(panel.body.siblings).toEqual([])
+
+        const to = jihAt(D, '18:00')
+        const { preview, move } = await previewAndMove(siblingId, { resourceId: KURT_5, startsAt: to }, 0)
+        expect(preview.body).toMatchObject({ allowed: true, fromTotalMinor: 30_000, toTotalMinor: 40_000 })
+        expect({ status: move.status, total: move.body.totalMinor, payment: move.body.payment }).toEqual({
+          status: 200,
+          total: 40_000,
+          payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 40_000 },
+        })
+        expect(await orderOf(first.orderId)).toEqual({
+          status: 'open',
+          // Σ the live court alone, due at its new end.
+          dueParts: [{ purpose: 'charge', amountMinor: 40_000, dueAt: plusHours(to, 1) }],
+          bookings: [
+            { resourceId: KURT_4, status: 'cancelled', orderLines: COURT_LINES },
+            { resourceId: KURT_5, status: 'confirmed_unpaid', orderLines: MOVED_LINES },
+          ],
+        })
+      })
+
+      it("moves it after the sibling's no-show with a fee: the fee part and line stay, and the last live end is due", async () => {
+        const { first, siblingId } = await twoCourts()
+        const feeDue = jihAt(D, '9:30')
+        await onJih(async (tx) => {
+          await tx.booking.update({ where: { id: first.id }, data: { status: 'no_show' } })
+          await tx.orderLine.create({
+            data: {
+              centreId: JIH,
+              orderId: first.orderId,
+              bookingId: first.id,
+              kind: 'no_show_fee',
+              quantity: 1,
+              unitPriceMinor: 15_000,
+              amountMinor: 15_000,
+              vatRateBp: 2100,
+            },
+          })
+          await tx.orderDuePart.create({
+            data: {
+              centreId: JIH,
+              orderId: first.orderId,
+              seq: 2,
+              purpose: 'fee',
+              amountMinor: 15_000,
+              dueAt: feeDue,
+            },
+          })
+        })
+
+        const to = jihAt(D, '18:00')
+        const { move } = await previewAndMove(siblingId, { resourceId: KURT_5, startsAt: to }, 0)
+        expect(move.status).toBe(200)
+        expect(await orderOf(first.orderId)).toEqual({
+          status: 'open',
+          dueParts: [
+            { purpose: 'charge', amountMinor: 40_000, dueAt: plusHours(to, 1) },
+            { purpose: 'fee', amountMinor: 15_000, dueAt: feeDue },
+          ],
+          bookings: [
+            {
+              resourceId: KURT_4,
+              status: 'no_show',
+              orderLines: [...COURT_LINES, { kind: 'no_show_fee', revision: 0, amountMinor: 15_000 }],
+            },
+            { resourceId: KURT_5, status: 'confirmed_unpaid', orderLines: MOVED_LINES },
+          ],
+        })
+      })
+
+      it('with both courts live the charge still covers both', async () => {
+        const { first, siblingId } = await twoCourts()
+        const { move } = await previewAndMove(siblingId, { resourceId: KURT_5, startsAt: jihAt(D, '18:00') }, 0)
+        expect(move.status).toBe(200)
+        expect((await orderOf(first.orderId)).dueParts).toEqual([
+          { purpose: 'charge', amountMinor: 70_000, dueAt: plusHours(jihAt(D, '18:00'), 1) },
+        ])
+      })
     })
 
     it("tells the watchers of the freed time only, never the booker's own watch", async () => {

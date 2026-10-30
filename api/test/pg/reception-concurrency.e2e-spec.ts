@@ -175,6 +175,57 @@ describe('Reception concurrency on real PostgreSQL (XC-7)', () => {
     expect(profilesAfter - profilesBefore).toBe(deskRes.status === 201 ? 1 : 0)
   })
 
+  it('a desk create of three courts and an online hold of one of them in parallel: exactly one winner', async () => {
+    const startsAt = jihAt(day, '15:00').toISOString()
+    const slot = {
+      activityId: ACT.squash,
+      startsAt,
+      minutes: 60,
+      courts: [court(1), court(2), court(3)].map((resourceId) => ({ resourceId, addOns: [] })),
+    }
+    const quote = await reception('post', `/${PRICING_PATH}/${DESK_QUOTES_PATH}`)
+      .send({ ...slot, customerProfileId: null })
+      .expect(200)
+    const profilesBefore = await inCentre(db, JIH, (tx) => tx.customerProfile.count())
+
+    const [desk, hold] = await Promise.all([
+      reception('post', RECEPTION_BOOKINGS).send({
+        ...slot,
+        walkIn: { firstName: 'Závodník', lastName: 'Tříkurtový', phone: '+420 608 220 003' },
+        payment: 'at_desk',
+        expectedFingerprint: (quote.body as { fingerprint: string }).fingerprint,
+      }),
+      request(app.getHttpServer())
+        .post(centreUrl('jih', `/${BOOKINGS_PATH}`))
+        .set(getAuthHeader('test-customer', { subject: racer(3).subject }))
+        .send({ activityId: ACT.squash, resourceIds: [court(2)], startsAt, minutes: 60 }),
+    ])
+
+    const statuses = [desk.status, hold.status]
+    expect(statuses.filter((status) => status === 201).length).toBe(1)
+    const loser = desk.status === 201 ? hold : desk
+    expect({ status: loser.status, body: loser.body as unknown }).toEqual({
+      status: 409,
+      body: { ...SLOT_TAKEN, details: [court(2)] },
+    })
+    const active = await inCentre(db, JIH, (tx) =>
+      tx.booking.findMany({
+        where: {
+          resourceId: { in: [court(1), court(2), court(3)] },
+          startsAt: new Date(startsAt),
+          status: { notIn: ['cancelled', 'expired'] },
+        },
+        select: { resourceId: true },
+      }),
+    )
+    // All three courts or only the held one: a losing desk create leaves no court and no walk-in behind.
+    expect(active.map((row) => row.resourceId).sort()).toEqual(
+      desk.status === 201 ? [court(1), court(2), court(3)] : [court(2)],
+    )
+    const profilesAfter = await inCentre(db, JIH, (tx) => tx.customerProfile.count())
+    expect(profilesAfter - profilesBefore).toBe(desk.status === 201 ? 1 : 0)
+  })
+
   it('two moves of different bookings into one slot in parallel: one 200, one 409 SLOT_TAKEN', async () => {
     const target = { resourceId: court(5), startsAt: jihAt(day, '20:00').toISOString() }
     const moves = [

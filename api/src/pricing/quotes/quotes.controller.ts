@@ -1,4 +1,4 @@
-import { applyDecorators, Body, Controller, HttpCode, Post } from '@nestjs/common'
+import { applyDecorators, Body, Controller, HttpCode, Post, Type as ClassType } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -14,12 +14,12 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { DESK_QUOTES_PATH, PRICING_PATH, QUOTES_PATH, QUOTES_TAG } from '../config'
 import { PricingQuoteService } from './pricing-quote.service'
-import { DeskQuoteRequestDto, QUOTE_LINE_DTOS, QuoteDto, QuoteRequestDto } from './quotes.dto'
+import { DeskQuoteDto, DeskQuoteRequestDto, QUOTE_LINE_DTOS, QuoteDto, QuoteRequestDto } from './quotes.dto'
 
-/** Both routes answer the same: a quote, or 400 / 404 / 409 (unpriced, archived) / 503 (suspended centre). */
-const QuoteResponses = () =>
+/** Both routes answer alike: a quote (the desk's also per court), or 400 / 404 / 409 (unpriced, archived) / 503 (suspended centre). */
+const QuoteResponses = (type: ClassType<QuoteDto>) =>
   applyDecorators(
-    ApiOkResponse({ type: QuoteDto }),
+    ApiOkResponse({ type }),
     ApiBadRequestResponse({ type: ErrorDto }),
     ApiNotFoundResponse({ type: ErrorDto }),
     ApiConflictResponse({ type: ErrorDto }),
@@ -39,15 +39,15 @@ export class QuotesController {
   constructor(private readonly quoteService: PricingQuoteService) {}
 
   @Post(QUOTES_PATH)
-  @QuoteResponses()
+  @QuoteResponses(QuoteDto)
   quote(@Body() body: QuoteRequestDto): Promise<QuoteDto> {
     return this.quoteService.quoteOnline(body)
   }
 
   @Access.staff(StaffRoleEnum.RECEPTION)
   @Post(DESK_QUOTES_PATH)
-  @QuoteResponses()
-  deskQuote(@Body() body: DeskQuoteRequestDto): Promise<QuoteDto> {
+  @QuoteResponses(DeskQuoteDto)
+  deskQuote(@Body() body: DeskQuoteRequestDto): Promise<DeskQuoteDto> {
     return this.quoteService.quoteAtDesk(body)
   }
 }

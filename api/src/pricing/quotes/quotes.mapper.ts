@@ -2,8 +2,21 @@ import { Injectable } from '@nestjs/common'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import type { ChargeUnit, Currency, PriceUnit, Quote, QuoteLine } from '../engine/pricing.types'
-import { QuoteDto, QuoteLineDto } from './quotes.dto'
+import { DeskQuoteDto, QuoteDto, QuoteLineDto, QuoteVatDto } from './quotes.dto'
 import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './quotes.enum'
+
+/** A quote and the names of the groups it may name (the answer's `appliedGroups`). */
+export interface PricedQuote {
+  quote: Quote
+  groupNames: ReadonlyMap<string, string>
+}
+
+/** An order's courts priced (display order: sort order, then id), its total and its fingerprint (`orderFingerprint`). */
+export interface OrderQuote {
+  courts: (PricedQuote & { resourceId: string })[]
+  totalMinor: number
+  fingerprint: string
+}
 
 /** The names of the centre's groups by id: `appliedGroups` shows them. */
 export interface QuoteExtra {
@@ -38,6 +51,44 @@ export class QuotesMapper {
       })),
       fingerprint: quote.fingerprint,
       quotedAt: quote.quotedAt,
+    }
+  }
+
+  /**
+   * A desk order's quote (reception-calendar G-R12): the courts' quotes summed (totals, VAT per rate in first-seen
+   * order), concatenated (lines, slots) and their groups merged (first-seen order), with the order's fingerprint; for
+   * one court that is its quote. `courts` lists each court's own total, fingerprint and lines.
+   */
+  mapDeskQuoteToDto(order: OrderQuote): DeskQuoteDto {
+    const mapped = order.courts.map(({ resourceId, quote, groupNames }) => ({
+      resourceId,
+      dto: this.mapQuoteToDto(quote, { groupNames }),
+    }))
+    const quotes = mapped.map(({ dto }) => dto)
+    const [first] = quotes
+    if (!first) throw new Error('A desk quote has at least one court.')
+    const vat = new Map<number, QuoteVatDto>()
+    for (const { rateBp, grossMinor, vatMinor } of quotes.flatMap((q) => q.vat)) {
+      const sum = vat.get(rateBp) ?? { rateBp, grossMinor: 0, vatMinor: 0 }
+      vat.set(rateBp, { rateBp, grossMinor: sum.grossMinor + grossMinor, vatMinor: sum.vatMinor + vatMinor })
+    }
+    const groups = new Map(quotes.flatMap((q) => q.appliedGroups).map((group) => [group.groupId, group]))
+    return {
+      currency: first.currency,
+      totalMinor: order.totalMinor,
+      regularTotalMinor: quotes.reduce((total, q) => total + q.regularTotalMinor, 0),
+      appliedGroups: [...groups.values()],
+      lines: quotes.flatMap((q) => q.lines),
+      vat: [...vat.values()],
+      slots: quotes.flatMap((q) => q.slots),
+      fingerprint: order.fingerprint,
+      quotedAt: first.quotedAt,
+      courts: mapped.map(({ resourceId, dto: { totalMinor, fingerprint, lines } }) => ({
+        resourceId,
+        totalMinor,
+        fingerprint,
+        lines,
+      })),
     }
   }
 

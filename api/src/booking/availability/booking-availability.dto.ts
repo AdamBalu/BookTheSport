@@ -11,12 +11,12 @@ import {
   IsUUID,
   Max,
   Min,
-  ValidateBy,
   ValidateIf,
   ValidateNested,
 } from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { CourtsOnly, InSingleCourtForm } from '../../common/validation/courts-form.decorator'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
@@ -417,16 +417,20 @@ export const AddOnsProperty = (required: boolean) =>
     Type(() => BookingAddOnReqDto),
   )
 
-/** One court of a multi-court price check, with its own add-ons (design §18.3). */
-export class BookingCourtReqDto {
+/** One court of several with its own add-ons (design §18.3): a desk booking's court (reception-calendar). */
+export class CourtAddOnsReqDto {
   @ApiProperty({ format: 'uuid' })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.toLowerCase() : value))
   @IsUUID()
   resourceId: string
 
+  /** Distinct add-ons of the activity for this court (online: only those offered online). */
   @AddOnsProperty(true)
   addOns: BookingAddOnReqDto[]
+}
 
+/** One court of a multi-court price check, with its own add-ons and optionally its own time (design §18.3). */
+export class BookingCourtReqDto extends CourtAddOnsReqDto {
   /** This court's own start (owner 2026-10-30); the top-level `startsAt` when absent. */
   @ApiProperty({ format: 'date-time', required: false })
   @NotRequired()
@@ -442,19 +446,6 @@ export class BookingCourtReqDto {
   minutes?: number
 }
 
-/** `courts` replaces the single form: it goes without the top-level `resourceId` and `addOns`. */
-const WithoutSingleCourt = () =>
-  ValidateBy({
-    name: 'withoutSingleCourt',
-    validator: {
-      validate: (_value: unknown, args) => {
-        const dto = args?.object as BookingPriceRequestDto | undefined
-        return dto?.resourceId === undefined && dto?.addOns === undefined
-      },
-      defaultMessage: () => 'courts must be sent without resourceId and addOns.',
-    },
-  })
-
 /**
  * `POST /booking/price`: what a selection costs the caller, on one court (`resourceId` + optional `addOns`) or on
  * several (`courts`, design §18.3). The server prices it (XC-8); availability is not checked.
@@ -466,7 +457,7 @@ export class BookingPriceRequestDto {
 
   /** The single form; required without `courts`. */
   @ApiProperty({ format: 'uuid', required: false })
-  @ValidateIf((dto: BookingPriceRequestDto) => dto.courts === undefined || dto.resourceId !== undefined)
+  @InSingleCourtForm()
   @IsUUID()
   resourceId?: string
 
@@ -488,14 +479,13 @@ export class BookingPriceRequestDto {
 
   /** 1–8 distinct courts, each with its add-ons; instead of `resourceId` and `addOns`. */
   @ApiProperty({ type: [BookingCourtReqDto], required: false, minItems: 1, maxItems: COURT_LIMIT_MAX })
-  @ValidateIf((dto: BookingPriceRequestDto) => dto.courts !== undefined)
+  @CourtsOnly()
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(COURT_LIMIT_MAX)
   @ArrayUnique((court: BookingCourtReqDto | null) => court?.resourceId)
   @ValidateNested({ each: true })
   @Type(() => BookingCourtReqDto)
-  @WithoutSingleCourt()
   courts?: BookingCourtReqDto[]
 }
 

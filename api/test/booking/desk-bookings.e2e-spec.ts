@@ -9,6 +9,7 @@ import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { BookingEligibilityService } from '../../src/booking/bookings/eligibility.service'
 import { BOOKINGS_PATH, PAY_LATER_PATH, RECEPTION_PATH } from '../../src/booking/config'
+import { DeskBookingsService } from '../../src/booking/desk/desk-bookings.service'
 import { OnlineStandingService } from '../../src/customer/online-standing'
 import { CustomerProfileLock } from '../../src/customer/profile-lock'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
@@ -79,6 +80,14 @@ const squash = (resource: number, time: string, minutes = 60, date = D): Slot =>
   addOns: [],
 })
 
+/** Several Squash courts at one start and length (G-R12), as `courts`, in the order given. */
+const squashCourts = (resources: number[], time = '19:00', minutes = 60) => ({
+  activityId: ACT.squash,
+  courts: resources.map((resource) => ({ resourceId: court(resource), addOns: [] as Slot['addOns'] })),
+  startsAt: jihAt(D, time).toISOString(),
+  minutes,
+})
+
 describe('DeskBookingsController', () => {
   let app: INestApplication
   let db: ExtendedPrismaClient
@@ -90,7 +99,7 @@ describe('DeskBookingsController', () => {
   const url = (path: string) => centreUrl('jih', path)
 
   /** The desk quote the dialog shows (pricing §4): its fingerprint goes back with the create. */
-  const deskQuote = async (slot: Slot, customerProfileId: string | null) => {
+  const deskQuote = async (slot: object, customerProfileId: string | null) => {
     const res = await request(server())
       .post(url(DESK_QUOTE))
       .set(getAuthHeader('test-reception'))
@@ -102,7 +111,7 @@ describe('DeskBookingsController', () => {
     request(server()).post(url(DESK)).set(getAuthHeader(identity)).send(body)
   /** A create body for `slot` with the fingerprint the desk quote answers. */
   const bodyFor = async (
-    slot: Slot,
+    slot: object,
     who: { customerProfileId: string } | { walkIn: object },
     extra: object = {},
   ): Promise<Record<string, unknown>> => {
@@ -227,6 +236,8 @@ describe('DeskBookingsController', () => {
       expect(res.headers['cache-control']).toBe('no-store')
       expect(res.body).toEqual({
         id: expect.any(String),
+        orderId: expect.any(String),
+        siblings: [],
         activity: { id: ACT.squash, name: 'Squash' },
         resource: { id: court(2), name: 'Kurt 2', surface: 'wood', indoor: true },
         date: D,
@@ -630,6 +641,280 @@ describe('DeskBookingsController', () => {
       }
       const extras = await create({ ...valid, ...forged })
       expect(extras.body).toEqual(invalid(Object.keys(forged).map((key) => `property ${key} should not exist`)))
+    })
+  })
+
+  describe(`[POST] ${DESK} for several courts (G-R12)`, () => {
+    const activeOn = (resources: number[]) =>
+      onJih((tx) =>
+        tx.booking.findMany({
+          where: {
+            resourceId: { in: resources.map(court) },
+            startsAt: jihAt(D, '19:00'),
+            status: { notIn: ['cancelled', 'expired'] },
+          },
+          select: { id: true },
+        }),
+      )
+
+    it('books three courts for a customer: one order, per court a booking, lines, a participant and an event', async () => {
+      const slot = squashCourts([4, 1, 2])
+      const quote = await deskQuote(slot, PEOPLE_IDS.jihCustomer)
+      expect(quote.totalMinor).toBe(96_000)
+      const res = await create({
+        ...slot,
+        customerProfileId: PEOPLE_IDS.jihCustomer,
+        payment: 'at_desk',
+        expectedFingerprint: quote.fingerprint,
+      })
+
+      expect(res.status).toBe(201)
+      expect(res.headers['cache-control']).toBe('no-store')
+      // The answer is the first court in display order, whatever order the request named them in, with its siblings.
+      const { id, orderId, siblings } = res.body as {
+        id: string
+        orderId: string
+        siblings: { id: string; resourceName: string }[]
+      }
+      expect(res.body).toMatchObject({
+        resource: { id: court(1), name: 'Kurt 1' },
+        lines: [courtLine(court(1), 32_000)],
+        totalMinor: 32_000,
+        payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 32_000 },
+        customer: { id: PEOPLE_IDS.jihCustomer },
+      })
+      expect(siblings).toEqual([
+        { id: expect.any(String), resourceName: 'Kurt 2' },
+        { id: expect.any(String), resourceName: 'Kurt 4' },
+      ])
+
+      const bookings = await onJih((tx) =>
+        tx.booking.findMany({
+          where: { orderId },
+          select: {
+            resourceId: true,
+            status: true,
+            source: true,
+            payLater: true,
+            createdByStaffId: true,
+            orderLines: { select: { kind: true, revision: true, amountMinor: true } },
+            participants: { select: { person: { select: { relation: true } } } },
+            events: { select: { kind: true, toStatus: true, actorKind: true, actorAccountId: true } },
+          },
+          orderBy: { resource: { sortOrder: 'asc' } },
+        }),
+      )
+      expect(bookings).toEqual(
+        [1, 2, 4].map((n) => ({
+          resourceId: court(n),
+          status: 'confirmed_unpaid',
+          source: 'desk',
+          payLater: false,
+          createdByStaffId: receptionStaffId,
+          orderLines: [{ kind: 'court_time', revision: 0, amountMinor: 32_000 }],
+          participants: [{ person: { relation: 'self' } }],
+          events: [
+            {
+              kind: 'created',
+              toStatus: 'confirmed_unpaid',
+              actorKind: 'staff',
+              actorAccountId: receptionAccountId,
+            },
+          ],
+        })),
+      )
+      // One charge part for the order's total, one e-mail row for the order.
+      expect((await stored(id)).order.dueParts).toEqual([
+        { seq: 1, purpose: 'charge', amountMinor: 96_000, dueAt: new Date(NOW) },
+      ])
+      const rows = await outboxOf(PEOPLE_IDS.jihCustomer)
+      expect(
+        rows.filter((row) => row.dedupeKey.includes(orderId) || siblings.some((b) => row.dedupeKey.includes(b.id))),
+      ).toEqual([{ kind: 'booking_confirmed', dedupeKey: `booking_confirmed:${orderId}`, payload: { orderId } }])
+    })
+
+    it('prices add-ons per court, and the same order in any request order has one fingerprint', async () => {
+      const addOn = { addOnId: RAKETA, quantity: 2 }
+      const slot = {
+        ...squashCourts([1, 2]),
+        courts: [
+          { resourceId: court(1), addOns: [] },
+          { resourceId: court(2), addOns: [addOn] },
+        ],
+      }
+      const shuffled = { ...slot, courts: [...slot.courts].reverse() }
+      const quote = await deskQuote(slot, null)
+      expect(quote).toMatchObject({ totalMinor: 90_000, fingerprint: (await deskQuote(shuffled, null)).fingerprint })
+      const res = await create({
+        ...shuffled,
+        walkIn: WALK_IN,
+        payment: 'at_desk',
+        expectedFingerprint: quote.fingerprint,
+      })
+      expect(res.status).toBe(201)
+      const { orderId } = res.body as { orderId: string }
+      const lines = await onJih((tx) =>
+        tx.orderLine.findMany({
+          where: { orderId },
+          select: { kind: true, amountMinor: true, booking: { select: { resourceId: true } } },
+          orderBy: { id: 'asc' },
+        }),
+      )
+      expect(lines).toEqual([
+        { kind: 'court_time', amountMinor: 40_000, booking: { resourceId: court(1) } },
+        { kind: 'court_time', amountMinor: 40_000, booking: { resourceId: court(2) } },
+        { kind: 'add_on', amountMinor: 10_000, booking: { resourceId: court(2) } },
+      ])
+    })
+
+    it('SLOT_TAKEN names every taken court and rolls everything back, the walk-in profile included', async () => {
+      await created(await bodyFor(squash(2, '19:00'), { customerProfileId: PEOPLE_IDS.jihCustomer }))
+      await created(await bodyFor(squash(4, '19:00'), { customerProfileId: PEOPLE_IDS.jihCustomer }))
+      const profilesBefore = await profileCount()
+      const ordersBefore = await onJih((tx) => tx.order.count())
+
+      const res = await create(await bodyFor(squashCourts([4, 5, 2, 1]), { walkIn: WALK_IN }))
+
+      expect({ status: res.status, body: res.body }).toEqual({
+        status: 409,
+        body: { ...SLOT_TAKEN, details: [court(4), court(2)] },
+      })
+      expect(await profileCount()).toBe(profilesBefore)
+      expect(await onJih((tx) => tx.order.count())).toBe(ordersBefore)
+      expect((await activeOn([1, 2, 4, 5])).length).toBe(2)
+    })
+
+    it('a 23P01 on one court names it and rolls back the courts already written', async () => {
+      const body = await bodyFor(squashCourts([1, 2, 4]), { walkIn: WALK_IN })
+      await created(await bodyFor(squash(2, '19:00'), { customerProfileId: PEOPLE_IDS.jihCustomer }))
+      const profilesBefore = await profileCount()
+      const ordersBefore = await onJih((tx) => tx.order.count())
+      jest.spyOn(DeskBookingsService.prototype, 'isTaken').mockResolvedValue(false)
+
+      const res = await create(body)
+
+      expect({ status: res.status, body: res.body }).toEqual({
+        status: 409,
+        body: { ...SLOT_TAKEN, details: [court(2)] },
+      })
+      expect(await profileCount()).toBe(profilesBefore)
+      expect(await onJih((tx) => tx.order.count())).toBe(ordersBefore)
+      expect((await activeOn([1, 2, 4])).length).toBe(1)
+    })
+
+    it('is not bound by the online court limit: a customer limited to one court gets five at the desk', async () => {
+      const { maxCourtsAtOnce } = await onJih((tx) =>
+        tx.centreSettings.findFirstOrThrow({ select: { maxCourtsAtOnce: true } }),
+      )
+      await onJih((tx) => tx.centreSettings.updateMany({ data: { maxCourtsAtOnce: 1 } }))
+      try {
+        const res = await create(
+          await bodyFor(squashCourts([1, 2, 4, 5, 6]), { customerProfileId: PEOPLE_IDS.jihWatch }),
+        )
+        expect(res.status).toBe(201)
+        expect((res.body as { siblings: unknown[] }).siblings.length).toBe(4)
+      } finally {
+        await onJih((tx) => tx.centreSettings.updateMany({ data: { maxCourtsAtOnce } }))
+      }
+    })
+
+    it('pay later applies to the whole order: refused without a reason, else due at the end on every booking', async () => {
+      const profilesBefore = await profileCount()
+      const refused = await create(await bodyFor(squashCourts([1, 2]), { walkIn: WALK_IN }, { payment: 'pay_later' }))
+      expect({ status: refused.status, body: refused.body }).toEqual({
+        status: 409,
+        body: error(409, 'PAYMENT_METHOD_UNAVAILABLE', 'This payment method is not available for this booking.'),
+      })
+      expect(await profileCount()).toBe(profilesBefore)
+
+      const res = await create(
+        await bodyFor(squashCourts([1, 2]), { customerProfileId: PEOPLE_IDS.jihCustomer }, { payment: 'pay_later' }),
+      )
+      expect(res.status).toBe(201)
+      const { id, orderId } = res.body as { id: string; orderId: string }
+      expect((await stored(id)).order.dueParts).toEqual([
+        { seq: 1, purpose: 'charge', amountMinor: 64_000, dueAt: new Date('2026-11-12T19:00:00.000Z') },
+      ])
+      const flags = await onJih((tx) => tx.booking.findMany({ where: { orderId }, select: { payLater: true } }))
+      expect(flags).toEqual([{ payLater: true }, { payLater: true }])
+    })
+
+    it('answers 409 PRICE_CHANGED with the order total and fingerprint', async () => {
+      const body = await bodyFor(squashCourts([1, 2]), { walkIn: WALK_IN })
+      const res = await create({ ...body, expectedFingerprint: '0'.repeat(64) })
+      expect({ status: res.status, body: res.body }).toEqual({
+        status: 409,
+        body: error(409, 'PRICE_CHANGED', 'The price has changed since it was shown.', [
+          '80000',
+          String(body.expectedFingerprint),
+        ]),
+      })
+    })
+
+    it('checks every court: a wrong activity, a closed time and a foreign court write nothing', async () => {
+      const profilesBefore = await profileCount()
+      const body = { walkIn: WALK_IN, payment: 'at_desk', expectedFingerprint: 'a'.repeat(64) }
+      const withCourt = (resourceId: string, time = '19:00') => ({
+        ...squashCourts([1], time),
+        courts: [
+          { resourceId: court(1), addOns: [] },
+          { resourceId, addOns: [] },
+        ],
+        ...body,
+      })
+      const wrong = await create(withCourt(BADMINTON_KURT_1))
+      expect(wrong.body).toEqual(error(400, 'RESOURCE_NOT_FOR_ACTIVITY', 'The resource does not serve this activity.'))
+      await expectForeignCentre404(app, 'post', url(DESK), withCourt(SEVER_COURT))
+      const closure = await onJih((tx) =>
+        tx.resourceClosure.create({
+          data: {
+            centreId: JIH,
+            resourceId: court(6),
+            startsAt: jihAt(D, '18:00'),
+            endsAt: jihAt(D, '20:00'),
+            reasonKind: 'repair',
+            reason: 'Oprava',
+          },
+        }),
+      )
+      try {
+        const closed = await create(withCourt(court(6)))
+        expect({ status: closed.status, body: closed.body }).toEqual({
+          status: 409,
+          body: { ...SLOT_UNAVAILABLE, details: [court(6)] },
+        })
+      } finally {
+        await onJih((tx) => tx.resourceClosure.softDelete({ id: closure.id }))
+      }
+      expect(await profileCount()).toBe(profilesBefore)
+    })
+
+    it('rejects courts next to the single form, an empty list, duplicates, more than 8 and a court without add-ons', async () => {
+      const valid = {
+        ...squashCourts([1, 2]),
+        walkIn: WALK_IN,
+        payment: 'at_desk',
+        expectedFingerprint: 'a'.repeat(64),
+      }
+      const both = 'courts must be sent without resourceId and addOns.'
+      expect((await create({ ...valid, resourceId: court(1) })).body).toEqual(invalid([both]))
+      expect((await create({ ...valid, addOns: [] })).body).toEqual(invalid([both]))
+      expect((await create({ ...valid, courts: [] })).body).toEqual(
+        invalid(['courts must contain at least 1 elements']),
+      )
+      const twice = squashCourts([1, 1]).courts
+      expect((await create({ ...valid, courts: twice })).body).toEqual(
+        invalid(["All courts's elements must be unique"]),
+      )
+      const nine = squashCourts([1, 2, 3, 4, 5, 6, 7, 8, 9]).courts
+      expect((await create({ ...valid, courts: nine })).body).toEqual(
+        invalid(['courts must contain no more than 8 elements']),
+      )
+      const noAddOns = await create({ ...valid, courts: [{ resourceId: court(1) }] })
+      expect(noAddOns.status).toBe(400)
+      expect(noAddOns.body.code).toBe('VALIDATION_FAILED')
+      const extra = await create({ ...valid, courts: [{ resourceId: court(1), addOns: [], startsAt: valid.startsAt }] })
+      expect(extra.body).toEqual(invalid(['courts.0.property startsAt should not exist']))
     })
   })
 

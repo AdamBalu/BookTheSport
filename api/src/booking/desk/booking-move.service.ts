@@ -24,7 +24,7 @@ import {
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { rethrowBookingOverlap, slotTaken } from '../bookings/booking-overlap'
-import { effectiveStatus } from '../bookings/booking-status'
+import { effectiveStatus, ENDED_STATUSES } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { CancellationService } from '../cancellation/cancellation.service'
 import { MyBookingsMapper } from '../me/my-bookings.mapper'
@@ -336,18 +336,28 @@ export class BookingMoveService {
     return revision
   }
 
-  /** The charge part covers the whole order (every court of a multi-court order): Σ its total lines. */
+  /**
+   * The charge part covers the order's live courts: Σ their total lines. A sibling that has ended (cancelled, no-show)
+   * no longer counts; its lines stay, and what it still owes is its fee part (plan notes, T5's open question).
+   */
   private async orderTotalOf(tx: TenantTx, orderId: string): Promise<number> {
     const { _sum } = await tx.orderLine.aggregate({
-      where: { orderId, kind: { in: [...TOTAL_LINE_KINDS] } },
+      where: {
+        orderId,
+        kind: { in: [...TOTAL_LINE_KINDS] },
+        booking: { deletedAt: null, status: { notIn: [...ENDED_STATUSES] } },
+      },
       _sum: { amountMinor: true },
     })
     return _sum.amountMinor ?? 0
   }
 
-  /** Pay later is due at the order's last end, as online (customer-booking design §18.3). */
+  /** Pay later is due at the last end of the order's live courts, as online (customer-booking design §18.3). */
   private async lastEndOf(tx: TenantTx, orderId: string): Promise<Date> {
-    const { _max } = await tx.booking.aggregate({ where: { orderId, deletedAt: null }, _max: { endsAt: true } })
+    const { _max } = await tx.booking.aggregate({
+      where: { orderId, deletedAt: null, status: { notIn: [...ENDED_STATUSES] } },
+      _max: { endsAt: true },
+    })
     if (_max.endsAt === null) throw new Error(`Order ${orderId} of a moved booking has no booking.`)
     return _max.endsAt
   }

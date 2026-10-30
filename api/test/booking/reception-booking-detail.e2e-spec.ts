@@ -148,6 +148,8 @@ describe('ReceptionBookingsController', () => {
         totalMinor: 30_000,
         payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 30_000 },
         customerDebtMinor: 15_000,
+        orderId: expect.any(String),
+        siblings: [],
         actions: { move: { allowed: true, reason: null }, noShow: NOT_STARTED, cancel: CANCEL_FREE },
         history: [
           {

@@ -5029,7 +5029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QuoteDto"
+                  "$ref": "#/components/schemas/DeskQuoteDto"
                 }
               }
             }
@@ -10971,6 +10971,26 @@
           "groupName"
         ]
       },
+      "CourtAddOnsReqDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddOnReqDto"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "addOns"
+        ]
+      },
       "DeskWalkInReqDto": {
         "type": "object",
         "properties": {
@@ -11030,6 +11050,14 @@
               "$ref": "#/components/schemas/BookingAddOnReqDto"
             }
           },
+          "courts": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourtAddOnsReqDto"
+            }
+          },
           "customerProfileId": {
             "type": "string",
             "format": "uuid"
@@ -11051,10 +11079,8 @@
         },
         "required": [
           "activityId",
-          "resourceId",
           "startsAt",
           "minutes",
-          "addOns",
           "payment",
           "expectedFingerprint"
         ]
@@ -11535,6 +11561,16 @@
           "resource": {
             "$ref": "#/components/schemas/BookingResourceRefDto"
           },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siblings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingSiblingDto"
+            }
+          },
           "version": {
             "type": "integer"
           },
@@ -11615,6 +11651,8 @@
           "minutes",
           "id",
           "resource",
+          "orderId",
+          "siblings",
           "version",
           "status",
           "attention",
@@ -14812,9 +14850,34 @@
           "quotedAt"
         ]
       },
+      "QuoteCourtReqDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAddOnReqDto"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "addOns"
+        ]
+      },
       "DeskQuoteRequestDto": {
         "type": "object",
         "properties": {
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "activityId": {
             "type": "string",
             "format": "uuid"
@@ -14839,19 +14902,150 @@
               "$ref": "#/components/schemas/QuoteAddOnReqDto"
             }
           },
-          "customerProfileId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+          "courts": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteCourtReqDto"
+            }
           }
         },
         "required": [
+          "customerProfileId",
           "activityId",
-          "resourceId",
           "startsAt",
-          "minutes",
-          "addOns",
-          "customerProfileId"
+          "minutes"
+        ]
+      },
+      "DeskQuoteCourtDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CourtTimeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/SurchargeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/AddOnLineDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "court_time": "#/components/schemas/CourtTimeLineDto",
+                  "surcharge": "#/components/schemas/SurchargeLineDto",
+                  "add_on": "#/components/schemas/AddOnLineDto"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "totalMinor",
+          "fingerprint",
+          "lines"
+        ]
+      },
+      "DeskQuoteDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "regularTotalMinor": {
+            "type": "integer"
+          },
+          "appliedGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAppliedGroupDto"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CourtTimeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/SurchargeLineDto"
+                },
+                {
+                  "$ref": "#/components/schemas/AddOnLineDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "court_time": "#/components/schemas/CourtTimeLineDto",
+                  "surcharge": "#/components/schemas/SurchargeLineDto",
+                  "add_on": "#/components/schemas/AddOnLineDto"
+                }
+              }
+            }
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteVatDto"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteSlotDto"
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "quotedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskQuoteCourtDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "totalMinor",
+          "regularTotalMinor",
+          "appliedGroups",
+          "lines",
+          "vat",
+          "slots",
+          "fingerprint",
+          "quotedAt",
+          "courts"
         ]
       },
       "PriceListStatus": {

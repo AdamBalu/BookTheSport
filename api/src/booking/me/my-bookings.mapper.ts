@@ -14,11 +14,23 @@ import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import {
   BookingFeeDto,
   BookingPaymentDto,
+  BookingSiblingDto,
   CancellationPreviewDto,
   MyBookingDto,
   MyBookingSummaryDto,
   MyOrderDto,
 } from './my-bookings.dto'
+
+/** §18.5: the order's courts, for `siblings` (the other active ones, in court display order). */
+export const ORDER_SIBLINGS_SELECT = {
+  select: {
+    bookings: {
+      where: { deletedAt: null },
+      select: { id: true, status: true, holdExpiresAt: true, resource: { select: { name: true } } },
+      orderBy: [{ resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
+    },
+  },
+} satisfies Prisma.OrderDefaultArgs
 
 /** What a page item reads of a booking: its place, status, price lines and fee due parts. */
 export const MY_BOOKING_SUMMARY_SELECT = {
@@ -28,16 +40,7 @@ export const MY_BOOKING_SUMMARY_SELECT = {
   payLater: true,
   orderId: true,
   orderLines: { select: { kind: true, amountMinor: true, revision: true }, orderBy: { id: 'asc' } },
-  order: {
-    select: {
-      // §18.5: the order's courts, for `siblings` (the other active ones, in court display order).
-      bookings: {
-        where: { deletedAt: null },
-        select: { id: true, status: true, holdExpiresAt: true, resource: { select: { name: true } } },
-        orderBy: [{ resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
-      },
-    },
-  },
+  order: ORDER_SIBLINGS_SELECT,
 } satisfies Prisma.BookingSelect
 
 type MyBookingSummaryRow = Prisma.BookingGetPayload<{ select: typeof MY_BOOKING_SUMMARY_SELECT }>
@@ -124,6 +127,15 @@ const QR_STATUSES: readonly BookingStatusEnum[] = [
 
 /** A sibling is active while it is not cancelled or expired (design §2.1, §18.3). */
 const blocksSiblingTime = (status: BookingStatusValue): boolean => status !== 'cancelled' && status !== 'expired'
+
+/** §18.3: the booking's other courts still taking place (a stale hold is expired, so not one). */
+export const siblingsOf = (
+  row: { id: string; order: Prisma.OrderGetPayload<typeof ORDER_SIBLINGS_SELECT> },
+  now: Date,
+): BookingSiblingDto[] =>
+  row.order.bookings
+    .filter((b) => b.id !== row.id && blocksSiblingTime(effectiveStatus(b, now)))
+    .map((b) => ({ id: b.id, resourceName: b.resource.name }))
 
 const sum = (lines: readonly { amountMinor: number }[]): number => lines.reduce((total, l) => total + l.amountMinor, 0)
 
@@ -227,14 +239,8 @@ export class MyBookingsMapper {
     }
   }
 
-  /** §18.3: the booking's order and its other courts still taking place (a stale hold is expired, so not one). */
   private orderOf(row: MyBookingSummaryRow, now: Date): Pick<MyBookingSummaryDto, 'orderId' | 'siblings'> {
-    return {
-      orderId: row.orderId,
-      siblings: row.order.bookings
-        .filter((b) => b.id !== row.id && blocksSiblingTime(effectiveStatus(b, now)))
-        .map((b) => ({ id: b.id, resourceName: b.resource.name })),
-    }
+    return { orderId: row.orderId, siblings: siblingsOf(row, now) }
   }
 
   private mapPreviewToDto(preview: CancellationPreview): CancellationPreviewDto {

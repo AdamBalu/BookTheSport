@@ -233,8 +233,9 @@ export class OrdersService {
   /**
    * A move re-plans the order's single `charge` due part in place (reception-calendar design §2.4, ERD Choice 61): its
    * amount, and its due time when one is given (a pay-later booking's new end; null keeps it). A settlement allocated
-   * to the part stays attached. Refused (409 `CONFLICT`) unless every booking of the order is confirmed and the order
-   * has exactly one due part, a `charge`: fee parts arrive only with a cancellation or no-show and never change.
+   * to the part stays attached. A sibling court that has ended (cancelled, no-show) leaves its lines and any fee part
+   * as they are: only the charge changes. Refused (409 `CONFLICT`) unless the order has a confirmed booking and no hold
+   * (held, expired), and exactly one `charge` part.
    */
   async replanCharge(
     tx: TenantTx,
@@ -247,10 +248,11 @@ export class OrdersService {
       where: { id: orderId },
       select: { bookings: { select: { status: true } }, dueParts: { select: { id: true, purpose: true } } },
     })
-    if (!allConfirmed(order.bookings)) throw conflict('Only the charge of a confirmed booking is re-planned.')
-    const [part, ...others] = order.dueParts
-    if (part?.purpose !== DuePartPurpose.charge || others.length > 0)
-      throw conflict('Only an order with one charge part is re-planned.')
+    const statuses = order.bookings.map((booking) => booking.status)
+    if (!statuses.some((status) => CONFIRMED_STATUSES.includes(status)) || statuses.some(isHoldStatus))
+      throw conflict('Only the charge of a confirmed booking is re-planned.')
+    const [part, ...others] = order.dueParts.filter((duePart) => duePart.purpose === DuePartPurpose.charge)
+    if (!part || others.length > 0) throw conflict('Only an order with one charge part is re-planned.')
     await tx.orderDuePart.update({
       where: { id: part.id },
       data: {
@@ -276,6 +278,8 @@ export class OrdersService {
 
 const conflict = (message: string): AppException =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, message)
+
+const isHoldStatus = (status: BookingStatus): boolean => NO_FEE_STATUSES.includes(status)
 
 const allConfirmed = (bookings: readonly { status: BookingStatus }[]): boolean =>
   bookings.length > 0 && bookings.every((b) => CONFIRMED_STATUSES.includes(b.status))

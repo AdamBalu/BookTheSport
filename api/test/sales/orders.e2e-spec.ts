@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common'
 
+import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { ErrorCodeEnum } from '../../src/common/dto/error.dto'
 import { AppException } from '../../src/common/exceptions/app.exception'
 import {
@@ -10,6 +11,7 @@ import {
   reversalOf,
   TOTAL_LINE_KINDS,
 } from '../../src/sales/orders/orders.service'
+import { ownerBooking } from '../utils/booking.utils'
 import { at, JIH, lineOf, OrderFixtures, orderFixtures } from './order-fixtures'
 
 /**
@@ -245,7 +247,7 @@ describe('OrdersService (reception-calendar T1)', () => {
       expect(before?.dueAt).toEqual(at(5, 10))
     })
 
-    it('refuses an order with a fee part, a booking not confirmed, and a negative amount; fee parts never change', async () => {
+    it('re-plans next to a fee part and an ended sibling, which never change; refuses no charge part, a draft and a negative amount', async () => {
       const { orderId, bookingId } = await f.confirmedBooking(6, 9, (id) => [lineOf(id, 'court_time', 30_000)])
       const replan = (id: string) =>
         f.inJih((tx) => orders.replanCharge(tx, id, { amountMinor: 1_000, dueAt: null, updatedBy: null }))
@@ -256,11 +258,32 @@ describe('OrdersService (reception-calendar T1)', () => {
           updatedBy: null,
         }),
       )
-      expect(await refusal(replan(orderId))).toEqual(conflict('Only an order with one charge part is re-planned.'))
+      // A sibling court of the order ended: the charge of the live one is still re-planned.
+      await f.inJih(async (tx) =>
+        ownerBooking(tx, {
+          centreId: JIH,
+          profileId: (await tx.order.findUniqueOrThrow({ where: { id: orderId } })).customerProfileId,
+          activityId: CATALOGUE_IDS.activities.squash,
+          resourceId: CATALOGUE_IDS.resources.squashKurt4,
+          startsAt: at(6, 9),
+          endsAt: at(6, 10),
+          status: 'cancelled',
+          orderId,
+        }),
+      )
+      await replan(orderId)
       expect((await partsOf(orderId)).map((p) => [p.purpose, p.amountMinor])).toEqual([
-        ['charge', 0],
+        ['charge', 1_000],
         ['fee', 15_000],
       ])
+
+      const feeOnly = await f.confirmedBooking(6, 13, (id) => [lineOf(id, 'court_time', 30_000)])
+      await f.inJih((tx) =>
+        tx.orderDuePart.updateMany({ where: { orderId: feeOnly.orderId }, data: { purpose: 'fee' } }),
+      )
+      expect(await refusal(replan(feeOnly.orderId))).toEqual(
+        conflict('Only an order with one charge part is re-planned.'),
+      )
 
       const held = await f.inJih(async (tx) => {
         const order = await orders.createDraft(tx, {

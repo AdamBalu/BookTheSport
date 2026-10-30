@@ -22,7 +22,7 @@ import {
   CalendarBookingSourceEnum,
   CalendarClosureReasonEnum,
 } from '../calendar/calendar.enum'
-import { MyBookingsMapper, paymentOf, STATUSES } from '../me/my-bookings.mapper'
+import { MyBookingsMapper, ORDER_SIBLINGS_SELECT, paymentOf, siblingsOf, STATUSES } from '../me/my-bookings.mapper'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import { MoveBlock } from './desk-rules'
 import {
@@ -67,6 +67,7 @@ export const RECEPTION_BOOKING_SELECT = {
   holdExpiresAt: true,
   payLater: true,
   orderId: true,
+  order: ORDER_SIBLINGS_SELECT,
   bookerProfileId: true,
   pricingTrace: true,
   orderLines: {
@@ -237,6 +238,8 @@ export class ReceptionBookingMapper {
     const { previews, closure } = extra
     return {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
+      orderId: row.orderId,
+      siblings: siblingsOf(row, extra.now),
       version: row.version,
       status: STATUSES[effectiveStatus(row, extra.now)],
       attention: extra.attention === null ? null : ATTENTIONS[extra.attention],

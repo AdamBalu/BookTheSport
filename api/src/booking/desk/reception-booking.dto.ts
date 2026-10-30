@@ -9,6 +9,7 @@ import {
   CalendarBookingSourceEnum,
   CalendarClosureReasonEnum,
 } from '../calendar/calendar.enum'
+import { BookingSiblingDto } from '../me/my-bookings.dto'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import {
   BookingActorKindEnum,
@@ -239,9 +240,17 @@ export class BookingHistoryDto {
 
 /**
  * A booking as reception's panel shows it (design §4.2): `GET /reception/bookings/:bookingId` and the desk create's
- * answer. Every amount comes from the order lines and `SETTLEMENT`; the previews are the fees the actions charge.
+ * answer (for several courts the first in display order, the others in `siblings`). Every amount comes from the order
+ * lines and `SETTLEMENT`; the previews are the fees the actions charge.
  */
 export class ReceptionBookingDto extends BookingWhenDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string
+
+  /** The order's other courts still taking place (display order); empty for one court (customer-booking §18.3). */
+  @ApiProperty({ type: [BookingSiblingDto] })
+  siblings: BookingSiblingDto[]
+
   /** The optimistic version every panel action sends back as `expectedVersion`. */
   @ApiProperty({ type: 'integer' })
   version: number

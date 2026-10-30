@@ -1,8 +1,9 @@
-import { Type as ClassType } from '@nestjs/common'
+import { applyDecorators, Type as ClassType } from '@nestjs/common'
 import { ApiProperty, ApiPropertyOptions, getSchemaPath } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsInt,
@@ -14,6 +15,7 @@ import {
 } from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { CourtsOnly, InSingleCourtForm } from '../../common/validation/courts-form.decorator'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { MINUTES_MAX } from '../config'
 import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './quotes.enum'
@@ -21,6 +23,8 @@ import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './qu
 /** Design §9.1 (abuse): ≤ 30 add-ons bound the work of one quote (with `MINUTES_MAX`). */
 const ADD_ONS_MAX = 30
 const QUANTITY_MAX = 20
+/** The most courts one desk quote prices (customer-booking §18.2: the court limit's range is 1–8). */
+const COURTS_MAX = 8
 /** The id of an unsaved price list in the engine and in a price preview's lines (PRC-9): it has none yet. */
 export const UNSAVED_PRICE_LIST_ID = '00000000-0000-0000-0000-000000000000'
 const PREVIEW_LIST_ID = `In a price preview (PRC-9) always the nil uuid ${UNSAVED_PRICE_LIST_ID}: the previewed list is not saved.`
@@ -37,48 +41,95 @@ export class QuoteAddOnReqDto {
   quantity: number
 }
 
+/** Distinct add-ons of the activity; the customer route accepts only those offered online. */
+const QuoteAddOnsProperty = (required: boolean) =>
+  applyDecorators(
+    ApiProperty({ type: [QuoteAddOnReqDto], maxItems: ADD_ONS_MAX, required }),
+    Type(() => QuoteAddOnReqDto),
+    ValidateNested({ each: true }),
+    ArrayUnique((addOn: QuoteAddOnReqDto | null) => addOn?.addOnId),
+    ArrayMaxSize(ADD_ONS_MAX),
+    IsArray(),
+  )
+const UuidProperty = (required = true) => applyDecorators(ApiProperty({ format: 'uuid', required }), IsUUID())
+/** ISO 8601 with `Z` or an offset, on a whole minute. */
+const StartProperty = () => applyDecorators(ApiProperty({ format: 'date-time' }), IsBookingStart())
+/** A multiple of the activity's slot, at least one slot (else 400 INVALID_BOOKING_LENGTHS). */
+const MinutesProperty = () =>
+  applyDecorators(ApiProperty({ minimum: 1, maximum: MINUTES_MAX, type: 'integer' }), Max(MINUTES_MAX), Min(1), IsInt())
+
 /**
  * `POST /pricing/quotes`: what a booking would cost. The server prices it (XC-8): the body carries no amount. Pricing
  * never checks availability.
  */
 export class QuoteRequestDto {
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
+  @UuidProperty()
   activityId: string
 
   /** Must serve the activity (else 400 RESOURCE_NOT_FOR_ACTIVITY). */
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
+  @UuidProperty()
   resourceId: string
 
-  /** ISO 8601 with `Z` or an offset, on a whole minute. */
-  @ApiProperty({ format: 'date-time' })
-  @IsBookingStart()
+  @StartProperty()
   startsAt: string
 
-  /** A multiple of the activity's slot, at least one slot (else 400 INVALID_BOOKING_LENGTHS). */
-  @ApiProperty({ minimum: 1, maximum: MINUTES_MAX, type: 'integer' })
-  @IsInt()
-  @Min(1)
-  @Max(MINUTES_MAX)
+  @MinutesProperty()
   minutes: number
 
-  /** Distinct add-ons of the activity; the customer route accepts only those offered online. */
-  @ApiProperty({ type: [QuoteAddOnReqDto], maxItems: ADD_ONS_MAX })
-  @IsArray()
-  @ArrayMaxSize(ADD_ONS_MAX)
-  @ArrayUnique((addOn: QuoteAddOnReqDto | null) => addOn?.addOnId)
-  @ValidateNested({ each: true })
-  @Type(() => QuoteAddOnReqDto)
+  @QuoteAddOnsProperty(true)
   addOns: QuoteAddOnReqDto[]
 }
 
-/** `POST /pricing/desk-quotes`: reception prices for a customer profile, or for a walk-in (`null`, the default group). */
-export class DeskQuoteRequestDto extends QuoteRequestDto {
+/** One court of a desk quote for several courts (reception-calendar G-R12): the court and its own add-ons. */
+export class QuoteCourtReqDto {
+  @UuidProperty()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.toLowerCase() : value))
+  resourceId: string
+
+  @QuoteAddOnsProperty(true)
+  addOns: QuoteAddOnReqDto[]
+}
+
+/**
+ * `POST /pricing/desk-quotes`: reception prices for a customer profile, or for a walk-in (`null`, the default group),
+ * one court (`resourceId` + `addOns`) or several at the same start and length (`courts`; one order, one booking per
+ * court). The courts are priced in display order; the answer's `fingerprint` is the order's (`order-fingerprint.ts`).
+ */
+export class DeskQuoteRequestDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   @ValidateIf((_dto: DeskQuoteRequestDto, value: unknown) => value !== null)
   @IsUUID()
   customerProfileId: string | null
+
+  @UuidProperty()
+  activityId: string
+
+  /** The single form; required without `courts`. */
+  @InSingleCourtForm()
+  @UuidProperty(false)
+  resourceId?: string
+
+  @StartProperty()
+  startsAt: string
+
+  @MinutesProperty()
+  minutes: number
+
+  /** The single form's add-ons; required without `courts`. */
+  @InSingleCourtForm()
+  @QuoteAddOnsProperty(false)
+  addOns?: QuoteAddOnReqDto[]
+
+  /** 1–8 distinct courts, each with its add-ons; instead of `resourceId` and `addOns`. */
+  @ApiProperty({ type: [QuoteCourtReqDto], required: false, minItems: 1, maxItems: COURTS_MAX })
+  @CourtsOnly()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(COURTS_MAX)
+  @ArrayUnique((court: QuoteCourtReqDto | null) => court?.resourceId)
+  @ValidateNested({ each: true })
+  @Type(() => QuoteCourtReqDto)
+  courts?: QuoteCourtReqDto[]
 }
 
 export class QuoteVatDto {
@@ -299,4 +350,35 @@ export class QuoteDto {
 
   @ApiProperty({ type: Date })
   quotedAt: Date
+}
+
+/** One court's price in a desk quote (display order): its total, its own fingerprint and its lines. */
+export class DeskQuoteCourtDto {
+  @ApiProperty({ format: 'uuid' })
+  resourceId: string
+
+  @ApiProperty({ type: 'integer' })
+  totalMinor: number
+
+  @ApiProperty()
+  fingerprint: string
+
+  @ApiProperty(
+    linesOneOfByKind({
+      [QuoteLineKindEnum.COURT_TIME]: CourtTimeLineDto,
+      [QuoteLineKindEnum.SURCHARGE]: SurchargeLineDto,
+      [QuoteLineKindEnum.ADD_ON]: AddOnLineDto,
+    }),
+  )
+  lines: QuoteLineDto[]
+}
+
+/**
+ * `POST /pricing/desk-quotes` (reception-calendar G-R12): the order's quote. For one court it is that court's quote;
+ * for several the totals, groups, lines, VAT and slots are the courts' together and `fingerprint` is the order's, which
+ * the desk create compares. `courts` always lists every court (one for the single form).
+ */
+export class DeskQuoteDto extends QuoteDto {
+  @ApiProperty({ type: [DeskQuoteCourtDto] })
+  courts: DeskQuoteCourtDto[]
 }

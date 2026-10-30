@@ -10,8 +10,10 @@ import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { DESK_QUOTES_PATH, PRICING_PATH, QUOTES_PATH } from '../../src/pricing/config'
+import { orderFingerprint } from '../../src/pricing/engine/order-fingerprint'
 import { PricingModule } from '../../src/pricing/pricing.module'
 import { PricingQuoteService } from '../../src/pricing/quotes/pricing-quote.service'
+import { DeskQuoteDto as DeskQuote } from '../../src/pricing/quotes/quotes.dto'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -401,6 +403,105 @@ describe('QuotesController', () => {
       } finally {
         await seedPricing(db)
       }
+    })
+
+    describe('several courts (reception-calendar G-R12)', () => {
+      /** Monday 2 November 2026, 16:00 local: Squash costs 400 an hour for the default group. */
+      const startsAt = '2026-11-02T15:00:00.000Z'
+      const body = (ids: string[]) => ({
+        activityId: ACT.squash,
+        startsAt,
+        minutes: 60,
+        customerProfileId: null,
+        courts: ids.map((resourceId) => ({ resourceId, addOns: [] })),
+      })
+      const single = (resourceId: string) => ({
+        activityId: ACT.squash,
+        resourceId,
+        startsAt,
+        minutes: 60,
+        addOns: [],
+        customerProfileId: null,
+      })
+
+      it('prices per court in display order, with the order total, summed VAT and one order fingerprint', async () => {
+        const one = (await post(DESK_QUOTES, single(SQUASH_KURT_1)).expect(200)).body as DeskQuote
+        const two = (await post(DESK_QUOTES, single(SQUASH_KURT_2)).expect(200)).body as DeskQuote
+        const res = await post(DESK_QUOTES, body([SQUASH_KURT_2, SQUASH_KURT_1])).expect(200)
+        const order = res.body as DeskQuote
+        expect(order).toMatchObject({
+          currency: 'CZK',
+          totalMinor: one.totalMinor + two.totalMinor,
+          regularTotalMinor: one.regularTotalMinor + two.regularTotalMinor,
+          appliedGroups: one.appliedGroups,
+          vat: [
+            {
+              rateBp: one.vat[0]?.rateBp,
+              grossMinor: (one.vat[0]?.grossMinor ?? 0) + (two.vat[0]?.grossMinor ?? 0),
+              vatMinor: (one.vat[0]?.vatMinor ?? 0) + (two.vat[0]?.vatMinor ?? 0),
+            },
+          ],
+          courts: [
+            { resourceId: SQUASH_KURT_1, totalMinor: one.totalMinor, fingerprint: one.fingerprint, lines: one.lines },
+            { resourceId: SQUASH_KURT_2, totalMinor: two.totalMinor, fingerprint: two.fingerprint, lines: two.lines },
+          ],
+        })
+        expect(order.lines).toEqual([...one.lines, ...two.lines])
+        expect(order.slots).toEqual([...one.slots, ...two.slots])
+        expect(order.fingerprint).toBe(
+          orderFingerprint('CZK', [
+            {
+              resourceId: SQUASH_KURT_1,
+              startsAt: new Date(startsAt),
+              minutes: 60,
+              fingerprint: one.fingerprint,
+              totalMinor: one.totalMinor,
+            },
+            {
+              resourceId: SQUASH_KURT_2,
+              startsAt: new Date(startsAt),
+              minutes: 60,
+              fingerprint: two.fingerprint,
+              totalMinor: two.totalMinor,
+            },
+          ]),
+        )
+        // The same courts named in another order are the same order.
+        const again = await post(DESK_QUOTES, body([SQUASH_KURT_1, SQUASH_KURT_2])).expect(200)
+        expect((again.body as DeskQuote).fingerprint).toBe(order.fingerprint)
+      })
+
+      it('the single form keeps its fingerprint and lists its one court; one court in courts equals it', async () => {
+        const res = await post(DESK_QUOTES, single(SQUASH_KURT_1)).expect(200)
+        const quote = res.body as DeskQuote
+        expect(quote.courts).toEqual([
+          {
+            resourceId: SQUASH_KURT_1,
+            totalMinor: quote.totalMinor,
+            fingerprint: quote.fingerprint,
+            lines: quote.lines,
+          },
+        ])
+        const courts = await post(DESK_QUOTES, body([SQUASH_KURT_1])).expect(200)
+        expect((courts.body as DeskQuote).fingerprint).toBe(quote.fingerprint)
+      })
+
+      it('rejects courts beside the single form, an empty list and duplicates; a foreign court is 404', async () => {
+        const valid = body([SQUASH_KURT_1, SQUASH_KURT_2])
+        const both = 'courts must be sent without resourceId and addOns.'
+        expect((await post(DESK_QUOTES, { ...valid, resourceId: SQUASH_KURT_1 }).expect(400)).body).toEqual(
+          invalid([both]),
+        )
+        expect((await post(DESK_QUOTES, { ...valid, addOns: [] }).expect(400)).body).toEqual(invalid([both]))
+        expect((await post(DESK_QUOTES, body([])).expect(400)).body).toEqual(
+          invalid(['courts must contain at least 1 elements']),
+        )
+        expect((await post(DESK_QUOTES, body([SQUASH_KURT_1, SQUASH_KURT_1])).expect(400)).body).toEqual(
+          invalid(["All courts's elements must be unique"]),
+        )
+        const foreign = await post(DESK_QUOTES, body([SQUASH_KURT_1, CATALOGUE_IDS.resources.severCourt1]))
+        expect(foreign.status).toBe(404)
+      })
     })
 
     describe('validation', () => {

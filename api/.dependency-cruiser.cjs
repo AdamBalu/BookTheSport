@@ -206,9 +206,9 @@ module.exports = {
     {
       name: 'booking-order-fingerprint-pure',
       comment:
-        'customer-booking design §18.9: the order fingerprint is pure: nothing outside src/common/ and the pricing money helpers but node built-ins.',
+        'customer-booking design §18.9: the order fingerprint is pure: nothing outside src/common/ and the pricing money helpers but node built-ins. It lives in the pricing engine since the desk quote of several courts (reception-calendar) shares it with online orders.',
       severity: 'error',
-      from: { path: '^src/booking/bookings/order-fingerprint\\.ts$' },
+      from: { path: '^src/pricing/engine/order-fingerprint\\.ts$' },
       to: { path: '^(?!src/(common/|pricing/engine/money))', dependencyTypesNot: ['core'] },
     },
     {

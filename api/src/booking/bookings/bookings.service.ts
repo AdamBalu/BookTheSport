@@ -24,7 +24,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ConsentService } from '../../customer/consent.service'
 import type { Quote } from '../../pricing/engine/pricing.types'
-import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
+import { orderFingerprint, PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { DuePartDraft, linesFromQuote, OrdersService } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
@@ -40,7 +40,6 @@ import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.
 import { BookingCheckoutService, CheckoutOptions } from './checkout.service'
 import { BookingEligibilityService } from './eligibility.service'
 import { HoldEnd, HoldExpiryService } from './hold-expiry.service'
-import { orderFingerprint } from './order-fingerprint'
 
 const MINUTE_MS = 60_000
 

@@ -10,6 +10,9 @@ type BookingOriginValue = 'native' | 'imported' | 'imported_history'
 /** The statuses that never block time (outside the XC-7 exclusion's predicate). */
 export const INACTIVE_STATUSES = ['cancelled', 'expired'] as const satisfies readonly BookingStatusValue[]
 
+/** The statuses of a booking that no longer takes place and no longer counts in its order's charge. */
+export const ENDED_STATUSES = [...INACTIVE_STATUSES, 'no_show'] as const satisfies readonly BookingStatusValue[]
+
 interface StatusRow {
   status: BookingStatusValue
   holdExpiresAt: Date | null

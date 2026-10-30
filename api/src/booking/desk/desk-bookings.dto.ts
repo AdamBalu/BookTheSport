@@ -1,12 +1,29 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Transform, Type } from 'class-transformer'
-import { IsEnum, IsInt, IsString, IsUUID, Length, Matches, Max, Min, ValidateBy, ValidateNested } from 'class-validator'
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  Min,
+  ValidateBy,
+  ValidateNested,
+} from 'class-validator'
 
+import { CourtsOnly, InSingleCourtForm } from '../../common/validation/courts-form.decorator'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { CustomerNameReqDto, PHONE_MAX } from '../../customer/customer.dto'
-import { AddOnsProperty, BookingAddOnReqDto } from '../availability/booking-availability.dto'
+import { AddOnsProperty, BookingAddOnReqDto, CourtAddOnsReqDto } from '../availability/booking-availability.dto'
+import { COURT_LIMIT_MAX } from '../bookings/court-limit'
 import { PayLaterReasonEnum } from '../bookings/pay-later'
 import { DeskPaymentEnum } from './desk-bookings.enum'
 
@@ -41,7 +58,8 @@ const OneCustomer = () =>
   })
 
 /**
- * `POST /reception/bookings` (design §2.3, §8.2; CAL-3, BKG-8, AUTH-5): one court for a found customer or a walk-in,
+ * `POST /reception/bookings` (design §2.3, §8.2; CAL-3, BKG-8, AUTH-5): one court (`resourceId` + `addOns`) or several
+ * at the same start and length (`courts`, G-R12: one order, one booking per court) for a found customer or a walk-in,
  * any length on the activity's slot grid in its desk range, the desk price the dialog showed (its fingerprint). No
  * status, price, source or staff member: the server decides them (XC-8).
  */
@@ -50,10 +68,12 @@ export class CreateDeskBookingDto {
   @IsUUID()
   activityId: string
 
-  @ApiProperty({ format: 'uuid' })
+  /** The single form; required without `courts`. */
+  @ApiProperty({ format: 'uuid', required: false })
+  @InSingleCourtForm()
   @Transform(({ value }: { value: unknown }) => lowerCase(value))
   @IsUUID()
-  resourceId: string
+  resourceId?: string
 
   /** Taken from the calendar's `grid`, never built by the client (ADR-0037). */
   @ApiProperty({ format: 'date-time' })
@@ -67,9 +87,24 @@ export class CreateDeskBookingDto {
   @Max(MINUTES_MAX)
   minutes: number
 
-  /** Distinct add-ons of the activity; the desk may add those not offered online. */
-  @AddOnsProperty(true)
-  addOns: BookingAddOnReqDto[]
+  /** The single form's distinct add-ons of the activity; the desk may add those not offered online. */
+  @InSingleCourtForm()
+  @AddOnsProperty(false)
+  addOns?: BookingAddOnReqDto[]
+
+  /**
+   * 1–8 distinct courts, each with its add-ons, instead of `resourceId` and `addOns`. Staff are not bound by the
+   * customer's online court limit (design §2.3, architect's call 5); only the range of the setting bounds the work.
+   */
+  @ApiProperty({ type: [CourtAddOnsReqDto], required: false, minItems: 1, maxItems: COURT_LIMIT_MAX })
+  @CourtsOnly()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(COURT_LIMIT_MAX)
+  @ArrayUnique((court: CourtAddOnsReqDto | null) => court?.resourceId)
+  @ValidateNested({ each: true })
+  @Type(() => CourtAddOnsReqDto)
+  courts?: CourtAddOnsReqDto[]
 
   /** A live profile of this centre (merged → 409 CUSTOMER_MERGED); instead of `walkIn`. */
   @ApiProperty({ format: 'uuid', required: false })
@@ -90,7 +125,7 @@ export class CreateDeskBookingDto {
   @IsEnum(DeskPaymentEnum)
   payment: DeskPaymentEnum
 
-  /** The desk quote's fingerprint (`POST /pricing/desk-quotes`); a different price → 409 PRICE_CHANGED. */
+  /** The desk quote's (order) fingerprint (`POST /pricing/desk-quotes`); a different price → 409 PRICE_CHANGED. */
   @ApiProperty({ pattern: FINGERPRINT.source })
   @Matches(FINGERPRINT, { message: 'expectedFingerprint must be 64 lower-case hex digits.' })
   expectedFingerprint: string

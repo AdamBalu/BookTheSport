@@ -9,21 +9,23 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { ownProfileId } from '../../customer/own-profile'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { orderFingerprint } from '../engine/order-fingerprint'
 import { quote } from '../engine/pricing.engine'
-import type { Quote } from '../engine/pricing.types'
 import { PricingConfigInput, PricingConfigLoader } from './pricing-config.loader'
-import { DeskQuoteRequestDto, QuoteDto, QuoteRequestDto } from './quotes.dto'
-import { QuotesMapper } from './quotes.mapper'
+import { DeskQuoteDto, DeskQuoteRequestDto, QuoteDto, QuoteRequestDto } from './quotes.dto'
+import { OrderQuote, PricedQuote, QuotesMapper } from './quotes.mapper'
+
+// Booking reaches the order fingerprint through the quote service (`pricing-public-surface`).
+export { orderFingerprint } from '../engine/order-fingerprint'
 
 const MINUTE_MS = 60_000
 
 /** What one quote prices (the loader's input): the public surface's name for it. */
 export type PricingQuoteInput = PricingConfigInput
 
-/** A quote and the names of the groups it may name (the answer's `appliedGroups`). */
-export interface PricedQuote {
-  quote: Quote
-  groupNames: ReadonlyMap<string, string>
+/** What `quoteOrder` prices: several courts of one activity at one start and length, each with its own add-ons. */
+export interface OrderQuoteInput extends Omit<PricingQuoteInput, 'resourceId' | 'addOns'> {
+  courts: readonly { resourceId: string; addOns: PricingQuoteInput['addOns'] }[]
 }
 
 /** What `priceSlots` prices: the starts per resource of one activity on one local date, for one caller. */
@@ -39,6 +41,14 @@ export interface PriceSlotsInput {
 
 /** Per resource, per start (ISO instant): the price in minor units, or null when that time has no price. */
 export type SlotPrices = Map<string, Map<string, number | null>>
+
+/** The courts of a desk quote: `courts`, or the single form's court (the DTO sends exactly one form). */
+const deskCourtsOf = (body: DeskQuoteRequestDto): OrderQuoteInput['courts'] => {
+  if (body.courts) return body.courts
+  if (body.resourceId === undefined || body.addOns === undefined)
+    throw new Error('A desk quote without courts has a resourceId and addOns (DeskQuoteRequestDto).')
+  return [{ resourceId: body.resourceId, addOns: body.addOns }]
+}
 
 const invalidStart = () =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_TIME_WINDOW, 'The start must be on a whole minute.')
@@ -65,10 +75,54 @@ export class PricingQuoteService {
     return this.toDto(await this.quote({ ...this.inputOf(body), customerProfileId, onlineOnly: true }))
   }
 
-  /** `POST /pricing/desk-quotes`: any profile of this centre or a walk-in, every add-on. */
-  async quoteAtDesk(body: DeskQuoteRequestDto): Promise<QuoteDto> {
-    const input = { ...this.inputOf(body), customerProfileId: body.customerProfileId, onlineOnly: false }
-    return this.toDto(await this.quote(input))
+  /**
+   * `POST /pricing/desk-quotes`: any profile of this centre or a walk-in, every add-on, one court or several at one
+   * start and length (reception-calendar G-R12), as the desk create prices them (`quoteOrder`).
+   */
+  async quoteAtDesk(body: DeskQuoteRequestDto): Promise<DeskQuoteDto> {
+    const order = await this.quoteOrder({
+      activityId: body.activityId,
+      startsAt: new Date(body.startsAt),
+      minutes: body.minutes,
+      courts: deskCourtsOf(body),
+      customerProfileId: body.customerProfileId,
+      onlineOnly: false,
+    })
+    return this.mapper.mapDeskQuoteToDto(order)
+  }
+
+  /**
+   * The price of an order of several courts now (reception-calendar G-R12; customer-booking §18.3): one `quote()` per
+   * court in display order, the order's total and fingerprint. The desk quote and the desk create both call it, so the
+   * fingerprint the dialog shows is the one the create compares. Unpriced → 409 PRICE_UNAVAILABLE; a foreign court 404.
+   */
+  async quoteOrder(input: OrderQuoteInput, now: Date = new Date()): Promise<OrderQuote> {
+    const { courts: requested, ...window } = input
+    const ranks = await this.txHost.tx.resource.findMany({
+      where: { id: { in: requested.map((court) => court.resourceId) } },
+      select: { id: true, sortOrder: true },
+    })
+    const rank = (id: string) => ranks.find((resource) => resource.id === id)?.sortOrder ?? Number.MAX_SAFE_INTEGER
+    const ordered = [...requested].sort(
+      (a, b) => rank(a.resourceId) - rank(b.resourceId) || (a.resourceId < b.resourceId ? -1 : 1),
+    )
+    const courts: OrderQuote['courts'] = []
+    for (const court of ordered)
+      courts.push({ resourceId: court.resourceId, ...(await this.quote({ ...window, ...court }, now)) })
+    const [first] = courts
+    if (!first) throw new Error('An order quote has at least one court.')
+    const refs = courts.map(({ resourceId, quote: priced }) => ({
+      resourceId,
+      startsAt: window.startsAt,
+      minutes: window.minutes,
+      fingerprint: priced.fingerprint,
+      totalMinor: priced.totalMinor,
+    }))
+    return {
+      courts,
+      totalMinor: refs.reduce((total, court) => total + court.totalMinor, 0),
+      fingerprint: orderFingerprint(first.quote.currency, refs),
+    }
   }
 
   /** The price of `input` now; unpriced → 409 PRICE_UNAVAILABLE. */

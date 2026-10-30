@@ -4,10 +4,10 @@ import { BookingPickMode, BookingWatch, CourtSurface, WatchPart } from '../../..
 import { toLocalDate } from '../../catalogue/availability/local-time'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import type { Currency, Quote } from '../../pricing/engine/pricing.types'
+import { orderFingerprint } from '../../pricing/quotes/pricing-quote.service'
 import { linesFromQuote } from '../../sales/orders/orders.service'
 import { CheckoutOptions } from '../bookings/checkout.service'
 import { BookingBlock, BookingBlockReasonEnum } from '../bookings/eligibility.service'
-import { orderFingerprint } from '../bookings/order-fingerprint'
 import { NearestStart } from './alternatives'
 import {
   AlternativesDto,
