@@ -73,12 +73,16 @@ export const lipovaRow = centre('4', {
 })
 const centres = [kopecRow, severRow, jihRow, lipovaRow]
 
-/** GET /platform/me answers the caller, or fails like the api does for a non-admin (404) or no second factor. */
-export const platformMeHandler = (answer: PlatformMeDto | { status: number; code: ErrorCode } = platformAdminMe) =>
+/** GET /platform/me answers the caller (with `fields` over the default admin), or fails like the api does for a non-admin (404) or no second factor. */
+export const platformMeHandler = (
+  answer: Partial<PlatformMeDto> | { status: number; code: ErrorCode } = {},
+  onCall: () => void = () => undefined,
+) =>
   http.get(ME_URL, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
+    onCall()
     if ('status' in answer) return failure(answer.status, answer.code)
-    return HttpResponse.json<PlatformMeDto>(answer)
+    return HttpResponse.json<PlatformMeDto>({ ...platformAdminMe, ...answer })
   })
 
 /** GET /platform/centres filters the rows by `status` and `search` as the api does; `onQuery` sees each query. */
@@ -103,11 +107,19 @@ export const centresListHandler = (onQuery: (params: URLSearchParams) => void = 
 
 export const centresListFailsHandler = () => http.get(CENTRES_URL, () => failure(500, 'INTERNAL'))
 
+export const centresListEmptyHandler = () =>
+  http.get(CENTRES_URL, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json<PlatformCentrePage>({ data: [], pageSize: 100, pageNumber: 0, pageCount: 0, total: 0 })
+  })
+
 export const centresSummaryHandler = (summary: PlatformCentreSummaryDto = { active: 3, suspended: 1 }) =>
   http.get(SUMMARY_URL, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     return HttpResponse.json<PlatformCentreSummaryDto>(summary)
   })
+
+export const centresSummaryFailsHandler = () => http.get(SUMMARY_URL, () => failure(500, 'INTERNAL'))
 
 /** POST /platform/centres hands the body to `onBody`; `invited: false` answers like a failed invitation step. */
 export const createCentreHandler = (onBody: (body: CreateCentreDto) => void, invited = true) =>

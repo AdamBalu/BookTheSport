@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { SearchIcon } from './icons/icons'
 import { StateView } from './StateView'
 
-export const NotFoundView = () => {
+import type { ReactNode } from 'react'
+
+export const NotFoundView = ({ action }: { action?: ReactNode }) => {
   const { t } = useTranslation()
   return (
     <StateView
@@ -11,6 +13,7 @@ export const NotFoundView = () => {
       icon={<SearchIcon />}
       title={t('common.notFound.title')}
       message={t('common.notFound.body')}
+      action={action}
     />
   )
 }

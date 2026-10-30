@@ -14,8 +14,9 @@ export const CentreStatusAction = ({ centre }: { centre: PlatformCentreDto }) =>
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useCentresRefresh()
-  const suspend = usePlatformCentresSuspend()
-  const reactivate = usePlatformCentresReactivate()
+  // The mutation stays pending until the row is re-read, so the button cannot suspend twice.
+  const suspend = usePlatformCentresSuspend({ mutation: { onSettled: refresh } })
+  const reactivate = usePlatformCentresReactivate({ mutation: { onSettled: refresh } })
   const suspended = centre.status === 'suspended'
   const mutation = suspended ? reactivate : suspend
   return (
@@ -32,7 +33,6 @@ export const CentreStatusAction = ({ centre }: { centre: PlatformCentreDto }) =>
               enqueueSnackbar(t(key, { name: centre.name }), { variant: 'success' })
             },
             onError: (error) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
-            onSettled: () => void refresh(),
           },
         )
       }}

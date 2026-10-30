@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { createCentreFailsHandler, createCentreHandler } from 'src/test/mocks/platform.mock'
+import { createCentreFailsHandler, createCentreHandler, platformMeHandler } from 'src/test/mocks/platform.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -10,6 +10,7 @@ import { CreateCentreDialog } from './CreateCentreDialog'
 import type { CreateCentreDto } from 'src/api/model'
 
 const renderCreate = () => {
+  server.use(platformMeHandler({ centreBaseDomain: 'rezervace.example.cz' }))
   const onClose = vi.fn()
   const user = userEvent.setup()
   renderWithProviders(<CreateCentreDialog open onClose={onClose} />)
@@ -32,12 +33,12 @@ const renderCreate = () => {
 }
 
 describe('CreateCentreDialog', () => {
-  it('starts with the subdomain only, CZK, Czech and Prague, and shows the base domain beside the subdomain', () => {
+  it('starts with the subdomain only, CZK, Czech and Prague, and shows the base domain from the api beside the subdomain', async () => {
     const { dialog } = renderCreate()
 
     expect(within(dialog).getByRole('radio', { name: 'Subdomain only' })).toBeChecked()
     expect(within(dialog).queryByRole('textbox', { name: 'Custom domain' })).not.toBeInTheDocument()
-    expect(within(dialog).getByText('.bookthesport.test')).toBeInTheDocument()
+    expect(await within(dialog).findByText('.rezervace.example.cz')).toBeInTheDocument()
     expect(within(dialog).getByRole('radio', { name: 'CZK' })).toBeChecked()
     expect(within(dialog).getByRole('button', { name: 'Language: Čeština' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Time zone: Europe/Prague' })).toBeInTheDocument()

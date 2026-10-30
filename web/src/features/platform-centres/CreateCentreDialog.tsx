@@ -16,9 +16,10 @@ import { Grid2 } from 'src/components/Grid2'
 import { Grid3 } from 'src/components/Grid3'
 import { MailIcon } from 'src/components/icons/icons'
 import { SegmentedControl } from 'src/components/SegmentedControl'
+import { usePlatformMe } from 'src/platform/usePlatformMe'
 import { errorMessageKey } from 'src/utils/apiError'
 
-import { baseDomain, TIME_ZONES } from './centre.format'
+import { TIME_ZONES } from './centre.format'
 import {
   CREATE_CENTRE_DEFAULTS,
   createCentreFieldErrors,
@@ -45,6 +46,7 @@ export const CreateCentreDialog = ({ open, onClose }: CreateCentreDialogProps) =
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useCentresRefresh()
   const createCentre = usePlatformCentresCreate()
+  const centreBaseDomain = usePlatformMe().data?.centreBaseDomain ?? ''
   const { control, handleSubmit, reset, setError } = useForm<CreateCentreValues>({
     resolver: zodResolver(createCentreSchema),
     defaultValues: CREATE_CENTRE_DEFAULTS,
@@ -147,7 +149,7 @@ export const CreateCentreDialog = ({ open, onClose }: CreateCentreDialogProps) =
             autoComplete="off"
             onSurface
           />
-          <BaseDomain>.{baseDomain()}</BaseDomain>
+          <BaseDomain>.{centreBaseDomain}</BaseDomain>
         </SubdomainRow>
         {domainMode === 'custom' && (
           <FormTextField

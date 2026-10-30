@@ -2,7 +2,6 @@ import { type ReactNode, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 
-import { App } from 'src/app/App'
 import { DEFAULT_FONT_PAIR } from 'src/app/fontPairs'
 import { ShellProviders } from 'src/app/providers'
 import { createAppTheme } from 'src/app/theme'
@@ -48,13 +47,15 @@ if (window.location.hostname === env.PLATFORM_HOST) {
 
   await waitForFonts(fontPair)
 
-  render(
-    context.kind === 'ok' ? (
-      <App theme={theme} i18n={i18n} centre={context.centre} />
-    ) : (
+  if (context.kind === 'ok') {
+    // Loaded only here, so the centre router never initialises on the platform host.
+    const { App } = await import('src/app/App')
+    render(<App theme={theme} i18n={i18n} centre={context.centre} />)
+  } else {
+    render(
       <ShellProviders theme={theme} i18n={i18n}>
         <BootFallbackView context={context} />
-      </ShellProviders>
-    ),
-  )
+      </ShellProviders>,
+    )
+  }
 }

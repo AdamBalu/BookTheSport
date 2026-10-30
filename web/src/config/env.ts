@@ -8,8 +8,9 @@ const EnvSchema = z.object({
   OIDC_CLIENT_ID: z.string().min(1),
   SENTRY_DSN: z.url().optional(),
   SENTRY_ENVIRONMENT: z.string().min(1).optional(),
-  // The platform console's host (design §2); every other host serves the centre app.
-  PLATFORM_HOST: z.string().min(1).optional(),
+  // The platform console's host (design §2), lower-cased like location.hostname; every other host serves the centre
+  // app.
+  PLATFORM_HOST: z.string().min(1).toLowerCase().optional(),
 })
 
 export type Env = z.infer<typeof EnvSchema>

@@ -439,7 +439,9 @@
         "suspended": "Suspended",
         "system": "System status",
         "systemOk": "All good",
-        "systemDown": "The service reports problems"
+        "systemDown": "The service reports problems",
+        "noValue": "—",
+        "unavailable": "Could not be loaded"
       },
       "search": {
         "label": "Search centres",
@@ -492,7 +494,11 @@
         "title": "Nothing found",
         "body": "No centre matches the search or the chosen status."
       },
-      "privacyNote": "You do not see customers' personal data here. To resolve a support request, a centre administrator can grant you access for a limited time; every access is recorded."
+      "privacyNote": "You do not see customers' personal data here.",
+      "none": {
+        "title": "No centres yet",
+        "body": "Create the first one with \"New centre\"."
+      }
     },
     "create": {
       "title": "New centre",

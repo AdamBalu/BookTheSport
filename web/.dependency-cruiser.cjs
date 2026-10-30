@@ -74,16 +74,21 @@ module.exports = {
     {
       name: 'platform-console-no-centre',
       comment:
-        'platform-administration design §9: the platform console runs without a centre; it never imports the centre boot or a centre feature.',
+        'platform-administration design §9: the platform console runs without a centre; it never imports the centre boot, a centre feature or a component that reads the centre.',
       severity: 'error',
       from: { path: '^src/(platform|features/platform-)' },
-      to: { path: '^src/(centre|features/(?!platform-))' },
+      to: {
+        path: [
+          '^src/(centre|features/(?!platform-))',
+          '^src/components/(CentreLogo|CentreLogoMark|TermsVersion)\\.tsx$',
+        ],
+      },
     },
     {
       name: 'centre-app-no-platform-console',
       comment: 'platform-administration design §9: the centre app never imports the platform console.',
       severity: 'error',
-      from: { path: '^src/(app|centre|features/(?!platform-))' },
+      from: { path: '^src/(?!platform|features/platform-|main\\.tsx)' },
       to: { path: '^src/(platform|features/platform-)' },
     },
   ],

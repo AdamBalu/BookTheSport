@@ -4,8 +4,10 @@ import { userEvent } from '@testing-library/user-event'
 
 import { openRowMenu } from 'src/test/menu'
 import {
+  centresListEmptyHandler,
   centresListFailsHandler,
   centresListHandler,
+  centresSummaryFailsHandler,
   centresSummaryHandler,
   centreStatusHandler,
   exportCentreFailsHandler,
@@ -103,6 +105,23 @@ describe('CentresView', () => {
 
     expect(await screen.findByRole('heading', { name: 'The centres could not be loaded.' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+  })
+
+  it('points to "New centre" while there is no centre at all', async () => {
+    server.use(centresListEmptyHandler(), centresSummaryHandler({ active: 0, suspended: 0 }))
+    renderWithProviders(<CentresView />)
+
+    expect(await screen.findByRole('heading', { name: 'No centres yet' })).toBeInTheDocument()
+    expect(screen.getByText('Create the first one with "New centre".')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Nothing found' })).not.toBeInTheDocument()
+  })
+
+  it('shows a dash in the counts when the summary fails', async () => {
+    server.use(centresListHandler(), centresSummaryFailsHandler())
+    renderWithProviders(<CentresView />)
+
+    expect(await screen.findAllByText('Could not be loaded')).toHaveLength(2)
+    expect(screen.getAllByText('—')).toHaveLength(2)
   })
 
   it('suspends an active centre and resumes a suspended one', async () => {

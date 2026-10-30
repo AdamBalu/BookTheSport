@@ -5,7 +5,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 
 import { usePlatformCentresGetAll, usePlatformCentresGetSummary } from 'src/api/endpoints/platform/platform'
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
-import { AlertIcon, PlusIcon, SearchIcon, ShieldIcon } from 'src/components/icons/icons'
+import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon, ShieldIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 
@@ -115,7 +115,15 @@ export const CentresView = () => {
         />
       )}
       {centres.isSuccess &&
-        (centres.data.data.length === 0 ? (
+        (centres.data.data.length === 0 && filter === 'all' && query === '' ? (
+          <StateView
+            inline
+            tone="accent"
+            icon={<BuildingIcon />}
+            title={t('platform.centres.none.title')}
+            message={t('platform.centres.none.body')}
+          />
+        ) : centres.data.data.length === 0 ? (
           <StateView
             inline
             tone="accent"

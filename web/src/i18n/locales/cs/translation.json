@@ -445,7 +445,9 @@
         "suspended": "Pozastavená",
         "system": "Stav systému",
         "systemOk": "Vše v pořádku",
-        "systemDown": "Služba hlásí potíže"
+        "systemDown": "Služba hlásí potíže",
+        "noValue": "—",
+        "unavailable": "Nepodařilo se načíst"
       },
       "search": {
         "label": "Hledat centrum",
@@ -498,7 +500,11 @@
         "title": "Nic nenalezeno",
         "body": "Hledání ani zvolenému stavu neodpovídá žádné centrum."
       },
-      "privacyNote": "Osobní údaje zákazníků zde nevidíte. Pro řešení požadavku podpory vám je správce centra může zpřístupnit na omezenou dobu; každý přístup se zaznamená."
+      "privacyNote": "Osobní údaje zákazníků zde nevidíte.",
+      "none": {
+        "title": "Zatím tu není žádné centrum",
+        "body": "První založíte tlačítkem „Nové centrum“."
+      }
     },
     "create": {
       "title": "Nové centrum",
