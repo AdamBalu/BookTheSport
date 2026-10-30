@@ -170,6 +170,9 @@ describe('ActivitiesController', () => {
     it('answers one activity, archived ones included', async () => {
       const res = await call('get', activity(ACT.tenis), { identity: 'test-reception' }).expect(200)
       expect(res.body).toEqual(TENIS)
+      // An upper-case UUID passes ParseUUIDPipe; the derived fields still come from the row's id (review of T2).
+      const upper = await call('get', activity(ACT.tenis.toUpperCase()), { identity: 'test-reception' }).expect(200)
+      expect(upper.body).toEqual(TENIS)
       const archived = await call('post', archiveOf(ACT.beach)).expect(200)
       const again = await call('get', activity(ACT.beach), { identity: 'test-reception' }).expect(200)
       expect(again.body).toEqual({ ...BEACH, archivedAt: archived.body.archivedAt })

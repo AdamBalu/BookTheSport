@@ -103,7 +103,8 @@ export class ResourcesService {
 
   /**
    * The request's keys merged in; a new `activityIds` replaces the served set (removed links deleted, added ones
-   * inserted; an added activity must not be archived). The name rule applies while the resource is not archived.
+   * inserted; an added activity must not be archived, and a live resource keeps one live activity). The name rule
+   * applies while the resource is not archived.
    */
   async update(resourceId: string, dto: UpdateResourceDto): Promise<ResourceDto> {
     await this.scope.lock()
@@ -119,6 +120,10 @@ export class ResourcesService {
       if (activities.some((activity) => added.includes(activity.id) && activity.archivedAt !== null)) {
         throw archivedActivity()
       }
+      // A live resource keeps serving at least one live activity (as a restore requires).
+      if (resource.archivedAt === null && activities.every((activity) => activity.archivedAt !== null)) {
+        throw itemArchived('A resource must serve at least one activity that is not archived.')
+      }
     }
     if (resource.archivedAt === null) await this.assertNameFree(settings.name, activityIds, resourceId)
 
@@ -133,7 +138,7 @@ export class ResourcesService {
     const updated = await this.findResource(resourceId)
     await this.audit.record(this.txHost.tx, {
       entityType: 'Resource',
-      entityId: resourceId,
+      entityId: resource.id,
       oldValues: audited(resource),
       newValues: audited(updated),
     })

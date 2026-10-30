@@ -24,13 +24,18 @@ const isCalendarDay = (mmdd: number): boolean => {
   return Number.isInteger(mmdd) && days !== undefined && day >= 1 && day <= days
 }
 
-/** 400 INVALID_SEASON unless both ends are calendar days (the DTO already bounds them to 101–1231). */
+/**
+ * 400 INVALID_SEASON unless both ends are calendar days (the DTO already bounds them to 101–1231) and differ: a season
+ * that starts and ends on the same day is either one day or the whole year, so it is refused (review of T2).
+ */
 export function assertValidSeason(season: Season | null): void {
-  if (season === null || (isCalendarDay(season.startMmdd) && isCalendarDay(season.endMmdd))) return
+  if (season === null) return
+  const { startMmdd, endMmdd } = season
+  if (isCalendarDay(startMmdd) && isCalendarDay(endMmdd) && startMmdd !== endMmdd) return
   throw new AppException(
     HttpStatus.BAD_REQUEST,
     ErrorCodeEnum.INVALID_SEASON,
-    'The season must start and end on calendar days.',
+    'The season must start and end on two different calendar days.',
   )
 }
 

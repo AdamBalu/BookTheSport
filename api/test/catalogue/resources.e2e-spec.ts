@@ -37,7 +37,12 @@ const ARCHIVED_ACTIVITY = {
 const INVALID_SEASON = {
   statusCode: 400,
   code: 'INVALID_SEASON',
-  message: 'The season must start and end on calendar days.',
+  message: 'The season must start and end on two different calendar days.',
+}
+const RESOURCE_LIMIT_REACHED = {
+  statusCode: 409,
+  code: 'CATALOGUE_LIMIT_REACHED',
+  message: 'The centre already has the maximum number of resources.',
 }
 const ACTIVITY_NOT_FOUND = { statusCode: 404, code: 'NOT_FOUND', message: 'The activity was not found.' }
 
@@ -79,6 +84,18 @@ describe('ResourcesController', () => {
 
   const create = (body: object) => call('post', RESOURCES, { body })
   const patch = (id: string, body: object) => call('patch', resource(id), { body })
+  /** `count` plain non-archived resources beside the seeded ones. */
+  const fillResources = (count: number) =>
+    inCentre(ctx.db, CENTRE_IDS.jih, (tx) =>
+      tx.resource.createMany({
+        data: Array.from({ length: count }, (_, i) => ({
+          centreId: CENTRE_IDS.jih,
+          name: `Plocha ${String(i)}`,
+          sortOrder: 100 + i,
+          indoor: true,
+        })),
+      }),
+    )
 
   describe('[GET] /catalogue/resources', () => {
     it('is reception-readable, and another centre’s staff get the unknown-route 404', async () => {
@@ -222,6 +239,7 @@ describe('ResourcesController', () => {
       ['30 February', { startMmdd: 230, endMmdd: 430 }],
       ['31 April', { startMmdd: 1001, endMmdd: 431 }],
       ['day 0', { startMmdd: 1000, endMmdd: 430 }],
+      ['the same start and end', { startMmdd: 501, endMmdd: 501 }],
     ])('answers 400 INVALID_SEASON for %s', async (_case, season) => {
       const res = await create({ ...newCourt, season }).expect(400)
       expect(res.body).toEqual(INVALID_SEASON)
@@ -233,22 +251,9 @@ describe('ResourcesController', () => {
     })
 
     it('answers 409 CATALOGUE_LIMIT_REACHED at 200 non-archived resources', async () => {
-      await inCentre(ctx.db, CENTRE_IDS.jih, (tx) =>
-        tx.resource.createMany({
-          data: Array.from({ length: 200 - 19 }, (_, i) => ({
-            centreId: CENTRE_IDS.jih,
-            name: `Plocha ${String(i)}`,
-            sortOrder: 100 + i,
-            indoor: true,
-          })),
-        }),
-      )
+      await fillResources(200 - 19)
       const res = await create(newCourt).expect(409)
-      expect(res.body).toEqual({
-        statusCode: 409,
-        code: 'CATALOGUE_LIMIT_REACHED',
-        message: 'The centre already has the maximum number of resources.',
-      })
+      expect(res.body).toEqual(RESOURCE_LIMIT_REACHED)
     })
 
     it('validates the body and rejects undeclared properties', async () => {
@@ -366,6 +371,19 @@ describe('ResourcesController', () => {
       expect(kept.body).toMatchObject({ name: 'Hřiště A', activityIds: [ACT.tenis, ACT.nohejbal] })
     })
 
+    it('keeps a live resource serving one live activity; an archived resource is not held to it', async () => {
+      await call('post', `${activity(ACT.nohejbal)}/${ARCHIVE_PATH}`).expect(200)
+      const res = await patch(RES.hriste, { activityIds: [ACT.nohejbal] }).expect(409)
+      expect(res.body).toEqual({
+        statusCode: 409,
+        code: 'CATALOGUE_ITEM_ARCHIVED',
+        message: 'A resource must serve at least one activity that is not archived.',
+      })
+      await call('post', archiveOf(RES.hriste)).expect(200)
+      const archived = await patch(RES.hriste, { activityIds: [ACT.nohejbal] }).expect(200)
+      expect(archived.body).toMatchObject({ activityIds: [ACT.nohejbal] })
+    })
+
     it('derives the activity’s surfaces and season from its non-archived resources (RES-3, RES-8)', async () => {
       await patch(seededId(15), { surface: null }).expect(200)
       await call('post', archiveOf(RES.hriste)).expect(200)
@@ -445,6 +463,13 @@ describe('ResourcesController', () => {
       })
       await call('post', `${activity(ACT.nohejbal)}/${RESTORE_PATH}`).expect(200)
       await call('post', restoreOf(RES.hriste)).expect(200)
+    })
+
+    it('answers 409 CATALOGUE_LIMIT_REACHED on a restore at 200 non-archived resources', async () => {
+      await call('post', archiveOf(RES.hriste)).expect(200)
+      await fillResources(200 - 18)
+      const res = await call('post', restoreOf(RES.hriste)).expect(409)
+      expect(res.body).toEqual(RESOURCE_LIMIT_REACHED)
     })
 
     it('answers 409 RESOURCE_NAME_TAKEN on a restore whose name was taken meanwhile', async () => {

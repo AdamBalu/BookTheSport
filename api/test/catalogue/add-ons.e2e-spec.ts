@@ -33,6 +33,11 @@ const ARCHIVED_ACTIVITY = {
   code: 'CATALOGUE_ITEM_ARCHIVED',
   message: 'An archived activity gets no new add-ons.',
 }
+const ADD_ON_LIMIT_REACHED = {
+  statusCode: 409,
+  code: 'CATALOGUE_LIMIT_REACHED',
+  message: 'The activity already has the maximum number of add-ons.',
+}
 const ACTIVITY_NOT_FOUND = { statusCode: 404, code: 'NOT_FOUND', message: 'The activity was not found.' }
 
 const seeded = (n: number, activityId: string, name: string, priceMinor: number) => ({
@@ -56,6 +61,20 @@ describe('AddOnsController', () => {
 
   const create = (body: object, activityId: string = ACT.squash) => call('post', addOnsOf(activityId), { body })
   const patch = (id: string, body: object) => call('patch', addOn(id), { body })
+  /** `count` plain non-archived Squash add-ons beside the seeded two. */
+  const fillAddOns = (count: number) =>
+    inCentre(ctx.db, CENTRE_IDS.jih, (tx) =>
+      tx.addOn.createMany({
+        data: Array.from({ length: count }, (_, i) => ({
+          centreId: CENTRE_IDS.jih,
+          activityId: ACT.squash,
+          name: `Doplněk ${String(i)}`,
+          priceMinor: 100,
+          unit: 'per_booking' as const,
+          sortOrder: 10 + i,
+        })),
+      }),
+    )
   /** sever has no add-ons in the seed: one for the XC-3 checks. */
   const severAddOn = async () => {
     const row = await inCentre(ctx.db, CENTRE_IDS.sever, (tx) =>
@@ -139,24 +158,9 @@ describe('AddOnsController', () => {
     })
 
     it('answers 409 CATALOGUE_LIMIT_REACHED at 30 non-archived add-ons of the activity', async () => {
-      await inCentre(ctx.db, CENTRE_IDS.jih, (tx) =>
-        tx.addOn.createMany({
-          data: Array.from({ length: 28 }, (_, i) => ({
-            centreId: CENTRE_IDS.jih,
-            activityId: ACT.squash,
-            name: `Doplněk ${String(i)}`,
-            priceMinor: 100,
-            unit: 'per_booking' as const,
-            sortOrder: 10 + i,
-          })),
-        }),
-      )
+      await fillAddOns(28)
       const res = await create(towel).expect(409)
-      expect(res.body).toEqual({
-        statusCode: 409,
-        code: 'CATALOGUE_LIMIT_REACHED',
-        message: 'The activity already has the maximum number of add-ons.',
-      })
+      expect(res.body).toEqual(ADD_ON_LIMIT_REACHED)
       await create(towel, ACT.tenis).expect(201)
     })
 
@@ -266,6 +270,13 @@ describe('AddOnsController', () => {
         entry({ archivedAt: null }, { archivedAt }),
         entry({ archivedAt }, { archivedAt: null }),
       ])
+    })
+
+    it('answers 409 CATALOGUE_LIMIT_REACHED on a restore at 30 non-archived add-ons of the activity', async () => {
+      await call('post', archiveOf(BALLS.id)).expect(200)
+      await fillAddOns(29)
+      const res = await call('post', restoreOf(BALLS.id)).expect(409)
+      expect(res.body).toEqual(ADD_ON_LIMIT_REACHED)
     })
 
     it('restores only into a non-archived activity, and not onto a name taken meanwhile', async () => {

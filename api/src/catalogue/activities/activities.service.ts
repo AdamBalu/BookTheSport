@@ -110,8 +110,9 @@ export class ActivitiesService {
   /** Archived ones too: what exists runs its course (design §2.7). Another centre's id → 404 (XC-3). */
   async get(activityId: string): Promise<ActivityDto> {
     const activity = await this.findActivity(activityId)
-    const extras = await this.extrasOf([activityId])
-    return this.mapper.mapActivityToDto(activity, extras.get(activityId))
+    // The row's id, not the path's: an upper-case UUID passes ParseUUIDPipe and matches the uuid column.
+    const extras = await this.extrasOf([activity.id])
+    return this.mapper.mapActivityToDto(activity, extras.get(activity.id))
   }
 
   /** Appended last with the §2.1 defaults; at most 50 non-archived activities. */
@@ -151,7 +152,7 @@ export class ActivitiesService {
     )
     await this.audit.record(this.txHost.tx, {
       entityType: 'Activity',
-      entityId: activityId,
+      entityId: activity.id,
       oldValues: pick(activity),
       newValues: pick(updated),
     })

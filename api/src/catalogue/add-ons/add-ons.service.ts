@@ -105,7 +105,7 @@ export class AddOnsService {
     )
     await this.audit.record(this.txHost.tx, {
       entityType: 'AddOn',
-      entityId: addOnId,
+      entityId: addOn.id,
       oldValues: pick(addOn),
       newValues: pick(updated),
     })
