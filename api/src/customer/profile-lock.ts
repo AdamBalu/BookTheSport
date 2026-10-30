@@ -13,7 +13,10 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 /** A profile that is not merged, read after its shared lock was granted. */
 export type LiveProfile = CustomerProfile & { mergedIntoId: null }
 
-const lockKey = (profileId: string) => `customer:${profileId}`
+/** A uuid's text in one case: `ParseUUIDPipe` accepts upper case, and an upper-case id must lock the same key. */
+const lockKey = (profileId: string) => `customer:${profileId.toLowerCase()}`
+/** The distinct ids in the one order every caller locks them in (lower case, sorted), so no two callers cross. */
+const lockOrder = (profileIds: readonly string[]) => [...new Set(profileIds.map((id) => id.toLowerCase()))].sort()
 
 /**
  * The profile lock protocol (customers design §6.1, ADR draft B): a merge takes `exclusive` on both profiles; every desk
@@ -27,7 +30,7 @@ const lockKey = (profileId: string) => `customer:${profileId}`
 export class CustomerProfileLock {
   /** Exclusive locks on every profile, in sorted order, so two crossed merges never deadlock. */
   async exclusive(tx: TenantTx, profileIds: readonly string[]): Promise<void> {
-    for (const id of [...new Set(profileIds)].sort()) {
+    for (const id of lockOrder(profileIds)) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey(id)}, 0))`
     }
   }
@@ -46,7 +49,7 @@ export class CustomerProfileLock {
    * profile as it is now, in that order, with `share`'s answers for a gone or merged one.
    */
   async shareMany(tx: TenantTx, profileIds: readonly string[]): Promise<LiveProfile[]> {
-    const ids = [...new Set(profileIds)].sort()
+    const ids = lockOrder(profileIds)
     for (const id of ids) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey(id)}, 0))`
     }

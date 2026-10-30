@@ -23,3 +23,15 @@ export const GRANT_PARAM = 'grantId'
 export const APPROVE_PATH = `:${GRANT_PARAM}/approve`
 export const DECLINE_PATH = `:${GRANT_PARAM}/decline`
 export const SUPPORT_REVOKE_PATH = `:${GRANT_PARAM}/revoke`
+
+// Desk writes (customers T5): contact, notes, the block, the BKG-7 lift, pay later and group memberships.
+export const NOTE_PARAM = 'noteId'
+export const MEMBERSHIP_PARAM = 'membershipId'
+export const CONTACT_PATH = `:${CUSTOMER_PARAM}`
+export const NOTES_PATH = `:${CUSTOMER_PARAM}/notes`
+export const NOTE_PATH = `${NOTES_PATH}/:${NOTE_PARAM}`
+export const BLOCK_PATH = `:${CUSTOMER_PARAM}/block`
+export const BOOKING_LIMIT_LIFT_PATH = `:${CUSTOMER_PARAM}/booking-limit/lift`
+export const PAY_LATER_PATH = `:${CUSTOMER_PARAM}/pay-later`
+export const GROUP_MEMBERSHIPS_PATH = `:${CUSTOMER_PARAM}/group-memberships`
+export const REVOKE_PATH = `${GROUP_MEMBERSHIPS_PATH}/:${MEMBERSHIP_PARAM}/revoke`

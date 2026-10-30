@@ -88,6 +88,20 @@ describe('Customer profile helpers', () => {
       expect(error).toEqual(expect.objectContaining({ code: 'CUSTOMER_MERGED', details: [PEOPLE_IDS.walkIn] }))
     })
 
+    it('locks an upper-case id under the key of its lower-case text (ParseUUIDPipe accepts both)', async () => {
+      const upper = PEOPLE_IDS.walkIn.toUpperCase()
+      const shared = await inJih(async (tx) => {
+        await lock().share(tx, upper)
+        return { held: await heldLocks(tx), key: (await lockKey(tx, PEOPLE_IDS.walkIn))[0]?.key }
+      })
+      expect(shared.held).toEqual([{ mode: 'ShareLock', key: shared.key }])
+      const exclusive = await inJih(async (tx) => {
+        await lock().exclusive(tx, [upper, PEOPLE_IDS.walkIn])
+        return heldLocks(tx)
+      })
+      expect(exclusive).toEqual([{ mode: 'ExclusiveLock', key: shared.key }])
+    })
+
     it('share answers 409 CUSTOMER_MERGED with the survivor for a merged profile', async () => {
       const error = await inJih((tx) => lock().share(tx, mergedA)).catch((err: unknown) => err)
       expect(error).toBeInstanceOf(AppException)

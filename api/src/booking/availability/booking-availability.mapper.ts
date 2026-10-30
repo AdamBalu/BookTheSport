@@ -12,6 +12,7 @@ import { NearestStart } from './alternatives'
 import {
   AlternativesDto,
   BookingActivityDto,
+  BookingBlockDto,
   BookingDayDto,
   BookingDaysDto,
   BookingLineDto,
@@ -325,12 +326,20 @@ export class BookingAvailabilityMapper {
     const { blocked } = me
     return {
       watch: me.watch === null ? null : this.mapWatchToDto(me.watch),
-      blocked:
-        blocked === null
-          ? null
-          : blocked.reason === BookingBlockReasonEnum.DEBT
-            ? { reason: blocked.reason, owedMinor: blocked.owedMinor, strikes: null, depositMinor: null }
-            : { reason: blocked.reason, owedMinor: null, strikes: blocked.strikes, depositMinor: blocked.depositMinor },
+      blocked: blocked === null ? null : this.mapBookingBlockToDto(blocked),
+    }
+  }
+
+  /** The block's own figures; the staff block has none (its reason is staff-internal, CUS-7). */
+  private mapBookingBlockToDto(blocked: BookingBlock): BookingBlockDto {
+    const none = { owedMinor: null, strikes: null, depositMinor: null }
+    switch (blocked.reason) {
+      case BookingBlockReasonEnum.STAFF_BLOCK:
+        return { reason: blocked.reason, ...none }
+      case BookingBlockReasonEnum.DEBT:
+        return { reason: blocked.reason, ...none, owedMinor: blocked.owedMinor }
+      case BookingBlockReasonEnum.LIMIT:
+        return { reason: blocked.reason, ...none, strikes: blocked.strikes, depositMinor: blocked.depositMinor }
     }
   }
 

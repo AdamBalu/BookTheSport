@@ -17,7 +17,14 @@ import type {
 } from '../../booking/customer-summary/customer-bookings.reader'
 import { todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { LanguageEnum } from '../../centre/centre-context.enum'
-import { CustomerBookingDto, CustomerCardDto, CustomerMembershipDto, ProfileSideDto } from './customer-card.dto'
+import {
+  CustomerBlockDto,
+  CustomerBookingDto,
+  CustomerCardDto,
+  CustomerMembershipDto,
+  CustomerNoteDto,
+  ProfileSideDto,
+} from './customer-card.dto'
 import {
   DebtItemKindEnum,
   DeskBookingStatusEnum,
@@ -42,6 +49,15 @@ const SELF_PERSON = {
   take: 1,
 } satisfies Prisma.CustomerProfile$peopleArgs
 
+/** The block columns and who set it, as the card and the block route answer them. */
+export const BLOCK_SELECT = {
+  blockedAt: true,
+  blockReason: true,
+  blockedByStaff: { select: STAFF_NAME_SELECT },
+} satisfies Prisma.CustomerProfileSelect
+
+type BlockModel = Prisma.CustomerProfileGetPayload<{ select: typeof BLOCK_SELECT }>
+
 export const CARD_PROFILE_SELECT = {
   id: true,
   customerNumber: true,
@@ -52,9 +68,7 @@ export const CARD_PROFILE_SELECT = {
   userAccountId: true,
   trustedPayLater: true,
   mergedIntoId: true,
-  blockedAt: true,
-  blockReason: true,
-  blockedByStaff: { select: STAFF_NAME_SELECT },
+  ...BLOCK_SELECT,
   people: SELF_PERSON,
 } satisfies Prisma.CustomerProfileSelect
 
@@ -191,10 +205,7 @@ export class CustomerCardMapper {
       language: LANGUAGES[profile.language],
       hasAccount: profile.userAccountId !== null,
       trustedPayLater: profile.trustedPayLater,
-      blocked:
-        profile.blockedAt === null || profile.blockReason === null
-          ? null
-          : { since: profile.blockedAt, reason: profile.blockReason, byName: this.staffName(profile.blockedByStaff) },
+      blocked: this.mapCustomerBlockToDto(profile),
       groups: extra.memberships.map((membership) => this.mapCustomerMembershipToDto(membership, viewer)),
       grantableGroups: extra.grantable.map((group) => ({
         groupId: group.id,
@@ -226,17 +237,26 @@ export class CustomerCardMapper {
         historyCount: summary.historyCount,
       },
       duplicates: extra.duplicates.map((side) => this.mapProfileSideToDto(side, extra.bookingCounts.get(side.id) ?? 0)),
-      notes: extra.notes.map((note) => ({
-        id: note.id,
-        text: note.text,
-        authorName: this.staffName(note.authorStaff),
-        createdAt: note.createdAt,
-        deletable:
-          !viewer.support &&
-          (viewer.role === StaffRoleEnum.CENTRE_ADMIN || note.authorStaffId === viewer.staffMemberId),
-      })),
+      notes: extra.notes.map((note) => this.mapCustomerNoteToDto(note, viewer)),
       noteCount: extra.noteCount,
       viewer: { support: viewer.support, role: viewer.role },
+    }
+  }
+
+  /** CUS-7: the staff block, or null; the reason is staff-internal. */
+  mapCustomerBlockToDto(profile: BlockModel): CustomerBlockDto | null {
+    if (profile.blockedAt === null || profile.blockReason === null) return null
+    return { since: profile.blockedAt, reason: profile.blockReason, byName: this.staffName(profile.blockedByStaff) }
+  }
+
+  mapCustomerNoteToDto(note: CardNoteModel, viewer: CardViewer): CustomerNoteDto {
+    return {
+      id: note.id,
+      text: note.text,
+      authorName: this.staffName(note.authorStaff),
+      createdAt: note.createdAt,
+      deletable:
+        !viewer.support && (viewer.role === StaffRoleEnum.CENTRE_ADMIN || note.authorStaffId === viewer.staffMemberId),
     }
   }
 

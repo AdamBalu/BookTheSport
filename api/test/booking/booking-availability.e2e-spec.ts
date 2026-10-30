@@ -487,6 +487,33 @@ describe('BookingAvailabilityController', () => {
       expect((await day({ date: TUE }, 'test-customer-watch')).me).toEqual({ watch: null, blocked: null })
     })
 
+    it('shows the staff block (CUS-7) before any other, without its reason', async () => {
+      const block = (blockedAt: Date | null) =>
+        inCentre(db, JIH, async (tx) =>
+          tx.customerProfile.updateMany({
+            where: { id: { in: [PEOPLE_IDS.jihBlocked, PEOPLE_IDS.jihDebt] } },
+            data: {
+              blockedAt,
+              blockReason: blockedAt === null ? null : 'Opakované neplacení',
+              blockedByStaffId: blockedAt === null ? null : (await tx.staffMember.findFirstOrThrow()).id,
+            },
+          }),
+        )
+      await block(new Date(NOW))
+      try {
+        const staffBlock = {
+          watch: null,
+          blocked: { reason: 'staff_block', owedMinor: null, strikes: null, depositMinor: null },
+        }
+        expect((await day({ date: TUE }, 'test-customer-blocked')).me).toEqual(staffBlock)
+        // Blocked and in debt: the staff block is checked first.
+        expect((await day({ date: TUE }, 'test-customer-debt')).me).toEqual(staffBlock)
+      } finally {
+        await block(null)
+      }
+      expect((await day({ date: TUE }, 'test-customer-blocked')).me).toEqual({ watch: null, blocked: null })
+    })
+
     it('keeps only the courts of a surface (RES-8); an unpriced time is null', async () => {
       const body = await day({ activityId: ACT.tenis, date: TUE, surface: 'clay' })
       expect(body.resources.map((r) => r.name)).toEqual(['Kurt 1', 'Kurt 2'])

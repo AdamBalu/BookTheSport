@@ -9,6 +9,7 @@ import { TenancyModule } from '../tenancy/tenancy.module'
 import { CustomerGroupsController } from './customer-groups/customer-groups.controller'
 import { CustomerGroupsMapper } from './customer-groups/customer-groups.mapper'
 import { CustomerGroupsService } from './customer-groups/customer-groups.service'
+import { GroupMembershipsService } from './customer-groups/group-memberships.service'
 import { PriceListsController } from './price-lists/price-lists.controller'
 import { PriceListsMapper } from './price-lists/price-lists.mapper'
 import { PriceListsService } from './price-lists/price-lists.service'
@@ -34,6 +35,7 @@ import { QuotesMapper } from './quotes/quotes.mapper'
     PricingScope,
     CustomerGroupsService,
     CustomerGroupsMapper,
+    GroupMembershipsService,
     PricingConfigLoader,
     PricingQuoteService,
     QuotesMapper,
@@ -42,6 +44,6 @@ import { QuotesMapper } from './quotes/quotes.mapper'
     PricePreviewService,
     PricePreviewMapper,
   ],
-  exports: [PricingQuoteService],
+  exports: [PricingQuoteService, GroupMembershipsService],
 })
 export class PricingModule {}

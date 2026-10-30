@@ -165,6 +165,11 @@ export class CustomerBookingsReader {
     return { data: await this.toRows(tx, rows, this.centre().timezone, now), total }
   }
 
+  /** The BKG-7 rule, the strikes and whether the customer is limited now (the desk's lift answers it). */
+  limitOf(tx: TenantTx, profileId: string, now: Date): Promise<CustomerLimit> {
+    return this.limit(tx, profileId, this.centre(), now)
+  }
+
   /** Bookings ever confirmed per profile (a duplicate's or a list row's `bookingCount`); every id is a key. */
   async historyCounts(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>> {
     const counts = new Map<string, number>(profileIds.map((id) => [id, 0]))

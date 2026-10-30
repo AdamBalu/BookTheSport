@@ -37,6 +37,18 @@ export class ConfigScope {
    * between items (archived parents, overlapping lists) are checked and written without a concurrent write in between.
    */
   async lock(): Promise<void> {
-    await this.txHost.tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`config:${this.centreId()}`}, 0))`
+    await this.txHost.tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${this.lockKey()}, 0))`
+  }
+
+  /**
+   * The shared side of `lock()` (customers design §2.4): a membership grant never races a group archive or a validity
+   * recompute, which keep taking the exclusive lock, while grants never serialise against each other.
+   */
+  async lockShared(): Promise<void> {
+    await this.txHost.tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${this.lockKey()}, 0))`
+  }
+
+  private lockKey(): string {
+    return `config:${this.centreId()}`
   }
 }

@@ -581,6 +581,46 @@ describe('BookingsController', () => {
       }
     })
 
+    it('refuses a customer staff blocked here first (409 BOOKING_BLOCKED, no reason); their other centre is untouched', async () => {
+      const unblock = () =>
+        onJih((tx) =>
+          tx.customerProfile.update({
+            where: { id: PEOPLE_IDS.jihBlocked },
+            data: { blockedAt: null, blockReason: null, blockedByStaffId: null },
+          }),
+        )
+      await onJih(async (tx) =>
+        tx.customerProfile.update({
+          where: { id: PEOPLE_IDS.jihBlocked },
+          data: {
+            blockedAt: new Date(NOW),
+            blockReason: 'Opakované neplacení',
+            blockedByStaffId: (await tx.staffMember.findFirstOrThrow({ select: { id: true } })).id,
+          },
+        }),
+      )
+      try {
+        const blocked = await hold('test-customer-blocked', squash(5, '19:00')).expect(409)
+        expect(blocked.body).toEqual({
+          statusCode: 409,
+          code: 'BOOKING_BLOCKED',
+          message: 'Online booking is paused for you at this centre: please book at the reception.',
+        })
+        const sever = await request(server())
+          .post(centreUrl('sever', BOOKINGS))
+          .set(as('test-customer-blocked'))
+          .send({ ...squash(1, '10:00'), activityId: ACT.severTennis, resourceIds: [SEVER_COURT] })
+        // Past eligibility: without pay later the hold stops at the payment step after it (online payment comes later).
+        const pastEligibility = { status: 409, code: 'ONLINE_PAYMENT_UNAVAILABLE' }
+        expect({ status: sever.status, code: sever.body.code }).toEqual(pastEligibility)
+        await unblock()
+        const unblocked = await hold('test-customer-blocked', squash(5, '19:00'))
+        expect({ status: unblocked.status, code: unblocked.body.code }).toEqual(pastEligibility)
+      } finally {
+        await unblock()
+      }
+    })
+
     it('maps the exclusion violation of a booking write to 409 SLOT_TAKEN (23P01, mapped by the model written)', async () => {
       const window = {
         centreId: JIH,
