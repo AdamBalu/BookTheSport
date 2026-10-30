@@ -6,6 +6,7 @@ import { useBookingAvailabilityGetDay } from 'src/api/endpoints/booking-availabi
 import { formatLongDay, formatWindow } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 
+import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
 import { Between, Column, Controls, Page, SideColumn } from './BookingView.styles'
 import { BlockedCard, DayErrorCard } from './DayNotices'
@@ -14,7 +15,7 @@ import { lengthIssue } from './pickedSelection'
 import { SelectionSummary } from './SelectionSummary'
 import { Timeline } from './Timeline'
 import { liveSelection, tapCell } from './timeline.model'
-import { TimelineCard, TimelineHeader } from './Timeline.styles'
+import { Announcement, TimelineCard, TimelineHeader } from './Timeline.styles'
 import { TimelineLegend } from './TimelineLegend'
 import { UnbookableDay } from './UnbookableDay'
 
@@ -28,9 +29,10 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
   const { enqueueSnackbar } = useSnackbar()
   const day = useBookingAvailabilityGetDay({ activityId: activity.id, date })
   const data = day.data
+  const holding = useHolding()
   const page = (body: ReactNode, side?: ReactNode) => (
     <Page withSide={side !== undefined}>
-      <Column>
+      <Column disabled={holding}>
         <Controls>
           {title}
           <Between>
@@ -89,6 +91,13 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
           <TimelineLegend placement="header" />
         </TimelineHeader>
         <Timeline day={{ ...data, span }} selection={selection} attributes={activity.surfaces.length > 1} onTap={tap} />
+        <Announcement aria-live="polite">
+          {selection &&
+            t('booking.timeline.selected', {
+              window: formatWindow(selection.start, selection.start + selection.minutes),
+              courts: selection.resourceIds.map(nameOf).join(', '),
+            })}
+        </Announcement>
         <TimelineLegend placement="footer" />
         <TimelineLegend placement="hint" />
       </TimelineCard>

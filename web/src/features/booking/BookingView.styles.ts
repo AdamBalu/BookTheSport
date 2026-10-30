@@ -23,7 +23,11 @@ export const Page = styled('div', { shouldForwardProp: (prop) => prop !== 'withS
   }),
 )
 
-export const Column = styled('div')(({ theme }) => ({
+// A fieldset, so a hold on its way disables every control of the picker at once (review MEDIUM 1).
+export const Column = styled('fieldset')(({ theme }) => ({
+  margin: 0,
+  padding: 0,
+  border: 'none',
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.section),

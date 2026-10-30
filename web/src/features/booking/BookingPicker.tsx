@@ -9,9 +9,10 @@ import { CourtIcon, GridIcon, ListIcon } from 'src/components/icons/icons'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { pickerPath } from 'src/utils/bookingPaths'
-import { centreToday } from 'src/utils/localTime'
+import { addDays, centreToday } from 'src/utils/localTime'
 
 import { applyChange } from './booking.params'
+import { storeLastActivity } from './booking.storage'
 import { Between, ToggleBox } from './BookingView.styles'
 import { CalendarPanel } from './CalendarPanel'
 import { DateChips } from './DateChips'
@@ -33,7 +34,15 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const { params, search, update } = useBookingParams()
   const { mode, modes, remember } = usePickMode(activity, params.mode)
   const today = centreToday(timezone)
-  const date = params.date !== null && params.date >= today ? params.date : today
+  // L2: a linked day before today or past the horizon opens the nearest bookable one.
+  const lastDay = addDays(today, activity.horizonDays)
+  const linked = params.date ?? today
+  const date = linked < today ? today : linked > lastDay ? lastDay : linked
+
+  // The device remembers the activity it last showed (`/book` opens it next time); storage is outside React.
+  useEffect(() => {
+    storeLastActivity(activity.id)
+  }, [activity.id])
 
   // Back from sign-in or onboarding with the selection in the link (G1): say so once, then drop the marker.
   useEffect(() => {

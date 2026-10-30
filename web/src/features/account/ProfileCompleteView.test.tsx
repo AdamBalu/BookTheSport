@@ -4,7 +4,13 @@ import { userEvent } from '@testing-library/user-event'
 
 import { PROFILE_COMPLETE_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
 import { jihCentre } from 'src/test/fixtures/centre-context'
-import { createProfileFailsHandler, createProfileHandler, meHandler, newcomerMe } from 'src/test/mocks/me.mock'
+import {
+  createProfileFailsHandler,
+  createProfileHandler,
+  customerMe,
+  meHandler,
+  newcomerMe,
+} from 'src/test/mocks/me.mock'
 import { jihPublicSite, publicSiteHandler } from 'src/test/mocks/publicSite.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -13,15 +19,16 @@ import { ProfileCompleteView } from './ProfileCompleteView'
 
 import type { MeDto } from 'src/api/model'
 
-const renderOnboarding = (me: MeDto = newcomerMe) => {
+const renderOnboarding = (me: MeDto = newcomerMe, route: string = PROFILE_COMPLETE_ROUTE) => {
   server.use(meHandler(() => me))
   const user = userEvent.setup()
   renderWithProviders(
     <Routes>
       <Route path={PROFILE_COMPLETE_ROUTE} element={<ProfileCompleteView />} />
       <Route path={PROFILE_ROUTE} element={<p>Profile page</p>} />
+      <Route path="/book/:activityId" element={<p>Picker page</p>} />
     </Routes>,
-    { route: PROFILE_COMPLETE_ROUTE },
+    { route },
   )
   return user
 }
@@ -152,5 +159,22 @@ describe('ProfileCompleteView', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(screen.getByRole('checkbox', { name: /terms and conditions/ })).not.toBeChecked()
+  })
+
+  it('returns to the selection it was opened from once the profile exists (G12)', async () => {
+    server.use(createProfileHandler(() => undefined))
+    const back = '/book/squash?date=2026-11-02&start=1140&minutes=60&resources=k1&restored=1'
+    const user = renderOnboarding(
+      newcomerMe,
+      `${PROFILE_COMPLETE_ROUTE}?${new URLSearchParams({ returnTo: back }).toString()}`,
+    )
+    await user.click(await screen.findByRole('checkbox', { name: /terms and conditions/ }))
+    await user.click(await finish())
+    expect(await screen.findByText('Picker page')).toBeInTheDocument()
+  })
+
+  it('opens the profile instead of a return address on another site', async () => {
+    renderOnboarding(customerMe, `${PROFILE_COMPLETE_ROUTE}?returnTo=${encodeURIComponent('//evil.test')}`)
+    expect(await screen.findByText('Profile page')).toBeInTheDocument()
   })
 })

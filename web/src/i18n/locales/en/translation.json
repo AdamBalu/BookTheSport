@@ -1539,7 +1539,8 @@
       "cell": "Free {{time}}, {{resource}}",
       "cellTitle": "{{time}} · {{resource}} · {{price}} / {{slot}} min",
       "cellTitleUnpriced": "{{time}} · {{resource}}",
-      "grid": "Free court times"
+      "grid": "Free court times",
+      "selected": "Selected {{window}}, {{courts}}"
     },
     "attributes": {
       "indoor": "Indoor",

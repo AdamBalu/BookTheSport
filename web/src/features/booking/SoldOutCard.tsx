@@ -6,6 +6,7 @@ import { useSnackbar } from 'notistack'
 import { Button, Typography } from '@mui/material'
 
 import { PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
+import { returnPath } from 'src/auth/returnTo'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { AlertIcon, BellIcon, CheckIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
@@ -16,7 +17,6 @@ import { weekdayIndex } from 'src/utils/bookingFormat'
 import { useWatchActions } from './booking.queries'
 import { PanelCard } from './BookingView.styles'
 import { Parts, Watching, WatchRow } from './DayStates.styles'
-import { restorePath } from './useSelectionCheckout'
 
 import type { WatchDto, WatchPart } from 'src/api/model'
 
@@ -40,7 +40,7 @@ export const SoldOutCard = ({ activityId, date, watch }: SoldOutCardProps) => {
   const weekday = String(weekdayIndex(date))
   const chosen = watch?.part ?? part
   const limited = apiErrorCode(save.error) === 'WATCH_LIMIT_REACHED'
-  const back = restorePath(pathname, search)
+  const back = returnPath(pathname, search)
 
   const refused = (error: unknown) => {
     if (apiErrorCode(error) === 'PROFILE_NOT_FOUND')

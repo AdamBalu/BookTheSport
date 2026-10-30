@@ -248,6 +248,13 @@ export const mockupTokens = {
     dockShadow: '0 -10px 30px -24px rgba(20,32,43,.35)',
     stepperValue: 44,
     activityIcon: 20,
+    chipLineGap: 1,
+    chipLineHeight: 1.1,
+    selectedCaptionOpacity: 0.85,
+    tickScale: 0.6,
+    labelLayer: 4,
+    nowLayer: 3,
+    iconLayer: 1,
   },
   // The price-list editor (screen-admin-price-lists): the .cols preview column, the "Dny a čas" column, the list
   // dropdown (G1), the ⋯ menu (G6) and the dialogs it sizes itself (G2, G4, G5).

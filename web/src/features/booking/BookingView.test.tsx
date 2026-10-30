@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -10,16 +11,19 @@ import {
   holdHandler,
   KURT,
   priceHandler,
+  releaseHandler,
   slotsOf,
   SQUASH_ID,
   watchHandler,
+  watchStopHandler,
 } from 'src/test/mocks/booking.mock'
 import { customerMe, meHandler, newcomerMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { pickerPath } from 'src/utils/bookingPaths'
-import { centreToday } from 'src/utils/localTime'
+import { addDays, centreToday } from 'src/utils/localTime'
 
+import { useHeldOrderStore } from './booking.store'
 import { BookingView } from './BookingView'
 
 import type { ErrorCode } from 'src/api/model'
@@ -47,6 +51,7 @@ const pickKurt6 = async () => {
 describe('BookingView', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    useHeldOrderStore.getState().remember(null)
     server.use(
       ...bookingHandlers(),
       priceHandler(),
@@ -205,5 +210,152 @@ describe('BookingView', () => {
     const dock = await pickKurt6()
     await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it('releases the order it held before holding again (review HIGH 1b)', async () => {
+    const released: string[] = []
+    const holds: unknown[] = []
+    server.use(releaseHandler(released), holdHandler(holds))
+    useHeldOrderStore.getState().remember('e0000000-0000-4000-8000-0000000000aa')
+    renderPicker()
+    const dock = await pickKurt6()
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Checkout page')).toBeInTheDocument()
+    expect(released).toEqual(['e0000000-0000-4000-8000-0000000000aa'])
+    expect(holds).toHaveLength(1)
+    expect(useHeldOrderStore.getState().orderId).toBe('e0000000-0000-4000-8000-000000000001')
+  })
+
+  it('takes no taps while a hold is on its way', async () => {
+    let answer: () => void = () => undefined
+    server.use(
+      http.post('http://localhost/api/bookings', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return HttpResponse.json({ orderId: 'e0000000-0000-4000-8000-000000000001' }, { status: 201 })
+      }),
+    )
+    renderPicker()
+    const dock = await pickKurt6()
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: FREE_1830 })).toBeDisabled()
+    })
+    answer()
+    expect(await screen.findByText('Checkout page')).toBeInTheDocument()
+  })
+
+  it('drops a court with its remove button', async () => {
+    server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080], 3: [1080] } }) }))
+    renderPicker()
+    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 18:00, Kurt 3$/ }))
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    await userEvent.click(within(dock).getByRole('button', { name: 'Remove Kurt 3' }))
+    expect(await within(dock).findByText('18:00–18:30 · Kurt 2')).toBeInTheDocument()
+  })
+
+  it('refuses an extension the second court has no room for (G34)', async () => {
+    server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080, 1110], 4: [1080] } }) }))
+    renderPicker()
+    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 18:00, Kurt 4$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 18:30, Kurt 2$/ }))
+    expect(await screen.findByText('Kurt 4 is no longer free at 18:30.')).toBeInTheDocument()
+  })
+
+  it('says it brought the customer back after sign-in (G1)', async () => {
+    renderPicker({
+      route: pickerPath(SQUASH_ID, undefined, { start: '1110', minutes: '30', resources: KURT(6), restored: '1' }),
+    })
+    expect(await screen.findByText('We brought you back to the time you chose.')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument()
+  })
+
+  it('names the courts someone took meanwhile on a multi-court hold (G37)', async () => {
+    server.use(
+      ...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080], 3: [1080] } }) }),
+      holdHandler([], ['SLOT_TAKEN', [KURT(3)]]),
+    )
+    renderPicker()
+    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Free 18:00, Kurt 3$/ }))
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Someone has just taken Kurt 3. Choose again.')).toBeInTheDocument()
+  })
+
+  it('tells the watch limit (G8)', async () => {
+    server.use(
+      ...bookingHandlers({ day: (date) => dayOf(date, { state: 'sold_out' }) }),
+      watchHandler([], 'WATCH_LIMIT_REACHED'),
+    )
+    renderPicker()
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch for a free time' }))
+    expect(await screen.findByText(/at most 10 days at once/)).toBeInTheDocument()
+  })
+
+  it('stops a watch (G8)', async () => {
+    const stopped: string[] = []
+    const watch = {
+      id: 'f0000000-0000-4000-8000-000000000009',
+      activityId: SQUASH_ID,
+      date: today(),
+      part: 'evening' as const,
+      notifiedAt: null,
+    }
+    server.use(
+      ...bookingHandlers({ day: (date) => dayOf(date, { state: 'sold_out', me: { watch, blocked: null } }) }),
+      watchStopHandler(stopped),
+    )
+    renderPicker()
+    expect(await screen.findByText(/^Watching .* evening$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop watching' }))
+    await waitFor(() => {
+      expect(stopped).toEqual([watch.id])
+    })
+  })
+
+  it('keeps the chips on fixed weeks from today past the first week', async () => {
+    const weeks: string[] = []
+    server.use(...bookingHandlers({ weeks }))
+    renderPicker({ route: pickerPath(SQUASH_ID, addDays(today(), 9)) })
+    const tenth = String(Number(addDays(today(), 10).slice(8)))
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^\\S+ ${tenth},`) }))
+    await waitFor(() => {
+      expect(new Set(weeks)).toEqual(new Set([addDays(today(), 7)]))
+    })
+  })
+})
+
+describe('BookingView near midnight in Prague', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 00:30 in Prague on 31 October while the test process runs in Los Angeles on the 30th.
+    vi.setSystemTime(new Date('2026-10-30T23:30:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("opens the centre's today, not the browser's", async () => {
+    const weeks: string[] = []
+    const days: string[] = []
+    server.use(
+      ...bookingHandlers({
+        weeks,
+        day: (date) => {
+          days.push(date)
+          return dayOf(date)
+        },
+      }),
+      priceHandler(),
+      meHandler(() => customerMe),
+    )
+    renderPicker()
+    await screen.findByRole('button', { name: FREE_1830 })
+    expect(weeks[0]).toBe('2026-10-31')
+    expect(days[0]).toBe('2026-10-31')
   })
 })

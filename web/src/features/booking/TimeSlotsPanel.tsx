@@ -8,6 +8,7 @@ import { AppSelect } from 'src/components/select/AppSelect'
 import { capitalize } from 'src/utils/capitalize'
 import { formatMinute } from 'src/utils/localTime'
 
+import { useHolding } from './booking.queries'
 import { ChipGridSkeleton } from './BookingSkeletons'
 import { Between, Column, Controls, LengthBox, Page, SideColumn } from './BookingView.styles'
 import { CountStepper } from './CountStepper'
@@ -94,9 +95,10 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
     </>
   )
 
+  const holding = useHolding()
   const page = (body: ReactNode, side?: ReactNode) => (
     <Page withSide={side !== undefined}>
-      <Column>
+      <Column disabled={holding}>
         <Controls>
           {title}
           {chips}
@@ -117,7 +119,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   const blocked = data.me?.blocked ?? null
   if (data.state !== 'free')
     return page(<UnbookableDay {...data} linkTo={linkTo} />, <EmptySummary nearest={data.alternatives !== null} />)
-  if (!anyFreeFor(data.rows, count))
+  if (count > 1 && !anyFreeFor(data.rows, count))
     return page(
       <NothingForCountCard
         count={count}

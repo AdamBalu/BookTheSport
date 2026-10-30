@@ -11,7 +11,6 @@ import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
-import { checkoutPath } from 'src/utils/bookingPaths'
 
 import { useHoldSelection, useSelectionPrice } from './booking.queries'
 
@@ -20,7 +19,7 @@ import type { PickedSelection } from './pickedSelection'
 const RESTORED = 'restored=1'
 
 // The way back to this exact selection after sign-in or onboarding (G1, §18.7 restore params), marked as restored.
-export const restorePath = (pathname: string, search: string) => {
+const restorePath = (pathname: string, search: string) => {
   const path = returnPath(pathname, search)
   return path.includes(RESTORED) ? path : `${path}${path.includes('?') ? '&' : '?'}${RESTORED}`
 }
@@ -47,18 +46,18 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
     minutes: picked.minutes,
     resourceIds: picked.courts.map(({ id }) => id),
   }
-  const price = useSelectionPrice(request)
+  const { query: price, matches } = useSelectionPrice(request)
   const requestKey = JSON.stringify(request)
   const back = restorePath(pathname, search)
   const guest = !auth.isLoading && !auth.isAuthenticated
   const state: SummaryState =
-    apiErrorCode(price.error) === 'PRICE_UNAVAILABLE'
+    matches && apiErrorCode(price.error) === 'PRICE_UNAVAILABLE'
       ? 'unpriced'
       : guest
         ? 'guest'
         : me.data?.profile === null
           ? 'onboarding'
-          : price.data?.checkout?.remainderMethods.length === 0
+          : matches && price.data?.checkout?.remainderMethods.length === 0
             ? 'prepay'
             : 'ready'
 
@@ -109,9 +108,6 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
         resourceIds: request?.resourceIds ?? [],
       },
       {
-        onSuccess: (order) => {
-          void navigate(checkoutPath(order.orderId))
-        },
         onError: refused,
       },
     )

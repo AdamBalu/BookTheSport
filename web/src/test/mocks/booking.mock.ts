@@ -158,15 +158,19 @@ export const bookingHandlers = ({
   activities = [squash, badminton],
   day = (date: string) => dayOf(date),
   slots = (date: string, minutes: number) => slotsOf(date, minutes, []),
+  weeks = [],
 }: {
   activities?: BookingActivityDto[]
   day?: (date: string) => BookingDayDto
   slots?: (date: string, minutes: number) => BookingSlotsDto
+  weeks?: string[]
 } = {}) => [
   http.get(BOOKING_URLS.activities, () => HttpResponse.json(activities)),
-  http.get(BOOKING_URLS.days, ({ request }) =>
-    HttpResponse.json(daysOf(new URL(request.url).searchParams.get('from') ?? '')),
-  ),
+  http.get(BOOKING_URLS.days, ({ request }) => {
+    const from = new URL(request.url).searchParams.get('from') ?? ''
+    weeks.push(from)
+    return HttpResponse.json(daysOf(from))
+  }),
   http.get(BOOKING_URLS.day, ({ request }) =>
     HttpResponse.json(day(new URL(request.url).searchParams.get('date') ?? '')),
   ),
@@ -217,3 +221,17 @@ export const watchHandler = (seen: unknown[], refusal?: ErrorCode) =>
   })
 
 export const noActivities = http.get(BOOKING_URLS.activities, () => HttpResponse.json([]))
+
+export const releaseHandler = (released: string[]) =>
+  http.delete(`${BOOKING_URLS.hold}/orders/:orderId/hold`, ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    released.push(String(params.orderId))
+    return new HttpResponse(null, { status: 204 })
+  })
+
+export const watchStopHandler = (stopped: string[]) =>
+  http.delete(`${BOOKING_URLS.watches}/:watchId`, ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    stopped.push(String(params.watchId))
+    return new HttpResponse(null, { status: 204 })
+  })

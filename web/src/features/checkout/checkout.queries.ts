@@ -46,7 +46,7 @@ const checkoutOf = (order: HeldOrderDto): Checkout => ({
 
 // The order checkout shows: read once per page (`GET /bookings/orders/:orderId` on a reload), never refetched by the
 // cache, so the countdown keeps its deadline; the hold seeds it.
-const checkoutQuery = (orderId: string) =>
+export const checkoutQuery = (orderId: string) =>
   queryOptions({
     queryKey: ['checkout', orderId],
     queryFn: async ({ signal }) => checkoutOf(await bookingsGetOrder(orderId, signal)),

@@ -14,7 +14,7 @@ import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { pickerPath } from 'src/utils/bookingPaths'
 import { telHref } from 'src/utils/contactLinks'
 
-import { lastActivity, storeLastActivity } from './booking.storage'
+import { lastActivity } from './booking.storage'
 import { BookingPicker } from './BookingPicker'
 import { TimelineSkeleton } from './BookingSkeletons'
 import { BarSignIn, PanelCard } from './BookingView.styles'
@@ -66,7 +66,6 @@ export const BookingView = () => {
       </>
     )
   }
-  storeLastActivity(activity.id)
   return (
     <>
       {bar}

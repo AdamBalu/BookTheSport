@@ -3,6 +3,7 @@ import { styled } from '@mui/material/styles'
 import { motion, staggeredEnter, trackHover } from 'src/app/motion'
 import { px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { visuallyHidden } from 'src/components/visuallyHidden'
 
 import { Between, PanelCard } from './BookingView.styles'
 
@@ -53,7 +54,7 @@ export const CourtLabel = styled('span', { shouldForwardProp: (prop) => prop !==
   ({ theme, step }) => ({
     position: 'sticky',
     left: 0,
-    zIndex: 4,
+    zIndex: booking.labelLayer,
     gridColumn: 1,
     display: 'flex',
     alignItems: 'center',
@@ -129,10 +130,10 @@ export const Cell = styled('button')(({ theme }) => ({
   '&:hover::after': { backgroundColor: theme.vars.palette.accentTint },
   '& svg': {
     position: 'relative',
-    zIndex: 1,
+    zIndex: booking.iconLayer,
     fontSize: booking.tickIcon,
     opacity: 0,
-    transform: 'scale(.6)',
+    transform: `scale(${String(booking.tickScale)})`,
     ...trackHover('opacity, transform'),
   },
   '&:hover svg': { opacity: 1, transform: 'none' },
@@ -152,7 +153,7 @@ export const Cell = styled('button')(({ theme }) => ({
 // Mockup .now: a line through every row at the current time, with its dot under the hours.
 export const NowLine = styled('span')(({ theme }) => ({
   gridRow: '1 / -1',
-  zIndex: 3,
+  zIndex: booking.nowLayer,
   position: 'relative',
   pointerEvents: 'none',
   borderLeft: `${px(space.focusRing)} solid ${theme.vars.palette.text.primary}`,
@@ -200,3 +201,6 @@ export const TimelineCard = styled(PanelCard)(({ theme }) => ({
 export const TimelineHeader = styled(Between)(({ theme }) => ({
   [theme.breakpoints.down('md')]: { display: 'none' },
 }))
+
+// A polite live region: the selection as a screen reader hears it after each tap.
+export const Announcement = styled('p')(visuallyHidden)

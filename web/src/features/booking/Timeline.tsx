@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { mockupTokens } from 'src/app/tokens'
@@ -9,6 +10,7 @@ import { formatMinute } from 'src/utils/localTime'
 
 import { Cell, CourtLabel, Grid, Hour, NowLine, Run, Scroll } from './Timeline.styles'
 import { useCourtAttributes } from './useCourtAttributes'
+import { cellKey, useTimelineFocus } from './useTimelineFocus'
 
 import type { Selection } from './booking.params'
 import type { BookingDayDto, DayResourceDto, DayRunDto } from 'src/api/model'
@@ -27,12 +29,6 @@ type TimelineProps = {
 
 const kindOf = (run: DayRunDto) => (run.kind === 'free' ? 'free' : run.kind === 'past' ? 'past' : 'busy')
 
-// The phone opens the day at the current time (mockup data-tline-scroll): one slot of context before the now line.
-const scrollToNow = (node: HTMLDivElement | null) => {
-  const now = node?.querySelector<HTMLElement>('[data-now]')
-  if (node && now) node.scrollLeft = Math.max(0, now.offsetLeft - booking.labelColumn - booking.cellWidth)
-}
-
 // screen-booking-calendar: courts as rows across the day's span; free stretches are bands of slot buttons, booked and
 // closed time one quiet band, past time hatched, a line at now. Rows enter one after another on load only.
 export const Timeline = ({ day, selection, attributes, onTap }: TimelineProps) => {
@@ -41,6 +37,28 @@ export const Timeline = ({ day, selection, attributes, onTap }: TimelineProps) =
   const settled = useSettled()
   const attributesOf = useCourtAttributes()
   const { slotMinutes, span } = day
+  const focus = useTimelineFocus(day.resources, selection)
+  const slots = useMemo(
+    () =>
+      new Map(
+        day.resources.map((resource) => [
+          resource.id,
+          new Map(resource.freeSlots.map((slot) => [slot.startMinute, slot])),
+        ]),
+      ),
+    [day.resources],
+  )
+  // The phone opens each day at the current time (mockup data-tline-scroll): one slot of context before the now line,
+  // after the court labels; a new day or label width scrolls again.
+  const labelWidth = attributes ? booking.labelColumnAttributes : booking.labelColumn
+  const scrollToNow = useCallback(
+    (node: HTMLDivElement | null) => {
+      const now = node?.querySelector<HTMLElement>('[data-now]')
+      if (node) node.scrollLeft = now ? Math.max(0, now.offsetLeft - labelWidth - booking.cellWidth) : 0
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run per day, the ref reads the DOM
+    [day.date, labelWidth],
+  )
   const columns = (span.endMinute - span.startMinute) / slotMinutes
   const columnOf = (minute: number) => (minute - span.startMinute) / slotMinutes + FIRST_SLOT_COLUMN
   const hours = Array.from({ length: columns }, (_, index) => span.startMinute + index * slotMinutes).filter(
@@ -57,13 +75,19 @@ export const Timeline = ({ day, selection, attributes, onTap }: TimelineProps) =
   const cells = (resource: DayResourceDto, run: DayRunDto) =>
     Array.from({ length: (run.endMinute - run.startMinute) / slotMinutes }, (_, index) => {
       const minute = run.startMinute + index * slotMinutes
-      const slot = resource.freeSlots.find((freeSlot) => freeSlot.startMinute === minute)
+      const slot = slots.get(resource.id)?.get(minute)
+      const spot = { resourceId: resource.id, minute }
       const time = formatMinute(minute)
       const selected = isSelected(resource.id, minute)
       return (
         <Cell
           key={minute}
           type="button"
+          data-cell={cellKey(spot)}
+          tabIndex={focus.isTabStop(spot) ? 0 : -1}
+          onFocus={() => {
+            focus.onFocusCell(spot)
+          }}
           aria-pressed={selected}
           aria-label={t('booking.timeline.cell', { time, resource: resource.name })}
           title={
@@ -92,7 +116,13 @@ export const Timeline = ({ day, selection, attributes, onTap }: TimelineProps) =
 
   return (
     <Scroll ref={scrollToNow}>
-      <Grid role="group" aria-label={t('booking.timeline.grid')} columns={columns} attributes={attributes}>
+      <Grid
+        role="group"
+        aria-label={t('booking.timeline.grid')}
+        columns={columns}
+        attributes={attributes}
+        onKeyDown={focus.onKeyDown}
+      >
         {hours.map((minute) => (
           <Hour key={minute} style={{ gridColumn: `${String(columnOf(minute))} / span ${String(hourSpan)}` }}>
             {formatMinute(minute)}

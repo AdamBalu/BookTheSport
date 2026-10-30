@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -9,7 +9,7 @@ import { isoDate } from 'src/components/date/dateFormat'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
 import { CalendarIcon } from 'src/components/icons/icons'
 import { formatChipDay } from 'src/utils/bookingFormat'
-import { addDays } from 'src/utils/localTime'
+import { addDays, daysBetween } from 'src/utils/localTime'
 
 import { ChipRow, ChipsBlock, ChipSkeleton, DateChip, OtherChip } from './DateChips.styles'
 
@@ -23,8 +23,9 @@ const AVAILABILITY: Partial<Record<DayState, Availability>> = { free: 'free', so
 
 type DateChipsProps = { activity: BookingActivityDto; date: string; today: string; onPick: (date: string) => void }
 
-// The week the chosen day is in: from today while it is within the first week, else from the day before it.
-const weekStart = (date: string, today: string) => (date < addDays(today, WEEK) ? today : addDays(date, -1))
+// The fixed seven-day block from today that holds the chosen day, so a tap never shifts the chips under the pointer.
+const weekStart = (date: string, today: string) =>
+  addDays(today, Math.max(0, Math.floor(daysBetween(today, date) / WEEK)) * WEEK)
 
 // Seven date chips with their free counts (D1: free start times for the shortest offered length), then "Jiné datum"
 // for the month picker; days beyond the horizon are disabled with the caption that says why (G5).
@@ -45,6 +46,7 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
     known.flatMap((day) => (AVAILABILITY[day.state] ? [[day.date, AVAILABILITY[day.state]]] : [])),
   ) as Partial<Record<string, Availability>>
   const horizon = t('booking.dates.horizon', { count: activity.horizonDays })
+  const horizonId = useId()
   const stateLabel = (day: BookingDayCountDto) =>
     day.state === 'free'
       ? t('booking.dates.free', { count: day.freeCount })
@@ -69,6 +71,7 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
               aria-pressed={day.date === date}
               aria-label={t('booking.dates.chip', { day: `${weekday} ${number}`, state: label })}
               disabled={off}
+              aria-describedby={day.state === 'beyond_horizon' ? horizonId : undefined}
               onClick={() => {
                 onPick(day.date)
               }}
@@ -110,7 +113,7 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
         />
       </ChipRow>
       {week.data?.days.some((day) => day.state === 'beyond_horizon') && (
-        <Typography variant="caption" component="p">
+        <Typography id={horizonId} variant="caption" component="p">
           {horizon}
         </Typography>
       )}

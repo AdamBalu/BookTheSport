@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router'
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ROUTE, BOOKING_CONFIRMED_ROUTE, CHECKOUT_ROUTE, CHECKOUT_START_ROUTE } from 'src/app/routes'
@@ -72,7 +72,7 @@ const renderCheckout = ({
     releaseHandler(released),
   )
   const user = userEvent.setup()
-  renderWithProviders(
+  const view = renderWithProviders(
     <Routes>
       <Route path={CHECKOUT_START_ROUTE} element={<CheckoutStartView />} />
       <Route path={CHECKOUT_ROUTE} element={<CheckoutView />} />
@@ -81,7 +81,7 @@ const renderCheckout = ({
     </Routes>,
     { route: route ?? checkoutStartPath(selection(courts)) },
   )
-  return { user, holds, prices, confirms, released }
+  return { user, holds, prices, confirms, released, unmount: view.unmount }
 }
 
 const confirmButton = () => screen.findByRole('button', { name: 'Confirm booking' })
@@ -91,6 +91,14 @@ const GLIDE_WAIT_MS = 3000
 const findTotal = (minor: number) => screen.findByText(exactly(czk(minor)), undefined, { timeout: GLIDE_WAIT_MS })
 
 describe('CheckoutView', () => {
+  // An unmounted checkout releases its order one task later; let that happen inside the test that left it.
+  afterEach(async () => {
+    cleanup()
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+  })
+
   it('holds the selection and shows the court, the countdown, the one payment method and the total', async () => {
     const { holds } = renderCheckout()
 
@@ -302,5 +310,33 @@ describe('CheckoutView', () => {
     renderCheckout({ route: `${CHECKOUT_START_ROUTE}?activity=nope` })
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  describe('leaving without confirming (review HIGH 1)', () => {
+    it('gives the courts back when the page goes away, as the back button does', async () => {
+      server.use(orderHandler(heldOrder()))
+      const { released, unmount } = renderCheckout({ route: checkoutPath(ORDER_ID) })
+      await confirmButton()
+      unmount()
+      await waitFor(() => {
+        expect(released).toEqual([ORDER_ID])
+      })
+    })
+
+    it('sends a keepalive release with the bearer when the tab closes', async () => {
+      server.use(orderHandler(heldOrder()))
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
+      renderCheckout({ route: checkoutPath(ORDER_ID) })
+      await confirmButton()
+      window.dispatchEvent(new Event('pagehide'))
+      expect(send).toHaveBeenCalledWith(
+        `http://localhost/api/bookings/orders/${ORDER_ID}/hold`,
+        expect.objectContaining({
+          method: 'DELETE',
+          keepalive: true,
+          headers: { Authorization: 'Bearer test-access-token' },
+        }),
+      )
+    })
   })
 })

@@ -1581,7 +1581,8 @@
       "cell": "Volno {{time}}, {{resource}}",
       "cellTitle": "{{time}} · {{resource}} · {{price}} / {{slot}} min",
       "cellTitleUnpriced": "{{time}} · {{resource}}",
-      "grid": "Volné časy kurtů"
+      "grid": "Volné časy kurtů",
+      "selected": "Vybráno {{window}}, {{courts}}"
     },
     "attributes": {
       "indoor": "Hala",

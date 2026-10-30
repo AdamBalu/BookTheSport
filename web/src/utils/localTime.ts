@@ -66,6 +66,17 @@ export const addDays = (date: string, days: number) => {
   return isoOf(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate())
 }
 
+const MS_PER_DAY = 86_400_000
+
+// Whole calendar days from one YYYY-MM-DD date to another; no time zone is involved.
+export const daysBetween = (from: string, to: string) => {
+  const utc = (date: string) => {
+    const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
+    return Date.UTC(year, month - 1, day)
+  }
+  return Math.round((utc(to) - utc(from)) / MS_PER_DAY)
+}
+
 const NOON = 12
 
 const localDateFormat = (date: string, language: string, withYear: boolean) => {

@@ -36,5 +36,16 @@ http.interceptors.response.use(undefined, async (error: unknown) => {
   throw error
 })
 
+// A request sent as the page goes away (pagehide): the browser finishes it after the document is gone, so it carries
+// the bearer itself and nobody waits for the answer.
+export const sendOnLeave = (method: 'DELETE', url: string) => {
+  const token = accessTokenProvider()
+  void fetch(`${env.API_URL}${url}`, {
+    method,
+    keepalive: true,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).catch(() => undefined)
+}
+
 export const customInstance = <T>(config: AxiosRequestConfig): Promise<T> =>
   http.request<T>(config).then(({ data }) => data)

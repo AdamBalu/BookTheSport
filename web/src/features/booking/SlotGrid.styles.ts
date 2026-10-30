@@ -20,10 +20,10 @@ const chipBase = {
   flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: 1,
+  gap: booking.chipLineGap,
   borderRadius: booking.chipRadius,
   fontVariantNumeric: 'tabular-nums',
-  lineHeight: 1.1,
+  lineHeight: booking.chipLineHeight,
 } as const
 
 // Mockup .tchip: a free start, its end under it; the accent when chosen.
@@ -46,7 +46,7 @@ export const FreeChip = styled(ButtonBase, { shouldForwardProp: (prop) => prop !
     '&[aria-pressed="true"]': {
       backgroundColor: theme.vars.palette.primary.main,
       color: theme.vars.palette.primary.contrastText,
-      '& small': { color: theme.vars.palette.primary.contrastText, opacity: 0.85 },
+      '& small': { color: theme.vars.palette.primary.contrastText, opacity: booking.selectedCaptionOpacity },
     },
     ...focusRing(theme),
     ...(step !== null && staggeredEnter(step)),

@@ -14,6 +14,7 @@ import { CheckoutSkeleton } from './CheckoutSkeleton'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
 import { Page } from './CheckoutView.styles'
+import { useReleaseOnLeave } from './useReleaseOnLeave'
 
 // screen-booking-checkout for one held order (§18.3: `GET /bookings/orders/:orderId` on a reload). An order that is
 // no longer held shows why, with the way back to the picker.
@@ -22,6 +23,7 @@ export const CheckoutView = () => {
   const { orderId = '' } = useParams()
   const queryClient = useQueryClient()
   const { checkout, settle } = useCheckout(orderId)
+  useReleaseOnLeave(orderId)
   const release = useBookingsRelease({
     mutation: {
       onSettled: () => {

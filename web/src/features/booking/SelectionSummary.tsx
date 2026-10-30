@@ -79,10 +79,12 @@ export const SelectionSummary = ({
           ? t('booking.summary.onboarding')
           : null
   const disabled = issue !== null || state === 'unpriced' || state === 'prepay' || blocked || pending
+  // G34/G35 phone dock: a row with a small button; a column with a full-width one under a note (G2, G3, G12, G35).
+  const column = variant === 'dock' && !desktop && (state === 'onboarding' || hint !== null || refusal !== null)
   const action = (
     <Button
-      size={variant === 'dock' && !desktop ? 'small' : 'medium'}
-      fullWidth={variant === 'side' || state === 'onboarding'}
+      size={variant === 'dock' && !desktop && !column ? 'small' : 'medium'}
+      fullWidth={variant === 'side' || column}
       disabled={disabled}
       onClick={proceed}
     >
@@ -170,7 +172,7 @@ export const SelectionSummary = ({
     </>
   )
   return (
-    <Dock column={state === 'onboarding' || chips} aria-label={t('booking.summary.title')}>
+    <Dock column={column} aria-label={t('booking.summary.title')}>
       {lines(chips ? window : joined(window, names), caption)}
       {action}
     </Dock>
