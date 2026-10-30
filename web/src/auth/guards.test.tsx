@@ -1,5 +1,5 @@
-import { Route, Routes } from 'react-router'
-import { screen, waitFor } from '@testing-library/react'
+import { Link, Route, Routes } from 'react-router'
+import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { customerMe, meHandler, newcomerMe, staffMe } from 'src/test/mocks/me.mock'
@@ -9,6 +9,7 @@ import { server } from 'src/test/server'
 import { RequireProfile } from './RequireProfile'
 import { RequireSignIn } from './RequireSignIn'
 import { RequireStaff } from './RequireStaff'
+import { markSignInStarted } from './signInEntry'
 
 import type { MeDto } from 'src/api/model'
 
@@ -67,6 +68,103 @@ describe('RequireSignIn', () => {
         <Secret />
       </RequireSignIn>,
     )
+
+    expect(screen.getByText('Inside')).toBeInTheDocument()
+    expect(auth.signinRedirect).not.toHaveBeenCalled()
+  })
+})
+
+describe('RequireSignIn, back from the sign-in page', () => {
+  const pageShow = (persisted: boolean) => {
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }))
+    })
+  }
+
+  const signedOutRoutes = (
+    <Routes>
+      <Route path="/" element={<p>Public home</p>} />
+      <Route path="/book" element={<Link to="/profile">Open profile</Link>} />
+      <Route
+        path="/profile"
+        element={
+          <RequireSignIn>
+            <Secret />
+          </RequireSignIn>
+        }
+      />
+    </Routes>
+  )
+
+  it('returns to the page the visitor came from when the page is restored from the back-forward cache', async () => {
+    const user = userEvent.setup()
+    const { auth } = renderWithProviders(signedOutRoutes, { signedIn: false, route: '/book' })
+
+    await user.click(screen.getByRole('link', { name: 'Open profile' }))
+    await waitFor(() => {
+      expect(auth.signinRedirect).toHaveBeenCalledOnce()
+    })
+
+    pageShow(true)
+
+    expect(await screen.findByRole('link', { name: 'Open profile' })).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(auth.signinRedirect).toHaveBeenCalledOnce()
+  })
+
+  it('offers the sign-in again from the page it returned to', async () => {
+    const user = userEvent.setup()
+    const { auth } = renderWithProviders(signedOutRoutes, { signedIn: false, route: '/book' })
+    await user.click(screen.getByRole('link', { name: 'Open profile' }))
+    await waitFor(() => {
+      expect(auth.signinRedirect).toHaveBeenCalledOnce()
+    })
+    pageShow(true)
+
+    await user.click(await screen.findByRole('link', { name: 'Open profile' }))
+
+    await waitFor(() => {
+      expect(auth.signinRedirect).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('lands on the public home when the guarded page was the first one opened', async () => {
+    const { auth } = renderWithProviders(signedOutRoutes, { signedIn: false, route: '/profile' })
+    await waitFor(() => {
+      expect(auth.signinRedirect).toHaveBeenCalledOnce()
+    })
+
+    pageShow(true)
+
+    expect(await screen.findByText('Public home')).toBeInTheDocument()
+    expect(auth.signinRedirect).toHaveBeenCalledOnce()
+  })
+
+  it('does not redirect again when the page loads afresh on the entry that left for sign-in', async () => {
+    markSignInStarted()
+
+    const { auth } = renderWithProviders(signedOutRoutes, { signedIn: false, route: '/profile' })
+
+    expect(await screen.findByText('Public home')).toBeInTheDocument()
+    expect(auth.signinRedirect).not.toHaveBeenCalled()
+  })
+
+  it('keeps waiting for the redirect on a page show that is not a restore', async () => {
+    const { auth } = renderWithProviders(signedOutRoutes, { signedIn: false, route: '/profile' })
+    await waitFor(() => {
+      expect(auth.signinRedirect).toHaveBeenCalledOnce()
+    })
+
+    pageShow(false)
+
+    expect(screen.queryByText('Public home')).not.toBeInTheDocument()
+    expect(auth.signinRedirect).toHaveBeenCalledOnce()
+  })
+
+  it('renders the page when the visitor is signed in on the entry that left for sign-in', () => {
+    markSignInStarted()
+
+    const { auth } = renderWithProviders(signedOutRoutes, { signedIn: true, route: '/profile' })
 
     expect(screen.getByText('Inside')).toBeInTheDocument()
     expect(auth.signinRedirect).not.toHaveBeenCalled()

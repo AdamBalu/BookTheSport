@@ -51,6 +51,7 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers()
   window.localStorage.clear()
+  window.history.replaceState(null, '')
   void i18n.changeLanguage('en')
 })
 afterAll(() => {
