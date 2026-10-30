@@ -296,6 +296,8 @@ export const mockupTokens = {
     scrollMaxHeight: '70dvh',
     sideColumnWide: 340,
     pageMaxWidth: 2080,
+    floatWidth: 360,
+    floatTopGap: 160,
     fadeOpaque: '#000',
     tightLineHeight: 1,
     nameLineHeight: 1.2,

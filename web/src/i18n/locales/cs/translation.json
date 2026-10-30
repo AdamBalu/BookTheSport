@@ -1630,7 +1630,8 @@
       "totalOn": "Celkem · {{day}}",
       "dayActivity": "{{day}} · {{activity}}",
       "showAll": "Zobrazit výběr",
-      "sheetTitle": "Váš výběr · {{day}}"
+      "sheetTitle": "Váš výběr · {{day}}",
+      "pickPill": "Vyberte volný čas"
     },
     "courtSelect": {
       "label_one": "Kurt",

@@ -1586,7 +1586,8 @@
       "totalOn": "Total · {{day}}",
       "dayActivity": "{{day}} · {{activity}}",
       "showAll": "Show selection",
-      "sheetTitle": "Your selection · {{day}}"
+      "sheetTitle": "Your selection · {{day}}",
+      "pickPill": "Choose a free time"
     },
     "courtSelect": {
       "label_one": "Court",

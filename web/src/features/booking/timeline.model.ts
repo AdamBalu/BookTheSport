@@ -58,3 +58,26 @@ export const liveBlocks = (rules: Pick<TapRules, 'resources' | 'slotMinutes'>, b
       firstTaken(resource, block.start, block.start + block.minutes, rules.slotMinutes) === null
     )
   })
+
+// A mouse drag along one court (owner 2026-10-30): from the press to the release, stopping at the last free slot
+// before a taken or past one. A press on an edge of the court's block resizes it (its other edge stays).
+export const dragBlock = (
+  rules: TapRules,
+  blocks: readonly Block[],
+  resourceId: string,
+  anchor: number,
+  target: number,
+): TapOutcome => {
+  const { slotMinutes } = rules
+  const free = new Set(resourceOf(rules, resourceId)?.freeSlots.map((slot) => slot.startMinute))
+  const block = blocks.find((candidate) => candidate.resourceId === resourceId)
+  const first = block?.start
+  const last = block ? block.start + block.minutes - slotMinutes : undefined
+  const fixed = anchor === first ? (last ?? anchor) : anchor === last ? (first ?? anchor) : anchor
+  if (!block && blocks.length >= rules.courtLimit) return { kind: 'limit' }
+  const step = target >= fixed ? slotMinutes : -slotMinutes
+  let reach = fixed
+  while (reach !== target && free.has(reach + step)) reach += step
+  const dragged = { resourceId, start: Math.min(fixed, reach), minutes: Math.abs(reach - fixed) + slotMinutes }
+  return { kind: 'select', blocks: block ? replaced(blocks, dragged) : [...blocks, dragged] }
+}

@@ -12,11 +12,11 @@ import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
 import { Between, Column, Controls, Page, SideColumn } from './BookingView.styles'
 import { BlockedCard, DayErrorCard } from './DayNotices'
-import { EmptySummary } from './EmptySummary'
+import { FloatingSummary } from './FloatingSummary'
 import { lengthIssue } from './pickedSelection'
 import { SelectionSummary } from './SelectionSummary'
 import { Timeline } from './Timeline'
-import { liveBlocks, tapCell } from './timeline.model'
+import { dragBlock, liveBlocks, tapCell } from './timeline.model'
 import { Announcement, TimelineCard, TimelineHeader } from './Timeline.styles'
 import { TimelineLegend } from './TimelineLegend'
 import { UnbookableDay } from './UnbookableDay'
@@ -58,8 +58,7 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
   if (!data) return page(<TimelineSkeleton />)
   const blocked = data.me?.blocked ?? null
   const span = data.span
-  if (data.state !== 'free' || span === null)
-    return page(<UnbookableDay {...data} linkTo={linkTo} />, <EmptySummary nearest={data.alternatives !== null} />)
+  if (data.state !== 'free' || span === null) return page(<UnbookableDay {...data} linkTo={linkTo} />)
 
   const rules = { resources: data.resources, slotMinutes: data.slotMinutes, courtLimit: data.courtLimit }
   const blocks = liveBlocks(rules, params.blocks)
@@ -99,7 +98,7 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
         : t('booking.timeline.today', { day: longDay.toLocaleLowerCase(i18n.language) }),
     window: formatWindow(from, span.endMinute),
   })
-  const place = vertical ? 'phone' : wide ? 'side' : 'dock'
+  const place = vertical ? 'phone' : 'side'
   const selection = { activity, date, blocks: picked }
   const summaryProps = {
     picked: selection,
@@ -142,6 +141,18 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
           vertical={vertical}
           wide={wide}
           onTap={tap}
+          onDrag={(resourceId, anchor, target) => {
+            const outcome = dragBlock(rules, blocks, resourceId, anchor, target)
+            if (outcome.kind === 'select') update({ blocks: outcome.blocks })
+            else enqueueSnackbar(t('booking.toast.limit', { count: rules.courtLimit }), { variant: 'warning' })
+          }}
+          dragPreview={(resourceId, anchor, target) => {
+            const outcome = dragBlock(rules, blocks, resourceId, anchor, target)
+            return outcome.kind === 'select' ? outcome.blocks : null
+          }}
+          onRemove={(resourceId) => {
+            update({ blocks: blocks.filter((block) => block.resourceId !== resourceId) })
+          }}
         />
         <Announcement aria-live="polite">
           {picked
@@ -158,8 +169,7 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
           </Typography>
         )}
       </TimelineCard>
-      {!wide && summary}
+      {vertical ? summary : <FloatingSummary>{summary}</FloatingSummary>}
     </>,
-    wide ? (summary ?? <EmptySummary nearest={false} />) : undefined,
   )
 }

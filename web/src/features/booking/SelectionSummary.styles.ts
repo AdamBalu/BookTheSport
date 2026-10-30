@@ -124,3 +124,36 @@ export const TotalRow = styled('div')(({ theme }) => ({
   gap: theme.spacing(6),
   minWidth: 0,
 }))
+
+// owner 2026-10-30: from 1280 px the summary floats in the bottom-right corner like a chat popup, above the test
+// guide's button (toasts keep the bottom left); a pill until something is chosen, then the card, scrolling inside.
+export const Floating = styled('div')(({ theme }) => ({
+  position: 'fixed',
+  right: theme.spacing(layout.card),
+  bottom: `calc(${theme.spacing(layout.card)} + ${px(tokens.space.minTarget)} + ${theme.spacing(layout.gap)})`,
+  zIndex: booking.dockLayer,
+  display: 'flex',
+  justifyContent: 'flex-end',
+  width: `min(${px(mockupTokens.calendar.floatWidth)}, calc(100vw - ${theme.spacing(layout.card * 2)}))`,
+  pointerEvents: 'none',
+  '& > *': {
+    pointerEvents: 'auto',
+    maxHeight: `calc(100dvh - ${px(mockupTokens.calendar.floatTopGap)})`,
+    overflowY: 'auto',
+    boxShadow: theme.vars.palette.shadow.popover,
+    borderRadius: tokens.space.radius,
+  },
+  '& > section': { width: '100%' },
+}))
+
+export const Pill = styled('p')(({ theme }) => ({
+  margin: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(0, 8),
+  backgroundColor: theme.vars.palette.background.paper,
+  ...theme.typography.subtitle1,
+  color: theme.vars.palette.text.secondary,
+  ...enterAnimation(motion.surfaceRise),
+}))

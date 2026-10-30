@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ACTIVITY_ROUTE, BOOK_ROUTE, CHECKOUT_ROUTE, PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
@@ -444,15 +444,59 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     expect(grid.querySelector('.hh')).toHaveTextContent('16:00')
   })
 
-  it('shows several blocks in the card beside the calendar from 1800 px', async () => {
+  it('floats the summary bottom right: a pill until chosen, then every block (owner 2026-10-30)', async () => {
     desktop(true)
     server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080], 3: [1110] } }) }))
     renderPicker()
+    expect(await screen.findByText('Choose a free time')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
     await userEvent.click(screen.getByRole('button', { name: /^Free 18:30, Kurt 3$/ }))
-    // The side column is display:none until md in CSS jsdom does not evaluate; the card is there from 1800 px.
     const card = await screen.findByRole('region', { name: 'Your booking', hidden: true })
     expect(within(card).getByText('Kurt 3 · 18:30–19:00')).toBeInTheDocument()
     expect(within(card).getByText('Total')).toBeInTheDocument()
+  })
+})
+
+describe('BookingView mouse gestures (owner 2026-10-30)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    server.use(
+      ...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080, 1110, 1140], 3: [1080] } }) }),
+      priceHandler(),
+      meHandler(() => customerMe),
+    )
+  })
+
+  const press = (cell: HTMLElement, type: string) => {
+    fireEvent(cell, new MouseEvent(type, { bubbles: true, clientX: 1, clientY: 1, button: 0 }))
+  }
+
+  it('drags a range along a court, from the release back to the press', async () => {
+    renderPicker()
+    const late = await screen.findByRole('button', { name: /^Free 19:00, Kurt 2$/ })
+    const early = screen.getByRole('button', { name: /^Free 18:00, Kurt 2$/ })
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    const under = vi.fn<(x: number, y: number) => Element | null>().mockReturnValue(late)
+    Object.defineProperty(document, 'elementFromPoint', { value: under, configurable: true })
+    fireEvent.pointerDown(late, { pointerType: 'mouse', button: 0, pointerId: 1 })
+    under.mockReturnValue(early)
+    fireEvent.pointerMove(early, { pointerType: 'mouse', pointerId: 1 })
+    fireEvent.pointerUp(early, { pointerType: 'mouse', pointerId: 1 })
+    expect(await screen.findByText('18:00–19:30 · Kurt 2')).toBeInTheDocument()
+    press(early, 'click')
+    expect(screen.getByText('18:00–19:30 · Kurt 2')).toBeInTheDocument()
+  })
+
+  it('removes a chosen block on right-click and leaves the menu alone elsewhere', async () => {
+    renderPicker()
+    const cell = await screen.findByRole('button', { name: /^Free 18:00, Kurt 3$/ })
+    const other = screen.getByRole('button', { name: /^Free 18:00, Kurt 2$/ })
+    expect(fireEvent.contextMenu(other)).toBe(true)
+    await userEvent.click(cell)
+    expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument()
+    expect(fireEvent.contextMenu(cell)).toBe(false)
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Your booking' })).not.toBeInTheDocument()
+    })
   })
 })

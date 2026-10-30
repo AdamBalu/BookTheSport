@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Typography, useMediaQuery } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
+import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
 import { SegmentedControl } from 'src/components/SegmentedControl'
@@ -14,11 +13,12 @@ import { Between, Column, Controls, LengthBox, Page, SideColumn } from './Bookin
 import { CountStepper } from './CountStepper'
 import { CourtSelect } from './CourtSelect'
 import { BlockedCard, DayErrorCard, NothingForCountCard } from './DayNotices'
-import { EmptySummary } from './EmptySummary'
+import { FloatingSummary } from './FloatingSummary'
 import { SelectionSummary } from './SelectionSummary'
 import { SlotGrid } from './SlotGrid'
 import { anyFreeFor, chipSelection } from './slotGrid.model'
 import { UnbookableDay } from './UnbookableDay'
+import { useCalendarLayout } from './useCalendarLayout'
 
 import type { PanelProps } from './panelProps'
 import type { ReactNode } from 'react'
@@ -31,8 +31,7 @@ const ALL_SURFACES = 'all'
 // card. A sold-out or closed day shows its card, an open day with nothing for the count G36.
 export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
-  const theme = useTheme()
-  const desktop = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true })
+  const desktop = !useCalendarLayout().vertical
   const minutes =
     params.minutes !== null && activity.offeredMinutes.includes(params.minutes)
       ? params.minutes
@@ -114,12 +113,10 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
     </Page>
   )
 
-  const emptySide = desktop ? <EmptySummary nearest={false} /> : undefined
-  if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />, emptySide)
-  if (!data) return page(<ChipGridSkeleton />, emptySide)
+  if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />)
+  if (!data) return page(<ChipGridSkeleton />)
   const blocked = data.me?.blocked ?? null
-  if (data.state !== 'free')
-    return page(<UnbookableDay {...data} linkTo={linkTo} />, <EmptySummary nearest={data.alternatives !== null} />)
+  if (data.state !== 'free') return page(<UnbookableDay {...data} linkTo={linkTo} />)
   if (count > 1 && !anyFreeFor(data.rows, count))
     return page(
       <NothingForCountCard
@@ -128,7 +125,6 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
           update({ courts: '1' })
         }}
       />,
-      emptySide,
     )
 
   const summary = picked && (
@@ -178,9 +174,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
           update({ selection: { start, minutes, resourceIds: chip?.resourceIds.slice(0, count) ?? [] } })
         }}
       />
-      {!desktop && summary}
+      {desktop ? <FloatingSummary>{summary}</FloatingSummary> : summary}
     </>,
-    // The card is always there on the desktop, so picking a chip never narrows the grid.
-    desktop ? (summary ?? emptySide) : undefined,
   )
 }

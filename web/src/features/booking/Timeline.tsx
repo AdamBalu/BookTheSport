@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { px } from 'src/app/theme'
@@ -11,6 +11,8 @@ import { formatMinute } from 'src/utils/localTime'
 
 import { Grid, labelColumn, Scroll } from './Timeline.styles'
 import { useCourtAttributes } from './useCourtAttributes'
+import { useElementWidth } from './useElementWidth'
+import { useTimelineDrag } from './useTimelineDrag'
 import { cellKey, useTimelineFocus } from './useTimelineFocus'
 
 import type { Block } from './timeline.model'
@@ -27,34 +29,34 @@ type TimelineProps = {
   vertical: boolean
   wide: boolean
   onTap: (resourceId: string, minute: number) => void
+  onDrag: (resourceId: string, anchor: number, target: number) => void
+  dragPreview: (resourceId: string, anchor: number, target: number) => Block[] | null
+  onRemove: (resourceId: string) => void
 }
 
 const kindOf = (run: DayRunDto) => (run.kind === 'free' ? 'free' : run.kind === 'past' ? 'past' : 'busy')
 
-// The width the calendar has: decides whether the vertical grid's courts fit at 44 px or need their own scroll box.
-const useWidth = () => {
-  const [width, setWidth] = useState(0)
-  const ref = useCallback((node: HTMLDivElement | null) => {
-    if (!node) return undefined
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width)
-    })
-    observer.observe(node)
-    return () => {
-      observer.disconnect()
-    }
-  }, [])
-  return { width, ref }
-}
-
 // screen-booking-calendar (55af0ab): one grid carries the hour labels, the bands and every half-hour's cell, so each
 // label sits exactly on its line. Desktop: courts are rows and time runs across; phones and tablets (`vertical`): time
 // runs down and courts are columns. A cell shows its time on hover, touch or focus; a chosen block is only filled.
-export const Timeline = ({ day, from, blocks, attributes, vertical, wide, onTap }: TimelineProps) => {
+export const Timeline = ({
+  day,
+  from,
+  blocks: chosenBlocks,
+  attributes,
+  vertical,
+  wide,
+  onTap,
+  onDrag,
+  dragPreview,
+  onRemove,
+}: TimelineProps) => {
+  const drag = useTimelineDrag(dragPreview, onDrag)
+  const blocks = drag.shown ?? chosenBlocks
   const { t } = useTranslation()
   const settled = useSettled()
   const attributesOf = useCourtAttributes()
-  const { width, ref } = useWidth()
+  const { width, ref } = useElementWidth()
   const [more, setMore] = useState(true)
   const { slotMinutes, span, resources } = day
   const steps = (span.endMinute - from) / slotMinutes
@@ -115,6 +117,7 @@ export const Timeline = ({ day, from, blocks, attributes, vertical, wide, onTap 
         settled={settled}
         style={template}
         onKeyDown={focus.onKeyDown}
+        {...drag.handlers}
       >
         {vertical && (
           <>
@@ -183,7 +186,13 @@ export const Timeline = ({ day, from, blocks, attributes, vertical, wide, onTap 
                     focus.onFocusCell(spot)
                   }}
                   onClick={() => {
-                    onTap(resource.id, minute)
+                    if (!drag.swallowed()) onTap(resource.id, minute)
+                  }}
+                  onContextMenu={(event) => {
+                    // A right-click on a chosen block removes it; elsewhere the browser's menu stays (owner 2026-10-30).
+                    if (!chosen(resource.id, minute)) return
+                    event.preventDefault()
+                    onRemove(resource.id)
                   }}
                 >
                   <PlusIcon />
