@@ -1,16 +1,22 @@
 import { INestApplication } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 import { randomBytes } from 'node:crypto'
 import request from 'supertest'
 
-import { BookingStatus, GroupJoinRule } from '../../generated/prisma'
+import { BookingStatus, FeeKind, GroupJoinRule } from '../../generated/prisma'
 import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { BookingModule } from '../../src/booking/booking.module'
 import { BOOKING_PATH, RULES_PATH } from '../../src/booking/config'
+import { BookingRulesMapper, PolicyWithTiers } from '../../src/booking/rules/booking-rules.mapper'
+import { BookingRulesService } from '../../src/booking/rules/booking-rules.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { ConfigScope } from '../../src/tenancy/config-scope'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { invalid, UNKNOWN_ID } from '../utils/catalogue-items.utils'
@@ -170,6 +176,7 @@ describe('BookingRulesController', () => {
       await tx.activity.updateMany({ where: { centreId }, data: { payLaterAllowed: false, archivedAt: null } })
       await tx.customerGroup.updateMany({ where: { centreId }, data: { payLaterAllowed: false, archivedAt: null } })
       await tx.customerProfile.updateMany({ where: { centreId }, data: { trustedPayLater: false } })
+      await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihLimited }, data: { deletedAt: null } })
       await tx.auditLogEntry.deleteMany({ where: { centreId } })
     })
   })
@@ -188,6 +195,11 @@ describe('BookingRulesController', () => {
       await call('put', { body: JIH_BODY }).expect(200)
       await onJih(async (tx) => {
         await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihTrusted }, data: { trustedPayLater: true } })
+        // A deleted profile keeps its trust flag but is not counted.
+        await tx.customerProfile.update({
+          where: { id: PEOPLE_IDS.jihLimited },
+          data: { trustedPayLater: true, deletedAt: new Date() },
+        })
         // An archived activity keeps its flag for a restore, but is not listed.
         await tx.activity.update({ where: { id: ACT.padel }, data: { payLaterAllowed: true, archivedAt: new Date() } })
       })
@@ -362,13 +374,31 @@ describe('BookingRulesController', () => {
 
     it('an empty list clears pay later on every live item; an archived one keeps its flag', async () => {
       await call('put', { body: JIH_BODY }).expect(200)
-      await onJih((tx) => tx.activity.update({ where: { id: ACT.beach }, data: { archivedAt: new Date() } }))
+      await onJih(async (tx) => {
+        await tx.activity.update({ where: { id: ACT.beach }, data: { archivedAt: new Date() } })
+        await tx.auditLogEntry.deleteMany({ where: { centreId: JIH } })
+      })
       const res = await call('put', { body: DEFAULT_BODY }).expect(200)
       expect(res.body.payLater).toEqual({ activityIds: [], groupIds: [], trustedProfileCount: 0 })
       const beach = await onJih((tx) =>
         tx.activity.findUniqueOrThrow({ where: { id: ACT.beach }, select: { payLaterAllowed: true } }),
       )
       expect(beach.payLaterAllowed).toBe(true)
+      const cleared = (entityType: string, entityId: string) => ({
+        actorAccountId: adminAccountId,
+        entityType,
+        entityId,
+        oldValues: { payLaterAllowed: true },
+        newValues: { payLaterAllowed: false },
+      })
+      const flips = (await auditEntries()).filter(({ entityType }) =>
+        ['Activity', 'CustomerGroup'].includes(entityType),
+      )
+      expect(flips).toEqual([
+        cleared('Activity', ACT.tenis),
+        cleared('CustomerGroup', G.clenove),
+        cleared('CustomerGroup', G.vsLiga),
+      ])
     })
 
     it('400 on an empty body with every message', async () => {
@@ -455,21 +485,95 @@ describe('BookingRulesController', () => {
       const res = await call('put', {
         body: { ...JIH_BODY, cancellation: { ...JIH_BODY.cancellation, tiers } },
       }).expect(400)
-      expect(res.body).toEqual(invalidTiers('Two cancellation tiers have the same threshold.', ['0', '1', '2', '3']))
+      expect(res.body).toEqual(invalidTiers('Cancellation tiers share a threshold.', ['0', '1', '2', '3']))
       expect(await auditEntries()).toEqual([])
       expect(await policies()).toHaveLength(1)
     })
 
-    it('400 INVALID_CANCELLATION_TIERS on a percentage above 100 %, on a tier or the no-show fee', async () => {
-      const tier = { beforeStart: 6, unit: 'hours', feeKind: 'percent', feeValue: 10_001 }
-      const onTier = { ...DEFAULT_BODY, cancellation: { ...DEFAULT_BODY.cancellation, tiers: [tier] } }
-      const onNoShow = {
-        ...DEFAULT_BODY,
-        cancellation: { ...DEFAULT_BODY.cancellation, noShow: { feeKind: 'percent', feeValue: 10_001 } },
-      }
-      for (const body of [onTier, onNoShow]) {
+    it('400 INVALID_CANCELLATION_TIERS on a percentage above 100 %, naming each tier and the no-show row', async () => {
+      const over = { feeKind: 'percent', feeValue: 10_001 }
+      const tiers = [
+        { beforeStart: 24, unit: 'hours', ...over },
+        { beforeStart: 12, unit: 'hours', feeKind: 'percent', feeValue: 10_000 },
+        { beforeStart: 6, unit: 'hours', ...over },
+      ]
+      const onTiers = { ...DEFAULT_BODY, cancellation: { ...DEFAULT_BODY.cancellation, tiers } }
+      const onNoShow = { ...DEFAULT_BODY, cancellation: { ...DEFAULT_BODY.cancellation, noShow: over } }
+      const onBoth = { ...DEFAULT_BODY, cancellation: { ...DEFAULT_BODY.cancellation, tiers, noShow: over } }
+      const message = 'A percentage fee must be between 0 and 100 %.'
+      for (const [body, details] of [
+        [onTiers, ['0', '2']],
+        [onNoShow, ['noShow']],
+        [onBoth, ['0', '2', 'noShow']],
+      ] as const) {
         const res = await call('put', { body }).expect(400)
-        expect(res.body).toEqual(invalidTiers('A percentage fee must be between 0 and 100 %.'))
+        expect(res.body).toEqual(invalidTiers(message, [...details]))
+      }
+      expect(await auditEntries()).toEqual([])
+    })
+
+    it('400 on 51 pay-later ids and on a threshold of 10 001', async () => {
+      const activityIds = Array.from({ length: 51 }, (_, i) => `ca7a0000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+      const tier = { beforeStart: 10_001, unit: 'minutes', feeKind: 'percent', feeValue: 0 }
+      const body = {
+        ...DEFAULT_BODY,
+        payLater: { activityIds, groupIds: [] },
+        cancellation: { ...DEFAULT_BODY.cancellation, tiers: [tier] },
+      }
+      const res = await call('put', { body }).expect(400)
+      expect(res.body).toEqual(
+        invalid([
+          'payLater.activityIds must contain no more than 50 elements',
+          'cancellation.tiers.0.beforeStart must not be greater than 10000',
+        ]),
+      )
+    })
+
+    it('a count that is not an integer reports the count alone, not the deposit', async () => {
+      const res = await call('put', {
+        body: { ...DEFAULT_BODY, lateCancel: { count: 1.5, periodDays: 90, depositMinor: 0 } },
+      }).expect(400)
+      expect(res.body).toEqual(invalid(['lateCancel.count must be an integer number']))
+    })
+
+    it('409 CONFLICT when a concurrent save slipped past the lock and made its version current first; nothing is written', async () => {
+      const scope = app.select(BookingModule).get(ConfigScope, { strict: true })
+      const mapper = app.get(BookingRulesMapper)
+      const service = app.get<BookingRulesService, { currentPolicy: () => Promise<PolicyWithTiers> }>(
+        BookingRulesService,
+      )
+      const txHost = app.get<TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>>(TransactionHost)
+      const currentPolicy = service.currentPolicy.bind(service)
+      jest.spyOn(scope, 'lock').mockResolvedValue()
+      // Right after this save read the current version, the "other" save archives it and makes its own one current.
+      jest.spyOn(service, 'currentPolicy').mockImplementationOnce(async () => {
+        const stale = await currentPolicy()
+        await txHost.tx.cancellationPolicy.update({ where: { id: stale.id }, data: { archivedAt: new Date() } })
+        await txHost.tx.cancellationPolicy.create({
+          data: mapper.createCancellationPolicyFromDto(
+            { ...mapper.mapPolicyToContent(stale), noShow: { feeKind: FeeKind.fixed, feeValue: 1 } },
+            { centreId: JIH, supersedesId: stale.id, updatedBy: adminAccountId },
+          ),
+        })
+        return stale
+      })
+      try {
+        const settingsBefore = await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))
+        const res = await call('put', { body: JIH_BODY }).expect(409)
+        expect(res.body).toEqual(
+          conflict('CONFLICT', 'The booking rules were saved concurrently; reload and try again.'),
+        )
+        expect(await policies()).toEqual([
+          { id: basePolicyId, supersedesId: null, archivedAt: null, updatedBy: expect.any(String) },
+        ])
+        expect(await auditEntries()).toEqual([])
+        expect(await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))).toEqual(
+          settingsBefore,
+        )
+        const flagged = await onJih((tx) => tx.activity.count({ where: { centreId: JIH, payLaterAllowed: true } }))
+        expect(flagged).toBe(0)
+      } finally {
+        jest.restoreAllMocks()
       }
     })
 

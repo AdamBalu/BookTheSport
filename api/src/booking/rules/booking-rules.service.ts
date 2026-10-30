@@ -6,6 +6,7 @@ import { FeeKind, GroupJoinRule, RefundTarget } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
@@ -37,11 +38,15 @@ const LIVE_BY_SORT_ORDER = {
 const invalidTiers = (message: string, details?: string[]) =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_CANCELLATION_TIERS, message, details)
 
+/** The `details` entry of the no-show fee row in 400 INVALID_CANCELLATION_TIERS. */
+const NO_SHOW_ROW = 'noShow'
+
 const notFound = (message: string) => new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, message)
 
 /**
- * 400 INVALID_CANCELLATION_TIERS: thresholds distinct after normalisation to minutes (`details`: the 0-based positions
- * in the request of every tier sharing a threshold, so the form rings each of them), and a percent fee at most 100 %.
+ * 400 INVALID_CANCELLATION_TIERS: thresholds distinct after normalisation to minutes, and a percent fee at most 100 %.
+ * `details` names the offending rows so the form rings each of them: the 0-based request positions of the tiers, and
+ * `noShow` for the no-show fee.
  */
 function assertValidTiers(tiers: TierValues[], noShow: PolicyContent['noShow']): void {
   const positions = new Map<number, number[]>()
@@ -51,11 +56,14 @@ function assertValidTiers(tiers: TierValues[], noShow: PolicyContent['noShow']):
   })
   const duplicates = [...positions.values()].filter((indexes) => indexes.length > 1).flat()
   if (duplicates.length > 0) {
-    throw invalidTiers('Two cancellation tiers have the same threshold.', duplicates.sort((a, b) => a - b).map(String))
+    throw invalidTiers('Cancellation tiers share a threshold.', duplicates.sort((a, b) => a - b).map(String))
   }
-  if ([...tiers, noShow].some((fee) => fee.feeKind === FeeKind.percent && fee.feeValue > PERCENT_MAX)) {
-    throw invalidTiers('A percentage fee must be between 0 and 100 %.')
-  }
+  const overPercent = (fee: PolicyContent['noShow']) => fee.feeKind === FeeKind.percent && fee.feeValue > PERCENT_MAX
+  const rows = [
+    ...tiers.flatMap((tier, index) => (overPercent(tier) ? [String(index)] : [])),
+    ...(overPercent(noShow) ? [NO_SHOW_ROW] : []),
+  ]
+  if (rows.length > 0) throw invalidTiers('A percentage fee must be between 0 and 100 %.', rows)
 }
 
 /** The audit record of a policy version's content (ids, minutes and amounts only). */
@@ -217,24 +225,15 @@ export class BookingRulesService {
   /**
    * ADR-0006: a changed policy is never edited in place. The current version is archived and a superseding one inserted
    * with its tiers, in this transaction; bookings keep the version they were held under (XC-26). A concurrent save that
-   * slipped past the lock fails on the partial unique `booking_cancellation_policy_one_current` (409 CONFLICT).
+   * slipped past the lock fails on the partial unique `booking_cancellation_policy_one_current`: 409 CONFLICT here, and
+   * the request transaction rolls back every write of the save.
    */
   private async savePolicy(content: PolicyContent): Promise<void> {
     const current = await this.currentPolicy()
     const before = this.mapper.mapPolicyToContent(current)
     if (sameContent(before, content)) return
     const updatedBy = this.scope.updatedBy()
-    const archived = await this.txHost.tx.cancellationPolicy.update({
-      where: { id: current.id },
-      data: { archivedAt: new Date(), updatedBy },
-    })
-    const created = await this.txHost.tx.cancellationPolicy.create({
-      data: this.mapper.createCancellationPolicyFromDto(content, {
-        centreId: this.scope.centreId(),
-        supersedesId: current.id,
-        updatedBy,
-      }),
-    })
+    const { archived, created } = await this.supersede(current.id, content, updatedBy)
     await this.audit.record(this.txHost.tx, {
       entityType: 'CancellationPolicy',
       entityId: current.id,
@@ -247,5 +246,33 @@ export class BookingRulesService {
       oldValues: null,
       newValues: { supersedesId: current.id, ...auditContent(content) },
     })
+  }
+
+  /** Archive first, then insert: the partial unique never sees two current versions from this save. */
+  private async supersede(currentId: string, content: PolicyContent, updatedBy: string) {
+    try {
+      const archived = await this.txHost.tx.cancellationPolicy.update({
+        where: { id: currentId },
+        data: { archivedAt: new Date(), updatedBy },
+      })
+      const created = await this.txHost.tx.cancellationPolicy.create({
+        data: this.mapper.createCancellationPolicyFromDto(content, {
+          centreId: this.scope.centreId(),
+          supersedesId: currentId,
+          updatedBy,
+        }),
+      })
+      return { archived, created }
+    } catch (err: unknown) {
+      // A concurrent save that slipped past the lock inserted its version first (`booking_cancellation_policy_one_current`).
+      if (uniqueViolationFields(err) !== null) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCodeEnum.CONFLICT,
+          'The booking rules were saved concurrently; reload and try again.',
+        )
+      }
+      throw err
+    }
   }
 }

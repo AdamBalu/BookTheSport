@@ -93,6 +93,9 @@
 - T2 fix (review L2): `ownProfileId(tx, { subject, centreId })` (`src/customer/own-profile.ts`) is the one caller-profile lookup, used by pricing's `quoteOnline` and the booking reads. It filters `centreId` explicitly as well as by RLS.
 - T2 fix (review L5): the late-cancel period starts at local midnight `period` days before today (`instantAt(addDays(today, −period), 0, tz)`), not `now − period × 24 h`.
 - T2 fix (review L6, L7): an archived activity answers 409 `CATALOGUE_ITEM_ARCHIVED` on `/booking/day`, `/slots` and `/days`, as `/booking/price` does. `priceSlots` answers 404 `NOT_FOUND` for a resource it cannot see (a foreign or unknown id) rather than failing later. Both loaders share `liveActivity`.
+- T4 fix (review M1): the policy archive and insert map a unique violation where they happen: 409 `CONFLICT` "The booking rules were saved concurrently; reload and try again.", not the global P2002 fallback. The request transaction rolls back the whole save (settings, pay-later flags, audit).
+- T4 fix (review L2, L3): a percent fee above 100 % carries `details` too: the 0-based request positions of the offending tiers, then `noShow` for the no-show fee, so the web rings each cell. The duplicate-threshold message is now "Cancellation tiers share a threshold." (`details` unchanged).
+- T4 fix (review L4): `DepositWhenRuleOn` passes when `count` is not an integer, so a bad count reports only its own messages.
 
 ### Deviations
 
@@ -129,6 +132,7 @@
 - Fix: a stale row (not in the seed) that an order line references stays in its seeded list as it is, so a re-seed never fails on it; it keeps pricing in that list until the line or the row is removed by hand. Only rows from before the fixed ids can be stale today, and the first run deletes them while nothing references them.
 - Fix: `booking-constraints` now also runs under `test:e2e:pg` (T1 review L4). The dev cluster's owner is a superuser as well, so its header says FORCE RLS is bypassed there too (L5).
 - T4: the real-runtime `PUT` superseded the seeded jih policy `b00c…0040001`. Afterwards, as the owner, the created version, its tiers and the two audit rows were deleted and the seeded version was un-archived, so the dev DB is back on the seeded rules without a re-seed. `catalogue-write-lock` probes the `BookingModule`'s `ConfigScope` through `app.select(BookingModule).get(ConfigScope, { strict: true })`, because each module owns an instance.
+- T4 fix (review M1): PGlite cannot race, so `booking-rules.e2e-spec` makes the `ConfigScope.lock` spy a no-op and spies the service's `currentPolicy` to supersede the version it just read in the same transaction (409, nothing written). `test/pg/booking-rules-concurrency.e2e-spec.ts` races two saves on the real PostgreSQL: under the lock both 200 on one chain; with the lock skipped the loser gets 409 (observed on every run) and one current version with one chain remains.
 
 ### Open questions
 
@@ -142,3 +146,5 @@
 - T3: a released hold (`DELETE …/hold`, or one released by the customer's next hold) writes no `watch_slot_free` rows, while a timed-out one does (§2.8 names cancellations and expiries). A watcher of a sold-out evening is not told when someone abandons a checkout there. Owner: design (one line in `HoldExpiryService` if wanted).
 - T3 (observation on T2's `blockOf`): with `lateCancelDepositMinor = 0` a customer at the strike limit is never blocked (`creditBalance 0 ≥ 0`), so the BKG-7 rule only works with a deposit > 0. Literal to §2.7; worth a design check (the seed uses 1 000 Kč).
 - T2 fix (orchestrator's call on the line above): T2's eligibility stays literal. T4's rules validation will require deposit > 0 whenever the late-cancel count is > 0.
+- T4 (review L5): the "deposit > 0 while the late-cancel rule is on" rule lives only in `SaveLateCancelDto` (`DepositWhenRuleOn`). The XC-27 importer writes `centre_settings` without that DTO, so it must enforce the rule itself, or a later CHECK on `centre_settings` (`late_cancel_limit_count = 0 OR late_cancel_deposit_minor > 0`) should.
+- T4 (review L1): `PUT /booking/rules` is the whole form, so between two admins the last save wins without a warning. A future fix is an optional `expectedPolicyId` (and a settings version) in the body that answers 409 when the current version moved on; additive for the web.

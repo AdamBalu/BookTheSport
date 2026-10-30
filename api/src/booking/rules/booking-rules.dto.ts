@@ -55,8 +55,11 @@ const DepositWhenRuleOn = () =>
   ValidateBy({
     name: 'depositWhenRuleOn',
     validator: {
-      validate: (value: unknown, args) =>
-        (args?.object as SaveLateCancelDto | undefined)?.count === 0 || (typeof value === 'number' && value > 0),
+      // A count that is not an integer is reported by its own validators, not as a missing deposit.
+      validate: (value: unknown, args) => {
+        const count = (args?.object as SaveLateCancelDto | undefined)?.count
+        return !Number.isInteger(count) || count === 0 || (typeof value === 'number' && value > 0)
+      },
       defaultMessage: () =>
         '$property must be greater than 0 while the rule is on: set a deposit, or set count to 0 to turn the rule off.',
     },
