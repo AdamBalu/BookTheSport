@@ -121,18 +121,7 @@ export class DeskBookingsService {
       throw conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This payment method is not available for this booking.')
     // (6)–(7) Stale holds free their time first (the database still counts them); the pre-check is a courtesy.
     await this.holds.expireStale(tx, window, now)
-    const taken = await tx.booking.findFirst({
-      where: {
-        resourceId: body.resourceId,
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
-        status: { notIn: [...INACTIVE_STATUSES] },
-        origin: { not: BookingOrigin.imported_history },
-        deletedAt: null,
-      },
-      select: { id: true },
-    })
-    if (taken) throw slotTaken([body.resourceId])
+    if (await this.isTaken(tx, window, now)) throw slotTaken([body.resourceId])
 
     // (8) The desk price the dialog showed (ADR-0043): a walk-in is priced as the default group.
     const { quote } = await this.pricing.quote(
@@ -222,13 +211,39 @@ export class DeskBookingsService {
   }
 
   /**
-   * Design §2.3 steps 3–4: the activity and the court live and linked; the length a multiple of the slot in the desk
-   * range and the start on the slot grid from local midnight (400 INVALID_BOOKING_LENGTHS); the window inside the
-   * court's staff-bookable time of its local date (open minus closures, no horizon) and not before the slot containing
-   * now (409 SLOT_UNAVAILABLE). Returns the local date of play.
+   * Whether another active booking overlaps `window` now (the XC-7 pre-check, a courtesy: the exclusion decides). A
+   * stale hold does not count (the writes expire it first); `exceptBookingId` is the booking being moved.
    */
-  private async assertBookable(
-    body: CreateDeskBookingDto,
+  async isTaken(
+    tx: TenantTx,
+    window: { resourceId: string; startsAt: Date; endsAt: Date },
+    now: Date,
+    exceptBookingId?: string,
+  ): Promise<boolean> {
+    const taken = await tx.booking.findFirst({
+      where: {
+        resourceId: window.resourceId,
+        startsAt: { lt: window.endsAt },
+        endsAt: { gt: window.startsAt },
+        status: { notIn: [...INACTIVE_STATUSES] },
+        origin: { not: BookingOrigin.imported_history },
+        deletedAt: null,
+        NOT: { status: BookingStatus.held, holdExpiresAt: { lte: now } },
+        ...(exceptBookingId === undefined ? {} : { id: { not: exceptBookingId } }),
+      },
+      select: { id: true },
+    })
+    return taken !== null
+  }
+
+  /**
+   * Design §2.3 steps 3–4, also a move's target (§2.4): the activity and the court live and linked; the length a
+   * multiple of the slot in the desk range and the start on the slot grid from local midnight (400
+   * INVALID_BOOKING_LENGTHS); the window inside the court's staff-bookable time of its local date (open minus closures,
+   * no horizon) and not before the slot containing now (409 SLOT_UNAVAILABLE). Returns the local date of play.
+   */
+  async assertBookable(
+    body: Pick<CreateDeskBookingDto, 'activityId' | 'resourceId' | 'minutes'>,
     window: { resourceId: string; startsAt: Date; endsAt: Date },
     now: Date,
   ): Promise<LocalDate> {

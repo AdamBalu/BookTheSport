@@ -27,6 +27,8 @@ import {
   BOOKING_PARAM,
   BOOKINGS_PATH,
   CANCEL_PATH,
+  MOVE_PATH,
+  MOVE_PREVIEW_PATH,
   NO_SHOW_PATH,
   RECEPTION_BOOKINGS_TAG,
   RECEPTION_PATH,
@@ -36,6 +38,8 @@ import { NoShowBookingDto, StaffCancelDto } from './booking-fees.dto'
 import { BookingFeesService } from './booking-fees.service'
 import { BookingHoverDto } from './booking-hover.dto'
 import { BookingHoverService } from './booking-hover.service'
+import { MoveBookingDto, MovePreviewDto, MoveTargetDto } from './booking-move.dto'
+import { BookingMoveService } from './booking-move.service'
 import { ReceptionBookingDto } from './reception-booking.dto'
 import { ReceptionBookingsService } from './reception-bookings.service'
 
@@ -54,7 +58,7 @@ const DeskActionResponses = () =>
 
 /**
  * Reception-calendar design §4.1 (CAL-2, XC-16, BKG-9): the booking panel and the hover card, each a logged
- * personal-data view, and the panel's no-show and cancel actions. Reception and up; no support route. Registered after `DeskBookingsController`, so its literal `pay-later`
+ * personal-data view, and the panel's move, no-show and cancel actions. Reception and up; no support route. Registered after `DeskBookingsController`, so its literal `pay-later`
  * segment never reaches `ParseUUIDPipe`. Every answer is `no-store`: it carries the booker's name and phone.
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
@@ -66,6 +70,7 @@ export class ReceptionBookingsController {
     private readonly bookings: ReceptionBookingsService,
     private readonly hover: BookingHoverService,
     private readonly fees: BookingFeesService,
+    private readonly moves: BookingMoveService,
   ) {}
 
   @Get(BOOKING_ID_PATH)
@@ -84,6 +89,31 @@ export class ReceptionBookingsController {
   @ApiServiceUnavailableResponse({ type: ErrorDto })
   summary(@Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string): Promise<BookingHoverDto> {
     return this.hover.summary(bookingId)
+  }
+
+  // Read-only: the re-priced target and the difference "Přesunout" confirms (BKG-8); the move's errors, nothing written.
+  @Post(`${BOOKING_ID_PATH}/${MOVE_PREVIEW_PATH}`)
+  @ApiOkResponse({ type: MovePreviewDto })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
+  @HttpCode(200)
+  movePreview(
+    @Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string,
+    @Body() body: MoveTargetDto,
+  ): Promise<MovePreviewDto> {
+    return this.moves.preview(bookingId, body)
+  }
+
+  @Post(`${BOOKING_ID_PATH}/${MOVE_PATH}`)
+  @DeskActionResponses()
+  @HttpCode(200)
+  move(
+    @Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string,
+    @Body() body: MoveBookingDto,
+  ): Promise<ReceptionBookingDto> {
+    return this.moves.move(bookingId, body)
   }
 
   @Post(`${BOOKING_ID_PATH}/${NO_SHOW_PATH}`)

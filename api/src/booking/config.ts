@@ -45,3 +45,6 @@ export const STAMP_PATH = 'stamp'
 export const SUMMARY_PATH = 'summary'
 // No-show and staff cancellation at the desk (reception-calendar T6); the cancel segment is `CANCEL_PATH`.
 export const NO_SHOW_PATH = 'no-show'
+// Moving a booking at the desk (reception-calendar T5).
+export const MOVE_PREVIEW_PATH = 'move-preview'
+export const MOVE_PATH = 'move'

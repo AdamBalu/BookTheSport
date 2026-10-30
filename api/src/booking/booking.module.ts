@@ -27,6 +27,7 @@ import { CustomerBookingsReader } from './customer-summary/customer-bookings.rea
 import { BookingFeesService } from './desk/booking-fees.service'
 import { BookingHoverMapper } from './desk/booking-hover.mapper'
 import { BookingHoverService } from './desk/booking-hover.service'
+import { BookingMoveService } from './desk/booking-move.service'
 import { DeskBookingsController } from './desk/desk-bookings.controller'
 import { DeskBookingsService } from './desk/desk-bookings.service'
 import { ReceptionBookingMapper } from './desk/reception-booking.mapper'
@@ -94,6 +95,7 @@ import { WatchesService } from './watches/watches.service'
     BookingFeesService,
     BookingHoverService,
     BookingHoverMapper,
+    BookingMoveService,
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).

@@ -12,6 +12,7 @@ import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlem
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { CancellationService, feeChanged, notAllowed } from '../cancellation/cancellation.service'
 import { NoShowBookingDto, StaffCancelDto } from './booking-fees.dto'
+import { bookingChangedNow, readLockedBooking } from './booking-version'
 import { ReceptionBookingDto } from './reception-booking.dto'
 import { RECEPTION_BOOKING_SELECT } from './reception-booking.mapper'
 import { BookingPreviews, ReceptionBookingsService } from './reception-bookings.service'
@@ -30,10 +31,6 @@ interface FeeAction extends BookingPreviews {
 }
 
 const forbidden = (message: string) => new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, message)
-const bookingChanged = (version: number) =>
-  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.BOOKING_CHANGED, 'The booking has changed since it was shown.', [
-    String(version),
-  ])
 const mayNotRefund = () => forbidden('A refund needs the Refund permission.')
 
 /**
@@ -77,7 +74,7 @@ export class BookingFeesService {
     if (feeMinor !== body.expectedFeeMinor) throw feeChanged(feeMinor)
     if (refundMinor > 0 && !preview.refundAllowed) throw mayNotRefund()
 
-    await this.cancellation.end(tx, row, BookingStatus.no_show, updatedBy, () => this.changed(tx, bookingId))
+    await this.cancellation.end(tx, row, BookingStatus.no_show, updatedBy, () => bookingChangedNow(tx, bookingId))
     await this.cancellation.refund(
       tx,
       row,
@@ -154,7 +151,7 @@ export class BookingFeesService {
       recipient: { profileId: booker.id, language: booker.language },
       timezone: this.timezone(),
       now,
-      lost: () => this.changed(tx, bookingId),
+      lost: () => bookingChangedNow(tx, bookingId),
     })
     return this.panels.panel(tx, bookingId, now)
   }
@@ -168,18 +165,10 @@ export class BookingFeesService {
     const tx = this.txHost.tx
     const now = new Date()
     const updatedBy = this.staff().userAccountId
-    const where = { id: bookingId, deletedAt: null }
-    const { orderId } = await tx.booking.findFirstOrThrow({ where, select: { orderId: true } })
-    await this.cancellation.lockOrder(tx, orderId)
-    const row = await tx.booking.findFirstOrThrow({ where, select: FEES_SELECT })
-    if (row.version !== expectedVersion) throw bookingChanged(row.version)
+    const row = await readLockedBooking(tx, this.cancellation, bookingId, expectedVersion, (where) =>
+      tx.booking.findFirstOrThrow({ where, select: FEES_SELECT }),
+    )
     return { tx, now, updatedBy, row, ...(await this.panels.previewsOf(tx, row, now)) }
-  }
-
-  /** The loser of a race (the guarded update matched nothing): 409 with the current version, never 404. */
-  private async changed(tx: TenantTx, bookingId: string): Promise<Error> {
-    const current = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { version: true } })
-    return bookingChanged(current.version)
   }
 
   /** The staff member behind the action: every reception route is staff-only (Access.staff). */
