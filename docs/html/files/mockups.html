@@ -10923,7 +10923,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
     <header class="screen-h">
       <span class="refs">BKG-4, BKG-5, BKG-6, BKG-7, BKG-13, XC-12</span>
       <h3>Booking rules</h3>
-      <p>Centre-wide rules for holds, pay later, cancellation fees, refunds and repeat late cancellers. Tier rows are ordered by hours before start; the no-show tier is fixed and always last. Debt blocking online booking is a rule of the system, shown here as information only. Further states (customer booking design §9.2) show the v1 composition, which wins over the first frame where they differ: no Check-in card and no MultiSport line (D5), "Důvěryhodní zákazníci" read-only (the flag lives on the customer card), "Původní platební metodou" disabled with "Dostupné po zapnutí online plateb" (G30, also the clean page with "Uložit změny" disabled), and copy that promises only what v1 does (debt paid at the desk; no line about reception lifting the limit). "Upravit" opens a dialog per list: the chosen items as removable rows above a multi-select dropdown of the live items; "Všichni" is not offered (pay later for everyone is set per sport); "Použít" applies to the form and only "Uložit změny" writes (G27). Tier rows: "Přidat stupeň" appends an empty row before "Nedostavil se", rows re-sort by threshold on blur, a duplicate threshold rings both cells and blocks the save with one line under the rows; a centre without tiers (G28). The repeat-canceller rule with count 0: "Vypnuto", period and deposit disabled, values kept (G29). Save: "Uložit změny" is disabled while clean or saving and keeps its width; dirty adds "Neuložené změny"; saving reads "Ukládám…" (shown after 300 ms, as the loader rule); the success toast, then clean again; a failure uses the error toast of screen-component-toast and keeps the edits; the line "Změny poplatků platí pro nové rezervace…" (XC-26) sits under the tiers (G31). Multi-court states (customer booking design §18.8, T10), drawn last: the card "Více kurtů najednou" after "Nezaplacená rezervace", on the v1 composition of G30, with the centre stepper (1–8) and the group row, or "Žádná skupina" (G44); its "Upravit" dialog "Více kurtů podle skupiny": the "Přidat skupinu" dropdown without the default group, rows of group, stepper and remove, and the INVALID_COURT_LIMIT line under the row, which disables "Použít" (G45). Saving uses the G31 states. Check-in states (check-in design §10.2), drawn last: the v1 check-in card with D4 copy, the toggle disabled under "Vypnuto", the paired tablets, their empty state and the "Odpojit" confirm (G-K20); it lifts booking D5 for this card.</p>
+      <p>Centre-wide rules for holds, pay later, cancellation fees, refunds and repeat late cancellers. Tier rows are ordered by hours before start; the no-show tier is fixed and always last. Debt blocking online booking is a rule of the system, shown here as information only. Further states (customer booking design §9.2) show the v1 composition, which wins over the first frame where they differ: no Check-in card and no MultiSport line (D5), "Důvěryhodní zákazníci" read-only (the flag lives on the customer card), "Původní platební metodou" disabled with "Dostupné po zapnutí online plateb" (G30, also the clean page with "Uložit změny" disabled), and copy that promises only what v1 does (debt paid at the desk; no line about reception lifting the limit). "Upravit" opens a dialog per list: the chosen items as removable rows above a multi-select dropdown of the live items; "Všichni" is not offered (pay later for everyone is set per sport); "Použít" applies to the form and only "Uložit změny" writes (G27). Tier rows: "Přidat stupeň" appends an empty row before "Nedostavil se", rows re-sort by threshold on blur, a duplicate threshold rings both cells and blocks the save with one line under the rows; a centre without tiers (G28). The repeat-canceller rule with count 0: "Vypnuto", period and deposit disabled, values kept (G29). Save: "Uložit změny" is disabled while clean or saving and keeps its width; dirty adds "Neuložené změny"; saving reads "Ukládám…" (shown after 300 ms, as the loader rule); the success toast, then clean again; a failure uses the error toast of screen-component-toast and keeps the edits; the line "Změny poplatků platí pro nové rezervace…" (XC-26) sits under the tiers (G31). Multi-court states (customer booking design §18.8, T10), drawn last: the card "Více kurtů najednou" after "Nezaplacená rezervace", on the v1 composition of G30, with the centre stepper (1–8) and the group row, or "Žádná skupina" (G44); its "Upravit" dialog "Více kurtů podle skupiny": the "Přidat skupinu" dropdown without the default group, rows of group, stepper and remove, and the INVALID_COURT_LIMIT line under the row, which disables "Použít" (G45). Saving uses the G31 states. Check-in states (check-in design §10.2), drawn last: the v1 check-in card with D4 copy, the toggle disabled under "Vypnuto", the paired tablets, their empty state and the "Odpojit" confirm (G-K20); it lifts booking D5 for this card. Saving per field (owner 2026-10-30), drawn last as AS1–AS5, supersedes every frame above that shows "Neuložené změny", "Uložit změny" or "Ukládám…": the header keeps only the title and subtitle; each control saves on its own with the status slot of screen-component-field-save (loader → check, or → X with the error in a tooltip). Rules: a value saves on commit (blur, Enter, or "Použít" in a dialog; a toggle, stepper press or option choice on change), never on every keystroke; one save at a time per field, and a newer value replaces a pending one; a tier row saves as one, only once both cells are valid, and an incomplete new row shows no status and is not saved; validation errors the client catches show inline as before (G28 duplicate, G45) and do not save; a failed save shows the X, keeps the typed value and retries on click ("Uložení se nezdařilo. Zkuste to znovu."); a value the server rejects shows its message ("Zapnuté pravidlo potřebuje zálohu vyšší než nula.") and the click returns to the field; a 409 CONFLICT (a concurrent save) shows "Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu." and the click reloads the page. No success toast; the check replaces it.</p>
     </header>
     <div class="stage">
       <div class="desktop">
@@ -12042,6 +12042,337 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
         <div class="stack"><p class="lbl">G-K20 · Left: "Vypnuto", the toggle disabled with its caption, tablets kept. Middle: "Všichni", self check-in on, no tablet yet. Right: the "Odpojit" confirm</p><div class="desktop cs-crop" data-gap="G-K20-states" style="width:1228px"><div class="chk-panels"><div class="card stack"><p class="t-card">Check-in</p><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable sel"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between ad-off" aria-disabled="true"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><span class="toggle" role="switch" aria-checked="false" aria-label="Samoobslužný check-in"></span></div><p class="cap">Samoobslužný check-in potřebuje zapnutý check-in. Tablety zůstanou spárované.</p><div class="stack"><p class="lbl">Spárované tablety</p><div class="list"><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 30. 10. 2026</p><p class="cap">Petra K. · naposledy dnes 18:02</p></div><button class="btn text sm">Odpojit</button></div></div></div></div><div class="card stack"><p class="t-card">Check-in</p><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable sel"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in"></span></div><div class="stack"><p class="lbl">Spárované tablety</p><div class="card flat"><p class="cap">Žádný spárovaný tablet. Spárujte ho na tabletu v Check-inu.</p></div></div></div><div class="dialog" role="dialog" aria-label="Odpojit tablet?" style="width:380px"><div class="row"><p class="t-card grow">Odpojit tablet?</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div><p>Tablet spárovaný 30. 10. 2026 (Petra K.) přestane fungovat a ukáže, že není spárovaný. Znovu ho spáruje recepce v Check-inu.</p><div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn danger">Odpojit</button></div></div></div></div></div>
       </div>
 <!--/chk:rules-->
+<!--autosave:rules-->
+      <div class="variants" data-gap-block="autosave">
+        <p class="cap">Saving per field (owner 2026-10-30), drawn last; it supersedes the dirty badge, "Uložit změny", "Ukládám…" and the save toasts in every earlier frame (G27–G31, G44, G45, G-K20). The header keeps only the title and subtitle. Each control has the fixed status slot of screen-component-field-save after it, empty at rest. AS1–AS3 are the v1 page of G-K20 with the hold time changed to 23 min.</p>
+        <div class="stack"><p class="lbl">AS1 · One field saving: "Držet termín během platby" committed (blur) at 23 min, the loader after 300 ms</p><div class="desktop" data-gap="AS1">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a class="on" href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-support-access"><span class="ti"><svg><use href="#i-shield"/></svg></span>Přístup podpory</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row">
+            <div class="grow"><h1 class="t-page">Pravidla rezervací</h1><p class="cap">Platí pro všechny sporty, pokud u sportu není jinak</p></div>
+          </div>
+          <div class="grid2" style="align-items:start">
+            <div class="stack-s">
+              <div class="card stack">
+                <p class="t-card">Nezaplacená rezervace</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><div><p class="lbl">Držet termín během platby</p><p class="cap">Pak rezervace vyprší a kurt se uvolní</p></div><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-fs="hold" data-state="saving"></span></div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Více kurtů najednou</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) auto 28px"><div><p class="lbl">Kurtů najednou</p><p class="cap">Kolik kurtů si zákazník může vybrat a mít rozpracovaných najednou.</p></div><div class="row" style="gap:12px" role="group" aria-label="Kurtů najednou"><button class="btn secondary sm" aria-label="Méně · Kurtů najednou" style="width:44px;padding:0">−</button><p class="t-card tnum" style="min-width:44px;text-align:center">2</p><button class="btn secondary sm" aria-label="Více · Kurtů najednou" style="width:44px;padding:0">+</button></div><span class="fsave" data-fs="courts"></span></div>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové 4</span><span class="badge b-paid">Studenti 3</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="mc-group"></span></div>
+                </div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Platba později</p>
+                <p class="cap">Ve výchozím stavu se platí předem. Platbu na místě povolíte jen tam, kde chcete.</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Podle sportu</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Tenis</span><span class="badge b-paid">Beach volejbal</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-sport"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové</span><span class="badge b-paid">VŠ liga</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-group"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-shield"/></svg></span><div class="grow"><p class="lbl">Důvěryhodní zákazníci</p><p class="cap">Příznak na kartě zákazníka · 23 zákazníků</p></div></div>
+                </div>
+              </div>
+
+              <div class="card stack"><div class="row between"><p class="t-card">Check-in</p><span class="fsave in-title" data-fs="checkin"></span></div><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable sel"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><div class="row"><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in"></span><span class="fsave" data-fs="self"></span></div></div><div class="stack"><p class="lbl">Spárované tablety</p><div class="list"><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 30. 10. 2026</p><p class="cap">Petra K. · naposledy dnes 18:02</p></div><button class="btn text sm">Odpojit</button></div><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 12. 10. 2026</p><p class="cap">Martin S. · zatím nepoužitý</p></div><button class="btn text sm">Odpojit</button></div></div></div></div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Kam vracet peníze po stornu</p><span class="fsave in-title" data-fs="refund"></span></div>
+                <div class="stack" data-select-group="single">
+                  <div class="card flat tap selectable sel"><div><p class="lbl">Na kredit</p><p class="cap">Výchozí · peníze zůstanou u vás</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card flat selectable ad-off" aria-disabled="true"><div><p class="lbl">Původní platební metodou</p><p class="cap">Dostupné po zapnutí online plateb</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-s">
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Opakovaná pozdní storna</p></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><div><p class="lbl">Počet storen nebo nedostavení</p></div><input class="ad-cell c" value="2" aria-label="Počet"><span class="fsave" data-fs="count"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="90 dní" aria-label="Období"><span class="fsave" data-fs="period"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
+                <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
+              </div>
+
+              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
+            </div>
+          </div>
+        </div></div></div>
+        <div class="stack"><p class="lbl">AS2 · Saved: the loader has closed into the ring with the check; it fades out after 1.5 s</p><div class="desktop" data-gap="AS2">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a class="on" href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-support-access"><span class="ti"><svg><use href="#i-shield"/></svg></span>Přístup podpory</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row">
+            <div class="grow"><h1 class="t-page">Pravidla rezervací</h1><p class="cap">Platí pro všechny sporty, pokud u sportu není jinak</p></div>
+          </div>
+          <div class="grid2" style="align-items:start">
+            <div class="stack-s">
+              <div class="card stack">
+                <p class="t-card">Nezaplacená rezervace</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><div><p class="lbl">Držet termín během platby</p><p class="cap">Pak rezervace vyprší a kurt se uvolní</p></div><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-fs="hold" data-state="saved" data-hold></span></div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Více kurtů najednou</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) auto 28px"><div><p class="lbl">Kurtů najednou</p><p class="cap">Kolik kurtů si zákazník může vybrat a mít rozpracovaných najednou.</p></div><div class="row" style="gap:12px" role="group" aria-label="Kurtů najednou"><button class="btn secondary sm" aria-label="Méně · Kurtů najednou" style="width:44px;padding:0">−</button><p class="t-card tnum" style="min-width:44px;text-align:center">2</p><button class="btn secondary sm" aria-label="Více · Kurtů najednou" style="width:44px;padding:0">+</button></div><span class="fsave" data-fs="courts"></span></div>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové 4</span><span class="badge b-paid">Studenti 3</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="mc-group"></span></div>
+                </div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Platba později</p>
+                <p class="cap">Ve výchozím stavu se platí předem. Platbu na místě povolíte jen tam, kde chcete.</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Podle sportu</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Tenis</span><span class="badge b-paid">Beach volejbal</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-sport"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové</span><span class="badge b-paid">VŠ liga</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-group"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-shield"/></svg></span><div class="grow"><p class="lbl">Důvěryhodní zákazníci</p><p class="cap">Příznak na kartě zákazníka · 23 zákazníků</p></div></div>
+                </div>
+              </div>
+
+              <div class="card stack"><div class="row between"><p class="t-card">Check-in</p><span class="fsave in-title" data-fs="checkin"></span></div><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable sel"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><div class="row"><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in"></span><span class="fsave" data-fs="self"></span></div></div><div class="stack"><p class="lbl">Spárované tablety</p><div class="list"><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 30. 10. 2026</p><p class="cap">Petra K. · naposledy dnes 18:02</p></div><button class="btn text sm">Odpojit</button></div><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 12. 10. 2026</p><p class="cap">Martin S. · zatím nepoužitý</p></div><button class="btn text sm">Odpojit</button></div></div></div></div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Kam vracet peníze po stornu</p><span class="fsave in-title" data-fs="refund"></span></div>
+                <div class="stack" data-select-group="single">
+                  <div class="card flat tap selectable sel"><div><p class="lbl">Na kredit</p><p class="cap">Výchozí · peníze zůstanou u vás</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card flat selectable ad-off" aria-disabled="true"><div><p class="lbl">Původní platební metodou</p><p class="cap">Dostupné po zapnutí online plateb</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-s">
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Opakovaná pozdní storna</p></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><div><p class="lbl">Počet storen nebo nedostavení</p></div><input class="ad-cell c" value="2" aria-label="Počet"><span class="fsave" data-fs="count"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="90 dní" aria-label="Období"><span class="fsave" data-fs="period"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
+                <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
+              </div>
+
+              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
+            </div>
+          </div>
+        </div></div></div>
+        <div class="stack"><p class="lbl">AS3 · Error, tooltip open (hover or focus on the X): the field keeps 23 min; clicking the X saves again</p><div class="desktop" data-gap="AS3">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a class="on" href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-support-access"><span class="ti"><svg><use href="#i-shield"/></svg></span>Přístup podpory</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row">
+            <div class="grow"><h1 class="t-page">Pravidla rezervací</h1><p class="cap">Platí pro všechny sporty, pokud u sportu není jinak</p></div>
+          </div>
+          <div class="grid2" style="align-items:start">
+            <div class="stack-s">
+              <div class="card stack">
+                <p class="t-card">Nezaplacená rezervace</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><div><p class="lbl">Držet termín během platby</p><p class="cap">Pak rezervace vyprší a kurt se uvolní</p></div><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-fs="hold" data-state="error" data-tip-open data-action="retry" data-msg="Uložení se nezdařilo. Zkuste to znovu."></span></div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Více kurtů najednou</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) auto 28px"><div><p class="lbl">Kurtů najednou</p><p class="cap">Kolik kurtů si zákazník může vybrat a mít rozpracovaných najednou.</p></div><div class="row" style="gap:12px" role="group" aria-label="Kurtů najednou"><button class="btn secondary sm" aria-label="Méně · Kurtů najednou" style="width:44px;padding:0">−</button><p class="t-card tnum" style="min-width:44px;text-align:center">2</p><button class="btn secondary sm" aria-label="Více · Kurtů najednou" style="width:44px;padding:0">+</button></div><span class="fsave" data-fs="courts"></span></div>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové 4</span><span class="badge b-paid">Studenti 3</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="mc-group"></span></div>
+                </div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Platba později</p>
+                <p class="cap">Ve výchozím stavu se platí předem. Platbu na místě povolíte jen tam, kde chcete.</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Podle sportu</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Tenis</span><span class="badge b-paid">Beach volejbal</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-sport"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové</span><span class="badge b-paid">VŠ liga</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-group"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-shield"/></svg></span><div class="grow"><p class="lbl">Důvěryhodní zákazníci</p><p class="cap">Příznak na kartě zákazníka · 23 zákazníků</p></div></div>
+                </div>
+              </div>
+
+              <div class="card stack"><div class="row between"><p class="t-card">Check-in</p><span class="fsave in-title" data-fs="checkin"></span></div><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable sel"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><div class="row"><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in"></span><span class="fsave" data-fs="self"></span></div></div><div class="stack"><p class="lbl">Spárované tablety</p><div class="list"><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 30. 10. 2026</p><p class="cap">Petra K. · naposledy dnes 18:02</p></div><button class="btn text sm">Odpojit</button></div><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 12. 10. 2026</p><p class="cap">Martin S. · zatím nepoužitý</p></div><button class="btn text sm">Odpojit</button></div></div></div></div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Kam vracet peníze po stornu</p><span class="fsave in-title" data-fs="refund"></span></div>
+                <div class="stack" data-select-group="single">
+                  <div class="card flat tap selectable sel"><div><p class="lbl">Na kredit</p><p class="cap">Výchozí · peníze zůstanou u vás</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card flat selectable ad-off" aria-disabled="true"><div><p class="lbl">Původní platební metodou</p><p class="cap">Dostupné po zapnutí online plateb</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-s">
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Opakovaná pozdní storna</p></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><div><p class="lbl">Počet storen nebo nedostavení</p></div><input class="ad-cell c" value="2" aria-label="Počet"><span class="fsave" data-fs="count"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="90 dní" aria-label="Období"><span class="fsave" data-fs="period"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
+                <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
+              </div>
+
+              <div class="ad-note"><span class="ti"><svg><use href="#i-lock"/></svg></span><p>Zákazník s dluhem nemůže rezervovat online, dokud dluh nezaplatí na recepci. Kredit nikdy nejde do minusu.</p></div>
+            </div>
+          </div>
+        </div></div></div>
+        <div class="stack"><p class="lbl">AS3 · Left: the server rejects a value (400), clicking the X returns to the field. Middle: pay later after "Použít" in the "Podle sportu" dialog, saving. Right: the self check-in toggle switched, saved</p><div class="desktop cs-crop" style="width:100%"><div class="chk-panels" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="card stack">
+                <div class="row between"><p class="t-card">Opakovaná pozdní storna</p></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><div><p class="lbl">Počet storen nebo nedostavení</p></div><input class="ad-cell c" value="2" aria-label="Počet"><span class="fsave" data-fs="count"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="90 dní" aria-label="Období"><span class="fsave" data-fs="period"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="0 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit" data-state="error" data-tip-open data-action="fix" data-msg="Zapnuté pravidlo potřebuje zálohu vyšší než nula."></span></div>
+                <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
+              </div><div class="card stack">
+                <p class="t-card">Platba později</p>
+                <p class="cap">Ve výchozím stavu se platí předem. Platbu na místě povolíte jen tam, kde chcete.</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Podle sportu</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Tenis</span><span class="badge b-paid">Beach volejbal</span><span class="badge b-paid">Squash</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-sport" data-state="saving"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové</span><span class="badge b-paid">VŠ liga</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-group"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-shield"/></svg></span><div class="grow"><p class="lbl">Důvěryhodní zákazníci</p><p class="cap">Příznak na kartě zákazníka · 23 zákazníků</p></div></div>
+                </div>
+              </div><div class="card stack"><div class="row between"><p class="t-card">Check-in</p><span class="fsave in-title" data-fs="checkin"></span></div><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable sel"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><div class="row"><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in"></span><span class="fsave" data-fs="self" data-state="saved" data-hold></span></div></div><div class="stack"><p class="lbl">Spárované tablety</p><div class="list"><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 30. 10. 2026</p><p class="cap">Petra K. · naposledy dnes 18:02</p></div><button class="btn text sm">Odpojit</button></div><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 12. 10. 2026</p><p class="cap">Martin S. · zatím nepoužitý</p></div><button class="btn text sm">Odpojit</button></div></div></div></div></div></div></div>
+        <div class="stack"><p class="lbl">AS4 · A tier row being added. First: after "Přidat stupeň", empty. Second: hours typed, percent still empty: no status, nothing saved. Third: both cells valid, the row saves as one</p><div class="desktop cs-crop" style="width:100%"><div class="chk-panels" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c focus" placeholder="h" aria-label="Hodin před začátkem"><input class="ad-cell c" placeholder="%" aria-label="Poplatek"><span class="fsave" data-fs="t-new"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div><div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="3 h" aria-label="Hodin před začátkem"><input class="ad-cell c focus" placeholder="%" aria-label="Poplatek"><span class="fsave" data-fs="t-new"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div><div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="3 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="90 %" aria-label="Poplatek"><span class="fsave" data-fs="t-new" data-state="saving"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div></div></div></div>
+        <div class="stack"><p class="lbl">AS5 · A fee change: the row saved with its check, the line "Změny poplatků platí pro nové rezervace…" stays under the tiers. Right: a concurrent change (409 CONFLICT), clicking the X reloads the page</p><div class="desktop cs-crop" style="width:100%"><div class="chk-panels" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><span class="fsave" data-fs="t2" data-state="saved" data-hold></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div><div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><span class="fsave" data-fs="t2" data-state="error" data-tip-open data-action="reload" data-msg="Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu."></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div></div></div></div>
+      </div>
+<!--/autosave:rules-->
     </div>
   </section>
 
@@ -13812,6 +14143,165 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
       </div>
     </div>
   </section>
+
+  <!--fsave:component-->
+  <section class="screen" id="screen-component-field-save">
+    <header class="screen-h">
+      <span class="refs">§6, BKG-4, BKG-5, BKG-6, BKG-7, BKG-13</span>
+      <h3>Ukládání pole — field save status</h3>
+      <p>Settings that save per field (owner 2026-10-30): no "Neuložené změny" badge and no save button. A fixed 28 × 44 px status slot sits right after the control and is empty at rest, so nothing shifts when it fills. Order: the value commits (blur, Enter, or "Použít" in a dialog; a toggle, stepper press or option choice commits on change); the loader appears only if the save takes longer than 300 ms, then stays at least 400 ms; it is a quarter arc of a 20 px ring (1.5 px stroke, text-muted) turning once per 940 ms (2 × enter-duration, linear) and fades in over state-duration. Saved: the arc closes into the full ring over state-duration (300 ms, ease) while the ring turns success-coloured, and the check draws itself over enter-duration (470 ms, ease); after 1.5 s the check fades out over 160 ms (exit) and the slot is empty again. A save that returns within 300 ms skips the loader and starts the same morph from the quarter arc. Error: the same morph in the danger colour into an X, its second stroke 45 ms (stagger) after the first; the X stays and the field keeps the typed value. Hovering or focusing the X shows the tooltip of the court attributes (text on text-colour, 12 px / 600, 8 px radius, 6 px above, right-aligned to the slot, wraps at 260 px) with the error and a hint for the click; the X is a 44 px target, labelled for screen readers, and the slot's live region reads "Ukládám…", "Uloženo" or the error. Click: a network or server failure retries ("Uložení se nezdařilo. Zkuste to znovu."); a value the server rejects (400, e.g. "Zapnuté pravidlo potřebuje zálohu vyšší než nula.") focuses the field; a 409 CONFLICT ("Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu.") reloads the page. Errors the client catches stay inline under the field as before (danger ring and one line) and never save. Contexts: after a text or number cell; after the stepper; after a toggle; after "Upravit" of a list row, saving when "Použít" closes its dialog; at the end of a card title row for an option group (title-height slot); once per tier row, after both cells, saving the whole row when both cells are valid (an incomplete new row shows nothing and is not saved). Motion animates only opacity, colour, the ring's rotation and the stroke draw (paint only, never layout). Reduced motion: no rotation; the loader pulses its opacity, and the check or X fades in at half duration without drawing. Top: the four states. Left: a live sample — edit a value and leave the field, or press "Přehrát znovu"; "Omezený pohyb" previews reduced motion. Right: the three errors with their tooltips open.</p>
+    </header>
+    <style>
+/* field save status (screen-component-field-save) */
+.fsave{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:44px;color:var(--text-secondary);transition:color var(--state) var(--ease)}
+.fsave.in-title{height:24px;margin:-10px 0}
+.fsave[data-state="saved"]{color:var(--success)}
+.fsave[data-state="error"]{color:var(--danger)}
+.fs-hit{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:44px;padding:0;border:none;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:default;pointer-events:none;transition:background-color var(--state) var(--ease)}
+.fsave.in-title .fs-hit{height:24px}
+.fs-hit::before{content:"";position:absolute;left:-8px;right:-8px;top:50%;height:44px;transform:translateY(-50%)}
+.fsave[data-state="error"] .fs-hit{pointer-events:auto;cursor:pointer}
+.fsave[data-state="error"] .fs-hit:hover{background:var(--danger-tint)}
+.fs-hit:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--danger)}
+.fsave svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;overflow:visible;opacity:0}
+.fsave .fs-spin{transform-origin:12px 12px;transform-box:view-box}
+.fsave .fs-ring{stroke-dasharray:25 100}
+.fsave .fs-ok,.fsave .fs-x1,.fsave .fs-x2{stroke-dasharray:100 100;stroke-dashoffset:100}
+.fsave[data-state="saving"] svg{opacity:1;animation:fsIn var(--state) linear both}
+.fsave[data-state="saving"] .fs-spin,.fsave[data-state="saved"] .fs-spin,.fsave[data-state="error"] .fs-spin{animation:fsSpin calc(var(--enter)*2) linear infinite}
+.fsave[data-state="saved"] svg,.fsave[data-state="error"] svg{opacity:1}
+.fsave[data-state="saved"] .fs-ring,.fsave[data-state="error"] .fs-ring{animation:fsClose var(--state) var(--ease) forwards}
+.fsave[data-state="saved"] .fs-ok,.fsave[data-state="error"] .fs-x1{animation:fsDraw var(--enter) var(--ease) forwards}
+.fsave[data-state="error"] .fs-x2{animation:fsDraw var(--enter) var(--ease) var(--stagger) forwards}
+.fsave[data-state="saved"]:not([data-hold]) svg{animation:fsOut var(--exit) linear calc(var(--enter) + 1500ms) forwards}
+@keyframes fsIn{from{opacity:0}to{opacity:1}}
+@keyframes fsOut{from{opacity:1}to{opacity:0}}
+@keyframes fsSpin{to{transform:rotate(360deg)}}
+@keyframes fsClose{from{stroke-dasharray:25 100}to{stroke-dasharray:100 0}}
+@keyframes fsDraw{to{stroke-dashoffset:0}}
+@keyframes fsPulse{0%,100%{opacity:1}50%{opacity:.4}}
+.fs-tip{position:absolute;right:-8px;bottom:calc(100% + 6px);width:max-content;max-width:260px;background:var(--text);color:var(--bg);font-size:12px;font-weight:600;line-height:1.4;text-align:left;padding:6px 9px;border-radius:8px;opacity:0;transform:translateY(4px);pointer-events:none;z-index:30;transition:opacity var(--track-out) linear,transform var(--track-out) linear}
+.fsave.in-title .fs-tip{bottom:calc(100% + 16px)}
+.fs-tip .fs-hint{display:block;font-weight:400;opacity:.8}
+.fsave[data-state="error"]:hover .fs-tip,.fsave[data-state="error"] .fs-hit:focus-visible+.fs-tip,.fsave[data-state="error"][data-tip-open] .fs-tip{opacity:1;transform:none;transition-duration:var(--track-in)}
+.fs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.list:has(.fsave[data-state="error"]),.desktop:has(.fsave[data-tip-open]){overflow:visible}
+.fs-stage-cell{display:grid;grid-template-columns:120px 28px;gap:var(--gap);align-items:center}
+@media (prefers-reduced-motion:reduce){
+  .fsave .fs-spin{animation:none!important}
+  .fsave[data-state="saving"] .fs-ring{animation:fsPulse calc(var(--enter)*2) linear infinite}
+  .fsave[data-state="saved"] .fs-ring,.fsave[data-state="error"] .fs-ring{animation:none;stroke-dasharray:100 0}
+  .fsave[data-state="saved"] .fs-ok,.fsave[data-state="error"] .fs-x1,.fsave[data-state="error"] .fs-x2{animation:none;stroke-dashoffset:0}
+  .fsave[data-state="error"] svg,.fsave[data-state="saved"][data-hold] svg{animation:fsIn calc(var(--state)/2) linear both}
+  .fsave[data-state="saved"]:not([data-hold]) svg{animation:fsIn calc(var(--state)/2) linear both,fsOut calc(var(--exit)/2) linear calc(var(--state)/2 + 1500ms) forwards}
+  .fs-tip{transform:none}
+}
+.fs-rm .fsave .fs-spin{animation:none!important}
+.fs-rm .fsave[data-state="saving"] .fs-ring{animation:fsPulse calc(var(--enter)*2) linear infinite}
+.fs-rm .fsave[data-state="saved"] .fs-ring,.fs-rm .fsave[data-state="error"] .fs-ring{animation:none;stroke-dasharray:100 0}
+.fs-rm .fsave[data-state="saved"] .fs-ok,.fs-rm .fsave[data-state="error"] .fs-x1,.fs-rm .fsave[data-state="error"] .fs-x2{animation:none;stroke-dashoffset:0}
+.fs-rm .fsave[data-state="error"] svg,.fs-rm .fsave[data-state="saved"][data-hold] svg{animation:fsIn calc(var(--state)/2) linear both}
+.fs-rm .fsave[data-state="saved"]:not([data-hold]) svg{animation:fsIn calc(var(--state)/2) linear both,fsOut calc(var(--exit)/2) linear calc(var(--state)/2 + 1500ms) forwards}
+    </style>
+    <div class="stage" data-fs-sheet>
+      <div class="card stack" style="width:100%;max-width:1060px" data-gap="FS-states">
+        <p class="t-card">Stavy</p>
+        <div class="grid4" style="padding-top:56px">
+          <div class="stack"><p class="cap">Klid · nic</p><div class="fs-stage-cell"><input class="ad-cell c" value="15 min" aria-label="Doba držení"><span class="fsave" data-state="idle"></span></div></div>
+          <div class="stack"><p class="cap">Ukládá se · načítání</p><div class="fs-stage-cell"><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-state="saving"></span></div></div>
+          <div class="stack"><p class="cap">Uloženo · fajfka, za 1,5 s zmizí</p><div class="fs-stage-cell"><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-state="saved" data-hold></span></div></div>
+          <div class="stack"><p class="cap">Chyba · křížek s nápovědou</p><div class="fs-stage-cell"><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-state="error" data-tip-open data-action="retry" data-msg="Uložení se nezdařilo. Zkuste to znovu."></span></div></div>
+        </div>
+      </div>
+
+      <div class="card stack" style="width:620px" data-fs-live data-gap="FS-live">
+        <div class="row between"><p class="t-card">Živá ukázka</p><div class="row"><span class="cap">Omezený pohyb</span><span class="toggle" role="switch" aria-checked="false" aria-label="Omezený pohyb" tabindex="0" data-fs-rm></span><button class="btn secondary sm" data-fs-replay>Přehrát znovu</button></div></div>
+        <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><div><p class="lbl">Držet termín během platby</p><p class="cap">Text nebo číslo · uloží se po opuštění pole</p></div><input class="ad-cell c" value="23 min" aria-label="Doba držení"><span class="fsave" data-demo="saved" data-delay="0"></span></div>
+        <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+        <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px" data-fs-row><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><span class="fsave" data-demo="saved" data-delay="150"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+        <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px" data-fs-row><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="3 h" aria-label="Hodin před začátkem"><input class="ad-cell c" placeholder="%" aria-label="Poplatek"><span class="fsave"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+        <p class="cap">Řádek stupně se uloží celý, až jsou obě buňky platné. Nový neúplný řádek nic neukazuje.</p>
+        <div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Přepínač · uloží se hned po přepnutí</p></div><div class="row" style="gap:var(--gap)"><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in" tabindex="0" data-fs-toggle></span><span class="fsave" data-demo="saved" data-delay="300"></span></div></div>
+        <div class="list">
+          <div class="item"><span class="ti"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Podle sportu</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Tenis</span><span class="badge b-paid">Beach volejbal</span><span class="badge b-paid">Squash</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-demo="saved" data-delay="450"></span></div>
+        </div>
+        <p class="cap">Výběr v dialogu se uloží po „Použít“.</p>
+        <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="0 Kč" aria-label="Záloha"><span class="fsave" data-demo="error" data-delay="600" data-action="fix" data-msg="Zapnuté pravidlo potřebuje zálohu vyšší než nula."></span></div>
+        <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="60 dní" aria-label="Období"><span class="fsave" data-demo="error" data-delay="750" data-action="retry" data-msg="Uložení se nezdařilo. Zkuste to znovu."></span></div>
+      </div>
+
+      <div class="card stack" style="width:420px;gap:72px;padding-top:72px" data-gap="FS-errors">
+        <div class="stack"><div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="60 dní" aria-label="Období"><span class="fsave" data-state="error" data-tip-open data-action="retry" data-msg="Uložení se nezdařilo. Zkuste to znovu."></span></div><p class="cap">Síť nebo server · kliknutí uloží znovu</p></div>
+        <div class="stack"><div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="0 Kč" aria-label="Záloha"><span class="fsave" data-state="error" data-tip-open data-action="fix" data-msg="Zapnuté pravidlo potřebuje zálohu vyšší než nula."></span></div><p class="cap">Server hodnotu odmítl (400) · kliknutí vrátí do pole</p></div>
+        <div class="stack"><div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="40 %" aria-label="Poplatek"><span class="fsave" data-state="error" data-tip-open data-action="reload" data-msg="Pravidla mezitím změnil někdo jiný. Načtěte stránku znovu."></span></div><p class="cap">Souběžná změna (409 CONFLICT) · kliknutí načte stránku znovu</p></div>
+      </div>
+    </div>
+    <script>
+(function(){
+  var n=0;
+  var ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><g class="fs-spin"><circle class="fs-ring" cx="12" cy="12" r="9" pathLength="100"/></g><path class="fs-ok" d="M8 12.4l2.8 2.8 5.4-5.6" pathLength="100"/><path class="fs-x1" d="M9.4 9.4l5.2 5.2" pathLength="100"/><path class="fs-x2" d="M14.6 9.4l-5.2 5.2" pathLength="100"/></svg>';
+  var HINT={retry:'Kliknutím uložíte znovu.',fix:'Kliknutím se vrátíte do pole.',reload:'Kliknutím načtete stránku znovu.'};
+  var LABEL={retry:'Zkusit uložit znovu',fix:'Opravit hodnotu',reload:'Načíst stránku znovu'};
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function build(el){
+    if(el.querySelector('.fs-hit'))return;
+    var id='fs-tip-'+(++n);
+    el.innerHTML='<button type="button" class="fs-hit" tabindex="-1" aria-describedby="'+id+'">'+ICON+'</button><span class="fs-tip" role="tooltip" id="'+id+'"></span><span class="fs-sr" role="status"></span>';
+    sync(el);
+  }
+  function sync(el){
+    var s=el.getAttribute('data-state')||'idle',err=s==='error',a=el.getAttribute('data-action')||'retry',msg=el.getAttribute('data-msg')||'';
+    var b=el.querySelector('.fs-hit'),t=el.querySelector('.fs-tip'),r=el.querySelector('.fs-sr');
+    b.tabIndex=err?0:-1;
+    if(err){b.setAttribute('aria-label',LABEL[a]);b.removeAttribute('aria-hidden')}else{b.removeAttribute('aria-label');b.setAttribute('aria-hidden','true')}
+    t.innerHTML=err?esc(msg)+'<span class="fs-hint">'+HINT[a]+'</span>':'';
+    r.textContent=s==='saving'?'Ukládám…':s==='saved'?'Uloženo':err?msg:'';
+  }
+  function set(el,s){el.setAttribute('data-state',s);sync(el)}
+  var timers=new WeakMap();
+  function run(el,outcome,delay){
+    (timers.get(el)||[]).forEach(clearTimeout);
+    set(el,'idle');void el.offsetWidth;
+    var d=delay||0,ts=[];
+    ts.push(setTimeout(function(){set(el,'saving')},d+300));
+    ts.push(setTimeout(function(){set(el,outcome)},d+1200));
+    if(outcome==='saved')ts.push(setTimeout(function(){set(el,'idle')},d+1200+470+1500+160+40));
+    timers.set(el,ts);
+  }
+  document.querySelectorAll('.fsave').forEach(build);
+  function slotFor(input){var row=input.closest('.ad-rg,.item,.row');return row&&row.querySelector('.fsave')}
+  function commit(input){
+    var live=input.closest('[data-fs-live]');if(!live)return;
+    var el=slotFor(input);if(!el)return;
+    var row=input.closest('[data-fs-row]');
+    if(row){var ok=true;row.querySelectorAll('.ad-cell').forEach(function(c){if(!c.value.trim())ok=false});if(!ok){set(el,'idle');return}}
+    var out=el.getAttribute('data-demo')||'saved';
+    if(el.getAttribute('data-action')==='fix')out=parseInt(input.value.replace(/\D/g,''),10)>0?'saved':'error';
+    run(el,out,0);
+  }
+  document.addEventListener('focusout',function(ev){var i=ev.target.closest&&ev.target.closest('[data-fs-live] .ad-cell');if(i&&i.value!==i.getAttribute('data-fs-last')){i.setAttribute('data-fs-last',i.value);commit(i)}});
+  document.addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;var i=ev.target.closest&&ev.target.closest('[data-fs-live] .ad-cell');if(i)i.blur()});
+  document.querySelectorAll('[data-fs-live] .ad-cell').forEach(function(i){i.setAttribute('data-fs-last',i.value)});
+  document.addEventListener('click',function(ev){
+    var rp=ev.target.closest('[data-fs-replay]');
+    if(rp){rp.closest('[data-fs-live]').querySelectorAll('.fsave[data-demo]').forEach(function(el){run(el,el.getAttribute('data-demo'),parseInt(el.getAttribute('data-delay')||'0',10))});return}
+    var rm=ev.target.closest('[data-fs-rm]');
+    if(rm){var on=!rm.classList.contains('on');rm.classList.toggle('on',on);rm.setAttribute('aria-checked',on);rm.closest('.screen').classList.toggle('fs-rm',on);return}
+    var tg=ev.target.closest('[data-fs-toggle]');
+    if(tg){var o=!tg.classList.contains('on');tg.classList.toggle('on',o);tg.setAttribute('aria-checked',o);var s=tg.parentNode.querySelector('.fsave');if(s)run(s,'saved',0);return}
+    var up=ev.target.closest('[data-fs-live] .item .btn.text');
+    if(up){var us=up.parentNode.querySelector('.fsave');if(us)run(us,'saved',0);return}
+    var hit=ev.target.closest('.fsave[data-state="error"] .fs-hit');
+    if(hit){var el=hit.closest('.fsave'),a=el.getAttribute('data-action')||'retry';
+      if(a==='retry')run(el,'saved',-300);
+      else if(a==='fix'){var inp=el.parentNode.querySelector('.ad-cell');if(inp)inp.focus()}
+      return}
+  });
+  window.fsRun=run;
+})();
+    </script>
+  </section>
+  <!--/fsave:component-->
 </section>
 </main>
 </div>
