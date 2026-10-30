@@ -22,3 +22,27 @@ export const PEOPLE_IDS = {
   jihDup: 'c2000000-0000-4000-8000-000000000108',
   severBlocked: 'c2000000-0000-4000-8000-000000000109',
 } as const
+
+/**
+ * Fixed ids of the customers seed (customers design §10.1, written by `customers.seed.ts`): the Novák family's desk
+ * profiles beside the test customer and the walk-in, the desk twin of test-customer-dup, Eva Svobodová's staff note and
+ * the expired support grant.
+ */
+export const CUSTOMER_IDS = {
+  jiriNovak: 'c2000000-0000-4000-8000-000000000301',
+  martaNovakova: 'c2000000-0000-4000-8000-000000000302',
+  janNovak: 'c2000000-0000-4000-8000-000000000303',
+  pavelNovak: 'c2000000-0000-4000-8000-000000000304',
+  martinNovak: 'c2000000-0000-4000-8000-000000000305',
+  tomasNovak: 'c2000000-0000-4000-8000-000000000306',
+  lukasNovak: 'c2000000-0000-4000-8000-000000000307',
+  hanaNovakova: 'c2000000-0000-4000-8000-000000000308',
+  lenkaNovakova: 'c2000000-0000-4000-8000-000000000309',
+  katerinaNovakova: 'c2000000-0000-4000-8000-000000000310',
+  petraNovakova: 'c2000000-0000-4000-8000-000000000311',
+  lucieNovakova: 'c2000000-0000-4000-8000-000000000312',
+  /** "Tomáš Černý": the desk profile sharing its phone with test-customer-dup (`PEOPLE_IDS.jihDup`). */
+  tomasCernyDesk: 'c2000000-0000-4000-8000-000000000313',
+  evaNote: 'c4000000-0000-4000-8000-000000000001',
+  expiredSupportGrant: 'c5000000-0000-4000-8000-000000000001',
+} as const

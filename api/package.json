@@ -27,6 +27,7 @@
     "migrations:run": "prisma migrate deploy",
     "migrations:show": "prisma migrate status",
     "seed": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/index.ts",
+    "seed:volume": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/volume.ts",
     "openapi:dump": "cross-env DOTENV_CONFIG_PATH=./test/config/.env.test ts-node -P tsconfig.test.json -r dotenv/config scripts/openapi-dump.ts"
   },
   "dependencies": {

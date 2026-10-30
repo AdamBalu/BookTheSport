@@ -8,6 +8,7 @@ import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prism
 import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
+import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
 import { seedPricing } from './pricing.seed'
 import { seedSite } from './site.seed'
@@ -60,6 +61,7 @@ async function seed(): Promise<void> {
     await seedCatalogue(client)
     await seedPricing(client)
     await seedBookings(client)
+    await seedCustomers(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -69,6 +71,19 @@ async function seed(): Promise<void> {
       ),
       customer_profile: await countPerCentre(client, (tx, centreId) =>
         tx.customerProfile.count({ where: { centreId } }),
+      ),
+      customer_profile_blocked: await countPerCentre(client, (tx, centreId) =>
+        tx.customerProfile.count({ where: { centreId, blockedAt: { not: null } } }),
+      ),
+      customer_profile_merged: await countPerCentre(client, (tx, centreId) =>
+        tx.customerProfile.count({ where: { centreId, mergedIntoId: { not: null } } }),
+      ),
+      customer_note: await countPerCentre(client, (tx, centreId) => tx.customerNote.count({ where: { centreId } })),
+      customer_duplicate_dismissal: await countPerCentre(client, (tx, centreId) =>
+        tx.customerDuplicateDismissal.count({ where: { centreId } }),
+      ),
+      centre_support_grant: await countPerCentre(client, (tx, centreId) =>
+        tx.supportGrant.count({ where: { centreId } }),
       ),
       customer_person: await countPerCentre(client, (tx, centreId) => tx.person.count({ where: { centreId } })),
       customer_consent: await countPerCentre(client, (tx, centreId) => tx.consentRecord.count({ where: { centreId } })),
