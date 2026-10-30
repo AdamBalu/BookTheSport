@@ -77,7 +77,7 @@ export const CreateCentreDialog = ({ open, onClose }: CreateCentreDialogProps) =
           })
           if (fieldErrors.length === 0) enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
         },
-        onSettled: refresh,
+        onSettled: () => void refresh(),
       },
     )
   })

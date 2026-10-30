@@ -17,7 +17,7 @@ type CentreRowMenuProps = {
 }
 
 // The ⋯ menu of a centre row (design §9): export, restore (a suspended centre only) and, while the centre has no
-// active administrator, an invitation. Export and restore stay disabled until their handlers are passed (T8).
+// active administrator, an invitation. An item without its handler renders disabled.
 export const CentreRowMenu = ({ centre, onExport, onRestore, onInvite }: CentreRowMenuProps) => {
   const { t } = useTranslation()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)

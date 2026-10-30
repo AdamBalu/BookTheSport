@@ -245,6 +245,10 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T7: create-dialog server errors: `CENTRE_SLUG_*` on the subdomain field, `CENTRE_DOMAIN_*` on the custom-domain field, `VALIDATION_FAILED` details on the field named by their leading property (copy `errors.VALIDATION_FAILED`), anything else a toast. A 201 with `adminStatus: none` gives a persistent warning toast pointing to "Pozvat správce".
 - T7: the table body and the stat tiles rise in with the shared stagger (mockup ENTER_SEL covers `.table tbody` and `.grid3`).
 - T7 (api follow-up): `PlatformMeDto.centreBaseDomain` (required) answers `PlatformCentresService.centreBaseDomain()`, the same first `CENTRE_BASE_DOMAINS` entry every `webHost` is built from, so the subdomain suffix in the create dialog cannot drift from the real address when `PLATFORM_HOST` and the base domain differ (supersedes the `PLATFORM_HOST`-minus-first-label line above).
+- T8: `RestoreDialog` polls in the submit's own continuation, not in an effect. `useRestoreRun` posts `POST /platform/restores`, then reads `getRestoresGetQueryOptions(id)` (`staleTime: 0`) through `queryClient.query` every 1.5 s (`RESTORE_POLL_MS`) until `completed` or `failed`. A ref plus the button's loading state make a second click a no-op; the api's `DATA_JOB_RUNNING` stays the backstop (Review Focus 3). While it runs, Zrušit, × and Escape are disabled (`AppDialog` `closeDisabled`).
+- T8: only `ready` snapshots are listed (one page of 100, filtered in render); the newest is preselected, as the mockup draws the first card selected. Date and time are on the centre's clock (`formatCalendarDate` + the new `formatClockTime`, two-digit hours as drawn); the size is decimal MB through `Intl` (one decimal under 10 MB, never under 0.1 MB, so the 495 KB jih archive reads "0,5 MB").
+- T8: shared extensions instead of local copies: `ChoiceGroup` is extracted from `ChoiceCards` (controlled `value`/`onChange`, `stacked`, `srOnlyLabel`; titles in tabular figures, mockup `.lbl.tnum`); `AppDialog` gains `width` (560 px, `mockupTokens.console.restoreDialogWidth`), `submittingLabel` and `closeDisabled`; `InfoNote` gains tone `warning` (canvas card, `warning.main` icon).
+- T8: "Exportovat data" is `useCentreExport` (toast "Export spuštěn", error toast from the code, then invalidates that centre's snapshot list). A finished or refused restore invalidates the centre list, the summary and that centre's snapshots (the `pre_restore` export appears there). `useCentresRefresh` now returns the `Promise.all` of its invalidations.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -272,6 +276,9 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T7: the sidebar "who" block keeps the sign-out button, as `StaffLayout` does; the mockup draws none. With it, "Správce platformy" ellipsises in the 232 px sidebar.
 - T7: states not drawn: "Stav systému" shows "Služba hlásí potíže" (warning colour, alert icon) when `GET /health` fails; an empty search or filter shows the inline `StateView` "Nic nenalezeno"; "Pozvat správce" opens a small `AppDialog` with one e-mail field (design §9).
 - T7: the ⋯ button's aria-label is "Další akce: <název centra>" (unique per row, as on the staff list) instead of the mockup's static "Další akce: export dat, obnovení ze zálohy".
+- T8: the mockup's `data-confirm="Obnovuji…"` swaps the label for a check and "Obnovuji…". The button shows the spinner beside "Obnovuji…" while the job runs (the existing data-confirm precedent is loading + toast; a check would claim a finished restore), then a success toast.
+- T8: states not drawn: loading (three skeleton cards shaped like the backup cards), no ready backup (a muted note pointing to "Exportovat data", "Obnovit data" disabled), list load error (a warning note). A failed job keeps the dialog open with the toast "Obnovení se nepodařilo. <errors.CODE>"; copy added for `INTERRUPTED`, `ARCHIVE_INVALID`, `COUNTS_MISMATCH`.
+- T8: `PlatformMeDto.centreBaseDomain` (b16b2b2) is added to the web's `/platform/me` mock fixture, because the regenerated type requires it and `ts:check` failed on HEAD without it.
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
@@ -291,6 +298,7 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T6: in the tests, `SESSION_LOCK` runs the same advisory-lock SQL on PGlite's one session, so it never contends there; cross-replica exclusion rests on real PostgreSQL (`WebHostsEnsureTask` ran live under it).
 - T7: "Pozastavit" acts on one click, without a confirmation (none drawn); "Obnovit provoz" undoes it.
 - T7: the list asks for 100 centres (the api allows 1000) and has no paging UI.
+- T8: the dialog cannot be closed while a restore runs; a reload of the page loses only the progress display (the job runs on and the list shows the outcome). The dialog never picks up a restore started elsewhere.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).

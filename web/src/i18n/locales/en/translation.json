@@ -210,7 +210,10 @@
     "DATA_JOB_RUNNING": "An export or restore is already running for this centre. Wait until it finishes.",
     "SNAPSHOT_NOT_READY": "This backup is not ready yet.",
     "SNAPSHOT_SCHEMA_MISMATCH": "This backup cannot be restored; it comes from another version of the system.",
-    "RESTORE_ACCOUNT_CONFLICT": "The backup cannot be restored; one of its accounts now belongs to someone else."
+    "RESTORE_ACCOUNT_CONFLICT": "The backup cannot be restored; one of its accounts now belongs to someone else.",
+    "INTERRUPTED": "The job was interrupted, for example by a server restart. Try again.",
+    "ARCHIVE_INVALID": "The backup is damaged or cannot be read.",
+    "COUNTS_MISMATCH": "The restored data did not match the backup, so nothing was changed."
   },
   "components": {
     "select": {
@@ -481,7 +484,8 @@
         "reactivated": "{{name}} is running again.",
         "created": "{{name}} is created. We sent the invitation to {{email}}.",
         "createdNoInvite": "The centre is created, but the invitation could not be sent. Try \"Invite an administrator\".",
-        "invited": "We sent the invitation to {{email}}."
+        "invited": "We sent the invitation to {{email}}.",
+        "exportStarted": "Export started"
       },
       "loadError": "The centres could not be loaded.",
       "empty": {
@@ -517,6 +521,25 @@
       "email": "Administrator's e-mail",
       "submit": "Send invitation",
       "note": "The administrator sets up two-factor sign-in on first sign-in."
+    },
+    "restore": {
+      "title": "Restore from backup · {{name}}",
+      "caption": "The centre's data is replaced with the state of the chosen backup. Before the restore we automatically back up the current state. Other centres are not affected.",
+      "list": "Backups",
+      "when": "{{date}} · {{time}}",
+      "detail": "{{kind}} · {{size}}",
+      "kind": {
+        "manual": "Manual export",
+        "pre_restore": "Before a restore",
+        "pre_import": "Before an import"
+      },
+      "empty": "There is no ready backup yet. Create one with \"Export data\".",
+      "loadError": "The backups could not be loaded.",
+      "warning": "The centre stays suspended. Once you have checked it, start it again with \"Resume\".",
+      "submit": "Restore data",
+      "submitting": "Restoring…",
+      "completed": "{{name}}'s data is restored. The centre stays suspended.",
+      "failed": "The restore failed. {{reason}}"
     }
   }
 }

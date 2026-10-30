@@ -8,10 +8,13 @@ import {
   centresListHandler,
   centresSummaryHandler,
   centreStatusHandler,
+  exportCentreFailsHandler,
+  exportCentreHandler,
   inviteAdminFailsHandler,
   inviteAdminHandler,
   jihRow,
   lipovaRow,
+  snapshotsListHandler,
 } from 'src/test/mocks/platform.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -124,7 +127,7 @@ describe('CentresView', () => {
 
     const active = await openRowMenu(user, 'Sportcentrum Jih')
     expect(within(active).queryByRole('menuitem', { name: 'Invite an administrator' })).not.toBeInTheDocument()
-    expect(within(active).getByRole('menuitem', { name: 'Export data' })).toHaveAttribute('aria-disabled', 'true')
+    expect(within(active).getByRole('menuitem', { name: 'Export data' })).not.toHaveAttribute('aria-disabled')
     expect(within(active).getByRole('menuitem', { name: /Restore from backup/ })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -174,5 +177,39 @@ describe('CentresView', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }))
 
     expect(await screen.findByText('The centre already has an active administrator.')).toBeInTheDocument()
+  })
+
+  it('starts an export from the row menu, and says when another data job runs', async () => {
+    const exports: string[] = []
+    server.use(exportCentreHandler((id) => exports.push(id)))
+    const user = renderCentres()
+
+    await user.click(within(await openRowMenu(user, 'Sportcentrum Jih')).getByRole('menuitem', { name: 'Export data' }))
+
+    expect(await screen.findByText('Export started')).toBeInTheDocument()
+    expect(exports).toEqual([jihRow.id])
+
+    server.use(exportCentreFailsHandler(409, 'DATA_JOB_RUNNING'))
+    await user.click(within(await openRowMenu(user, 'Sportcentrum Jih')).getByRole('menuitem', { name: 'Export data' }))
+
+    expect(
+      await screen.findByText('An export or restore is already running for this centre. Wait until it finishes.'),
+    ).toBeInTheDocument()
+  })
+
+  it('opens the restore dialog of a suspended centre', async () => {
+    server.use(snapshotsListHandler())
+    const user = renderCentres()
+
+    await user.click(
+      within(await openRowMenu(user, 'Tenisový klub Lipová')).getByRole('menuitem', { name: 'Restore from backup' }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Restore from backup · Tenisový klub Lipová' })
+    expect(await within(dialog).findByRole('radiogroup', { name: 'Backups' })).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   })
 })

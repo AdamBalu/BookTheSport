@@ -10,10 +10,15 @@ import { centreMeta } from './centre.format'
 import { CentreRowMenu } from './CentreRowMenu'
 import { CentreStatusAction } from './CentreStatusAction'
 import { RowActions, StaggerBody, TwoLines } from './CentresView.styles'
+import { useCentreExport } from './useCentreExport'
 
 import type { PlatformCentreDto } from 'src/api/model'
 
-type CentresTableProps = { centres: PlatformCentreDto[]; onInvite: (centre: PlatformCentreDto) => void }
+type CentresTableProps = {
+  centres: PlatformCentreDto[]
+  onInvite: (centre: PlatformCentreDto) => void
+  onRestore: (centre: PlatformCentreDto) => void
+}
 
 const Status = ({ centre }: { centre: PlatformCentreDto }) => {
   const { t, i18n } = useTranslation()
@@ -35,8 +40,9 @@ const Status = ({ centre }: { centre: PlatformCentreDto }) => {
 }
 
 // The centres of screen-platform-centres: name with its configuration, booking domain, status, actions.
-export const CentresTable = ({ centres, onInvite }: CentresTableProps) => {
+export const CentresTable = ({ centres, onInvite, onRestore }: CentresTableProps) => {
   const { t } = useTranslation()
+  const exportCentre = useCentreExport()
   const settled = useSettled()
   return (
     <TableFrame>
@@ -74,6 +80,12 @@ export const CentresTable = ({ centres, onInvite }: CentresTableProps) => {
                   <CentreStatusAction centre={centre} />
                   <CentreRowMenu
                     centre={centre}
+                    onExport={() => {
+                      exportCentre(centre)
+                    }}
+                    onRestore={() => {
+                      onRestore(centre)
+                    }}
                     onInvite={() => {
                       onInvite(centre)
                     }}

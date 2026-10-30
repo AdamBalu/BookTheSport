@@ -1,8 +1,10 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Dialog, IconButton, Typography } from '@mui/material'
+import { Button, IconButton, Typography } from '@mui/material'
 
-import { Actions, Header, SecondaryButton, Surface, WideDialog } from './AppDialog.styles'
+import { mockupTokens } from 'src/app/tokens'
+
+import { Actions, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
 import { CloseIcon } from './icons/icons'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
@@ -15,12 +17,16 @@ type AppDialogProps = {
   submitLabel: string
   submitting: boolean
   submitDisabled?: boolean
+  submittingLabel?: string
+  closeDisabled?: boolean
   wide?: boolean
+  width?: number
   children: ReactNode
 }
 
 // A form dialog: title with a close button, the fields, then Zrušit and the one filled action (mockup .dialog);
-// `wide` is the 600 px dialog of a long text.
+// `wide` is the 600 px dialog of a long text, `width` one the mockup sizes itself. `submittingLabel` keeps the
+// action's progress readable beside its spinner (mockup data-confirm); `closeDisabled` holds the dialog open meanwhile.
 export const AppDialog = ({
   open,
   onClose,
@@ -29,30 +35,43 @@ export const AppDialog = ({
   submitLabel,
   submitting,
   submitDisabled = false,
+  submittingLabel,
+  closeDisabled = false,
   wide = false,
+  width,
   children,
 }: AppDialogProps) => {
   const { t } = useTranslation()
   const titleId = useId()
-  const Frame = wide ? WideDialog : Dialog
+  const paperWidth = width ?? (wide ? mockupTokens.editor.textDialogWidth : undefined)
+  const close = () => {
+    if (!closeDisabled) onClose()
+  }
+  const progress = submitting && submittingLabel !== undefined
   return (
-    <Frame open={open} onClose={onClose} aria-labelledby={titleId} fullWidth>
+    <Frame open={open} onClose={close} aria-labelledby={titleId} fullWidth paperWidth={paperWidth}>
       <Surface noValidate onSubmit={onSubmit}>
         <Header>
           <Typography id={titleId} variant="h2" component="h2">
             {title}
           </Typography>
-          <IconButton aria-label={t('common.action.close')} onClick={onClose}>
+          <IconButton aria-label={t('common.action.close')} onClick={onClose} disabled={closeDisabled}>
             <CloseIcon />
           </IconButton>
         </Header>
         {children}
         <Actions>
-          <SecondaryButton size="small" onClick={onClose}>
+          <SecondaryButton size="small" onClick={onClose} disabled={closeDisabled}>
             {t('common.action.cancel')}
           </SecondaryButton>
-          <Button type="submit" size="small" loading={submitting} disabled={submitDisabled}>
-            {submitLabel}
+          <Button
+            type="submit"
+            size="small"
+            loading={submitting}
+            loadingPosition={progress ? 'start' : 'center'}
+            disabled={submitDisabled}
+          >
+            {progress ? submittingLabel : submitLabel}
           </Button>
         </Actions>
       </Surface>

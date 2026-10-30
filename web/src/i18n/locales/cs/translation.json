@@ -212,7 +212,10 @@
     "DATA_JOB_RUNNING": "U tohoto centra už běží export nebo obnovení. Počkejte, až doběhne.",
     "SNAPSHOT_NOT_READY": "Tato záloha ještě není připravená.",
     "SNAPSHOT_SCHEMA_MISMATCH": "Tuto zálohu nelze obnovit, pochází z jiné verze systému.",
-    "RESTORE_ACCOUNT_CONFLICT": "Zálohu nelze obnovit, jeden z jejích účtů mezitím patří někomu jinému."
+    "RESTORE_ACCOUNT_CONFLICT": "Zálohu nelze obnovit, jeden z jejích účtů mezitím patří někomu jinému.",
+    "INTERRUPTED": "Úloha byla přerušena, například restartem serveru. Zkuste to znovu.",
+    "ARCHIVE_INVALID": "Záloha je poškozená nebo ji nelze přečíst.",
+    "COUNTS_MISMATCH": "Obnovená data neodpovídají záloze, proto jsme nic nezměnili."
   },
   "components": {
     "select": {
@@ -487,7 +490,8 @@
         "reactivated": "Centrum {{name}} je znovu v provozu.",
         "created": "Centrum {{name}} je vytvořené. Pozvánku jsme poslali na {{email}}.",
         "createdNoInvite": "Centrum je vytvořené, pozvánku se ale nepodařilo odeslat. Zkuste „Pozvat správce“.",
-        "invited": "Pozvánku jsme poslali na {{email}}."
+        "invited": "Pozvánku jsme poslali na {{email}}.",
+        "exportStarted": "Export spuštěn"
       },
       "loadError": "Centra se nepodařilo načíst.",
       "empty": {
@@ -523,6 +527,25 @@
       "email": "E-mail správce",
       "submit": "Poslat pozvánku",
       "note": "Správce si při prvním přihlášení nastaví dvoufázové ověření."
+    },
+    "restore": {
+      "title": "Obnovit ze zálohy · {{name}}",
+      "caption": "Data centra se nahradí stavem ze zvolené zálohy. Před obnovením vytvoříme automaticky zálohu současného stavu. Ostatních center se obnovení netýká.",
+      "list": "Zálohy",
+      "when": "{{date}} · {{time}}",
+      "detail": "{{kind}} · {{size}}",
+      "kind": {
+        "manual": "Ruční export",
+        "pre_restore": "Před obnovením",
+        "pre_import": "Před importem"
+      },
+      "empty": "Zatím tu není žádná připravená záloha. Vytvoříte ji položkou „Exportovat data“.",
+      "loadError": "Zálohy se nepodařilo načíst.",
+      "warning": "Centrum zůstane pozastavené. Po kontrole ho znovu spustíte tlačítkem „Obnovit provoz“.",
+      "submit": "Obnovit data",
+      "submitting": "Obnovuji…",
+      "completed": "Data centra {{name}} jsou obnovená. Centrum zůstává pozastavené.",
+      "failed": "Obnovení se nepodařilo. {{reason}}"
     }
   }
 }

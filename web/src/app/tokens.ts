@@ -164,8 +164,9 @@ export const mockupTokens = {
     photoInset: 6,
     photoOrderInset: 8,
   },
-  // The platform console (screen-platform-centres): the search field, the row menu and the subdomain input.
-  console: { searchMaxWidth: 420, menuWidth: 280, subdomainMaxWidth: 260 },
+  // The platform console (screen-platform-centres): the search field, the row menu, the subdomain input and the
+  // restore dialog.
+  console: { searchMaxWidth: 420, menuWidth: 280, subdomainMaxWidth: 260, restoreDialogWidth: 560 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
 } as const

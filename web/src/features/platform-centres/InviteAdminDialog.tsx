@@ -45,7 +45,7 @@ export const InviteAdminDialog = ({ centre, onClose }: InviteAdminDialogProps) =
           close()
         },
         onError: (error) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
-        onSettled: refresh,
+        onSettled: () => void refresh(),
       },
     )
   })

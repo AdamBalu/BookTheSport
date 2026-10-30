@@ -15,6 +15,7 @@ import { CentresTableSkeleton } from './CentresTableSkeleton'
 import { Chip, Chips, PrivacyNote, SearchField, Toolbar } from './CentresView.styles'
 import { CreateCentreDialog } from './CreateCentreDialog'
 import { InviteAdminDialog } from './InviteAdminDialog'
+import { RestoreDialog } from './RestoreDialog'
 
 import type { CentreStatus, PlatformCentreDto } from 'src/api/model'
 
@@ -32,6 +33,7 @@ export const CentresView = () => {
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [creating, setCreating] = useState(false)
   const [inviting, setInviting] = useState<PlatformCentreDto | null>(null)
+  const [restoring, setRestoring] = useState<PlatformCentreDto | null>(null)
   const query = search.trim()
   const centres = usePlatformCentresGetAll(
     {
@@ -122,7 +124,7 @@ export const CentresView = () => {
             message={t('platform.centres.empty.body')}
           />
         ) : (
-          <CentresTable centres={centres.data.data} onInvite={setInviting} />
+          <CentresTable centres={centres.data.data} onInvite={setInviting} onRestore={setRestoring} />
         ))}
       <PrivacyNote tone="accent">
         <ShieldIcon />
@@ -138,6 +140,12 @@ export const CentresView = () => {
         centre={inviting}
         onClose={() => {
           setInviting(null)
+        }}
+      />
+      <RestoreDialog
+        centre={restoring}
+        onClose={() => {
+          setRestoring(null)
         }}
       />
     </>

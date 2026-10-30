@@ -32,7 +32,7 @@ export const CentreStatusAction = ({ centre }: { centre: PlatformCentreDto }) =>
               enqueueSnackbar(t(key, { name: centre.name }), { variant: 'success' })
             },
             onError: (error) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
-            onSettled: refresh,
+            onSettled: () => void refresh(),
           },
         )
       }}

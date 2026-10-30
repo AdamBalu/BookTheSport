@@ -2,7 +2,6 @@ import { Button, Dialog } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
 
 // Mockup .dialog: the title row, the content and the actions 20 px apart (the paper itself is themed).
 export const Surface = styled('form')(({ theme }) => ({
@@ -33,4 +32,7 @@ export const SecondaryButton = styled(Button)(({ theme }) => ({
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
 }))
 
-export const WideDialog = styled(Dialog)({ '& .MuiDialog-paper': { maxWidth: mockupTokens.editor.textDialogWidth } })
+// A dialog whose width the mockup sets itself (.dialog style="width:…"); without one the theme's 520 px.
+export const Frame = styled(Dialog, { shouldForwardProp: (prop) => prop !== 'paperWidth' })<{ paperWidth?: number }>(
+  ({ paperWidth }) => (paperWidth === undefined ? {} : { '& .MuiDialog-paper': { maxWidth: paperWidth } }),
+)

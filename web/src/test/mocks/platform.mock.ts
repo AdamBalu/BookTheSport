@@ -3,7 +3,11 @@ import { http, HttpResponse } from 'msw'
 import { failure, isAuthorized, unauthorized } from './respond'
 
 import type {
+  CentreRestoreDto,
+  CentreSnapshotDto,
+  CentreSnapshotPage,
   CreateCentreDto,
+  CreateRestoreDto,
   ErrorCode,
   PlatformCentreDto,
   PlatformCentrePage,
@@ -16,8 +20,15 @@ const ME_URL = `${PLATFORM_URL}/me`
 const CENTRES_URL = `${PLATFORM_URL}/centres`
 const SUMMARY_URL = `${CENTRES_URL}/summary`
 const CENTRE_URL = `${CENTRES_URL}/:centreId`
+const SNAPSHOTS_URL = `${CENTRE_URL}/snapshots`
+const RESTORES_URL = `${PLATFORM_URL}/restores`
 
-const platformAdminMe: PlatformMeDto = { email: 'provoz@bookthesport.test', firstName: null, lastName: null }
+const platformAdminMe: PlatformMeDto = {
+  email: 'provoz@bookthesport.test',
+  firstName: null,
+  lastName: null,
+  centreBaseDomain: 'bookthesport.test',
+}
 
 const centre = (id: string, fields: Partial<PlatformCentreDto>): PlatformCentreDto => ({
   id: `a1b2c3d4-0000-4000-8000-00000000000${id}`,
@@ -145,3 +156,101 @@ export const inviteAdminHandler = (onInvite: (id: string, body: unknown) => void
 
 export const inviteAdminFailsHandler = (status: number, code: ErrorCode) =>
   http.post(`${CENTRE_URL}/admin-invitation`, () => failure(status, code))
+
+const snapshot = (id: string, fields: Partial<CentreSnapshotDto>): CentreSnapshotDto => ({
+  id: `b2c3d4e5-0000-4000-8000-00000000000${id}`,
+  kind: 'manual',
+  status: 'ready',
+  byteSize: null,
+  createdAt: '2026-10-29T21:10:00.000Z',
+  finishedAt: '2026-10-29T21:11:00.000Z',
+  expiresAt: '2026-11-28T21:11:00.000Z',
+  failureCode: null,
+  ...fields,
+})
+
+// Mirrors the restore dialog of screen-platform-centres (Prague clock), newest first, plus a running export, a
+// failed one and an expired one, which the dialog never offers.
+export const lipovaSnapshots = [
+  snapshot('7', { status: 'running', createdAt: '2026-10-30T08:00:00.000Z', finishedAt: null, expiresAt: null }),
+  snapshot('1', { byteSize: 48_000_000, createdAt: '2026-10-29T21:10:00.000Z' }),
+  snapshot('8', { status: 'failed', createdAt: '2026-10-20T08:00:00.000Z', failureCode: 'INTERRUPTED' }),
+  snapshot('2', { byteSize: 46_000_000, createdAt: '2026-10-15T06:00:00.000Z' }),
+  snapshot('3', { kind: 'pre_restore', byteSize: 45_000_000, createdAt: '2026-10-01T16:42:00.000Z' }),
+  snapshot('9', { status: 'expired', createdAt: '2026-09-01T08:00:00.000Z' }),
+]
+
+/** GET /platform/centres/:id/snapshots answers `snapshots` for every centre; `onQuery` sees the centre and query. */
+export const snapshotsListHandler = (
+  snapshots: CentreSnapshotDto[] = lipovaSnapshots,
+  onQuery: (centreId: string, params: URLSearchParams) => void = () => undefined,
+) =>
+  http.get(SNAPSHOTS_URL, ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onQuery(String(params.centreId), new URL(request.url).searchParams)
+    return HttpResponse.json<CentreSnapshotPage>({
+      data: snapshots,
+      pageSize: 100,
+      pageNumber: 0,
+      pageCount: 1,
+      total: snapshots.length,
+    })
+  })
+
+/** POST /platform/centres/:id/snapshots hands the id to `onCall` and answers the running export (202). */
+export const exportCentreHandler = (onCall: (id: string) => void) =>
+  http.post(SNAPSHOTS_URL, ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onCall(String(params.centreId))
+    return HttpResponse.json<CentreSnapshotDto>(
+      snapshot('6', { status: 'running', createdAt: '2026-10-30T09:00:00.000Z', finishedAt: null, expiresAt: null }),
+      { status: 202 },
+    )
+  })
+
+export const exportCentreFailsHandler = (status: number, code: ErrorCode) =>
+  http.post(SNAPSHOTS_URL, () => failure(status, code))
+
+const restoreJob = (fields: Partial<CentreRestoreDto>): CentreRestoreDto => ({
+  id: 'c3d4e5f6-0000-4000-8000-000000000001',
+  centreId: lipovaRow.id,
+  snapshotId: '',
+  status: 'running',
+  failureCode: null,
+  createdAt: '2026-10-30T09:00:00.000Z',
+  finishedAt: null,
+  ...fields,
+})
+
+/**
+ * POST /platform/restores answers a running job (202) and hands the body to `onStart`; GET /platform/restores/:id
+ * then answers `polls` one by one (the last one repeats) and hands each poll's id to `onPoll`.
+ */
+export const restoreHandlers = (
+  polls: Pick<CentreRestoreDto, 'status' | 'failureCode'>[],
+  onStart: (body: CreateRestoreDto) => void = () => undefined,
+  onPoll: (id: string) => void = () => undefined,
+) => {
+  let poll = 0
+  let snapshotId = ''
+  return [
+    http.post(RESTORES_URL, async ({ request }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      const body = (await request.json()) as CreateRestoreDto
+      snapshotId = body.snapshotId
+      onStart(body)
+      return HttpResponse.json<CentreRestoreDto>(restoreJob({ snapshotId }), { status: 202 })
+    }),
+    http.get(`${RESTORES_URL}/:restoreId`, ({ request, params }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      onPoll(String(params.restoreId))
+      const answer = polls[Math.min(poll, polls.length - 1)] ?? { status: 'running', failureCode: null }
+      poll += 1
+      const finishedAt = answer.status === 'running' ? null : '2026-10-30T09:01:00.000Z'
+      return HttpResponse.json<CentreRestoreDto>(restoreJob({ snapshotId, ...answer, finishedAt }))
+    }),
+  ]
+}
+
+export const restoreStartFailsHandler = (status: number, code: ErrorCode) =>
+  http.post(RESTORES_URL, () => failure(status, code))
