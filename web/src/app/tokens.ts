@@ -276,6 +276,11 @@ export const mockupTokens = {
     timeColumns: 5,
     timeColumnsTablet: 10,
     timeMinDesktop: 72,
+    // From 1800 px the times grow with the calendar: larger targets beside the court names.
+    timeMinWide: 96,
+    timeHeightWide: 56,
+    timeSizeWide: 16,
+    timeCheckWide: 16,
     timeCheck: 14,
     fullCourtWeight: 500,
     foldOverRows: 3,

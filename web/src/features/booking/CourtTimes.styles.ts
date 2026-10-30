@@ -5,7 +5,9 @@ import { pressable, staggeredEnter, trackHover } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-const { booking, space } = mockupTokens
+const { booking, calendar, space } = mockupTokens
+
+const WIDE = `@media (min-width: ${px(calendar.wideFrom)})`
 
 const courtGrid = (theme: Theme) => ({
   display: 'grid',
@@ -47,6 +49,7 @@ export const CourtHead = styled('div', { shouldForwardProp: (prop) => prop !== '
     ...(beside
       ? {
           minHeight: tokens.space.minTarget,
+          [WIDE]: { minHeight: booking.timeHeightWide },
           flexDirection: 'column',
           alignItems: 'flex-start',
           justifyContent: 'center',
@@ -87,7 +90,10 @@ export const TimesGrid = styled('div', { shouldForwardProp: (prop) => prop !== '
     display: 'grid',
     gap: theme.spacing((beside ? booking.timeGapDesktop : booking.timeGap) / 2),
     ...(beside
-      ? { gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.timeMinDesktop)}, 1fr))` }
+      ? {
+          gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.timeMinDesktop)}, 1fr))`,
+          [WIDE]: { gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.timeMinWide)}, 1fr))` },
+        }
       : {
           gridTemplateColumns: `repeat(${String(booking.timeColumns)}, minmax(0, 1fr))`,
           [theme.breakpoints.up('sm')]: {
@@ -118,5 +124,10 @@ export const TimeChip = styled(ButtonBase)(({ theme }) => ({
     color: theme.vars.palette.primary.contrastText,
   },
   '&.Mui-disabled': { opacity: space.disabledOpacity },
+  [WIDE]: {
+    height: booking.timeHeightWide,
+    fontSize: booking.timeSizeWide,
+    '& svg': { fontSize: booking.timeCheckWide },
+  },
   ...focusRing(theme),
 }))
