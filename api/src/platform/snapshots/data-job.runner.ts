@@ -118,7 +118,8 @@ export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationS
 
 /**
  * For a reactivation (`PlatformCentresService`): 409 `DATA_JOB_RUNNING` while a restore of the centre runs. Takes the
- * data-job lock, so it cannot interleave with a restore's start; pass 2 also locks the centre row `FOR UPDATE`.
+ * data-job lock, so it cannot interleave with a restore's start. The caller holds the centre row `FOR UPDATE` first,
+ * the lock order of pass 2 (centre row, then data-job lock).
  */
 export async function assertNoRunningRestore(tx: PlatformTx, centreId: string): Promise<void> {
   await lockCentreData(tx, centreId)

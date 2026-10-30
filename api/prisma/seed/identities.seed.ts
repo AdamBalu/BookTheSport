@@ -53,6 +53,14 @@ const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName
 const SIGNED_IN_AT = new Date('2026-10-29T07:30:00.000Z')
 const ACTIVATED_AT = new Date('2026-10-01T09:00:00.000Z')
 const INVITED_AT = new Date('2026-10-28T10:00:00.000Z')
+const DAY_MS = 86_400_000
+const HOUR_MS = 3_600_000
+/**
+ * The pending invitation (test-invited-reception) must stay within the invitation lifespan, or the staff-role
+ * reconciler revokes its `staff` (ADR-0035 draft). One hour before the start of today (UTC): every run on the same day
+ * writes the same value, and it is never older than 25 hours.
+ */
+export const PENDING_INVITED_AT = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS - HOUR_MS)
 const CONSENTED_AT = new Date('2026-10-01T09:05:00.000Z')
 
 interface StaffSeed {
@@ -98,7 +106,7 @@ const JIH_STAFF: readonly StaffSeed[] = [
     role: StaffRole.reception,
     canRefund: false,
     canExport: false,
-    invitationSentAt: INVITED_AT,
+    invitationSentAt: PENDING_INVITED_AT,
     activatedAt: null,
     lastSignInAt: null,
   },

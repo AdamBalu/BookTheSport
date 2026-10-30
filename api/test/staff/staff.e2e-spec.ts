@@ -3,7 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
-import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
+import { PENDING_INVITED_AT, seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
 import { KeycloakAdminModule } from '../../src/apis/keycloak-admin/keycloak-admin.module'
 import { KeycloakAdminService } from '../../src/apis/keycloak-admin/keycloak-admin.service'
 import { Access } from '../../src/auth/authorization/access.decorator'
@@ -85,6 +85,7 @@ const SEEDED = {
     lastName: null,
     twoFactorActive: false,
     lastSignInAt: null,
+    invitationSentAt: PENDING_INVITED_AT.toISOString(),
   }),
   receptionRefund: seededMember('test-reception-refund', 'ReceptionRefund', { canRefund: true, canExport: true }),
   reception: seededMember('test-reception', 'Reception', {}),
@@ -144,7 +145,7 @@ describe('StaffController', () => {
         .get(jih(`/${TX_PROBE}`))
         .set(admin())
         .expect(200)
-      expect(keycloakAdminFake.calls).toEqual([{ operation: 'getUser', txActive: true }])
+      expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: true }])
     })
   })
 
@@ -223,11 +224,14 @@ describe('StaffController', () => {
         },
       ])
       expect(keycloakAdminFake.calls.map((call) => call.operation)).toEqual([
-        'findUserByEmail',
-        'createUser',
-        'grantStaffRole',
-        'grantStaffRole',
-        'sendSetupEmail',
+        'GET /users',
+        'POST /users',
+        'GET /users/:id/role-mappings/realm/available',
+        'POST /users/:id/role-mappings/realm',
+        // Granted again after the membership commit (ADR-0035 draft): already held, so read only.
+        'GET /users/:id/role-mappings/realm/available',
+        'GET /users/:id/role-mappings/realm/composite',
+        'PUT /users/:id/execute-actions-email',
       ])
       expectNoTransactionDuringKeycloakCalls()
 
@@ -274,7 +278,7 @@ describe('StaffController', () => {
       // The names the admin typed, never the ones the account registered (GDPR, review of T5).
       expect(res.body).toMatchObject({ firstName: 'Jana', lastName: 'Nováková', email: 'test-customer@example.com' })
 
-      expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('createUser')
+      expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('POST /users')
       expect(keycloakAdminFake.users.get(TEST_IDENTITIES['test-customer'].subject)?.realmRoles).toEqual(['staff'])
       // Verified, with a password: only the OTP set-up.
       expect(keycloakAdminFake.setupEmails.map((mail) => mail.actions)).toEqual([['CONFIGURE_TOTP']])
@@ -309,11 +313,13 @@ describe('StaffController', () => {
         .set(admin())
         .send({ ...invitation, email: 'unverified@example.com' })
       expect(res.status).toBe(201)
-      expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('createUser')
+      expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain('POST /users')
       // Deleted password first, both before the role grant.
       expect(keycloakAdminFake.deletedCredentials).toEqual(['password', 'otp'])
       const operations = keycloakAdminFake.calls.map((call) => call.operation)
-      expect(operations.lastIndexOf('deleteCredential')).toBeLessThan(operations.indexOf('grantStaffRole'))
+      expect(operations.lastIndexOf('DELETE /users/:id/credentials/:credentialId')).toBeLessThan(
+        operations.indexOf('POST /users/:id/role-mappings/realm'),
+      )
       expect(keycloakAdminFake.users.get(user.id)?.credentials).toEqual([])
       expect(keycloakAdminFake.setupEmails).toEqual([
         expect.objectContaining({ userId: user.id, actions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP', 'VERIFY_EMAIL'] }),
@@ -338,7 +344,7 @@ describe('StaffController', () => {
         code: 'STAFF_ACCOUNT_DISABLED',
         message: 'The account with this e-mail address is disabled.',
       })
-      expect(keycloakAdminFake.calls.map((call) => call.operation)).toEqual(['findUserByEmail'])
+      expect(keycloakAdminFake.calls.map((call) => call.operation)).toEqual(['GET /users'])
     })
 
     it('reads the user again when it was created concurrently (Keycloak 409 on create)', async () => {
@@ -348,9 +354,9 @@ describe('StaffController', () => {
       const user = keycloakAdminFake.findByEmail('eva.nova@example.com')
       expect(user?.firstName).toBe('Raced')
       expect(keycloakAdminFake.calls.map((call) => call.operation).slice(0, 3)).toEqual([
-        'findUserByEmail',
-        'createUser',
-        'findUserByEmail',
+        'GET /users',
+        'POST /users',
+        'GET /users',
       ])
       expect(res.body).toMatchObject({ firstName: 'Eva', lastName: 'Nová', invitationSentAt: expect.any(String) })
     })
@@ -555,6 +561,47 @@ describe('StaffController', () => {
       await api().get(jih(STAFF)).set(getAuthHeader('test-reception')).expect(200)
     })
 
+    describe('a reactivation grants the realm role staff again after the commit (ADR-0035 draft)', () => {
+      const patchReception = async (body: Record<string, unknown>) =>
+        api()
+          .patch(jih(member((await memberOf('test-reception')).id)))
+          .set(admin())
+          .send(body)
+
+      beforeEach(async () => {
+        expect((await patchReception({ deactivated: true })).status).toBe(200)
+        // The nightly reconciler revoked the role of the deactivated member.
+        const user = keycloakAdminFake.users.get(TEST_IDENTITIES['test-reception'].subject)
+        if (user) user.realmRoles = []
+        keycloakAdminFake.calls = []
+      })
+
+      it('grants it with no transaction open, and only on the transition', async () => {
+        const reactivated = await patchReception({ deactivated: false })
+        expect(reactivated.status).toBe(200)
+        expect(reactivated.body.deactivatedAt).toBeNull()
+        expect(keycloakAdminFake.users.get(TEST_IDENTITIES['test-reception'].subject)?.realmRoles).toEqual(['staff'])
+        expect(keycloakAdminFake.calls.map((call) => call.operation)).toEqual([
+          'GET /users/:id/role-mappings/realm/available',
+          'POST /users/:id/role-mappings/realm',
+        ])
+        expectNoTransactionDuringKeycloakCalls()
+
+        // Other changes, and a member already active, make no Keycloak call.
+        keycloakAdminFake.calls = []
+        expect((await patchReception({ deactivated: false, canRefund: true })).status).toBe(200)
+        expect(keycloakAdminFake.calls).toEqual([])
+      })
+
+      it('answers the reactivation even when the grant fails (the reconciler grants it later)', async () => {
+        keycloakAdminFake.down = true
+        const reactivated = await patchReception({ deactivated: false })
+        expect(reactivated.status).toBe(200)
+        expect(reactivated.body.deactivatedAt).toBeNull()
+        expect((await memberOf('test-reception')).deactivatedAt).toBeNull()
+      })
+    })
+
     it('answers 409 LAST_CENTRE_ADMIN when the only active admin would demote or deactivate themselves', async () => {
       const { id } = await memberOf('test-centre-admin')
       await expectSelfDemotionRefused(id, 'LAST_CENTRE_ADMIN', 'The centre must keep at least one active centre admin.')
@@ -644,7 +691,7 @@ describe('StaffController', () => {
       ])
       expectNoTransactionDuringKeycloakCalls()
       const row = await memberOf('test-invited-reception')
-      expect(row.invitationSentAt?.getTime()).toBeGreaterThan(new Date(INVITED_AT).getTime())
+      expect(row.invitationSentAt?.getTime()).toBeGreaterThan(PENDING_INVITED_AT.getTime())
       expect(row.updatedBy).toBe((await accountOf('test-centre-admin')).id)
     })
 
@@ -675,7 +722,7 @@ describe('StaffController', () => {
         .set(admin())
       expect(res.status).toBe(409)
       expect(res.body.code).toBe('STAFF_ACCOUNT_DISABLED')
-      expect((await memberOf('test-invited-reception')).invitationSentAt?.toISOString()).toBe(INVITED_AT)
+      expect((await memberOf('test-invited-reception')).invitationSentAt).toEqual(PENDING_INVITED_AT)
     })
 
     it('answers 409 STAFF_ALREADY_ACTIVE for a member who already signed in with 2FA', async () => {
@@ -715,7 +762,7 @@ describe('StaffController', () => {
         .set(admin())
       expect(res.status).toBe(503)
       expect(res.body).toEqual({ statusCode: 503, code: 'IDENTITY_UNAVAILABLE', message: 'Service unavailable.' })
-      expect((await memberOf('test-invited-reception')).invitationSentAt?.toISOString()).toBe(INVITED_AT)
+      expect((await memberOf('test-invited-reception')).invitationSentAt).toEqual(PENDING_INVITED_AT)
     })
   })
 })

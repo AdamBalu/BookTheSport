@@ -59,13 +59,18 @@ export enum KeycloakRequiredActionEnum {
   VERIFY_EMAIL = 'VERIFY_EMAIL',
 }
 
-/** What `revokeStaffRole` found and did (ADR-0035 draft). */
-export enum StaffRoleRevocationEnum {
+/** What the staff-role reconciliation found and did for one account (ADR-0035 draft). */
+export enum StaffRoleOutcomeEnum {
   REVOKED = 'revoked',
-  /** The user holds no `staff`, directly or through a composite. */
+  GRANTED = 'granted',
+  /** A keeping membership, and the role already effective. */
+  HELD = 'held',
+  /** No keeping membership, and no `staff` held, directly or through a composite. */
   NOT_HELD = 'not_held',
-  /** Never touched: a platform admin holds `staff` through `platform_admin`. */
+  /** Never revoked: a platform admin holds `staff` through `platform_admin`. */
   PLATFORM_ADMIN = 'platform_admin',
   /** Held only through a group or another composite, which the service account cannot change. */
   INHERITED = 'inherited',
+  /** Deleted in Keycloak: nothing to grant or revoke. */
+  NOT_FOUND = 'not_found',
 }

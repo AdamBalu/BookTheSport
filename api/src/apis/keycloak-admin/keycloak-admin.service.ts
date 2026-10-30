@@ -1,5 +1,5 @@
 import { HttpService } from '@nestjs/axios'
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
+import { HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { AxiosRequestConfig, AxiosResponse, isAxiosError } from 'axios'
 import { firstValueFrom } from 'rxjs'
 
@@ -7,6 +7,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { AppConfigService } from '../../config/app-config.service'
 import { CustomLogger } from '../../logging/logger.service'
+import { SESSION_LOCK, SessionLock } from '../../prisma/session-lock'
 import { webOriginOf } from '../../utils/web-origin.utils'
 import {
   KeycloakClientRepresentation,
@@ -16,7 +17,7 @@ import {
   KeycloakUser,
   KeycloakUserRepresentation,
   NewKeycloakUser,
-  StaffRoleRevocationEnum,
+  StaffRoleOutcomeEnum,
 } from './keycloak-admin.dto'
 import { KeycloakAdminMapper } from './keycloak-admin.mapper'
 import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
@@ -25,9 +26,12 @@ import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
 const STAFF_ROLE = 'staff'
 /** Its holders hold `staff` through it (a composite) and are never revoked (ADR-0035 draft). */
 const PLATFORM_ADMIN_ROLE = 'platform_admin'
-/** Writes of the web client per `ensureWebRedirectHosts`: another replica's concurrent `PUT` can drop ours. */
+/** Writes of the web client per `ensureWebRedirectHosts`: a write by anything outside the lock can drop ours. */
 const MAX_WEB_CLIENT_WRITES = 3
+/** The session lock that serialises the web client's read-merge-write across replicas. */
+const WEB_CLIENT_LOCK = 'keycloak-web-client-redirects'
 const SECONDS_PER_HOUR = 3_600
+const USER_NOT_FOUND = 'The user was not found in the identity provider.'
 /** Plain number: axios statuses are numbers, not `HttpStatus` members. */
 const CONFLICT: number = HttpStatus.CONFLICT
 
@@ -56,6 +60,7 @@ export class KeycloakAdminService {
     private readonly mapper: KeycloakAdminMapper,
     private readonly config: AppConfigService,
     private readonly logger: CustomLogger,
+    @Inject(SESSION_LOCK) private readonly sessionLock: SessionLock,
   ) {}
 
   /** Matched by `email` with `exact=true`, never by username (the realm's usernames are not always the e-mail). */
@@ -88,7 +93,7 @@ export class KeycloakAdminService {
     const { data } = await this.call<KeycloakUserRepresentation>(
       'getUser',
       { method: 'get', url: `/users/${encodeURIComponent(userId)}` },
-      { notFoundMessage: 'The user was not found in the identity provider.' },
+      { notFoundMessage: USER_NOT_FOUND },
     )
     return this.mapper.mapKeycloakUserFromRepresentation(data)
   }
@@ -152,46 +157,65 @@ export class KeycloakAdminService {
   }
 
   /**
+   * ADR-0035 draft, the reconciler's grant: `staff` for an account with a keeping membership. Effective roles first,
+   * so an account that holds it (directly, through `platform_admin` or a group) is left as it is. A user the admin API
+   * does not know answers 404.
+   */
+  async ensureStaffRole(userId: string): Promise<StaffRoleOutcomeEnum> {
+    const { data: effective } = await this.call<KeycloakRoleRepresentation[]>(
+      'ensureStaffRole',
+      { method: 'get', url: `/users/${encodeURIComponent(userId)}/role-mappings/realm/composite` },
+      { notFoundMessage: USER_NOT_FOUND },
+    )
+    if (effective.some((role) => role.name === STAFF_ROLE)) return StaffRoleOutcomeEnum.HELD
+    await this.grantStaffRole(userId)
+    return StaffRoleOutcomeEnum.GRANTED
+  }
+
+  /**
    * ADR-0035 draft: removes the directly mapped realm role `staff`. Effective roles are read first, so a platform admin
    * (who holds `staff` through `platform_admin`) is never touched, whatever the realm's deny list says. A user the
    * admin API does not know answers 404.
    */
-  async revokeStaffRole(userId: string): Promise<StaffRoleRevocationEnum> {
+  async revokeStaffRole(userId: string): Promise<StaffRoleOutcomeEnum> {
     const operation = 'revokeStaffRole'
     const mappings = `/users/${encodeURIComponent(userId)}/role-mappings/realm`
-    const notFound = { notFoundMessage: 'The user was not found in the identity provider.' }
+    const notFound = { notFoundMessage: USER_NOT_FOUND }
     const { data: effective } = await this.call<KeycloakRoleRepresentation[]>(
       operation,
       { method: 'get', url: `${mappings}/composite` },
       notFound,
     )
-    if (effective.some((role) => role.name === PLATFORM_ADMIN_ROLE)) return StaffRoleRevocationEnum.PLATFORM_ADMIN
-    if (!effective.some((role) => role.name === STAFF_ROLE)) return StaffRoleRevocationEnum.NOT_HELD
+    if (effective.some((role) => role.name === PLATFORM_ADMIN_ROLE)) return StaffRoleOutcomeEnum.PLATFORM_ADMIN
+    if (!effective.some((role) => role.name === STAFF_ROLE)) return StaffRoleOutcomeEnum.NOT_HELD
     const { data: direct } = await this.call<KeycloakRoleRepresentation[]>(
       operation,
       { method: 'get', url: mappings },
       notFound,
     )
     const staff = direct.find((role) => role.name === STAFF_ROLE)
-    if (!staff) return StaffRoleRevocationEnum.INHERITED
+    if (!staff) return StaffRoleOutcomeEnum.INHERITED
     await this.call<unknown>(
       operation,
       { method: 'delete', url: mappings, data: [{ id: staff.id, name: staff.name }] },
       notFound,
     )
-    return StaffRoleRevocationEnum.REVOKED
+    return StaffRoleOutcomeEnum.REVOKED
   }
 
   /**
    * Design §4 (ADR-0032 draft): adds `<origin>/*` of every host to the web client's redirect and post-logout redirect
-   * URIs (`webOrigins` stays `+`). Read and written under an in-process mutex, and written only when a URI is missing;
-   * it never removes one, so a retry is always safe. Another replica can overwrite the client between our read and our
-   * `PUT`, so every write is followed by a fresh read that confirms the URIs; a URI gone again is merged and written
-   * again, at most three writes in all, then 503.
+   * URIs (`webOrigins` stays `+`), written only when a URI is missing; it never removes one, so a retry is always safe.
+   * The read-merge-write runs under an in-process mutex and a session-level advisory lock (no transaction), so no
+   * replica of the api overwrites another's URIs. A write from outside the lock (an admin in the console) can still
+   * land in between: every write is followed by a fresh read that confirms the URIs, merged and written again when
+   * one is gone, at most three writes, then 503.
    */
   ensureWebRedirectHosts(hosts: string[]): Promise<void> {
     const uris = hosts.map((host) => `${webOriginOf(this.config.publicWeb, host)}/*`)
-    const write = this.webClientWrite.then(() => this.addWebClientRedirectUris(uris))
+    const write = this.webClientWrite.then(() =>
+      this.sessionLock.run(WEB_CLIENT_LOCK, () => this.addWebClientRedirectUris(uris)),
+    )
     this.webClientWrite = write.catch(() => undefined)
     return write
   }

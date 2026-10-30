@@ -47,6 +47,8 @@ export class StaffController {
     return this.staffService.create(body)
   }
 
+  /** No request transaction: a reactivation grants the realm role `staff` after the commit (ADR-0035 draft). */
+  @ManualTenantTransaction()
   @Patch(STAFF_MEMBER_PATH)
   @ApiOkResponse({ type: StaffMemberDto })
   @ApiNotFoundResponse({ type: ErrorDto })

@@ -1,8 +1,5 @@
 import { Module } from '@nestjs/common'
 import { APP_FILTER } from '@nestjs/core'
-import { ClsPluginTransactional } from '@nestjs-cls/transactional'
-import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
-import { ClsModule } from 'nestjs-cls'
 
 import { AuditModule } from './audit/audit.module'
 import { AuthModule } from './auth/auth.module'
@@ -15,7 +12,7 @@ import { FilesModule } from './files/files.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PlatformModule } from './platform/platform.module'
-import { PRISMA_CLIENT } from './prisma/prisma.client'
+import { clsRootModule } from './prisma/cls-root'
 import { PrismaModule } from './prisma/prisma.module'
 import { SiteModule } from './site/site.module'
 import { StaffModule } from './staff/staff.module'
@@ -23,20 +20,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
 
 @Module({
   imports: [
-    ClsModule.forRoot({
-      global: true,
-      middleware: { mount: true },
-      plugins: [
-        new ClsPluginTransactional({
-          imports: [PrismaModule],
-          adapter: new TransactionalAdapterPrisma({
-            prismaInjectionToken: PRISMA_CLIENT,
-            // ADR-0010: the per-request tenant transaction wraps whole handlers (design risk 3).
-            defaultTxOptions: { timeout: 10_000, maxWait: 2_000 },
-          }),
-        }),
-      ],
-    }),
+    clsRootModule({ mountMiddleware: true }),
     PrismaModule,
     AppConfigModule,
     // LoggingModule before TenancyModule: the request log interceptor stays outside the tenant transaction.

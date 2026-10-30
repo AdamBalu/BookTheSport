@@ -64,7 +64,10 @@ interface FakeUser {
   lastName?: string
   enabled: boolean
   credentials: string[]
+  /** Directly mapped realm roles. */
   realmRoles: string[]
+  /** Realm roles held through a group or a composite: effective, but not in the direct mappings. */
+  inheritedRoles?: string[]
 }
 
 interface FakeClient {
@@ -111,6 +114,10 @@ class KeycloakAdminFake {
   /** Bumped by `revokeTokens()`: tokens of an earlier generation answer 401. */
   tokenGeneration = 1
   txProbe: (() => boolean) | null = null
+  /** Awaited at the start of every admin call (after it is recorded): lets a spec interleave work with the api's. */
+  beforeCall: ((operation: string, userId: string | undefined) => Promise<void>) | null = null
+  /** Awaited after the call took effect, before it answers. */
+  afterCall: ((operation: string, userId: string | undefined) => Promise<void>) | null = null
   clients: Record<string, FakeClient> = initialClients()
   /** Every `PUT /clients/{id}` the api made, with the body as sent. */
   clientWrites: { id: string; body: FakeClient }[] = []
@@ -138,6 +145,8 @@ class KeycloakAdminFake {
     this.raceCreate = false
     this.deletedCredentials = []
     this.txProbe = null
+    this.beforeCall = null
+    this.afterCall = null
     this.clients = initialClients()
     this.clientWrites = []
     this.failClientUpdate = false
@@ -213,7 +222,8 @@ class KeycloakAdminFake {
 
   /** Effective roles: platform_admin is a composite of staff (T1). */
   effectiveRoles(user: FakeUser): string[] {
-    return user.realmRoles.includes('platform_admin') ? [...new Set([...user.realmRoles, 'staff'])] : user.realmRoles
+    const roles = [...user.realmRoles, ...(user.inheritedRoles ?? [])]
+    return roles.includes('platform_admin') ? [...new Set([...roles, 'staff'])] : [...new Set(roles)]
   }
 }
 
@@ -231,13 +241,17 @@ function admin(
   operation: string,
   handler: (request: Request, userId: string | undefined) => Response | Promise<Response>,
 ) {
-  return ({ request, params }: { request: Request; params: PathParams }) => {
+  return async ({ request, params }: { request: Request; params: PathParams }) => {
     keycloakAdminFake.record(operation)
+    const userId = typeof params.id === 'string' ? params.id : undefined
+    if (keycloakAdminFake.beforeCall) await keycloakAdminFake.beforeCall(operation, userId)
     if (keycloakAdminFake.down) return unavailable()
     if (request.headers.get('Authorization') !== `Bearer ${keycloakAdminFake.accessToken}`) {
       return new HttpResponse(null, { status: HttpStatus.UNAUTHORIZED })
     }
-    return handler(request, typeof params.id === 'string' ? params.id : undefined)
+    const response = await handler(request, userId)
+    if (keycloakAdminFake.afterCall) await keycloakAdminFake.afterCall(operation, userId)
+    return response
   }
 }
 
@@ -267,7 +281,7 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/users`,
-    admin('findUserByEmail', (request) => {
+    admin('GET /users', (request) => {
       const url = new URL(request.url)
       const email = url.searchParams.get('email') ?? ''
       // The api must ask for an exact match: a substring search could return someone else.
@@ -279,7 +293,7 @@ export const keycloakAdminHandlers = [
 
   http.post(
     `${ADMIN}/users`,
-    admin('createUser', async (request) => {
+    admin('POST /users', async (request) => {
       const body = (await request.json()) as Partial<FakeUser> & { email: string }
       if (keycloakAdminFake.raceCreate) {
         keycloakAdminFake.raceCreate = false
@@ -295,12 +309,12 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/users/:id`,
-    admin('getUser', (_request, id) => userOr404(id, (user) => HttpResponse.json(representation(user)))),
+    admin('GET /users/:id', (_request, id) => userOr404(id, (user) => HttpResponse.json(representation(user)))),
   ),
 
   http.get(
     `${ADMIN}/users/:id/credentials`,
-    admin('getCredentials', (_request, id) =>
+    admin('GET /users/:id/credentials', (_request, id) =>
       userOr404(id, (user) =>
         HttpResponse.json(user.credentials.map((type) => ({ id: `${type}-${user.id}`, type, userLabel: 'x' }))),
       ),
@@ -309,7 +323,7 @@ export const keycloakAdminHandlers = [
 
   http.delete(
     `${ADMIN}/users/:id/credentials/:credentialId`,
-    admin('deleteCredential', (request, id) =>
+    admin('DELETE /users/:id/credentials/:credentialId', (request, id) =>
       userOr404(id, (user) => {
         const credentialId = new URL(request.url).pathname.split('/').pop() ?? ''
         const type = user.credentials.find((candidate) => `${candidate}-${user.id}` === credentialId)
@@ -323,7 +337,7 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/users/:id/role-mappings/realm/available`,
-    admin('grantStaffRole', (_request, id) =>
+    admin('GET /users/:id/role-mappings/realm/available', (_request, id) =>
       userOr404(id, (user) =>
         HttpResponse.json(REALM_ROLES.filter((role) => !keycloakAdminFake.effectiveRoles(user).includes(role.name))),
       ),
@@ -332,7 +346,7 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/users/:id/role-mappings/realm/composite`,
-    admin('grantStaffRole', (_request, id) =>
+    admin('GET /users/:id/role-mappings/realm/composite', (_request, id) =>
       userOr404(id, (user) =>
         HttpResponse.json(REALM_ROLES.filter((role) => keycloakAdminFake.effectiveRoles(user).includes(role.name))),
       ),
@@ -341,7 +355,7 @@ export const keycloakAdminHandlers = [
 
   http.post(
     `${ADMIN}/users/:id/role-mappings/realm`,
-    admin('grantStaffRole', (request, id) =>
+    admin('POST /users/:id/role-mappings/realm', (request, id) =>
       userOr404(id, async (user) => {
         const roles = (await request.json()) as { id: string; name: string }[]
         if (!roles.every((role) => REALM_ROLES.some((known) => known.id === role.id && known.name === role.name))) {
@@ -355,14 +369,14 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/users/:id/role-mappings/realm`,
-    admin('revokeStaffRole', (_request, id) =>
+    admin('GET /users/:id/role-mappings/realm', (_request, id) =>
       userOr404(id, (user) => HttpResponse.json(REALM_ROLES.filter((role) => user.realmRoles.includes(role.name)))),
     ),
   ),
 
   http.delete(
     `${ADMIN}/users/:id/role-mappings/realm`,
-    admin('revokeStaffRole', (request, id) =>
+    admin('DELETE /users/:id/role-mappings/realm', (request, id) =>
       userOr404(id, async (user) => {
         // The realm's deny list (design §4): the api account can never change a platform admin's roles.
         if (user.realmRoles.includes('platform_admin')) return new HttpResponse(null, { status: HttpStatus.FORBIDDEN })
@@ -380,7 +394,7 @@ export const keycloakAdminHandlers = [
 
   http.put(
     `${ADMIN}/users/:id/execute-actions-email`,
-    admin('sendSetupEmail', (request, id) =>
+    admin('PUT /users/:id/execute-actions-email', (request, id) =>
       userOr404(id, async (user) => {
         if (keycloakAdminFake.failSetupEmail)
           return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
@@ -406,7 +420,7 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/clients`,
-    admin('ensureWebRedirectHosts', (request) => {
+    admin('GET /clients', (request) => {
       const clientId = new URL(request.url).searchParams.get('clientId')
       return HttpResponse.json(
         Object.values(keycloakAdminFake.clients).filter((client) => client.clientId === clientId),
@@ -416,7 +430,7 @@ export const keycloakAdminHandlers = [
 
   http.get(
     `${ADMIN}/clients/:id`,
-    admin('ensureWebRedirectHosts', (_request, id) => {
+    admin('GET /clients/:id', (_request, id) => {
       const client = id ? keycloakAdminFake.clients[id] : undefined
       return client ? HttpResponse.json(client) : new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
     }),
@@ -424,7 +438,7 @@ export const keycloakAdminHandlers = [
 
   http.put(
     `${ADMIN}/clients/:id`,
-    admin('ensureWebRedirectHosts', async (request, id) => {
+    admin('PUT /clients/:id', async (request, id) => {
       if (keycloakAdminFake.failClientUpdate)
         return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
       if (!id || !keycloakAdminFake.clients[id]) return new HttpResponse(null, { status: HttpStatus.NOT_FOUND })

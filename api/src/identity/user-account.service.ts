@@ -4,7 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { Prisma } from '../../generated/prisma'
 import { KeycloakUser } from '../apis/keycloak-admin/keycloak-admin.dto'
-import { KeycloakAdminService } from '../apis/keycloak-admin/keycloak-admin.service'
+import { KeycloakUserReader } from '../apis/keycloak-admin/keycloak-user.reader'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -45,7 +45,7 @@ export const isAccountConflict = (err: unknown): boolean =>
 @Injectable()
 export class UserAccountService {
   constructor(
-    private readonly keycloak: KeycloakAdminService,
+    private readonly keycloak: KeycloakUserReader,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -96,8 +96,9 @@ export class UserAccountService {
    * retries its sync once; false when the holder still has it, is gone from Keycloak, or cannot be synced.
    */
   async releaseStaleEmail(step: AccountStep, email: string): Promise<boolean> {
+    const wanted = normalizeEmail(email)
     const holder = await step((tx) =>
-      tx.userAccount.findUnique({ where: { email: normalizeEmail(email) }, select: { keycloakSubject: true } }),
+      tx.userAccount.findUnique({ where: { email: wanted }, select: { keycloakSubject: true } }),
     )
     if (!holder) return true
     let user: KeycloakUser
@@ -109,12 +110,13 @@ export class UserAccountService {
       this.logger.warn({ message: 'E-mail held by a deleted account', code: 'ACCOUNT_CONFLICT_DELETED_HOLDER' })
       return false
     }
-    if (!user.email || user.email === normalizeEmail(email)) return false
+    const current = normalizeEmail(user.email)
+    if (!current || current === wanted) return false
     try {
       await step((tx) =>
         this.syncIdentity(tx, {
           subject: user.id,
-          email: user.email,
+          email: current,
           firstName: user.firstName,
           lastName: user.lastName,
         }),

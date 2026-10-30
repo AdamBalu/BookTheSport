@@ -23,6 +23,8 @@ export class KeycloakAdminAuthService extends AuthService {
       // Form-encoded, as the token endpoint requires.
       data: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }),
       timeout: this.appConfigService.http.timeout,
+      // A deadline for the whole token request (`timeout` bounds an idle socket only); the getter runs per request.
+      signal: AbortSignal.timeout(this.appConfigService.http.timeout),
       maxRedirects: this.appConfigService.http.maxRedirects,
       // Never through an HTTP(S)_PROXY from the environment: the body holds the client secret.
       proxy: false,

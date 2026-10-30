@@ -85,7 +85,7 @@ describe('MeController: a stale e-mail mirror (design §10 T6)', () => {
       firstName: 'Test',
       lastName: 'test-claimer',
     })
-    expect(keycloakAdminFake.calls).toEqual([{ operation: 'getUser', txActive: false }])
+    expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
 
     // Repaired for good: the next sign-in needs no Keycloak call.
     keycloakAdminFake.calls = []
@@ -98,7 +98,7 @@ describe('MeController: a stale e-mail mirror (design §10 T6)', () => {
     expect(res.status).toBe(409)
     expect(res.body).toEqual(CONFLICT)
     expect(await mirrorOf('test-customer')).toEqual(expect.objectContaining({ email: CUSTOMER_EMAIL }))
-    expect(keycloakAdminFake.calls).toEqual([{ operation: 'getUser', txActive: false }])
+    expect(keycloakAdminFake.calls).toEqual([{ operation: 'GET /users/:id', txActive: false }])
   })
 
   it('answers 409 when the holder is gone from Keycloak, and leaves its mirror alone', async () => {

@@ -67,10 +67,21 @@ module.exports = {
     {
       name: 'keycloak-admin-only-from-staff',
       comment:
-        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror also reads users, to repair a stale e-mail mirror (platform-administration design §10 T6).',
+        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror has its own, narrower rule below.',
       severity: 'error',
       from: { path: '^src/', pathNot: '^src/(staff|identity|apis/keycloak-admin)/' },
       to: { path: '^src/apis/keycloak-admin/' },
+    },
+    {
+      name: 'identity-reads-keycloak-users-only',
+      comment:
+        'platform-administration design §10 T6 (ADR-0035 draft): the identity mirror re-reads a Keycloak user to repair a stale e-mail mirror, through the read-only KeycloakUserReader (its module and DTO types too), never the admin service.',
+      severity: 'error',
+      from: { path: '^src/identity/' },
+      to: {
+        path: '^src/apis/keycloak-admin/',
+        pathNot: '^src/apis/keycloak-admin/(keycloak-user\\.reader|keycloak-admin\\.dto|keycloak-admin\\.module)\\.ts$',
+      },
     },
     {
       name: 'customer-staff-isolated',

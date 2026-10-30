@@ -12,7 +12,7 @@ import { normalizeEmail } from '../../identity/user-account.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { InvitationSender, StaffInvitation, StaffService } from '../../staff/staff.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
-import { webOriginOf } from '../../utils/web-origin.utils'
+import { centreWebHosts, webOriginOf } from '../../utils/web-origin.utils'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
 import { assertNoRunningRestore } from '../snapshots/data-job.runner'
@@ -210,8 +210,8 @@ export class PlatformCentresService {
         select: CENTRE_SELECT,
       })
       // T5 review: never reactivate under a running restore (the data-job lock orders this against its start).
-      if (status === CentreStatus.active) await assertNoRunningRestore(tx, centreId)
       const locked = await this.lockStatus(tx, centreId)
+      if (status === CentreStatus.active) await assertNoRunningRestore(tx, centreId)
       const suspendedAt = status === CentreStatus.suspended ? new Date() : null
       const { count } = await tx.centre.updateMany({
         where: { id: centreId, status: { not: status } },
@@ -238,8 +238,9 @@ export class PlatformCentresService {
 
   /**
    * The status columns under a row lock (T3a review): a concurrent suspend or reactivate waits for this commit, so the
-   * audit's old values are the state this call changes, never a stale read. Taken after any data-job lock, the order a
-   * restore's pass 2 uses (advisory lock, then the centre row), so the two never deadlock.
+   * audit's old values are the state this call changes, never a stale read. Taken before the data-job lock
+   * (`assertNoRunningRestore`), the order a restore's pass 2 uses (the centre row, then the advisory lock), so the two
+   * never deadlock.
    */
   private async lockStatus(
     tx: PlatformTx,
@@ -306,10 +307,8 @@ export class PlatformCentresService {
     return { redirectUri: `${webOriginOf(this.config.publicWeb, host)}/`, actorSubject: this.actors.get().subject }
   }
 
-  /** Design §4: `<slug>.<every base domain>`, plus the custom domain. */
   private webHostsOf(centre: PlatformCentre): string[] {
-    const hosts = this.baseDomains().map((domain) => `${centre.slug}.${domain}`)
-    return centre.customDomain === null ? hosts : [...hosts, centre.customDomain]
+    return centreWebHosts(centre, this.baseDomains())
   }
 
   private checkSlug(slug: string): void {

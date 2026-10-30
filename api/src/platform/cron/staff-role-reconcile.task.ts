@@ -3,25 +3,26 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { Prisma } from '../../../generated/prisma'
 import { AppConfigService } from '../../config/app-config.service'
 import { CustomLogger } from '../../logging/logger.service'
-import { StaffRoleRevocationEnum, StaffService } from '../../staff/staff.service'
+import { StaffRoleOutcomeEnum, StaffService } from '../../staff/staff.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 
 const MS_PER_HOUR = 3_600_000
 /**
  * An invitation in flight: `StaffService.invite` grants `staff`, writes the membership, then sends the e-mail and only
- * then sets `invitationSentAt`. A membership written this recently is never revoked from under it.
+ * then sets `invitationSentAt`. A membership written this recently keeps the role.
  */
 const IN_FLIGHT_GRACE_MS = 15 * 60_000
 
 /**
- * ADR-0035 draft (design §10 T6): revokes the realm role `staff` from every account whose memberships no longer
- * justify it. An account keeps `staff` while it has an active membership (not deactivated, not deleted) that is
- * activated (signed in with 2FA), or whose invitation is within the invitation lifespan. Platform admins are never
- * touched (`StaffService.revokeStaffRole`). Run by `src/cron/staff-role-reconcile.ts`.
+ * ADR-0035 draft (design §10 T6): the realm role `staff` follows the memberships, both ways. An account keeps (or is
+ * granted) `staff` while it has an active membership (not deactivated, not deleted) that is activated (signed in with
+ * 2FA), whose invitation is within the invitation lifespan, or that was written in the last 15 minutes; otherwise it
+ * is revoked, never from a platform admin. The grant heals a revoke that raced an invitation or a reactivation. Run by
+ * `src/cron/staff-role-reconcile.ts`.
  *
- * The candidates come from the memberships, not from Keycloak's role members: `GET /roles/staff/users` needs the
- * realm-management role `view-realm`, which fine-grained admin permissions cannot scope (T6 probe). Only an account
- * that ever had a membership is considered; `staff` is only ever granted by an invitation, which writes one.
+ * The accounts come from the memberships, not from Keycloak's role members: `GET /roles/staff/users` needs the
+ * realm-management role `view-realm`, which fine-grained admin permissions cannot scope (T6 probe). `staff` is only
+ * ever granted by an invitation, which writes a membership.
  */
 @Injectable()
 export class StaffRoleReconcileTask {
@@ -33,10 +34,16 @@ export class StaffRoleReconcileTask {
   ) {}
 
   async run(): Promise<void> {
-    const candidates = await this.platformDb.run((tx) => this.findCandidates(tx))
-    const counts = new Map<string, number>()
+    const accounts = await this.platformDb.run((tx) =>
+      tx.userAccount.findMany({
+        where: { staffMemberships: { some: {} } },
+        select: { keycloakSubject: true },
+        orderBy: { keycloakSubject: 'asc' },
+      }),
+    )
+    const counts = new Map<StaffRoleOutcomeEnum, number>()
     let failed = 0
-    for (const { keycloakSubject } of candidates) {
+    for (const { keycloakSubject } of accounts) {
       try {
         const outcome = await this.reconcile(keycloakSubject)
         counts.set(outcome, (counts.get(outcome) ?? 0) + 1)
@@ -53,7 +60,7 @@ export class StaffRoleReconcileTask {
     this.logger.log({
       message: 'Staff roles reconciled',
       code: 'STAFF_ROLE_RECONCILED',
-      candidates: candidates.length,
+      accounts: accounts.length,
       failed,
       ...Object.fromEntries(counts),
     })
@@ -61,27 +68,28 @@ export class StaffRoleReconcileTask {
     if (failed > 0) throw new Error(`${String(failed)} staff role(s) could not be reconciled.`)
   }
 
-  /** Re-checked right before the revocation: an invitation sent since the candidate list was read keeps the role. */
-  private async reconcile(keycloakSubject: string): Promise<string> {
-    const still = await this.platformDb.run((tx) => this.findCandidates(tx, keycloakSubject))
-    if (still.length === 0) return 'kept'
+  /** Decided per account right before its Keycloak call, so a change since the list was read is honoured. */
+  private async reconcile(keycloakSubject: string): Promise<StaffRoleOutcomeEnum> {
+    const keeps = await this.platformDb.run((tx) => this.keepsStaff(tx, keycloakSubject))
     try {
-      const outcome = await this.staff.revokeStaffRole(keycloakSubject)
-      if (outcome === StaffRoleRevocationEnum.REVOKED) {
-        this.logger.log({ message: 'Staff role revoked', code: 'STAFF_ROLE_REVOKED', keycloakSubject })
+      const outcome = keeps
+        ? await this.staff.ensureStaffRole(keycloakSubject)
+        : await this.staff.revokeStaffRole(keycloakSubject)
+      if (outcome === StaffRoleOutcomeEnum.REVOKED || outcome === StaffRoleOutcomeEnum.GRANTED) {
+        this.logger.log({ message: `Staff role ${outcome}`, code: 'STAFF_ROLE_CHANGED', outcome, keycloakSubject })
       }
       return outcome
     } catch (err: unknown) {
-      // Deleted in Keycloak: there is no role left to revoke.
-      if (err instanceof NotFoundException) return 'not_found'
+      // Deleted in Keycloak: there is no role to grant or revoke.
+      if (err instanceof NotFoundException) return StaffRoleOutcomeEnum.NOT_FOUND
       throw err
     }
   }
 
-  /** Accounts with a membership, none of which keeps `staff` (optionally just the one subject). */
-  private findCandidates(tx: PlatformTx, keycloakSubject?: string): Promise<{ keycloakSubject: string }[]> {
+  private async keepsStaff(tx: PlatformTx, keycloakSubject: string): Promise<boolean> {
     const now = Date.now()
     const keeps: Prisma.StaffMemberWhereInput = {
+      userAccount: { keycloakSubject },
       deactivatedAt: null,
       deletedAt: null,
       OR: [
@@ -94,14 +102,6 @@ export class StaffRoleReconcileTask {
         { updatedAt: { gt: new Date(now - IN_FLIGHT_GRACE_MS) } },
       ],
     }
-    return tx.userAccount.findMany({
-      where: {
-        ...(keycloakSubject === undefined ? {} : { keycloakSubject }),
-        staffMemberships: { some: {} },
-        NOT: { staffMemberships: { some: keeps } },
-      },
-      select: { keycloakSubject: true },
-      orderBy: { keycloakSubject: 'asc' },
-    })
+    return (await tx.staffMember.count({ where: keeps })) > 0
   }
 }

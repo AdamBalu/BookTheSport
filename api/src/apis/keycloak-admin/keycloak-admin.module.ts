@@ -7,8 +7,9 @@ import { LoggingModule } from '../../logging/logging.module'
 import { KeycloakAdminMapper } from './keycloak-admin.mapper'
 import { KeycloakAdminService } from './keycloak-admin.service'
 import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
+import { KeycloakUserReader } from './keycloak-user.reader'
 
-/** Only the staff module may import it (dependency-cruiser `keycloak-admin-only-from-staff`). */
+/** Only the staff module may import it, and the identity mirror for `KeycloakUserReader` (dependency-cruiser). */
 @Module({
   imports: [
     AppConfigModule,
@@ -25,7 +26,7 @@ import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
       inject: [AppConfigService],
     }),
   ],
-  providers: [KeycloakAdminAuthService, KeycloakAdminService, KeycloakAdminMapper],
-  exports: [KeycloakAdminService],
+  providers: [KeycloakAdminAuthService, KeycloakAdminService, KeycloakAdminMapper, KeycloakUserReader],
+  exports: [KeycloakAdminService, KeycloakUserReader],
 })
 export class KeycloakAdminModule {}

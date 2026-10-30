@@ -242,7 +242,7 @@ describe('PlatformCentresController', () => {
       expect(keycloakAdminFake.clients['client-uuid-mobile']?.redirectUris).toEqual(['bookthesport://*'])
       // The redirect URIs are in place before the invitation that links to them.
       const operations = keycloakAdminFake.calls.map((call) => call.operation)
-      expect(operations.lastIndexOf('ensureWebRedirectHosts')).toBeLessThan(operations.indexOf('findUserByEmail'))
+      expect(operations.lastIndexOf('GET /clients/:id')).toBeLessThan(operations.indexOf('GET /users'))
       expectNoTransactionDuringKeycloakCalls()
 
       const user = keycloakAdminFake.findByEmail('spravce@testovaci.test')
@@ -673,6 +673,8 @@ describe('PlatformCentresController', () => {
     })
 
     it('audits concurrent suspends and reactivates as a chain: each old value is the previous new value (T3a review)', async () => {
+      // Not lock coverage: PGlite has one session, so these calls run one after another anyway. The row lock is shown
+      // on real PostgreSQL (T6 real-runtime run); this pins the audit invariant only.
       const before = await auditOf(CENTRE_IDS.skript)
       const calls = [suspendUrl, reactivateUrl, suspendUrl, reactivateUrl].map((url) =>
         api().post(url(CENTRE_IDS.skript)).set(asPlatform()),

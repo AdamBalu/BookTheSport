@@ -6,7 +6,7 @@ import { Prisma, StaffRole } from '../../generated/prisma'
 import {
   KeycloakRequiredActionEnum,
   KeycloakUser,
-  StaffRoleRevocationEnum,
+  StaffRoleOutcomeEnum,
 } from '../apis/keycloak-admin/keycloak-admin.dto'
 import { KeycloakAdminService } from '../apis/keycloak-admin/keycloak-admin.service'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
@@ -27,7 +27,7 @@ import { StaffMapper } from './staff.mapper'
 type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
 /** For the platform's reconciler, which must not import the Keycloak admin module itself. */
-export { StaffRoleRevocationEnum }
+export { StaffRoleOutcomeEnum }
 
 /**
  * An invitation as the service takes it: the admin's form (`InviteStaffDto`), or the platform's first centre admin,
@@ -120,10 +120,15 @@ export class StaffService {
   }
 
   /**
-   * ADR-0035 draft: the platform's staff-role reconciler revokes `staff` from a Keycloak user (never a platform admin).
-   * Here for the same reason as `registerCentreWebHosts`; which accounts qualify is decided by the caller.
+   * ADR-0035 draft: the platform's staff-role reconciler grants or revokes `staff` on a Keycloak user (a platform admin
+   * is never revoked). Here for the same reason as `registerCentreWebHosts`; which accounts qualify is decided by the
+   * caller.
    */
-  revokeStaffRole(keycloakSubject: string): Promise<StaffRoleRevocationEnum> {
+  ensureStaffRole(keycloakSubject: string): Promise<StaffRoleOutcomeEnum> {
+    return this.keycloak.ensureStaffRole(keycloakSubject)
+  }
+
+  revokeStaffRole(keycloakSubject: string): Promise<StaffRoleOutcomeEnum> {
     return this.keycloak.revokeStaffRole(keycloakSubject)
   }
 
@@ -159,6 +164,9 @@ export class StaffService {
     await this.keycloak.grantStaffRole(user.id)
 
     const memberId = await this.tenantDb.run(centreId, (tx) => this.saveMember(tx, centreId, input, user, isNew))
+    // Granted again once the membership is committed (ADR-0035 draft): a reconciler run between the first grant and the
+    // commit saw no keeping membership and may have revoked it. Idempotent; the next reconcile run heals any later race.
+    await this.keycloak.grantStaffRole(user.id)
 
     const sent = await this.trySendSetupEmail(user.id, this.setupActions(user, credentials), input.redirectUri)
     return this.tenantDb.run(centreId, async (tx) => {
@@ -240,11 +248,38 @@ export class StaffService {
   }
 
   /**
-   * Runs in the request transaction. The acting admin, the target and every active centre admin are re-read with a
-   * row lock (the guard's actor context is a snapshot), in id order, so two admins changing each other serialise and
-   * the centre never ends up without an active admin.
+   * `PATCH /staff/{id}` (`@ManualTenantTransaction()`): one tenant step, then, when it reactivated the member, the realm
+   * role `staff` granted again after the commit (the reconciler revokes it from a deactivated member, ADR-0035 draft).
+   * A failed grant is logged, not answered: the change is committed, and the next reconcile run grants the role.
    */
   async update(staffMemberId: string, dto: UpdateStaffDto): Promise<StaffMemberDto> {
+    const { member, reactivatedSubject } = await this.tenantDb.run(this.centreId(), () =>
+      this.updateMember(staffMemberId, dto),
+    )
+    if (reactivatedSubject !== null) {
+      try {
+        await this.keycloak.grantStaffRole(reactivatedSubject)
+      } catch (err: unknown) {
+        this.logger.warn({
+          message: 'Staff role not granted on reactivation',
+          code: 'STAFF_ROLE_GRANT_FAILED',
+          staffMemberId,
+          reason: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
+    return member
+  }
+
+  /**
+   * The update step. The acting admin, the target and every active centre admin are re-read with a row lock (the
+   * guard's actor context is a snapshot), in id order, so two admins changing each other serialise and the centre
+   * never ends up without an active admin.
+   */
+  private async updateMember(
+    staffMemberId: string,
+    dto: UpdateStaffDto,
+  ): Promise<{ member: StaffMemberDto; reactivatedSubject: string | null }> {
     const centreId = this.centreId()
     const actor = this.actingStaff()
     const locked = await this.txHost.tx.$queryRaw<LockedMember[]>`
@@ -263,7 +298,11 @@ export class StaffService {
 
     const data = this.mapper.patchStaffMemberFromDto(dto, member, { updatedBy: acting.userAccountId, now: new Date() })
     const updated = await this.txHost.tx.staffMember.update({ where, data, include: WITH_ACCOUNT })
-    return this.mapper.mapStaffMemberToDto(updated)
+    const reactivated = member.deactivatedAt !== null && updated.deactivatedAt === null
+    return {
+      member: this.mapper.mapStaffMemberToDto(updated),
+      reactivatedSubject: reactivated ? updated.userAccount.keycloakSubject : null,
+    }
   }
 
   /**
