@@ -91,8 +91,10 @@ export const TimesGrid = styled('div', { shouldForwardProp: (prop) => prop !== '
     gap: theme.spacing((beside ? booking.timeGapDesktop : booking.timeGap) / 2),
     ...(beside
       ? {
-          gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.timeMinDesktop)}, 1fr))`,
-          [WIDE]: { gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.timeMinWide)}, 1fr))` },
+          gridTemplateColumns: `repeat(auto-fill, minmax(max(${px(booking.timeMinDesktop)}, ${booking.timeShare}), 1fr))`,
+          [WIDE]: {
+            gridTemplateColumns: `repeat(auto-fill, minmax(max(${px(booking.timeMinWide)}, ${booking.timeShare}), 1fr))`,
+          },
         }
       : {
           gridTemplateColumns: `repeat(${String(booking.timeColumns)}, minmax(0, 1fr))`,

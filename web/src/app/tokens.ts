@@ -278,6 +278,8 @@ export const mockupTokens = {
     timeMinDesktop: 72,
     // From 1800 px the times grow with the calendar: larger targets beside the court names.
     timeMinWide: 96,
+    // At most about ten times a row beside the name: on a wide screen they grow instead of leaving the row half empty.
+    timeShare: '10%',
     timeHeightWide: 56,
     timeSizeWide: 16,
     timeCheckWide: 16,

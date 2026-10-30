@@ -12,12 +12,11 @@ import { capitalize } from 'src/utils/capitalize'
 
 import { useHolding } from './booking.queries'
 import { CourtTimesSkeleton } from './BookingSkeletons'
-import { Between, Column, Controls, LengthBox, Page, SideColumn } from './BookingView.styles'
+import { Between, Column, Controls, LengthBox, Page, PanelCard, SideColumn } from './BookingView.styles'
 import { CourtTimes } from './CourtTimes'
 import { atCourtLimit, courtTimesOf, pickedTimes, tapTime } from './courtTimes.model'
 import { CourtList } from './CourtTimes.styles'
 import { BlockedCard, DayErrorCard } from './DayNotices'
-import { FloatingSummary } from './FloatingSummary'
 import { PickedSummary } from './PickedSummary'
 import { Announcement } from './Timeline.styles'
 import { UnbookableDay } from './UnbookableDay'
@@ -34,7 +33,8 @@ const ALL_SURFACES = 'all'
 
 // Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then a
 // section per court with its own free starts, so a time is never picked only to find it full. Each court may have its
-// own time; the summary is the phone's dock or the desktop's card. A sold-out or closed day shows its card.
+// own time; the summary is the phone's dock or, from 1280 px, a card beside the times (owner 2026-10-31: the corner was
+// too far from the times, and unlike the calendar this view has the room). A sold-out or closed day shows its card.
 export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
   const beside = !useCalendarLayout().vertical
@@ -112,7 +112,14 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   )
 
   if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />)
-  if (!data) return page(<CourtTimesSkeleton courts={activity.resourceCount} beside={beside} />)
+  const pickPrompt = beside ? (
+    <PanelCard>
+      <Typography variant="subtitle1" component="p" color="text.secondary">
+        {t('booking.summary.pickPill')}
+      </Typography>
+    </PanelCard>
+  ) : undefined
+  if (!data) return page(<CourtTimesSkeleton courts={activity.resourceCount} beside={beside} />, pickPrompt)
   const blocked = data.me?.blocked ?? null
   if (data.state !== 'free') return page(<UnbookableDay {...data} linkTo={linkTo} />)
 
@@ -164,13 +171,8 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
           )
           .join(', ')}
       </Announcement>
-      {beside ? (
-        <FloatingSummary count={picked.length} selectionKey={JSON.stringify(blocks)}>
-          {summary}
-        </FloatingSummary>
-      ) : (
-        summary
-      )}
+      {!beside && summary}
     </>,
+    beside ? summary || pickPrompt : undefined,
   )
 }
