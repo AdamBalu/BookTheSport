@@ -3,13 +3,11 @@ import { INestApplication } from '@nestjs/common'
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { seedSite } from '../../prisma/seed/site.seed'
-import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
 import { tenantTableNames } from '../../src/platform/snapshots/catalog'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
-import { mapTilesFake } from '../mocks/map-tiles.mock'
 import { ownerDb } from '../test-db'
-import { asApp as asAppIn, inCentre, OwnerTx } from '../utils/centre.utils'
+import { asApp as asAppIn, OwnerTx } from '../utils/centre.utils'
 
 type Tx = OwnerTx
 
@@ -57,15 +55,6 @@ describe('Tenancy invariants', () => {
 
   /** Runs `fn` as the runtime role in one transaction, optionally with a centre set — what the api does per request. */
   const asApp = <T>(centreId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> => asAppIn(db, centreId, fn)
-
-  const jihSitePoint = () =>
-    inCentre(db, CENTRE_IDS.jih, (tx) =>
-      tx.centreSite.findUniqueOrThrow({
-        where: { centreId: CENTRE_IDS.jih },
-        select: { latitude: true, longitude: true, mapDocumentId: true },
-      }),
-    )
-  const jihMapDocumentId = async () => (await jihSitePoint()).mapDocumentId
 
   it('finds the tenant tables (the checks below are not vacuous)', () => {
     expect(tenantTables).toEqual(
@@ -646,18 +635,12 @@ describe('Tenancy invariants', () => {
         'documents', (SELECT json_agg(to_jsonb(d) - 'updated_at' ORDER BY d.id) FROM document d),
         'photos', (SELECT json_agg(to_jsonb(p) - 'updated_at' ORDER BY p.id) FROM centre_photo p)
       ) AS rows`
-    // With the api's map renderer, as `npm run seed` runs it: the first run renders jih's missing map, the second keeps it.
-    await seedSite(db, app.get(MapTilesService))
+    await seedSite(db)
     const before = await snapshot()
-    const jihMapId = await jihMapDocumentId()
-    expect(jihMapId).toEqual(expect.any(String))
-    mapTilesFake.reset()
     await seedCentres(db)
     await seedIdentities(db)
-    await seedSite(db, app.get(MapTilesService))
+    await seedSite(db)
     expect(await snapshot()).toEqual(before)
-    expect(await jihMapDocumentId()).toBe(jihMapId)
-    expect(mapTilesFake.requests).toEqual([])
     const [counts] = await db.$queryRaw<Record<string, number>[]>`
       SELECT (SELECT count(*)::int FROM centre WHERE id = ANY(${Object.values(CENTRE_IDS)}::uuid[])) AS centres,
              (SELECT count(*)::int FROM centre_site WHERE centre_id = ANY(${Object.values(CENTRE_IDS)}::uuid[])) AS sites,
@@ -680,44 +663,6 @@ describe('Tenancy invariants', () => {
       documents: 4,
       photos: 3,
     })
-  })
-
-  it('the seed renders a moved map again, deletes the replaced one, and saves no map when the tile server is down', async () => {
-    const maps = app.get(MapTilesService)
-    await seedSite(db, maps)
-    const keptId = await jihMapDocumentId()
-    // The stored point differs from the seed's: the seed moves it back and renders that point's map.
-    await inCentre(db, CENTRE_IDS.jih, (tx) =>
-      tx.centreSite.update({ where: { centreId: CENTRE_IDS.jih }, data: { latitude: 49.1951 } }),
-    )
-    mapTilesFake.reset()
-    await seedSite(db, maps)
-    const renderedId = await jihMapDocumentId()
-    expect(renderedId).toEqual(expect.any(String))
-    expect(renderedId).not.toBe(keptId)
-    expect(mapTilesFake.requests).toHaveLength(6)
-    expect(await inCentre(db, CENTRE_IDS.jih, (tx) => tx.document.count({ where: { id: keptId ?? '' } }))).toBe(0)
-
-    await inCentre(db, CENTRE_IDS.jih, (tx) =>
-      tx.centreSite.update({ where: { centreId: CENTRE_IDS.jih }, data: { latitude: 49.1951 } }),
-    )
-    mapTilesFake.reset()
-    mapTilesFake.down = true
-    const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true)
-    let written: unknown[]
-    try {
-      await seedSite(db, maps)
-    } finally {
-      written = stderr.mock.calls.map(([chunk]) => chunk)
-      stderr.mockRestore()
-      mapTilesFake.reset()
-    }
-    expect(written).toEqual([
-      `Seed: the map of centre ${CENTRE_IDS.jih} could not be rendered (Request failed with status code 500).
-`,
-    ])
-    expect(await jihSitePoint()).toEqual({ latitude: 49.1659, longitude: 16.6036, mapDocumentId: null })
-    expect(await inCentre(db, CENTRE_IDS.jih, (tx) => tx.document.count({ where: { kind: 'centre_map' } }))).toBe(0)
   })
 
   it('the seed links each test identity by its fixed Keycloak subject and unlinks the claim fixture again', async () => {
