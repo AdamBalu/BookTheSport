@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common'
 
 import { seedCentres } from '../../prisma/seed/centres.seed'
-import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { ownerDb } from '../create-app'
 
 /** CENTRE_BASE_DOMAINS in test/config/.env.test. */
 export const TEST_BASE_DOMAIN = 'bookthesport.test'
@@ -11,7 +12,7 @@ export const centreUrl = (slug: string, path: string): string => `/c/${slug}${pa
 
 /** The seeded centres jih, sever and skript (prisma/seed/centres.seed.ts); returns the owner client. */
 export async function seedTestCentres(app: INestApplication): Promise<ExtendedPrismaClient> {
-  const db = app.get<ExtendedPrismaClient>(PRISMA_CLIENT)
+  const db = ownerDb(app)
   await seedCentres(db)
   return db
 }

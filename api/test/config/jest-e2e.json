@@ -4,6 +4,7 @@
   "rootDir": "../",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/pg/"],
   "maxWorkers": "10%",
   "testTimeout": 30000,
   "setupFilesAfterEnv": [

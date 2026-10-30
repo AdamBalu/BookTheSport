@@ -17,8 +17,8 @@ import { RESTORES_PATH } from '../../src/platform/snapshots/config'
 import { DataJobRunner } from '../../src/platform/snapshots/data-job.runner'
 import { SnapshotService } from '../../src/platform/snapshots/snapshot.service'
 import { SnapshotManifest } from '../../src/platform/snapshots/snapshot-manifest'
-import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
-import { createTestApp } from '../create-app'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { createTestApp, ownerDb } from '../create-app'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
 import { inCentre, seedTestCentres } from '../utils/centre.utils'
 
@@ -510,7 +510,7 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       const result = await restore(snapshotId, appB)
       expect(result).toEqual(expect.objectContaining({ centreId: jih, status: 'completed', failureCode: null }))
 
-      const dbB = appB.get<ExtendedPrismaClient>(PRISMA_CLIENT)
+      const dbB = ownerDb(appB)
       const countsB = await checksums(dbB, jih, { rekeyed: true })
       const catalog = await readCatalog(dbB)
       for (const table of catalog.tables) {

@@ -4,8 +4,8 @@ import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { seedSite } from '../../prisma/seed/site.seed'
 import { tenantTableNames } from '../../src/platform/snapshots/catalog'
-import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
-import { createTestApp } from '../create-app'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { createTestApp, ownerDb } from '../create-app'
 import { asApp as asAppIn, OwnerTx } from '../utils/centre.utils'
 
 type Tx = OwnerTx
@@ -33,7 +33,7 @@ describe('Tenancy invariants', () => {
 
   beforeAll(async () => {
     app = await createTestApp()
-    db = app.get(PRISMA_CLIENT)
+    db = ownerDb(app)
     await seedCentres(db)
     await seedIdentities(db)
     const rows = await db.$queryRaw<{ table_name: string; tenant: boolean }[]>`

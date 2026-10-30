@@ -8,57 +8,67 @@ import {
   Type,
 } from '@nestjs/common'
 import { NestExpressApplication } from '@nestjs/platform-express'
-import { Test } from '@nestjs/testing'
-import { PGlite } from '@electric-sql/pglite'
+import { Test, TestingModuleBuilder } from '@nestjs/testing'
 
 import { AppModule } from '../src/app.module'
 import { configureApp } from '../src/app.setup'
 import { RateLimitConfigData } from '../src/config/app-config.service'
 import { PLATFORM_PRISMA_CLIENT } from '../src/platform/db/platform-prisma.client'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../src/prisma/prisma.client'
-import { SESSION_LOCK, SessionLock } from '../src/prisma/session-lock'
+import { SESSION_LOCK } from '../src/prisma/session-lock'
 import { RATE_LIMIT_OPTIONS } from '../src/throttling/rate-limit.options'
-import { createPgliteClient } from './pglite-db'
+import { createPgTestDb, readPgSmokeRun } from './pg-db'
+import { createPgliteTestDb } from './pglite-db'
+import { TestDb } from './test-db'
 
-const PGLITE_HANDLES = Symbol('PGLITE_HANDLES')
+const TEST_DB = Symbol('TEST_DB')
 
-/**
- * Deviation from the brief: PGlite's in-memory/WASM handle isn't released by
- * Prisma's `$disconnect()`, so without this it keeps the process alive after
- * `app.close()` ("Jest did not exit..."). A tiny extra module hooks the raw
- * PGlite instance(s) into Nest's own shutdown lifecycle (`onApplicationShutdown`,
- * which `app.close()` always invokes) so they're closed alongside everything
- * else — no monkey-patching, no change to the `createTestApp(): Promise<INestApplication>`
- * signature specs depend on. Takes an array so MAIN's and SECONDARY's independent
- * PGlite instances are both cleaned up.
- */
-function createPgliteCleanupModule(instances: PGlite[]) {
-  @Module({
-    providers: [{ provide: PGLITE_HANDLES, useValue: instances }],
-  })
-  class PgliteCleanupModule implements OnApplicationShutdown {
-    constructor(@Inject(PGLITE_HANDLES) private readonly instances: PGlite[]) {}
-    onApplicationShutdown() {
-      return Promise.all(this.instances.map((pglite) => pglite.close()))
-    }
-  }
-  return PgliteCleanupModule
+/** The schema owner of a test app's database: `PRISMA_CLIENT` is the `bts_app` login on real PostgreSQL. */
+const OWNER_CLIENT = Symbol('OWNER_CLIENT')
+
+/** The owner client of a test app (or task context), for seeding and inspecting its database. */
+export const ownerDb = (app: INestApplicationContext): ExtendedPrismaClient => app.get(OWNER_CLIENT)
+
+/** PGlite in memory, or a throwaway database on the real PostgreSQL under `npm run test:e2e:pg` (test/pg-db.ts). */
+function createTestDb(): Promise<TestDb> {
+  const run = readPgSmokeRun()
+  return run ? createPgTestDb(run) : createPgliteTestDb()
 }
 
 /**
- * `SESSION_LOCK` on the PGlite client: the same advisory-lock SQL, on PGlite's single session (it cannot open a second
- * connection, so it never contends; cross-replica exclusion is shown on real PostgreSQL only).
+ * A tiny extra module that hooks the test database into Nest's own shutdown lifecycle (`onApplicationShutdown`, which
+ * `app.close()` always invokes): what Prisma's `$disconnect()` leaves open — PGlite's in-memory/WASM handle, the owner
+ * client — closes alongside everything else, with no change to the `createTestApp(): Promise<INestApplication>`
+ * signature specs depend on. It also provides the owner client (`ownerDb`).
  */
-const pgliteSessionLock = (client: ExtendedPrismaClient): SessionLock => ({
-  async run(name, fn) {
-    await client.$executeRaw`SELECT pg_advisory_lock(hashtextextended(${name}, 0))`
-    try {
-      return await fn()
-    } finally {
-      await client.$executeRaw`SELECT pg_advisory_unlock(hashtextextended(${name}, 0))`
+function createTestDbModule(db: TestDb) {
+  @Module({
+    providers: [
+      { provide: TEST_DB, useValue: db },
+      { provide: OWNER_CLIENT, useValue: db.owner },
+    ],
+  })
+  class TestDbModule implements OnApplicationShutdown {
+    constructor(@Inject(TEST_DB) private readonly db: TestDb) {}
+    onApplicationShutdown() {
+      return this.db.close()
     }
-  },
-})
+  }
+  return TestDbModule
+}
+
+/**
+ * The app's clients and session lock replaced by the test database's. On PGlite the platform client shares the tenant
+ * client's adapter: one connection, one transaction mutex (ADR-0031 draft).
+ */
+const withTestDb = (builder: TestingModuleBuilder, db: TestDb): TestingModuleBuilder =>
+  builder
+    .overrideProvider(PRISMA_CLIENT)
+    .useValue(db.client)
+    .overrideProvider(PLATFORM_PRISMA_CLIENT)
+    .useValue(db.platformClient)
+    .overrideProvider(SESSION_LOCK)
+    .useValue(db.sessionLock)
 
 interface TestAppOptions {
   /** Replaces the env rate limits (test/config/.env.test sets them out of reach). */
@@ -70,17 +80,13 @@ interface TestAppOptions {
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
-  const { client, platformClient, pglite } = await createPgliteClient()
-  let builder = Test.createTestingModule({
-    imports: [AppModule, createPgliteCleanupModule([pglite]), ...(options.imports ?? [])],
-  })
-    .overrideProvider(PRISMA_CLIENT)
-    .useValue(client)
-    // The bts_platform client on the same PGlite adapter: one connection, one transaction mutex (ADR-0031 draft).
-    .overrideProvider(PLATFORM_PRISMA_CLIENT)
-    .useValue(platformClient)
-    .overrideProvider(SESSION_LOCK)
-    .useValue(pgliteSessionLock(client))
+  const db = await createTestDb()
+  let builder = withTestDb(
+    Test.createTestingModule({
+      imports: [AppModule, createTestDbModule(db), ...(options.imports ?? [])],
+    }),
+    db,
+  )
   if (options.rateLimits) builder = builder.overrideProvider(RATE_LIMIT_OPTIONS).useValue(options.rateLimits)
   for (const { provide, useValue } of options.providers ?? [])
     builder = builder.overrideProvider(provide).useValue(useValue)
@@ -92,25 +98,19 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<INest
 }
 
 /**
- * A cron task's application context (`runTask`) on a fresh PGlite database. `beforeBoot` writes rows before the
- * context's lifecycle hooks run, e.g. a data job that must survive the boot.
+ * A cron task's application context (`runTask`) on a fresh test database. `beforeBoot` writes rows (as the owner)
+ * before the context's lifecycle hooks run, e.g. a data job that must survive the boot.
  */
 export async function createTestTaskContext(
   rootModule: Type,
   beforeBoot: (db: ExtendedPrismaClient) => Promise<void> = () => Promise.resolve(),
 ): Promise<{ context: INestApplicationContext; db: ExtendedPrismaClient }> {
-  const { client, platformClient, pglite } = await createPgliteClient()
-  await beforeBoot(client)
-  const moduleFixture = await Test.createTestingModule({
-    imports: [rootModule, createPgliteCleanupModule([pglite])],
-  })
-    .overrideProvider(PRISMA_CLIENT)
-    .useValue(client)
-    .overrideProvider(PLATFORM_PRISMA_CLIENT)
-    .useValue(platformClient)
-    .overrideProvider(SESSION_LOCK)
-    .useValue(pgliteSessionLock(client))
-    .compile()
+  const db = await createTestDb()
+  await beforeBoot(db.owner)
+  const moduleFixture = await withTestDb(
+    Test.createTestingModule({ imports: [rootModule, createTestDbModule(db)] }),
+    db,
+  ).compile()
   const context = await moduleFixture.init()
-  return { context, db: client }
+  return { context, db: db.owner }
 }

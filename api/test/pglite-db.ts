@@ -5,6 +5,8 @@ import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 
 import { createPrismaClient, ExtendedPrismaClient } from '../src/prisma/prisma.client'
+import { SessionLock } from '../src/prisma/session-lock'
+import { TestDb } from './test-db'
 
 const MIGRATIONS_DIR = join(__dirname, '..', 'prisma', 'migrations')
 
@@ -26,15 +28,37 @@ async function applyMigrations(db: PGlite): Promise<void> {
   }
 }
 
-export async function createPgliteClient(): Promise<{
-  client: ExtendedPrismaClient
-  /** A second client on the same adapter instance, so both share its one transaction mutex (design §3). */
-  platformClient: ExtendedPrismaClient
-  pglite: PGlite
-}> {
+/**
+ * `SESSION_LOCK` on the PGlite client: the same advisory-lock SQL, on PGlite's single session (it cannot open a second
+ * connection, so it never contends; cross-replica exclusion is shown on real PostgreSQL only, test/pg/).
+ */
+const pgliteSessionLock = (client: ExtendedPrismaClient): SessionLock => ({
+  async run(name, fn) {
+    await client.$executeRaw`SELECT pg_advisory_lock(hashtextextended(${name}, 0))`
+    try {
+      return await fn()
+    } finally {
+      await client.$executeRaw`SELECT pg_advisory_unlock(hashtextextended(${name}, 0))`
+    }
+  },
+})
+
+/**
+ * A fresh in-memory database. The platform client is a second client on the same adapter instance, so both share its
+ * one transaction mutex (design §3); the superuser session is the owner too. PGlite's in-memory/WASM handle isn't
+ * released by Prisma's `$disconnect()`, so `close` closes it (else "Jest did not exit...").
+ */
+export async function createPgliteTestDb(): Promise<TestDb> {
   const pglite = new PGlite({ extensions: { btree_gist } }) // in-memory, isolated per call
   await pglite.exec(PROVISION_ROLES)
   await applyMigrations(pglite)
   const adapter = new PrismaPGlite(pglite)
-  return { client: createPrismaClient({ adapter }), platformClient: createPrismaClient({ adapter }), pglite }
+  const client = createPrismaClient({ adapter })
+  return {
+    client,
+    platformClient: createPrismaClient({ adapter }),
+    owner: client,
+    sessionLock: pgliteSessionLock(client),
+    close: () => pglite.close(),
+  }
 }
