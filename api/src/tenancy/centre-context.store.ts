@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { ClsService, ClsStore } from 'nestjs-cls'
 
-import { Currency } from '../../generated/prisma'
+import { CentreStatus, Currency } from '../../generated/prisma'
 
 /** The centre a request was resolved to (XC-4). Platform data only: no personal data, safe to log. */
 export interface ResolvedCentre {
@@ -9,6 +9,8 @@ export interface ResolvedCentre {
   slug: string
   timezone: string
   currency: Currency
+  /** A `suspended` centre answers 503 CENTRE_SUSPENDED outside `@AvailableWhenSuspended()` routes (PLT-2). */
+  status: CentreStatus
   /**
    * The centre's public web host as this request resolved it, built from validated parts only: `<slug>.<matched base
    * domain>` or the centre's own custom domain (never the raw Host / X-Forwarded-Host, no port). In the dev/test path

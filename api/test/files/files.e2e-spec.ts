@@ -556,6 +556,7 @@ describe('FilesController', () => {
         slug: 'jih',
         timezone: 'Europe/Prague',
         currency: 'CZK',
+        status: 'active',
         webHost: 'jih.bookthesport.test',
       }
       const asJihRequest = <T>(fn: () => Promise<T>) =>

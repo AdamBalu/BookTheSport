@@ -74,7 +74,7 @@ export class CentreResolver {
     beforeLookup?.()
     const centre = await this.txHost.tx.centre.findFirst({
       where: { ...lookup, deletedAt: null },
-      select: { id: true, slug: true, timezone: true, currency: true },
+      select: { id: true, slug: true, timezone: true, currency: true, status: true },
     })
     const expiresAt = now + CACHE_TTL_MS
     this.hits.delete(key)

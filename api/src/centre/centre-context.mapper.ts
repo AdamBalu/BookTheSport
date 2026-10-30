@@ -32,6 +32,7 @@ export class CentreContextMapper {
       slug: centre.slug,
       name: centre.name,
       status: STATUSES[centre.status],
+      suspended: centre.status === CentreStatus.suspended,
       currency: CURRENCIES[centre.currency],
       defaultLanguage: LANGUAGES[centre.defaultLanguage],
       timezone: centre.timezone,

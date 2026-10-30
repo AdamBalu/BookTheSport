@@ -169,16 +169,23 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T2: `GET /platform/me` is two steps: `PlatformActor.accountId()` (sync from the token), then a read of the mirrored `UserAccount`. So it answers the mirrored values and exercises `PlatformDb` in every real request.
 - T2: `PlatformActor` reads the token from nestjs-cls's saved request (`CLS_REQ`) and caches the sync promise per request; it uses `UserAccountService.sync` (which normalises the e-mail and refuses a token without one, then calls `syncIdentity`).
 - T2: the route inventory moved to `test/utils/route-inventory.utils.ts`; `platform-access.e2e-spec.ts` runs the §12 matrix over every `platformAdmin` route it lists (path parameters filled with a fixed uuid), so T3a/T5 routes are covered on arrival.
+- T3b: `@AvailableWhenSuspended()` sits on the class of `CentreContextController` (JSON and `.js`) and `FilesController`. The check runs in `CentreGuard` only once a centre resolved, so `CentreScope('none')` routes (platform, health) never see it. It also runs before the rate limiter, so a suspended centre's requests are not counted.
+- T3b: `route-access-inventory.e2e-spec.ts` pins the allowlist as `<Controller>.<handler>` names (`CentreContextController.get`, `CentreContextController.getScript`, `FilesController.get`), using its own small walker in the spec, because `test/utils/route-inventory.utils.ts` is T3a's.
+- T3b: `CentreContextDto.suspended` is derived (`status === suspended`); `status` stays as it was.
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
 - T1: `test/centre/centre-context.e2e-spec.ts` (suspended-centre fixture) now sets `suspendedAt`, which the new CHECK requires. T3b owns that spec next.
 - T2: test env `PLATFORM_HOST=platform.bookthesport.test` (the test base domain), and the "centre host" in the spec is `jih.bookthesport.test`, not `jih.localhost`; the dev evidence uses `platform.localhost` / `jih.localhost`.
+- T3b: `AllExceptionsFilter` (not in the §10 T3b file list) counts `CENTRE_SUSPENDED` as a deliberate 503: it is logged, not captured. Otherwise every page view of a suspended centre would be a Sentry event.
+- T3b: the 503 body is `{ statusCode: 503, code: 'CENTRE_SUSPENDED', message: 'Service unavailable.' }`, the same generic wording as `IDENTITY_UNAVAILABLE` (ADR-0014).
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
 - T2: the host-pinning check compares `req.hostname`, which follows `X-Forwarded-Host` only when `TRUST_PROXY` trusts the hop, the same rule as centre resolution.
 - T2: the regenerated `ErrorCode` enum gains 11 codes; if the web keeps an exhaustive cs/en map, its `verify` needs their copy at the next `generate-api` (T7).
+- T3b: without `invalidate`, a status change shows only after the 60 s resolver cache expires (pinned by a spec case). On the real stack, a psql flip of zapad still answered 503 until the restart.
+- T3b: the 503 is not documented per route in the OpenAPI (it can come from any centre-scoped route); the web handles it through `ErrorCode.CENTRE_SUSPENDED`.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -191,3 +198,4 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
   - take `pg_advisory_xact_lock` on every job start, because the partial uniques do not exclude an export running alongside a restore.
 - T1 review → T5 / architect: `customer_consent` is append-only for bts_app, but bts_platform can delete it, so a restore re-keys consent rows. Either revoke DELETE from bts_platform or accept the re-keying and record why.
 - T1 review (LOW): the migration adds the CHECK without backfilling. This is safe today, because every existing row is active.
+- T3b: the shared tree failed `ts:check` on T3a's half-done `keycloak-admin` files, so `npm run verify` ran green in an isolated worktree (HEAD `cb2dc64` plus T3b only). The real-runtime api also ran from that worktree.

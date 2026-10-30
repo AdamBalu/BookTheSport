@@ -17,6 +17,10 @@ export class CentreContextDto {
   @ApiProperty({ enum: CentreStatusEnum, enumName: 'CentreStatus' })
   status: CentreStatusEnum
 
+  /** `status` is `suspended`: the web shows the suspended view in the centre's look (PLT-2). */
+  @ApiProperty()
+  suspended: boolean
+
   @ApiProperty({ enum: CurrencyEnum, enumName: 'Currency' })
   currency: CurrencyEnum
 

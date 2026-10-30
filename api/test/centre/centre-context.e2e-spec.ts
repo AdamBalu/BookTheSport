@@ -78,6 +78,7 @@ const JIH = {
   slug: 'jih',
   name: 'Sportcentrum Jih',
   status: 'active',
+  suspended: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
@@ -89,6 +90,7 @@ const SEVER = {
   slug: 'sever',
   name: 'Sportcentrum Sever',
   status: 'active',
+  suspended: false,
   currency: 'EUR',
   defaultLanguage: 'en',
   timezone: 'Europe/Bratislava',
@@ -100,6 +102,7 @@ const SKRIPT = {
   slug: 'skript',
   name: 'Sportcentrum <script>alert(1)</script>',
   status: 'active',
+  suspended: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
@@ -254,6 +257,7 @@ describe('CentreContextController', () => {
         slug: 'zavreno',
         name: 'Zavřeno',
         status: 'suspended',
+        suspended: true,
         currency: 'EUR',
         defaultLanguage: 'en',
         timezone: 'Europe/Prague',
@@ -275,7 +279,7 @@ describe('CentreContextController', () => {
       expect(res.text).toBe(
         `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
           '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
-          '"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
+          '"suspended":false,"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
           `"look":${JSON.stringify(SKRIPT_LOOK)}};`,
       )
       expect(res.text).not.toContain('</script')

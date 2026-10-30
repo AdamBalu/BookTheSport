@@ -11,6 +11,7 @@ import { Request, Response } from 'express'
 import { Public } from '../auth/authentication/public.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
 import { AppConfigService } from '../config/app-config.service'
+import { AvailableWhenSuspended } from '../tenancy/available-when-suspended.decorator'
 import { CentreScope } from '../tenancy/centre-scope.decorator'
 import { CentreContextDto } from './centre-context.dto'
 import { CentreContextService } from './centre-context.service'
@@ -22,8 +23,12 @@ const CENTRE_CONTEXT_VARY = 'Host, X-Forwarded-Host'
 const CENTRE_CONTEXT_JSON_VARY = `${CENTRE_CONTEXT_VARY}, Origin`
 const CENTRE_CONTEXT_CACHE_CONTROL = 'private, no-cache'
 
-/** Public: guests see centre pages, and the context carries no personal data (design §b). */
+/**
+ * Public: guests see centre pages, and the context carries no personal data (design §b). Available on a suspended
+ * centre: the web boots from it into the suspended view (PLT-2).
+ */
 @Public()
+@AvailableWhenSuspended()
 @ApiTags(CENTRE_CONTEXT_TAG)
 @Controller()
 export class CentreContextController {

@@ -3,20 +3,26 @@ import { Reflector } from '@nestjs/core'
 import { InjectThrottlerStorage, ThrottlerException, ThrottlerStorage } from '@nestjs/throttler'
 import { Request, Response } from 'express'
 
+import { CentreStatus } from '../../generated/prisma'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { RateLimitConfigData } from '../config/app-config.service'
 import { RATE_LIMIT_OPTIONS, RATE_LIMIT_WINDOW_MS } from '../throttling/rate-limit.options'
+import { isAvailableWhenSuspended } from './available-when-suspended.decorator'
 import { CentreContextStore } from './centre-context.store'
 import { CentreResolver } from './centre-resolver.service'
 import { getCentreScope } from './centre-scope.decorator'
 
 const MISS_LIMITER = 'miss'
 const RATE_LIMITED_MESSAGE = 'Too many requests.'
+/** ADR-0014: a 5xx body is generic; `code` alone tells the web to show the suspended view. */
+const SUSPENDED_MESSAGE = 'Service unavailable.'
 
 /**
  * First global guard: an unknown centre answers 404 before any 401 (design §b). A client that keeps probing unknown
- * addresses (`miss:<ip>`) answers 429 instead, and while it is blocked it gets no uncached centre lookup at all.
+ * addresses (`miss:<ip>`) answers 429 instead, and while it is blocked it gets no uncached centre lookup at all. A
+ * suspended centre answers 503 CENTRE_SUSPENDED, also before any 401, except on `@AvailableWhenSuspended()` routes
+ * (PLT-2, design §5).
  */
 @Injectable()
 export class CentreGuard implements CanActivate {
@@ -43,6 +49,9 @@ export class CentreGuard implements CanActivate {
       this.rejectIfBlocked(ip, res)
     })
     if (centre) {
+      if (centre.status === CentreStatus.suspended && !isAvailableWhenSuspended(this.reflector, context)) {
+        throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.CENTRE_SUSPENDED, SUSPENDED_MESSAGE)
+      }
       this.store.set(centre)
     } else if (scope === 'required') {
       await this.countMiss(ip, res)

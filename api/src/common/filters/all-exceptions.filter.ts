@@ -48,7 +48,7 @@ const exposedClientStatus = (exception: unknown): number | undefined => {
 /**
  * Every error answers `ErrorDto { statusCode, code, message, details? }` (ADR-0014); a 5xx never echoes its exception's
  * body. The one pass-through is the health check's 503 (Terminus' report, for monitoring). Unexpected errors go to
- * Sentry, Prisma ones by name and code only (NFR-11); a deliberate 503 is logged, not captured.
+ * Sentry, Prisma ones by name and code only (NFR-11); a deliberate 503 (incl. CENTRE_SUSPENDED) is logged, not captured.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -64,7 +64,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body = this.toErrorDto(exception)
     if (body.statusCode >= 500) {
       const record = { message: 'Unhandled exception', code: 'UNHANDLED_EXCEPTION' }
-      if (isServiceUnavailable) this.logger.error(record)
+      const isDeliberate =
+        isServiceUnavailable || (exception instanceof AppException && exception.code === ErrorCodeEnum.CENTRE_SUSPENDED)
+      if (isDeliberate) this.logger.error(record)
       else this.logger.errorWithCapture(record, toCapturableError(exception))
     }
     return response.status(body.statusCode).json(body)

@@ -15,6 +15,7 @@ import { Request, Response } from 'express'
 import { Public } from '../auth/authentication/public.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
 import { DocumentService } from '../documents/document.service'
+import { AvailableWhenSuspended } from '../tenancy/available-when-suspended.decorator'
 import { CentreContextStore } from '../tenancy/centre-context.store'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { DOCUMENT_PARAM, FILES_TAG } from './config'
@@ -34,8 +35,9 @@ const FILE_HEADERS: Readonly<Record<string, string>> = {
   'Cross-Origin-Resource-Policy': 'cross-origin',
 }
 
-/** Public files of the resolved centre (design §3): logos, photos and map images. */
+/** Public files of the resolved centre (design §3): logos, photos and map images, also while it is suspended (PLT-2). */
 @Public()
+@AvailableWhenSuspended()
 @ApiTags(FILES_TAG)
 @Controller(FILES_TAG)
 export class FilesController {
