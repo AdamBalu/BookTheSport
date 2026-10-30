@@ -7,7 +7,6 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { outboxRow } from '../../src/booking/outbox/outbox'
-import { defaultBookingRows } from '../../src/booking/rules/default-booking-rules'
 import { ErrorCodeEnum } from '../../src/common/dto/error.dto'
 import { AppException } from '../../src/common/exceptions/app.exception'
 import { Quote, QuoteLine, QuoteSlot } from '../../src/pricing/engine/pricing.types'
@@ -92,9 +91,10 @@ describe('Booking foundations (customer-booking T1)', () => {
     orders = app.get(OrdersService)
     settlement = app.get<Settlement>(SETTLEMENT)
     policyId = await inJih(async (tx) => {
-      const rows = defaultBookingRows(JIH)
-      await tx.centreSettings.create({ data: rows.settings })
-      const policy = await tx.cancellationPolicy.create({ data: rows.policy, select: { id: true } })
+      const policy = await tx.cancellationPolicy.findFirstOrThrow({
+        where: { centreId: JIH, archivedAt: null },
+        select: { id: true },
+      })
       return policy.id
     })
   })

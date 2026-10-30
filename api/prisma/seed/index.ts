@@ -5,6 +5,7 @@ import { MapTilesModule } from '../../src/apis/map-tiles/map-tiles.module'
 import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
 import { describeError } from '../../src/common/exceptions/error-description'
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedIdentities } from './identities.seed'
@@ -58,6 +59,7 @@ async function seed(): Promise<void> {
     await seedSite(client, maps?.get(MapTilesService) ?? null)
     await seedCatalogue(client)
     await seedPricing(client)
+    await seedBookings(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -100,6 +102,27 @@ async function seed(): Promise<void> {
       pricing_price_row: await countPerCentre(client, (tx, centreId) => tx.priceRow.count({ where: { centreId } })),
       pricing_price_cell: await countPerCentre(client, (tx, centreId) => tx.priceCell.count({ where: { centreId } })),
       pricing_surcharge: await countPerCentre(client, (tx, centreId) => tx.surcharge.count({ where: { centreId } })),
+      centre_settings: await countPerCentre(client, (tx, centreId) => tx.centreSettings.count({ where: { centreId } })),
+      booking_cancellation_policy: await countPerCentre(client, (tx, centreId) =>
+        tx.cancellationPolicy.count({ where: { centreId } }),
+      ),
+      booking_cancellation_tier: await countPerCentre(client, (tx, centreId) =>
+        tx.cancellationTier.count({ where: { centreId } }),
+      ),
+      sales_order: await countPerCentre(client, (tx, centreId) => tx.order.count({ where: { centreId } })),
+      sales_order_line: await countPerCentre(client, (tx, centreId) => tx.orderLine.count({ where: { centreId } })),
+      sales_order_due_part: await countPerCentre(client, (tx, centreId) =>
+        tx.orderDuePart.count({ where: { centreId } }),
+      ),
+      booking: await countPerCentre(client, (tx, centreId) => tx.booking.count({ where: { centreId } })),
+      booking_participant: await countPerCentre(client, (tx, centreId) =>
+        tx.bookingParticipant.count({ where: { centreId } }),
+      ),
+      booking_event: await countPerCentre(client, (tx, centreId) => tx.bookingEvent.count({ where: { centreId } })),
+      booking_watch: await countPerCentre(client, (tx, centreId) => tx.bookingWatch.count({ where: { centreId } })),
+      notification_outbox: await countPerCentre(client, (tx, centreId) =>
+        tx.notificationOutbox.count({ where: { centreId } }),
+      ),
     }
     const summary = Object.entries(counts)
       .map(([table, n]) => `${table} ${String(n)}`)

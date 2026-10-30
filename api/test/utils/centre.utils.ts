@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common'
 
+import { seedDefaultBookingRules } from '../../prisma/seed/booking.seed'
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { ownerDb } from '../test-db'
@@ -10,10 +11,14 @@ export const TEST_BASE_DOMAIN = 'bookthesport.test'
 /** The dev/test path prefix (CENTRE_PATH_PREFIX_ENABLED): `/c/<slug><path>`. */
 export const centreUrl = (slug: string, path: string): string => `/c/${slug}${path}`
 
-/** The seeded centres jih, sever and skript (prisma/seed/centres.seed.ts); returns the owner client. */
+/**
+ * The seeded centres (prisma/seed/centres.seed.ts) with their default booking rules, written as a new centre gets them
+ * (the migration's backfill ran before they existed); returns the owner client.
+ */
 export async function seedTestCentres(app: INestApplication): Promise<ExtendedPrismaClient> {
   const db = ownerDb(app)
   await seedCentres(db)
+  await seedDefaultBookingRules(db)
   return db
 }
 

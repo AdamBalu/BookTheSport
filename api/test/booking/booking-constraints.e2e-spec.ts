@@ -6,7 +6,6 @@ import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { defaultBookingRows } from '../../src/booking/rules/default-booking-rules'
 import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
@@ -60,14 +59,6 @@ describe('Booking constraints (customer-booking)', () => {
     db = await seedTestCentres(app)
     await seedIdentities(db)
     await seedCatalogue(db)
-    // The migration's backfill ran before the test centres existed: write their defaults as a new centre gets them.
-    for (const centreId of [JIH, SEVER]) {
-      await inCentre(db, centreId, async (tx) => {
-        const rows = defaultBookingRows(centreId)
-        await tx.centreSettings.create({ data: rows.settings })
-        await tx.cancellationPolicy.create({ data: rows.policy })
-      })
-    }
     jihPolicyId = await inJih(async (tx) => {
       const policy = await tx.cancellationPolicy.findFirstOrThrow({
         where: { centreId: JIH, archivedAt: null },
