@@ -13,6 +13,7 @@ const seedId = (kind: number, n: number) =>
 
 export const SEED = {
   squash: seedId(1, 1),
+  badminton: seedId(1, 2),
   nohejbal: seedId(1, 6),
   padel: seedId(1, 3),
   tenis: seedId(1, 4),
@@ -20,7 +21,11 @@ export const SEED = {
   squashKurt1: seedId(2, 1),
   squashKurt2: seedId(2, 2),
   squashKurt4: seedId(2, 4),
+  badmintonKurt1: seedId(2, 7),
+  tenisKurt1: seedId(2, 13),
+  tenisKurt3: seedId(2, 15),
   hriste: seedId(2, 19),
+  squashRacket: seedId(3, 1),
   severTennis: seedId(1, 101),
   severCourt1: seedId(2, 101),
   squashKurt4Closure: seedId(6, 1),
@@ -32,12 +37,12 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 // Keycloak refuses a second sign-in of one account within the same second (playwright.config.ts), so a token right
 // after a browser sign-in of the same user may fail once; it is asked again after a pause.
-const tokenFor = async (request: APIRequestContext, user: string): Promise<string> => {
+const tokenFor = async (request: APIRequestContext, user: string, staff: boolean): Promise<string> => {
   const attempts = 4
   let failure: unknown
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await accessToken(request, user, { staff: true })
+      return await accessToken(request, user, { staff })
     } catch (error) {
       failure = error
       await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
@@ -46,14 +51,15 @@ const tokenFor = async (request: APIRequestContext, user: string): Promise<strin
   throw failure
 }
 
-// The api as a staff member of `slug` (direct grant with OTP), addressed to the centre's host like a browser on it;
-// `token: null` sends no Authorization header.
+// The api as a staff member of `slug` (direct grant with OTP; `staff: false` for a customer, no OTP), addressed to the
+// centre's host like a browser on it; `user: null` sends no Authorization header.
 export const centreClient = async (
   request: APIRequestContext,
   user: string | null,
   slug = 'jih',
+  { staff = true } = {},
 ): Promise<CentreClient> => {
-  const token = user === null ? null : await tokenFor(request, user)
+  const token = user === null ? null : await tokenFor(request, user, staff)
   const send = (method: Method, path: string, data?: unknown) => {
     const { url, headers } = hostApi(`${slug}.localhost`, path)
     return request.fetch(url, {
