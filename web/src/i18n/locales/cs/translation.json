@@ -341,7 +341,20 @@
     "texts": "Dokumenty centra",
     "place": "Adresa",
     "previousPhoto": "Předchozí fotografie",
-    "nextPhoto": "Další fotografie"
+    "nextPhoto": "Další fotografie",
+    "hours": {
+      "title": "Otevírací doba",
+      "today": "Dnes {{hours}}",
+      "todayClosed": "Dnes zavřeno",
+      "open": "Otevřeno",
+      "closed": "Zavřeno",
+      "week": "Celý týden",
+      "todayBadge": "Dnes",
+      "exceptions": "Výjimky",
+      "exception": "{{dates}} · {{reason}}",
+      "range": "{{from}}–{{to}}",
+      "rangeSeparator": ", "
+    }
   },
   "centreText": {
     "title": {
