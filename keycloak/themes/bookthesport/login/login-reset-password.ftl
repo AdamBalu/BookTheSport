@@ -6,7 +6,7 @@
     <#elseif section = "subtitle">
         ${msg("btsResetSubtitle")}
     <#elseif section = "form">
-        <form id="kc-reset-password-form" class="bts-form bts-form-fill" action="${url.loginAction}" method="post" onsubmit="send.disabled = true; return true;">
+        <form id="kc-reset-password-form" class="bts-form bts-form-fill" action="${url.loginAction}" method="post" data-bts-submit-once="send">
             <div class="bts-stack">
                 <@fields.input name="username" label=msg("email") value=(auth.attemptedUsername!'') icon="mail" inputmode="email"
                     autocomplete="email" autofocus=true errorFields=['username']/>

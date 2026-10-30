@@ -6,7 +6,7 @@
     <#elseif section = "subtitle">
         ${msg("btsOtpSubtitle")}
     <#elseif section = "form">
-        <form id="kc-otp-login-form" class="bts-form bts-form-fill" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post">
+        <form id="kc-otp-login-form" class="bts-form bts-form-fill" data-bts-submit-once="login" action="${url.loginAction}" method="post">
             <div class="bts-stack">
                 <#if otpLogin.userOtpCredentials?size gt 1>
                     <fieldset class="bts-stack bts-fieldset">

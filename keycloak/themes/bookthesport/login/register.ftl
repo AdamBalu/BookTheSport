@@ -7,7 +7,7 @@
         ${msg("btsOneAccount")}
     <#elseif section = "form">
         <form id="kc-register-form" class="bts-form" action="${url.registrationAction}" method="post"
-              onsubmit="this['password-confirm'].value = this.password.value; this.register.disabled = true; return true;">
+              data-bts-submit-once="register">
             <div class="bts-stack">
                 <div class="bts-grid2">
                     <@fields.input name="firstName" label=msg("firstName") value=(profile.attributesByName.firstName.value)!''
@@ -20,7 +20,7 @@
                 <@fields.input name="password" label=msg("password") type="password" autocomplete="new-password"
                     hint=msg("btsPasswordHint") errorFields=['password','password-confirm']/>
                 <#-- The design has one password field; Keycloak's registration form still validates the confirmation. -->
-                <input type="hidden" name="password-confirm" value=""/>
+                <input type="hidden" name="password-confirm" value="" data-bts-copy-of="password"/>
                 <#if (profile.attributesByName.locale)?? && locale.currentLanguageTag?has_content>
                     <input type="hidden" name="locale" value="${locale.currentLanguageTag}"/>
                 </#if>

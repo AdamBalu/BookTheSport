@@ -2,6 +2,16 @@
   "realm": "bookthesport",
   "displayName": "BookTheSport (local dev)",
   "loginTheme": "bookthesport",
+  "browserSecurityHeaders": {
+    "contentSecurityPolicyReportOnly": "",
+    "xContentTypeOptions": "nosniff",
+    "referrerPolicy": "no-referrer",
+    "xRobotsTag": "none",
+    "xFrameOptions": "SAMEORIGIN",
+    "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self'; object-src 'none'; script-src 'self'; base-uri 'self';",
+    "xXSSProtection": "1; mode=block",
+    "strictTransportSecurity": "max-age=31536000; includeSubDomains"
+  },
   "enabled": true,
   "adminPermissionsEnabled": true,
   "sslRequired": "none",

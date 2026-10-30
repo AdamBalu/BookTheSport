@@ -3,7 +3,8 @@
      the required-action warning on pages whose caption already says what to do. backUrl is the app-bar back target;
      without one the back button is not rendered. A "title" section gives a plain-text <title> where the header is HTML.
      data-bts-centre-name / data-bts-centre-logo mark the slots js/centre-look.js fills with the centre's name and logo
-     (or initials); "BookTheSport" and "BTS" stay when there is no centre look. -->
+     (or initials); "BookTheSport" and "BTS" stay when there is no centre look. data-bts-client is the client of the
+     authentication session (server-side, not the URL); js/centre-look.js applies a look only for bookthesport-web. -->
 <#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false header="centered" hideWarnings=false backUrl="">
 <#assign titleHtml><#nested "header"></#assign>
 <#assign subtitleHtml><#nested "subtitle"></#assign>
@@ -11,7 +12,7 @@
 <#if !documentTitle?markup_string?trim?has_content><#assign documentTitle = titleHtml></#if>
 <#assign hasSubtitle = subtitleHtml?markup_string?trim?has_content>
 <!DOCTYPE html>
-<html lang="${lang}" data-bts-page="${pageId}">
+<html lang="${lang}" data-bts-page="${pageId}" data-bts-client="${(client.clientId)!''}">
 <head>
     <meta charset="utf-8">
     <#if properties.meta?has_content>

@@ -11,8 +11,15 @@
   const PENDING_CLASS = 'bts-look-pending'
   const SETTLING_CLASS = 'bts-look-settling'
   const PENDING_MAX_MS = 1500
-  // Keycloak renders error.ftl for a redirect_uri or client_id it rejected, and info.ftl can follow an error, so their
-  // query is never trusted; every other page renders only after redirect_uri matched the client's registered URIs.
+  // The centre allow-list is bookthesport-web's registered redirect URIs, which Keycloak checks before it renders any
+  // page of the authorization endpoint: an unregistered or duplicated redirect_uri gets error.ftl or no page at all.
+  // Those URIs are exactly the centre hosts (base-domain subdomains and custom domains, ADR-0032), so the script keeps
+  // no second copy of them. redirect_uri is read only where Keycloak validated it: the authorization endpoint (sign-in,
+  // and sign-up via prompt=create), for the bookthesport-web client of the authentication session (data-bts-client,
+  // rendered server-side), never on error.ftl / info.ftl. Later pages (login-actions/*) take the origin stored by such
+  // a page in this tab; any other client clears it.
+  const WEB_CLIENT = 'bookthesport-web'
+  const VALIDATED_PATH = /\/protocol\/openid-connect\/auth$/
   const ERROR_PAGES = ['error']
   const UNTRUSTED_QUERY_PAGES = ['error', 'info']
   const FONT_PAIRS = ['manrope', 'outfit_inter', 'sora_source_sans_3', 'fraunces_inter']
@@ -70,16 +77,18 @@
   const resolveOrigin = () => {
     const page = root.getAttribute('data-bts-page')
     if (page === null) return null
-    if (ERROR_PAGES.indexOf(page) >= 0) {
+    // A page without an authentication session (some info pages) renders no client and keeps the stored origin.
+    const client = root.getAttribute('data-bts-client') || ''
+    if (ERROR_PAGES.indexOf(page) >= 0 || (client !== '' && client !== WEB_CLIENT)) {
       storageSet(ORIGIN_KEY, null)
       return null
     }
-    if (UNTRUSTED_QUERY_PAGES.indexOf(page) < 0) {
+    const validated = client === WEB_CLIENT && VALIDATED_PATH.test(window.location.pathname)
+    if (validated && UNTRUSTED_QUERY_PAGES.indexOf(page) < 0) {
+      // A validated redirect_uri that is no centre origin (localhost dev ports) ends the previous centre's look too.
       const origin = centreOrigin(new URLSearchParams(window.location.search).get('redirect_uri'))
-      if (origin !== null) {
-        storageSet(ORIGIN_KEY, origin)
-        return origin
-      }
+      storageSet(ORIGIN_KEY, origin)
+      return origin
     }
     return centreOrigin(storageGet(ORIGIN_KEY))
   }

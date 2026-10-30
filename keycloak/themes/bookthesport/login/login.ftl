@@ -4,7 +4,7 @@
     <#if section = "header">
         ${msg("btsSignInTitle")}
     <#elseif section = "form">
-        <form id="kc-form-login" class="bts-form bts-form-fill" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post">
+        <form id="kc-form-login" class="bts-form bts-form-fill" data-bts-submit-once="login" action="${url.loginAction}" method="post">
             <div class="bts-stack">
                 <#if !usernameHidden??>
                     <@fields.input name="username" label=msg("email") value=(login.username!'') icon="mail" inputmode="email"

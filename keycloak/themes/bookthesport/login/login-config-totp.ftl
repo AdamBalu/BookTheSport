@@ -32,7 +32,7 @@
             </li>
         </ol>
 
-        <form id="kc-totp-settings-form" class="bts-form" action="${url.loginAction}" method="post" onsubmit="saveTOTPBtn.disabled = true; return true;">
+        <form id="kc-totp-settings-form" class="bts-form" action="${url.loginAction}" method="post" data-bts-submit-once="saveTOTPBtn">
             <div class="bts-stack">
                 <@fields.input name="totp" label=msg("authenticatorCode") inputmode="numeric" autocomplete="one-time-code"
                     errorFields=['totp']/>

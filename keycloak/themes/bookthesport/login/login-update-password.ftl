@@ -6,7 +6,7 @@
     <#elseif section = "subtitle">
         ${msg("btsUpdatePasswordSubtitle")}
     <#elseif section = "form">
-        <form id="kc-passwd-update-form" class="bts-form bts-form-fill" action="${url.loginAction}" method="post" onsubmit="login.disabled = true; return true;">
+        <form id="kc-passwd-update-form" class="bts-form bts-form-fill" action="${url.loginAction}" method="post" data-bts-submit-once="login">
             <div class="bts-stack">
                 <@fields.input name="password-new" label=msg("passwordNew") type="password" autocomplete="new-password"
                     autofocus=true hint=msg("btsPasswordHint") errorFields=['password']/>
