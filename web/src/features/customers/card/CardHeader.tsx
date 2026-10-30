@@ -14,11 +14,11 @@ import { useCardCopy } from './useCardCopy'
 
 import type { CustomerCardDto } from 'src/api/model'
 
-type CardHeaderProps = { card: CustomerCardDto; onEditContact: () => void; onBlock: () => void }
+type CardHeaderProps = { card: CustomerCardDto; onEditContact: () => void; onBlock: () => void; onMerge: () => void }
 
 // G-C2: the avatar, the name, the contact line (a desk profile says it has no account and when the desk created it)
 // and the badges (block, groups, debt, as G-C3 draws them); edit and ⋯ for staff, nothing for support (G-C13).
-export const CardHeader = ({ card, onEditContact, onBlock }: CardHeaderProps) => {
+export const CardHeader = ({ card, onEditContact, onBlock, onMerge }: CardHeaderProps) => {
   const copy = useCardCopy()
   const { t } = copy
   const number = t('customerCard.header.number', { number: formatCustomerNumber(card.customerNumber) })
@@ -88,7 +88,7 @@ export const CardHeader = ({ card, onEditContact, onBlock }: CardHeaderProps) =>
             <IconButton aria-label={t('customerCard.header.editContact')} onClick={onEditContact}>
               <EditIcon />
             </IconButton>
-            <CardMenu card={card} onBlock={onBlock} />
+            <CardMenu card={card} onBlock={onBlock} onMerge={onMerge} />
           </>
         )}
       </HeaderRow>

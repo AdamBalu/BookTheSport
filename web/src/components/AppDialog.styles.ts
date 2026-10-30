@@ -1,6 +1,7 @@
 import { Button, Dialog } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
+import { enterAnimation, motion } from 'src/app/motion'
 import { layout } from 'src/app/theme'
 
 // Mockup .dialog: the title row, the content and the actions 20 px apart (the paper itself is themed).
@@ -23,6 +24,27 @@ export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   justifyContent: 'flex-end',
   gap: theme.spacing(layout.gap),
+  '& [data-done="true"]': {
+    backgroundColor: theme.vars.palette.successTint,
+    color: theme.vars.palette.accentStrong,
+    pointerEvents: 'none',
+  },
+}))
+
+// The confirm interaction's two labels in one grid cell, so the button keeps the wider one's width: the first fades
+// out over the exit duration, the done label (a check and its word) rises in.
+export const ConfirmLabels = styled('span')(({ theme }) => ({
+  display: 'inline-grid',
+  '& > span': {
+    gridArea: '1 / 1',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing(4),
+    transition: `opacity ${String(motion.exit)}ms linear`,
+  },
+  '& > [aria-hidden="true"]': { opacity: 0 },
+  '& > .done:not([aria-hidden="true"])': enterAnimation(motion.rise),
 }))
 
 // Mockup .row with .grow after the first button: the destructive action alone at the footer's start.

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { generatePath, Link, Navigate, useParams } from 'react-router'
+import { generatePath, Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Button, Card, Typography } from '@mui/material'
 
 import { useCustomerCardGet } from 'src/api/endpoints/customer-desk/customer-desk'
@@ -12,9 +12,11 @@ import { PageHeader } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { SectionColumn } from 'src/components/SectionColumn'
 import { StateView } from 'src/components/StateView'
+import { useItemDialog } from 'src/components/useItemDialog'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { apiErrorCode, apiErrorDetails, apiErrorStatus } from 'src/utils/apiError'
 
+import { MergeDialog, type MergePair } from '../merge/MergeDialog'
 import { BlockDialog } from './BlockDialog'
 import { BlockedNotice } from './BlockedNotice'
 import { CardHeader } from './CardHeader'
@@ -30,6 +32,8 @@ import { TrustedPayLater } from './TrustedPayLater'
 import { UpcomingBookings } from './UpcomingBookings'
 import { type MergedState, useMergedToast } from './useMergedToast'
 
+import type { ProfileSideDto } from 'src/api/model'
+
 const NOT_FOUND = 404
 
 const CustomerCard = ({ customerId }: { customerId: string }) => {
@@ -38,6 +42,8 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   const query = useCustomerCardGet(customerId, { query: { refetchOnWindowFocus: false } })
   const { showLoader } = useLoaderVisibility(query.isPending)
   const [dialog, setDialog] = useState<'contact' | 'block' | null>(null)
+  const merge = useItemDialog<MergePair>()
+  const navigate = useNavigate()
   useMergedToast(query.data)
   const close = () => {
     setDialog(null)
@@ -82,6 +88,9 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   }
   if (!query.isSuccess) return showLoader ? <CardSkeleton /> : null
   const card = query.data
+  const mergeWith = (duplicate: ProfileSideDto | undefined) => {
+    if (duplicate) merge.show([card, duplicate])
+  }
   return (
     <>
       <CardHeader
@@ -92,13 +101,16 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         onBlock={() => {
           setDialog('block')
         }}
+        onMerge={() => {
+          mergeWith(card.duplicates[0])
+        }}
       />
       <BlockedNotice card={card} />
       <Columns>
         <SectionColumn>
           <DebtCard debt={card.debt} />
           <UpcomingBookings card={card} />
-          <DuplicateNotice duplicates={card.duplicates} />
+          <DuplicateNotice duplicates={card.duplicates} onMerge={card.viewer.support ? undefined : mergeWith} />
         </SectionColumn>
         <SectionColumn>
           <GroupsList card={card} />
@@ -111,6 +123,14 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         <>
           <EditContactDialog card={card} open={dialog === 'contact'} onClose={close} />
           <BlockDialog card={card} open={dialog === 'block'} onClose={close} />
+          <MergeDialog
+            open={merge.open}
+            pair={merge.item}
+            onClose={merge.close}
+            onMerged={(survivorId) => {
+              if (survivorId !== card.id) void navigate(generatePath(CUSTOMER_ROUTE, { customerId: survivorId }))
+            }}
+          />
         </>
       )}
     </>

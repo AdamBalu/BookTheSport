@@ -1,23 +1,83 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
 import { Typography } from '@mui/material'
 
-import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
+import { useMe } from 'src/auth/useMe'
+import { useDebouncedValue } from 'src/common/useDebouncedValue'
+import { CaptionNote } from 'src/components/CaptionNote'
+import { isSearchable, searchQueryOf } from 'src/components/customer-search/useCustomerSearch'
+import { LockIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
+import { useItemDialog } from 'src/components/useItemDialog'
 
-// screen-admin-customers: the header and the desk search; the list and its filter come with the customer list task.
+import { MergeDialog, type MergePair } from '../merge/MergeDialog'
+import { CustomerRows } from './CustomerRows'
+import { useCustomerRows } from './customersList.queries'
+import { FilterRow } from './CustomersListView.styles'
+import { DuplicatesBanner } from './DuplicatesBanner'
+import { GroupFilter } from './GroupFilter'
+import { ListSearchField } from './ListSearchField'
+import { useFilterGroups } from './useFilterGroups'
+
+const LIST_DEBOUNCE_MS = 250
+
+// "Celý seznam" hands its query over in router state, never the URL.
+const carriedQuery = (state: unknown) =>
+  typeof state === 'object' && state !== null && 'query' in state && typeof state.query === 'string' ? state.query : ''
+
+// screen-admin-customers (D5): the centre's customers by name, narrowed by the search (2+ characters) and a group,
+// the possible duplicates above them for staff, and the audit line under them.
 export const CustomersListView = () => {
   const { t } = useTranslation()
+  const location = useLocation()
+  const [text, setText] = useState(() => carriedQuery(location.state))
+  const [groupId, setGroupId] = useState<string | null>(null)
+  const settled = useDebouncedValue(searchQueryOf(text), LIST_DEBOUNCE_MS)
+  const query = isSearchable(settled) ? settled : undefined
+  const rows = useCustomerRows({ q: query, groupId: groupId ?? undefined })
+  const groups = useFilterGroups()
+  const staff = useMe().data?.staff ?? null
+  const merge = useItemDialog<MergePair>()
+  const centreTotal = rows.data?.pages[0]?.centreTotal
+
   return (
     <PageStack>
       <PageHeader>
         <TitleBlock>
           <Typography variant="h1">{t('customers.title')}</Typography>
+          {centreTotal !== undefined && (
+            <Typography variant="caption" component="p">
+              {t('customersList.total', { count: centreTotal })}
+            </Typography>
+          )}
         </TitleBlock>
       </PageHeader>
-      <PageHeader>
-        <CustomerSearchField focusOnMount />
-      </PageHeader>
+      <FilterRow>
+        <ListSearchField value={text} onChange={setText} />
+        <GroupFilter groups={groups} value={groupId} onChange={setGroupId} />
+      </FilterRow>
+      {staff && (
+        <DuplicatesBanner
+          onMerge={(pair) => {
+            merge.show([pair.a, pair.b])
+          }}
+        />
+      )}
+      <CustomerRows
+        rows={rows}
+        query={query}
+        group={groups.find((group) => group.id === groupId)}
+        onClearGroup={() => {
+          setGroupId(null)
+        }}
+      />
+      <CaptionNote>
+        <LockIcon />
+        <span>{t('customersList.audit')}</span>
+      </CaptionNote>
+      {staff && <MergeDialog open={merge.open} pair={merge.item} onClose={merge.close} />}
     </PageStack>
   )
 }

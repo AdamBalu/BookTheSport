@@ -400,4 +400,12 @@ export const mockupTokens = {
     skeletonLabel: '22%',
     skeletonLabelWide: '30%',
   },
+  // The customers list (screen-admin-customers) and MergeDialog (G-M1): the list's search field, the name column
+  // before the table scrolls in its frame, and the dialog's two widths.
+  customersList: {
+    fieldMaxWidth: 480,
+    nameColumn: 240,
+    mergeDialogWidth: 680,
+    refusedDialogWidth: 640,
+  },
 } as const

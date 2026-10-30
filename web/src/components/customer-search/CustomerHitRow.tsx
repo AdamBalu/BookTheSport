@@ -2,14 +2,14 @@ import { useTranslation } from 'react-i18next'
 
 import { Avatar } from 'src/components/Avatar'
 import { ChevronRightIcon } from 'src/components/icons/icons'
-import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCustomerNumber } from 'src/utils/customerNumber'
 import { initials } from 'src/utils/initials'
 import { formatPhone } from 'src/utils/phone'
 import { searchHighlight } from 'src/utils/searchHighlight'
 
-import { Badges, Hit, OutlinedBadge, Row, RowLine, RowName, RowText } from './CustomerSearchField.styles'
-import { MAX_HIT_BADGES, useHitBadges } from './useHitBadges'
+import { Hit, Row, RowLine, RowName, RowText } from './CustomerSearchField.styles'
+import { HitBadges } from './HitBadges'
+import { useHitBadges } from './useHitBadges'
 
 import type { CustomerHitDto } from 'src/api/model'
 
@@ -27,8 +27,6 @@ type CustomerHitRowProps = {
 export const CustomerHitRow = ({ id, hit, query, active, onChoose, onHover }: CustomerHitRowProps) => {
   const { t } = useTranslation()
   const badges = useHitBadges()(hit)
-  const shown = badges.slice(0, MAX_HIT_BADGES)
-  const hidden = badges.length - shown.length
   const name = `${hit.firstName} ${hit.lastName}`
   const line = [
     hit.phoneE164 && formatPhone(hit.phoneE164),
@@ -57,26 +55,7 @@ export const CustomerHitRow = ({ id, hit, query, active, onChoose, onHover }: Cu
             : name}
         </RowName>
         <RowLine>{line.join(' · ')}</RowLine>
-        {shown.length > 0 && (
-          <Badges>
-            {shown.map((badge) =>
-              badge.tone === 'neutral' ? (
-                <OutlinedBadge key={badge.key} tone="neutral">
-                  {badge.label}
-                </OutlinedBadge>
-              ) : (
-                <StatusBadge key={badge.key} tone={badge.tone}>
-                  {badge.label}
-                </StatusBadge>
-              ),
-            )}
-            {hidden > 0 && (
-              <OutlinedBadge tone="neutral" aria-label={t('customers.badge.more', { count: hidden })}>
-                {t('customers.badge.moreShort', { count: hidden })}
-              </OutlinedBadge>
-            )}
-          </Badges>
-        )}
+        <HitBadges badges={badges} />
       </RowText>
       <ChevronRightIcon className="chevron" />
     </Row>

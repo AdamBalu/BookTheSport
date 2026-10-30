@@ -93,7 +93,14 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - the pencil edits name, phone and e-mail.
 - [ ] Petr Dvořák (search `dvořák`) is blocked: a red banner with reason, who and when. "Odblokovat" lifts it; ⋯ → "Zablokovat online rezervace" asks for a reason.
 - [ ] As `test-centre-admin`, ⋯ also offers "Povolit platbu později", and the Členové row can be removed.
-- Afterwards, `cd api && npm run seed` puts Eva and Petr back.
+- [ ] **The list** (`/customers`): "N zákazníků" under the title, then the table by surname with groups, debt, last visit and booking count.
+  - the group dropdown "Studenti" leaves Eva Svobodová and Jana Nováková; with `dvořák` typed as well, "Ve skupině Studenti nikdo neodpovídá „dvořák“" and "Zrušit filtr skupiny";
+  - search `novak` in the field on a card, then "Celý seznam": the list opens with `novak` in its field and "14 zákazníků pro „novak“".
+- [ ] **Duplicates and merge:** the banner "Našli jsme … možných duplicit" names Tomas Cerny and Tomáš Černý (same phone).
+  - "Sloučit": Tomas Cerny has an account, so it stays (locked); the dialog lists what moves (Rezervace 2) and that it cannot be undone. "Sloučit profily" turns into "Sloučeno", then the toast, and the banner moves on.
+  - Tomas Cerny's card now shows "Historie rezervací (3)". On a card, "Sloučit profily" sits on the duplicate notice and in ⋯.
+  - "Není duplicita" dismisses a pair for good with a toast.
+- Afterwards, `cd api && npm run seed` puts Eva, Petr and the Černý pair back.
 
 ### Booking (signed out, then as the customer accounts)
 

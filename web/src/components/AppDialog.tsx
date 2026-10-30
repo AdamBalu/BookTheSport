@@ -4,8 +4,17 @@ import { Button, IconButton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
-import { Actions, DangerButton, ExtraAction, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
-import { CloseIcon } from './icons/icons'
+import {
+  Actions,
+  ConfirmLabels,
+  DangerButton,
+  ExtraAction,
+  Frame,
+  Header,
+  SecondaryButton,
+  Surface,
+} from './AppDialog.styles'
+import { CheckIcon, CloseIcon } from './icons/icons'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
 
@@ -19,6 +28,9 @@ type AppDialogProps = {
   submitDisabled?: boolean
   submittingLabel?: string
   closeDisabled?: boolean
+  doneLabel?: string
+  done?: boolean
+  cancelLabel?: string
   danger?: boolean
   wide?: boolean
   width?: number
@@ -30,7 +42,8 @@ type AppDialogProps = {
 // `wide` is the 600 px dialog of a long text, `width` one the mockup sizes itself. `submittingLabel` keeps the
 // action's progress readable beside its spinner (mockup data-confirm); `closeDisabled` holds the dialog open meanwhile.
 // `extraAction` sits alone at the footer's start (an edit dialog's Smazat); `danger` is a confirm that removes
-// something (mockup .dialog .btn.danger).
+// something (mockup .dialog .btn.danger). `doneLabel` is the confirm interaction (design language 5.2/2): once `done`,
+// the action calms into the success tint with a check and that label, at the width it reserved from the start.
 export const AppDialog = ({
   open,
   onClose,
@@ -41,6 +54,9 @@ export const AppDialog = ({
   submitDisabled = false,
   submittingLabel,
   closeDisabled = false,
+  doneLabel,
+  done = false,
+  cancelLabel,
   danger = false,
   wide = false,
   width,
@@ -70,7 +86,7 @@ export const AppDialog = ({
         <Actions>
           {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
           <SecondaryButton size="small" onClick={onClose} disabled={closeDisabled}>
-            {t('common.action.cancel')}
+            {cancelLabel ?? t('common.action.cancel')}
           </SecondaryButton>
           <Submit
             type="submit"
@@ -78,8 +94,23 @@ export const AppDialog = ({
             loading={submitting}
             loadingPosition={progress ? 'start' : 'center'}
             disabled={submitDisabled}
+            data-done={done}
           >
-            {progress ? submittingLabel : submitLabel}
+            {doneLabel === undefined ? (
+              progress ? (
+                submittingLabel
+              ) : (
+                submitLabel
+              )
+            ) : (
+              <ConfirmLabels>
+                <span aria-hidden={done}>{submitLabel}</span>
+                <span className="done" aria-hidden={!done}>
+                  <CheckIcon />
+                  {doneLabel}
+                </span>
+              </ConfirmLabels>
+            )}
           </Submit>
         </Actions>
       </Surface>

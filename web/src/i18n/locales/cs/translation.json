@@ -286,7 +286,12 @@
     "CUSTOMER_FIELD_OWNED_BY_ACCOUNT": "Jméno a e-mail si zákazník mění ve svém účtu.",
     "CUSTOMER_NOTE_LIMIT": "Zákazník už má nejvíc poznámek, kolik jde. Nejdřív některou smažte.",
     "GROUP_NOT_GRANTABLE": "Do této skupiny nejde zákazníka přidat na kartě.",
-    "GROUP_MEMBERSHIP_MANAGED": "Toto členství spravuje permanentka nebo dřívější systém, tady ho změnit nejde."
+    "GROUP_MEMBERSHIP_MANAGED": "Toto členství spravuje permanentka nebo dřívější systém, tady ho změnit nejde.",
+    "INVALID_SEARCH_QUERY": "Hledejte 2 až 100 znaků, nejvýš 4 slova.",
+    "MERGE_SAME_PROFILE": "Profil nejde sloučit sám se sebou.",
+    "MERGE_BOTH_SIGNED_IN": "Oba profily mají vlastní účet, sloučit je nejde.",
+    "MERGE_ACCOUNT_ON_DUPLICATE": "Profil s účtem nejde sloučit do profilu bez účtu.",
+    "NOT_A_DUPLICATE_PAIR": "Tyto profily už nemají stejné telefonní číslo."
   },
   "components": {
     "select": {
@@ -1811,7 +1816,8 @@
       "block": "Zablokovat online rezervace",
       "unblock": "Odblokovat",
       "trust": "Povolit platbu později",
-      "untrust": "Zrušit platbu později"
+      "untrust": "Zrušit platbu později",
+      "merge": "Sloučit profily"
     },
     "blocked": {
       "title": "Online rezervace jsou zablokované",
@@ -1885,7 +1891,9 @@
       "one": "Možný duplicitní profil",
       "several": "Možné duplicitní profily ({{count}})",
       "desk": "vytvořen na recepci {{date}}",
-      "account": "s účtem od {{date}}"
+      "account": "s účtem od {{date}}",
+      "merge": "Sloučit profily",
+      "mergeWith": "Sloučit profily · {{name}}"
     },
     "groups": {
       "title": "Skupiny",
@@ -1972,5 +1980,94 @@
       "renewedUntil": "Skupina {{name}} platí do {{date}}.",
       "revoked": "Odebráno ze skupiny {{name}}."
     }
+  },
+  "customersList": {
+    "total_one": "{{count, number}} zákazník",
+    "total_few": "{{count, number}} zákazníci",
+    "total_many": "{{count, number}} zákazníků",
+    "total_other": "{{count, number}} zákazníků",
+    "group": {
+      "label": "Skupina zákazníků",
+      "all": "Všichni"
+    },
+    "column": {
+      "customer": "Zákazník",
+      "groups": "Skupiny",
+      "lastVisit": "Poslední návštěva",
+      "bookings": "Rezervací"
+    },
+    "visit": {
+      "today": "Dnes",
+      "yesterday": "Včera"
+    },
+    "duplicates": {
+      "label": "Možné duplicity",
+      "title_one": "Našli jsme {{count}} možnou duplicitu",
+      "title_few": "Našli jsme {{count}} možné duplicity",
+      "title_many": "Našli jsme {{count}} možných duplicit",
+      "title_other": "Našli jsme {{count}} možných duplicit",
+      "pair": "{{a}} a {{b}} mají stejné telefonní číslo {{phone}}",
+      "dismiss": "Není duplicita",
+      "merge": "Sloučit",
+      "dismissed": "{{a}} a {{b}} už ke sloučení nenabídneme."
+    },
+    "empty": {
+      "groupQuery": "Ve skupině {{group}} nikdo neodpovídá „{{query}}“",
+      "group": "Ve skupině {{group}} zatím nikdo není",
+      "none": "Zatím tu nejsou žádní zákazníci",
+      "clearGroup": "Zrušit filtr skupiny"
+    },
+    "shown": "Zobrazeno {{shown, number}} z {{total, number}}",
+    "more": "Načíst další",
+    "forQuery_one": "{{count, number}} zákazník pro „{{query}}“",
+    "forQuery_few": "{{count, number}} zákazníci pro „{{query}}“",
+    "forQuery_many": "{{count, number}} zákazníků pro „{{query}}“",
+    "forQuery_other": "{{count, number}} zákazníků pro „{{query}}“",
+    "loadError": "Seznam zákazníků se nepodařilo načíst.",
+    "audit": "Každé otevření karty zákazníka se zapisuje do audit logu."
+  },
+  "customerMerge": {
+    "title": "Sloučit profily",
+    "submit": "Sloučit profily",
+    "doneLabel": "Sloučeno",
+    "survivor": "Který profil zůstane",
+    "choose": "Ani jeden profil nemá účet. Vyberte, který zůstane.",
+    "side": {
+      "account": "Má účet · v centru od {{month}}. {{year}}",
+      "stays": "Zůstane",
+      "merges": "Sloučí se",
+      "hasAccount": "Má účet"
+    },
+    "locked": "Profil s účtem zůstane vždy, aby se zákazník dál přihlásil ke svým rezervacím.",
+    "moves": "Do profilu {{survivor}} se přesune",
+    "move": {
+      "bookings": "Rezervace",
+      "watches": "Hlídání uvolnění",
+      "memberships": "Členství ve skupinách",
+      "notes": "Poznámky personálu"
+    },
+    "changes": "Co se ještě změní",
+    "change": {
+      "memberships_one": "{{count}} členství ve skupině se ukončí",
+      "memberships_few": "{{count}} členství ve skupinách se ukončí",
+      "memberships_many": "{{count}} členství ve skupinách se ukončí",
+      "memberships_other": "{{count}} členství ve skupinách se ukončí",
+      "membershipsCaption": "Oba profily jsou ve stejné skupině. Zůstane členství, které platí déle.",
+      "phone": "Doplní se telefon {{phone}}",
+      "phoneCaption": "Profil {{survivor}} telefon nemá.",
+      "email": "Doplní se e-mail {{email}}",
+      "emailCaption": "Profil {{survivor}} e-mail nemá.",
+      "block": "Blokace online rezervací se přenese",
+      "blockCaption": "Ani profil {{survivor}} pak nebude moct rezervovat online."
+    },
+    "keeps": "Jméno, jazyk a nastavení rezervací zůstanou z profilu {{survivor}}.",
+    "final": "Sloučení nelze vrátit. Profil {{duplicate}} pak už ve vyhledávání nenajdete.",
+    "refused": {
+      "title": "Tyto profily sloučit nejde",
+      "both_signed_in": "Oba mají vlastní účet. Sloučit lze jen profil bez účtu.",
+      "account_on_duplicate": "Profil s účtem nejde sloučit do profilu bez účtu."
+    },
+    "done": "Profil {{duplicate}} je sloučený do profilu {{survivor}}.",
+    "loadError": "Náhled sloučení se nepodařilo načíst."
   }
 }

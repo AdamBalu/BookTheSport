@@ -1,0 +1,277 @@
+import { Route, Routes, useParams } from 'react-router'
+import { screen, waitFor, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
+import { freezeDate } from 'src/test/clock'
+import { groupsStore, studenti } from 'src/test/mocks/customerGroups.mock'
+import { novaHits, searchHandler } from 'src/test/mocks/customers.mock'
+import {
+  dismissHandler,
+  duplicatesHandler,
+  evaRow,
+  janaRow,
+  listHandler,
+  listRows,
+  mergeFailsHandler,
+  mergeHandler,
+  page,
+  pairs,
+  preview,
+  previewHandler,
+  row,
+  tomasAccount,
+  tomasDesk,
+} from 'src/test/mocks/customersList.mock'
+import { customerMe, meHandler, staffMe } from 'src/test/mocks/me.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
+
+import { CustomersListView } from './CustomersListView'
+
+import type { CustomerListQueryDto, MeDto } from 'src/api/model'
+
+const Card = () => <p>Card {useParams().customerId}</p>
+
+const supportMe: MeDto = {
+  ...customerMe,
+  profile: null,
+  support: { grantId: 'f0000000-0000-4000-8000-000000000001', validUntil: '2026-10-31T14:00:00.000Z' },
+}
+
+const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: { me?: MeDto; route?: string } = {}) => {
+  server.use(
+    meHandler(() => me),
+    ...groupsStore().handlers,
+  )
+  const user = userEvent.setup()
+  renderWithProviders(
+    <Routes>
+      <Route path="/start" element={<CustomerSearchField />} />
+      <Route path={CUSTOMERS_ROUTE} element={<CustomersListView />} />
+      <Route path={CUSTOMER_ROUTE} element={<Card />} />
+    </Routes>,
+    { route },
+  )
+  return user
+}
+
+const table = () => screen.findByRole('table', { name: 'Customers' })
+
+describe('CustomersListView', () => {
+  freezeDate('2026-10-30T10:00:00.000Z')
+  beforeEach(() => {
+    mockViewport('desktop')
+  })
+
+  it('lists the seeded customers with the centre total, badges, last visit and bookings; a row opens the card', async () => {
+    server.use(
+      listHandler(),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList()
+
+    const rows = within(await table()).getAllByRole('row')
+    expect(rows).toHaveLength(listRows.length + 1)
+    expect(screen.getByText('4,812 customers')).toBeInTheDocument()
+    const eva = rows[1]
+    if (!eva) throw new Error('no Eva row')
+    expect(within(eva).getByRole('link', { name: 'Eva Svobodová' })).toBeInTheDocument()
+    expect(within(eva).getByText('+420 605 987 654')).toBeInTheDocument()
+    expect(within(eva).getByText('Online booking limited')).toBeInTheDocument()
+    expect(within(eva).getByText(/^Owes/)).toBeInTheDocument()
+    expect(within(eva).getByText(/^Studenti until/)).toBeInTheDocument()
+    expect(within(eva).getByText('Today')).toBeInTheDocument()
+    expect(within(eva).getByText('9')).toBeInTheDocument()
+    expect(screen.getByText('Yesterday')).toBeInTheDocument()
+    expect(
+      screen.getByText('Every time a customer card is opened, it is written to the audit log.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Possible duplicates' })).not.toBeInTheDocument()
+
+    await user.click(within(eva).getByRole('link', { name: 'Eva Svobodová' }))
+    expect(await screen.findByText(`Card ${evaRow.id}`)).toBeInTheDocument()
+  })
+
+  it('filters by a group from the dropdown and offers to clear it when no one matches', async () => {
+    const bodies: CustomerListQueryDto[] = []
+    server.use(
+      listHandler(
+        (body) => (body.groupId ? page(body.q ? [] : [evaRow, janaRow]) : page(listRows)),
+        (body) => bodies.push(body),
+      ),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList()
+    await table()
+
+    await user.click(screen.getByRole('button', { name: 'Customer group: Everyone' }))
+    await user.click(await screen.findByRole('option', { name: 'Studenti' }))
+    await waitFor(() => {
+      expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3)
+    })
+    expect(bodies.at(-1)).toMatchObject({ groupId: studenti.id, pageSize: 50, pageNumber: 0 })
+    expect(screen.queryByRole('link', { name: 'Tomáš Černý' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Všichni' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox', { name: 'Search customers' }), 'dvořák')
+    expect(await screen.findByText('No one in Studenti matches “dvořák”')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear the group filter' }))
+    await waitFor(() => {
+      expect(bodies.at(-1)).toEqual({ q: 'dvořák', pageSize: 50, pageNumber: 0 })
+    })
+  })
+
+  it('carries the query from the search panel\'s "Full list" and counts the matches', async () => {
+    const bodies: CustomerListQueryDto[] = []
+    server.use(
+      searchHandler(() => ({ total: 14, items: novaHits })),
+      listHandler(
+        (body) => page(body.q ? [janaRow] : listRows),
+        (body) => bodies.push(body),
+      ),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList({ route: '/start' })
+
+    await user.type(screen.getByRole('combobox', { name: 'Search customers' }), 'nová')
+    await user.click(await screen.findByRole('button', { name: 'Full list' }))
+
+    expect(await screen.findByRole('textbox', { name: 'Search customers' })).toHaveValue('nová')
+    expect(await screen.findByText('1 customer for “nová”')).toBeInTheDocument()
+    expect(bodies[0]).toMatchObject({ q: 'nová' })
+  })
+
+  it('appends the next page with "Load more"', async () => {
+    const more = Array.from({ length: 50 }, (_, index) =>
+      row(String(500 + index), { firstName: 'Petr', lastName: `Novák ${String(index)}` }),
+    )
+    server.use(
+      listHandler((body) =>
+        body.pageNumber === 1
+          ? page([evaRow], { pageNumber: 1, pageCount: 2, total: 51 })
+          : page(more, { pageCount: 2, total: 51 }),
+      ),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList()
+    await table()
+    expect(screen.getByText('Showing 50 of 51')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByRole('link', { name: 'Eva Svobodová' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+  })
+
+  it('shows the duplicates banner to staff and not to a support session', async () => {
+    server.use(
+      listHandler(),
+      duplicatesHandler(() => pairs(1)),
+    )
+    renderList({ me: staffMe('reception') })
+    const banner = await screen.findByRole('region', { name: 'Possible duplicates' })
+    expect(within(banner).getByText('We found 1 possible duplicate')).toBeInTheDocument()
+    expect(
+      within(banner).getByText('Tomáš Černý and Tomas Cerny have the same phone number +420 731 222 333'),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the duplicates banner in a support session', async () => {
+    server.use(
+      listHandler(),
+      duplicatesHandler(() => pairs(1)),
+    )
+    renderList({ me: supportMe })
+    await table()
+    expect(screen.queryByRole('region', { name: 'Possible duplicates' })).not.toBeInTheDocument()
+  })
+
+  it('dismisses a pair with a toast and moves on to the next one', async () => {
+    let left = 2
+    const dismissed: string[][] = []
+    server.use(
+      listHandler(),
+      duplicatesHandler(() => pairs(left)),
+      dismissHandler((body) => {
+        dismissed.push(body.profileIds)
+        left -= 1
+      }),
+    )
+    const user = renderList()
+    const banner = await screen.findByRole('region', { name: 'Possible duplicates' })
+    expect(within(banner).getByText('We found 2 possible duplicates')).toBeInTheDocument()
+
+    await user.click(within(banner).getByRole('button', { name: 'Not a duplicate' }))
+    expect(
+      await screen.findByText('We will no longer suggest merging Tomáš Černý and Tomas Cerny.'),
+    ).toBeInTheDocument()
+    expect(await within(banner).findByText('We found 1 possible duplicate')).toBeInTheDocument()
+    expect(dismissed).toEqual([[tomasDesk.id, tomasAccount.id]])
+  })
+
+  it('merges the pair from the banner: the account holder stays, the counts, then the toast', async () => {
+    const merges: { survivorId: string; duplicateId: string }[] = []
+    let left = 1
+    server.use(
+      listHandler(),
+      duplicatesHandler(() => pairs(left)),
+      previewHandler(() => preview(tomasAccount, tomasDesk, { moves: { bookings: 2, orders: 2, watches: 1 } })),
+      mergeHandler((survivorId, body) => {
+        merges.push({ survivorId, ...body })
+        left = 0
+      }),
+    )
+    const user = renderList()
+    const banner = await screen.findByRole('region', { name: 'Possible duplicates' })
+    await user.click(within(banner).getByRole('button', { name: 'Merge' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Merge profiles' })
+    expect(await within(dialog).findByText('Moving to Tomas Cerny')).toBeInTheDocument()
+    expect(within(dialog).getByText('Stays')).toBeInTheDocument()
+    expect(within(dialog).getByText('Merges')).toBeInTheDocument()
+    expect(within(dialog).getByRole('radio', { name: 'Tomas Cerny' })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: 'Tomas Cerny' })).toBeDisabled()
+    expect(
+      within(dialog).getByText(
+        'The profile with an account always stays, so the customer can still sign in to their bookings.',
+      ),
+    ).toBeInTheDocument()
+    const bookings = within(dialog).getByText('Bookings').closest('div')
+    expect(bookings).toHaveTextContent('2')
+    expect(within(dialog).getByText('Staff notes').closest('div')).toHaveTextContent('0')
+    expect(within(dialog).getByText(/^A merge cannot be undone/)).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Merge profiles' }))
+    expect(await screen.findByText('Tomáš Černý is merged into Tomas Cerny.')).toBeInTheDocument()
+    expect(merges).toEqual([{ survivorId: tomasAccount.id, duplicateId: tomasDesk.id }])
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Possible duplicates' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('keeps the dialog open with the error toast when the api refuses the merge', async () => {
+    server.use(
+      listHandler(),
+      duplicatesHandler(() => pairs(1)),
+      previewHandler(() => preview(tomasAccount, tomasDesk)),
+      mergeFailsHandler(409, 'MERGE_BOTH_SIGNED_IN'),
+    )
+    const user = renderList()
+    await user.click(
+      within(await screen.findByRole('region', { name: 'Possible duplicates' })).getByRole('button', { name: 'Merge' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Merge profiles' })
+    await within(dialog).findByText('Moving to Tomas Cerny')
+    await user.click(within(dialog).getByRole('button', { name: 'Merge profiles' }))
+
+    expect(
+      await screen.findByText('Both profiles have their own account, so they cannot be merged.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Merge profiles' })).toBeInTheDocument()
+  })
+})

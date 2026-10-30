@@ -1,16 +1,19 @@
 import { Typography } from '@mui/material'
 
 import { UsersIcon } from 'src/components/icons/icons'
+import { PaperButton } from 'src/components/PaperButton'
 import { formatPhone } from 'src/utils/phone'
 
-import { FlatCard, FlatStack, Grow, IconRow } from './CustomerCardView.styles'
+import { Between, FlatCard, FlatStack, Grow, IconRow } from './CustomerCardView.styles'
 import { useCardCopy } from './useCardCopy'
 
 import type { ProfileSideDto } from 'src/api/model'
 
-// G-C12: the profiles that share this customer's phone (at most 3), each with how it began. "Sloučit profily" comes
-// with the merge dialog.
-export const DuplicateNotice = ({ duplicates }: { duplicates: ProfileSideDto[] }) => {
+type DuplicateNoticeProps = { duplicates: ProfileSideDto[]; onMerge?: (side: ProfileSideDto) => void }
+
+// G-C12: the profiles that share this customer's phone (at most 3), each with how it began and "Sloučit profily"
+// (staff only: support reads without it).
+export const DuplicateNotice = ({ duplicates, onMerge }: DuplicateNoticeProps) => {
   const copy = useCardCopy()
   const { t } = copy
   const origin = (side: ProfileSideDto) =>
@@ -19,6 +22,18 @@ export const DuplicateNotice = ({ duplicates }: { duplicates: ProfileSideDto[] }
     })
   const name = (side: ProfileSideDto) => `${side.firstName} ${side.lastName}`
   const phone = (side: ProfileSideDto) => side.phoneE164 && formatPhone(side.phoneE164)
+  const mergeButton = (side: ProfileSideDto) =>
+    onMerge && (
+      <PaperButton
+        size="small"
+        aria-label={t('customerCard.duplicates.mergeWith', { name: name(side) })}
+        onClick={() => {
+          onMerge(side)
+        }}
+      >
+        {t('customerCard.duplicates.merge')}
+      </PaperButton>
+    )
   const [only] = duplicates
   if (!only) return null
   if (duplicates.length === 1) {
@@ -31,6 +46,7 @@ export const DuplicateNotice = ({ duplicates }: { duplicates: ProfileSideDto[] }
             {copy.join(name(only), phone(only), origin(only))}
           </Typography>
         </Grow>
+        {mergeButton(only)}
       </FlatCard>
     )
   }
@@ -43,12 +59,15 @@ export const DuplicateNotice = ({ duplicates }: { duplicates: ProfileSideDto[] }
         </Typography>
       </IconRow>
       {duplicates.map((side) => (
-        <Grow key={side.id}>
-          <Typography variant="body1">{name(side)}</Typography>
-          <Typography variant="caption" component="p">
-            {copy.join(phone(side), origin(side))}
-          </Typography>
-        </Grow>
+        <Between key={side.id}>
+          <Grow>
+            <Typography variant="body1">{name(side)}</Typography>
+            <Typography variant="caption" component="p">
+              {copy.join(phone(side), origin(side))}
+            </Typography>
+          </Grow>
+          {mergeButton(side)}
+        </Between>
       ))}
     </FlatStack>
   )

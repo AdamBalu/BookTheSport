@@ -283,7 +283,12 @@
     "CUSTOMER_FIELD_OWNED_BY_ACCOUNT": "The customer changes the name and e-mail in their account.",
     "CUSTOMER_NOTE_LIMIT": "The customer already has as many notes as allowed. Delete one first.",
     "GROUP_NOT_GRANTABLE": "Customers cannot be added to this group from the card.",
-    "GROUP_MEMBERSHIP_MANAGED": "A pass or the previous system manages this membership; it cannot be changed here."
+    "GROUP_MEMBERSHIP_MANAGED": "A pass or the previous system manages this membership; it cannot be changed here.",
+    "INVALID_SEARCH_QUERY": "Search with 2 to 100 characters, at most 4 words.",
+    "MERGE_SAME_PROFILE": "A profile cannot be merged with itself.",
+    "MERGE_BOTH_SIGNED_IN": "Both profiles have their own account, so they cannot be merged.",
+    "MERGE_ACCOUNT_ON_DUPLICATE": "A profile with an account cannot be merged into one without.",
+    "NOT_A_DUPLICATE_PAIR": "These profiles no longer share a phone number."
   },
   "components": {
     "select": {
@@ -1757,7 +1762,8 @@
       "block": "Block online booking",
       "unblock": "Unblock",
       "trust": "Allow pay later",
-      "untrust": "Withdraw pay later"
+      "untrust": "Withdraw pay later",
+      "merge": "Merge profiles"
     },
     "blocked": {
       "title": "Online booking is blocked",
@@ -1829,7 +1835,9 @@
       "one": "Possible duplicate profile",
       "several": "Possible duplicate profiles ({{count}})",
       "desk": "created at the desk on {{date}}",
-      "account": "with an account since {{date}}"
+      "account": "with an account since {{date}}",
+      "merge": "Merge profiles",
+      "mergeWith": "Merge profiles · {{name}}"
     },
     "groups": {
       "title": "Groups",
@@ -1914,5 +1922,86 @@
       "renewedUntil": "{{name}} is valid until {{date}}.",
       "revoked": "Removed from {{name}}."
     }
+  },
+  "customersList": {
+    "total_one": "{{count, number}} customer",
+    "total_other": "{{count, number}} customers",
+    "group": {
+      "label": "Customer group",
+      "all": "Everyone"
+    },
+    "column": {
+      "customer": "Customer",
+      "groups": "Groups",
+      "lastVisit": "Last visit",
+      "bookings": "Bookings"
+    },
+    "visit": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "duplicates": {
+      "label": "Possible duplicates",
+      "title_one": "We found {{count}} possible duplicate",
+      "title_other": "We found {{count}} possible duplicates",
+      "pair": "{{a}} and {{b}} have the same phone number {{phone}}",
+      "dismiss": "Not a duplicate",
+      "merge": "Merge",
+      "dismissed": "We will no longer suggest merging {{a}} and {{b}}."
+    },
+    "empty": {
+      "groupQuery": "No one in {{group}} matches “{{query}}”",
+      "group": "No one is in {{group}} yet",
+      "none": "No customers yet",
+      "clearGroup": "Clear the group filter"
+    },
+    "shown": "Showing {{shown, number}} of {{total, number}}",
+    "more": "Load more",
+    "forQuery_one": "{{count, number}} customer for “{{query}}”",
+    "forQuery_other": "{{count, number}} customers for “{{query}}”",
+    "loadError": "The customer list could not be loaded.",
+    "audit": "Every time a customer card is opened, it is written to the audit log."
+  },
+  "customerMerge": {
+    "title": "Merge profiles",
+    "submit": "Merge profiles",
+    "doneLabel": "Merged",
+    "survivor": "Which profile stays",
+    "choose": "Neither profile has an account. Choose the one that stays.",
+    "side": {
+      "account": "Has an account · at the centre since {{month}}/{{year}}",
+      "stays": "Stays",
+      "merges": "Merges",
+      "hasAccount": "Has an account"
+    },
+    "locked": "The profile with an account always stays, so the customer can still sign in to their bookings.",
+    "moves": "Moving to {{survivor}}",
+    "move": {
+      "bookings": "Bookings",
+      "watches": "Opening watches",
+      "memberships": "Group memberships",
+      "notes": "Staff notes"
+    },
+    "changes": "What else changes",
+    "change": {
+      "memberships_one": "{{count}} group membership ends",
+      "memberships_other": "{{count}} group memberships end",
+      "membershipsCaption": "Both profiles are in the same group. The membership valid longer stays.",
+      "phone": "The phone {{phone}} is added",
+      "phoneCaption": "{{survivor}} has no phone.",
+      "email": "The e-mail {{email}} is added",
+      "emailCaption": "{{survivor}} has no e-mail.",
+      "block": "The online booking block carries over",
+      "blockCaption": "{{survivor}} will not be able to book online either."
+    },
+    "keeps": "Name, language and booking settings stay as they are on {{survivor}}.",
+    "final": "A merge cannot be undone. You will no longer find {{duplicate}} in the search.",
+    "refused": {
+      "title": "These profiles cannot be merged",
+      "both_signed_in": "Both have their own account. Only a profile without an account can be merged.",
+      "account_on_duplicate": "A profile with an account cannot be merged into one without."
+    },
+    "done": "{{duplicate}} is merged into {{survivor}}.",
+    "loadError": "The merge preview could not be loaded."
   }
 }

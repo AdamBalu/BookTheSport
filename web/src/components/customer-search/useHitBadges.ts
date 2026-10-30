@@ -10,14 +10,18 @@ export const MAX_HIT_BADGES = 3
 
 export type HitBadge = { key: string; tone: 'danger' | 'pending' | 'neutral' | 'accent'; label: string }
 
-// A hit's badges in the §11 priority: block, BKG-7 limit, debt, next booking, groups.
+// A search hit, or a list row (no next booking).
+type BadgeSource = Pick<CustomerHitDto, 'standing' | 'owedMinor' | 'groups'> &
+  Partial<Pick<CustomerHitDto, 'nextBooking'>>
+
+// A customer's badges in the §11 priority: block, BKG-7 limit, debt, next booking, groups.
 export const useHitBadges = () => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { timezone } = useCentre()
   const today = centreToday(timezone)
 
-  return (hit: CustomerHitDto): HitBadge[] => {
+  return (hit: BadgeSource): HitBadge[] => {
     const badges: HitBadge[] = []
     if (hit.standing === 'blocked') badges.push({ key: 'blocked', tone: 'danger', label: t('customers.badge.blocked') })
     if (hit.standing === 'limited')
