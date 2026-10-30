@@ -187,10 +187,10 @@ input {
 /* screen-sign-in BG3 lights (owner 2026-10-30, design-language §5.4): three faint points of light in the centre accent
    run slowly along the court lines, each with a short fading streak: twenty soft beads 30 ms apart that overlap into one line. The stage boxes repeat the
    drawings' viewBox under preserveAspectRatio="xMidYMax slice" (container units), so the keyframes move in viewBox
-   percentages and stay on the lines at every size. The group opacity caps a light at 15 % (dark 17 %) at its core.
+   percentages and stay on the lines at every size. The group opacity caps a light at 20 % (dark 23 %) at its core.
    Only transform and opacity animate (compositor only); routes keep to the outer lines, clear of the card. */
 .bts-lights {
-  --bts-light-peak: 0.15;
+  --bts-light-peak: 0.2;
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -504,7 +504,7 @@ input {
 
 @media (prefers-color-scheme: dark) {
   .bts-lights {
-    --bts-light-peak: 0.17;
+    --bts-light-peak: 0.23;
   }
 }
 

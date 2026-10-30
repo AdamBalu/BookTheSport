@@ -160,7 +160,7 @@ The one ambient animation in the product. Behind the sign-in pages (BG3, the cou
 | Fade | in over 1.0 s at the start of a pass, out over 1.4 s at its end |
 | Head | 18 px soft glow: solid core to 12%, 55% accent at 32%, 18% at 62%, transparent at the edge (owner: a touch more glow) |
 | Trail | One soft streak: 20 blurred beads 30 ms apart that overlap at any size and pixel density, shrinking from 8 to 5 px, opacity 0.6 to 0.03 (about 40 px long). Owner: discrete beads read as dashes on a 4K screen |
-| Peak | 15% at the core (dark 17%), against the court lines' 4% (dark 5%); the whole light is capped by one group opacity, so overlapping beads never exceed it |
+| Peak | 20% at the core (dark 23%; raised by the owner 2026-10-30), against the court lines' 4% (dark 5%); the whole light is capped by one group opacity, so overlapping beads never exceed it |
 | Routes | Outer lines only, chosen to stay clear of the sign-in card and the top bar at every desktop size |
 | Reduced motion | No lights at all; the static court stays |
 
