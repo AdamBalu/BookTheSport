@@ -111,6 +111,12 @@ export const hoursStore = ({
   // A test answers the next write with an api error (`fail.next = { status, code }`) or sets the impact count.
   const fail: { next?: { status: number; code: ErrorCode } } = {}
   const impact = { count: 0, asked: [] as URLSearchParams[] }
+  // Lists a test makes fail with a 500 (`failing.add('exceptions')`).
+  const failing = new Set<'schedules' | 'exceptions' | 'closures'>()
+  const read = (request: Request, list: 'schedules' | 'exceptions' | 'closures') => {
+    if (failing.has(list)) return failure(500, 'INTERNAL')
+    return isAuthorized(request) ? null : unauthorized()
+  }
   let created = 0
 
   const schedulesOf = (resourceId: string | null): OpeningSchedulesDto => {
@@ -160,7 +166,8 @@ export const hoursStore = ({
 
   const handlers = [
     http.get(SCHEDULES_URL, ({ request }) => {
-      if (!isAuthorized(request)) return unauthorized()
+      const refused = read(request, 'schedules')
+      if (refused) return refused
       return HttpResponse.json(schedulesOf(new URL(request.url).searchParams.get('resourceId')))
     }),
     http.put(SCHEDULES_URL, ({ request }) =>
@@ -178,7 +185,8 @@ export const hoursStore = ({
       write(request, () => remove(db.schedules, params.scheduleId)),
     ),
     http.get(EXCEPTIONS_URL, ({ request }) => {
-      if (!isAuthorized(request)) return unauthorized()
+      const refused = read(request, 'exceptions')
+      if (refused) return refused
       return HttpResponse.json<OpeningExceptionPage>(page(db.exceptions))
     }),
     http.post(EXCEPTIONS_URL, ({ request }) =>
@@ -208,7 +216,8 @@ export const hoursStore = ({
       return HttpResponse.json({ affectedBookingCount: impact.count })
     }),
     http.get(CLOSURES_URL, ({ request }) => {
-      if (!isAuthorized(request)) return unauthorized()
+      const refused = read(request, 'closures')
+      if (refused) return refused
       return HttpResponse.json<ResourceClosurePage>(page(db.closures))
     }),
     http.post(CLOSURES_URL, ({ request }) =>
@@ -238,5 +247,5 @@ export const hoursStore = ({
 
   const writes = (method: string, url: string) =>
     requests.filter((request) => request.method === method && request.url.startsWith(url))
-  return { db, handlers, requests, writes, fail, impact }
+  return { db, handlers, requests, writes, fail, impact, failing }
 }

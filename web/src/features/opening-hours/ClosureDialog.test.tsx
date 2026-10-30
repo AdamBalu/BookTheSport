@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 
 import { uuidOf } from 'src/test/mocks/catalogue.mock'
 import { hoursStore } from 'src/test/mocks/openingHours.mock'
-import { openRow, renderOpeningHours, retype, setUpHoursSuite } from 'src/test/renderOpeningHours'
+import { enter, openRow, renderOpeningHours, retype, setUpHoursSuite } from 'src/test/renderOpeningHours'
 
 import type { SaveResourceClosureDto } from 'src/api/model'
 
@@ -16,9 +16,9 @@ const openNew = async (hours = hoursStore()) => {
   const fill = async (court: string, from: string, to: string, reason = 'Výměna podlahy') => {
     await rendered.user.click(dialog.getByRole('button', { name: /^Court: / }))
     await rendered.user.click(screen.getByRole('option', { name: court }))
-    await rendered.user.type(dialog.getByRole('textbox', { name: 'From' }), from)
-    await rendered.user.type(dialog.getByRole('textbox', { name: 'To' }), to)
-    await rendered.user.type(dialog.getByRole('textbox', { name: 'Reason description' }), reason)
+    await enter(rendered.user, dialog.getByRole('textbox', { name: 'From' }), from)
+    await enter(rendered.user, dialog.getByRole('textbox', { name: 'To' }), to)
+    await enter(rendered.user, dialog.getByRole('textbox', { name: 'Reason description' }), reason)
   }
   return { ...rendered, dialog, fill }
 }
@@ -74,9 +74,9 @@ describe('ClosureDialog', () => {
     const next = within(screen.getByRole('dialog', { name: 'Close a court' }))
     await user.click(next.getByRole('button', { name: /^Court: / }))
     await user.click(screen.getByRole('option', { name: 'Hřiště' }))
-    await user.type(next.getByRole('textbox', { name: 'From' }), '14/11/2026 0:00')
-    await user.type(next.getByRole('textbox', { name: 'To' }), '15/11/2026 24:00')
-    await user.type(next.getByRole('textbox', { name: 'Reason description' }), 'Krajský turnaj')
+    await enter(user, next.getByRole('textbox', { name: 'From' }), '14/11/2026 0:00')
+    await enter(user, next.getByRole('textbox', { name: 'To' }), '15/11/2026 24:00')
+    await enter(user, next.getByRole('textbox', { name: 'Reason description' }), 'Krajský turnaj')
     await user.click(next.getByRole('button', { name: 'Close court' }))
 
     expect(hours.writes('POST', CLOSURES)[1]?.body).toMatchObject({ endsOn: '2026-11-15', endsAtMinute: 1440 })
@@ -148,5 +148,40 @@ describe('ClosureDialog', () => {
     expect(await screen.findByText('The closure is removed.')).toBeInTheDocument()
     expect(hours.writes('DELETE', CLOSURES)).toHaveLength(1)
     expect(await screen.findByText('No court is closed.')).toBeInTheDocument()
+  })
+  it('asks for the impact only once the window has stayed put for 300 ms', async () => {
+    const { user, hours, dialog, fill } = await openNew()
+
+    await fill('Squash · Kurt 3', '3/11/2026 7:00', '5/11/2026 22:00')
+    await waitFor(() => {
+      expect(hours.impact.asked).toHaveLength(1)
+    })
+    await retype(user, dialog.getByRole('textbox', { name: 'To' }), '5/11/2026 22:01')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(hours.impact.asked).toHaveLength(1)
+
+    await waitFor(() => {
+      expect(hours.impact.asked).toHaveLength(2)
+    })
+    expect(hours.impact.asked[1]?.get('endsAtMinute')).toBe('1321')
+  })
+
+  it('leaves the edited closure out of its own impact', async () => {
+    const { user, hours } = renderOpeningHours()
+    await openRow(user, 'Court closures', /Squash · Kurt 4/)
+
+    await waitFor(() => {
+      expect(hours.impact.asked).toHaveLength(1)
+    })
+    expect(hours.impact.asked[0]?.get('excludeClosureId')).toBe(uuidOf(7, 1))
+  })
+
+  it('asks for a start at the end of a day as the next day', async () => {
+    const { user, dialog, fill } = await openNew()
+
+    await fill('Squash · Kurt 3', '3/11/2026 24:00', '5/11/2026 22:00')
+    await user.click(dialog.getByRole('button', { name: 'Close court' }))
+
+    expect(await dialog.findByText('Enter a start at 24:00 as 0:00 of the next day.')).toBeInTheDocument()
   })
 })

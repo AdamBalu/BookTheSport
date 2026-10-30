@@ -2,6 +2,7 @@ import { type Control, Controller, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
+import { useCentre } from 'src/centre/useCentre'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { DatePickerField } from 'src/components/date/DatePickerField'
 import { CalendarIcon, InfoIcon } from 'src/components/icons/icons'
@@ -29,6 +30,7 @@ type WeeklyScheduleCardProps = {
   upcoming: OpeningScheduleDto[]
   viewing: OpeningScheduleDto | null
   today: string
+  onValidFrom: (date: string, apply: (date: string) => void) => void
   onShow: (scheduleId: string | null) => void
   onDelete: () => void
   deleting: boolean
@@ -45,12 +47,14 @@ export const WeeklyScheduleCard = ({
   upcoming,
   viewing,
   today,
+  onValidFrom,
   onShow,
   onDelete,
   deleting,
 }: WeeklyScheduleCardProps) => {
   const { t, i18n } = useTranslation()
   const ownHours = useWatch({ control, name: 'ownHours' })
+  const { timezone } = useCentre()
   const dayName = (index: number) => t(`openingHours.weekday.${String(WEEKDAYS[index])}`)
   const date = (day: string) => formatDates(day, day, { language: i18n.language, today }, t)
 
@@ -72,8 +76,11 @@ export const WeeklyScheduleCard = ({
                 hiddenLabel
                 value={field.value}
                 minDate={today}
+                timezone={timezone}
                 onSurface
-                onChange={field.onChange}
+                onChange={(date) => {
+                  onValidFrom(date, field.onChange)
+                }}
               />
             )}
           />

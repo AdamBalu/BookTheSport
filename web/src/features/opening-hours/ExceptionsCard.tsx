@@ -13,7 +13,7 @@ import { ExceptionDialog } from './ExceptionDialog'
 import { RowText } from './HoursCards.styles'
 import { ListCardSkeleton } from './ListCardSkeleton'
 import { EXCEPTION_SKELETON_ROWS, LIST_PAGE_SIZE } from './openingHours.constants'
-import { type Courts, formatDates, formatRange, formatShortRange } from './openingHours.format'
+import { courtChoices, type Courts, formatDates, formatRange, formatShortRange } from './openingHours.format'
 
 import type { OpeningExceptionDto } from 'src/api/model'
 
@@ -109,7 +109,7 @@ export const ExceptionsCard = ({ courts, today }: { courts: Courts; today: strin
       <ExceptionDialog
         open={dialog.open}
         exception={dialog.open ? dialog.exception : null}
-        resourceChoices={courts.choices}
+        resourceChoices={courtChoices(courts, dialog.open ? (dialog.exception?.resourceId ?? null) : null)}
         today={today}
         onClose={() => {
           setDialog({ open: false })

@@ -9,8 +9,6 @@ import { CLOSURE_SKELETON_ROWS, EXCEPTION_SKELETON_ROWS } from './openingHours.c
 import { HoursGrid } from './OpeningHoursView.styles'
 import { WeekSkeleton } from './WeekSkeleton'
 
-const SELECT_WIDTH = 180
-
 // The page's shape while the courts load: title row, the scope dropdown, the week and the two lists.
 export const OpeningHoursSkeleton = () => (
   <>
@@ -20,7 +18,11 @@ export const OpeningHoursSkeleton = () => (
         <Skeleton variant="text" width="40%" />
       </TitleBlock>
     </PageHeader>
-    <Skeleton variant="rounded" width={SELECT_WIDTH} height={mockupTokens.space.controlHeight} />
+    <Skeleton
+      variant="rounded"
+      width={mockupTokens.hoursEditor.scopeSkeletonWidth}
+      height={mockupTokens.space.controlHeight}
+    />
     <HoursGrid>
       <WeekSkeleton />
       <SectionColumn>

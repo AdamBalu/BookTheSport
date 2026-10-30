@@ -8,6 +8,7 @@ import {
   useOpeningExceptionsUpdate,
 } from 'src/api/endpoints/opening-hours/opening-hours'
 import { mockupTokens } from 'src/app/tokens'
+import { useCentre } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { DatePickerField } from 'src/components/date/DatePickerField'
@@ -45,6 +46,7 @@ export const ExceptionDialog = ({ open, exception, resourceChoices, today, onClo
     values: toExceptionValues(exception, today),
   })
   const kind = useWatch({ control, name: 'kind' })
+  const { timezone } = useCentre()
   const create = useOpeningExceptionsCreate()
   const update = useOpeningExceptionsUpdate()
   const remove = useOpeningExceptionsDelete()
@@ -105,6 +107,8 @@ export const ExceptionDialog = ({ open, exception, resourceChoices, today, onClo
                 label={t(`openingHours.exception.${name}`)}
                 value={field.value}
                 onChange={field.onChange}
+                minDate={name === 'dateTo' ? today : undefined}
+                timezone={timezone}
                 onSurface
                 error={fieldState.error?.message && t(fieldState.error.message)}
               />

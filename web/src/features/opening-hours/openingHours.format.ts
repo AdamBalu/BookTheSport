@@ -36,6 +36,12 @@ export const courtsOf = (resources: readonly ResourceDto[], activities: readonly
   }
 }
 
+// The live courts, plus the one an edited exception or closure names when it is archived, so its trigger shows it.
+export const courtChoices = (courts: Courts, resourceId: string | null) =>
+  resourceId === null || courts.choices.some((choice) => choice.value === resourceId)
+    ? courts.choices
+    : [...courts.choices, { value: resourceId, label: courts.label(resourceId) }]
+
 // "Celé centrum", then the courts by label.
 export const scopeOptions = (resourceChoices: readonly AppSelectOption[], t: TFunction): AppSelectOption[] => [
   { value: CENTRE_SCOPE, label: t('openingHours.scope.centre') },

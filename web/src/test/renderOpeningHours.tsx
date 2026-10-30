@@ -46,7 +46,14 @@ export const openRow = async (user: ReturnType<typeof userEvent.setup>, card: st
   await user.click(region.getByRole('button', { name: row }))
 }
 
+// Text arrives as one paste, not a keystroke per character: each keystroke re-renders the dialog and restarts the
+// impact debounce, which made the closure suites slow under the full run.
+export const enter = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) => {
+  await user.click(field)
+  await user.paste(text)
+}
+
 export const retype = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) => {
   await user.clear(field)
-  await user.type(field, text)
+  await user.paste(text)
 }

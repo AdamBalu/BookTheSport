@@ -805,7 +805,8 @@
       "name": "Název",
       "delete": "Smazat",
       "saved": "Výjimka je uložená.",
-      "deleted": "Výjimka je smazaná."
+      "deleted": "Výjimka je smazaná.",
+      "hoursRequired": "Změněná doba potřebuje časy otevření."
     },
     "closure": {
       "title": "Uzavření kurtů",
@@ -838,7 +839,8 @@
       "delete": "Odstranit uzavření",
       "created": "Kurt je uzavřený.",
       "saved": "Uzavření je uložené.",
-      "deleted": "Uzavření je odstraněné."
+      "deleted": "Uzavření je odstraněné.",
+      "startAtDayEnd": "Začátek ve 24:00 zadejte jako 0:00 následujícího dne."
     }
   }
 }

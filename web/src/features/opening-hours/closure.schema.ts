@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import {
   ResourceClosuresCreateBody,
+  resourceClosuresCreateBodyEndsAtMinuteMax,
   resourceClosuresCreateBodyReasonMax,
   resourceClosuresCreateBodyStartsAtMinuteMax,
 } from 'src/api/zod/resource-closures/resource-closures.zod'
@@ -49,7 +50,15 @@ export const closureSchema = ResourceClosuresCreateBody.pick({ reasonKind: true 
   .superRefine(({ startsAt, endsAt }, context) => {
     const start = startPoint(startsAt)
     const end = localPoint(endsAt)
-    if (!start) context.addIssue({ code: 'custom', path: ['startsAt'], message: FORMAT_MESSAGE })
+    if (!start) {
+      // "24:00" ends a day; a closure starting then starts at the next day's 0:00.
+      const midnight = localPoint(startsAt)?.minute === resourceClosuresCreateBodyEndsAtMinuteMax
+      context.addIssue({
+        code: 'custom',
+        path: ['startsAt'],
+        message: midnight ? 'openingHours.closure.startAtDayEnd' : FORMAT_MESSAGE,
+      })
+    }
     if (!end) context.addIssue({ code: 'custom', path: ['endsAt'], message: FORMAT_MESSAGE })
     if (start && end && !isAfter(end, start)) {
       context.addIssue({ code: 'custom', path: ['endsAt'], message: 'openingHours.validation.order' })

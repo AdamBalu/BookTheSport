@@ -27,6 +27,9 @@ export const exceptionSchema = OpeningExceptionsCreateBody.pick({ kind: true, da
     if (kind === 'public_holiday' && scope !== CENTRE_SCOPE) {
       context.addIssue({ code: 'custom', path: ['scope'], message: 'openingHours.exception.holidayScope' })
     }
+    if (kind === 'changed_hours' && !hours.open) {
+      context.addIssue({ code: 'custom', path: ['hours'], message: 'openingHours.exception.hoursRequired' })
+    }
     if (kind === 'closed_day' || !hours.open) return
     const problem = hoursProblem(hours)
     if (problem) context.addIssue({ code: 'custom', path: ['hours'], message: problem })

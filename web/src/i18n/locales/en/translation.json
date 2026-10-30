@@ -793,7 +793,8 @@
       "name": "Name",
       "delete": "Delete",
       "saved": "The exception is saved.",
-      "deleted": "The exception is deleted."
+      "deleted": "The exception is deleted.",
+      "hoursRequired": "Changed hours need opening times."
     },
     "closure": {
       "title": "Court closures",
@@ -824,7 +825,8 @@
       "delete": "Remove closure",
       "created": "The court is closed.",
       "saved": "The closure is saved.",
-      "deleted": "The closure is removed."
+      "deleted": "The closure is removed.",
+      "startAtDayEnd": "Enter a start at 24:00 as 0:00 of the next day."
     }
   }
 }

@@ -217,4 +217,65 @@ describe('OpeningHoursView', () => {
 
     expect(await screen.findByRole('heading', { name: 'Opening hours' })).toBeInTheDocument()
   })
+  it('opens an upcoming version when its day is picked as "Valid from", instead of overwriting it', async () => {
+    const soon = { ...upcoming, validFrom: '2026-11-16' }
+    const { user, hours } = renderHours(hoursStore({ schedules: [centreSchedule, soon] }))
+    await weekCard()
+
+    await user.click(screen.getByRole('button', { name: 'Valid from: 30/10/2026' }))
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    await user.click(screen.getByRole('gridcell', { name: '16 November' }))
+
+    expect(await screen.findByText('Upcoming')).toBeInTheDocument()
+    expect(cell('Monday to')).toHaveValue('23:00')
+    expect(save()).toBeDisabled()
+    expect(hours.writes('PUT', '/api/opening-hours/schedules')).toHaveLength(0)
+  })
+
+  it('asks before opening another version with unsaved changes', async () => {
+    const { user } = renderHours(hoursStore({ schedules: [centreSchedule, upcoming] }))
+    await weekCard()
+    await retype(user, 'Monday to', '20:00')
+
+    await user.click(screen.getByRole('button', { name: 'Show' }))
+    const keep = within(screen.getByRole('dialog', { name: 'Discard unsaved changes?' }))
+    await user.click(keep.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Show' }))
+    expect(screen.getByRole('textbox', { name: 'Monday to', hidden: true })).toHaveValue('20:00')
+    expect(screen.queryByText('Upcoming')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('Upcoming')).toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: 'Monday to' })).toHaveValue('23:00')
+  })
+
+  it('offers a retry when the week cannot be loaded', async () => {
+    const hours = hoursStore()
+    hours.failing.add('schedules')
+    const { user } = renderHours(hours)
+
+    expect(await screen.findByText('The schedule could not be loaded.')).toBeInTheDocument()
+    hours.failing.delete('schedules')
+    await user.click(screen.getByRole('button', { name: 'Reload' }))
+
+    expect(await screen.findByRole('textbox', { name: 'Monday from' })).toHaveValue('7:00')
+  })
+
+  it('shows the empty lists and the list errors', async () => {
+    const hours = hoursStore({ exceptions: [], closures: [] })
+    renderHours(hours)
+
+    expect(await screen.findByText('No exceptions from today on.')).toBeInTheDocument()
+    expect(screen.getByText('No court is closed.')).toBeInTheDocument()
+  })
+
+  it('offers a retry when the exceptions or closures cannot be loaded', async () => {
+    const hours = hoursStore()
+    hours.failing.add('exceptions')
+    hours.failing.add('closures')
+    renderHours(hours)
+
+    expect(await screen.findByText('The exceptions could not be loaded.')).toBeInTheDocument()
+    expect(await screen.findByText('The court closures could not be loaded.')).toBeInTheDocument()
+  })
 })

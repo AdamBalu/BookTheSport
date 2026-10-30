@@ -14,7 +14,7 @@ import { ClosureDialog } from './ClosureDialog'
 import { RowText } from './HoursCards.styles'
 import { ListCardSkeleton } from './ListCardSkeleton'
 import { CLOSURE_SKELETON_ROWS, LIST_PAGE_SIZE } from './openingHours.constants'
-import { closureWhen, type Courts } from './openingHours.format'
+import { closureWhen, courtChoices, type Courts } from './openingHours.format'
 
 import type { ResourceClosureDto } from 'src/api/model'
 
@@ -98,7 +98,7 @@ export const ClosuresCard = ({ courts, today }: { courts: Courts; today: string 
       <ClosureDialog
         open={dialog.open}
         closure={dialog.open ? dialog.closure : null}
-        resourceChoices={courts.choices}
+        resourceChoices={courtChoices(courts, dialog.open ? (dialog.closure?.resourceId ?? null) : null)}
         onClose={() => {
           setDialog({ open: false })
         }}

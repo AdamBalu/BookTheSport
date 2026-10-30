@@ -30,6 +30,7 @@ import { WeeklyScheduleCard } from './WeeklyScheduleCard'
 import { WeekSkeleton } from './WeekSkeleton'
 
 import type { ReactNode } from 'react'
+import type { OpeningSchedulesDto } from 'src/api/model'
 import type { AppSelectOption } from 'src/components/select/selectOption'
 
 type ScheduleEditorProps = { resourceChoices: readonly AppSelectOption[]; aside: ReactNode }
@@ -69,6 +70,21 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
     if (formState.isDirty) setPendingSwitch(() => next)
     else next()
   }
+  // A day that already starts a version opens that version instead of overwriting its hours with the ones on screen.
+  const pickValidFrom = (date: string, apply: (date: string) => void) => {
+    const existing = schedules.data?.upcoming.find((version) => version.validFrom === date)
+    if (existing && existing.id !== viewing?.id) {
+      guard(() => {
+        setVersionId(existing.id)
+      })
+    } else if (viewing && schedules.data?.current?.validFrom === date) {
+      guard(() => {
+        setVersionId(null)
+      })
+    } else {
+      apply(date)
+    }
+  }
   const onError = (error: unknown) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
   const onSubmit = handleSubmit((form) => {
     save.mutate(
@@ -92,6 +108,11 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
       { scheduleId: viewing.id },
       {
         onSuccess: () => {
+          queryClient.setQueryData<OpeningSchedulesDto>(
+            getOpeningSchedulesGetAllQueryKey(params),
+            (cached) =>
+              cached && { ...cached, upcoming: cached.upcoming.filter((version) => version.id !== viewing.id) },
+          )
           setVersionId(null)
           enqueueSnackbar(t('openingHours.toast.upcomingDeleted'), { variant: 'success' })
         },
@@ -143,6 +164,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
             upcoming={viewing ? [] : schedules.data.upcoming}
             viewing={viewing}
             today={today}
+            onValidFrom={pickValidFrom}
             onShow={(next) => {
               guard(() => {
                 setVersionId(next)

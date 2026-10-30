@@ -190,6 +190,8 @@ export const mockupTokens = {
     cellRadius: 12,
     validFromWidth: 164,
     exceptionDialogWidth: 560,
+    rowTextBasis: 120,
+    scopeSkeletonWidth: 180,
   },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },

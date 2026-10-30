@@ -18,6 +18,7 @@ type DatePickerFieldProps = {
   value: string
   onChange: (date: string) => void
   minDate?: string
+  timezone?: string
   hiddenLabel?: boolean
   onSurface?: boolean
   error?: string
@@ -32,6 +33,7 @@ export const DatePickerField = ({
   value,
   onChange,
   minDate,
+  timezone,
   hiddenLabel = false,
   onSurface = false,
   error,
@@ -39,14 +41,16 @@ export const DatePickerField = ({
   const { t, i18n } = useTranslation()
   const sheet = useSheetLayout()
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
-  const [pending, setPending] = useState<Dayjs>(dayjs(value))
+  // With the centre's zone the calendar's today, its first month and the earliest day follow the centre's calendar.
+  const day = (date: string) => (timezone ? dayjs.tz(date, timezone) : dayjs(date))
+  const [pending, setPending] = useState<Dayjs>(day(value))
   const text = formatDate(dayjs(value), i18n.language)
 
   const close = () => {
     setAnchorEl(null)
   }
   const open = (event: MouseEvent<HTMLElement>) => {
-    setPending(dayjs(value))
+    setPending(day(value))
     setAnchorEl(event.currentTarget)
   }
   const pick = (day: Dayjs) => {
@@ -60,10 +64,12 @@ export const DatePickerField = ({
 
   const calendar = (
     <AppDateCalendar
-      value={sheet ? pending : dayjs(value)}
+      value={sheet ? pending : day(value)}
       onChange={pick}
       decorate={noDecoration}
-      minDate={minDate === undefined ? undefined : dayjs(minDate)}
+      timezone={timezone}
+      minDate={minDate === undefined ? undefined : day(minDate)}
+      referenceDate={day(minDate ?? value)}
     />
   )
 
