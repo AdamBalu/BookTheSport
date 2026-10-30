@@ -41,6 +41,7 @@ export const Card = styled('label', { shouldForwardProp: (prop) => prop !== 'inv
         ? 'none'
         : theme.vars.palette.shadow.card,
     ...selectableStates(theme, space.focusRing),
+    '&:has(input:disabled)': { opacity: space.disabledOpacity, pointerEvents: 'none' },
   }),
 )
 

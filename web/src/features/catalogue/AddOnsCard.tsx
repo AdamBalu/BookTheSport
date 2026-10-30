@@ -3,16 +3,16 @@ import { Button, Skeleton, Typography } from '@mui/material'
 
 import { useAddOnsGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { mockupTokens } from 'src/app/tokens'
+import { useMoney } from 'src/centre/useMoney'
+import { ArchivedTail } from 'src/components/ArchivedTail'
 import { PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 
 import { AddOnRow } from './AddOnRow'
-import { ArchivedTail } from './ArchivedTail'
 import { ADD_ON_LIST, addOnCaption } from './catalogue.format'
 import { EmptyNote, ItemButton, Price, RowText } from './ResourcesView.styles'
-import { useMoney } from './useMoney'
 
 import type { ActivityDto, AddOnDto } from 'src/api/model'
 

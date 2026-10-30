@@ -25,3 +25,10 @@ export const plainText = (max: number) =>
         .max(max, 'validation.tooLong')
         .refine((text) => !hasControlCharacter(text), 'validation.controlCharacters'),
     )
+
+// A name measured as the api stores it (NFC, trimmed): plain text of the generated length, not blank.
+export const plainName = (max: number) =>
+  z
+    .string()
+    .transform((name) => name.normalize('NFC').trim())
+    .pipe(plainText(max).refine((name) => name !== '', 'validation.required'))

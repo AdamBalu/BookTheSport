@@ -174,3 +174,10 @@ export const IndoorIcon = createOutlineIcon(
   </>,
   'IndoorIcon',
 )
+export const StudentIcon = createOutlineIcon(
+  <>
+    <path d="M2 9l10-5 10 5-10 5z" />
+    <path d="M6 11v5c2 2 10 2 12 0v-5" />
+  </>,
+  'StudentIcon',
+)

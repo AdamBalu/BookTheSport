@@ -6,14 +6,13 @@ import {
   addOnsCreateBodyPriceMinorMax,
 } from 'src/api/zod/catalogue/catalogue.zod'
 import { moneyInput, parseMoney } from 'src/utils/money'
-
-import { catalogueName } from './activitySettings.schema'
+import { plainName } from 'src/utils/plainText'
 
 import type { AddOnDto, CreateAddOnDto } from 'src/api/model'
 
 // The add-on dialog (G4): the price is typed in the centre currency and sent in minor units (NFR-9).
 export const addOnSchema = AddOnsCreateBody.pick({ unit: true, onlineEnabled: true }).extend({
-  name: catalogueName(addOnsCreateBodyNameMax),
+  name: plainName(addOnsCreateBodyNameMax),
   price: z.string().superRefine((price, context) => {
     const minor = parseMoney(price)
     if (minor === null) context.addIssue({ code: 'custom', message: 'catalogue.addOn.priceInvalid' })

@@ -10,7 +10,8 @@
     "resources": "Sports and courts",
     "look": "Look",
     "admin": "Admin",
-    "openingHours": "Opening hours"
+    "openingHours": "Opening hours",
+    "customerGroups": "Customer groups"
   },
   "languages": {
     "cs": "Čeština",
@@ -163,6 +164,7 @@
       "reload": "Reload",
       "save": "Save"
     },
+    "archived": "Archived ({{count}})",
     "error": {
       "forbidden": "You do not have access to this page.",
       "save": "Saving failed. Try again.",
@@ -235,7 +237,13 @@
     "OPENING_EXCEPTION_OVERLAP": "Another exception already applies to the same scope on these days.",
     "OPENING_EXCEPTION_PAST": "An exception that has ended cannot be changed.",
     "RESOURCE_CLOSURE_OVERLAP": "The court is already closed at this time.",
-    "RESOURCE_CLOSURE_PAST": "A closure that has ended cannot be changed."
+    "RESOURCE_CLOSURE_PAST": "A closure that has ended cannot be changed.",
+    "GROUP_NAME_TAKEN": "There already is a group with this name.",
+    "DEFAULT_GROUP_LOCKED": "The default group cannot be edited or archived.",
+    "CUSTOMER_GROUP_ARCHIVED": "The group is archived. Restore it first.",
+    "INVALID_GROUP_VALIDITY": "This validity cannot be set. A date must be today or later, and only a group verified at reception can follow a document.",
+    "GROUP_MEMBERSHIP_OVERLAP": "The recalculation would overlap a customer's other membership of the group. Save the change for new members only.",
+    "PRICING_LIMIT_REACHED": "You have reached the limit: at most 20 customer groups and 30 price lists per sport."
   },
   "components": {
     "select": {
@@ -482,7 +490,6 @@
     "loadError": "Sports and courts could not be loaded.",
     "empty": "There is no sport here yet.",
     "listLabel": "Sports",
-    "archived": "Archived ({{count}})",
     "archivedBadge": "Archived",
     "archive": "Archive",
     "restore": "Restore",
@@ -837,6 +844,107 @@
       "saved": "The closure is saved.",
       "deleted": "The closure is removed.",
       "startAtDayEnd": "Enter a start at 24:00 as 0:00 of the next day."
+    }
+  },
+  "customerGroups": {
+    "title": "Customer groups",
+    "caption": "Each group is a column in the price list",
+    "new": "New group",
+    "loadError": "The customer groups could not be loaded.",
+    "column": {
+      "name": "Group",
+      "joinRule": "How a customer gets in",
+      "validity": "Validity",
+      "members": "Members",
+      "actions": "Actions"
+    },
+    "default": "Default",
+    "edit": "Edit group {{name}}",
+    "joinRule": {
+      "automatic": "Every customer, automatically",
+      "manual": "Manually",
+      "desk_verified": "Verified at reception"
+    },
+    "joinCaption": {
+      "manual": "Assigned by an admin or reception",
+      "desk_verified": "Reception checks a document"
+    },
+    "validity": {
+      "permanent": "Permanent",
+      "until_date": "Until {{date}}",
+      "yearly": "Until {{date}} every year",
+      "months_one": "{{count}} month from joining",
+      "months_other": "{{count}} months from joining",
+      "document": "Until the document expires"
+    },
+    "previous": {
+      "permanent": "Previously: permanent",
+      "until_date": "Previously: until {{date}}",
+      "yearly": "Previously: until {{date}} every year",
+      "months_one": "Previously: {{count}} month from joining",
+      "months_other": "Previously: {{count}} months from joining",
+      "document": "Previously: until the document expires"
+    },
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "archivedBadge": "Archived",
+    "restore": "Restore",
+    "restoreLabel": "Restore group {{name}}",
+    "archivedNote": "No one can be added to an archived group. Its members keep it until their validity ends.",
+    "explainer": {
+      "manual": {
+        "title": "Manually, with a validity",
+        "text": "Reception adds the customer on the customer card and picks the date they stay in the group until, or “permanent”."
+      },
+      "desk_verified": {
+        "title": "Verified at reception",
+        "text": "Reception checks a document, such as an ISIC card, and enters its expiry. Until then nobody asks again."
+      }
+    },
+    "note": "A customer in several groups always pays the lowest price the price list offers them.",
+    "created": "The group {{name}} is created.",
+    "saved": "The group {{name}} is saved.",
+    "archived": "The group {{name}} is archived.",
+    "restored": "The group {{name}} is restored.",
+    "dialog": {
+      "createTitle": "New group",
+      "editTitle": "Edit group · {{name}}",
+      "name": "Name",
+      "joinRule": "How a customer gets in",
+      "joinRuleFixed": "The way in cannot be changed once the group is created.",
+      "validity": "Group membership validity",
+      "kind": {
+        "permanent": "Permanent",
+        "until_date": "Until a date",
+        "yearly": "Every year until",
+        "months": "Months from joining",
+        "document": "Until the document expires"
+      },
+      "untilDate": "Date",
+      "dayMonth": "Day and month",
+      "dayMonthInvalid": "Enter a day and month, such as 30. 6.",
+      "months": "Number of months",
+      "monthsUnit": "months",
+      "monthsInvalid": "Enter a whole number of months from 1 to 60.",
+      "createNote": "A customer's validity is set when they are added to the group. The group becomes a column in the price list.",
+      "editNote": "Finished bookings, sold passes and memberships do not change. The change is recorded in the audit log.",
+      "create": "Create group",
+      "save": "Save changes",
+      "archive": "Archive group"
+    },
+    "impact": {
+      "title_one": "Affects {{count}} customer in the group",
+      "title_other": "Affects {{count}} customers in the group",
+      "label": "Who the change applies to",
+      "newOnly": "New members only",
+      "newOnlyCaption": "Existing members keep their current validity (recommended)",
+      "recompute": "Recalculate for existing members too",
+      "recomputeTo": "All {{count}} get a validity until {{date}}",
+      "recomputePermanent": "All {{count}} keep the group permanently",
+      "recomputeMonths": "All {{count}} get their validity recalculated from the day they were added",
+      "endEarlier": "; {{count}} of them lose the group earlier",
+      "documentCaption": "The validity would follow existing members' documents",
+      "documentNote": "Reception enters a document's expiry when verifying it, so it cannot be recalculated for existing members."
     }
   }
 }

@@ -1,9 +1,9 @@
-import { Button, ButtonBase } from '@mui/material'
+import { ButtonBase } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { trackHover } from 'src/app/motion'
-import { focusRing, layout, px } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { layout, px } from 'src/app/theme'
+import { mockupTokens } from 'src/app/tokens'
 import { selectableStates } from 'src/components/form/SelectableCard.styles'
 import { ListRow, ListRowButton } from 'src/components/ListSurface.styles'
 import { Chips } from 'src/components/PillChip.styles'
@@ -51,14 +51,6 @@ export const RowText = styled('span')({
   minWidth: 0,
   '& > *': { display: 'block' },
 })
-
-// Mockup .btn.text.sm "Archivované (N)": left-aligned, its chevron turning while the tail is open.
-export const ArchivedButton = styled(Button)(({ theme }) => ({
-  alignSelf: 'flex-start',
-  '& svg': { transition: `transform ${String(tokens.motion.state)}ms ${tokens.motion.ease}` },
-  '&[aria-expanded="true"] svg': { transform: 'rotate(180deg)' },
-  ...focusRing(theme),
-}))
 
 // Mockup .empty with a .cap: the centred note of a card with nothing in it yet.
 export const EmptyNote = styled('p')(({ theme }) => ({

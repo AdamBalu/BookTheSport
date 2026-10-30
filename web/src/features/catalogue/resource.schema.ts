@@ -7,8 +7,7 @@ import {
   resourcesCreateBodyNameMax,
 } from 'src/api/zod/catalogue/catalogue.zod'
 import { formatMmdd, parseMmdd } from 'src/utils/localTime'
-
-import { catalogueName } from './activitySettings.schema'
+import { plainName } from 'src/utils/plainText'
 
 import type { CreateResourceDto, ResourceDto } from 'src/api/model'
 
@@ -21,7 +20,7 @@ const PLACEMENTS = ['outdoor', 'indoor'] as const
 // The court dialog (G3); the season is two "d. m." texts while "Jen v sezóně" is on.
 export const resourceSchema = ResourcesCreateBody.pick({ floodlights: true })
   .extend({
-    name: catalogueName(resourcesCreateBodyNameMax),
+    name: plainName(resourcesCreateBodyNameMax),
     activityIds: z
       .array(z.string())
       .min(1, 'catalogue.resource.activitiesRequired')

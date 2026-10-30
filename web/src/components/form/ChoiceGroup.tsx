@@ -8,13 +8,16 @@ import { ChoiceStack, ChoiceText } from './ChoiceCards.styles'
 import { Field, Label } from './FormTextField.styles'
 import { Card, Check, HiddenInput } from './SelectableCard.styles'
 
-export type ChoiceOption = { value: string; title: string; caption: string }
+import type { ReactNode } from 'react'
+
+export type ChoiceOption = { value: string; title: string; caption: ReactNode; disabled?: boolean }
 
 type ChoiceGroupProps = {
   name: string
   label: string
   srOnlyLabel?: boolean
   stacked?: boolean
+  raised?: boolean
   options: ChoiceOption[]
   value: string | null
   onChange: (value: string) => void
@@ -22,12 +25,14 @@ type ChoiceGroupProps = {
 }
 
 // A single choice drawn as flat selectable cards with a round check (mockup .card.flat.selectable in a dialog): two
-// columns, or `stacked` under each other (mockup .stack[data-select-group="single"]).
+// columns, or `stacked` under each other (mockup .stack[data-select-group="single"]); `raised` draws paper cards
+// (mockup .card.tap.selectable). A disabled option is dimmed (mockup .ad-off) and cannot be chosen.
 export const ChoiceGroup = ({
   name,
   label,
   srOnlyLabel = false,
   stacked = false,
+  raised = false,
   options,
   value,
   onChange,
@@ -42,12 +47,13 @@ export const ChoiceGroup = ({
       </Label>
       <List>
         {options.map((option) => (
-          <Card key={option.value} flat>
+          <Card key={option.value} flat={!raised}>
             <HiddenInput
               type="radio"
               name={name}
               value={option.value}
               checked={value === option.value}
+              disabled={option.disabled}
               onChange={() => {
                 onChange(option.value)
               }}

@@ -10,7 +10,8 @@
     "resources": "Sporty a kurty",
     "look": "Vzhled",
     "admin": "Správa",
-    "openingHours": "Otevírací doba"
+    "openingHours": "Otevírací doba",
+    "customerGroups": "Skupiny zákazníků"
   },
   "languages": {
     "cs": "Čeština",
@@ -165,6 +166,7 @@
       "reload": "Načíst znovu",
       "save": "Uložit"
     },
+    "archived": "Archivované ({{count}})",
     "error": {
       "forbidden": "K této stránce nemáte přístup.",
       "save": "Uložení se nepovedlo. Zkuste to znovu.",
@@ -237,7 +239,13 @@
     "OPENING_EXCEPTION_OVERLAP": "V tomto termínu už pro stejný rozsah platí jiná výjimka.",
     "OPENING_EXCEPTION_PAST": "Výjimku, která už skončila, nejde změnit.",
     "RESOURCE_CLOSURE_OVERLAP": "Kurt je v tomto čase už uzavřený.",
-    "RESOURCE_CLOSURE_PAST": "Uzavření, které už skončilo, nejde změnit."
+    "RESOURCE_CLOSURE_PAST": "Uzavření, které už skončilo, nejde změnit.",
+    "GROUP_NAME_TAKEN": "Skupina s tímto názvem už v centru je.",
+    "DEFAULT_GROUP_LOCKED": "Výchozí skupinu nejde upravit ani archivovat.",
+    "CUSTOMER_GROUP_ARCHIVED": "Skupina je archivovaná. Nejdřív ji obnovte.",
+    "INVALID_GROUP_VALIDITY": "Tuto platnost nejde nastavit. Datum musí být dnes nebo později a platnost dokladu má jen skupina s ověřením na recepci.",
+    "GROUP_MEMBERSHIP_OVERLAP": "Přepočet by se některému zákazníkovi překryl s jeho dalším členstvím ve skupině. Uložte změnu jen pro nové členy.",
+    "PRICING_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 20 skupin zákazníků a 30 ceníků u jednoho sportu."
   },
   "components": {
     "select": {
@@ -492,7 +500,6 @@
     "loadError": "Sporty a kurty se nepodařilo načíst.",
     "empty": "Zatím tu není žádný sport.",
     "listLabel": "Sporty",
-    "archived": "Archivované ({{count}})",
     "archivedBadge": "Archivováno",
     "archive": "Archivovat",
     "restore": "Obnovit",
@@ -851,6 +858,115 @@
       "saved": "Uzavření je uložené.",
       "deleted": "Uzavření je odstraněné.",
       "startAtDayEnd": "Začátek ve 24:00 zadejte jako 0:00 následujícího dne."
+    }
+  },
+  "customerGroups": {
+    "title": "Skupiny zákazníků",
+    "caption": "Každá skupina je sloupec v ceníku",
+    "new": "Nová skupina",
+    "loadError": "Skupiny zákazníků se nepodařilo načíst.",
+    "column": {
+      "name": "Skupina",
+      "joinRule": "Jak se do ní zákazník dostane",
+      "validity": "Platnost",
+      "members": "Členů",
+      "actions": "Akce"
+    },
+    "default": "Výchozí",
+    "edit": "Upravit skupinu {{name}}",
+    "joinRule": {
+      "automatic": "Automaticky každý zákazník",
+      "manual": "Ručně",
+      "desk_verified": "Ověření na recepci"
+    },
+    "joinCaption": {
+      "manual": "Přiřazuje správce nebo recepce",
+      "desk_verified": "Recepce zkontroluje doklad"
+    },
+    "validity": {
+      "permanent": "Trvale",
+      "until_date": "Do {{date}}",
+      "yearly": "Do {{date}} každého roku",
+      "months_one": "{{count}} měsíc od přidání",
+      "months_few": "{{count}} měsíce od přidání",
+      "months_many": "{{count}} měsíce od přidání",
+      "months_other": "{{count}} měsíců od přidání",
+      "document": "Do konce platnosti dokladu"
+    },
+    "previous": {
+      "permanent": "Dříve: trvale",
+      "until_date": "Dříve: do {{date}}",
+      "yearly": "Dříve: do {{date}} každého roku",
+      "months_one": "Dříve: {{count}} měsíc od přidání",
+      "months_few": "Dříve: {{count}} měsíce od přidání",
+      "months_many": "Dříve: {{count}} měsíce od přidání",
+      "months_other": "Dříve: {{count}} měsíců od přidání",
+      "document": "Dříve: do konce platnosti dokladu"
+    },
+    "members_one": "{{count}} člen",
+    "members_few": "{{count}} členové",
+    "members_many": "{{count}} člena",
+    "members_other": "{{count}} členů",
+    "archivedBadge": "Archivováno",
+    "restore": "Obnovit",
+    "restoreLabel": "Obnovit skupinu {{name}}",
+    "archivedNote": "Do archivované skupiny nejde přidávat. Stávajícím členům platí do konce jejich platnosti.",
+    "explainer": {
+      "manual": {
+        "title": "Ručně s platností",
+        "text": "Recepce přidá zákazníka na kartě zákazníka a zvolí datum, do kdy ve skupině je, nebo „trvale“."
+      },
+      "desk_verified": {
+        "title": "Ověřením na recepci",
+        "text": "Recepce ověří doklad, například ISIC, a zadá jeho platnost. Do té doby se už nikdo neptá."
+      }
+    },
+    "note": "Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.",
+    "created": "Skupina {{name}} je vytvořená.",
+    "saved": "Skupina {{name}} je uložená.",
+    "archived": "Skupina {{name}} je archivovaná.",
+    "restored": "Skupina {{name}} je obnovená.",
+    "dialog": {
+      "createTitle": "Nová skupina",
+      "editTitle": "Upravit skupinu · {{name}}",
+      "name": "Název",
+      "joinRule": "Jak se do ní zákazník dostane",
+      "joinRuleFixed": "Způsob nejde po vytvoření skupiny změnit.",
+      "validity": "Platnost členství ve skupině",
+      "kind": {
+        "permanent": "Trvale",
+        "until_date": "Do data",
+        "yearly": "Každý rok do",
+        "months": "Počet měsíců od přidání",
+        "document": "Do konce platnosti dokladu"
+      },
+      "untilDate": "Datum",
+      "dayMonth": "Den a měsíc",
+      "dayMonthInvalid": "Zadejte den a měsíc, například 30. 6.",
+      "months": "Počet měsíců",
+      "monthsUnit": "měsíců",
+      "monthsInvalid": "Zadejte celý počet měsíců od 1 do 60.",
+      "createNote": "Platnost se zákazníkovi nastaví při přidání do skupiny. Skupina přibude jako sloupec v ceníku.",
+      "editNote": "Hotové rezervace, prodané permanentky a členství se nemění. Změna se zapíše do audit logu.",
+      "create": "Vytvořit skupinu",
+      "save": "Uložit změny",
+      "archive": "Archivovat skupinu"
+    },
+    "impact": {
+      "title_one": "Týká se {{count}} zákazníka ve skupině",
+      "title_few": "Týká se {{count}} zákazníků ve skupině",
+      "title_many": "Týká se {{count}} zákazníka ve skupině",
+      "title_other": "Týká se {{count}} zákazníků ve skupině",
+      "label": "Pro koho změna platí",
+      "newOnly": "Jen pro nové členy",
+      "newOnlyCaption": "Stávajícím zůstává jejich dosavadní platnost (doporučeno)",
+      "recompute": "Přepočítat i stávajícím",
+      "recomputeTo": "Všem {{count}} se platnost změní na {{date}}",
+      "recomputePermanent": "Všem {{count}} bude skupina platit trvale",
+      "recomputeMonths": "Všem {{count}} se platnost přepočítá od data, kdy byli přidáni",
+      "endEarlier": "; {{count}} z nich tím skupinu ztratí dříve",
+      "documentCaption": "Platnost by se řídila doklady stávajících členů",
+      "documentNote": "Platnost dokladu zadává recepce při ověření, stávajícím ji proto nejde přepočítat."
     }
   }
 }

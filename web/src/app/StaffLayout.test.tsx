@@ -8,7 +8,7 @@ import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { signOutAndExpectCleared } from 'src/test/signOut'
 
-import { HOME_ROUTE, STAFF_HOME_ROUTE } from './routes'
+import { ADMIN_CUSTOMER_GROUPS_ROUTE, HOME_ROUTE, STAFF_HOME_ROUTE } from './routes'
 import { StaffHomeView } from './StaffHomeView'
 import { StaffLayout } from './StaffLayout'
 
@@ -23,6 +23,7 @@ describe('StaffLayout', () => {
     expect(screen.getByRole('link', { name: 'Staff' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Look' })).toHaveAttribute('href', '/admin/look')
     expect(screen.getByRole('link', { name: 'Sports and courts' })).toHaveAttribute('href', '/admin/resources')
+    expect(screen.getByRole('link', { name: 'Customer groups' })).toHaveAttribute('href', ADMIN_CUSTOMER_GROUPS_ROUTE)
     await signOutAndExpectCleared(user, auth, queryClient)
   })
 
@@ -34,6 +35,7 @@ describe('StaffLayout', () => {
     expect(screen.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Look' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sports and courts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Customer groups' })).not.toBeInTheDocument()
   })
 
   it('leads back to the centre home from the logo', async () => {

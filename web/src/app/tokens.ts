@@ -193,6 +193,8 @@ export const mockupTokens = {
     closureTimeWidth: 112,
     rowTextBasis: 120,
   },
+  // The customer-groups screen (screen-admin-customer-groups): its group dialog.
+  customerGroups: { dialogWidth: 620 },
   // The toast (screen-component-toast): its width from the sm breakpoint on, the auto-hide delay and the stack size.
   toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.

@@ -5,7 +5,7 @@ import {
   ActivitiesUpdateBody,
   activitiesUpdateBodyOfferedMinutesMax,
 } from 'src/api/zod/catalogue/catalogue.zod'
-import { plainText } from 'src/utils/plainText'
+import { plainName } from 'src/utils/plainText'
 
 import { SLOT_MINUTES, type SlotMinutes } from './catalogue.format'
 
@@ -13,16 +13,8 @@ import type { ActivityDto, UpdateActivityDto, UpdateActivityDtoSlotMinutes } fro
 
 const SLOT_VALUE = { '15': 15, '30': 30, '60': 60 } as const satisfies Record<SlotMinutes, UpdateActivityDtoSlotMinutes>
 
-// A sport's, court's or add-on's name measured as the api stores it (NFC, trimmed): plain text of the generated
-// length, not blank.
-export const catalogueName = (max: number) =>
-  z
-    .string()
-    .transform((name) => name.normalize('NFC').trim())
-    .pipe(plainText(max).refine((name) => name !== '', 'validation.required'))
-
 export const newActivitySchema = z.object({
-  name: catalogueName(activitiesCreateBodyNameMax),
+  name: plainName(activitiesCreateBodyNameMax),
   slotMinutes: z.enum(SLOT_MINUTES),
 })
 export type NewActivityValues = z.infer<typeof newActivitySchema>

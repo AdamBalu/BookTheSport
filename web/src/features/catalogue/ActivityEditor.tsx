@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useActivitiesUpdate } from 'src/api/endpoints/catalogue/catalogue'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
 import { SectionColumn } from 'src/components/SectionColumn'
+import { useItemDialog } from 'src/components/useItemDialog'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { ActivityHeader } from './ActivityHeader'
@@ -29,7 +30,6 @@ import { ResourceDialog } from './ResourceDialog'
 import { Split } from './ResourcesView.styles'
 import { useActivityArchive } from './useActivityArchive'
 import { useCatalogueRefresh } from './useCatalogueRefresh'
-import { useItemDialog } from './useItemDialog'
 
 import type { ActivityDto, AddOnDto, ResourceDto } from 'src/api/model'
 

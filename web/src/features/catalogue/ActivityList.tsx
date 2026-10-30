@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { ArchivedTail } from 'src/components/ArchivedTail'
 import { Check, HiddenInput } from 'src/components/form/SelectableCard.styles'
 import { CheckIcon, CourtIcon, SunIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 
-import { ArchivedTail } from './ArchivedTail'
 import { activityCaption, isOutdoorActivity } from './catalogue.format'
 import { ListColumn, RowText, SelectRow } from './ResourcesView.styles'
 

@@ -7,6 +7,7 @@ type ChoiceCardsProps<T extends FieldValues> = {
   name: FieldPath<T>
   label: string
   options: ChoiceOption[]
+  raised?: boolean
   onChange?: (value: string) => void
 }
 
@@ -16,6 +17,7 @@ export const ChoiceCards = <T extends FieldValues>({
   name,
   label,
   options,
+  raised,
   onChange,
 }: ChoiceCardsProps<T>) => (
   <Controller
@@ -26,6 +28,7 @@ export const ChoiceCards = <T extends FieldValues>({
         name={field.name}
         label={label}
         options={options}
+        raised={raised}
         value={typeof field.value === 'string' ? field.value : null}
         onChange={(value) => {
           onChange?.(value)

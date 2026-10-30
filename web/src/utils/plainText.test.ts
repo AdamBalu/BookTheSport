@@ -1,7 +1,7 @@
-import { catalogueName } from './activitySettings.schema'
+import { plainName } from './plainText'
 
-describe('catalogueName', () => {
-  const name = catalogueName(60)
+describe('plainName', () => {
+  const name = plainName(60)
 
   it('measures the name as the api stores it: trimmed and NFC', () => {
     expect(name.safeParse(`  ${'a'.repeat(60)}  `).success).toBe(true)

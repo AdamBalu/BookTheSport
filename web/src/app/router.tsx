@@ -9,6 +9,7 @@ import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
+import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
@@ -20,6 +21,7 @@ import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
+  ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_DETAILS_ROUTE,
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
@@ -102,6 +104,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <OpeningHoursView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_CUSTOMER_GROUPS_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <CustomerGroupsView />
               </RequireStaff>
             ),
           },
