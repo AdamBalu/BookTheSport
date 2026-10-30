@@ -1,6 +1,6 @@
-import { expect } from '@playwright/test'
+import { type APIRequestContext, expect } from '@playwright/test'
 
-import { addDays, type CentreClient, centreInstant } from './catalogue.ts'
+import { addDays, type CentreClient, centreClient, centreInstant, QE_PREFIX, SEED } from './catalogue.ts'
 
 // Pricing (docs/superpowers/specs/2026-10-30-pricing-design.md) on the real stack. Seed: api `npm run seed`
 // (design §8; ids from api/prisma/seed/pricing.seed.ts PRICING_IDS and api/prisma/seed/people.ids.ts PEOPLE_IDS).
@@ -83,6 +83,43 @@ export const GROUPS_PATH = '/pricing/customer-groups'
 
 export const listGroups = async (api: CentreClient) =>
   (await api.json<{ data: CustomerGroup[] }>('GET', `${GROUPS_PATH}?pageSize=200&includeArchived=true`, 200)).data
+
+// The default group ("Všichni"), read as reception.
+export const defaultGroupId = async (request: APIRequestContext) => {
+  const groups = await listGroups(await centreClient(request, 'test-reception'))
+  const group = groups.find((g) => g.isDefault)
+  expect(group?.name).toBe('Všichni')
+  return group?.id ?? ''
+}
+
+export const LISTS_PATH = '/pricing/price-lists'
+
+export type PriceList = {
+  id: string
+  name: string
+  status: 'draft' | 'published' | 'archived'
+  validFrom: string
+  validTo: string | null
+  supersedesId: string | null
+  supersededById: string | null
+}
+
+// Price lists are written on Badminton only, which has no seeded list (design §8, §12). Archives every published QE
+// list and deletes every QE draft there (drafts first: an open superseding draft blocks its predecessor's archive), so
+// a seed rerun never meets the overlap constraint.
+export const sweepQeLists = async (request: APIRequestContext) => {
+  const api = await centreClient(request, 'test-centre-admin')
+  const lists = await api.json<{ data: PriceList[] }>(
+    'GET',
+    `${LISTS_PATH}?activityId=${SEED.badminton}&includeArchived=true&pageSize=200`,
+    200,
+  )
+  const ours = lists.data.filter((list) => list.name.startsWith(QE_PREFIX))
+  for (const list of ours.filter((l) => l.status === 'draft'))
+    expect((await api.send('DELETE', `${LISTS_PATH}/${list.id}`)).status()).toBe(204)
+  for (const list of ours.filter((l) => l.status === 'published'))
+    await api.json('POST', `${LISTS_PATH}/${list.id}/archive`, 200)
+}
 
 type QuoteLine = { kind: 'court_time' | 'surcharge' | 'add_on'; name?: string; amountMinor: number }
 export type Quote = {

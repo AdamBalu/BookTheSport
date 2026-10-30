@@ -1,18 +1,22 @@
-import { type APIRequestContext, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { addDays, centreClient, centreToday, expectApiError, QE_PREFIX, SEED } from '../support/catalogue.ts'
 import { psql } from '../support/db.ts'
 import {
+  defaultGroupId,
   deskQuote,
   expectQuote,
   GROUPS_PATH,
   H,
   holidayFrom,
   listGroups,
+  LISTS_PATH,
   ordinaryDayFrom,
+  type PriceList,
   PRICING,
   type Quote,
   quoteRequest,
+  sweepQeLists,
   validity,
 } from '../support/pricing.ts'
 
@@ -28,7 +32,6 @@ import {
 const ADMIN = 'test-centre-admin'
 const RECEPTION = 'test-reception'
 const CUSTOMER = 'test-customer'
-const LISTS_PATH = '/pricing/price-lists'
 
 type PriceListBody = {
   name: string
@@ -57,22 +60,6 @@ type PriceListBody = {
     appliesFloodlit: null
     appliesSurface: null
   }[]
-}
-type PriceList = {
-  id: string
-  name: string
-  status: 'draft' | 'published' | 'archived'
-  validFrom: string
-  validTo: string | null
-  supersedesId: string | null
-  supersededById: string | null
-}
-
-const defaultGroupId = async (request: APIRequestContext) => {
-  const groups = await listGroups(await centreClient(request, RECEPTION))
-  const group = groups.find((g) => g.isDefault)
-  expect(group?.name).toBe('Všichni')
-  return group?.id ?? ''
 }
 
 // Badminton every day 7–22 at `price` (Studenti 250), plus a public-holiday-only surcharge of 20 per booking.
@@ -117,22 +104,6 @@ const withoutDefaultCell = (list: PriceListBody): PriceListBody => ({
   ...list,
   rows: list.rows.map((row) => ({ ...row, cells: row.cells.slice(1) })),
 })
-
-// Archives every published QE list and deletes every QE draft on Badminton (drafts first: an open superseding draft
-// blocks its predecessor's archive).
-const sweepLists = async (request: APIRequestContext) => {
-  const api = await centreClient(request, ADMIN)
-  const lists = await api.json<{ data: PriceList[] }>(
-    'GET',
-    `${LISTS_PATH}?activityId=${SEED.badminton}&includeArchived=true&pageSize=200`,
-    200,
-  )
-  const ours = lists.data.filter((list) => list.name.startsWith(QE_PREFIX))
-  for (const list of ours.filter((l) => l.status === 'draft'))
-    expect((await api.send('DELETE', `${LISTS_PATH}/${list.id}`)).status()).toBe(204)
-  for (const list of ours.filter((l) => l.status === 'published'))
-    await api.json('POST', `${LISTS_PATH}/${list.id}/archive`, 200)
-}
 
 const badminton = (date: string, minute = H(9)) => ({
   activityId: SEED.badminton,
@@ -382,10 +353,10 @@ test.describe('Who may read and change pricing (§2.2, XC-3)', () => {
 
 test.describe('Price lists on Badminton as the centre admin', () => {
   test.beforeAll(async ({ request }) => {
-    await sweepLists(request)
+    await sweepQeLists(request)
   })
   test.afterEach(async ({ request }) => {
-    await sweepLists(request)
+    await sweepQeLists(request)
   })
 
   test('previews an unsaved list per group, on a holiday and outside its bands (PRC-9, PRC-6)', async ({ request }) => {
