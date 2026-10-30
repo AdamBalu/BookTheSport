@@ -39,6 +39,12 @@
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
+<#-- screen-sign-in BG3 "Court in perspective" (docs/html/files/mockups.html, sign-in-bg): one court seen from behind the
+     baseline, in the centre accent at 4 % (dark 5 %), behind the page. Phone and wide drawings as the mockup's frames. -->
+<div class="bts-court" aria-hidden="true">
+    <svg class="bts-court-art bts-court-phone" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" focusable="false"><path d="M-589.3 999.9L45 70M979.3 999.9L345 70M-393.4 999.9L82.4 70M783.4 999.9L307.6 70M-589.3 999.9L979.3 999.9M45 70L345 70M-102.8 432.1L492.8 432.1M56.6 120.5L333.4 120.5M195 432.1L195 120.5M195 999.9L195 941.7M195 70L195 72.3M-98.9 219.3L488.9 219.3M-98.9 219.3L-98.9 170.2M488.9 219.3L488.9 170.2M-98.9 170.2Q195 184.4 488.9 170.2"/></svg>
+    <svg class="bts-court-art bts-court-wide" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" focusable="false"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg>
+</div>
 <div class="bts-page bts-header-${header}">
     <header class="bts-topbar">
         <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name>${msg("btsBrand")}</span></span>
