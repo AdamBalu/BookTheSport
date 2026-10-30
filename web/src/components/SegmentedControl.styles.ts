@@ -1,5 +1,5 @@
 import { ButtonBase } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
 import { pressable } from 'src/app/motion'
 import { focusRing } from 'src/app/theme'
@@ -9,15 +9,28 @@ const { space, type } = mockupTokens
 
 export const SEGMENTED_TRACK_CLASS = 'segmented-track'
 
+// Mockup .card .seg / .dialog .seg: on a white surface the track takes the canvas and the selected segment the paper.
+export const segmentedOnSurface = (theme: Theme): CSSObject => ({
+  backgroundColor: theme.vars.palette.background.default,
+  boxShadow: 'none',
+  '& .MuiButtonBase-root[aria-checked="true"]': {
+    backgroundColor: theme.vars.palette.background.paper,
+    boxShadow: theme.vars.palette.shadow.card,
+  },
+})
+
 // Mockup .seg.full: a paper track with the selected segment on the accent tint.
-export const Track = styled('div')(({ theme }) => ({
-  display: 'flex',
-  gap: theme.spacing(2),
-  padding: theme.spacing(2),
-  borderRadius: tokens.space.radius,
-  backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: theme.vars.palette.shadow.card,
-}))
+export const Track = styled('div', { shouldForwardProp: (prop) => prop !== 'onSurface' })<{ onSurface: boolean }>(
+  ({ theme, onSurface }) => ({
+    display: 'flex',
+    gap: theme.spacing(2),
+    padding: theme.spacing(2),
+    borderRadius: tokens.space.radius,
+    backgroundColor: theme.vars.palette.background.paper,
+    boxShadow: theme.vars.palette.shadow.card,
+    ...(onSurface && segmentedOnSurface(theme)),
+  }),
+)
 
 export const Segment = styled(ButtonBase)(({ theme }) => ({
   flex: 1,

@@ -1,0 +1,43 @@
+import { useTranslation } from 'react-i18next'
+import { useSnackbar } from 'notistack'
+import { Button } from '@mui/material'
+
+import { usePlatformCentresReactivate, usePlatformCentresSuspend } from 'src/api/endpoints/platform/platform'
+import { errorMessageKey } from 'src/utils/apiError'
+
+import { useCentresRefresh } from './useCentresRefresh'
+
+import type { PlatformCentreDto } from 'src/api/model'
+
+// The row's main action: suspend an active centre (its api answers 503 from then on, PLT-2) or resume a suspended one.
+export const CentreStatusAction = ({ centre }: { centre: PlatformCentreDto }) => {
+  const { t } = useTranslation()
+  const { enqueueSnackbar } = useSnackbar()
+  const refresh = useCentresRefresh()
+  const suspend = usePlatformCentresSuspend()
+  const reactivate = usePlatformCentresReactivate()
+  const suspended = centre.status === 'suspended'
+  const mutation = suspended ? reactivate : suspend
+  return (
+    <Button
+      variant="text"
+      size="small"
+      loading={mutation.isPending}
+      onClick={() => {
+        mutation.mutate(
+          { centreId: centre.id },
+          {
+            onSuccess: () => {
+              const key = suspended ? 'platform.centres.toast.reactivated' : 'platform.centres.toast.suspended'
+              enqueueSnackbar(t(key, { name: centre.name }), { variant: 'success' })
+            },
+            onError: (error) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
+            onSettled: refresh,
+          },
+        )
+      }}
+    >
+      {t(suspended ? 'platform.centres.action.reactivate' : 'platform.centres.action.suspend')}
+    </Button>
+  )
+}

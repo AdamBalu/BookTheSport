@@ -111,6 +111,13 @@ export const BuildingIcon = createOutlineIcon(
   </>,
   'BuildingIcon',
 )
+export const HistoryIcon = createOutlineIcon(
+  <>
+    <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" />
+    <path d="M4 4v4.7h4.7M12 8v4l3 2" />
+  </>,
+  'HistoryIcon',
+)
 export const PlusIcon = createOutlineIcon(<path d="M12 5v14M5 12h14" />, 'PlusIcon')
 export const HomeIcon = createOutlineIcon(
   <>

@@ -1,0 +1,145 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button, Typography } from '@mui/material'
+import { keepPreviousData } from '@tanstack/react-query'
+
+import { usePlatformCentresGetAll, usePlatformCentresGetSummary } from 'src/api/endpoints/platform/platform'
+import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
+import { AlertIcon, PlusIcon, SearchIcon, ShieldIcon } from 'src/components/icons/icons'
+import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
+import { StateView } from 'src/components/StateView'
+
+import { CentresStats } from './CentresStats'
+import { CentresTable } from './CentresTable'
+import { CentresTableSkeleton } from './CentresTableSkeleton'
+import { Chip, Chips, PrivacyNote, SearchField, Toolbar } from './CentresView.styles'
+import { CreateCentreDialog } from './CreateCentreDialog'
+import { InviteAdminDialog } from './InviteAdminDialog'
+
+import type { CentreStatus, PlatformCentreDto } from 'src/api/model'
+
+// Every centre on one page; the api's page size is far above any platform's centre count for now.
+const CENTRES_PAGE_SIZE = 100
+
+type StatusFilter = 'all' | CentreStatus
+const FILTERS: StatusFilter[] = ['all', 'active', 'suspended']
+
+// screen-platform-centres: the operator's list of centres with their domain and status; create, suspend, resume
+// and invite an administrator. Aggregates and configuration only, never customer data (PLT-1, PLT-2).
+export const CentresView = () => {
+  const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<StatusFilter>('all')
+  const [creating, setCreating] = useState(false)
+  const [inviting, setInviting] = useState<PlatformCentreDto | null>(null)
+  const query = search.trim()
+  const centres = usePlatformCentresGetAll(
+    {
+      pageSize: CENTRES_PAGE_SIZE,
+      ...(query !== '' && { search: query }),
+      ...(filter !== 'all' && { status: filter }),
+    },
+    { query: { placeholderData: keepPreviousData } },
+  )
+  const summary = usePlatformCentresGetSummary().data
+
+  return (
+    <>
+      <PageHeader>
+        <TitleBlock>
+          <Typography variant="h1">{t('platform.centres.title')}</Typography>
+          {summary && (
+            <Typography variant="caption" component="p">
+              {t('platform.centres.summary', { count: summary.active + summary.suspended })}
+            </Typography>
+          )}
+        </TitleBlock>
+        <Button
+          size="small"
+          startIcon={<PlusIcon />}
+          onClick={() => {
+            setCreating(true)
+          }}
+        >
+          {t('platform.centres.create')}
+        </Button>
+      </PageHeader>
+      <CentresStats />
+      <Toolbar>
+        <SearchField
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value)
+          }}
+          placeholder={t('platform.centres.search.placeholder')}
+          startAdornment={<SearchIcon />}
+          inputProps={{
+            type: 'search',
+            'aria-label': t('platform.centres.search.label'),
+            maxLength: platformCentresGetAllQuerySearchMax,
+          }}
+        />
+        <Chips role="group" aria-label={t('platform.centres.filter.label')}>
+          {FILTERS.map((value) => (
+            <Chip
+              key={value}
+              aria-pressed={filter === value}
+              onClick={() => {
+                setFilter(value)
+              }}
+            >
+              {t(`platform.centres.filter.${value}`)}
+            </Chip>
+          ))}
+        </Chips>
+      </Toolbar>
+      {centres.isPending && <CentresTableSkeleton />}
+      {centres.isError && (
+        <StateView
+          inline
+          tone="warning"
+          icon={<AlertIcon />}
+          title={t('platform.centres.loadError')}
+          message={t('common.error.retryLater')}
+          action={
+            <Button
+              onClick={() => {
+                void centres.refetch()
+              }}
+            >
+              {t('common.action.reload')}
+            </Button>
+          }
+        />
+      )}
+      {centres.isSuccess &&
+        (centres.data.data.length === 0 ? (
+          <StateView
+            inline
+            tone="accent"
+            icon={<SearchIcon />}
+            title={t('platform.centres.empty.title')}
+            message={t('platform.centres.empty.body')}
+          />
+        ) : (
+          <CentresTable centres={centres.data.data} onInvite={setInviting} />
+        ))}
+      <PrivacyNote tone="accent">
+        <ShieldIcon />
+        {t('platform.centres.privacyNote')}
+      </PrivacyNote>
+      <CreateCentreDialog
+        open={creating}
+        onClose={() => {
+          setCreating(false)
+        }}
+      />
+      <InviteAdminDialog
+        centre={inviting}
+        onClose={() => {
+          setInviting(null)
+        }}
+      />
+    </>
+  )
+}

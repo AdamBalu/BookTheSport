@@ -232,6 +232,14 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T6 (T3a review): `setStatus` takes the audit's old values from `SELECT status, suspended_at … FOR UPDATE` (`lockStatus`), after T5's `assertNoRunningRestore` and before the conditional update. The lock order is advisory lock, then centre row, as in a restore's pass 2. On real PostgreSQL, six concurrent suspend/reactivate calls on skript audited a consistent chain.
 - T6 (T3a review): a custom domain may not be, or sit under, the host of `KEYCLOAK_PUBLIC_ORIGIN`, `KEYCLOAK_BASE_URL` or `ISSUER` (when set). The api has no host of its own in config; it is served on the centre hosts and the platform host, which are already blocked. `test/config/.env.test` gets an `ISSUER` for the case.
 - T6 (T3a review): the route inventory's `pathProblem` collapses repeated `/` and lower-cases before comparing, and is probed with `/platform/x` variants. The fake web client carries `protocolMappers` and `defaultClientScopes`, so the create round-trip asserts them.
+- T7: `main.tsx` checks `window.location.hostname === env.PLATFORM_HOST` before `boot()` and loads `src/platform/PlatformApp` with a dynamic import, so the platform router never registers its sign-in navigator on a centre host. Language `resolveLanguage('cs')` (a stored choice wins), theme `createAppTheme(null)`.
+- T7: `providers.tsx` now has `SessionProviders` (auth, axios binder, query client, `ShellProviders`, snackbar). `AppProviders` adds the two centre contexts inside it; `PlatformApp` uses it directly. `ShellProviders` carries the outer `Sentry.ErrorBoundary` (T9 review), so for both apps the boundary sits inside the theme and i18n providers.
+- T7: the base domain beside the subdomain input is `PLATFORM_HOST` without its first label (`platform.localhost` → `localhost`), following the platform label of §2; no new env value.
+- T7: second occurrences promoted to `web/src/components/`: `DataTable.styles` (frame + table), `SidebarShell.styles` + `SidebarWho` (staff and platform shells), `form/FieldRow` (PSČ beside the town), `CaptionNote`, `RowMenuButton`, `TableSkeleton`, `Grid3`, `visuallyHidden`. `SegmentedControl` and `AppSelect` gained `onSurface` (mockup `.dialog .seg` / `.dialog .input`), `FormTextField` `hiddenLabel` (the subdomain and custom-domain inputs have only an aria-label in the mockup). New `FormSelectField` / `FormSegmentField` bind them to react-hook-form. Test helper `openRowMenu` in `src/test/menu.ts`.
+- T7: the status chips are `aria-pressed` toggle buttons in a labelled group. Search queries the api per keystroke with `keepPreviousData` (a short list; no debounce).
+- T7: `CentreRowMenu`'s `onExport` / `onRestore` are optional; without a handler the item renders disabled, so T8 enables them by passing handlers. Restore is also disabled unless the centre is suspended, with the hint under its label.
+- T7: create-dialog server errors: `CENTRE_SLUG_*` on the subdomain field, `CENTRE_DOMAIN_*` on the custom-domain field, `VALIDATION_FAILED` details on the field named by their leading property (copy `errors.VALIDATION_FAILED`), anything else a toast. A 201 with `adminStatus: none` gives a persistent warning toast pointing to "Pozvat správce".
+- T7: the table body and the stat tiles rise in with the shared stagger (mockup ENTER_SEL covers `.table tbody` and `.grid3`).
 
 ### Deviations
 - T1: the tenancy invariants classify a tenant table as "has `centre_id` and is not named `platform_*`". The two job tables carry a `centre_id` without being tenant tables (no RLS, no FK), so the `platform_` prefix is now the binding convention for any platform-level table with a `centre_id`.
@@ -254,6 +262,9 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T6: there is no `KeycloakAdminService.listStaffRoleMembers`. `GET /roles/staff/users` answers 403 to the scoped account: it needs realm-management `view-realm`, and the FGAP v2 Roles type has only map-role scopes. `view-realm` is a blanket realm read outside FGAP, which the T4 rule excludes, so the candidates come from the memberships.
 - T6: dependency-cruiser `keycloak-admin-only-from-staff` now also allows `src/identity/`, because design §10 T6 puts the `getUser` re-read in `user-account.service.ts`. Widening a boundary rule is ADR material (ADR-0035, or a clarification of ADR-0017).
 - T6: the design's evidence names `node dist/cron/staff-role-reconcile.js`. Per the dispatch, it ran from source through ts-node.
+- T7: the sidebar "who" block keeps the sign-out button, as `StaffLayout` does; the mockup draws none. With it, "Správce platformy" ellipsises in the 232 px sidebar.
+- T7: states not drawn: "Stav systému" shows "Služba hlásí potíže" (warning colour, alert icon) when `GET /health` fails; an empty search or filter shows the inline `StateView` "Nic nenalezeno"; "Pozvat správce" opens a small `AppDialog` with one e-mail field (design §9).
+- T7: the ⋯ button's aria-label is "Další akce: <název centra>" (unique per row, as on the staff list) instead of the mockup's static "Další akce: export dat, obnovení ze zálohy".
 
 ### Tradeoffs
 - T1: invariant 4 ("every tenant table is in the exporter's set") checks the design's definition, `relforcerowsecurity` from the catalog, because the exporter does not exist yet. Invariants 1, 2 and 4 already hold on the current schema; only invariant 3 (and the `bts_app` read test it changes) failed before the migration.
@@ -270,6 +281,8 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T6: staff granted without a membership row is never a candidate: an invitation that failed between `grantStaffRole` and writing the membership, or a manual realm grant. Between the per-candidate re-check and the `DELETE` there is a window of milliseconds; a resend grants the role again.
 - T6: every account whose memberships are all inactive costs one Keycloak read per run (`not_held`), indefinitely.
 - T6: in PGlite the centre row lock is never contended; the spec pins the audit chain, and the real-PostgreSQL run showed it. The re-write after a lost `PUT` is shown by a spec (the fake loses N writes), not live: dev has one replica.
+- T7: "Pozastavit" acts on one click, without a confirmation (none drawn); "Obnovit provoz" undoes it.
+- T7: the list asks for 100 centres (the api allows 1000) and has no paging UI.
 
 ### Open questions
 - T4 residual: the deny on platform admins lists users one by one; a group-based deny is possible (design, Residuals).
@@ -293,3 +306,5 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 - T6: a mirror whose Keycloak user was deleted keeps its e-mail, so a new account with that e-mail gets 409 on every `/me`. Releasing it (e.g. renaming it to `<subject>@deleted.invalid`) needs a decision.
 - T6 → ADR-0035: grant `view-realm` so the reconciler can also list role members (it would catch `staff` held without a membership)? Not done: owner decision.
 - T6 → dev environment (`/wiki-sync`): cron jobs run as `node dist/cron/<name>.js` (dev: ts-node from source). The reconciler needs no new env and no realm change; no schedule exists yet (hosting).
+- T7: the shield note promises that a centre admin can grant temporary access to personal data and that every access is recorded. No such feature exists yet, and copy should promise only what the system does; kept verbatim from the mockup under strict fidelity.
+- T7: real-runtime residue: centre "Squash Ostrov" (`ostrov`) was created through the console and left suspended in the dev database; its invitation to spravce@squashostrov.test is in Mailpit.

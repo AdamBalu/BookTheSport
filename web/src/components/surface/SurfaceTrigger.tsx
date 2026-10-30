@@ -10,46 +10,56 @@ import type { ReactNode } from 'react'
 
 const { space } = mockupTokens
 
-const TriggerRoot = styled(ButtonBase, { shouldForwardProp: (prop) => prop !== 'field' })<{ field: boolean }>(
-  ({ theme, field }) => ({
-    height: space.controlHeight,
-    padding: theme.spacing(0, 6, 0, 7),
-    borderRadius: space.controlRadius,
-    backgroundColor: theme.vars.palette.background.paper,
-    boxShadow: theme.vars.palette.shadow.card,
-    gap: theme.spacing(4),
-    ...theme.typography.subtitle1,
-    color: theme.vars.palette.text.primary,
-    whiteSpace: 'nowrap',
-    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-    '& .lead': { display: 'inline-flex', color: theme.vars.palette.accentInk },
-    '& .chevron': { color: theme.vars.palette.text.secondary, fontSize: space.chevron },
-    '&.Mui-focusVisible': {
-      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
-      outlineOffset: px(space.focusRing),
-    },
-    ...pressable(),
-    // Mockup .ad-sel: a full-width input-sized field, the value left and the chevron at the end.
-    ...(field && {
-      width: '100%',
-      height: tokens.space.buttonHeight,
-      padding: theme.spacing(0, 8),
-      borderRadius: tokens.space.radius,
-      justifyContent: 'space-between',
-      ...theme.typography.body1,
-    }),
+const TriggerRoot = styled(ButtonBase, {
+  shouldForwardProp: (prop) => prop !== 'field' && prop !== 'onSurface',
+})<{ field: boolean; onSurface: boolean }>(({ theme, field, onSurface }) => ({
+  height: space.controlHeight,
+  padding: theme.spacing(0, 6, 0, 7),
+  borderRadius: space.controlRadius,
+  backgroundColor: theme.vars.palette.background.paper,
+  boxShadow: theme.vars.palette.shadow.card,
+  gap: theme.spacing(4),
+  ...theme.typography.subtitle1,
+  color: theme.vars.palette.text.primary,
+  whiteSpace: 'nowrap',
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  '& .lead': { display: 'inline-flex', color: theme.vars.palette.accentInk },
+  '& .chevron': { color: theme.vars.palette.text.secondary, fontSize: space.chevron },
+  '&.Mui-focusVisible': {
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
+    outlineOffset: px(space.focusRing),
+  },
+  ...pressable(),
+  // Mockup .ad-sel: a full-width input-sized field, the value left and the chevron at the end.
+  ...(field && {
+    width: '100%',
+    height: tokens.space.buttonHeight,
+    padding: theme.spacing(0, 8),
+    borderRadius: tokens.space.radius,
+    justifyContent: 'space-between',
+    ...theme.typography.body1,
   }),
-)
+  // Mockup .dialog .input: on a white surface the field takes the canvas fill.
+  ...(onSurface && { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' }),
+}))
 
 type SurfaceTriggerProps = Omit<ButtonBaseProps, 'children'> & {
   icon?: ReactNode
   text: ReactNode
   expanded: boolean
   field?: boolean
+  onSurface?: boolean
 }
 
-export const SurfaceTrigger = ({ icon, text, expanded, field = false, ...props }: SurfaceTriggerProps) => (
-  <TriggerRoot aria-expanded={expanded} field={field} {...props}>
+export const SurfaceTrigger = ({
+  icon,
+  text,
+  expanded,
+  field = false,
+  onSurface = false,
+  ...props
+}: SurfaceTriggerProps) => (
+  <TriggerRoot aria-expanded={expanded} field={field} onSurface={onSurface} {...props}>
     {icon && <span className="lead">{icon}</span>}
     {text}
     <ChevronDownIcon className="chevron" />

@@ -21,15 +21,6 @@ export const CardTitleRow = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
 }))
 
-// Two fields side by side; with `postalCode` the first is the mockup's fixed 132 px postal code beside the town.
-export const FieldRow = styled('div', { shouldForwardProp: (prop) => prop !== 'postalCode' })<{ postalCode?: boolean }>(
-  ({ theme, postalCode = false }) => ({
-    display: 'grid',
-    gridTemplateColumns: postalCode ? `${px(editor.postalCodeWidth)} minmax(0, 1fr)` : 'repeat(2, minmax(0, 1fr))',
-    gap: theme.spacing(layout.gap),
-  }),
-)
-
 // Mockup .cu-stripe: the hatched box that stands in for the map until one is drawn.
 export const MapPlaceholder = styled('div')(({ theme }) => ({
   display: 'flex',

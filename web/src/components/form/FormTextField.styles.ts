@@ -3,6 +3,7 @@ import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { visuallyHidden } from 'src/components/visuallyHidden'
 
 const { space } = mockupTokens
 
@@ -13,12 +14,16 @@ export const Field = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// Mockup .field label: a small muted label above the input.
-export const Label = styled('label')(({ theme }) => ({
-  ...theme.typography.caption,
-  fontWeight: tokens.type.label.weight,
-  color: theme.vars.palette.text.secondary,
-}))
+// Mockup .field label: a small muted label above the input; srOnly keeps it for assistive technology only (an
+// input the mockup labels by its group, e.g. the subdomain under "Adresa rezervací").
+export const Label = styled('label', { shouldForwardProp: (prop) => prop !== 'srOnly' })<{ srOnly?: boolean }>(
+  ({ theme, srOnly = false }) => ({
+    ...theme.typography.caption,
+    fontWeight: tokens.type.label.weight,
+    color: theme.vars.palette.text.secondary,
+    ...(srOnly && visuallyHidden),
+  }),
+)
 
 // onSurface: an input on a white card or dialog takes the canvas fill so its edge reads (mockup .card .input).
 // A multiline input is the mockup .ad-text (132 px, the dialog's .tall 260 px); a leading icon sits muted (.input-wrap).

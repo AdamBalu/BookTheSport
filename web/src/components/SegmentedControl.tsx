@@ -10,6 +10,7 @@ type SegmentedControlProps<T extends string> = {
   options: SegmentOption<T>[]
   onChange: (value: T) => void
   disabled?: boolean
+  onSurface?: boolean
 }
 
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
@@ -22,6 +23,7 @@ export const SegmentedControl = <T extends string>({
   options,
   onChange,
   disabled = false,
+  onSurface = false,
 }: SegmentedControlProps<T>) => {
   const segments = useRef<(HTMLButtonElement | null)[]>([])
   const onKeyDown = (event: KeyboardEvent) => {
@@ -36,7 +38,13 @@ export const SegmentedControl = <T extends string>({
     onChange(option.value)
   }
   return (
-    <Track role="radiogroup" aria-label={label} className={SEGMENTED_TRACK_CLASS} onKeyDown={onKeyDown}>
+    <Track
+      role="radiogroup"
+      aria-label={label}
+      className={SEGMENTED_TRACK_CLASS}
+      onSurface={onSurface}
+      onKeyDown={onKeyDown}
+    >
       {options.map((option, index) => (
         <Segment
           key={option.value}

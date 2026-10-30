@@ -13,3 +13,13 @@ export const errorMessageKey = (error: unknown, fallback = 'common.error.save') 
   const code = apiErrorCode(error)
   return code ? `errors.${code}` : fallback
 }
+
+export const apiErrorStatus = (error: unknown): number | null =>
+  isAxiosError(error) ? (error.response?.status ?? null) : null
+
+// class-validator's messages on a VALIDATION_FAILED answer.
+export const apiErrorDetails = (error: unknown): string[] => {
+  if (!isAxiosError(error)) return []
+  const body: unknown = error.response?.data
+  return typeof body === 'object' && body !== null && 'details' in body ? ((body as ErrorDto).details ?? []) : []
+}

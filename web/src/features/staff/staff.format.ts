@@ -1,5 +1,5 @@
 import { dateLocale } from 'src/components/date/dayjs'
-import { initials } from 'src/utils/initials'
+import { personInitials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
 import type { TFunction } from 'i18next'
@@ -9,7 +9,7 @@ import type { StaffMemberDto } from 'src/api/model'
 export const staffName = ({ firstName, lastName, email }: StaffMemberDto) => shortName(firstName, lastName, email)
 
 export const staffInitials = ({ firstName, lastName, email }: StaffMemberDto) =>
-  firstName && lastName ? initials(firstName, lastName) : email.charAt(0).toLocaleUpperCase()
+  personInitials(firstName, lastName, email)
 
 const formatter = (language: string, timeZone: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(dateLocale(language), { ...options, timeZone })

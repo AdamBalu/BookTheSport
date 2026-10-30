@@ -3,11 +3,12 @@ import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { Avatar } from 'src/components/Avatar'
+import { TableFrame } from 'src/components/DataTable.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 
 import { lastSignInLabel, shortDate, staffInitials, staffName } from './staff.format'
 import { StaffRowMenu } from './StaffRowMenu'
-import { Badges, Person, Table, TableFrame } from './StaffView.styles'
+import { Badges, Person, Table } from './StaffView.styles'
 
 import type { StaffMemberDto } from 'src/api/model'
 

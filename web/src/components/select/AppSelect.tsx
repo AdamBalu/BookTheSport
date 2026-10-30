@@ -23,6 +23,7 @@ type AppSelectProps<V extends string> = {
   sheetTitle: string
   sheetSubtitle?: string
   field?: boolean
+  onSurface?: boolean
 }
 
 const focusOnMount = (node: HTMLElement | null) => {
@@ -46,6 +47,7 @@ export const AppSelect = <V extends string>({
   sheetTitle,
   sheetSubtitle,
   field = false,
+  onSurface = false,
 }: AppSelectProps<V>) => {
   const { t } = useTranslation()
   const listboxId = useId()
@@ -139,6 +141,7 @@ export const AppSelect = <V extends string>({
         aria-label={t('components.select.trigger', { label, value: current?.label ?? placeholder ?? '' })}
         expanded={anchorEl !== null}
         field={field}
+        onSurface={onSurface}
         icon={icon}
         text={current?.label ?? placeholder}
         onClick={open}

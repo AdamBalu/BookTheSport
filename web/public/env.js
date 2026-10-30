@@ -4,4 +4,5 @@ window.__ENV__ = {
   API_URL: '/api',
   OIDC_AUTHORITY: 'http://localhost:8180/realms/bookthesport',
   OIDC_CLIENT_ID: 'bookthesport-web',
+  PLATFORM_HOST: 'platform.localhost',
 }

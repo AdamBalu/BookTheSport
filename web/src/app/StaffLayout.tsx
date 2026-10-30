@@ -1,18 +1,18 @@
 import { useTranslation } from 'react-i18next'
 import { Outlet } from 'react-router'
-import { IconButton, Typography } from '@mui/material'
 
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
-import { Avatar } from 'src/components/Avatar'
-import { LogoutIcon, PaletteIcon, UserIcon } from 'src/components/icons/icons'
+import { PaletteIcon, UserIcon } from 'src/components/icons/icons'
+import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
+import { SidebarWho } from 'src/components/SidebarWho'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
 import { ADMIN_LOOK_ROUTE, ADMIN_STAFF_ROUTE } from './routes'
-import { Main, NavCaption, Shell, Sidebar, SidebarLogo, SideNav, SideNavLink, Who, WhoText } from './StaffLayout.styles'
+import { NavCaption, SidebarLogo } from './StaffLayout.styles'
 
 // Staff shell (screen-admin-staff): sidebar with the sections the role may open, who is signed in, sign-out.
 export const StaffLayout = () => {
@@ -39,20 +39,12 @@ export const StaffLayout = () => {
           </SideNav>
         )}
         {me && staff && (
-          <Who>
-            <Avatar aria-hidden>{initials(me.account.firstName, me.account.lastName)}</Avatar>
-            <WhoText>
-              <Typography variant="subtitle1" noWrap>
-                {shortName(me.account.firstName, me.account.lastName, me.account.email)}
-              </Typography>
-              <Typography variant="caption" component="p" noWrap>
-                {t(`staff.role.${staff.role}`)}
-              </Typography>
-            </WhoText>
-            <IconButton aria-label={t('nav.signOut')} onClick={() => void signOut()}>
-              <LogoutIcon />
-            </IconButton>
-          </Who>
+          <SidebarWho
+            initials={initials(me.account.firstName, me.account.lastName)}
+            name={shortName(me.account.firstName, me.account.lastName, me.account.email)}
+            role={t(`staff.role.${staff.role}`)}
+            onSignOut={() => void signOut()}
+          />
         )}
       </Sidebar>
       <Main>

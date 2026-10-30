@@ -23,40 +23,43 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
 })
 
-type BootInstances = { theme: Theme; i18n: I18n }
+type BootInstances = { theme: Theme; i18n: I18n; children: ReactNode }
 
-// The shell without auth or data: enough to show a full-page view when no centre resolved.
-export const ShellProviders = ({ theme, i18n, children }: BootInstances & { children: ReactNode }) => (
+// The shell without auth or data: enough to show a full-page view when no centre resolved. Its boundary needs no
+// centre, so a render error in a boot view still reaches Sentry and never leaves a white page.
+export const ShellProviders = ({ theme, i18n, children }: BootInstances) => (
   <ThemeProvider theme={theme}>
     <CssBaseline />
-    <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+    <I18nextProvider i18n={i18n}>
+      <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
+    </I18nextProvider>
   </ThemeProvider>
 )
 
-// Provider order (outermost first) is part of the convention.
+// Provider order (outermost first) is part of the convention. Signed-in screens without a centre (the platform
+// console, design §9) use this directly; the centre app adds its centre inside.
+export const SessionProviders = ({ theme, i18n, children }: BootInstances) => (
+  <AuthProvider {...oidcConfig}>
+    <AxiosAuthBinder>
+      <QueryClientProvider client={queryClient}>
+        <ShellProviders theme={theme} i18n={i18n}>
+          <SnackbarProvider>{children}</SnackbarProvider>
+        </ShellProviders>
+      </QueryClientProvider>
+    </AxiosAuthBinder>
+  </AuthProvider>
+)
+
 export const AppProviders = ({
   theme,
   i18n,
   centre,
   applyLook,
   children,
-}: BootInstances & { centre: CentreContextDto; applyLook: (look: CentreLookDto) => void; children: ReactNode }) => (
-  <AuthProvider {...oidcConfig}>
-    <AxiosAuthBinder>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider theme={theme}>
-          <CssBaseline />
-          <SnackbarProvider>
-            <I18nextProvider i18n={i18n}>
-              <CurrentCentreContext value={centre}>
-                <ApplyCentreLookContext value={applyLook}>
-                  <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
-                </ApplyCentreLookContext>
-              </CurrentCentreContext>
-            </I18nextProvider>
-          </SnackbarProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
-    </AxiosAuthBinder>
-  </AuthProvider>
+}: BootInstances & { centre: CentreContextDto; applyLook: (look: CentreLookDto) => void }) => (
+  <SessionProviders theme={theme} i18n={i18n}>
+    <CurrentCentreContext value={centre}>
+      <ApplyCentreLookContext value={applyLook}>{children}</ApplyCentreLookContext>
+    </CurrentCentreContext>
+  </SessionProviders>
 )

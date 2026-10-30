@@ -201,7 +201,18 @@
     "PHOTO_ORDER_MISMATCH": "Fotky se mezitím změnily. Načtěte stránku znovu.",
     "MAP_LOCATION_INCOMPLETE": "Vyplňte zeměpisnou šířku i délku, nebo ani jednu.",
     "SVG_NOT_SUPPORTED": "Tohle SVG neumíme zpracovat. Nahrajte prosím PNG.",
-    "LOGO_UPLOAD_LIMIT_REACHED": "Nahráli jste už hodně log bez zveřejnění. Zveřejněte vzhled, nebo to zkuste později."
+    "LOGO_UPLOAD_LIMIT_REACHED": "Nahráli jste už hodně log bez zveřejnění. Zveřejněte vzhled, nebo to zkuste později.",
+    "CENTRE_SLUG_TAKEN": "Tuto subdoménu už má jiné centrum.",
+    "CENTRE_SLUG_RESERVED": "Tuto subdoménu použít nelze, je vyhrazená.",
+    "CENTRE_DOMAIN_TAKEN": "Tuto doménu už má jiné centrum.",
+    "CENTRE_DOMAIN_NOT_ALLOWED": "Tuto doménu použít nelze. Zadejte vlastní doménu centra mimo adresy BookTheSport.",
+    "CENTRE_SUSPENDED": "Centrum je pozastavené.",
+    "CENTRE_HAS_ADMIN": "Centrum už má aktivního správce.",
+    "CENTRE_NOT_SUSPENDED": "Nejprve pozastavte centrum.",
+    "DATA_JOB_RUNNING": "U tohoto centra už běží export nebo obnovení. Počkejte, až doběhne.",
+    "SNAPSHOT_NOT_READY": "Tato záloha ještě není připravená.",
+    "SNAPSHOT_SCHEMA_MISMATCH": "Tuto zálohu nelze obnovit, pochází z jiné verze systému.",
+    "RESTORE_ACCOUNT_CONFLICT": "Zálohu nelze obnovit, jeden z jejích účtů mezitím patří někomu jinému."
   },
   "components": {
     "select": {
@@ -409,6 +420,109 @@
       "saved": "Text je uložený",
       "savedVersion": "Uloženo jako verze {{version}}",
       "versionNote": "Uložením vznikne verze {{version}}. Zákazníci, kteří souhlasili s dřívější verzí, mají u souhlasu uloženou svou verzi."
+    }
+  },
+  "platform": {
+    "brand": "BookTheSport",
+    "brandMark": "BT",
+    "role": "Správce platformy",
+    "nav": {
+      "label": "Navigace platformy",
+      "centres": "Centra"
+    },
+    "centres": {
+      "title": "Centra",
+      "summary_one": "{{count}} centrum · bez přístupu k osobním údajům zákazníků",
+      "summary_few": "{{count}} centra · bez přístupu k osobním údajům zákazníků",
+      "summary_many": "{{count}} center · bez přístupu k osobním údajům zákazníků",
+      "summary_other": "{{count}} center · bez přístupu k osobním údajům zákazníků",
+      "create": "Nové centrum",
+      "stats": {
+        "active": "Aktivní centra",
+        "suspended": "Pozastavená",
+        "system": "Stav systému",
+        "systemOk": "Vše v pořádku",
+        "systemDown": "Služba hlásí potíže"
+      },
+      "search": {
+        "label": "Hledat centrum",
+        "placeholder": "Hledat centrum nebo doménu…"
+      },
+      "filter": {
+        "label": "Stav centra",
+        "all": "Všechna",
+        "active": "Aktivní",
+        "suspended": "Pozastavená"
+      },
+      "column": {
+        "centre": "Centrum",
+        "domain": "Doména",
+        "status": "Stav",
+        "actions": "Akce"
+      },
+      "meta": "{{currency}} · {{language}} · {{timezone}}",
+      "language": {
+        "cs": "čeština",
+        "en": "angličtina"
+      },
+      "customDomain": "Vlastní doména",
+      "status": {
+        "active": "Aktivní",
+        "suspended": "Pozastaveno"
+      },
+      "suspendedSince": "od {{date}}",
+      "action": {
+        "suspend": "Pozastavit",
+        "reactivate": "Obnovit provoz"
+      },
+      "menu": {
+        "label": "Další akce: {{name}}",
+        "export": "Exportovat data",
+        "restore": "Obnovit ze zálohy",
+        "restoreHint": "Nejprve pozastavte centrum",
+        "invite": "Pozvat správce"
+      },
+      "toast": {
+        "suspended": "Centrum {{name}} je pozastavené.",
+        "reactivated": "Centrum {{name}} je znovu v provozu.",
+        "created": "Centrum {{name}} je vytvořené. Pozvánku jsme poslali na {{email}}.",
+        "createdNoInvite": "Centrum je vytvořené, pozvánku se ale nepodařilo odeslat. Zkuste „Pozvat správce“.",
+        "invited": "Pozvánku jsme poslali na {{email}}."
+      },
+      "loadError": "Centra se nepodařilo načíst.",
+      "empty": {
+        "title": "Nic nenalezeno",
+        "body": "Hledání ani zvolenému stavu neodpovídá žádné centrum."
+      },
+      "privacyNote": "Osobní údaje zákazníků zde nevidíte. Pro řešení požadavku podpory vám je správce centra může zpřístupnit na omezenou dobu; každý přístup se zaznamená."
+    },
+    "create": {
+      "title": "Nové centrum",
+      "name": "Název centra",
+      "street": "Ulice a číslo",
+      "postalCode": "PSČ",
+      "city": "Město",
+      "bookingAddress": "Adresa rezervací",
+      "subdomainOnly": "Jen subdoména",
+      "withCustomDomain": "I vlastní doména",
+      "subdomain": "Subdoména",
+      "customDomain": "Vlastní doména",
+      "domainCaption": "Subdoména funguje vždy; vlastní doménu nasměruje správce centra u svého poskytovatele.",
+      "adminEmail": "E-mail prvního správce",
+      "currency": "Měna",
+      "language": "Jazyk",
+      "timezone": "Časové pásmo",
+      "footer": "Centrum dostane základní vzhled. Správce obdrží pozvánku a při prvním přihlášení si nastaví dvoufázové ověření.",
+      "submit": "Vytvořit centrum",
+      "subdomainFormat": "Jen malá písmena bez diakritiky, číslice a pomlčky, bez pomlčky na začátku a na konci.",
+      "domainFormat": "Zadejte doménu, například rezervace.mojecentrum.cz."
+    },
+    "invite": {
+      "title": "Pozvat správce",
+      "centre": "Centrum {{name}}",
+      "email": "E-mail správce",
+      "submit": "Poslat pozvánku",
+      "note": "Správce si při prvním přihlášení nastaví dvoufázové ověření."
     }
   }
 }

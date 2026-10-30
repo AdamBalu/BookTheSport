@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { IconButton, Menu, MenuItem } from '@mui/material'
+import { Menu, MenuItem } from '@mui/material'
 
 import { useStaffResendInvitation, useStaffUpdate } from 'src/api/endpoints/staff/staff'
-import { DotsIcon } from 'src/components/icons/icons'
+import { RowMenuButton } from 'src/components/RowMenuButton'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { staffName } from './staff.format'
@@ -42,17 +42,12 @@ export const StaffRowMenu = ({ member, self, onEdit }: StaffRowMenuProps) => {
   if (!canEdit && !canResend && !canToggle) return null
   return (
     <>
-      <IconButton
-        aria-label={t('staff.menu.label', { name: staffName(member) })}
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        aria-controls={anchor ? menuId : undefined}
-        onClick={(event) => {
-          setAnchor(event.currentTarget)
-        }}
-      >
-        <DotsIcon />
-      </IconButton>
+      <RowMenuButton
+        label={t('staff.menu.label', { name: staffName(member) })}
+        menuId={menuId}
+        open={anchor !== null}
+        onOpen={setAnchor}
+      />
       <Menu id={menuId} anchorEl={anchor} open={anchor !== null} onClose={close}>
         {canEdit && (
           <MenuItem

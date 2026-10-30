@@ -14,6 +14,7 @@ type FormTextFieldProps<T extends FieldValues> = {
   control: Control<T>
   name: FieldPath<T>
   label: string
+  hiddenLabel?: boolean
   hint?: string
   type?: HTMLInputTypeAttribute
   autoComplete?: string
@@ -30,6 +31,7 @@ export const FormTextField = <T extends FieldValues>({
   control,
   name,
   label,
+  hiddenLabel = false,
   hint,
   type = 'text',
   autoComplete,
@@ -54,7 +56,9 @@ export const FormTextField = <T extends FieldValues>({
         const value = (field.value as string | null | undefined) ?? ''
         return (
           <Field>
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} srOnly={hiddenLabel}>
+              {label}
+            </Label>
             <Input
               {...field}
               value={value}

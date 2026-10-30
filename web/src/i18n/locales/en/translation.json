@@ -199,7 +199,18 @@
     "PHOTO_ORDER_MISMATCH": "The photos have changed in the meantime. Reload the page.",
     "MAP_LOCATION_INCOMPLETE": "Fill in both latitude and longitude, or neither.",
     "SVG_NOT_SUPPORTED": "We cannot process this SVG. Please upload a PNG.",
-    "LOGO_UPLOAD_LIMIT_REACHED": "You have uploaded many logos without publishing. Publish the look, or try again later."
+    "LOGO_UPLOAD_LIMIT_REACHED": "You have uploaded many logos without publishing. Publish the look, or try again later.",
+    "CENTRE_SLUG_TAKEN": "Another centre already has this subdomain.",
+    "CENTRE_SLUG_RESERVED": "This subdomain is reserved and cannot be used.",
+    "CENTRE_DOMAIN_TAKEN": "Another centre already has this domain.",
+    "CENTRE_DOMAIN_NOT_ALLOWED": "This domain cannot be used. Enter the centre's own domain, outside the BookTheSport addresses.",
+    "CENTRE_SUSPENDED": "The centre is suspended.",
+    "CENTRE_HAS_ADMIN": "The centre already has an active administrator.",
+    "CENTRE_NOT_SUSPENDED": "Suspend the centre first.",
+    "DATA_JOB_RUNNING": "An export or restore is already running for this centre. Wait until it finishes.",
+    "SNAPSHOT_NOT_READY": "This backup is not ready yet.",
+    "SNAPSHOT_SCHEMA_MISMATCH": "This backup cannot be restored; it comes from another version of the system.",
+    "RESTORE_ACCOUNT_CONFLICT": "The backup cannot be restored; one of its accounts now belongs to someone else."
   },
   "components": {
     "select": {
@@ -405,6 +416,107 @@
       "saved": "The text is saved",
       "savedVersion": "Saved as version {{version}}",
       "versionNote": "Saving creates version {{version}}. Customers who agreed to an earlier version keep that version on their consent."
+    }
+  },
+  "platform": {
+    "brand": "BookTheSport",
+    "brandMark": "BT",
+    "role": "Platform administrator",
+    "nav": {
+      "label": "Platform navigation",
+      "centres": "Centres"
+    },
+    "centres": {
+      "title": "Centres",
+      "summary_one": "{{count}} centre · no access to customers' personal data",
+      "summary_other": "{{count}} centres · no access to customers' personal data",
+      "create": "New centre",
+      "stats": {
+        "active": "Active centres",
+        "suspended": "Suspended",
+        "system": "System status",
+        "systemOk": "All good",
+        "systemDown": "The service reports problems"
+      },
+      "search": {
+        "label": "Search centres",
+        "placeholder": "Search a centre or domain…"
+      },
+      "filter": {
+        "label": "Centre status",
+        "all": "All",
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "column": {
+        "centre": "Centre",
+        "domain": "Domain",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "meta": "{{currency}} · {{language}} · {{timezone}}",
+      "language": {
+        "cs": "Czech",
+        "en": "English"
+      },
+      "customDomain": "Custom domain",
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "suspendedSince": "since {{date}}",
+      "action": {
+        "suspend": "Suspend",
+        "reactivate": "Resume"
+      },
+      "menu": {
+        "label": "More actions: {{name}}",
+        "export": "Export data",
+        "restore": "Restore from backup",
+        "restoreHint": "Suspend the centre first",
+        "invite": "Invite an administrator"
+      },
+      "toast": {
+        "suspended": "{{name}} is suspended.",
+        "reactivated": "{{name}} is running again.",
+        "created": "{{name}} is created. We sent the invitation to {{email}}.",
+        "createdNoInvite": "The centre is created, but the invitation could not be sent. Try \"Invite an administrator\".",
+        "invited": "We sent the invitation to {{email}}."
+      },
+      "loadError": "The centres could not be loaded.",
+      "empty": {
+        "title": "Nothing found",
+        "body": "No centre matches the search or the chosen status."
+      },
+      "privacyNote": "You do not see customers' personal data here. To resolve a support request, a centre administrator can grant you access for a limited time; every access is recorded."
+    },
+    "create": {
+      "title": "New centre",
+      "name": "Centre name",
+      "street": "Street and number",
+      "postalCode": "Postcode",
+      "city": "Town",
+      "bookingAddress": "Booking address",
+      "subdomainOnly": "Subdomain only",
+      "withCustomDomain": "Plus a custom domain",
+      "subdomain": "Subdomain",
+      "customDomain": "Custom domain",
+      "domainCaption": "The subdomain always works; the centre's administrator points the custom domain at us with their provider.",
+      "adminEmail": "First administrator's e-mail",
+      "currency": "Currency",
+      "language": "Language",
+      "timezone": "Time zone",
+      "footer": "The centre gets the base look. The administrator gets an invitation and sets up two-factor sign-in on first sign-in.",
+      "submit": "Create centre",
+      "subdomainFormat": "Lower-case letters without accents, digits and hyphens only, no hyphen at either end.",
+      "domainFormat": "Enter a domain, for example bookings.mycentre.com."
+    },
+    "invite": {
+      "title": "Invite an administrator",
+      "centre": "Centre {{name}}",
+      "email": "Administrator's e-mail",
+      "submit": "Send invitation",
+      "note": "The administrator sets up two-factor sign-in on first sign-in."
     }
   }
 }

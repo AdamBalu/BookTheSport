@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { FieldRow } from 'src/components/form/FieldRow'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { HomeIcon } from 'src/components/icons/icons'
 
 import { DetailsSection } from './DetailsSection'
-import { FieldRow, MapImage, MapPlaceholder } from './SiteDetailsView.styles'
+import { MapImage, MapPlaceholder } from './SiteDetailsView.styles'
 
 import type { SiteDetailsValues } from './siteDetails.schema'
 import type { Control } from 'react-hook-form'

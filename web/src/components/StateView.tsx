@@ -5,7 +5,8 @@ import { Badge, Block, InlinePage, Page } from './StateView.styles'
 import type { ReactNode } from 'react'
 
 // An icon on a tinted badge, or a mark of its own (the centre's logo on screen-centre-suspended).
-type StateVisual = { tone: 'accent' | 'warning'; icon: ReactNode } | { mark: ReactNode }
+type StateVisual =
+  { tone: 'accent' | 'warning'; icon: ReactNode; mark?: never } | { mark: ReactNode; tone?: never; icon?: never }
 
 type StateViewProps = StateVisual & {
   title: string

@@ -1,0 +1,178 @@
+import { getI18n } from 'react-i18next'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { openRowMenu } from 'src/test/menu'
+import {
+  centresListFailsHandler,
+  centresListHandler,
+  centresSummaryHandler,
+  centreStatusHandler,
+  inviteAdminFailsHandler,
+  inviteAdminHandler,
+  jihRow,
+  lipovaRow,
+} from 'src/test/mocks/platform.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { CentresView } from './CentresView'
+
+const renderCentres = (onQuery?: (params: URLSearchParams) => void) => {
+  server.use(centresListHandler(onQuery), centresSummaryHandler())
+  const user = userEvent.setup()
+  renderWithProviders(<CentresView />)
+  return user
+}
+
+// The loaded table carries the page title as its name; the skeleton's has none.
+const table = () => screen.findByRole('table', { name: /^(Centres|Centra)$/ })
+const row = async (name: string) => (await within(await table()).findByText(name)).closest('tr') as HTMLElement
+
+describe('CentresView', () => {
+  it('lists the centres with their configuration, domain and status, and the counts', async () => {
+    renderCentres()
+
+    const kopec = await row('Hala Na Kopci')
+    expect(within(kopec).getByText('rezervace.halanakopci.cz')).toBeInTheDocument()
+    expect(within(kopec).getByText('Custom domain')).toBeInTheDocument()
+    expect(within(kopec).getByText('Active')).toBeInTheDocument()
+    expect(within(kopec).getByRole('button', { name: 'Suspend' })).toBeInTheDocument()
+
+    const sever = await row('Fit Aréna Sever')
+    expect(within(sever).getByText('EUR · English · Europe/Bratislava')).toBeInTheDocument()
+    expect(within(sever).queryByText('Custom domain')).not.toBeInTheDocument()
+
+    const lipova = await row('Tenisový klub Lipová')
+    expect(within(lipova).getByText('Suspended')).toBeInTheDocument()
+    expect(within(lipova).getByRole('button', { name: 'Resume' })).toBeInTheDocument()
+
+    expect(screen.getByText("4 centres · no access to customers' personal data")).toBeInTheDocument()
+    expect(screen.getByText(/You do not see customers' personal data here/)).toBeInTheDocument()
+  })
+
+  it('shows the suspended badge and the day of the suspension in Czech', async () => {
+    await act(() => getI18n().changeLanguage('cs'))
+    renderCentres()
+
+    const lipova = await row('Tenisový klub Lipová')
+    expect(within(lipova).getByText('Pozastaveno')).toBeInTheDocument()
+    expect(within(lipova).getByText('od 1. 10. 2026')).toBeInTheDocument()
+    expect(within(await row('Sportcentrum Jih')).getByText('CZK · čeština · Europe/Prague')).toBeInTheDocument()
+  })
+
+  it('filters by status with the chips and searches by name or domain', async () => {
+    const queries: URLSearchParams[] = []
+    const user = renderCentres((params) => queries.push(params))
+    await row('Sportcentrum Jih')
+
+    await user.click(screen.getByRole('button', { name: 'Suspended' }))
+
+    await waitFor(() => {
+      expect(within(screen.getByRole('table')).queryByText('Sportcentrum Jih')).not.toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: 'Suspended' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(screen.getByRole('table')).getByText('Tenisový klub Lipová')).toBeInTheDocument()
+    expect(queries.at(-1)?.get('status')).toBe('suspended')
+
+    await user.click(screen.getByRole('button', { name: 'All' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search centres' }), 'halanakopci')
+
+    await waitFor(() => {
+      expect(within(screen.getByRole('table')).queryByText('Sportcentrum Jih')).not.toBeInTheDocument()
+    })
+    expect(within(screen.getByRole('table')).getByText('Hala Na Kopci')).toBeInTheDocument()
+    expect(queries.at(-1)?.get('search')).toBe('halanakopci')
+    expect(queries.at(-1)?.has('status')).toBe(false)
+  })
+
+  it('says so when nothing matches, and offers a reload when the list fails', async () => {
+    const user = renderCentres()
+    await row('Sportcentrum Jih')
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search centres' }), 'nothing-like-this')
+
+    expect(await screen.findByRole('heading', { name: 'Nothing found' })).toBeInTheDocument()
+
+    server.use(centresListFailsHandler())
+    await user.type(screen.getByRole('searchbox', { name: 'Search centres' }), 'x')
+
+    expect(await screen.findByRole('heading', { name: 'The centres could not be loaded.' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+  })
+
+  it('suspends an active centre and resumes a suspended one', async () => {
+    const calls: string[] = []
+    server.use(
+      centreStatusHandler('suspend', (id) => calls.push(`suspend ${id}`)),
+      centreStatusHandler('reactivate', (id) => calls.push(`reactivate ${id}`)),
+    )
+    const user = renderCentres()
+
+    await user.click(within(await row('Sportcentrum Jih')).getByRole('button', { name: 'Suspend' }))
+    expect(await screen.findByText('Sportcentrum Jih is suspended.')).toBeInTheDocument()
+
+    await user.click(within(await row('Tenisový klub Lipová')).getByRole('button', { name: 'Resume' }))
+    expect(await screen.findByText('Tenisový klub Lipová is running again.')).toBeInTheDocument()
+
+    expect(calls).toEqual([`suspend ${jihRow.id}`, `reactivate ${lipovaRow.id}`])
+  })
+
+  it('offers "Invite an administrator" only while a centre has no active administrator', async () => {
+    const user = renderCentres()
+
+    const active = await openRowMenu(user, 'Sportcentrum Jih')
+    expect(within(active).queryByRole('menuitem', { name: 'Invite an administrator' })).not.toBeInTheDocument()
+    expect(within(active).getByRole('menuitem', { name: 'Export data' })).toHaveAttribute('aria-disabled', 'true')
+    expect(within(active).getByRole('menuitem', { name: /Restore from backup/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(within(active).getByText('Suspend the centre first')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    const invited = await openRowMenu(user, 'Hala Na Kopci')
+    expect(within(invited).getByRole('menuitem', { name: 'Invite an administrator' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    const none = await openRowMenu(user, 'Tenisový klub Lipová')
+    expect(within(none).getByRole('menuitem', { name: 'Invite an administrator' })).toBeInTheDocument()
+    expect(within(none).queryByText('Suspend the centre first')).not.toBeInTheDocument()
+  })
+
+  it('invites an administrator from the row menu', async () => {
+    let invitation: unknown
+    server.use(
+      inviteAdminHandler((id, body) => {
+        invitation = { id, body }
+      }),
+    )
+    const user = renderCentres()
+
+    await user.click(within(await openRowMenu(user, 'Tenisový klub Lipová')).getByRole('menuitem', { name: /Invite/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite an administrator' })
+    expect(within(dialog).getByText('Centre Tenisový klub Lipová')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }))
+    expect(await within(dialog).findByText('This field is required.')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByRole('textbox', { name: "Administrator's e-mail" }), 'spravce@lipova.cz')
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }))
+
+    expect(await screen.findByText('We sent the invitation to spravce@lipova.cz.')).toBeInTheDocument()
+    expect(invitation).toEqual({ id: lipovaRow.id, body: { email: 'spravce@lipova.cz' } })
+  })
+
+  it('says why an invitation was refused', async () => {
+    server.use(inviteAdminFailsHandler(409, 'CENTRE_HAS_ADMIN'))
+    const user = renderCentres()
+
+    await user.click(within(await openRowMenu(user, 'Hala Na Kopci')).getByRole('menuitem', { name: /Invite/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite an administrator' })
+    await user.type(within(dialog).getByRole('textbox', { name: "Administrator's e-mail" }), 'spravce@kopec.cz')
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }))
+
+    expect(await screen.findByText('The centre already has an active administrator.')).toBeInTheDocument()
+  })
+})

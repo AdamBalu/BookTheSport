@@ -1,0 +1,89 @@
+import { useTranslation } from 'react-i18next'
+import { Typography } from '@mui/material'
+
+import { DataTable, TableFrame } from 'src/components/DataTable.styles'
+import { useSettled } from 'src/components/motion/useSettled'
+import { StatusBadge } from 'src/components/StatusBadge'
+import { formatCalendarDate } from 'src/utils/calendarDate'
+
+import { centreMeta } from './centre.format'
+import { CentreRowMenu } from './CentreRowMenu'
+import { CentreStatusAction } from './CentreStatusAction'
+import { RowActions, StaggerBody, TwoLines } from './CentresView.styles'
+
+import type { PlatformCentreDto } from 'src/api/model'
+
+type CentresTableProps = { centres: PlatformCentreDto[]; onInvite: (centre: PlatformCentreDto) => void }
+
+const Status = ({ centre }: { centre: PlatformCentreDto }) => {
+  const { t, i18n } = useTranslation()
+  if (centre.status === 'active') return <StatusBadge tone="done">{t('platform.centres.status.active')}</StatusBadge>
+  return (
+    <TwoLines>
+      <span>
+        <StatusBadge tone="pending">{t('platform.centres.status.suspended')}</StatusBadge>
+      </span>
+      {centre.suspendedAt && (
+        <Typography variant="caption" component="p">
+          {t('platform.centres.suspendedSince', {
+            date: formatCalendarDate(centre.suspendedAt, centre.timezone, i18n.language),
+          })}
+        </Typography>
+      )}
+    </TwoLines>
+  )
+}
+
+// The centres of screen-platform-centres: name with its configuration, booking domain, status, actions.
+export const CentresTable = ({ centres, onInvite }: CentresTableProps) => {
+  const { t } = useTranslation()
+  const settled = useSettled()
+  return (
+    <TableFrame>
+      <DataTable aria-label={t('platform.centres.title')}>
+        <thead>
+          <tr>
+            <th scope="col">{t('platform.centres.column.centre')}</th>
+            <th scope="col">{t('platform.centres.column.domain')}</th>
+            <th scope="col">{t('platform.centres.column.status')}</th>
+            <th scope="col">{t('platform.centres.column.actions')}</th>
+          </tr>
+        </thead>
+        <StaggerBody settled={settled}>
+          {centres.map((centre) => (
+            <tr key={centre.id}>
+              <td>
+                <Typography variant="subtitle1">{centre.name}</Typography>
+                <Typography variant="caption" component="p">
+                  {centreMeta(centre, t)}
+                </Typography>
+              </td>
+              <td>
+                {centre.webHost}
+                {centre.customDomain && (
+                  <Typography variant="caption" component="p">
+                    {t('platform.centres.customDomain')}
+                  </Typography>
+                )}
+              </td>
+              <td>
+                <Status centre={centre} />
+              </td>
+              <td>
+                <RowActions>
+                  <CentreStatusAction centre={centre} />
+                  <CentreRowMenu
+                    centre={centre}
+                    onInvite={() => {
+                      onInvite(centre)
+                    }}
+                  />
+                </RowActions>
+              </td>
+            </tr>
+          ))}
+        </StaggerBody>
+      </DataTable>
+    </TableFrame>
+  )
+}

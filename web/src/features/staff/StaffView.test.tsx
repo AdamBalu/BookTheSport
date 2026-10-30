@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { openRowMenu } from 'src/test/menu'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import {
   adminMember,
@@ -26,11 +27,6 @@ const renderStaff = () => {
 }
 
 const row = async (name: string) => (await screen.findByText(name)).closest('tr') as HTMLElement
-
-const openMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click(await screen.findByRole('button', { name: `More actions: ${name}` }))
-  return screen.getByRole('menu')
-}
 
 describe('StaffView', () => {
   beforeEach(() => {
@@ -83,7 +79,7 @@ describe('StaffView', () => {
       }),
     )
     const user = renderStaff()
-    await user.click(within(await openMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Edit' }))
+    await user.click(within(await openRowMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Edit' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit staff member' })
 
     await user.click(within(dialog).getByRole('radio', { name: /Reception/ }))
@@ -131,7 +127,7 @@ describe('StaffView', () => {
     const user = renderStaff()
 
     expect(within(await row('Jakub H.')).getByText('Deactivated')).toBeInTheDocument()
-    const menu = await openMenu(user, 'Jakub H.')
+    const menu = await openRowMenu(user, 'Jakub H.')
     expect(within(menu).queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument()
     await user.click(within(menu).getByRole('menuitem', { name: 'Reactivate' }))
 
@@ -148,7 +144,7 @@ describe('StaffView', () => {
     )
     const user = renderStaff()
 
-    await user.click(within(await openMenu(user, 'Lenka D.')).getByRole('menuitem', { name: 'Deactivate' }))
+    await user.click(within(await openRowMenu(user, 'Lenka D.')).getByRole('menuitem', { name: 'Deactivate' }))
 
     expect(await screen.findByText('Access is deactivated.')).toBeInTheDocument()
     expect(target).toBe(refundMember.id)
@@ -164,11 +160,11 @@ describe('StaffView', () => {
     const user = renderStaff()
 
     expect(
-      within(await openMenu(user, 'Martin S.')).queryByRole('menuitem', { name: 'Send the invitation again' }),
+      within(await openRowMenu(user, 'Martin S.')).queryByRole('menuitem', { name: 'Send the invitation again' }),
     ).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
     await user.click(
-      within(await openMenu(user, pendingMember.email)).getByRole('menuitem', { name: 'Send the invitation again' }),
+      within(await openRowMenu(user, pendingMember.email)).getByRole('menuitem', { name: 'Send the invitation again' }),
     )
 
     expect(await screen.findByText('We sent the invitation again.')).toBeInTheDocument()
@@ -180,7 +176,7 @@ describe('StaffView', () => {
     const user = renderStaff()
 
     await user.click(
-      within(await openMenu(user, pendingMember.email)).getByRole('menuitem', { name: 'Send the invitation again' }),
+      within(await openRowMenu(user, pendingMember.email)).getByRole('menuitem', { name: 'Send the invitation again' }),
     )
 
     expect(await screen.findByText('Too many requests. Wait a moment and try again.')).toBeInTheDocument()
@@ -190,7 +186,7 @@ describe('StaffView', () => {
     server.use(updateFailsHandler(409, 'LAST_CENTRE_ADMIN'))
     const user = renderStaff()
 
-    await user.click(within(await openMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Deactivate' }))
+    await user.click(within(await openRowMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Deactivate' }))
 
     expect(await screen.findByText('The centre needs at least one admin.')).toBeInTheDocument()
   })
@@ -198,7 +194,7 @@ describe('StaffView', () => {
   it('opens the edit dialog with the member read-only and the admin permissions locked on', async () => {
     const user = renderStaff()
 
-    await user.click(within(await openMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Edit' }))
+    await user.click(within(await openRowMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Edit' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Edit staff member' })
     expect(within(dialog).getByText(adminMember.email)).toBeInTheDocument()
@@ -216,7 +212,7 @@ describe('StaffView', () => {
       }),
     )
     const user = renderStaff()
-    await user.click(within(await openMenu(user, 'Lenka D.')).getByRole('menuitem', { name: 'Edit' }))
+    await user.click(within(await openRowMenu(user, 'Lenka D.')).getByRole('menuitem', { name: 'Edit' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit staff member' })
 
     await user.click(within(dialog).getByRole('switch', { name: /Export/ }))

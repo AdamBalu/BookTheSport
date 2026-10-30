@@ -13,6 +13,7 @@ Object.assign(window, {
     API_URL: 'http://localhost/api',
     OIDC_AUTHORITY: 'http://localhost/auth/realms/test',
     OIDC_CLIENT_ID: 'web',
+    PLATFORM_HOST: 'platform.bookthesport.test',
   },
 })
 

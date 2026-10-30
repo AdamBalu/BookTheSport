@@ -3,7 +3,7 @@ import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
-import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
+import { SEGMENTED_TRACK_CLASS, segmentedOnSurface } from 'src/components/SegmentedControl.styles'
 
 // Phone: the app bar row with the page title (mockup .appbar); desktop: the title above the columns.
 export const TitleBar = styled('div')({
@@ -49,10 +49,6 @@ export const SettingsCard = styled('div')(({ theme }) => ({
     borderRadius: tokens.space.radius,
     backgroundColor: theme.vars.palette.background.paper,
     boxShadow: theme.vars.palette.shadow.card,
-    [`& .${SEGMENTED_TRACK_CLASS}`]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
-    [`& .${SEGMENTED_TRACK_CLASS} [aria-checked="true"]`]: {
-      backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: theme.vars.palette.shadow.card,
-    },
+    [`& .${SEGMENTED_TRACK_CLASS}`]: segmentedOnSurface(theme),
   },
 }))

@@ -6,6 +6,7 @@ import { Typography } from '@mui/material'
 
 import { useStaffCreate, useStaffUpdate } from 'src/api/endpoints/staff/staff'
 import { AppDialog } from 'src/components/AppDialog'
+import { CaptionNote } from 'src/components/CaptionNote'
 import { ChoiceCards } from 'src/components/form/ChoiceCards'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
@@ -16,7 +17,7 @@ import { errorMessageKey } from 'src/utils/apiError'
 
 import { staffName } from './staff.format'
 import { splitName, staffDialogSchema, type StaffDialogValues, staffEditSchema } from './staff.schema'
-import { Note, ReadOnly, RowText } from './StaffDialog.styles'
+import { ReadOnly, RowText } from './StaffDialog.styles'
 import { useStaffRefresh } from './useStaffRefresh'
 
 import type { StaffMemberDto, StaffRole } from 'src/api/model'
@@ -185,10 +186,10 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
         ))}
       </ListSurface>
       {!editing && (
-        <Note>
+        <CaptionNote>
           <ShieldIcon />
           {t('staff.dialog.twoFactorNote')}
-        </Note>
+        </CaptionNote>
       )}
     </AppDialog>
   )
