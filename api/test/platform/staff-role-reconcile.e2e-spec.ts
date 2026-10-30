@@ -169,6 +169,19 @@ describe('StaffRoleReconcileTask (ADR-0035 draft, design §10 T6)', () => {
     expect(revoked()).toEqual([revocationOf('test-invited-reception')])
   })
 
+  it('never grants staff for an expired invitation, even with a fresh membership write (in flight: left alone)', async () => {
+    await setMember('test-invited-reception', CENTRE_IDS.jih, {
+      invitationSentAt: hoursAgo(LIFESPAN_HOURS + 1),
+      updatedAt: new Date(),
+    })
+    const user = userOf('test-invited-reception')
+    if (user) user.realmRoles = []
+    await run()
+    expect(rolesOf('test-invited-reception')).toEqual([])
+    expect(keycloakAdminFake.revokedRoles).toEqual([])
+    expect(keycloakAdminFake.calls.filter((call) => call.operation.startsWith('POST'))).toEqual([])
+  })
+
   it('keeps staff when another centre still has an active, activated membership', async () => {
     await addMember('test-sever-admin', CENTRE_IDS.jih, {
       deactivatedAt: hoursAgo(5),

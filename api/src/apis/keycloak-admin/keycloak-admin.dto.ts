@@ -71,6 +71,8 @@ export enum StaffRoleOutcomeEnum {
   PLATFORM_ADMIN = 'platform_admin',
   /** Held only through a group or another composite, which the service account cannot change. */
   INHERITED = 'inherited',
+  /** Left as it is: no membership qualifies for a grant, but one was written in the last minutes (in flight). */
+  IN_FLIGHT = 'in_flight',
   /** Deleted in Keycloak: nothing to grant or revoke. */
   NOT_FOUND = 'not_found',
 }

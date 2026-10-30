@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
@@ -63,6 +63,7 @@ const PASSWORD_CREDENTIAL = 'password'
 const OTP_CREDENTIAL = 'otp'
 const UNTRUSTED_WHEN_UNVERIFIED = [PASSWORD_CREDENTIAL, OTP_CREDENTIAL]
 const RESEND_COOLDOWN_MS = 60_000
+const MS_PER_HOUR = 3_600_000
 
 const WITH_ACCOUNT = { userAccount: true } as const
 
@@ -165,8 +166,9 @@ export class StaffService {
 
     const memberId = await this.tenantDb.run(centreId, (tx) => this.saveMember(tx, centreId, input, user, isNew))
     // Granted again once the membership is committed (ADR-0035 draft): a reconciler run between the first grant and the
-    // commit saw no keeping membership and may have revoked it. Idempotent; the next reconcile run heals any later race.
-    await this.keycloak.grantStaffRole(user.id)
+    // commit saw no keeping membership and may have revoked it. Best effort: the e-mail still goes out, and the next
+    // reconcile run grants it.
+    await this.tryGrantStaffRole(user.id, memberId)
 
     const sent = await this.trySendSetupEmail(user.id, this.setupActions(user, credentials), input.redirectUri)
     return this.tenantDb.run(centreId, async (tx) => {
@@ -250,25 +252,29 @@ export class StaffService {
   /**
    * `PATCH /staff/{id}` (`@ManualTenantTransaction()`): one tenant step, then, when it reactivated the member, the realm
    * role `staff` granted again after the commit (the reconciler revokes it from a deactivated member, ADR-0035 draft).
-   * A failed grant is logged, not answered: the change is committed, and the next reconcile run grants the role.
+   * Only for a member who keeps `staff` (activated, or invited within the lifespan), as the reconciler decides. A
+   * failed grant is logged, not answered: the change is committed, and the next reconcile run grants the role.
    */
   async update(staffMemberId: string, dto: UpdateStaffDto): Promise<StaffMemberDto> {
     const { member, reactivatedSubject } = await this.tenantDb.run(this.centreId(), () =>
       this.updateMember(staffMemberId, dto),
     )
-    if (reactivatedSubject !== null) {
-      try {
-        await this.keycloak.grantStaffRole(reactivatedSubject)
-      } catch (err: unknown) {
-        this.logger.warn({
-          message: 'Staff role not granted on reactivation',
-          code: 'STAFF_ROLE_GRANT_FAILED',
-          staffMemberId,
-          reason: err instanceof Error ? err.message : String(err),
-        })
-      }
-    }
+    if (reactivatedSubject !== null) await this.tryGrantStaffRole(reactivatedSubject, staffMemberId)
     return member
+  }
+
+  /** A post-commit grant: a failure is logged (the exception's own message, never a raw transport error) and swallowed. */
+  private async tryGrantStaffRole(keycloakSubject: string, staffMemberId: string): Promise<void> {
+    try {
+      await this.keycloak.grantStaffRole(keycloakSubject)
+    } catch (err: unknown) {
+      this.logger.warn({
+        message: 'Staff role not granted after the commit',
+        code: 'STAFF_ROLE_GRANT_FAILED',
+        staffMemberId,
+        reason: err instanceof HttpException ? err.message : 'unexpected error',
+      })
+    }
   }
 
   /**
@@ -276,6 +282,13 @@ export class StaffService {
    * guard's actor context is a snapshot), in id order, so two admins changing each other serialise and the centre
    * never ends up without an active admin.
    */
+  /** Whether a membership qualifies for `staff` (ADR-0035 draft): activated, or its invitation within the lifespan. */
+  private qualifiesForStaff(member: { activatedAt: Date | null; invitationSentAt: Date | null }): boolean {
+    if (member.activatedAt !== null) return true
+    const lifespanMs = this.config.keycloakAdmin.invitationLifespanHours * MS_PER_HOUR
+    return member.invitationSentAt !== null && member.invitationSentAt.getTime() > Date.now() - lifespanMs
+  }
+
   private async updateMember(
     staffMemberId: string,
     dto: UpdateStaffDto,
@@ -298,7 +311,8 @@ export class StaffService {
 
     const data = this.mapper.patchStaffMemberFromDto(dto, member, { updatedBy: acting.userAccountId, now: new Date() })
     const updated = await this.txHost.tx.staffMember.update({ where, data, include: WITH_ACCOUNT })
-    const reactivated = member.deactivatedAt !== null && updated.deactivatedAt === null
+    const reactivated =
+      member.deactivatedAt !== null && updated.deactivatedAt === null && this.qualifiesForStaff(updated)
     return {
       member: this.mapper.mapStaffMemberToDto(updated),
       reactivatedSubject: reactivated ? updated.userAccount.keycloakSubject : null,

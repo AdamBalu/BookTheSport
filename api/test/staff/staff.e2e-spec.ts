@@ -347,6 +347,20 @@ describe('StaffController', () => {
       expect(keycloakAdminFake.calls.map((call) => call.operation)).toEqual(['GET /users'])
     })
 
+    it('still sends the setup e-mail when the grant after the membership commit fails', async () => {
+      let availableReads = 0
+      keycloakAdminFake.beforeCall = (operation) => {
+        if (operation !== 'GET /users/:id/role-mappings/realm/available') return Promise.resolve()
+        availableReads += 1
+        return availableReads === 2 ? Promise.reject(new Error('Keycloak hiccup')) : Promise.resolve()
+      }
+      const res = await api().post(jih(STAFF)).set(admin()).send(invitation)
+      expect(res.status).toBe(201)
+      expect(availableReads).toBe(2)
+      expect(res.body.invitationSentAt).toEqual(expect.any(String))
+      expect(keycloakAdminFake.setupEmails).toHaveLength(1)
+    })
+
     it('reads the user again when it was created concurrently (Keycloak 409 on create)', async () => {
       keycloakAdminFake.raceCreate = true
       const res = await api().post(jih(STAFF)).set(admin()).send(invitation)
@@ -590,6 +604,32 @@ describe('StaffController', () => {
         // Other changes, and a member already active, make no Keycloak call.
         keycloakAdminFake.calls = []
         expect((await patchReception({ deactivated: false, canRefund: true })).status).toBe(200)
+        expect(keycloakAdminFake.calls).toEqual([])
+      })
+
+      it('grants nothing to a pending invitee whose invitation expired', async () => {
+        const invited = await memberOf('test-invited-reception')
+        expect(
+          (
+            await api()
+              .patch(jih(member(invited.id)))
+              .set(admin())
+              .send({ deactivated: true })
+          ).status,
+        ).toBe(200)
+        await db.staffMember.update({
+          where: { id: invited.id },
+          data: { invitationSentAt: new Date(Date.now() - 73 * 3_600_000) },
+        })
+        keycloakAdminFake.calls = []
+        const reactivated = await api()
+          .patch(jih(member(invited.id)))
+          .set(admin())
+          .send({ deactivated: false })
+        expect(reactivated.status).toBe(200)
+        expect(keycloakAdminFake.calls.map((call) => call.operation)).not.toContain(
+          'POST /users/:id/role-mappings/realm',
+        )
         expect(keycloakAdminFake.calls).toEqual([])
       })
 

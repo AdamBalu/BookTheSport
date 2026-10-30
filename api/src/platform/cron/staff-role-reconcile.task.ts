@@ -9,15 +9,15 @@ import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 const MS_PER_HOUR = 3_600_000
 /**
  * An invitation in flight: `StaffService.invite` grants `staff`, writes the membership, then sends the e-mail and only
- * then sets `invitationSentAt`. A membership written this recently keeps the role.
+ * then sets `invitationSentAt`. A membership written this recently is never revoked, but it does not earn a grant.
  */
 const IN_FLIGHT_GRACE_MS = 15 * 60_000
 
 /**
- * ADR-0035 draft (design §10 T6): the realm role `staff` follows the memberships, both ways. An account keeps (or is
- * granted) `staff` while it has an active membership (not deactivated, not deleted) that is activated (signed in with
- * 2FA), whose invitation is within the invitation lifespan, or that was written in the last 15 minutes; otherwise it
- * is revoked, never from a platform admin. The grant heals a revoke that raced an invitation or a reactivation. Run by
+ * ADR-0035 draft (design §10 T6): the realm role `staff` follows the memberships, both ways. An account is granted
+ * `staff` while it has an active membership (not deactivated, not deleted) that is activated (signed in with 2FA) or
+ * whose invitation is within the invitation lifespan. Otherwise it is revoked (never from a platform admin), unless
+ * an active membership was written in the last 15 minutes (an invitation in flight), which is left as it is. The grant heals a revoke that raced an invitation or a reactivation. Run by
  * `src/cron/staff-role-reconcile.ts`.
  *
  * The accounts come from the memberships, not from Keycloak's role members: `GET /roles/staff/users` needs the
@@ -70,11 +70,16 @@ export class StaffRoleReconcileTask {
 
   /** Decided per account right before its Keycloak call, so a change since the list was read is honoured. */
   private async reconcile(keycloakSubject: string): Promise<StaffRoleOutcomeEnum> {
-    const keeps = await this.platformDb.run((tx) => this.keepsStaff(tx, keycloakSubject))
+    const { qualifies, inFlight } = await this.platformDb.run(async (tx) => ({
+      qualifies: await this.countMemberships(tx, keycloakSubject, false),
+      inFlight: await this.countMemberships(tx, keycloakSubject, true),
+    }))
+    if (qualifies === 0 && inFlight > 0) return StaffRoleOutcomeEnum.IN_FLIGHT
     try {
-      const outcome = keeps
-        ? await this.staff.ensureStaffRole(keycloakSubject)
-        : await this.staff.revokeStaffRole(keycloakSubject)
+      const outcome =
+        qualifies > 0
+          ? await this.staff.ensureStaffRole(keycloakSubject)
+          : await this.staff.revokeStaffRole(keycloakSubject)
       if (outcome === StaffRoleOutcomeEnum.REVOKED || outcome === StaffRoleOutcomeEnum.GRANTED) {
         this.logger.log({ message: `Staff role ${outcome}`, code: 'STAFF_ROLE_CHANGED', outcome, keycloakSubject })
       }
@@ -86,22 +91,30 @@ export class StaffRoleReconcileTask {
     }
   }
 
-  private async keepsStaff(tx: PlatformTx, keycloakSubject: string): Promise<boolean> {
+  /**
+   * Active memberships of the account that qualify for a grant (activated, or invited within the lifespan), or with
+   * `inFlight`, that were written in the last 15 minutes (they only hold off a revoke).
+   */
+  private countMemberships(tx: PlatformTx, keycloakSubject: string, inFlight: boolean): Promise<number> {
     const now = Date.now()
-    const keeps: Prisma.StaffMemberWhereInput = {
+    const active: Prisma.StaffMemberWhereInput = {
       userAccount: { keycloakSubject },
       deactivatedAt: null,
       deletedAt: null,
-      OR: [
-        { activatedAt: { not: null } },
-        {
-          invitationSentAt: {
-            gt: new Date(now - this.config.keycloakAdmin.invitationLifespanHours * MS_PER_HOUR),
-          },
-        },
-        { updatedAt: { gt: new Date(now - IN_FLIGHT_GRACE_MS) } },
-      ],
     }
-    return (await tx.staffMember.count({ where: keeps })) > 0
+    const where: Prisma.StaffMemberWhereInput = inFlight
+      ? { ...active, updatedAt: { gt: new Date(now - IN_FLIGHT_GRACE_MS) } }
+      : {
+          ...active,
+          OR: [
+            { activatedAt: { not: null } },
+            {
+              invitationSentAt: {
+                gt: new Date(now - this.config.keycloakAdmin.invitationLifespanHours * MS_PER_HOUR),
+              },
+            },
+          ],
+        }
+    return tx.staffMember.count({ where })
   }
 }
