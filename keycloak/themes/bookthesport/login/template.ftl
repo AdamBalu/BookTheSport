@@ -45,6 +45,14 @@
     <svg class="bts-court-art bts-court-phone" viewBox="0 0 390 780" preserveAspectRatio="xMidYMax slice" focusable="false"><path d="M-589.3 999.9L45 70M979.3 999.9L345 70M-393.4 999.9L82.4 70M783.4 999.9L307.6 70M-589.3 999.9L979.3 999.9M45 70L345 70M-102.8 432.1L492.8 432.1M56.6 120.5L333.4 120.5M195 432.1L195 120.5M195 999.9L195 941.7M195 70L195 72.3M-98.9 219.3L488.9 219.3M-98.9 219.3L-98.9 170.2M488.9 219.3L488.9 170.2M-98.9 170.2Q195 184.4 488.9 170.2"/></svg>
     <svg class="bts-court-art bts-court-wide" viewBox="0 0 1320 780" preserveAspectRatio="xMidYMax slice" focusable="false"><path d="M-567.4 1080L362.7 110M1887.4 1080L957.3 110M-260.8 1080L437 110M1580.8 1080L883 110M-567.4 1080L1887.4 1080M362.7 110L957.3 110M125.3 543.3L1194.7 543.3M389.7 175.7L930.3 175.7M660 543.3L660 175.7M660 1080L660 1031.4M660 110L660 113M101.5 299.1L1218.5 299.1M101.5 299.1L101.5 205.8M1218.5 299.1L1218.5 205.8M101.5 205.8Q660 233 1218.5 205.8"/></svg>
 </div>
+<#-- BG3 lights (owner 2026-10-30): three faint points in the accent run along the court lines with a short trail
+     (eleven beads per light: a head and ten trailing beads). Pure CSS (bts.css), so the script CSP is untouched;
+     hidden under prefers-reduced-motion. -->
+<div class="bts-lights" aria-hidden="true">
+<#list ["phone", "wide"] as layout>
+    <div class="bts-lights-stage bts-lights-${layout}"><#list ["a", "b", "c"] as light><span class="bts-light bts-light-${light}"><#list 1..11 as bead><i></i></#list></span></#list></div>
+</#list>
+</div>
 <div class="bts-page bts-header-${header}">
     <header class="bts-topbar">
         <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name>${msg("btsBrand")}</span></span>

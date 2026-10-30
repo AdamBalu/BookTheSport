@@ -184,6 +184,284 @@ input {
   }
 }
 
+/* screen-sign-in BG3 lights (owner 2026-10-30, design-language §5.4): three faint points of light in the centre accent
+   run slowly along the court lines, each with a short fading trail of ten beads 60 ms apart. The stage boxes repeat the
+   drawings' viewBox under preserveAspectRatio="xMidYMax slice" (container units), so the keyframes move in viewBox
+   percentages and stay on the lines at every size. The group opacity caps a light at 12 % (dark 14 %) at its core.
+   Only transform and opacity animate (compositor only); routes keep to the outer lines, clear of the card. */
+.bts-lights {
+  --bts-light-peak: 0.12;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--bts-accent);
+  container-type: size;
+}
+
+.bts-lights-stage {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  container-type: size;
+}
+
+/* viewBox 0 0 390 780 */
+.bts-lights-phone {
+  width: max(100cqw, 50cqh);
+  height: max(200cqw, 100cqh);
+}
+
+/* viewBox 0 0 1320 780 */
+.bts-lights-wide {
+  display: none;
+  width: max(100cqw, 169.231cqh);
+  height: max(59.091cqw, 100cqh);
+}
+
+.bts-light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: var(--bts-light-peak);
+}
+
+.bts-light i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+
+.bts-light i::before {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, currentColor 35%, transparent);
+}
+
+.bts-light i:first-child::before {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: radial-gradient(closest-side, currentColor 25%, color-mix(in srgb, currentColor 40%, transparent) 55%, transparent);
+}
+
+.bts-lights-phone .bts-light-a i {
+  animation: bts-light-pa 34s linear infinite;
+}
+
+.bts-lights-phone .bts-light-b i {
+  animation: bts-light-pb 31s linear infinite;
+}
+
+.bts-lights-phone .bts-light-c i {
+  animation: bts-light-pc 37s linear infinite;
+}
+
+.bts-lights-wide .bts-light-a i {
+  animation: bts-light-wa 34s linear infinite;
+}
+
+.bts-lights-wide .bts-light-b i {
+  animation: bts-light-wb 31s linear infinite;
+}
+
+.bts-lights-wide .bts-light-c i {
+  animation: bts-light-wc 37s linear infinite;
+}
+
+.bts-light i:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.bts-light i:nth-child(2)::before {
+  opacity: 0.727;
+}
+
+.bts-light i:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.bts-light i:nth-child(3)::before {
+  opacity: 0.655;
+}
+
+.bts-light i:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.bts-light i:nth-child(4)::before {
+  opacity: 0.582;
+}
+
+.bts-light i:nth-child(5) {
+  animation-delay: 240ms;
+}
+
+.bts-light i:nth-child(5)::before {
+  opacity: 0.509;
+}
+
+.bts-light i:nth-child(6) {
+  animation-delay: 300ms;
+}
+
+.bts-light i:nth-child(6)::before {
+  opacity: 0.436;
+}
+
+.bts-light i:nth-child(7) {
+  animation-delay: 360ms;
+}
+
+.bts-light i:nth-child(7)::before {
+  opacity: 0.364;
+}
+
+.bts-light i:nth-child(8) {
+  animation-delay: 420ms;
+}
+
+.bts-light i:nth-child(8)::before {
+  opacity: 0.291;
+}
+
+.bts-light i:nth-child(9) {
+  animation-delay: 480ms;
+}
+
+.bts-light i:nth-child(9)::before {
+  opacity: 0.218;
+}
+
+.bts-light i:nth-child(10) {
+  animation-delay: 540ms;
+}
+
+.bts-light i:nth-child(10)::before {
+  opacity: 0.145;
+}
+
+.bts-light i:nth-child(11) {
+  animation-delay: 600ms;
+}
+
+.bts-light i:nth-child(11)::before {
+  opacity: 0.073;
+}
+
+@media (prefers-color-scheme: dark) {
+  .bts-lights {
+    --bts-light-peak: 0.14;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bts-lights {
+    display: none;
+  }
+}
+
+@keyframes bts-light-wa {
+  0% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+  1.765% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+  4.706% { opacity: 1; }
+  15.298% { transform: translate(9.49cqw, 69.65cqh); }
+  31.683% { transform: translate(22.8cqw, 38.35cqh); }
+  38.432% { opacity: 1; }
+  42.549% { transform: translate(7.69cqw, 38.35cqh); opacity: 0; }
+  55.882% { transform: translate(7.69cqw, 26.38cqh); opacity: 0; }
+  58.824% { opacity: 1; }
+  60.964% { transform: translate(7.69cqw, 38.35cqh); }
+  65.316% { transform: translate(13.74cqw, 38.35cqh); }
+  75.467% { opacity: 1; }
+  79.584% { transform: translate(27.48cqw, 14.1cqh); opacity: 0; }
+  100% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+}
+
+@keyframes bts-light-wb {
+  0% { transform: translate(101.5cqw, 95.51cqh); opacity: 0; }
+  16.129% { transform: translate(101.5cqw, 95.51cqh); opacity: 0; }
+  19.355% { opacity: 1; }
+  30.972% { transform: translate(90.51cqw, 69.65cqh); }
+  40.476% { opacity: 1; }
+  44.992% { transform: translate(72.73cqw, 69.65cqh); opacity: 0; }
+  64.516% { transform: translate(98.67cqw, 60.26cqh); opacity: 0; }
+  67.742% { opacity: 1; }
+  78.661% { transform: translate(86.26cqw, 38.35cqh); }
+  83.434% { transform: translate(92.31cqw, 38.35cqh); }
+  84.492% { opacity: 1; }
+  89.008% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+  100% { transform: translate(101.5cqw, 95.51cqh); opacity: 0; }
+}
+
+@keyframes bts-light-wc {
+  0% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+  32.432% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+  35.135% { opacity: 1; }
+  37.102% { transform: translate(92.31cqw, 38.35cqh); }
+  47.087% { transform: translate(77.2cqw, 38.35cqh); }
+  50.909% { opacity: 1; }
+  54.693% { transform: translate(70.48cqw, 22.53cqh); opacity: 0; }
+  71.622% { transform: translate(30.3cqw, 69.65cqh); opacity: 0; }
+  74.324% { opacity: 1; }
+  85.37% { transform: translate(9.49cqw, 69.65cqh); }
+  94.022% { opacity: 1; }
+  97.806% { transform: translate(-1.5cqw, 95.51cqh); opacity: 0; }
+  100% { transform: translate(92.31cqw, 26.38cqh); opacity: 0; }
+}
+
+@keyframes bts-light-pa {
+  0% { transform: translate(2.1cqw, 27.56cqh); opacity: 0; }
+  1.765% { transform: translate(2.1cqw, 27.56cqh); opacity: 0; }
+  4.706% { opacity: 1; }
+  11.346% { transform: translate(21.13cqw, 8.97cqh); }
+  22.675% { opacity: 1; }
+  26.793% { transform: translate(88.46cqw, 8.97cqh); opacity: 0; }
+  55.882% { transform: translate(-1.28cqw, 28.12cqh); opacity: 0; }
+  58.824% { opacity: 1; }
+  75.294% { opacity: 1; }
+  79.412% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+  100% { transform: translate(2.1cqw, 27.56cqh); opacity: 0; }
+}
+
+@keyframes bts-light-pb {
+  0% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+  12.903% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+  16.129% { opacity: 1; }
+  25.806% { transform: translate(50cqw, 28.12cqh); }
+  32.181% { transform: translate(50cqw, 15.45cqh); }
+  41.11% { transform: translate(85.49cqw, 15.45cqh); }
+  43.879% { opacity: 1; }
+  48.395% { transform: translate(98.69cqw, 28.33cqh); opacity: 0; }
+  59.677% { transform: translate(98.69cqw, 28.33cqh); opacity: 0; }
+  62.903% { opacity: 1; }
+  70.622% { transform: translate(78.87cqw, 8.97cqh); }
+  87.065% { opacity: 1; }
+  87.564% { transform: translate(11.54cqw, 8.97cqh); }
+  91.581% { transform: translate(2.56cqw, 15.58cqh); opacity: 0; }
+  100% { transform: translate(101.28cqw, 28.12cqh); opacity: 0; }
+}
+
+@keyframes bts-light-pc {
+  0% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+  27.027% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+  29.73% { opacity: 1; }
+  44.865% { opacity: 1; }
+  48.649% { transform: translate(101.28cqw, 55.4cqh); opacity: 0; }
+  70.27% { transform: translate(101.28cqw, 55.4cqh); opacity: 0; }
+  72.973% { opacity: 1; }
+  88.108% { opacity: 1; }
+  91.892% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+  100% { transform: translate(-1.28cqw, 55.4cqh); opacity: 0; }
+}
+
 .bts-page {
   position: relative;
   z-index: 1;
@@ -241,6 +519,14 @@ input {
   }
 
   .bts-court-wide {
+    display: block;
+  }
+
+  .bts-lights-phone {
+    display: none;
+  }
+
+  .bts-lights-wide {
     display: block;
   }
 
