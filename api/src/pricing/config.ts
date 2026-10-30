@@ -19,3 +19,5 @@ export const PRICE_LISTS_TAG = 'price-lists'
 export const PRICE_LISTS_PATH = 'price-lists'
 export const PUBLISH_PATH = 'publish'
 export const PRICE_LIST_PARAM = 'priceListId'
+// The preview of an unsaved price list (pricing T5).
+export const PREVIEW_PATH = 'preview'

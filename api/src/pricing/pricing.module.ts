@@ -12,6 +12,8 @@ import { CustomerGroupsService } from './customer-groups/customer-groups.service
 import { PriceListsController } from './price-lists/price-lists.controller'
 import { PriceListsMapper } from './price-lists/price-lists.mapper'
 import { PriceListsService } from './price-lists/price-lists.service'
+import { PricePreviewMapper } from './price-lists/price-preview.mapper'
+import { PricePreviewService } from './price-lists/price-preview.service'
 import { PricingScope } from './pricing-scope'
 import { PricingConfigLoader } from './quotes/pricing-config.loader'
 import { PricingQuoteService } from './quotes/pricing-quote.service'
@@ -37,6 +39,8 @@ import { QuotesMapper } from './quotes/quotes.mapper'
     QuotesMapper,
     PriceListsService,
     PriceListsMapper,
+    PricePreviewService,
+    PricePreviewMapper,
   ],
   exports: [PricingQuoteService],
 })

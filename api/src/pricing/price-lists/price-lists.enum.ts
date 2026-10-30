@@ -28,3 +28,10 @@ export enum SurfaceFilterEnum {
   SAND = 'sand',
   OTHER = 'other',
 }
+
+/** PRC-9: why a previewed time has no price ("Bez ceny"); mirrors the engine's `UnpricedReason`. */
+export enum UnpricedReasonEnum {
+  NO_PRICE_LIST = 'no_price_list',
+  NO_PRICE_ROW = 'no_price_row',
+  NO_PRICE = 'no_price',
+}

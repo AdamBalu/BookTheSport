@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -16,12 +17,14 @@ import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   ARCHIVE_PATH,
+  PREVIEW_PATH,
   PRICE_LIST_PARAM,
   PRICE_LISTS_PATH,
   PRICE_LISTS_TAG,
   PRICING_PATH,
   PUBLISH_PATH,
 } from '../config'
+import { QUOTE_LINE_DTOS } from '../quotes/quotes.dto'
 import {
   CreatePriceListDto,
   PriceListDto,
@@ -30,6 +33,8 @@ import {
   SavePriceListDto,
 } from './price-lists.dto'
 import { PriceListsService } from './price-lists.service'
+import { PricePreviewDto, PricePreviewRequestDto } from './price-preview.dto'
+import { PricePreviewService } from './price-preview.service'
 
 const PRICE_LIST_PATH = `${PRICE_LISTS_PATH}/:${PRICE_LIST_PARAM}`
 
@@ -38,7 +43,10 @@ const PRICE_LIST_PATH = `${PRICE_LISTS_PATH}/:${PRICE_LIST_PARAM}`
 @ApiTags(PRICE_LISTS_TAG)
 @Controller(PRICING_PATH)
 export class PriceListsController {
-  constructor(private readonly priceListsService: PriceListsService) {}
+  constructor(
+    private readonly priceListsService: PriceListsService,
+    private readonly pricePreviewService: PricePreviewService,
+  ) {}
 
   @Get(PRICE_LISTS_PATH)
   @ApiOkResponse({ type: GetPaginatedDto(PriceListSummaryDto) })
@@ -64,6 +72,19 @@ export class PriceListsController {
   @HttpCode(201)
   create(@Body() body: CreatePriceListDto): Promise<PriceListDto> {
     return this.priceListsService.create(body)
+  }
+
+  /** PRC-9: the editor's unsaved list priced for one time, court and group; writes nothing (design §4). */
+  @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
+  @Post(`${PRICE_LISTS_PATH}/${PREVIEW_PATH}`)
+  @ApiExtraModels(...QUOTE_LINE_DTOS)
+  @ApiOkResponse({ type: PricePreviewDto })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @HttpCode(200)
+  preview(@Body() body: PricePreviewRequestDto): Promise<PricePreviewDto> {
+    return this.pricePreviewService.preview(body)
   }
 
   @Access.staff(StaffRoleEnum.CENTRE_ADMIN)

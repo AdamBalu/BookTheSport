@@ -33,7 +33,12 @@ export class PricingScope {
 
   /** Today at the centre: nothing published changes before it (ADR-0041 draft). */
   today(): LocalDate {
-    return todayIn(this.centre().timezone)
+    return todayIn(this.timezone())
+  }
+
+  /** The centre's IANA zone: local dates and minutes of a price list are its wall clock. */
+  timezone(): string {
+    return this.centre().timezone
   }
 
   lock(): Promise<void> {
