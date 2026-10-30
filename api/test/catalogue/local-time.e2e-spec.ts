@@ -63,6 +63,16 @@ class LocalTimeProbeController {
       today: todayIn(this.tz, new Date('2026-10-24T22:30:00.000Z')),
     }
   }
+
+  /** What a conversion throws (T1 review): a date outside the calendar, or a zone that does not exist. */
+  @Get('refusal')
+  refusal(@Query('date') date: string, @Query('tz') tz?: string) {
+    try {
+      return { value: tz === undefined ? fromLocalDate(date) : instantAt(date, 0, tz) }
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) }
+    }
+  }
 }
 
 @Module({ imports: [TenancyModule], controllers: [LocalTimeProbeController] })
@@ -159,5 +169,19 @@ describe('local-time (catalogue availability)', () => {
     expect(await wrap('2027-03-01', '101-229')).toBe(false)
     expect(await wrap('2027-02-28', '229-1231')).toBe(true)
     expect(await wrap('2027-02-27', '229-1231')).toBe(false)
+  })
+
+  it('refuses a month or year outside the calendar instead of rolling it over (T1 review)', async () => {
+    const refusal = async (date: string) => (await probe('refusal', { date })).body as object
+    expect(await refusal('2026-13-01')).toEqual({ error: '2026-13-01 is not a calendar date.' })
+    expect(await refusal('2026-00-15')).toEqual({ error: '2026-00-15 is not a calendar date.' })
+    expect(await refusal('2026-02-29')).toEqual({ error: '2026-02-29 is not a calendar date.' })
+    expect(await refusal('0050-01-01')).toEqual({ value: '0050-01-01T00:00:00.000Z' })
+    expect(await refusal('2028-02-29')).toEqual({ value: '2028-02-29T00:00:00.000Z' })
+  })
+
+  it('throws a clear error for a timezone that does not exist instead of an Invalid Date (T1 review)', async () => {
+    const res = await probe('refusal', { date: '2026-10-30', tz: 'Mars/Olympus' })
+    expect(res.body).toEqual({ error: '"Mars/Olympus" is not a known timezone.' })
   })
 })

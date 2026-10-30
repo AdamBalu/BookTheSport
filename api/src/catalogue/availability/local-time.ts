@@ -20,15 +20,23 @@ function wallMidnight(date: LocalDate): number {
   const match = LOCAL_DATE.exec(date)
   if (!match) throw new Error(`${JSON.stringify(date)} is not a YYYY-MM-DD date.`)
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const ms = Date.UTC(year, month - 1, day)
-  if (new Date(ms).getUTCDate() !== day) throw new Error(`${date} is not a calendar date.`)
-  return ms
+  // setUTCFullYear, not Date.UTC: Date.UTC reads the years 0-99 as 1900-1999.
+  const wall = new Date(0)
+  wall.setUTCFullYear(year, month - 1, day)
+  // Date rolls an out-of-range day or month over (2026-13-01 → 2027-01-01): every part must come back unchanged.
+  if (wall.getUTCFullYear() !== year || wall.getUTCMonth() !== month - 1 || wall.getUTCDate() !== day)
+    throw new Error(`${date} is not a calendar date.`)
+  return wall.getTime()
 }
 
 const formatWallDate = (ms: number): LocalDate => new Date(ms).toISOString().slice(0, 10)
 
-/** The offset (minutes east of UTC) in force at `ms` in `tz`. */
-const offsetAt = (tz: string, ms: number): number => tzOffset(tz, new Date(ms))
+/** The offset (minutes east of UTC) in force at `ms` in `tz`; throws on a zone the runtime does not know. */
+function offsetAt(tz: string, ms: number): number {
+  const offset = tzOffset(tz, new Date(ms))
+  if (Number.isNaN(offset)) throw new Error(`${JSON.stringify(tz)} is not a known timezone.`)
+  return offset
+}
 
 /** `instant` as the wall clock of `tz` shows it: the local date and the minute of that day (0–1439). */
 export function localPartsOf(instant: Date, tz: string): { date: LocalDate; minute: number } {
@@ -72,6 +80,13 @@ export function instantAt(date: LocalDate, minute: number, tz: string): Date {
 /** `date` plus `n` calendar days (negative goes back). */
 export function addDays(date: LocalDate, n: number): LocalDate {
   return formatWallDate(wallMidnight(date) + n * DAY_MS)
+}
+
+/** The local dates `from`…`to`, inclusive; empty when `from` is after `to`. */
+export function datesBetween(from: LocalDate, to: LocalDate): LocalDate[] {
+  const dates: LocalDate[] = []
+  for (let ms = wallMidnight(from), end = wallMidnight(to); ms <= end; ms += DAY_MS) dates.push(formatWallDate(ms))
+  return dates
 }
 
 /** The ISO weekday of a local date: Monday = 1 … Sunday = 7. */

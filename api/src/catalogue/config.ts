@@ -18,3 +18,7 @@ export const IMPACT_PATH = 'impact'
 export const SCHEDULE_PARAM = 'scheduleId'
 export const EXCEPTION_PARAM = 'exceptionId'
 export const CLOSURE_PARAM = 'closureId'
+
+// The availability resolver and the public hours (resources-opening-hours T4, design §4).
+export const AVAILABILITY_PATH = 'availability'
+export const PUBLIC_PATH = 'public'

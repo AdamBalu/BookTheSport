@@ -9,6 +9,9 @@ import { ActivitiesService } from './activities/activities.service'
 import { AddOnsController } from './add-ons/add-ons.controller'
 import { AddOnsMapper } from './add-ons/add-ons.mapper'
 import { AddOnsService } from './add-ons/add-ons.service'
+import { AvailabilityController } from './availability/availability.controller'
+import { AvailabilityMapper } from './availability/availability.mapper'
+import { AvailabilityService } from './availability/availability.service'
 import { CatalogueScope } from './catalogue-scope'
 import { ClosureImpactModule } from './closures/closure-impact.module'
 import { ResourceClosuresController } from './closures/resource-closures.controller'
@@ -21,6 +24,9 @@ import { OpeningExceptionsService } from './opening-hours/opening-exceptions.ser
 import { OpeningSchedulesController } from './opening-hours/opening-schedules.controller'
 import { OpeningSchedulesMapper } from './opening-hours/opening-schedules.mapper'
 import { OpeningSchedulesService } from './opening-hours/opening-schedules.service'
+import { PublicOpeningHoursController } from './opening-hours/public-opening-hours.controller'
+import { PublicOpeningHoursMapper } from './opening-hours/public-opening-hours.mapper'
+import { PublicOpeningHoursService } from './opening-hours/public-opening-hours.service'
 import { ResourceLookup } from './opening-hours/resource-lookup'
 import { ResourcesController } from './resources/resources.controller'
 import { ResourcesMapper } from './resources/resources.mapper'
@@ -40,6 +46,8 @@ import { ResourcesService } from './resources/resources.service'
     OpeningSchedulesController,
     OpeningExceptionsController,
     ResourceClosuresController,
+    AvailabilityController,
+    PublicOpeningHoursController,
   ],
   providers: [
     CatalogueScope,
@@ -57,6 +65,11 @@ import { ResourcesService } from './resources/resources.service'
     OpeningExceptionsMapper,
     ResourceClosuresService,
     ResourceClosuresMapper,
+    AvailabilityService,
+    AvailabilityMapper,
+    PublicOpeningHoursService,
+    PublicOpeningHoursMapper,
   ],
+  exports: [AvailabilityService],
 })
 export class CatalogueModule {}
