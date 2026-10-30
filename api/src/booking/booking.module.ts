@@ -24,6 +24,7 @@ import { CalendarService } from './calendar/calendar.service'
 import { CalendarStampService } from './calendar/calendar-stamp.service'
 import { CancellationService } from './cancellation/cancellation.service'
 import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
+import { BookingFeesService } from './desk/booking-fees.service'
 import { BookingHoverMapper } from './desk/booking-hover.mapper'
 import { BookingHoverService } from './desk/booking-hover.service'
 import { DeskBookingsController } from './desk/desk-bookings.controller'
@@ -90,6 +91,7 @@ import { WatchesService } from './watches/watches.service'
     CalendarStampService,
     CalendarMapper,
     ReceptionBookingsService,
+    BookingFeesService,
     BookingHoverService,
     BookingHoverMapper,
   ],

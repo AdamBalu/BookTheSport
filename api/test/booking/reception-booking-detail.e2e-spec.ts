@@ -17,6 +17,7 @@ import {
   expectNoForeignStaffOrSupport,
   jihUrl,
   KURT_4,
+  kurt4Closure,
   NOW,
   RECEPTION_BOOKINGS,
   seedEvaDebt,
@@ -265,18 +266,7 @@ describe('ReceptionBookingsController', () => {
 
     it('flags a booking under a closure: free and strike-free to cancel, also after its start until its end', async () => {
       const { bookingId } = await evaBooking(plusHours(new Date(NOW), -0.5))
-      const closure = await onJih((tx) =>
-        tx.resourceClosure.create({
-          data: {
-            centreId: JIH,
-            resourceId: KURT_4,
-            startsAt: plusHours(new Date(NOW), -2),
-            endsAt: plusHours(new Date(NOW), 2),
-            reasonKind: 'repair',
-            reason: 'Oprava podlahy',
-          },
-        }),
-      )
+      const closure = await kurt4Closure(db, -2, 2)
       try {
         const body = await panel(bookingId)
         expect({ attention: body.attention, flags: body.flags, cancel: body.actions.cancel }).toEqual({

@@ -7,7 +7,7 @@ import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKINGS_PATH, RECEPTION_PATH } from '../../src/booking/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { cardBooking, JIH } from '../customer-desk/card-fixtures'
+import { cardBooking, JIH, plusHours } from '../customer-desk/card-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { ownerBooking } from '../utils/booking.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
@@ -91,3 +91,18 @@ export async function expectNoForeignStaffOrSupport(
 /** The personal-data log rows of `kind` for Eva. */
 export const viewsOf = (db: ExtendedPrismaClient, kind: 'hover_view' | 'booking_view') =>
   inCentre(db, JIH, (tx) => tx.personalDataAccess.count({ where: { customerProfileId: EVA, kind } }))
+
+/** A repair closure of Kurt 4 from `from` to `to` hours around NOW; the caller soft-deletes it. */
+export const kurt4Closure = (db: ExtendedPrismaClient, from: number, to: number) =>
+  inCentre(db, JIH, (tx) =>
+    tx.resourceClosure.create({
+      data: {
+        centreId: JIH,
+        resourceId: KURT_4,
+        startsAt: plusHours(new Date(NOW), from),
+        endsAt: plusHours(new Date(NOW), to),
+        reasonKind: 'repair',
+        reason: 'Oprava podlahy',
+      },
+    }),
+  )

@@ -26,13 +26,13 @@ const NO_FEE_STATUSES: readonly BookingStatus[] = [BookingStatus.held, BookingSt
 const CONFIRMED_STATUSES: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
 
 /**
- * An open order every booking of which has ended (`cancelled` or `expired`) and that carries no fee part (design
+ * An open order every booking of which has ended (`cancelled`, `expired` or `no_show`) and that carries no fee part (design
  * §18.5): the only order that becomes `cancelled`. One booking of several ending leaves its order `open`.
  */
 export const endedOrderWhere = (orderId: string): Prisma.OrderWhereInput => ({
   id: orderId,
   status: OrderStatus.open,
-  bookings: { none: { status: { notIn: [BookingStatus.cancelled, BookingStatus.expired] } } },
+  bookings: { none: { status: { notIn: [BookingStatus.cancelled, BookingStatus.expired, BookingStatus.no_show] } } },
   dueParts: { none: { purpose: DuePartPurpose.fee } },
 })
 

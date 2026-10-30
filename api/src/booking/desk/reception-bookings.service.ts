@@ -13,7 +13,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { effectiveStatus } from '../bookings/booking-status'
-import { attentionOf, paymentOf } from '../calendar/attention'
+import { Attention, attentionOf, paymentOf } from '../calendar/attention'
 import { CustomerBookingsReader } from '../customer-summary/customer-bookings.reader'
 import { moveBlockOf } from './desk-rules'
 import { ReceptionBookingDto } from './reception-booking.dto'
@@ -23,6 +23,7 @@ import {
   ReceptionBookingExtra,
   ReceptionBookingMapper,
   ReceptionBookingRow,
+  ReceptionPreviews,
   shortStaffName,
   STAFF_NAME_SELECT,
 } from './reception-booking.mapper'
@@ -32,6 +33,17 @@ import { FeeViewer, FreeReason, noShowPreview, staffCancelPreview } from './staf
 interface CourtDay {
   open: readonly InstantRange[]
   closures: readonly DayClosure[]
+}
+
+/** What the panel and the fee actions read of a booking now (`previewsOf`). */
+export interface BookingPreviews {
+  viewer: FeeViewer
+  /** `SETTLEMENT.settledByBooking` of the booking. */
+  settledMinor: number
+  day: CourtDay | null
+  attention: Attention | null
+  outsideHours: boolean
+  previews: ReceptionPreviews
 }
 
 const overlaps = (a: InstantRange, b: InstantRange): boolean => a.startsAt < b.endsAt && a.endsAt > b.startsAt
@@ -69,15 +81,37 @@ export class ReceptionBookingsService {
    */
   async panel(tx: TenantTx, bookingId: string, now: Date): Promise<ReceptionBookingDto> {
     const centre = this.centre()
-    const viewer = this.viewer()
     const row = await tx.booking.findFirstOrThrow({
       where: { id: bookingId, deletedAt: null },
       select: RECEPTION_BOOKING_SELECT,
     })
+    const { settledMinor, day, attention, outsideHours, previews } = await this.previewsOf(tx, row, now)
+    const extra: ReceptionBookingExtra = {
+      timezone: centre.timezone,
+      settledMinor,
+      owedMinor: await this.settlement.owedPastDue(tx, row.bookerProfileId, now),
+      attention,
+      closure: await this.closureOf(tx, row, day),
+      outsideHours,
+      previews,
+      staffNames: await this.staffNamesOf(tx, row),
+      resourceNames: await this.movedFromNamesOf(tx, row),
+      now,
+    }
+    return this.mapper.mapReceptionBookingToDto(row, extra)
+  }
+
+  /**
+   * The attention, the flags and the move, no-show and cancel previews of `row` at `now` for the signed-in staff
+   * member: the panel shows them and the no-show and cancel actions (T6) charge them, so the shown fee is the charged
+   * fee (design §8.5).
+   */
+  async previewsOf(tx: TenantTx, row: ReceptionBookingRow, now: Date): Promise<BookingPreviews> {
+    const viewer = this.viewer()
     const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
-    const owedMinor = await this.settlement.owedPastDue(tx, row.bookerProfileId, now)
-    const day = await this.courtDayOf(tx, row, centre.timezone, now)
-    const { outstandingMinor } = paymentOf(bookingTotalOf(row.orderLines), settledMinor)
+    const day = await this.courtDayOf(tx, row, this.centre().timezone, now)
+    const baseMinor = bookingTotalOf(row.orderLines)
+    const { outstandingMinor } = paymentOf(baseMinor, settledMinor)
     const attention = attentionOf(row, day, outstandingMinor, now)
     // Both flags independently of the attention's precedence: a closure over a booking outside the hours shows both.
     const outsideHours = attentionOf(row, day && { open: day.open, closures: [] }, 0, now) === 'outside_hours'
@@ -89,27 +123,22 @@ export class ReceptionBookingsService {
       origin: row.origin,
       startsAt: row.startsAt,
       endsAt: row.endsAt,
-      baseMinor: bookingTotalOf(row.orderLines),
+      baseMinor,
       tiers: row.cancellationPolicy.tiers,
       settledMinor,
     }
-    const extra: ReceptionBookingExtra = {
-      timezone: centre.timezone,
+    return {
+      viewer,
       settledMinor,
-      owedMinor,
+      day,
       attention,
-      closure: await this.closureOf(tx, row, day),
       outsideHours,
       previews: {
         move: moveBlockOf(fees, now),
         noShow: noShowPreview(fees, strikes, viewer, now),
         cancel: staffCancelPreview(fees, free, strikes, viewer, now),
       },
-      staffNames: await this.staffNamesOf(tx, row),
-      resourceNames: await this.movedFromNamesOf(tx, row),
-      now,
     }
-    return this.mapper.mapReceptionBookingToDto(row, extra)
   }
 
   /** The court's open hours and closures on the booking's local date (staff audience: no horizon, nothing hidden). */

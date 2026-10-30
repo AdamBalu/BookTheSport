@@ -114,7 +114,7 @@ export const RECEPTION_BOOKING_SELECT = {
 export type ReceptionBookingRow = Prisma.BookingGetPayload<{ select: typeof RECEPTION_BOOKING_SELECT }>
 
 /** The panel's previews (`staff-fee-preview.ts`, `desk-rules.ts`) at the extra's `now`. */
-interface ReceptionPreviews {
+export interface ReceptionPreviews {
   move: MoveBlock | null
   noShow: NoShowPreview
   cancel: StaffCancelPreview

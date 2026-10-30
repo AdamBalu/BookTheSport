@@ -6,6 +6,7 @@ import {
   BookingStatus,
   DuePartPurpose,
   FeeKind,
+  Language,
   NotificationKind,
   OrderLineKind,
   Prisma,
@@ -24,8 +25,8 @@ import { cancellationFeeAt, FeeTier, feeTiersOf } from './cancellation-fee'
 /** Only a confirmed booking is cancelled by its customer online (design §5.3). */
 const CANCELLABLE: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
 const MINUTE_MS = 60_000
-/** The stored statuses of a booking that no longer takes place (an order's last one closes it). */
-const ENDED: readonly BookingStatus[] = [BookingStatus.cancelled, BookingStatus.expired]
+/** The stored statuses of a booking that no longer takes place (an order's last one closes it; `endedOrderWhere`). */
+const ENDED: readonly BookingStatus[] = [BookingStatus.cancelled, BookingStatus.expired, BookingStatus.no_show]
 
 /** What the preview and the cancellation read of a booking: its status, start, policy version and price lines. */
 export const CANCELLATION_SELECT = {
@@ -71,8 +72,53 @@ export interface CancellationPreview {
   tierBeforeStartMinutes: number | null
 }
 
-const notAllowed = (reason: CancellationBlock, message: string) =>
+/** What a cancellation core writes and frees of the booking it ends. */
+type EndedRow = Pick<
+  CancellationRow,
+  'id' | 'centreId' | 'orderId' | 'bookerProfileId' | 'resourceId' | 'status' | 'startsAt' | 'endsAt' | 'version'
+> & { orderLines: readonly { kind: OrderLineKind; vatRateBp: number }[] }
+
+/** What the customer's or the staff's own checks decided (reception-calendar design §2.5). */
+export interface CancelCoreInput {
+  feeMinor: number
+  refundMinor: number
+  refundTarget: RefundTarget
+  /** `SETTLEMENT.settledByBooking` of the booking: what covers the fee before it becomes debt. */
+  settledMinor: number
+  /** BKG-7: whether the cancellation counts towards the late-cancel limit. */
+  strike: boolean
+  tierBeforeStartMinutes: number | null
+  /** Why a staff cancellation was free (RES-7, design §2.6); null otherwise. */
+  reason: 'closure' | 'outside_hours' | null
+  /** The fee the centre admin waived (a `fee_waived` event when above 0). */
+  waivedFeeMinor: number
+  actor: { kind: typeof ActorKind.customer | typeof ActorKind.staff; accountId: string }
+  /** The booker, told by the `booking_cancelled` row. */
+  recipient: { profileId: string; language: Language }
+  timezone: string
+  now: Date
+  /** The error when the version-guarded update loses to a concurrent change. */
+  lost: () => Promise<Error>
+}
+
+/** 409 `CANCELLATION_NOT_ALLOWED [reason]`, the customer's (`CancellationBlock`) and the staff's reasons alike. */
+export const notAllowed = (reason: string, message: string) =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CANCELLATION_NOT_ALLOWED, message, [reason])
+
+/** 409 `FEE_CHANGED [feeMinor]`: the fee now differs from the one the caller was shown. */
+export const feeChanged = (feeMinor: number) =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.FEE_CHANGED,
+    'The cancellation fee has changed since it was shown.',
+    [String(feeMinor)],
+  )
+
+/** A refund the settlement cannot make (v1): online the customer is sent to the desk. */
+const refundRefusal = (actor: CancelCoreInput['actor']['kind']): string =>
+  actor === ActorKind.customer
+    ? 'This booking was paid, and refunds are not available online yet; cancel it at the reception.'
+    : 'This booking was paid, and refunds are not available yet.'
 
 /**
  * A customer's own cancellation (design §5.3, BKG-6, BKG-7, BKG-13, ADR draft D). The fee comes from the booking's own
@@ -134,9 +180,6 @@ export class CancellationService {
   /**
    * `POST /me/bookings/:bookingId/cancel` for the caller's own booking `row` (read with `CANCELLATION_SELECT`). The
    * version-checked update makes a concurrent cancellation, check-in or desk change lose with 409, never 404.
-   *
-   * The order row is locked first (review of 2c02407): cancellations of sibling courts run one after the other, so the
-   * last one sees every sibling ended and closes the order, and fee due parts never race for the same `seq`.
    */
   async cancel(
     tx: TenantTx,
@@ -144,62 +187,85 @@ export class CancellationService {
     input: { caller: BookingCaller; expectedFeeMinor: number; timezone: string; now: Date },
   ): Promise<void> {
     const { caller, now } = input
-    await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${row.orderId}::uuid FOR UPDATE`
+    await this.lockOrder(tx, row.orderId)
     const settled = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
     const preview = await this.preview(tx, row, settled, now)
     if (preview === null || preview.reason === 'not_active')
       throw notAllowed('not_active', 'Only a confirmed booking can be cancelled online.')
     if (preview.reason === 'started') throw notAllowed('started', 'A booking that has started cannot be cancelled.')
     const { feeMinor, refundMinor } = preview
-    if (feeMinor !== input.expectedFeeMinor)
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.FEE_CHANGED,
-        'The cancellation fee has changed since it was shown.',
-        [String(feeMinor)],
-      )
-    const updatedBy = caller.accountId
-    const { count } = await tx.booking.updateMany({
-      where: { id: row.id, version: row.version, status: row.status },
-      data: { status: BookingStatus.cancelled, version: { increment: 1 }, updatedBy },
+    if (feeMinor !== input.expectedFeeMinor) throw feeChanged(feeMinor)
+    await this.cancelCore(tx, row, {
+      feeMinor,
+      refundMinor,
+      refundTarget: preview.refundTarget,
+      settledMinor: settled,
+      strike: feeMinor > 0,
+      tierBeforeStartMinutes: preview.tierBeforeStartMinutes,
+      reason: null,
+      waivedFeeMinor: 0,
+      actor: { kind: ActorKind.customer, accountId: caller.accountId },
+      recipient: { profileId: caller.profileId, language: caller.language },
+      timezone: input.timezone,
+      now,
+      lost: () =>
+        Promise.resolve(notAllowed('not_active', 'The booking changed in the meantime; it is no longer active.')),
     })
-    if (count === 0) throw notAllowed('not_active', 'The booking changed in the meantime; it is no longer active.')
-    // Only after the guarded update won: a refund is never asked for a cancellation that loses (refused → rollback).
-    if (refundMinor > 0) {
-      const refunded = await this.settlement.refund(tx, {
-        orderId: row.orderId,
-        bookingId: row.id,
-        amountMinor: refundMinor,
-        target: preview.refundTarget,
-      })
-      if (refunded === 'unsupported')
-        throw new AppException(
-          HttpStatus.CONFLICT,
-          ErrorCodeEnum.REFUND_UNAVAILABLE,
-          'This booking was paid, and refunds are not available online yet; cancel it at the reception.',
-        )
-    }
-    const feeDuePartId = feeMinor > 0 ? await this.addFee(tx, row, feeMinor, settled, input) : null
+  }
+
+  /**
+   * The one cancellation core (reception-calendar design §2.5): the customer's and the staff's cancellation both end
+   * here after their own checks, so the guarded update, the refund, the fee line and part, the order's close, the
+   * events, the `booking_cancelled` row, the watch rows and `SETTLEMENT.bookingCancelled` are written in one place. The
+   * caller has locked the order (`lockOrder`) before reading what it decided on.
+   */
+  async cancelCore(tx: TenantTx, row: EndedRow, input: CancelCoreInput): Promise<void> {
+    const { feeMinor, refundMinor, now } = input
+    const updatedBy = input.actor.accountId
+    await this.end(tx, row, BookingStatus.cancelled, updatedBy, input.lost)
+    await this.refund(
+      tx,
+      row,
+      { amountMinor: refundMinor, target: input.refundTarget },
+      refundRefusal(input.actor.kind),
+    )
+    const feeDuePartId =
+      feeMinor > 0
+        ? await this.addFee(tx, row, {
+            kind: OrderLineKind.cancellation_fee,
+            feeMinor,
+            settledMinor: input.settledMinor,
+            updatedBy,
+            now,
+          })
+        : null
     await this.closeOrderIfDone(tx, row.orderId, updatedBy)
+    const actor = { centreId: row.centreId, bookingId: row.id, actorKind: input.actor.kind, actorAccountId: updatedBy }
     await tx.bookingEvent.create({
       data: {
-        centreId: row.centreId,
-        bookingId: row.id,
+        ...actor,
         kind: BookingEventKind.status_changed,
         fromStatus: row.status,
         toStatus: BookingStatus.cancelled,
-        actorKind: ActorKind.customer,
-        actorAccountId: caller.accountId,
-        limitStrike: feeMinor > 0,
-        details: { feeMinor, refundMinor, tierBeforeStartMinutes: preview.tierBeforeStartMinutes },
+        limitStrike: input.strike,
+        details: {
+          feeMinor,
+          refundMinor,
+          tierBeforeStartMinutes: input.tierBeforeStartMinutes,
+          ...(input.reason === null ? {} : { reason: input.reason }),
+        },
       },
     })
+    if (input.waivedFeeMinor > 0)
+      await tx.bookingEvent.create({
+        data: { ...actor, kind: BookingEventKind.fee_waived, details: { waivedFeeMinor: input.waivedFeeMinor } },
+      })
     await tx.notificationOutbox.createMany({
       data: [
         outboxRow({
           centreId: row.centreId,
-          recipientProfileId: caller.profileId,
-          language: caller.language,
+          recipientProfileId: input.recipient.profileId,
+          language: input.recipient.language,
           kind: NotificationKind.booking_cancelled,
           dedupeIds: [row.id],
           payload: { bookingId: row.id, feeMinor },
@@ -219,27 +285,75 @@ export class CancellationService {
   }
 
   /**
-   * Design §18.5: an order is `cancelled` only once every booking of it is `cancelled` or `expired` and it carries no
-   * `fee` due part; a sibling court still booked, or a fee still owed, keeps it `open`.
+   * The order row is locked first (review of 2c02407): cancellations and no-shows of sibling courts run one after the
+   * other, so the last one sees every sibling ended and closes the order, and fee due parts never race for the same
+   * `seq`.
    */
-  private async closeOrderIfDone(tx: TenantTx, orderId: string, updatedBy: string): Promise<void> {
+  async lockOrder(tx: TenantTx, orderId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+  }
+
+  /**
+   * The version-guarded end of a booking (`cancelled`, `no_show`): a concurrent change makes it lose with the caller's
+   * `lost` error, never the global 404.
+   */
+  async end(
+    tx: TenantTx,
+    row: Pick<EndedRow, 'id' | 'version' | 'status'>,
+    status: BookingStatus,
+    updatedBy: string,
+    lost: () => Promise<Error>,
+  ): Promise<void> {
+    const { count } = await tx.booking.updateMany({
+      where: { id: row.id, version: row.version, status: row.status },
+      data: { status, version: { increment: 1 }, updatedBy },
+    })
+    if (count === 0) throw await lost()
+  }
+
+  /**
+   * Only after the guarded update won: a refund is never asked for an end that loses (refused → rollback). v1's
+   * settlement refunds nothing (409 `REFUND_UNAVAILABLE` with `message`).
+   */
+  async refund(
+    tx: TenantTx,
+    row: Pick<EndedRow, 'id' | 'orderId'>,
+    req: { amountMinor: number; target: RefundTarget },
+    message: string,
+  ): Promise<void> {
+    if (req.amountMinor <= 0) return
+    const refunded = await this.settlement.refund(tx, { orderId: row.orderId, bookingId: row.id, ...req })
+    if (refunded === 'unsupported')
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.REFUND_UNAVAILABLE, message)
+  }
+
+  /**
+   * Design §18.5: an order is `cancelled` only once every booking of it has ended (`cancelled`, `expired`, `no_show`)
+   * and it carries no `fee` due part; a sibling court still booked, or a fee still owed, keeps it `open`.
+   */
+  async closeOrderIfDone(tx: TenantTx, orderId: string, updatedBy: string): Promise<void> {
     const active = await tx.booking.count({ where: { orderId, deletedAt: null, status: { notIn: [...ENDED] } } })
     const fees = await tx.orderDuePart.count({ where: { orderId, purpose: DuePartPurpose.fee } })
     if (active === 0 && fees === 0) await this.orders.cancel(tx, orderId, updatedBy)
   }
 
   /** The fee line, and a `fee` due part (due now: BKG-13 debt) for what the settlement does not cover. */
-  private async addFee(
+  async addFee(
     tx: TenantTx,
-    row: CancellationRow,
-    feeMinor: number,
-    settledMinor: number,
-    input: { caller: BookingCaller; now: Date },
+    row: Pick<EndedRow, 'id' | 'orderId' | 'orderLines'>,
+    fee: {
+      kind: typeof OrderLineKind.cancellation_fee | typeof OrderLineKind.no_show_fee
+      feeMinor: number
+      settledMinor: number
+      updatedBy: string
+      now: Date
+    },
   ): Promise<string | null> {
-    const owed = feeMinor - Math.min(feeMinor, settledMinor)
+    const { feeMinor } = fee
+    const owed = feeMinor - Math.min(feeMinor, fee.settledMinor)
     const { duePartId } = await this.orders.addFee(tx, row.orderId, {
       line: {
-        kind: OrderLineKind.cancellation_fee,
+        kind: fee.kind,
         bookingId: row.id,
         addOnId: null,
         priceListId: null,
@@ -252,8 +366,8 @@ export class CancellationService {
         // The fee follows the booking's court time: the first price line's rate, as the seed writes it.
         vatRateBp: row.orderLines.find((line) => PRICE_LINE_KINDS.includes(line.kind))?.vatRateBp ?? 0,
       },
-      part: owed > 0 ? { purpose: DuePartPurpose.fee, amountMinor: owed, dueAt: input.now } : null,
-      updatedBy: input.caller.accountId,
+      part: owed > 0 ? { purpose: DuePartPurpose.fee, amountMinor: owed, dueAt: fee.now } : null,
+      updatedBy: fee.updatedBy,
     })
     return duePartId
   }
