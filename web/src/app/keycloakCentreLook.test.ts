@@ -10,6 +10,10 @@ import { THEME_RESOURCES } from '../../scripts/keycloak-theme-assets.ts'
 const SCRIPT = readFileSync(join(THEME_RESOURCES, 'js', 'centre-look.js'), 'utf8')
 const ORIGIN = 'http://sever.localhost:5173'
 const LOGIN_PATH = '/realms/bookthesport/protocol/openid-connect/auth'
+// A later page of the same flow (after a POST or a link): Keycloak did not validate its query.
+const ACTIONS_PATH = '/realms/bookthesport/login-actions/authenticate'
+// The client of the authentication session, which template.ftl renders as data-bts-client.
+const WEB_CLIENT = 'bookthesport-web'
 const LOGO_URL = '/api/files/d0c00000-0000-4000-8000-000000000001'
 const PENDING = 'bts-look-pending'
 
@@ -100,7 +104,11 @@ const openLogin = (search: string) => {
   window.history.replaceState(null, '', `${LOGIN_PATH}${search}`)
 }
 
-const withRedirect = (redirectUri: string) => `?client_id=web&redirect_uri=${encodeURIComponent(redirectUri)}`
+const openLaterPage = (search: string) => {
+  window.history.replaceState(null, '', `${ACTIONS_PATH}${search}`)
+}
+
+const withRedirect = (redirectUri: string) => `?client_id=${WEB_CLIENT}&redirect_uri=${encodeURIComponent(redirectUri)}`
 
 const settled = () =>
   vi.waitFor(() => {
@@ -140,6 +148,7 @@ beforeEach(() => {
   root().removeAttribute('class')
   root().removeAttribute('data-bts-font-pair')
   root().setAttribute('data-bts-page', 'login')
+  root().setAttribute('data-bts-client', WEB_CLIENT)
   sessionStorage.clear()
 })
 
@@ -207,7 +216,7 @@ describe('centre-look.js (Keycloak theme)', () => {
     sessionStorage.setItem('bts-centre-origin', ORIGIN)
     const context = sever()
     sessionStorage.setItem(`bts-centre-look:${ORIGIN}`, JSON.stringify({ name: context.name, look: context.look }))
-    openLogin('?session_code=abc&execution=def')
+    openLaterPage('?session_code=abc&execution=def')
 
     const { calls } = runScript(() => new Promise<Response>(() => undefined))
 
@@ -242,6 +251,59 @@ describe('centre-look.js (Keycloak theme)', () => {
     expect(names()).toEqual(['Sportcentrum Sever', 'Sportcentrum Sever'])
   })
 
+  describe('takes the origin only where Keycloak validated redirect_uri', () => {
+    it('reads redirect_uri on the authorization endpoint over an origin stored earlier', async () => {
+      sessionStorage.setItem('bts-centre-origin', 'http://jih.localhost:5173')
+      openLogin(withRedirect(`${ORIGIN}/auth/callback`))
+
+      const { calls, errors } = runScript(() => Promise.resolve(json(sever())))
+
+      await settled()
+      expect(calls.map((call) => call.url)).toEqual([`${ORIGIN}/api/centre-context`])
+      expect(sessionStorage.getItem('bts-centre-origin')).toBe(ORIGIN)
+      expect(names()).toEqual(['Sportcentrum Sever', 'Sportcentrum Sever'])
+      expect(errors).toEqual([])
+    })
+
+    it('ignores redirect_uri in the query of a later page and keeps the stored origin', async () => {
+      sessionStorage.setItem('bts-centre-origin', ORIGIN)
+      openLaterPage(`?session_code=abc&redirect_uri=${encodeURIComponent('http://jih.localhost:5173/')}`)
+
+      const { calls } = runScript(() => Promise.resolve(json(sever())))
+
+      await settled()
+      expect(calls.map((call) => call.url)).toEqual([`${ORIGIN}/api/centre-context`])
+      expect(sessionStorage.getItem('bts-centre-origin')).toBe(ORIGIN)
+    })
+
+    it('clears the stored origin for another client (account console)', () => {
+      sessionStorage.setItem('bts-centre-origin', ORIGIN)
+      root().setAttribute('data-bts-client', 'account-console')
+      openLogin(withRedirect(ORIGIN))
+
+      expectNoCentreLook()
+    })
+
+    it('clears the stored origin for a validated redirect_uri that is no centre origin', () => {
+      sessionStorage.setItem('bts-centre-origin', ORIGIN)
+      openLogin(withRedirect('http://localhost:5173/'))
+
+      expectNoCentreLook()
+    })
+
+    it('does not read redirect_uri without the client, but keeps the stored origin', async () => {
+      sessionStorage.setItem('bts-centre-origin', ORIGIN)
+      root().removeAttribute('data-bts-client')
+      openLogin(withRedirect('http://jih.localhost:5173/'))
+
+      const { calls } = runScript(() => Promise.resolve(json(sever())))
+
+      await settled()
+      expect(calls.map((call) => call.url)).toEqual([`${ORIGIN}/api/centre-context`])
+      expect(sessionStorage.getItem('bts-centre-origin')).toBe(ORIGIN)
+    })
+  })
+
   describe('falls back to the base design without errors (Review Focus 5)', () => {
     it('without a redirect_uri and nothing stored (a bookmarked login page)', () => {
       openLogin('?client_id=web')
@@ -263,7 +325,7 @@ describe('centre-look.js (Keycloak theme)', () => {
 
     it('with a stored origin that is not a centre origin', () => {
       sessionStorage.setItem('bts-centre-origin', 'javascript:alert(1)')
-      openLogin('')
+      openLaterPage('')
 
       expectNoCentreLook('javascript:alert(1)')
     })
@@ -376,7 +438,7 @@ describe('centre-look.js (Keycloak theme)', () => {
     it('with a tampered cached look, and refetches', async () => {
       sessionStorage.setItem('bts-centre-origin', ORIGIN)
       sessionStorage.setItem(`bts-centre-look:${ORIGIN}`, '{"name":"X","look":{"fontPair":"x"}}')
-      openLogin('')
+      openLaterPage('')
 
       const { calls, errors } = runScript(() => Promise.resolve(json({ ...sever(), look: null, name: '' })))
 
@@ -426,7 +488,7 @@ describe('centre-look.js (Keycloak theme)', () => {
       sessionStorage.setItem('bts-centre-origin', ORIGIN)
       const context = sever()
       sessionStorage.setItem(`bts-centre-look:${ORIGIN}`, JSON.stringify({ name: context.name, look: context.look }))
-      openLogin('?session_code=abc')
+      openLaterPage('?session_code=abc')
 
       runScript(() => new Promise<Response>(() => undefined))
       vi.advanceTimersByTime(1500)

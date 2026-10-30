@@ -13,12 +13,12 @@
 
   const control = (form, name) => {
     const element = form.elements.namedItem(name)
-    return element instanceof HTMLElement ? element : null
+    return element instanceof window.HTMLElement ? element : null
   }
 
   document.addEventListener('submit', (event) => {
     const form = event.target
-    if (!(form instanceof HTMLFormElement)) return
+    if (!(form instanceof window.HTMLFormElement)) return
     for (const field of form.querySelectorAll('[data-bts-copy-of]')) {
       const source = control(form, field.getAttribute('data-bts-copy-of'))
       if (source !== null && 'value' in source && 'value' in field) field.value = source.value
