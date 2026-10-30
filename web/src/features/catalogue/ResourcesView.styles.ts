@@ -123,14 +123,3 @@ export const SeasonFields = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(3),
 }))
-
-// Mockup .card .empty: the muted court icon over "Zatím tu není žádný sport.", centred.
-export const EmptyCatalogue = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-  padding: theme.spacing(14, 8),
-  textAlign: 'center',
-  '& > svg': { color: theme.vars.palette.text.secondary },
-}))

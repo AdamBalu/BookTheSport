@@ -1,6 +1,5 @@
 import { useResourceClosuresGetImpact } from 'src/api/endpoints/resource-closures/resource-closures'
-
-import { useDebouncedValue } from './useDebouncedValue'
+import { useDebouncedValue } from 'src/common/useDebouncedValue'
 
 import type { ResourceClosuresGetImpactParams } from 'src/api/model'
 

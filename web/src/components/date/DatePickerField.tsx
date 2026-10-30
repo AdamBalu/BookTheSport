@@ -19,12 +19,15 @@ type DatePickerFieldProps = {
   hiddenLabel?: boolean
   onSurface?: boolean
   error?: string
+  clear?: { label: string; emptyText: string; onClear: () => void }
 }
 
 const noDecoration = () => ({})
 
 // A calendar day (YYYY-MM-DD) in a form: a month calendar in a popover (a sheet on a phone, confirmed with "Použít").
-// With the centre's zone the calendar's today follows the centre's calendar; an empty value asks for a day.
+// With the centre's zone the calendar's today follows the centre's calendar; an empty value asks for a day. `clear`
+// makes the empty day a value (an open end): the field then reads `emptyText`, and a text button under the calendar
+// empties it.
 export const DatePickerField = ({
   label,
   value,
@@ -34,6 +37,7 @@ export const DatePickerField = ({
   hiddenLabel = false,
   onSurface = false,
   error,
+  clear,
 }: DatePickerFieldProps) => {
   const { t, i18n } = useTranslation()
   const sheet = useSheetLayout()
@@ -71,7 +75,7 @@ export const DatePickerField = ({
   return (
     <DateFieldFrame
       label={label}
-      text={selected ? formatDate(selected, i18n.language) : t('components.date.choose')}
+      text={selected ? formatDate(selected, i18n.language) : (clear?.emptyText ?? t('components.date.choose'))}
       anchorEl={anchorEl}
       onOpen={open}
       onClose={close}
@@ -95,6 +99,18 @@ export const DatePickerField = ({
       }
     >
       {sheet ? calendar : <PopoverCalendar>{calendar}</PopoverCalendar>}
+      {clear && (
+        <Button
+          variant="text"
+          size="small"
+          onClick={() => {
+            clear.onClear()
+            close()
+          }}
+        >
+          {clear.label}
+        </Button>
+      )}
     </DateFieldFrame>
   )
 }

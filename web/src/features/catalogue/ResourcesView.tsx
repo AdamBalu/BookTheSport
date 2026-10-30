@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Card, Typography } from '@mui/material'
 
 import { useActivitiesGetAll, useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CourtIcon } from 'src/components/icons/icons'
 import { StateView } from 'src/components/StateView'
 
@@ -11,7 +12,6 @@ import { CATALOGUE_PAGE_SIZE } from './catalogue.format'
 import { CatalogueHeader } from './CatalogueHeader'
 import { NewActivityDialog } from './NewActivityDialog'
 import { ResourcesSkeleton } from './ResourcesSkeleton'
-import { EmptyCatalogue } from './ResourcesView.styles'
 
 // screen-admin-resources: the centre's sports on the left, the selected sport's courts, booking lengths, pick modes
 // and add-ons on the right (RES-1, RES-3, RES-4, RES-5, RES-8, BKG-14).
@@ -59,10 +59,10 @@ export const ResourcesView = () => {
           }}
         />
         <Card>
-          <EmptyCatalogue>
+          <EmptyBlock>
             <CourtIcon />
             <Typography variant="subtitle1">{t('catalogue.empty')}</Typography>
-          </EmptyCatalogue>
+          </EmptyBlock>
         </Card>
         <NewActivityDialog
           open={creating}

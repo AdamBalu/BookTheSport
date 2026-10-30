@@ -195,6 +195,16 @@ export const mockupTokens = {
   },
   // The customer-groups screen (screen-admin-customer-groups): its group dialog.
   customerGroups: { dialogWidth: 620 },
+  // The price-list editor (screen-admin-price-lists): the .cols preview column, the "Dny a čas" column, the list
+  // dropdown (G1), the ⋯ menu (G6) and the dialogs it sizes itself (G2, G4, G5).
+  priceLists: {
+    previewColumn: 360,
+    dayColumn: 150,
+    listMenuWidth: 420,
+    menuWidth: 240,
+    newDialogWidth: 560,
+    bandDialogWidth: 600,
+  },
   // The toast (screen-component-toast): its width from the sm breakpoint on, the auto-hide delay and the stack size.
   toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.

@@ -11,7 +11,8 @@
     "look": "Look",
     "admin": "Admin",
     "openingHours": "Opening hours",
-    "customerGroups": "Customer groups"
+    "customerGroups": "Customer groups",
+    "priceLists": "Price lists"
   },
   "languages": {
     "cs": "Čeština",
@@ -243,7 +244,19 @@
     "CUSTOMER_GROUP_ARCHIVED": "The group is archived. Restore it first.",
     "INVALID_GROUP_VALIDITY": "This validity cannot be set. A date must be today or later, and only a group verified at reception can follow a document.",
     "GROUP_MEMBERSHIP_OVERLAP": "The recalculation would overlap a customer's other membership of the group. Save the change for new members only.",
-    "PRICING_LIMIT_REACHED": "You have reached the limit: at most 20 customer groups and 30 price lists per sport."
+    "PRICING_LIMIT_REACHED": "You have reached the limit: at most 20 customer groups and 30 price lists per sport.",
+    "INVALID_VAT_RATE": "This VAT rate cannot be used in the centre currency.",
+    "INVALID_PRICE_BAND": "The time band is invalid: use whole quarter-hours, an end after the start and at least one day.",
+    "PRICE_ROWS_OVERLAP": "Time bands must not overlap on the same day.",
+    "PRICE_LIST_INCOMPLETE": "Every time band needs a price for the default group.",
+    "PRICE_LIST_PUBLISHED": "A published price list cannot be changed. Editing it creates a new draft.",
+    "PRICE_LIST_DRAFT_EXISTS": "This price list already has a draft. Publish it or delete it first.",
+    "PRICE_LIST_SUPERSEDED": "The price list this draft replaces can no longer be replaced. Reload the price lists.",
+    "PRICE_LIST_PAST": "A price list cannot start in the past or apply only in the past. Change its dates.",
+    "PRICE_LIST_OVERLAP": "On these days the price list overlaps another published price list of the sport for the same courts.",
+    "PRICE_UNAVAILABLE": "The price list has no price for this slot.",
+    "RESOURCE_NOT_FOR_ACTIVITY": "This court does not serve the selected sport.",
+    "ADD_ON_NOT_OFFERED": "This add-on is not offered with the booking."
   },
   "components": {
     "select": {
@@ -949,6 +962,203 @@
       "documentNote": "Reception enters a document's expiry when verifying it, so it cannot be recalculated for existing members.",
       "conflictCaption": "The recalculation would overlap a customer's other membership of the group",
       "loadError": "The impact of the change could not be loaded"
+    }
+  },
+  "pricing": {
+    "weekday": {
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat",
+      "7": "Sun"
+    },
+    "daySet": {
+      "holidays": "Public holidays",
+      "andHolidays": "public holidays"
+    },
+    "band": {
+      "allDay": "all day"
+    },
+    "preview": {
+      "reason": {
+        "no_price_list": "The price list does not apply on this day or court.",
+        "no_price_row": "The price list has no time band for this slot.",
+        "no_price": "The default group has no price for this slot."
+      }
+    }
+  },
+  "priceLists": {
+    "title": "Price lists",
+    "caption": "Prices include VAT",
+    "publish": "Publish changes",
+    "sport": "Sport",
+    "list": "Price list (period)",
+    "loadError": "The price lists could not be loaded.",
+    "noEnd": "no end",
+    "noEndAction": "No end",
+    "state": {
+      "draft": "Draft",
+      "dirty": "Draft · unsaved changes",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "saveDraft": "Save draft",
+    "new": "New price list",
+    "menu": "More price list actions",
+    "closedTail": "Ended and archived ({{count}})",
+    "deleteDraft": "Delete draft",
+    "archive": "Archive price list",
+    "empty": {
+      "noList": "{{activity}} has no price list yet.",
+      "noActivity": "There is no sport yet.",
+      "toResources": "Go to Sports and courts"
+    },
+    "header": {
+      "name": "Name",
+      "vat": "VAT rate",
+      "validFrom": "Valid from",
+      "validTo": "Valid until",
+      "previously": "Previously: {{date}}",
+      "unit": "Price per",
+      "validToBeforeFrom": "The end must be after the start."
+    },
+    "unit": {
+      "per_hour": "hour",
+      "per_slot": "slot"
+    },
+    "courts": {
+      "title": "Applies to courts",
+      "type": "Court type",
+      "any": "All",
+      "indoor": "Indoor",
+      "outdoor": "Outdoor",
+      "surface": "Surface",
+      "anySurface": "Any",
+      "matching": "Matching courts: {{courts}}",
+      "none": "No court matches this selection."
+    },
+    "grid": {
+      "label": "Prices by day, time and group",
+      "dayTime": "Days and time",
+      "addBand": "Add time band",
+      "addDaySet": "Add day set",
+      "caption": "{{currency}} {{unit}} · an empty cell = the price of the group “{{group}}”",
+      "unit": {
+        "per_hour": "per hour",
+        "per_slot": "per slot"
+      },
+      "cell": "{{row}}, {{group}}",
+      "editRow": "Edit band {{row}}",
+      "noPrice": "—",
+      "priceInvalid": "Enter a price like 300 or 12.50."
+    },
+    "band": {
+      "editTitle": "Edit band",
+      "addBandTitle": "Add time band",
+      "addDaySetTitle": "Add day set",
+      "days": "Days",
+      "daySet": "Day set",
+      "from": "From",
+      "to": "To",
+      "note": "Bands must not overlap on the same day.",
+      "noteEdit": "Bands must not overlap on the same day. Time outside the bands has no price.",
+      "delete": "Delete band",
+      "apply": "Apply",
+      "add": "Add",
+      "daysRequired": "Choose at least one day.",
+      "timeInvalid": "Enter a time like 7:00, in quarter-hours.",
+      "endBeforeStart": "The end must be after the start.",
+      "overlap": "The band overlaps another band on the same day."
+    },
+    "surcharges": {
+      "title": "Surcharges",
+      "add": "Add surcharge",
+      "empty": "This price list has no surcharges. For example, floodlights +CZK 50 per hour after 18:00 on outdoor courts.",
+      "amount": {
+        "per_hour": "+{{amount}}/h",
+        "per_booking": "+{{amount}} per booking"
+      },
+      "from": "from {{time}}",
+      "on": {
+        "indoor": "indoor",
+        "outdoor": "outdoor",
+        "floodlit": "floodlit"
+      }
+    },
+    "surcharge": {
+      "addTitle": "Add surcharge",
+      "editTitle": "Edit surcharge",
+      "name": "Name",
+      "amount": "Amount",
+      "unit": "Charge",
+      "per_hour": "per hour",
+      "per_booking": "per booking",
+      "holidayHint": "It applies on the chosen days, holidays included. With Public holidays it also applies on every holiday.",
+      "floodlit": "Floodlit courts only",
+      "note": "The surcharge is the same for every customer group.",
+      "delete": "Delete"
+    },
+    "preview": {
+      "title": "Price preview",
+      "slot": "Slot",
+      "date": "Date",
+      "start": "Start",
+      "length": "Length",
+      "minutes": "{{count}} min",
+      "court": "Court",
+      "group": "Customer group",
+      "pays": "The customer pays",
+      "unpriced": "No price",
+      "band_one": "band {{bands}}",
+      "band_other": "bands {{bands}}",
+      "surcharge": "surcharge {{name}} {{amount}}",
+      "vat": "incl. VAT {{rate}}"
+    },
+    "notes": {
+      "lowest": "A customer in several groups pays the <b>lowest</b> price.",
+      "slots": "A booking across two bands is priced slot by slot. Published changes do not touch existing bookings."
+    },
+    "newDialog": {
+      "title": "New price list · {{activity}}",
+      "basedOn": "Based on",
+      "empty": "Empty price list",
+      "basedOnHint": "Copies the bands, prices and surcharges. Or choose Empty price list.",
+      "note": "The price list is created as a draft. It applies only once published.",
+      "create": "Create draft",
+      "vatRequired": "Choose a VAT rate."
+    },
+    "publishDialog": {
+      "title": "Publish price list · {{name}}",
+      "from": "The price list applies from {{date}}. Existing bookings keep their price.",
+      "ends": "The price list {{name}} ends on {{date}}.",
+      "replaces": "The price list {{name}} stops applying.",
+      "confirm": "Publish"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Delete draft · {{name}}",
+        "body": "The draft is deleted. Published price lists are not affected.",
+        "confirm": "Delete draft"
+      },
+      "archive": {
+        "title": "Archive price list · {{name}}",
+        "body": "The price list stops applying to new bookings and cannot be restored. Existing bookings keep their price.",
+        "confirm": "Archive"
+      }
+    },
+    "problem": {
+      "endsEarly": "The new price list must apply at least until {{date}}, like the price list it replaces.",
+      "endsEarlyOpen": "The new price list must have no end, like the price list it replaces.",
+      "filterChanged": "The new price list must apply to the same courts as the price list it replaces."
+    },
+    "toast": {
+      "saved": "The draft {{name}} is saved.",
+      "created": "The draft {{name}} is created.",
+      "published": "The price list {{name}} is published.",
+      "deleted": "The draft {{name}} is deleted.",
+      "archived": "The price list {{name}} is archived."
     }
   }
 }

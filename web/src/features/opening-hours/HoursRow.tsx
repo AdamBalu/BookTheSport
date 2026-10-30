@@ -2,10 +2,11 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { CellInput } from 'src/components/CellInput'
 import { ErrorText } from 'src/components/form/FormTextField.styles'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 
-import { Dash, Row, TimeCell } from './HoursRow.styles'
+import { Dash, Row } from './HoursRow.styles'
 
 import type { HoursValues } from './hours.schema'
 
@@ -25,7 +26,8 @@ export const HoursRow = ({ label, value, onChange, error, disabled = false, swit
   const errorId = `${id}-error`
   const closed = !value.open
   const cell = (field: 'opens' | 'closes', name: string) => (
-    <TimeCell
+    <CellInput
+      centered
       value={value[field]}
       disabled={disabled || closed}
       error={error !== undefined}

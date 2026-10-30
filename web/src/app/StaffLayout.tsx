@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
-import { ClockIcon, CourtIcon, PaletteIcon, StudentIcon, UserIcon } from 'src/components/icons/icons'
+import { ClockIcon, CourtIcon, PaletteIcon, StudentIcon, TagIcon, UserIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 import { SidebarWho } from 'src/components/SidebarWho'
@@ -15,6 +15,7 @@ import {
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
+  ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
 } from './routes'
@@ -41,6 +42,10 @@ export const StaffLayout = () => {
             <SideNavLink to={ADMIN_OPENING_HOURS_ROUTE}>
               <ClockIcon />
               {t('nav.openingHours')}
+            </SideNavLink>
+            <SideNavLink to={ADMIN_PRICE_LISTS_ROUTE}>
+              <TagIcon />
+              {t('nav.priceLists')}
             </SideNavLink>
             <SideNavLink to={ADMIN_CUSTOMER_GROUPS_ROUTE}>
               <StudentIcon />

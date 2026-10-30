@@ -11,6 +11,7 @@ import { ProfileView } from 'src/features/account/ProfileView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
+import { PriceListsView } from 'src/features/price-lists/PriceListsView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
@@ -25,6 +26,7 @@ import {
   ADMIN_LOOK_DETAILS_ROUTE,
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
+  ADMIN_PRICE_LISTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
   DEV_COMPONENTS_ROUTE,
@@ -104,6 +106,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <OpeningHoursView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_PRICE_LISTS_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <PriceListsView />
               </RequireStaff>
             ),
           },

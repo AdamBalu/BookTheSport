@@ -1,0 +1,151 @@
+import { type Control, useWatch } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { Button, Typography } from '@mui/material'
+
+import { useCentre } from 'src/centre/useCentre'
+import { TableFrame } from 'src/components/DataTable.styles'
+import { PlusIcon } from 'src/components/icons/icons'
+import { formatBand, formatDaySet, shortBand } from 'src/utils/daySet'
+import { currencySymbol } from 'src/utils/money'
+
+import { PriceCellInput } from './PriceCellInput'
+import { GridActions, GridColumn, PriceTable, RowLabel } from './PriceListsView.styles'
+
+import type { PriceListValues, RowValues } from './priceList.schema'
+import type { CustomerGroupDto, PriceUnit } from 'src/api/model'
+
+const MINUTES_PER_DAY = 1440
+
+type PriceGridProps = {
+  control: Control<PriceListValues>
+  columns: readonly CustomerGroupDto[]
+  defaultGroup: CustomerGroupDto
+  unit: PriceUnit
+  readOnly: boolean
+  flagMissing: boolean
+  onEditRow: (index: number) => void
+  onAddBand: () => void
+  onAddDaySet: () => void
+}
+
+// "Po–Pá 7–15", or "Svátky" for a whole-day band: the name a cell is announced by (mockup aria-label).
+const rowName = (row: RowValues, days: string) =>
+  row.startMinute === 0 && row.endMinute === MINUTES_PER_DAY
+    ? days
+    : `${days} ${shortBand(row.startMinute, row.endMinute)}`
+
+// The price grid (PRC-2): one row per day set and band, one column per customer group (default first); a tap on a
+// row label edits it (G4). An archived list shows the prices as text.
+export const PriceGrid = ({
+  control,
+  columns,
+  defaultGroup,
+  unit,
+  readOnly,
+  flagMissing,
+  onEditRow,
+  onAddBand,
+  onAddDaySet,
+}: PriceGridProps) => {
+  const { t, i18n } = useTranslation()
+  const { currency } = useCentre()
+  const rows = useWatch({ control, name: 'rows' })
+  return (
+    <GridColumn>
+      <TableFrame>
+        <PriceTable aria-label={t('priceLists.grid.label')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('priceLists.grid.dayTime')}</th>
+              {columns.map((group) => (
+                <th key={group.id} scope="col" className="num">
+                  {group.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const days = formatDaySet(row.weekdays, row.publicHoliday, t)
+              const label = (
+                <>
+                  <Typography variant="subtitle1" component={readOnly ? 'p' : 'span'}>
+                    {days}
+                  </Typography>
+                  <Typography variant="caption" component={readOnly ? 'p' : 'span'}>
+                    {formatBand(row.startMinute, row.endMinute, t)}
+                  </Typography>
+                </>
+              )
+              return (
+                <tr key={row.key}>
+                  <td>
+                    {readOnly ? (
+                      label
+                    ) : (
+                      <RowLabel
+                        aria-label={t('priceLists.grid.editRow', { row: rowName(row, days) })}
+                        onClick={() => {
+                          onEditRow(index)
+                        }}
+                      >
+                        {label}
+                      </RowLabel>
+                    )}
+                  </td>
+                  {columns.map((group) => {
+                    const price = row.cells[group.id] ?? ''
+                    return readOnly ? (
+                      <td key={group.id} className="num">
+                        {price === '' ? (
+                          <span className="muted">{t('priceLists.grid.noPrice')}</span>
+                        ) : (
+                          <span className="price">{price}</span>
+                        )}
+                      </td>
+                    ) : (
+                      <td key={group.id}>
+                        <PriceCellInput
+                          control={control}
+                          row={index}
+                          groupId={group.id}
+                          label={t('priceLists.grid.cell', { row: rowName(row, days), group: group.name })}
+                          missing={flagMissing && group.id === defaultGroup.id}
+                        />
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </PriceTable>
+      </TableFrame>
+      <GridActions>
+        {!readOnly && (
+          <>
+            <Button
+              variant="text"
+              size="small"
+              startIcon={<PlusIcon />}
+              onClick={onAddBand}
+              disabled={rows.length === 0}
+            >
+              {t('priceLists.grid.addBand')}
+            </Button>
+            <Button variant="text" size="small" startIcon={<PlusIcon />} onClick={onAddDaySet}>
+              {t('priceLists.grid.addDaySet')}
+            </Button>
+          </>
+        )}
+        <Typography variant="caption" component="p">
+          {t('priceLists.grid.caption', {
+            currency: currencySymbol(currency, i18n.language),
+            unit: t(`priceLists.grid.unit.${unit}`),
+            group: defaultGroup.name,
+          })}
+        </Typography>
+      </GridActions>
+    </GridColumn>
+  )
+}

@@ -11,7 +11,8 @@
     "look": "Vzhled",
     "admin": "Správa",
     "openingHours": "Otevírací doba",
-    "customerGroups": "Skupiny zákazníků"
+    "customerGroups": "Skupiny zákazníků",
+    "priceLists": "Ceníky"
   },
   "languages": {
     "cs": "Čeština",
@@ -245,7 +246,19 @@
     "CUSTOMER_GROUP_ARCHIVED": "Skupina je archivovaná. Nejdřív ji obnovte.",
     "INVALID_GROUP_VALIDITY": "Tuto platnost nejde nastavit. Datum musí být dnes nebo později a platnost dokladu má jen skupina s ověřením na recepci.",
     "GROUP_MEMBERSHIP_OVERLAP": "Přepočet by se některému zákazníkovi překryl s jeho dalším členstvím ve skupině. Uložte změnu jen pro nové členy.",
-    "PRICING_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 20 skupin zákazníků a 30 ceníků u jednoho sportu."
+    "PRICING_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 20 skupin zákazníků a 30 ceníků u jednoho sportu.",
+    "INVALID_VAT_RATE": "Tuto sazbu DPH nelze v měně centra použít.",
+    "INVALID_PRICE_BAND": "Časové pásmo je neplatné: zadejte celé čtvrthodiny, konec po začátku a aspoň jeden den.",
+    "PRICE_ROWS_OVERLAP": "Pásma se ve stejný den nesmí překrývat.",
+    "PRICE_LIST_INCOMPLETE": "Každé časové pásmo potřebuje cenu výchozí skupiny.",
+    "PRICE_LIST_PUBLISHED": "Zveřejněný ceník už nejde měnit. Úprava vytvoří nový koncept.",
+    "PRICE_LIST_DRAFT_EXISTS": "K tomuto ceníku už existuje rozpracovaný koncept. Zveřejněte ho, nebo ho nejdřív smažte.",
+    "PRICE_LIST_SUPERSEDED": "Ceník, který koncept nahrazuje, už nejde nahradit. Načtěte ceníky znovu.",
+    "PRICE_LIST_PAST": "Ceník nemůže začít platit v minulosti ani platit jen v minulosti. Upravte data platnosti.",
+    "PRICE_LIST_OVERLAP": "Ceník se v těchto dnech překrývá s jiným zveřejněným ceníkem sportu pro stejné kurty.",
+    "PRICE_UNAVAILABLE": "Pro tento termín nemá ceník cenu.",
+    "RESOURCE_NOT_FOR_ACTIVITY": "Tento kurt pro vybraný sport neslouží.",
+    "ADD_ON_NOT_OFFERED": "Tento doplněk se k rezervaci nenabízí."
   },
   "components": {
     "select": {
@@ -971,6 +984,205 @@
       "documentNote": "Platnost dokladu zadává recepce při ověření, stávajícím ji proto nejde přepočítat.",
       "conflictCaption": "Přepočet by se některému zákazníkovi překryl s jeho dalším členstvím ve skupině",
       "loadError": "Dopad změny se nepodařilo načíst"
+    }
+  },
+  "pricing": {
+    "weekday": {
+      "1": "Po",
+      "2": "Út",
+      "3": "St",
+      "4": "Čt",
+      "5": "Pá",
+      "6": "So",
+      "7": "Ne"
+    },
+    "daySet": {
+      "holidays": "Svátky",
+      "andHolidays": "svátky"
+    },
+    "band": {
+      "allDay": "celý den"
+    },
+    "preview": {
+      "reason": {
+        "no_price_list": "Ceník pro tento den nebo kurt neplatí.",
+        "no_price_row": "Pro tento termín nemá ceník žádné časové pásmo.",
+        "no_price": "Pro tento termín chybí cena výchozí skupiny."
+      }
+    }
+  },
+  "priceLists": {
+    "title": "Ceníky",
+    "caption": "Ceny jsou včetně DPH",
+    "publish": "Zveřejnit změny",
+    "sport": "Sport",
+    "list": "Ceník (období)",
+    "loadError": "Ceníky se nepodařilo načíst.",
+    "noEnd": "bez konce",
+    "noEndAction": "Bez konce",
+    "state": {
+      "draft": "Koncept",
+      "dirty": "Koncept · neuložené změny",
+      "published": "Zveřejněno",
+      "archived": "Archivováno"
+    },
+    "saveDraft": "Uložit koncept",
+    "new": "Nový ceník",
+    "menu": "Další akce s ceníkem",
+    "closedTail": "Ukončené a archivované ({{count}})",
+    "deleteDraft": "Smazat koncept",
+    "archive": "Archivovat ceník",
+    "empty": {
+      "noList": "{{activity}} zatím nemá žádný ceník.",
+      "noActivity": "Zatím tu není žádný sport.",
+      "toResources": "Přejít na Sporty a kurty"
+    },
+    "header": {
+      "name": "Název",
+      "vat": "Sazba DPH",
+      "validFrom": "Platí od",
+      "validTo": "Platí do",
+      "previously": "Dříve: {{date}}",
+      "unit": "Cena se zadává",
+      "validToBeforeFrom": "Konec platnosti musí být po jejím začátku."
+    },
+    "unit": {
+      "per_hour": "za hodinu",
+      "per_slot": "za slot"
+    },
+    "courts": {
+      "title": "Platí pro kurty",
+      "type": "Typ kurtu",
+      "any": "Všechny",
+      "indoor": "Kryté",
+      "outdoor": "Venkovní",
+      "surface": "Povrch",
+      "anySurface": "Jakýkoli",
+      "matching": "Odpovídající kurty: {{courts}}",
+      "none": "Žádný kurt tomuto výběru neodpovídá."
+    },
+    "grid": {
+      "label": "Ceny podle dnů, času a skupin",
+      "dayTime": "Dny a čas",
+      "addBand": "Přidat časové pásmo",
+      "addDaySet": "Přidat sadu dnů",
+      "caption": "{{currency}} {{unit}} · prázdná buňka = cena skupiny „{{group}}“",
+      "unit": {
+        "per_hour": "za hodinu",
+        "per_slot": "za slot"
+      },
+      "cell": "{{row}}, {{group}}",
+      "editRow": "Upravit pásmo {{row}}",
+      "noPrice": "—",
+      "priceInvalid": "Zadejte cenu jako 300 nebo 12,50."
+    },
+    "band": {
+      "editTitle": "Upravit pásmo",
+      "addBandTitle": "Přidat časové pásmo",
+      "addDaySetTitle": "Přidat sadu dnů",
+      "days": "Dny",
+      "daySet": "Sada dnů",
+      "from": "Od",
+      "to": "Do",
+      "note": "Pásma se ve stejný den nesmí překrývat.",
+      "noteEdit": "Pásma se ve stejný den nesmí překrývat. Čas mimo pásma nemá cenu.",
+      "delete": "Smazat pásmo",
+      "apply": "Použít",
+      "add": "Přidat",
+      "daysRequired": "Vyberte aspoň jeden den.",
+      "timeInvalid": "Zadejte čas jako 7:00, po čtvrthodinách.",
+      "endBeforeStart": "Konec musí být po začátku.",
+      "overlap": "Pásmo se překrývá s jiným pásmem ve stejný den."
+    },
+    "surcharges": {
+      "title": "Příplatky",
+      "add": "Přidat příplatek",
+      "empty": "Tento ceník nemá žádné příplatky. Například osvětlení +50 Kč za hodinu po 18:00 u venkovních kurtů.",
+      "amount": {
+        "per_hour": "+{{amount}}/h",
+        "per_booking": "+{{amount}} za rezervaci"
+      },
+      "from": "od {{time}}",
+      "on": {
+        "indoor": "kryté",
+        "outdoor": "venkovní",
+        "floodlit": "s osvětlením"
+      }
+    },
+    "surcharge": {
+      "addTitle": "Přidat příplatek",
+      "editTitle": "Upravit příplatek",
+      "name": "Název",
+      "amount": "Částka",
+      "unit": "Účtovat",
+      "per_hour": "za hodinu",
+      "per_booking": "za rezervaci",
+      "holidayHint": "Ve vybrané dny platí i ve svátek. Se Svátky platí navíc v každý svátek.",
+      "floodlit": "Jen kurty s osvětlením",
+      "note": "Příplatek platí stejně pro všechny skupiny zákazníků.",
+      "delete": "Smazat"
+    },
+    "preview": {
+      "title": "Náhled ceny",
+      "slot": "Termín",
+      "date": "Datum",
+      "start": "Začátek",
+      "length": "Délka",
+      "minutes": "{{count}} min",
+      "court": "Kurt",
+      "group": "Skupina zákazníka",
+      "pays": "Zákazník zaplatí",
+      "unpriced": "Bez ceny",
+      "band_one": "pásmo {{bands}}",
+      "band_few": "pásma {{bands}}",
+      "band_many": "pásma {{bands}}",
+      "band_other": "pásma {{bands}}",
+      "surcharge": "příplatek {{name}} {{amount}}",
+      "vat": "v tom DPH {{rate}}"
+    },
+    "notes": {
+      "lowest": "Kdo patří do více skupin, platí <b>nejnižší</b> cenu.",
+      "slots": "Rezervace přes dvě pásma se počítá po slotech. Zveřejněné změny se nedotknou už vytvořených rezervací."
+    },
+    "newDialog": {
+      "title": "Nový ceník · {{activity}}",
+      "basedOn": "Vycházet z",
+      "empty": "Prázdný ceník",
+      "basedOnHint": "Zkopíruje pásma, ceny i příplatky. Nebo zvolte Prázdný ceník.",
+      "note": "Ceník vznikne jako koncept. Platit začne až po zveřejnění.",
+      "create": "Vytvořit koncept",
+      "vatRequired": "Vyberte sazbu DPH."
+    },
+    "publishDialog": {
+      "title": "Zveřejnit ceník · {{name}}",
+      "from": "Ceník platí od {{date}}. Už vytvořené rezervace si ponechají svou cenu.",
+      "ends": "Ceník {{name}} skončí {{date}}.",
+      "replaces": "Ceník {{name}} tím přestane platit.",
+      "confirm": "Zveřejnit"
+    },
+    "confirm": {
+      "delete": {
+        "title": "Smazat koncept · {{name}}",
+        "body": "Koncept se smaže. Zveřejněných ceníků se to nedotkne.",
+        "confirm": "Smazat koncept"
+      },
+      "archive": {
+        "title": "Archivovat ceník · {{name}}",
+        "body": "Ceník přestane platit pro nové rezervace a obnovit už nepůjde. Už vytvořené rezervace si ponechají svou cenu.",
+        "confirm": "Archivovat"
+      }
+    },
+    "problem": {
+      "endsEarly": "Nový ceník musí platit aspoň do {{date}}, jako ceník, který nahrazuje.",
+      "endsEarlyOpen": "Nový ceník musí platit bez konce, jako ceník, který nahrazuje.",
+      "filterChanged": "Nový ceník musí platit pro stejné kurty jako ceník, který nahrazuje."
+    },
+    "toast": {
+      "saved": "Koncept {{name}} je uložený.",
+      "created": "Koncept {{name}} je vytvořený.",
+      "published": "Ceník {{name}} je zveřejněný.",
+      "deleted": "Koncept {{name}} je smazaný.",
+      "archived": "Ceník {{name}} je archivovaný."
     }
   }
 }
