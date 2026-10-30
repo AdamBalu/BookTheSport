@@ -9,6 +9,7 @@ import { OPENING_HOURS_TAG, PUBLIC_PATH } from '../../src/catalogue/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
+import { freezeDate } from '../utils/clock.utils'
 
 const PUBLIC_HOURS = `/${OPENING_HOURS_TAG}/${PUBLIC_PATH}`
 const PUBLIC_HEADERS = { 'cache-control': 'private, no-cache', vary: 'Host, X-Forwarded-Host' }
@@ -16,6 +17,8 @@ const JIH = CENTRE_IDS.jih
 const PRAGUE = 'Europe/Prague'
 /** Every exception a test adds carries this reason prefix, so `afterEach` can remove exactly those. */
 const TEST_REASON = 'T4 '
+/** Wednesday 2026-11-04, 12:00 in Prague and Bratislava: "today" never straddles a local midnight while the spec runs. */
+const NOW = '2026-11-04T11:00:00.000Z'
 
 const H = (hour: number): number => hour * 60
 /** jih's seeded week (design §9): Po–Pá 7:00–22:00, So–Ne 8:00–22:00. */
@@ -39,6 +42,7 @@ describe('PublicOpeningHoursController', () => {
   let today: string
 
   beforeAll(async () => {
+    freezeDate(NOW)
     app = await createTestApp()
     db = await seedTestCentres(app)
   })
@@ -46,6 +50,7 @@ describe('PublicOpeningHoursController', () => {
   beforeEach(async () => {
     await seedCatalogue(db)
     today = todayIn(PRAGUE)
+    expect(today).toBe('2026-11-04')
   })
 
   afterEach(async () => {
@@ -54,6 +59,7 @@ describe('PublicOpeningHoursController', () => {
 
   afterAll(async () => {
     await app.close()
+    jest.useRealTimers()
   })
 
   const getPublic = (slug: string) => request(app.getHttpServer()).get(centreUrl(slug, PUBLIC_HOURS))

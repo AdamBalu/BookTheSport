@@ -23,30 +23,53 @@ import { addDays, datesBetween, instantAt, isInSeason, todayIn, weekdayOf } from
 const DAY_END_MINUTE = 1440
 const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7]
 
-/** `YYYY-MM-DD` strings order like the dates they name. */
-const covers = (exception: AvailabilityException, date: LocalDate): boolean =>
-  exception.dateFrom <= date && date <= exception.dateTo
+type Closure = AvailabilityInput['closures'][number]
 
-const exceptionOn = (
-  input: AvailabilityInput,
-  resourceId: string | null,
-  date: LocalDate,
-): AvailabilityException | undefined =>
-  input.exceptions.find((exception) => exception.resourceId === resourceId && covers(exception, date))
+/**
+ * The inputs grouped by scope (null: the centre) once per call, schedules newest first, and `instantAt` memoised per
+ * (date, minute): a 31-day window over 200 resources converts the same few minutes thousands of times (design §13).
+ */
+interface Index {
+  exceptions: Map<string | null, AvailabilityException[]>
+  schedules: Map<string | null, AvailabilitySchedule[]>
+  closures: Map<string, Closure[]>
+  instant: (date: LocalDate, minute: number) => Date
+}
+
+function groupBy<T, K>(items: readonly T[], key: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>()
+  for (const item of items) {
+    const group = groups.get(key(item))
+    if (group) group.push(item)
+    else groups.set(key(item), [item])
+  }
+  return groups
+}
+
+function indexOf(input: AvailabilityInput, tz: string): Index {
+  const schedules = groupBy(input.schedules, (schedule) => schedule.resourceId)
+  for (const group of schedules.values()) group.sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1))
+  const instants = new Map<string, Date>()
+  return {
+    exceptions: groupBy(input.exceptions, (exception) => exception.resourceId),
+    schedules,
+    closures: groupBy(input.closures, (closure) => closure.resourceId),
+    instant: (date, minute) => {
+      const key = `${date}@${String(minute)}`
+      let instant = instants.get(key)
+      if (!instant) instants.set(key, (instant = instantAt(date, minute, tz)))
+      return instant
+    },
+  }
+}
+
+/** `YYYY-MM-DD` strings order like the dates they name. */
+const exceptionOn = (index: Index, resourceId: string | null, date: LocalDate): AvailabilityException | undefined =>
+  index.exceptions.get(resourceId)?.find((exception) => exception.dateFrom <= date && date <= exception.dateTo)
 
 /** The scope's version in force on `date`: the latest `validFrom` ≤ `date`. */
-function scheduleInForce(
-  input: AvailabilityInput,
-  resourceId: string | null,
-  date: LocalDate,
-): AvailabilitySchedule | undefined {
-  let found: AvailabilitySchedule | undefined
-  for (const schedule of input.schedules) {
-    if (schedule.resourceId !== resourceId || schedule.validFrom > date) continue
-    if (!found || schedule.validFrom > found.validFrom) found = schedule
-  }
-  return found
-}
+const scheduleInForce = (index: Index, resourceId: string | null, date: LocalDate): AvailabilitySchedule | undefined =>
+  index.schedules.get(resourceId)?.find((schedule) => schedule.validFrom <= date)
 
 /** An ISO weekday's ranges in a version, by opening; a weekday without rows is closed. */
 const weekdayRanges = (schedule: AvailabilitySchedule, weekday: number): MinuteRange[] =>
@@ -58,21 +81,21 @@ const weekdayRanges = (schedule: AvailabilitySchedule, weekday: number): MinuteR
 const exceptionRanges = (exception: AvailabilityException): MinuteRange[] => (exception.range ? [exception.range] : [])
 
 /** Precedence 2–5: the resource's exception, the centre's exception, the resource's version, the centre's version. */
-function resourceRanges(input: AvailabilityInput, resourceId: string, date: LocalDate): MinuteRange[] {
-  const exception = exceptionOn(input, resourceId, date) ?? exceptionOn(input, null, date)
+function resourceRanges(index: Index, resourceId: string, date: LocalDate): MinuteRange[] {
+  const exception = exceptionOn(index, resourceId, date) ?? exceptionOn(index, null, date)
   if (exception) return exceptionRanges(exception)
-  const own = scheduleInForce(input, resourceId, date)
+  const own = scheduleInForce(index, resourceId, date)
   if (own && !own.usesCentreHours) return weekdayRanges(own, weekdayOf(date))
-  const centre = scheduleInForce(input, null, date)
+  const centre = scheduleInForce(index, null, date)
   return centre ? weekdayRanges(centre, weekdayOf(date)) : []
 }
 
 /** Minute ranges as instants; a range that falls wholly into a spring-forward gap is empty and dropped. */
-const toInstants = (date: LocalDate, ranges: MinuteRange[], tz: string): InstantRange[] =>
+const toInstants = (index: Index, date: LocalDate, ranges: MinuteRange[]): InstantRange[] =>
   ranges
     .map((range) => ({
-      startsAt: instantAt(date, range.opensMinute, tz),
-      endsAt: instantAt(date, range.closesMinute, tz),
+      startsAt: index.instant(date, range.opensMinute),
+      endsAt: index.instant(date, range.closesMinute),
     }))
     .filter((range) => range.startsAt < range.endsAt)
 
@@ -123,11 +146,9 @@ function customerLastDate(input: AvailabilityInput, query: AvailabilityQuery, tz
   return addDays(todayIn(tz, query.now), activity?.horizonDays ?? 0)
 }
 
-function dayClosures(input: AvailabilityInput, resourceId: string, day: InstantRange): DayClosure[] {
-  return input.closures
-    .filter(
-      (closure) => closure.resourceId === resourceId && closure.startsAt < day.endsAt && closure.endsAt > day.startsAt,
-    )
+function dayClosures(index: Index, resourceId: string, day: InstantRange): DayClosure[] {
+  return (index.closures.get(resourceId) ?? [])
+    .filter((closure) => closure.startsAt < day.endsAt && closure.endsAt > day.startsAt)
     .map((closure) => ({
       closureId: closure.id,
       reasonKind: closure.reasonKind,
@@ -146,14 +167,15 @@ export function resolveAvailability(
   query: AvailabilityQuery,
   tz: string,
 ): ResourceDayAvailability[] {
+  const index = indexOf(input, tz)
   const resources = eligibleResources(input, query)
   const lastDate = customerLastDate(input, query, tz)
   return datesBetween(query.from, query.to).flatMap((date) => {
-    const day = { startsAt: instantAt(date, 0, tz), endsAt: instantAt(date, DAY_END_MINUTE, tz) }
+    const day = { startsAt: index.instant(date, 0), endsAt: index.instant(date, DAY_END_MINUTE) }
     return resources.map((resource) => {
       const inSeason = isInSeason(date, resource.seasonStartMmdd, resource.seasonEndMmdd)
-      const open = inSeason ? toInstants(date, resourceRanges(input, resource.id, date), tz) : []
-      const closures = dayClosures(input, resource.id, day)
+      const open = inSeason ? toInstants(index, date, resourceRanges(index, resource.id, date)) : []
+      const closures = dayClosures(index, resource.id, day)
       const bookable = subtract(open, closures)
       const forCustomer = lastDate === null ? bookable : date > lastDate ? [] : notBefore(bookable, query.now)
       return { resourceId: resource.id, date, inSeason, open, closures, bookable: forCustomer }
@@ -161,21 +183,25 @@ export function resolveAvailability(
   })
 }
 
-/** The centre's hours on `date` (precedence 3 and 5): its exception, else its version in force. No resource data. */
-export function resolveCentreDay(input: AvailabilityInput, date: LocalDate, tz: string): CentreDay {
-  const exception = exceptionOn(input, null, date)
-  const schedule = scheduleInForce(input, null, date)
+/**
+ * The centre's own hours on `date` (precedence 3 and 5: its exception, else its version in force) and the weekly hours
+ * of that version, ISO weekdays 1–7 ([] when it has none): the public hours card. No resource data.
+ */
+export function resolveCentreHours(
+  input: AvailabilityInput,
+  date: LocalDate,
+  tz: string,
+): { day: CentreDay; week: { weekday: number; ranges: MinuteRange[] }[] } {
+  const index = indexOf(input, tz)
+  const exception = exceptionOn(index, null, date)
+  const schedule = scheduleInForce(index, null, date)
   const ranges = exception ? exceptionRanges(exception) : schedule ? weekdayRanges(schedule, weekdayOf(date)) : []
   return {
-    date,
-    ranges: toInstants(date, ranges, tz),
-    exception: exception ? { kind: exception.kind, reason: exception.reason } : null,
+    day: {
+      date,
+      ranges: toInstants(index, date, ranges),
+      exception: exception ? { kind: exception.kind, reason: exception.reason } : null,
+    },
+    week: schedule ? ISO_WEEKDAYS.map((weekday) => ({ weekday, ranges: weekdayRanges(schedule, weekday) })) : [],
   }
-}
-
-/** The weekly hours of the centre's version in force on `date`, ISO weekdays 1–7; [] when it has none. */
-export function centreWeekOn(input: AvailabilityInput, date: LocalDate): { weekday: number; ranges: MinuteRange[] }[] {
-  const schedule = scheduleInForce(input, null, date)
-  if (!schedule) return []
-  return ISO_WEEKDAYS.map((weekday) => ({ weekday, ranges: weekdayRanges(schedule, weekday) }))
 }

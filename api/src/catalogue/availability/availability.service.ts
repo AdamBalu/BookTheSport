@@ -9,7 +9,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { AvailabilityDto, AvailabilityQueryDto } from './availability.dto'
 import { AvailabilityMapper } from './availability.mapper'
-import { centreWeekOn, resolveAvailability, resolveCentreDay } from './availability.resolver'
+import { resolveAvailability, resolveCentreHours } from './availability.resolver'
 import {
   AvailabilityActivity,
   AvailabilityInput,
@@ -18,7 +18,7 @@ import {
   MinuteRange,
   ResourceDayAvailability,
 } from './availability.types'
-import { datesBetween, fromLocalDate, instantAt, LocalDate, toLocalDate } from './local-time'
+import { datesBetween, daysBetween, fromLocalDate, instantAt, LocalDate, toLocalDate } from './local-time'
 
 /** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -29,6 +29,13 @@ const DAY_END_MINUTE = 1440
 
 const invalidWindow = (message: string) =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_TIME_WINDOW, message)
+
+/** Bounds a window before any list of its dates is built: `0100-01-01`…`9999-12-31` must not cost 3.6 M strings. */
+function assertWindow(from: LocalDate, to: LocalDate): void {
+  const span = daysBetween(from, to)
+  if (span < 0) throw invalidWindow('The window must not end before it starts.')
+  if (span + 1 > MAX_DAYS) throw invalidWindow(`The window must span at most ${String(MAX_DAYS)} days.`)
+}
 
 /** A row's nullable hours as the resolver's range: both set, or closed all day. */
 const rangeOf = (row: { opensMinute: number | null; closesMinute: number | null }): MinuteRange | null =>
@@ -77,27 +84,33 @@ export class AvailabilityService {
    * (XC-3); an archived one resolves to no resources.
    */
   async resolve(tx: TenantTx, query: AvailabilityQuery): Promise<ResourceDayAvailability[]> {
-    const days = datesBetween(query.from, query.to).length
-    if (days === 0) throw invalidWindow('The window must not end before it starts.')
-    if (days > MAX_DAYS) throw invalidWindow(`The window must span at most ${String(MAX_DAYS)} days.`)
+    assertWindow(query.from, query.to)
     if (query.activityId !== undefined) await tx.activity.findUniqueOrThrow({ where: { id: query.activityId } })
-    for (const id of query.resourceIds ?? []) await tx.resource.findUniqueOrThrow({ where: { id } })
+    if (query.resourceIds && query.resourceIds.length > 0) {
+      const wanted = new Set(query.resourceIds)
+      const found = await tx.resource.count({ where: { id: { in: [...wanted] } } })
+      // RLS hides another centre's rows: a foreign id is as unknown as a made-up one (XC-3).
+      if (found !== wanted.size)
+        throw new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'A resource of the query was not found.')
+    }
     const input = await this.loadInput(tx, query)
     return resolveAvailability(input, query, this.timezone())
   }
 
-  /** The centre's own hours on `date` (its exception, else its version in force): the public hours card. */
-  async centreDay(tx: TenantTx, date: LocalDate): Promise<CentreDay> {
-    return resolveCentreDay(await this.loadCentreInput(tx, date, date), date, this.timezone())
-  }
-
-  /** The weekly hours of the centre's version in force on `date`, Monday first; [] when it has none. */
-  async centreWeek(tx: TenantTx, date: LocalDate): Promise<{ weekday: number; ranges: MinuteRange[] }[]> {
-    return centreWeekOn(await this.loadCentreInput(tx, date, date), date)
+  /**
+   * The centre's own hours on `date` (its exception, else its version in force) and that version's week, Monday first
+   * ([] when it has none), from one load: the public hours card.
+   */
+  async centreHours(
+    tx: TenantTx,
+    date: LocalDate,
+  ): Promise<{ day: CentreDay; week: { weekday: number; ranges: MinuteRange[] }[] }> {
+    return resolveCentreHours(await this.loadCentreInput(tx, date, date), date, this.timezone())
   }
 
   /** The dates `from`…`to` that are centre public holidays: the price-grid holiday row (PRC-2). */
   async publicHolidays(tx: TenantTx, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
+    assertWindow(from, to)
     const rows = await tx.openingException.findMany({
       where: {
         deletedAt: null,
@@ -108,8 +121,8 @@ export class AvailabilityService {
       },
       select: { dateFrom: true, dateTo: true },
     })
-    const holidays = new Set(rows.flatMap((row) => datesBetween(toLocalDate(row.dateFrom), toLocalDate(row.dateTo))))
-    return datesBetween(from, to).filter((date) => holidays.has(date))
+    const spans = rows.map((row) => ({ from: toLocalDate(row.dateFrom), to: toLocalDate(row.dateTo) }))
+    return datesBetween(from, to).filter((date) => spans.some((span) => span.from <= date && date <= span.to))
   }
 
   /** Four queries: resources with their activities, schedules with hours, exceptions, closures (design §7). */
@@ -150,7 +163,10 @@ export class AvailabilityService {
     return { ...hours, activities: [...activities.values()], resources, closures }
   }
 
-  /** The schedules in force from `from` on and the exceptions overlapping `from`…`to`: the centre's, plus the resources'. */
+  /**
+   * Per scope (the centre's, plus the resources'): the version in force on `from` and the versions starting inside the
+   * window, and the exceptions overlapping `from`…`to`.
+   */
   private async loadCentreInput(
     tx: TenantTx,
     from: LocalDate,
@@ -158,15 +174,27 @@ export class AvailabilityService {
     resourceIds: string[] = [],
   ): Promise<AvailabilityInput> {
     const scope = [{ resourceId: null }, ...(resourceIds.length > 0 ? [{ resourceId: { in: resourceIds } }] : [])]
-    const schedules = await tx.openingSchedule.findMany({
-      where: { OR: scope, validFrom: { lte: fromLocalDate(to) } },
-      select: {
-        resourceId: true,
-        validFrom: true,
-        usesCentreHours: true,
-        hours: { select: { weekday: true, opensMinute: true, closesMinute: true } },
-      },
+    const scheduleSelect = {
+      resourceId: true,
+      validFrom: true,
+      usesCentreHours: true,
+      hours: { select: { weekday: true, opensMinute: true, closesMinute: true } },
+    } as const
+    // DISTINCT ON (resource_id): `distinct` runs in SQL only when its field leads the orderBy (§7, measured).
+    const inForce = await tx.openingSchedule.findMany({
+      where: { OR: scope, validFrom: { lte: fromLocalDate(from) } },
+      select: scheduleSelect,
+      distinct: ['resourceId'],
+      orderBy: [{ resourceId: 'asc' }, { validFrom: 'desc' }],
     })
+    const later =
+      from < to
+        ? await tx.openingSchedule.findMany({
+            where: { OR: scope, validFrom: { gt: fromLocalDate(from), lte: fromLocalDate(to) } },
+            select: scheduleSelect,
+          })
+        : []
+    const schedules = [...inForce, ...later]
     const exceptions = await tx.openingException.findMany({
       where: {
         deletedAt: null,

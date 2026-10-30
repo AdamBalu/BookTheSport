@@ -28,8 +28,7 @@ export class PublicOpeningHoursService {
     const centre = this.centres.get()
     if (!centre) throw new Error('The public hours need a resolved centre (CentreScope required).')
     const today = todayIn(centre.timezone)
-    const day = await this.availability.centreDay(this.txHost.tx, today)
-    const week = await this.availability.centreWeek(this.txHost.tx, today)
+    const { day, week } = await this.availability.centreHours(this.txHost.tx, today)
     // Centre-level rows only. Explicit deletedAt: the soft-delete extension filters top-level reads only (T1 review).
     const exceptions = await this.txHost.tx.openingException.findMany({
       where: {

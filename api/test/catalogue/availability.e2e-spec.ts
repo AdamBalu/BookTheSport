@@ -13,6 +13,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
+import { freezeDate } from '../utils/clock.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
 
 const AVAILABILITY = `/${CATALOGUE_TAG}/${AVAILABILITY_PATH}`
@@ -21,6 +22,9 @@ const JIH = CENTRE_IDS.jih
 /** Every row a test adds carries this reason prefix, so `afterEach` can remove exactly those. */
 const TEST_REASON = 'T4 '
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000'
+/** Wednesday 2026-11-04, 12:00 in Prague: "today" never straddles a local midnight while the spec runs. */
+const NOW = '2026-11-04T11:00:00.000Z'
+const TODAY = '2026-11-04'
 
 interface InstantRangeBody {
   startsAt: string
@@ -72,6 +76,7 @@ describe('AvailabilityController', () => {
     ).then((rows) => rows.map((row) => row.id))
 
   beforeAll(async () => {
+    freezeDate(NOW)
     app = await createTestApp()
     db = await seedTestCentres(app)
     await seedIdentities(db)
@@ -99,6 +104,7 @@ describe('AvailabilityController', () => {
 
   afterAll(async () => {
     await app.close()
+    jest.useRealTimers()
   })
 
   const get = (query: Record<string, string>, identity: 'test-reception' | 'test-centre-admin' = 'test-reception') =>
@@ -189,6 +195,7 @@ describe('AvailabilityController', () => {
           centreUrl('jih', `${query}&resourceId=${CATALOGUE_IDS.resources.severCourt1}`),
         )
         await expectForeignCentre404(app, 'get', centreUrl('jih', `${query}&activityId=${UNKNOWN_ID}`))
+        await expectForeignCentre404(app, 'get', centreUrl('jih', `${query}&resourceId=${UNKNOWN_ID}`))
       })
 
       it('answers 503 CENTRE_SUSPENDED on a suspended centre (ADR-0033)', async () => {
@@ -216,6 +223,17 @@ describe('AvailabilityController', () => {
         })
         const longest = await availability({ from: '2027-06-01', to: '2027-07-01', activityId: ACT.padel })
         expect(longest.days).toHaveLength(31)
+      })
+
+      it('refuses a window of a century before building its dates (review: date-range DoS)', async () => {
+        const started = performance.now()
+        const res = await get({ from: '2000-01-01', to: '2100-12-31' }).expect(400)
+        expect(res.body).toEqual({
+          statusCode: 400,
+          code: 'INVALID_TIME_WINDOW',
+          message: 'The window must span at most 31 days.',
+        })
+        expect(performance.now() - started).toBeLessThan(1000)
       })
 
       it('refuses dates outside the calendar, unknown properties, a bad audience and a customer query without an activity', async () => {
@@ -338,6 +356,13 @@ describe('AvailabilityController', () => {
         expect(wednesday.get(nth(squash, 0))?.open).toEqual([
           range('2027-05-12T05:00:00.000Z', '2027-05-12T20:00:00.000Z'),
         ])
+        // One window across the change: the version in force on `from`, then the one starting inside the window.
+        const window = await availability({ from: '2027-05-10', to: '2027-05-12', resourceId: nth(squash, 0) })
+        expect(window.days.map((d) => d.resources.map((r) => r.open))).toEqual([
+          [[range('2027-05-10T04:00:00.000Z', '2027-05-10T21:00:00.000Z')]],
+          [[range('2027-05-11T04:00:00.000Z', '2027-05-11T21:00:00.000Z')]],
+          [[range('2027-05-12T05:00:00.000Z', '2027-05-12T20:00:00.000Z')]],
+        ])
       })
 
       it("5: the centre's version in force on the date; a weekday without hours and a date before any version are closed", async () => {
@@ -355,6 +380,20 @@ describe('AvailabilityController', () => {
         expect([...sunday.values()].map((resource) => resource.open)).toEqual([[], []])
         const noVersion = await day('2025-12-31', ACT.padel)
         expect([...noVersion.values()].map((resource) => resource.open)).toEqual([[], []])
+        // A centre version starting inside the window takes over on its date.
+        const padel = await resourcesOf(ACT.padel)
+        const window = await availability({ from: '2027-05-31', to: '2027-06-07', resourceId: nth(padel, 0) })
+        const nine = (date: string) => [range(`${date}T07:00:00.000Z`, `${date}T15:00:00.000Z`)]
+        expect(window.days.map((d) => nth(d.resources, 0).open)).toEqual([
+          [range('2027-05-31T05:00:00.000Z', '2027-05-31T20:00:00.000Z')],
+          nine('2027-06-01'),
+          nine('2027-06-02'),
+          nine('2027-06-03'),
+          nine('2027-06-04'),
+          nine('2027-06-05'),
+          [],
+          nine('2027-06-07'),
+        ])
       })
     })
 
@@ -474,17 +513,19 @@ describe('AvailabilityController', () => {
 
     describe('audience (RES-4)', () => {
       it('limits customers to [now, today + horizon]; staff see the whole window', async () => {
-        const today = todayIn('Europe/Prague')
-        const query = { from: today, to: addDays(today, 30), activityId: ACT.squash }
+        expect(todayIn('Europe/Prague')).toBe(TODAY)
+        const query = { from: TODAY, to: addDays(TODAY, 30), activityId: ACT.squash }
         const staff = await availability(query)
-        const asked = new Date()
         const customer = await availability({ ...query, audience: 'customer' })
         expect(customer.days.map((d) => d.date)).toEqual(staff.days.map((d) => d.date))
-        // Today: nothing before now.
-        for (const resource of nth(customer.days, 0).resources)
-          for (const bookable of resource.bookable)
-            expect(new Date(bookable.startsAt).getTime()).toBeGreaterThanOrEqual(asked.getTime() - 1000)
-        // Day 1 to day 14 (the horizon): as for staff.
+        // Today (Wednesday 7:00-22:00 CET): staff see the whole day, customers nothing before now (12:00).
+        expect(nth(nth(staff.days, 0).resources, 0).bookable).toEqual([
+          range('2026-11-04T06:00:00.000Z', '2026-11-04T21:00:00.000Z'),
+        ])
+        expect(nth(customer.days, 0).resources.map((r) => r.bookable)).toEqual(
+          squash.map(() => [range(NOW, '2026-11-04T21:00:00.000Z')]),
+        )
+        // Day 1 to day 14 (the horizon, 2026-11-18): as for staff.
         expect(customer.days.slice(1, 15)).toEqual(staff.days.slice(1, 15))
         // After the horizon: the hours still show, nothing is bookable.
         for (const [i, d] of customer.days.slice(15).entries()) {
@@ -496,14 +537,13 @@ describe('AvailabilityController', () => {
 
       it("follows the activity's own horizon", async () => {
         await inCentre(db, JIH, (tx) => tx.activity.update({ where: { id: ACT.padel }, data: { horizonDays: 2 } }))
-        const today = todayIn('Europe/Prague')
         const customer = await availability({
-          from: addDays(today, 2),
-          to: addDays(today, 3),
+          from: addDays(TODAY, 2),
+          to: addDays(TODAY, 3),
           activityId: ACT.padel,
           audience: 'customer',
         })
-        const staff = await availability({ from: addDays(today, 2), to: addDays(today, 3), activityId: ACT.padel })
+        const staff = await availability({ from: addDays(TODAY, 2), to: addDays(TODAY, 3), activityId: ACT.padel })
         expect(nth(customer.days, 0)).toEqual(nth(staff.days, 0))
         expect(nth(customer.days, 1).resources.map((r) => r.bookable)).toEqual([[], []])
       })
@@ -553,6 +593,11 @@ describe('AvailabilityController', () => {
       ])
       expect(await holidays('2026-12-25', '2026-12-25')).toEqual(['2026-12-25'])
       expect(await holidays('2026-12-27', '2026-12-31')).toEqual([])
+    })
+
+    it('refuses a window longer than 31 days before building its dates (review: date-range DoS)', async () => {
+      await expect(holidays('0100-01-01', '9999-12-31')).rejects.toMatchObject({ code: 'INVALID_TIME_WINDOW' })
+      await expect(holidays('2026-12-26', '2026-12-24')).rejects.toMatchObject({ code: 'INVALID_TIME_WINDOW' })
     })
 
     it('leaves out a soft-deleted holiday', async () => {

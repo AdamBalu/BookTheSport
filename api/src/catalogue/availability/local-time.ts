@@ -5,28 +5,23 @@
  */
 import { tzOffset } from '@date-fns/tz'
 
+import { parseCalendarDate } from '../../common/validation/local-date'
+
 /** A centre-local calendar date, `YYYY-MM-DD` (ADR-0037 draft). */
 export type LocalDate = string
 
 const MINUTE_MS = 60_000
 const DAY_MS = 86_400_000
-const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 /** February 29th of a season bound reads as February 28th in a non-leap year (design §2.2). */
 const LEAP_DAY_MMDD = 229
 const FEB_28_MMDD = 228
 
 /** UTC midnight of a local date, as a millisecond count: the arithmetic base of a wall-clock day. */
 function wallMidnight(date: LocalDate): number {
-  const match = LOCAL_DATE.exec(date)
-  if (!match) throw new Error(`${JSON.stringify(date)} is not a YYYY-MM-DD date.`)
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  // setUTCFullYear, not Date.UTC: Date.UTC reads the years 0-99 as 1900-1999.
-  const wall = new Date(0)
-  wall.setUTCFullYear(year, month - 1, day)
-  // Date rolls an out-of-range day or month over (2026-13-01 → 2027-01-01): every part must come back unchanged.
-  if (wall.getUTCFullYear() !== year || wall.getUTCMonth() !== month - 1 || wall.getUTCDate() !== day)
-    throw new Error(`${date} is not a calendar date.`)
-  return wall.getTime()
+  const parsed = parseCalendarDate(date)
+  if (parsed === 'format') throw new Error(`${JSON.stringify(date)} is not a YYYY-MM-DD date.`)
+  if (parsed === 'calendar') throw new Error(`${date} is not a calendar date.`)
+  return parsed.ms
 }
 
 const formatWallDate = (ms: number): LocalDate => new Date(ms).toISOString().slice(0, 10)
@@ -82,7 +77,12 @@ export function addDays(date: LocalDate, n: number): LocalDate {
   return formatWallDate(wallMidnight(date) + n * DAY_MS)
 }
 
-/** The local dates `from`…`to`, inclusive; empty when `from` is after `to`. */
+/** Calendar days from `from` to `to` (negative when `to` is earlier), by arithmetic: no list is built. */
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  return Math.round((wallMidnight(to) - wallMidnight(from)) / DAY_MS)
+}
+
+/** The local dates `from`…`to`, inclusive; empty when `from` is after `to`. Bound the span first (`daysBetween`). */
 export function datesBetween(from: LocalDate, to: LocalDate): LocalDate[] {
   const dates: LocalDate[] = []
   for (let ms = wallMidnight(from), end = wallMidnight(to); ms <= end; ms += DAY_MS) dates.push(formatWallDate(ms))
