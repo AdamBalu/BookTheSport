@@ -8,10 +8,10 @@ import { SectionColumn } from 'src/components/SectionColumn'
 import { useItemDialog } from 'src/components/useItemDialog'
 
 import { ContentDialogs } from './ContentDialogs'
+import { EditorAside } from './EditorAside'
+import { FlowDialogs } from './FlowDialogs'
 import { HeaderCard } from './HeaderCard'
-import { ListActionDialog } from './ListActionDialog'
 import { ListBar } from './ListBar'
-import { PreviewCard } from './PreviewCard'
 import { PriceGrid } from './PriceGrid'
 import {
   indoorValue,
@@ -22,11 +22,9 @@ import {
   surfaceValue,
   toPriceListValues,
 } from './priceList.schema'
-import { PriceListNotes } from './PriceListNotes'
-import { courtsDiffer, groupColumns, listState, matchingCourts, surfacesOf } from './priceLists.format'
+import { courtsDiffer, groupColumns, listLock, listState, matchingCourts, surfacesOf } from './priceLists.format'
 import { PriceListsHeader } from './PriceListsHeader'
 import { Cols } from './PriceListsView.styles'
-import { PublishDialog } from './PublishDialog'
 import { ReadOnlyHeaderCard } from './ReadOnlyHeaderCard'
 import { SportSelect } from './SportSelect'
 import { SurchargesCard } from './SurchargesCard'
@@ -72,9 +70,11 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
   const [band, setBand] = useState<BandTarget | null>(null)
   const surchargeDialog = useItemDialog<SurchargeValues>()
 
-  const readOnly = list.status === 'archived'
+  const lock = listLock(list, lists, today)
+  const readOnly = lock !== null
   const dirty = formState.isDirty
   const superseding = list.status === 'published' && dirty
+  const startsFromToday = superseding || (list.status === 'draft' && list.supersedesId !== null)
   const earliest = list.validFrom > today ? list.validFrom : today
   const validFrom = superseding && !formState.dirtyFields.validFrom ? earliest : values.validFrom
   const defaultGroup = columns.find((group) => group.isDefault) ?? columns[0]
@@ -84,23 +84,13 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
   const parsed = priceListSchema.safeParse(values)
   const body = parsed.success ? priceListBody(values, validFrom) : null
 
-  const {
-    publishing,
-    setPublishing,
-    action,
-    setAction,
-    flagMissing,
-    validToProblem,
-    onSave,
-    askPublish,
-    publish,
-    runAction,
-  } = useListFlow({
+  const flow = useListFlow({
     list,
     writes,
     form: { handleSubmit, getValues },
     dirty,
     validFrom,
+    earliestValidFrom: startsFromToday ? today : null,
     defaultGroupId: defaultGroup?.id,
     onList,
   })
@@ -116,8 +106,8 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
       <PriceListsHeader
         publish={{
           disabled: readOnly || values.rows.length === 0 || (list.status === 'published' && !dirty) || writes.pending,
-          pending: publishing && writes.pending,
-          onPublish: () => void askPublish(),
+          pending: flow.publishing && writes.pending,
+          onPublish: () => void flow.askPublish(),
         }}
       />
       <SportSelect
@@ -137,10 +127,16 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
         save={{
           shown: list.status === 'draft' || dirty,
           disabled: !dirty,
-          saving: writes.pending && !publishing,
-          onSave: () => void onSave(),
+          saving: writes.pending && !flow.publishing,
+          onSave: () => void flow.onSave(),
         }}
-        action={readOnly ? null : list.status === 'draft' ? 'delete' : 'archive'}
+        action={
+          lock?.kind === 'archived' || lock?.kind === 'superseded'
+            ? null
+            : list.status === 'draft'
+              ? 'delete'
+              : 'archive'
+        }
         onList={(id) => {
           guard(() => {
             onList(id)
@@ -150,7 +146,7 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
           guard(onNew)
         }}
         onAction={() => {
-          setAction(list.status === 'draft' ? 'delete' : 'archive')
+          flow.setAction(list.status === 'draft' ? 'delete' : 'archive')
         }}
       />
       <Cols>
@@ -163,13 +159,25 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
               validFrom={{
                 value: validFrom,
                 previously: superseding && validFrom !== list.validFrom ? list.validFrom : null,
-                minDate: superseding ? today : undefined,
+                minDate: startsFromToday ? today : undefined,
+                error: flow.problems.validFrom,
                 onChange: (date) => {
+                  flow.clearProblem('validFrom')
                   setValue('validFrom', date, { shouldDirty: true })
                 },
               }}
-              validToError={formState.dirtyFields.validTo ? undefined : validToProblem}
-              filter={{ shown: filterShown, surfaces, matching: matching.map((court) => court.name) }}
+              validTo={{
+                error: flow.problems.validTo,
+                onChange: () => {
+                  flow.clearProblem('validTo')
+                },
+              }}
+              filter={{
+                shown: filterShown,
+                surfaces,
+                matching: matching.map((court) => court.name),
+                error: formState.dirtyFields.indoor || formState.dirtyFields.surface ? undefined : flow.problems.filter,
+              }}
             />
           )}
           {defaultGroup && (
@@ -179,7 +187,8 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
               defaultGroup={defaultGroup}
               unit={values.unit}
               readOnly={readOnly}
-              flagMissing={flagMissing}
+              disabled={writes.pending}
+              flagMissing={flow.flagMissing}
               onEditRow={(index) => {
                 setBand({ kind: 'edit', index })
               }}
@@ -193,12 +202,17 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
           )}
           <SurchargesCard control={control} readOnly={readOnly} onEdit={surchargeDialog.show} />
         </SectionColumn>
-        {!readOnly && (
-          <SectionColumn>
-            <PreviewCard activity={activity} courts={matching} groups={columns} body={body} today={today} />
-            <PriceListNotes />
-          </SectionColumn>
-        )}
+        <EditorAside
+          lock={lock}
+          onOpen={onList}
+          preview={{ activity, courts: matching, groups: columns, body, today }}
+          basis={{
+            validFrom,
+            validTo: values.validTo,
+            weekdays: values.rows[0]?.weekdays ?? [],
+            startMinute: values.rows[0]?.startMinute ?? 0,
+          }}
+        />
       </Cols>
       <ContentDialogs
         band={band}
@@ -211,25 +225,13 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
           setBand(null)
         }}
       />
-      <PublishDialog
-        open={publishing}
+      <FlowDialogs
+        flow={flow}
         name={values.name}
+        listName={list.name}
         validFrom={validFrom}
         predecessor={predecessor}
-        publishing={writes.pending}
-        onConfirm={() => void publish()}
-        onClose={() => {
-          setPublishing(false)
-        }}
-      />
-      <ListActionDialog
-        action={action}
-        name={list.name}
         pending={writes.pending}
-        onConfirm={() => void runAction()}
-        onClose={() => {
-          setAction(null)
-        }}
       />
       <DiscardChangesDialog
         open={pendingLeave !== null}

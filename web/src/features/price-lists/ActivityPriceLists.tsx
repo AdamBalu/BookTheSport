@@ -43,15 +43,16 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
   const [listId, setListId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const summaries = lists.data?.data ?? []
-  const selected = summaries.find((list) => list.id === listId) ?? defaultList(summaries, today)
-  const list = usePriceListsGet(selected?.id ?? '', { query: { enabled: selected !== undefined } })
+  // A list just created is chosen by its id even before the sport's lists are re-read.
+  const selectedId = listId ?? defaultList(summaries, today)?.id
+  const list = usePriceListsGet(selectedId ?? '', { query: { enabled: selectedId !== undefined } })
   const sportSelect = <SportSelect activities={activities} value={activity.id} onChange={onActivity} />
   const newDialog = (
     <NewPriceListDialog
       open={creating}
       activity={activity}
       lists={summaries}
-      basedOn={selected?.id ?? null}
+      basedOn={selectedId ?? null}
       groups={groups}
       onClose={() => {
         setCreating(false)
@@ -87,7 +88,7 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
         />
       </>
     )
-  if (lists.isSuccess && !selected)
+  if (lists.isSuccess && selectedId === undefined)
     return (
       <>
         <PriceListsHeader />
@@ -104,10 +105,10 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
         {newDialog}
       </>
     )
-  if (!list.isSuccess || !selected)
+  if (!list.isSuccess)
     return (
       <>
-        <PriceListsHeader publish={{ disabled: true, pending: false, onPublish: startNew }} />
+        <PriceListsHeader publish={{ disabled: true, pending: false, onPublish: () => undefined }} />
         {sportSelect}
         <EditorSkeleton />
       </>

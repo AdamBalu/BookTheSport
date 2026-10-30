@@ -1138,7 +1138,8 @@
       "band_many": "pásma {{bands}}",
       "band_other": "pásma {{bands}}",
       "surcharge": "příplatek {{name}} {{amount}}",
-      "vat": "v tom DPH {{rate}}"
+      "vat": "v tom DPH {{rate}}",
+      "invalidForm": "Opravte chyby ve formuláři, pak se cena spočítá."
     },
     "notes": {
       "lowest": "Kdo patří do více skupin, platí <b>nejnižší</b> cenu.",
@@ -1151,7 +1152,8 @@
       "basedOnHint": "Zkopíruje pásma, ceny i příplatky. Nebo zvolte Prázdný ceník.",
       "note": "Ceník vznikne jako koncept. Platit začne až po zveřejnění.",
       "create": "Vytvořit koncept",
-      "vatRequired": "Vyberte sazbu DPH."
+      "vatRequired": "Vyberte sazbu DPH.",
+      "unitChanged": "Ceny se zkopírují beze změny – zkontrolujte je v novém jednotkovém režimu."
     },
     "publishDialog": {
       "title": "Zveřejnit ceník · {{name}}",
@@ -1175,14 +1177,23 @@
     "problem": {
       "endsEarly": "Nový ceník musí platit aspoň do {{date}}, jako ceník, který nahrazuje.",
       "endsEarlyOpen": "Nový ceník musí platit bez konce, jako ceník, který nahrazuje.",
-      "filterChanged": "Nový ceník musí platit pro stejné kurty jako ceník, který nahrazuje."
+      "filterChanged": "Nový ceník musí platit pro stejné kurty jako ceník, který nahrazuje.",
+      "validFromPast": "Upravený ceník může začít platit nejdřív dnes."
     },
     "toast": {
       "saved": "Koncept {{name}} je uložený.",
       "created": "Koncept {{name}} je vytvořený.",
       "published": "Ceník {{name}} je zveřejněný.",
       "deleted": "Koncept {{name}} je smazaný.",
-      "archived": "Ceník {{name}} je archivovaný."
+      "archived": "Ceník {{name}} je archivovaný.",
+      "invalid": "Formulář obsahuje chyby. Opravte zvýrazněná pole."
+    },
+    "lock": {
+      "archived": "Archivovaný ceník už neplatí a nejde upravit. Můžete z něj vyjít v novém ceníku.",
+      "ended": "Ceník skončil {{date}} a nejde upravit. Můžete z něj vyjít v novém ceníku.",
+      "draft": "Tento ceník se upravuje v konceptu {{name}}.",
+      "replaced": "Ceník {{name}} tento ceník nahrazuje.",
+      "open": "Otevřít {{name}}"
     }
   }
 }

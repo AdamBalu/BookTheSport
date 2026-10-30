@@ -32,7 +32,9 @@ export const slotText = (slot: Slot, court: string, locale: string, t: TFunction
     `${t(`pricing.weekday.${String(isoWeekday(slot.date))}`)} ${formatLocalDate(slot.date, locale)}`,
     `${formatMinute(slot.startMinute)}–${formatMinute(slot.startMinute + slot.minutes)}`,
     court,
-  ].join(SEPARATOR)
+  ]
+    .filter(Boolean)
+    .join(SEPARATOR)
 
 // "60 min · pásmo Po–Pá 7–15 · příplatek Osvětlení 50 Kč · v tom DPH 21 %".
 export const previewCaption = (

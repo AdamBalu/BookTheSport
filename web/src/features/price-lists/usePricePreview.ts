@@ -8,13 +8,16 @@ import type { PricePreviewRequestDto } from 'src/api/model'
 const PREVIEW_DEBOUNCE_MS = 300
 
 // PRC-9: the server prices the unsaved form for one slot; a read over the POST route, asked 300 ms after the last
-// change and keeping the last answer meanwhile (the figure glides from it).
+// change. Meanwhile the last answer stays (the figure glides from it) but `settling` says it is not the current one;
+// no request (an invalid form, no court) keeps nothing.
 export const usePricePreview = (request: PricePreviewRequestDto | null) => {
-  const key = useDebouncedValue(request === null ? '' : JSON.stringify(request), PREVIEW_DEBOUNCE_MS)
-  return useQuery({
+  const current = request === null ? '' : JSON.stringify(request)
+  const key = useDebouncedValue(current, PREVIEW_DEBOUNCE_MS)
+  const query = useQuery({
     queryKey: [...getPriceListsPreviewMutationKey(), key],
     queryFn: ({ signal }) => priceListsPreview(JSON.parse(key) as PricePreviewRequestDto, signal),
     enabled: key !== '',
-    placeholderData: keepPreviousData,
+    placeholderData: request === null ? undefined : keepPreviousData,
   })
+  return { ...query, settling: query.isPlaceholderData || key !== current }
 }

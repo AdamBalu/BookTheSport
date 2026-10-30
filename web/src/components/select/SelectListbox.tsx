@@ -60,7 +60,7 @@ export const SelectListbox = <V extends string>({
         }}
       >
         {option.icon && <span className="lead">{option.icon}</span>}
-        <OptionLabel>
+        <OptionLabel muted={option.muted === true}>
           {option.label}
           {option.disabledReason && (
             <>

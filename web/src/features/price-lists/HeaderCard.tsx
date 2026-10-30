@@ -20,16 +20,22 @@ import type { CourtSurface, PriceUnit } from 'src/api/model'
 
 type HeaderCardProps = {
   control: Control<PriceListValues>
-  validFrom: { value: string; previously: string | null; minDate?: string; onChange: (date: string) => void }
-  validToError?: string
-  filter: { shown: boolean; surfaces: readonly CourtSurface[]; matching: readonly string[] }
+  validFrom: {
+    value: string
+    previously: string | null
+    minDate?: string
+    error?: string
+    onChange: (date: string) => void
+  }
+  validTo: { error?: string; onChange: () => void }
+  filter: { shown: boolean; surfaces: readonly CourtSurface[]; matching: readonly string[]; error?: string }
 }
 
 const UNITS = ['per_hour', 'per_slot'] as const satisfies PriceUnit[]
 
 // The list's header card: Název, Sazba DPH, Platí od (with "Dříve: …" on an edited published list), Platí do (empty
 // = no end), "Cena se zadává", and "Platí pro kurty" when the sport's courts differ (G3).
-export const HeaderCard = ({ control, validFrom, validToError, filter }: HeaderCardProps) => {
+export const HeaderCard = ({ control, validFrom, validTo, filter }: HeaderCardProps) => {
   const { t, i18n } = useTranslation()
   const { currency, timezone } = useCentre()
   return (
@@ -54,6 +60,7 @@ export const HeaderCard = ({ control, validFrom, validToError, filter }: HeaderC
             minDate={validFrom.minDate}
             timezone={timezone}
             onSurface
+            error={validFrom.error}
           />
           {validFrom.previously && (
             <Typography variant="caption" component="p">
@@ -68,15 +75,19 @@ export const HeaderCard = ({ control, validFrom, validToError, filter }: HeaderC
             <DatePickerField
               label={t('priceLists.header.validTo')}
               value={field.value}
-              onChange={field.onChange}
+              onChange={(date) => {
+                validTo.onChange()
+                field.onChange(date)
+              }}
               minDate={validFrom.value}
               timezone={timezone}
               onSurface
-              error={fieldState.error?.message ? t(fieldState.error.message) : validToError}
+              error={fieldState.error?.message ? t(fieldState.error.message) : validTo.error}
               clear={{
                 label: t('priceLists.noEndAction'),
                 emptyText: t('priceLists.noEnd'),
                 onClear: () => {
+                  validTo.onChange()
                   field.onChange('')
                 },
               }}
@@ -107,7 +118,13 @@ export const HeaderCard = ({ control, validFrom, validToError, filter }: HeaderC
           <Divider />
           <FieldStack>
             <Typography variant="subtitle1">{t('priceLists.courts.title')}</Typography>
-            <CourtFilterFields control={control} indoor="indoor" surface="surface" surfaces={filter.surfaces} />
+            <CourtFilterFields
+              control={control}
+              indoor="indoor"
+              surface="surface"
+              surfaces={filter.surfaces}
+              error={filter.error}
+            />
             <Typography variant="caption" component="p">
               {filter.matching.length > 0
                 ? t('priceLists.courts.matching', { courts: filter.matching.join(', ') })

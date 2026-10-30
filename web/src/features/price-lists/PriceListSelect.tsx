@@ -59,7 +59,7 @@ const ListOptions = ({ label, options, value, sheet, onPick }: ListOptionsProps)
 }
 
 // G1 "Ceník (období)": the open lists with their dates and state; ended and archived ones behind
-// "Ukončené a archivované (N)" (open from the start when the list on screen is one of them).
+// "Ukončené a archivované (N)", muted (open at first when the list on screen is one of them, and it still folds).
 export const PriceListSelect = ({ lists, value, today, onChange }: PriceListSelectProps) => {
   const { t, i18n } = useTranslation()
   const sheet = useSheetLayout()
@@ -76,9 +76,8 @@ export const PriceListSelect = ({ lists, value, today, onChange }: PriceListSele
     }
   }
   const open = lists.filter((list) => !isClosed(list, today)).map(option)
-  const closed = lists.filter((list) => isClosed(list, today)).map(option)
+  const closed = lists.filter((list) => isClosed(list, today)).map((list) => ({ ...option(list), muted: true }))
   const current = lists.find((list) => list.id === value)
-  const tailShown = tailOpen || closed.some((entry) => entry.value === value)
   const close = () => {
     setAnchorEl(null)
   }
@@ -96,7 +95,7 @@ export const PriceListSelect = ({ lists, value, today, onChange }: PriceListSele
         icon={<CalendarIcon />}
         text={current?.name}
         onClick={(event: MouseEvent<HTMLElement>) => {
-          setTailOpen(false)
+          setTailOpen(closed.some((entry) => entry.value === value))
           setAnchorEl(event.currentTarget)
         }}
       />
@@ -109,7 +108,7 @@ export const PriceListSelect = ({ lists, value, today, onChange }: PriceListSele
               <TailButton
                 variant="text"
                 size="small"
-                aria-expanded={tailShown}
+                aria-expanded={tailOpen}
                 endIcon={<ChevronDownIcon />}
                 onClick={() => {
                   setTailOpen((shown) => !shown)
@@ -117,7 +116,7 @@ export const PriceListSelect = ({ lists, value, today, onChange }: PriceListSele
               >
                 {t('priceLists.closedTail', { count: closed.length })}
               </TailButton>
-              {tailShown && (
+              {tailOpen && (
                 <ListOptions
                   label={t('priceLists.closedTail', { count: closed.length })}
                   options={closed}

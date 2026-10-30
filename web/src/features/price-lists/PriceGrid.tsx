@@ -1,9 +1,11 @@
-import { type Control, useWatch } from 'react-hook-form'
+import { useId } from 'react'
+import { type Control, useFormState, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { TableFrame } from 'src/components/DataTable.styles'
+import { ErrorText } from 'src/components/form/FormTextField.styles'
 import { PlusIcon } from 'src/components/icons/icons'
 import { formatBand, formatDaySet, shortBand } from 'src/utils/daySet'
 import { currencySymbol } from 'src/utils/money'
@@ -22,6 +24,7 @@ type PriceGridProps = {
   defaultGroup: CustomerGroupDto
   unit: PriceUnit
   readOnly: boolean
+  disabled: boolean
   flagMissing: boolean
   onEditRow: (index: number) => void
   onAddBand: () => void
@@ -42,6 +45,7 @@ export const PriceGrid = ({
   defaultGroup,
   unit,
   readOnly,
+  disabled,
   flagMissing,
   onEditRow,
   onAddBand,
@@ -50,6 +54,9 @@ export const PriceGrid = ({
   const { t, i18n } = useTranslation()
   const { currency } = useCentre()
   const rows = useWatch({ control, name: 'rows' })
+  const { errors } = useFormState({ control, name: 'rows' })
+  const errorId = useId()
+  const priceInvalid = errors.rows !== undefined
   return (
     <GridColumn>
       <TableFrame>
@@ -79,7 +86,7 @@ export const PriceGrid = ({
               )
               return (
                 <tr key={row.key}>
-                  <td>
+                  <th scope="row">
                     {readOnly ? (
                       label
                     ) : (
@@ -92,7 +99,7 @@ export const PriceGrid = ({
                         {label}
                       </RowLabel>
                     )}
-                  </td>
+                  </th>
                   {columns.map((group) => {
                     const price = row.cells[group.id] ?? ''
                     return readOnly ? (
@@ -111,6 +118,8 @@ export const PriceGrid = ({
                           groupId={group.id}
                           label={t('priceLists.grid.cell', { row: rowName(row, days), group: group.name })}
                           missing={flagMissing && group.id === defaultGroup.id}
+                          disabled={disabled}
+                          errorId={errorId}
                         />
                       </td>
                     )
@@ -121,6 +130,11 @@ export const PriceGrid = ({
           </tbody>
         </PriceTable>
       </TableFrame>
+      {priceInvalid && (
+        <ErrorText id={errorId} role="alert">
+          {t('priceLists.grid.priceInvalid')}
+        </ErrorText>
+      )}
       <GridActions>
         {!readOnly && (
           <>

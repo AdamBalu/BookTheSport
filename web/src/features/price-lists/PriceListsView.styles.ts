@@ -7,6 +7,7 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 import { DataTable } from 'src/components/DataTable.styles'
 import { Chips } from 'src/components/PillChip.styles'
 import { PopoverBody } from 'src/components/select/AppSelect.styles'
+import { visuallyHidden } from 'src/components/visuallyHidden'
 
 const { priceLists } = mockupTokens
 
@@ -54,7 +55,16 @@ export const GridActions = styled('div')(({ theme }) => ({
 
 // Mockup .table with th.num and the 150 px "Dny a čas" column; read-only cells end-aligned in tabular figures.
 export const PriceTable = styled(DataTable)(({ theme }) => ({
-  '& th:first-of-type': { width: priceLists.dayColumn },
+  '& thead th:first-of-type': { width: priceLists.dayColumn },
+  // The row's day set and band head its row (th scope="row") but read as a body cell.
+  '& tbody th': {
+    padding: theme.spacing(6, 7),
+    fontSize: 'inherit',
+    fontWeight: 'inherit',
+    color: 'inherit',
+    verticalAlign: 'middle',
+  },
+  '& tr:last-of-type th': { borderBottom: 'none' },
   '& th.num, & td.num': { textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
   '& td .muted': { color: theme.vars.palette.text.secondary },
   '& td .price': { fontWeight: tokens.type.label.weight },
@@ -140,7 +150,7 @@ export const PreviewResult = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(2),
-  '& .unpriced': { color: theme.vars.palette.text.secondary },
+  '& .muted': { color: theme.vars.palette.text.secondary },
 }))
 
 // Mockup .row: the search icon in the accent before "Náhled ceny".
@@ -150,3 +160,14 @@ export const PreviewTitle = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
   '& > svg': { color: theme.vars.palette.accentInk },
 }))
+
+// The lock note's text with its action under it.
+export const LockNoteText = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: theme.spacing(2),
+}))
+
+// The preview's settled result for screen readers (the animated figure is hidden from them).
+export const LiveText = styled('span')(visuallyHidden)

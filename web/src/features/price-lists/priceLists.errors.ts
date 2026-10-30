@@ -12,7 +12,7 @@ const OPEN_END = 'open'
 const endsEarly = z.tuple([z.literal('ends_early'), z.iso.date(), z.union([z.iso.date(), z.literal(OPEN_END)])])
 const filterChanged = z.tuple([z.literal('filter_changed')])
 
-export type SupersedeProblem = { field: 'validTo' | 'indoor'; message: string }
+export type SupersedeProblem = { field: 'validTo' | 'filter'; message: string }
 
 // The supersede rule a publish broke, as the copy of the field it concerns; null for any other error.
 export const supersedeProblem = (error: unknown, t: TFunction, locale: string): SupersedeProblem | null => {
@@ -30,6 +30,6 @@ export const supersedeProblem = (error: unknown, t: TFunction, locale: string): 
     }
   }
   return filterChanged.safeParse(details).success
-    ? { field: 'indoor', message: t('priceLists.problem.filterChanged') }
+    ? { field: 'filter', message: t('priceLists.problem.filterChanged') }
     : null
 }

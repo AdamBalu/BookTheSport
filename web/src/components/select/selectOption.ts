@@ -8,6 +8,8 @@ export type AppSelectOption<V extends string = string> = {
   icon?: ReactNode
   adornment?: ReactNode
   tooltip?: string
+  // A label that reads as no longer current (an ended or archived item), muted as the mockup's .lbl.muted.
+  muted?: boolean
 }
 
 export const SEARCH_THRESHOLD = 10

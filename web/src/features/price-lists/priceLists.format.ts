@@ -103,3 +103,26 @@ export const surchargeCaption = (surcharge: SaveSurchargeDto, t: TFunction) => {
     .filter(Boolean)
     .join(SEPARATOR)
 }
+
+// Why a list on screen cannot be edited: archived, ended, or a successor (a draft or a later list) already replaces it.
+export type ListLock =
+  { kind: 'archived' } | { kind: 'ended'; validTo: string } | { kind: 'superseded'; successor: PriceListSummaryDto }
+
+export const listLock = (
+  list: PriceListSummaryDto,
+  lists: readonly PriceListSummaryDto[],
+  today: string,
+): ListLock | null => {
+  if (list.status === 'archived') return { kind: 'archived' }
+  if (list.status !== 'published') return null
+  const successor = lists.find((entry) => entry.id === list.supersededById)
+  if (successor) return { kind: 'superseded', successor }
+  return list.validTo !== null && list.validTo < today ? { kind: 'ended', validTo: list.validTo } : null
+}
+
+export const lockText = (lock: ListLock, t: TFunction, locale: string) => {
+  if (lock.kind === 'archived') return t('priceLists.lock.archived')
+  if (lock.kind === 'ended') return t('priceLists.lock.ended', { date: formatLocalDate(lock.validTo, locale, true) })
+  const key = lock.successor.status === 'draft' ? 'priceLists.lock.draft' : 'priceLists.lock.replaced'
+  return t(key, { name: lock.successor.name })
+}

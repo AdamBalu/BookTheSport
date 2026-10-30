@@ -1114,7 +1114,8 @@
       "band_one": "band {{bands}}",
       "band_other": "bands {{bands}}",
       "surcharge": "surcharge {{name}} {{amount}}",
-      "vat": "incl. VAT {{rate}}"
+      "vat": "incl. VAT {{rate}}",
+      "invalidForm": "Fix the errors in the form to see the price."
     },
     "notes": {
       "lowest": "A customer in several groups pays the <b>lowest</b> price.",
@@ -1127,7 +1128,8 @@
       "basedOnHint": "Copies the bands, prices and surcharges. Or choose Empty price list.",
       "note": "The price list is created as a draft. It applies only once published.",
       "create": "Create draft",
-      "vatRequired": "Choose a VAT rate."
+      "vatRequired": "Choose a VAT rate.",
+      "unitChanged": "Prices are copied unchanged – check them for the new unit."
     },
     "publishDialog": {
       "title": "Publish price list · {{name}}",
@@ -1151,14 +1153,23 @@
     "problem": {
       "endsEarly": "The new price list must apply at least until {{date}}, like the price list it replaces.",
       "endsEarlyOpen": "The new price list must have no end, like the price list it replaces.",
-      "filterChanged": "The new price list must apply to the same courts as the price list it replaces."
+      "filterChanged": "The new price list must apply to the same courts as the price list it replaces.",
+      "validFromPast": "An edited price list can start today at the earliest."
     },
     "toast": {
       "saved": "The draft {{name}} is saved.",
       "created": "The draft {{name}} is created.",
       "published": "The price list {{name}} is published.",
       "deleted": "The draft {{name}} is deleted.",
-      "archived": "The price list {{name}} is archived."
+      "archived": "The price list {{name}} is archived.",
+      "invalid": "The form has errors. Fix the highlighted fields."
+    },
+    "lock": {
+      "archived": "An archived price list no longer applies and cannot be edited. You can base a new price list on it.",
+      "ended": "The price list ended on {{date}} and cannot be edited. You can base a new price list on it.",
+      "draft": "This price list is being edited in the draft {{name}}.",
+      "replaced": "The price list {{name}} replaces this one.",
+      "open": "Open {{name}}"
     }
   }
 }

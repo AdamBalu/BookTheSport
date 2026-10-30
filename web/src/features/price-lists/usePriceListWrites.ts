@@ -25,16 +25,14 @@ export const usePriceListWrites = (list: PriceListDto) => {
 
   const refresh = (...ids: (string | null)[]) => {
     const keys = [getPriceListsGetAllQueryKey(), ...ids.flatMap((id) => (id ? [getPriceListsGetQueryKey(id)] : []))]
-    for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
+    return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
   const cache = (saved: PriceListDto) => {
     queryClient.setQueryData(getPriceListsGetQueryKey(saved.id), saved)
     return saved
   }
-  const settle = <T>(promise: Promise<T>, ...ids: (string | null)[]) =>
-    promise.finally(() => {
-      refresh(...ids)
-    })
+  // The caller moves on once the lists are re-read, so a deleted draft or a new one is never chosen from stale data.
+  const settle = <T>(promise: Promise<T>, ...ids: (string | null)[]) => promise.finally(() => refresh(...ids))
 
   return {
     pending: create.isPending || replace.isPending || publish.isPending || remove.isPending || archive.isPending,

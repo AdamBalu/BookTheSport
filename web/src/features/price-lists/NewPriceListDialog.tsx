@@ -1,4 +1,4 @@
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -55,17 +55,22 @@ export const NewPriceListDialog = ({
   const { currency, timezone } = useCentre()
   const create = usePriceListsCreate()
   const latest = [...lists].sort((a, b) => a.validFrom.localeCompare(b.validFrom)).at(-1)
-  const { control, handleSubmit, reset } = useForm<NewListValues>({
+  const preset = lists.find((list) => list.id === basedOn) ?? latest
+  // A refetch of the lists keeps what the admin typed; "Vycházet z" brings its rate and unit along.
+  const { control, handleSubmit, reset, setValue } = useForm<NewListValues>({
     resolver: zodResolver(newListSchema),
     values: {
       name: '',
       validFrom: centreToday(timezone),
       validTo: '',
-      vatRateBp: latest ? String(latest.vatRateBp) : '',
-      unit: latest?.unit ?? 'per_hour',
+      vatRateBp: preset ? String(preset.vatRateBp) : '',
+      unit: preset?.unit ?? 'per_hour',
       basedOn: basedOn ?? EMPTY,
     },
+    resetOptions: { keepDirtyValues: true },
   })
+  const [chosenSource, unit] = useWatch({ control, name: ['basedOn', 'unit'] })
+  const source = lists.find((list) => list.id === chosenSource)
   const close = () => {
     reset()
     onClose()
@@ -95,6 +100,7 @@ export const NewPriceListDialog = ({
       onSubmit={(event) => void onSubmit(event)}
       submitLabel={t('priceLists.newDialog.create')}
       submitting={create.isPending}
+      closeDisabled={create.isPending}
       width={mockupTokens.priceLists.newDialogWidth}
     >
       <FormTextField control={control} name="name" label={t('priceLists.header.name')} autoComplete="off" onSurface />
@@ -165,8 +171,19 @@ export const NewPriceListDialog = ({
           { value: EMPTY, label: t('priceLists.newDialog.empty') },
           ...lists.map((list) => ({ value: list.id, label: list.name })),
         ]}
+        onChange={(id) => {
+          const picked = lists.find((list) => list.id === id)
+          if (!picked) return
+          setValue('vatRateBp', String(picked.vatRateBp), { shouldDirty: true })
+          setValue('unit', picked.unit, { shouldDirty: true })
+        }}
         onSurface
       />
+      {source && source.unit !== unit && (
+        <Typography variant="caption" component="p">
+          {t('priceLists.newDialog.unitChanged')}
+        </Typography>
+      )}
       <Typography variant="caption" component="p">
         {t('priceLists.newDialog.note')}
       </Typography>

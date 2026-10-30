@@ -79,7 +79,9 @@ export const Option = styled('li')(({ theme }) => ({
   },
 }))
 
-export const OptionLabel = styled('span')({ flex: '1 1 auto', minWidth: 0 })
+export const OptionLabel = styled('span', { shouldForwardProp: (prop) => prop !== 'muted' })<{ muted: boolean }>(
+  ({ theme, muted }) => ({ flex: '1 1 auto', minWidth: 0, ...(muted && { color: theme.vars.palette.text.secondary }) }),
+)
 
 // A caption line under the label (mockup .item .cap), e.g. the font pairs' character.
 export const OptionCaption = styled('span')(({ theme }) => ({
