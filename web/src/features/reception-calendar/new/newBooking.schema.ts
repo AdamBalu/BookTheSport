@@ -8,12 +8,12 @@ import type { PickedCustomer } from 'src/components/customer-search/useCustomerS
 // The walk-in of a desk booking: the new-customer fields without the e-mail (the desk body has none, §2.3).
 const walkInSchema = newCustomerSchema.pick({ firstName: true, lastName: true, phone: true })
 
-// The dialog's choices: the day, the slot (ids and the api's instant; null until chosen from the header), the length
-// (as its segment value), add-on quantities, the customer or a walk-in (exactly one, D4), and the payment card.
+// The dialog's choices: the day, the courts and the start (ids and the api's instant; empty until chosen from the
+// header), the length (as its segment value), add-on quantities, the customer or a walk-in (exactly one, D4), and the payment card.
 export const newBookingSchema = z
   .object({
     date: z.string(),
-    resourceId: z.string().nullable(),
+    resourceIds: z.array(z.string()).min(1, 'receptionBooking.new.courtsRequired'),
     startsAt: z.string().nullable(),
     minutes: z.string().nullable(),
     addOns: z.record(z.string(), z.number()),

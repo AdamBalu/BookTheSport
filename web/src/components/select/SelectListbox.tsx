@@ -4,7 +4,16 @@ import { Tooltip } from '@mui/material'
 import { CheckIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 
-import { Empty, Option, OptionCaption, OptionLabel, PopoverList, Reason, SheetList } from './AppSelect.styles'
+import {
+  Empty,
+  Option,
+  OptionBox,
+  OptionCaption,
+  OptionLabel,
+  PopoverList,
+  Reason,
+  SheetList,
+} from './AppSelect.styles'
 import { type AppSelectOption, optionId } from './selectOption'
 
 import type { KeyboardEvent } from 'react'
@@ -15,6 +24,7 @@ type SelectListboxProps<V extends string> = {
   options: readonly AppSelectOption<V>[]
   selected: readonly V[]
   multiselectable?: boolean
+  checkboxes?: boolean
   activeIndex: number
   sheet: boolean
   focusable: boolean
@@ -40,6 +50,7 @@ export const SelectListbox = <V extends string>({
   options,
   selected,
   multiselectable = false,
+  checkboxes = false,
   activeIndex,
   sheet,
   focusable,
@@ -66,6 +77,11 @@ export const SelectListbox = <V extends string>({
           onHover(index)
         }}
       >
+        {checkboxes && (
+          <OptionBox>
+            <CheckIcon className="check" />
+          </OptionBox>
+        )}
         {option.icon && <span className="lead">{option.icon}</span>}
         <OptionLabel muted={option.muted === true}>
           {option.label}
@@ -78,7 +94,7 @@ export const SelectListbox = <V extends string>({
           {option.caption && <OptionCaption>{option.caption}</OptionCaption>}
         </OptionLabel>
         {option.adornment}
-        <CheckIcon className="check" />
+        {!checkboxes && <CheckIcon className="check" />}
       </Option>
     )
     return option.tooltip ? (

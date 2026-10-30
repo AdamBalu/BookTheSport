@@ -25,7 +25,9 @@ import type { NewBookingTarget } from './newBooking.model'
 import type { CreateDeskBookingDto, DeskQuoteRequestDto, ErrorCode } from 'src/api/model'
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
+const EIGHT = 480
 const NINE = 540
+const NOON = 720
 const fromSlot: NewBookingTarget = { activityId: SQUASH, date: TOMORROW, resourceId: KURT(2), startsAt: startsAt(NINE) }
 const petr = hit('1482', {
   firstName: 'Petr',
@@ -107,10 +109,9 @@ describe('NewBookingDialog', () => {
     expect(seen.creates).toEqual([
       {
         activityId: SQUASH,
-        resourceId: KURT(2),
+        courts: [{ resourceId: KURT(2), addOns: [] }],
         startsAt: startsAt(NINE),
         minutes: 60,
-        addOns: [],
         payment: 'pay_later',
         expectedFingerprint: 'a'.repeat(64),
         customerProfileId: janaHit.id,
@@ -204,12 +205,137 @@ describe('NewBookingDialog', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Start: Choose' }))
     await user.click(screen.getByRole('option', { name: '9:00' }))
-    await user.click(screen.getByRole('button', { name: 'Court: Choose' }))
+    expect(screen.getByText('One or more courts at the same time.')).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Courts: Choose' }))
 
     expect(screen.getByRole('option', { name: /Kurt 1/ })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('option', { name: /Kurt 3/ })).toHaveTextContent('closed')
     await user.click(screen.getByRole('option', { name: 'Kurt 2' }))
-    expect(screen.getByRole('button', { name: 'Court: Kurt 2' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: 'Courts: Kurt 2' })).toBeInTheDocument()
     expect(length('60 min')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  const addCourt = async (user: ReturnType<typeof userEvent.setup>, name: string, shown: string) => {
+    await user.click(screen.getByRole('button', { name: `Courts: ${shown}` }))
+    await user.click(screen.getByRole('option', { name }))
+    await user.keyboard('{Escape}')
+  }
+  const changeSlot = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Change' }))
+  }
+
+  it('books two courts as one request, with the add-ons on each court and a price line per court', async () => {
+    const { user, seen, onCreated } = renderDialog({ ...fromSlot, startsAt: startsAt(NOON) })
+
+    await changeSlot(user)
+    await addCourt(user, 'Kurt 1', 'Kurt 2')
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    expect(screen.getByText('Squash · Kurt 1 and Kurt 2')).toBeInTheDocument()
+    await pickJana(user)
+    expect(screen.getByRole('heading', { name: 'Add-ons · for each court' })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Ručník/ }))
+    expect(await screen.findByText('Price · 12:00–13:00 · 2 courts')).toBeInTheDocument()
+    expect(screen.getByText('Kurt 1 · 60 min')).toBeInTheDocument()
+    expect(screen.getByText('Kurt 2 · 60 min')).toBeInTheDocument()
+    expect(await screen.findAllByText(exactly(czk(33000)))).toHaveLength(2)
+    expect(await screen.findByText(exactly(czk(66000)))).toBeInTheDocument()
+
+    const create = screen.getByRole('button', { name: 'Create 2 bookings' })
+    await waitFor(() => {
+      expect(create).toBeEnabled()
+    })
+    await user.click(create)
+
+    expect(await screen.findByText(/^Bookings created: Kurt 1, Kurt 2 · /)).toBeInTheDocument()
+    const courts = [KURT(1), KURT(2)].map((resourceId) => ({
+      resourceId,
+      addOns: [{ addOnId: expect.any(String) as string, quantity: 1 }],
+    }))
+    expect(seen.quotes.at(-1)).toEqual({
+      activityId: SQUASH,
+      courts,
+      startsAt: startsAt(NOON),
+      minutes: 60,
+      customerProfileId: janaHit.id,
+    })
+    expect(seen.creates).toEqual([
+      {
+        activityId: SQUASH,
+        courts,
+        startsAt: startsAt(NOON),
+        minutes: 60,
+        payment: 'at_desk',
+        expectedFingerprint: 'a'.repeat(64),
+        customerProfileId: janaHit.id,
+      },
+    ])
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ siblings: [expect.objectContaining({ resourceName: 'Kurt 2' })] }),
+      'at_desk',
+    )
+  })
+
+  it('marks the one court the api names as taken and holds the create until it is removed', async () => {
+    const { user, seen } = renderDialog(
+      { ...fromSlot, startsAt: startsAt(NOON) },
+      {
+        code: 'SLOT_TAKEN',
+        details: [KURT(2)],
+      },
+    )
+
+    await changeSlot(user)
+    await addCourt(user, 'Kurt 1', 'Kurt 2')
+    await pickJana(user)
+    const create = screen.getByRole('button', { name: 'Create 2 bookings' })
+    await waitFor(() => {
+      expect(create).toBeEnabled()
+    })
+    await user.click(create)
+
+    expect(
+      await screen.findByText('Kurt 2 at 12:00 has been taken in the meantime. Choose another time.'),
+    ).toBeInTheDocument()
+    expect(create).toBeDisabled()
+    expect(
+      screen.getByText('Kurt 2: cannot be booked at this time. Change the selection or the time.'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Courts: Kurt 1, Kurt 2' }))
+    expect(screen.getByRole('option', { name: /Kurt 2/ })).toHaveTextContent('taken')
+    expect(screen.getByRole('option', { name: 'Kurt 1' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(screen.getByRole('option', { name: /Kurt 2/ }))
+    expect(screen.getByRole('option', { name: /Kurt 2/ })).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Escape}')
+
+    await quoted()
+    expect(screen.queryByText(/cannot be booked at this time/)).not.toBeInTheDocument()
+    expect(seen.quotes.at(-1)?.courts).toEqual([{ resourceId: KURT(1), addOns: [] }])
+  })
+
+  it('disables a length that does not fit one of the picked courts', async () => {
+    const { user } = renderDialog({ ...fromSlot, startsAt: startsAt(EIGHT) })
+
+    await screen.findByText('Squash · Kurt 2')
+    expect(length('120 min')).not.toHaveAttribute('aria-disabled')
+    await user.click(length('90 min'))
+    await pickJana(user)
+    await quoted()
+
+    await changeSlot(user)
+    await addCourt(user, 'Kurt 1', 'Kurt 2')
+
+    expect(length('60 min')).not.toHaveAttribute('aria-disabled')
+    expect(length('90 min')).toHaveAttribute('aria-disabled', 'true')
+    expect(length('120 min')).toHaveAttribute('title', 'Does not fit: another booking starts at 9:00')
+    expect(screen.getByRole('button', { name: 'Create 2 bookings' })).toBeDisabled()
+
+    await user.click(length('60 min'))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Create 2 bookings' })).toBeEnabled()
+    })
   })
 })

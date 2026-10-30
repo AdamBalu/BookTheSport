@@ -4,7 +4,7 @@ import { staggerChildren, trackHover } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-const { space } = mockupTokens
+const { space, optionBox } = mockupTokens
 
 export const PopoverBody = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -130,3 +130,20 @@ export const Empty = styled('p')(({ theme }) => ({
   margin: 0,
   padding: theme.spacing(6),
 }))
+
+// Mockup .rcg-box: a multi-select option's checkbox, filled and ticked while chosen.
+export const OptionBox = styled('span')(({ theme }) => ({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flex: '0 0 auto',
+  width: optionBox.size,
+  height: optionBox.size,
+  borderRadius: optionBox.radius,
+  boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.divider}`,
+  '&& .check': { color: theme.vars.palette.primary.contrastText, fontSize: optionBox.icon },
+  '[aria-selected="true"] &': { backgroundColor: theme.vars.palette.primary.main, boxShadow: 'none' },
+}))
+
+// The trigger's value where it can outgrow the field (a multi-select's list of labels).
+export const TriggerText = styled('span')({ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' })

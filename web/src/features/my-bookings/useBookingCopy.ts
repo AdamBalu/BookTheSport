@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
-import { formatBookingDay } from 'src/utils/bookingFormat'
+import { formatBookingDay, formatCourtNames } from 'src/utils/bookingFormat'
 import { formatMinute, wallClock } from 'src/utils/localTime'
 import { formatPercent } from 'src/utils/percent'
 
@@ -35,6 +35,6 @@ export const useBookingCopy = () => {
     fee: (feeKind: FeeKind, feeValue: number) =>
       feeKind === 'percent' ? formatPercent(feeValue, i18n.language) : money(feeValue),
     duration: ({ unit, count }: { unit: TimeUnit; count: number }) => t(`bookingRules.unit.${unit}`, { count }),
-    courts: (names: string[]) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names),
+    courts: (names: string[]) => formatCourtNames(names, i18n.language),
   }
 }

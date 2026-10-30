@@ -9,9 +9,9 @@ import type {
   CalendarBookingDto,
   CreateDeskBookingDto,
   DeskPayLaterDto,
+  DeskQuoteDto,
   DeskQuoteRequestDto,
   ErrorCode,
-  QuoteDto,
   ReceptionActivityDto,
   ReceptionBookingDto,
   ReceptionDayDto,
@@ -126,44 +126,51 @@ const addOnPage = (): AddOnPage => ({
   total: 2,
 })
 
-// The desk price: 370 Kč an hour, a member's 300 Kč when the profile is given, add-ons by their unit price.
-const deskQuote = (body: DeskQuoteRequestDto): QuoteDto => {
+// The desk price per court: 370 Kč an hour, a member's 300 Kč when the profile is given, add-ons by their unit price.
+const deskQuote = (body: DeskQuoteRequestDto): DeskQuoteDto => {
   const hourly = body.customerProfileId ? 30000 : 37000
-  const court = (hourly * body.minutes) / HOUR
-  const addOns = (body.addOns ?? []).map(({ addOnId, quantity }) => {
-    const unitPriceMinor = addOnId === RAKETA ? 5000 : 3000
-    return {
-      kind: 'add_on' as const,
-      addOnId,
-      name: addOnId === RAKETA ? 'Půjčení rakety' : 'Ručník',
-      unit: 'per_booking' as const,
-      quantity,
-      unitPriceMinor,
-      amountMinor: unitPriceMinor * quantity,
-      vatRateBp: 2100,
-    }
+  const courts = (body.courts ?? []).map(({ resourceId, addOns }) => {
+    const lines = addOns.map(({ addOnId, quantity }) => {
+      const unitPriceMinor = addOnId === RAKETA ? 5000 : 3000
+      return {
+        kind: 'add_on' as const,
+        addOnId,
+        name: addOnId === RAKETA ? 'Půjčení rakety' : 'Ručník',
+        unit: 'per_booking' as const,
+        quantity,
+        unitPriceMinor,
+        amountMinor: unitPriceMinor * quantity,
+        vatRateBp: 2100,
+      }
+    })
+    const totalMinor = (hourly * body.minutes) / HOUR + lines.reduce((sum, line) => sum + line.amountMinor, 0)
+    return { resourceId, totalMinor, fingerprint: FINGERPRINT, lines }
   })
-  const total = court + addOns.reduce((sum, line) => sum + line.amountMinor, 0)
+  const total = courts.reduce((sum, court) => sum + court.totalMinor, 0)
   return {
     currency: 'CZK',
     totalMinor: total,
     regularTotalMinor: total,
     appliedGroups: body.customerProfileId ? [{ groupId: 'g2', name: 'Členové' }] : [],
-    lines: addOns,
+    lines: courts.flatMap((court) => court.lines),
     vat: [],
     slots: [],
     fingerprint: FINGERPRINT,
     quotedAt: '2026-10-30T10:00:00.000Z',
+    courts,
   }
 }
 
-const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto =>
-  getDeskBookingsCreateResponseMock({
+const courtName = (resourceId: string | undefined) => `Kurt ${resourceId?.at(-1) ?? ''}`
+
+const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto => {
+  const [first, ...rest] = (body.courts ?? []).map((entry) => entry.resourceId)
+  return getDeskBookingsCreateResponseMock({
     id: '5e000000-0000-4000-8000-000000000001',
     version: 0,
     status: 'confirmed_unpaid',
     activity: { id: SQUASH, name: 'Squash' },
-    resource: { id: body.resourceId ?? KURT(2), name: 'Kurt 2', surface: null, indoor: true },
+    resource: { id: first ?? '', name: courtName(first), surface: null, indoor: true },
     date: TOMORROW,
     startMinute: 540,
     endMinute: 540 + body.minutes,
@@ -181,7 +188,10 @@ const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto 
     lines: [],
     totalMinor: 37000,
     payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 37000 },
+    orderId: '5f000000-0000-4000-8000-000000000001',
+    siblings: rest.map((id) => ({ id: `${id}-booking`, resourceName: courtName(id) })),
   })
+}
 
 type Seen = { quotes: DeskQuoteRequestDto[]; creates: CreateDeskBookingDto[] }
 

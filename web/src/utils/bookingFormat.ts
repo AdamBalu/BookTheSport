@@ -23,6 +23,10 @@ const weekdayOf = (date: string, language: string) =>
     language,
   )
 
+// "Kurt 3 a Kurt 4".
+export const formatCourtNames = (names: readonly string[], language: string) =>
+  new Intl.ListFormat(language, { type: 'conjunction' }).format(names)
+
 // 0 = Monday … 6 = Sunday, for the copy that declines a weekday ("v pátek", "Sobota je plně obsazená").
 export const weekdayIndex = (date: string) => (noonOf(date).getUTCDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK
 

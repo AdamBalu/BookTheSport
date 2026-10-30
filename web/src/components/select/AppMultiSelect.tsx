@@ -1,4 +1,4 @@
-import { type MouseEvent, useId, useState } from 'react'
+import { type MouseEvent, type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@mui/material'
 
@@ -6,7 +6,7 @@ import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { SurfaceTrigger } from 'src/components/surface/SurfaceTrigger'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
-import { Heading, PopoverBody } from './AppSelect.styles'
+import { Heading, PopoverBody, TriggerText } from './AppSelect.styles'
 import { SelectListbox } from './SelectListbox'
 import { type AppSelectOption, scrollToOption } from './selectOption'
 import { useListboxNavigation } from './useListboxNavigation'
@@ -21,6 +21,10 @@ type AppMultiSelectProps<V extends string> = {
   field?: boolean
   onSurface?: boolean
   summary?: (count: number) => string
+  placeholder?: string
+  icon?: ReactNode
+  // Each option leads with a checkbox (mockup .rcg-box) instead of the trailing tick.
+  checkboxes?: boolean
 }
 
 const toggled = <V extends string>(values: readonly V[], value: V) =>
@@ -28,7 +32,8 @@ const toggled = <V extends string>(values: readonly V[], value: V) =>
 
 // A dropdown of an open-ended list where several may be chosen (mockup .pop[aria-multiselectable] under .ad-sel):
 // each pick toggles one option and the list stays open; on a phone the sheet collects the picks until "Hotovo".
-// `summary` names the count instead of the chosen labels ("2 vybrané"), where the labels are listed beside it.
+// `summary` names the count instead of the chosen labels ("2 vybrané"), where the labels are listed beside it;
+// `placeholder` reads while nothing is chosen; a list too long for the field ends in an ellipsis.
 export const AppMultiSelect = <V extends string>({
   label,
   values,
@@ -39,6 +44,9 @@ export const AppMultiSelect = <V extends string>({
   field = false,
   onSurface = false,
   summary,
+  placeholder,
+  icon,
+  checkboxes = false,
 }: AppMultiSelectProps<V>) => {
   const { t } = useTranslation()
   const listboxId = useId()
@@ -47,7 +55,8 @@ export const AppMultiSelect = <V extends string>({
   const [pending, setPending] = useState<readonly V[]>(values)
   const chosen = sheet ? pending : values
   const picked = options.filter((option) => values.includes(option.value))
-  const text = summary ? summary(picked.length) : picked.map((option) => option.label).join(', ')
+  const text =
+    (summary ? summary(picked.length) : picked.map((option) => option.label).join(', ')) || (placeholder ?? '')
 
   const pick = (option: AppSelectOption<V>) => {
     if (sheet) setPending(toggled(pending, option.value))
@@ -76,6 +85,7 @@ export const AppMultiSelect = <V extends string>({
       options={options}
       selected={chosen}
       multiselectable
+      checkboxes={checkboxes}
       activeIndex={activeIndex}
       sheet={sheet}
       focusable
@@ -93,7 +103,8 @@ export const AppMultiSelect = <V extends string>({
         expanded={anchorEl !== null}
         field={field}
         onSurface={onSurface}
-        text={text}
+        icon={icon}
+        text={<TriggerText>{text}</TriggerText>}
         onClick={open}
       />
       <ResponsiveSurface

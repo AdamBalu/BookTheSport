@@ -5,13 +5,14 @@ import { Button, Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { DatePickerField } from 'src/components/date/DatePickerField'
+import { FormMultiSelectField } from 'src/components/form/FormMultiSelectField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
 import { Grid2 } from 'src/components/Grid2'
 import { ClockIcon, CourtIcon } from 'src/components/icons/icons'
-import { formatBookingDay } from 'src/utils/bookingFormat'
+import { formatBookingDay, formatCourtNames } from 'src/utils/bookingFormat'
 import { centreToday, formatMinute } from 'src/utils/localTime'
 
-import { deskStarts, type SlotState, slotState } from './newBooking.model'
+import { courtState, deskStarts, type SlotState, slotState } from './newBooking.model'
 import { CardRow, FlatCard, Grow } from './NewBookingDialog.styles'
 
 import type { NewBookingValues } from './newBooking.schema'
@@ -25,47 +26,60 @@ type SlotSectionProps = {
   day: ReceptionDayDto
   // From the header (D10) the day, court and start are chosen here; from a slot they fold into the card.
   fromHeader: boolean
-  taken: boolean
+  // The courts the api has just refused at the chosen start.
+  justTaken: readonly string[]
 }
 
-// The slot of a new booking (screen-reception-new-booking, G-R12): the folded card "Squash · Kurt 3 / Čt 30. 10. · od
-// 17:00" with "Změnit", which opens into the court and start dropdowns ("Hotovo" folds it back); from the header the
-// day too. A court or start that is taken or closed is disabled with its reason. Instants come from the day's grid.
-export const SlotSection = ({ control, setValue, activity, day, fromHeader, taken }: SlotSectionProps) => {
+// The slot of a new booking (screen-reception-new-booking, G-R12): the folded card "Squash · Kurt 3 a Kurt 4 / Čt 30.
+// 10. · od 17:00" with "Změnit", which opens into the courts and start dropdowns ("Hotovo" folds it back); from the
+// header the day too. A court or start that is taken or closed is disabled with its reason; a picked court that stopped
+// being free stays pickable, so that it can be removed, and holds the create until it is. Instants come from the day's
+// grid.
+export const SlotSection = ({ control, setValue, activity, day, fromHeader, justTaken }: SlotSectionProps) => {
   const { t, i18n } = useTranslation()
   const { timezone } = useCentre()
   const [editing, setEditing] = useState(false)
-  const [resourceId, startsAt, date] = useWatch({ control, name: ['resourceId', 'startsAt', 'date'] })
+  const [resourceIds, startsAt, date] = useWatch({ control, name: ['resourceIds', 'startsAt', 'date'] })
   const starts = deskStarts(day)
   const start = starts.find((row) => row.startsAt === startsAt)
-  const resource = activity.resources.find((entry) => entry.id === resourceId)
+  const picked = activity.resources.filter((entry) => resourceIds.includes(entry.id))
   const reason = (state: SlotState) =>
     state === 'free'
       ? undefined
       : t(state === 'taken' ? 'receptionBooking.new.slotTaken' : 'receptionBooking.new.slotClosed')
 
+  const courtReason = (id: string) => (start ? reason(courtState(day, id, start.minute, justTaken)) : undefined)
+  const blocked = picked.filter((entry) => courtReason(entry.id) !== undefined).map((entry) => entry.name)
   const courtOptions: AppSelectOption[] = activity.resources.map((entry) => ({
     value: entry.id,
     label: entry.name,
-    disabledReason: start ? reason(slotState(day, entry.id, start.minute)) : undefined,
+    ...(resourceIds.includes(entry.id)
+      ? { caption: courtReason(entry.id) }
+      : { disabledReason: courtReason(entry.id) }),
   }))
   const startOptions: AppSelectOption[] = starts.map((row) => {
-    const states = (resourceId ? [resourceId] : activity.resources.map((entry) => entry.id)).map((id) =>
-      slotState(day, id, row.minute),
-    )
+    const states = (picked.length > 0 ? picked : activity.resources).map(({ id }) => slotState(day, id, row.minute))
     const best = states.includes('free') ? 'free' : states.includes('taken') ? 'taken' : 'closed'
     return { value: row.startsAt, label: formatMinute(row.minute), disabledReason: reason(best) }
   })
 
   const court = (
-    <FormSelectField
+    <FormMultiSelectField
       control={control}
-      name="resourceId"
-      label={t('receptionBooking.new.court')}
+      name="resourceIds"
+      checkboxes
+      label={t('receptionBooking.new.courts')}
       placeholder={t('receptionBooking.new.pick')}
       onSurface
       icon={<CourtIcon />}
       options={courtOptions}
+      hint={
+        blocked.length > 0
+          ? t('receptionBooking.new.courtsBlocked', { courts: formatCourtNames(blocked, i18n.language) })
+          : fromHeader
+            ? t('receptionBooking.new.courtsHint')
+            : undefined
+      }
     />
   )
   const startField = (
@@ -101,7 +115,7 @@ export const SlotSection = ({ control, setValue, activity, day, fromHeader, take
       </>
     )
 
-  if (editing)
+  if (editing || picked.length === 0)
     return (
       <FlatCard stack>
         <CardRow>
@@ -117,6 +131,7 @@ export const SlotSection = ({ control, setValue, activity, day, fromHeader, take
           <Button
             variant="text"
             size="small"
+            disabled={picked.length === 0}
             onClick={() => {
               setEditing(false)
             }}
@@ -134,14 +149,23 @@ export const SlotSection = ({ control, setValue, activity, day, fromHeader, take
   const when = [
     formatBookingDay(date, i18n.language),
     start && t('receptionBooking.new.from', { time: formatMinute(start.minute) }),
-    taken && t('receptionBooking.new.taken'),
+    blocked.length > 0 &&
+      (picked.length > 1
+        ? t('receptionBooking.new.takenCourts', { courts: formatCourtNames(blocked, i18n.language) })
+        : t('receptionBooking.new.taken')),
   ].filter(Boolean)
   return (
-    <FlatCard ring={taken ? 'danger' : 'none'}>
+    <FlatCard ring={blocked.length > 0 ? 'danger' : 'none'}>
       <CourtIcon />
       <Grow>
         <Typography variant="subtitle1">
-          {t('receptionBooking.new.slot', { activity: activity.name, resource: resource?.name ?? '' })}
+          {t('receptionBooking.new.slot', {
+            activity: activity.name,
+            resource: formatCourtNames(
+              picked.map((entry) => entry.name),
+              i18n.language,
+            ),
+          })}
         </Typography>
         <Typography variant="caption" component="p">
           {when.join(' · ')}

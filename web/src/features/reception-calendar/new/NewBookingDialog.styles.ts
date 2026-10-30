@@ -58,6 +58,12 @@ export const PriceRow = styled('div')(({ theme }) => ({
   '& .figure': { whiteSpace: 'nowrap' },
 }))
 
+// A court's price line of a booking for several courts (G-R12).
+export const CourtAmount = styled('span')(({ theme }) => ({
+  ...theme.typography.body1,
+  fontVariantNumeric: 'tabular-nums',
+}))
+
 // The loading dialog's blocks, a gap apart.
 export const SkeletonStack = styled('div')(({ theme }) => ({
   display: 'flex',

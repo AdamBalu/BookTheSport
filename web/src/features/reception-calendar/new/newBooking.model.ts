@@ -35,7 +35,7 @@ export const slotState = (day: ReceptionDayDto, resourceId: string, minute: numb
 }
 
 // The latest end of a booking from a free start: the next booking or the end of the bookable range (G-R13).
-export const slotLimit = (day: ReceptionDayDto, resourceId: string, minute: number): SlotLimit | null => {
+const slotLimit = (day: ReceptionDayDto, resourceId: string, minute: number): SlotLimit | null => {
   const range = bookableAt(day, resourceId, minute)
   if (!range || slotState(day, resourceId, minute) !== 'free') return null
   const next = Math.min(
@@ -47,6 +47,16 @@ export const slotLimit = (day: ReceptionDayDto, resourceId: string, minute: numb
     ? { endMinute: next, obstacle: 'booking' }
     : { endMinute: range.endMinute, obstacle: 'closed' }
 }
+
+// The latest end for several courts at one start: the earliest of their limits, a court not free there aside.
+export const courtsLimit = (day: ReceptionDayDto, resourceIds: readonly string[], minute: number) =>
+  resourceIds
+    .map((id) => slotLimit(day, id, minute))
+    .reduce<SlotLimit | null>((low, limit) => (low && (!limit || low.endMinute <= limit.endMinute) ? low : limit), null)
+
+// A court at a start as the dialog sees it: `justTaken` holds what the api has just refused, ahead of the day's read.
+export const courtState = (day: ReceptionDayDto, resourceId: string, minute: number, justTaken: readonly string[]) =>
+  justTaken.includes(resourceId) ? 'taken' : slotState(day, resourceId, minute)
 
 export const fits = (limit: SlotLimit | null, minute: number, minutes: number) =>
   limit !== null && minute + minutes <= limit.endMinute

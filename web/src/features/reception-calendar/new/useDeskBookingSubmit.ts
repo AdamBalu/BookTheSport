@@ -23,12 +23,12 @@ type SubmitOptions = {
   setValue: UseFormSetValue<NewBookingValues>
   setError: UseFormSetError<NewBookingValues>
   // The slot as the toast names it ("Kurt 3 v 17:00").
-  slotLabel: { resource: string; time: string }
+  slotLabel: (resourceIds: readonly string[]) => { resource: string; time: string }
   onDone: (booking: ReceptionBookingDto, payment: DeskPayment) => void
 }
 
 // POST /reception/bookings and every answer the dialog handles in place (G-R14, G-R16): the slot just taken (the
-// toast, the grids refreshed, the slot card asks for another time), the price changed (the banner, a fresh quote),
+// toast, the grids refreshed, the taken courts marked until the selection changes), the price changed (the banner, a fresh quote),
 // a merged profile (its survivor picked instead, the rest kept), an invalid walk-in phone (on the field), pay later
 // no longer allowed; success plays the confirm beat before `onDone`.
 export const useDeskBookingSubmit = ({ setValue, setError, slotLabel, onDone }: SubmitOptions) => {
@@ -38,7 +38,7 @@ export const useDeskBookingSubmit = ({ setValue, setError, slotLabel, onDone }: 
   const refresh = useDeskBookingRefresh()
   const beat = useConfirmBeat()
   const create = useDeskBookingsCreate()
-  const [takenSlot, setTakenSlot] = useState<string | null>(null)
+  const [takenCourts, setTakenCourts] = useState<{ resourceIds: string[]; startsAt: string } | null>(null)
   const [changedTotal, setChangedTotal] = useState<number | null>(null)
 
   const swapToSurvivor = async (survivorId: string) => {
@@ -63,13 +63,16 @@ export const useDeskBookingSubmit = ({ setValue, setError, slotLabel, onDone }: 
         },
         onError: (error) => {
           const code = apiErrorCode(error)
-          const [detail] = apiErrorDetails(error)
+          const details = apiErrorDetails(error)
+          const [detail] = details
           if (code === 'SLOT_TAKEN' || code === 'SLOT_UNAVAILABLE') {
-            setTakenSlot(`${body.resourceId ?? ''}|${body.startsAt}`)
+            // The refusal names the courts; without a name every court of the request is suspect.
+            const resourceIds = details.length > 0 ? details : (body.courts ?? []).map((court) => court.resourceId)
+            setTakenCourts({ resourceIds, startsAt: body.startsAt })
             refresh(null)
             enqueueSnackbar(
               code === 'SLOT_TAKEN'
-                ? t('receptionBooking.new.takenToast', slotLabel)
+                ? t('receptionBooking.new.takenToast', slotLabel(resourceIds))
                 : t('receptionBooking.new.unavailableToast'),
               { variant: 'error' },
             )
@@ -92,5 +95,5 @@ export const useDeskBookingSubmit = ({ setValue, setError, slotLabel, onDone }: 
     )
   }
 
-  return { submit, pending: create.isPending, beat, takenSlot, changedTotal }
+  return { submit, pending: create.isPending, beat, takenCourts, changedTotal }
 }
