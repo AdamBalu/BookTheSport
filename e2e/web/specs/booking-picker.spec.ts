@@ -89,6 +89,7 @@ test.describe('Free blocks on several courts', () => {
     const customer = await centreClient(request, CUSTOMER, 'jih', options)
     const kurt1 = await quoteOne(customer, squashKurt(1), date, H(18), 60)
     const kurt3 = await quoteOne(customer, squashKurt(3), date, H(19), 30)
+    await page.setViewportSize({ width: 1600, height: 1000 }) // see the floating-summary test below
     await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'calendar'))
 
     await freeCell(page, '18:00', 'Kurt 1').click() // a 30-min block
@@ -109,6 +110,22 @@ test.describe('Free blocks on several courts', () => {
     } finally {
       expect((await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)).status()).toBe(204)
     }
+  })
+
+  test('the floating summary leaves every free evening cell tappable on a 1280×720 desktop (e6e730f)', async ({
+    page,
+  }) => {
+    // Known bug (QE 2026-10-30): since e6e730f the floating "Vaše rezervace" card covers the 18:30–22:00 cells of
+    // Kurt 2–6 at 1280×720 and the page cannot scroll them free, so a second court in the evening cannot be tapped.
+    test.fail()
+    test.setTimeout(20_000)
+    await signInCustomerAt(
+      page,
+      CUSTOMER,
+      bookUrl(SQUASH, day(9), 'calendar', blocksParam([[squashKurt(1), H(18), 60]])),
+    )
+    await freeCell(page, '19:00', 'Kurt 3').click({ timeout: 5_000 })
+    await expect(page.getByText('Kurt 3 · 19:00–19:30', { exact: true })).toBeVisible()
   })
 
   test('a third court over the limit of 2 is refused with a toast (§18.2, jih default 2)', async ({ page }) => {
