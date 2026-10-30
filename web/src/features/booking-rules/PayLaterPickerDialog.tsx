@@ -74,6 +74,7 @@ export const PayLaterPickerDialog = ({ open, kind, options, chosen, onApply, onC
           label={label}
           sheetTitle={label}
           values={draft}
+          summary={(count) => t('bookingRules.payLater.chosen', { count })}
           onChange={(ids) => {
             setDraft(options.map((option) => option.value).filter((id) => ids.includes(id)))
           }}

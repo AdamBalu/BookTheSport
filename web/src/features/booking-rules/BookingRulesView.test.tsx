@@ -32,6 +32,9 @@ const renderRules = (store = rulesStore(jihRules([TENIS, BEACH], [clenove.id, vs
 }
 
 const cell = (name: string, index = 0) => screen.getAllByRole('textbox', { name })[index] as HTMLInputElement
+const threshold = (row: number) => screen.getByRole('textbox', { name: `Less than (hours), tier ${String(row)}` })
+const fee = (row: number) => screen.getByRole('textbox', { name: `Fee, tier ${String(row)}` })
+const thresholds = () => screen.getAllByRole('textbox', { name: /^Less than \(hours\), tier/ })
 const saveButton = () => screen.getByRole('button', { name: 'Save changes' })
 const card = (title: string) => within(screen.getByRole('region', { name: title }))
 
@@ -69,10 +72,8 @@ describe('BookingRulesView', () => {
     expect(refund.getByRole('radio', { name: /Original payment method/ })).toBeDisabled()
     expect(refund.getByText('Available once online payments are on')).toBeInTheDocument()
 
-    expect(
-      screen.getAllByRole('textbox', { name: 'Hours before the start' }).map((input) => input.getAttribute('value')),
-    ).toEqual(['24 h', '12 h', '6 h'])
-    expect(screen.getAllByRole('textbox', { name: 'Fee' }).map((input) => input.getAttribute('value'))).toEqual([
+    expect(thresholds().map((input) => input.getAttribute('value'))).toEqual(['24 h', '12 h', '6 h'])
+    expect(screen.getAllByRole('textbox', { name: /^Fee, tier/ }).map((input) => input.getAttribute('value'))).toEqual([
       '25 %',
       '50 %',
       '75 %',
@@ -95,8 +96,9 @@ describe('BookingRulesView', () => {
 
     const dialog = within(screen.getByRole('dialog', { name: 'Pay later · by sport' }))
     expect(dialog.getByText('Tenis')).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Sports: 2 selected' })).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Remove Tenis' }))
-    await user.click(dialog.getByRole('button', { name: /^Sports:/ }))
+    await user.click(dialog.getByRole('button', { name: 'Sports: 1 selected' }))
     await user.click(screen.getByRole('option', { name: 'Padel' }))
     await user.keyboard('{Escape}')
     await user.click(dialog.getByRole('button', { name: 'Apply' }))
@@ -131,8 +133,8 @@ describe('BookingRulesView', () => {
     const { user, store } = renderRules()
     await screen.findByRole('heading', { name: 'Booking rules', level: 1 })
 
-    await retype(user, cell('Fee', 1), '40')
-    expect(cell('Fee', 1)).toHaveValue('40 %')
+    await retype(user, fee(2), '40')
+    expect(fee(2)).toHaveValue('40 %')
     await user.click(saveButton())
 
     expect(await screen.findByText('The booking rules are saved.')).toBeInTheDocument()
@@ -149,23 +151,26 @@ describe('BookingRulesView', () => {
     await screen.findByRole('heading', { name: 'Booking rules', level: 1 })
 
     await user.click(screen.getByRole('button', { name: 'Add tier' }))
-    const added = cell('Hours before the start', 3)
+    const added = threshold(4)
+    expect(added).toHaveFocus()
     expect(added).toHaveAttribute('placeholder', 'h')
     await retype(user, added, '12')
-    await retype(user, cell('Fee', 3), '60')
+    await user.paste('60')
     await user.click(saveButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Two tiers have the same threshold.')
-    const invalid = screen
-      .getAllByRole('textbox', { name: 'Hours before the start' })
-      .filter((input) => input.getAttribute('aria-invalid') === 'true')
+    const invalid = thresholds().filter((input) => input.getAttribute('aria-invalid') === 'true')
     expect(invalid.map((input) => input.getAttribute('value'))).toEqual(['12 h', '12 h'])
     expect(store.saved).toHaveLength(0)
 
-    for (const button of screen.getAllByRole('button', { name: 'Remove tier' }).reverse()) {
+    await user.click(screen.getByRole('button', { name: 'Remove tier 3 (12 h)' }))
+    expect(threshold(3)).toHaveFocus()
+    expect(threshold(3)).toHaveValue('6 h')
+    for (const button of screen.getAllByRole('button', { name: /^Remove tier/ }).reverse()) {
       await user.click(button)
     }
     expect(screen.getByText('No tier · cancelling is free until the booking starts')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add tier' })).toHaveFocus()
   })
 
   it('rings the tiers the api refuses, and the deposit of a rule switched on without one', async () => {
@@ -181,9 +186,9 @@ describe('BookingRulesView', () => {
         'The cancellation fees cannot be saved: two tiers share a threshold or a fee is over 100%.',
       ),
     ).toBeInTheDocument()
-    expect(cell('Hours before the start', 0)).toHaveAttribute('aria-invalid', 'true')
-    expect(cell('Hours before the start', 1)).toHaveAttribute('aria-invalid', 'true')
-    expect(cell('Hours before the start', 2)).toHaveAttribute('aria-invalid', 'false')
+    expect(threshold(1)).toHaveAttribute('aria-invalid', 'true')
+    expect(threshold(2)).toHaveAttribute('aria-invalid', 'true')
+    expect(threshold(3)).toHaveAttribute('aria-invalid', 'false')
     expect(cell('Hold time')).toHaveValue('20 min')
 
     store.state.failNext = {
@@ -191,10 +196,60 @@ describe('BookingRulesView', () => {
       code: 'VALIDATION_FAILED',
       details: ['lateCancel.depositMinor must be greater than 0 while the rule is on'],
     }
-    await retype(user, cell('Deposit'), '0')
     await user.click(saveButton())
     expect(await screen.findByText('A rule that is on needs a deposit above zero.')).toBeInTheDocument()
     expect(cell('Deposit')).toHaveAttribute('aria-invalid', 'true')
+
+    store.state.failNext = { status: 400, code: 'INVALID_CANCELLATION_TIERS', details: ['noShow'] }
+    await user.click(saveButton())
+    expect(await screen.findByText('Enter a fee from 0 to 100%.')).toBeInTheDocument()
+    expect(cell('No-show fee')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('asks for a deposit at once when the rule is on, and keeps an invalid value editable while it is off', async () => {
+    const { user, store } = renderRules()
+    await screen.findByRole('heading', { name: 'Booking rules', level: 1 })
+
+    await retype(user, cell('Deposit'), '0')
+    await user.click(saveButton())
+    expect(await screen.findByText('A rule that is on needs a deposit above zero.')).toBeInTheDocument()
+    expect(store.saved).toHaveLength(0)
+
+    await retype(user, cell('Period'), '400')
+    await retype(user, cell('Count'), '0')
+    await user.click(saveButton())
+    expect(await screen.findByText('Enter 1 to 365 days.')).toBeInTheDocument()
+    expect(cell('Period')).toBeEnabled()
+    expect(store.saved).toHaveLength(0)
+  })
+
+  it('reads a unit only in its own words', async () => {
+    const { user } = renderRules()
+    await screen.findByRole('heading', { name: 'Booking rules', level: 1 })
+
+    await retype(user, cell('Hold time'), '10 h')
+    expect(cell('Hold time')).toHaveValue('10 h')
+    await retype(user, threshold(1), '30 min')
+    await retype(user, cell('Period'), '2 dny')
+    expect(cell('Period')).toHaveValue('2 days')
+    await user.click(saveButton())
+
+    expect(await screen.findByText('Enter 5 to 60 minutes.')).toBeInTheDocument()
+    expect(cell('Hold time')).toHaveAttribute('aria-invalid', 'true')
+    expect(threshold(1)).toHaveAttribute('aria-invalid', 'true')
+    expect(cell('Period')).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('re-sorts the tiers on blur, keeping each row and the focus', async () => {
+    const { user } = renderRules()
+    await screen.findByRole('heading', { name: 'Booking rules', level: 1 })
+
+    const moved = threshold(3)
+    await retype(user, moved, '48')
+    expect(thresholds().map((input) => input.getAttribute('value'))).toEqual(['48 h', '24 h', '12 h'])
+    expect(threshold(1)).toBe(moved)
+    expect(fee(1)).toHaveValue('75 %')
+    expect(fee(1)).toHaveFocus()
   })
 
   it('shows a refusal without details as a toast only', async () => {

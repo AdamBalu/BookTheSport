@@ -20,6 +20,7 @@ type AppMultiSelectProps<V extends string> = {
   sheetTitle: string
   field?: boolean
   onSurface?: boolean
+  summary?: (count: number) => string
 }
 
 const toggled = <V extends string>(values: readonly V[], value: V) =>
@@ -27,6 +28,7 @@ const toggled = <V extends string>(values: readonly V[], value: V) =>
 
 // A dropdown of an open-ended list where several may be chosen (mockup .pop[aria-multiselectable] under .ad-sel):
 // each pick toggles one option and the list stays open; on a phone the sheet collects the picks until "Hotovo".
+// `summary` names the count instead of the chosen labels ("2 vybrané"), where the labels are listed beside it.
 export const AppMultiSelect = <V extends string>({
   label,
   values,
@@ -36,6 +38,7 @@ export const AppMultiSelect = <V extends string>({
   sheetTitle,
   field = false,
   onSurface = false,
+  summary,
 }: AppMultiSelectProps<V>) => {
   const { t } = useTranslation()
   const listboxId = useId()
@@ -43,10 +46,8 @@ export const AppMultiSelect = <V extends string>({
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const [pending, setPending] = useState<readonly V[]>(values)
   const chosen = sheet ? pending : values
-  const text = options
-    .filter((option) => values.includes(option.value))
-    .map((option) => option.label)
-    .join(', ')
+  const picked = options.filter((option) => values.includes(option.value))
+  const text = summary ? summary(picked.length) : picked.map((option) => option.label).join(', ')
 
   const pick = (option: AppSelectOption<V>) => {
     if (sheet) setPending(toggled(pending, option.value))

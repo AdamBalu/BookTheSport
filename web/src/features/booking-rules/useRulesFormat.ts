@@ -1,42 +1,35 @@
 import { useTranslation } from 'react-i18next'
 
 import { useCentre } from 'src/centre/useCentre'
-import { formatMoney } from 'src/utils/money'
 
-import { feeCodec, parseAmount, parseWhole, thresholdCodec } from './bookingRules.format'
+import { rulesCodecs } from './bookingRules.format'
 
-import type { FeeKind, TimeUnit } from 'src/api/model'
+import type { TimeUnit } from 'src/api/model'
 
-export type Codec = { parse: (text: string) => number | null; format: (value: number) => string }
+const UNITS: readonly TimeUnit[] = ['minutes', 'hours', 'days']
+const COUNT = '{{count}}'
 
-// How each rules cell reads and writes its number in the current language and the centre currency.
+// The rules cells' codecs in the current language and the centre currency. A unit is read in any language's words
+// for it, so a value typed before a language switch still parses.
 export const useRulesFormat = () => {
   const { t, i18n } = useTranslation()
   const { currency } = useCentre()
-  const locale = i18n.language
-  const minutes: Codec = { parse: parseWhole, format: (value) => t('bookingRules.unit.minutes', { count: value }) }
-  const days: Codec = { parse: parseWhole, format: (value) => t('bookingRules.unit.days', { count: value }) }
-  const count: Codec = { parse: parseWhole, format: String }
-  const money: Codec = {
-    parse: (text) => parseAmount(text, locale),
-    format: (minor) => formatMoney(minor, currency, locale),
-  }
-  const fee = (feeKind: FeeKind): Codec => feeCodec(feeKind, locale, currency)
-  const threshold = (unit: TimeUnit): Codec => thresholdCodec(unit, t)
+  const words = (unit: TimeUnit) =>
+    Object.keys(i18n.store.data).flatMap((language) => {
+      const forms: unknown = i18n.getFixedT(language)('bookingRules.unit', { returnObjects: true })
+      if (typeof forms !== 'object' || forms === null) return []
+      return Object.entries(forms)
+        .filter(([key]) => key === unit || key.startsWith(`${unit}_`))
+        .map(([, text]) => String(text).replace(COUNT, '').trim())
+    })
+  const suffixes = Object.fromEntries(UNITS.map((unit) => [unit, words(unit)])) as Record<TimeUnit, string[]>
   return {
-    locale,
-    minutes,
-    days,
-    count,
-    money,
-    fee,
-    threshold,
-    values: {
-      minutes: minutes.format,
-      days: days.format,
-      money: money.format,
-      fee: (feeKind: FeeKind, value: number) => fee(feeKind).format(value),
-      threshold: (tier: { unit: TimeUnit }, value: number) => threshold(tier.unit).format(value),
-    },
+    locale: i18n.language,
+    ...rulesCodecs({
+      locale: i18n.language,
+      currency,
+      suffixes,
+      unitText: (unit, count) => t(`bookingRules.unit.${unit}`, { count }),
+    }),
   }
 }

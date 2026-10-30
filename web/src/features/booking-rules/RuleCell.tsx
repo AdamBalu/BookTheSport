@@ -2,8 +2,8 @@ import { type Control, Controller, type FieldPath } from 'react-hook-form'
 
 import { CellInput } from 'src/components/CellInput'
 
+import type { Codec } from './bookingRules.format'
 import type { BookingRulesValues } from './bookingRules.schema'
-import type { Codec } from './useRulesFormat'
 
 type RuleCellProps = {
   control: Control<BookingRulesValues>

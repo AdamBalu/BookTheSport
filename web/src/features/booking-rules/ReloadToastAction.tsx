@@ -4,10 +4,11 @@ import { Button } from '@mui/material'
 
 import { ToastClose } from 'src/app/ToastClose'
 
-type ReloadToastActionProps = { id: SnackbarKey; onReload: () => void }
+type ReloadToastActionProps = { id: SnackbarKey; onReload: () => Promise<boolean> }
 
 // The persistent error toast of a save that lost a race (409 CONFLICT): "Načíst znovu" loads the saved rules,
-// dropping the edits, and closes it; × keeps the edits.
+// dropping the edits, and closes it once they are
+// loaded; × keeps the edits.
 export const ReloadToastAction = ({ id, onReload }: ReloadToastActionProps) => {
   const { t } = useTranslation()
   const { closeSnackbar } = useSnackbar()
@@ -17,8 +18,9 @@ export const ReloadToastAction = ({ id, onReload }: ReloadToastActionProps) => {
         variant="text"
         size="small"
         onClick={() => {
-          onReload()
-          closeSnackbar(id)
+          void onReload().then((reloaded) => {
+            if (reloaded) closeSnackbar(id)
+          })
         }}
       >
         {t('common.action.reload')}

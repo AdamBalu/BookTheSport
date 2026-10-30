@@ -31,6 +31,8 @@ const ICON = { activities: <CourtIcon />, groups: <UsersIcon /> }
 export const PayLaterCard = ({ control, activityOptions, groupOptions, trustedProfileCount }: PayLaterCardProps) => {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<Kind | null>(null)
+  // Each opening mounts a fresh dialog (its draft starts from the form); it stays mounted while it closes.
+  const [openings, setOpenings] = useState(0)
   const options = { activities: activityOptions, groups: groupOptions }
 
   const row = (kind: Kind) => (
@@ -64,14 +66,16 @@ export const PayLaterCard = ({ control, activityOptions, groupOptions, trustedPr
               size="small"
               aria-label={t(`bookingRules.payLater.${kind}.edit`)}
               onClick={() => {
+                setOpenings(openings + 1)
                 setEditing(kind)
               }}
             >
               {t('bookingRules.payLater.editLabel')}
             </Button>
-            {editing === kind && (
+            {openings > 0 && (
               <PayLaterPickerDialog
-                open
+                key={openings}
+                open={editing === kind}
                 kind={kind}
                 options={options[kind]}
                 chosen={field.value}

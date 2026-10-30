@@ -43,12 +43,13 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
   const format = useRulesFormat()
   const formId = useId()
   const holdErrorId = useId()
-  const { control, handleSubmit, reset, setError, getValues, formState } = useForm<BookingRulesValues>({
-    resolver: zodResolver(bookingRulesSchema(format.locale)),
-    values: toRulesValues(rules, format.values),
+  const { control, handleSubmit, reset, setError, getValues, clearErrors, formState } = useForm<BookingRulesValues>({
+    resolver: zodResolver(bookingRulesSchema(format)),
+    // Set once: a background refetch never overwrites what the admin is typing; a save and "Načíst znovu" reset.
+    defaultValues: toRulesValues(rules, format),
   })
-  const save = useSaveRules(setError, (saved) => {
-    reset(toRulesValues(saved, format.values))
+  const save = useSaveRules(setError, format, (saved) => {
+    reset(toRulesValues(saved, format))
   })
   const saving = useLoaderVisibility(save.isPending).showLoader
   const { errors, isDirty } = formState
@@ -56,7 +57,7 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
   const onSubmit = handleSubmit((form) => {
     save.mutate(form, {
       onSuccess: (saved) => {
-        reset(toRulesValues(saved, format.values))
+        reset(toRulesValues(saved, format))
         enqueueSnackbar(t('bookingRules.toast.saved'), { variant: 'success' })
       },
     })
@@ -140,7 +141,7 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
           </SectionCard>
         </SectionColumn>
         <SectionColumn>
-          <TierRows control={control} errors={errors} getValues={getValues} />
+          <TierRows control={control} errors={errors} getValues={getValues} clearErrors={clearErrors} />
           <LateCancelCard control={control} errors={errors} />
           <AdminNote tone="accent">
             <LockIcon />

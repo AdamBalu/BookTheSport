@@ -23,6 +23,8 @@ export const LateCancelCard = ({ control, errors }: LateCancelCardProps) => {
   const format = useRulesFormat()
   const id = useId()
   const off = parseWhole(useWatch({ control, name: 'count' })) === 0
+  // A value the save would refuse stays editable even while the rule is off, so it can be put right.
+  const dimmed = (field: 'periodDays' | 'deposit') => off && errors[field] === undefined
   const message = (field: 'count' | 'periodDays' | 'deposit') => {
     const key = errors[field]?.message
     return key && <ErrorText id={`${id}-${field}`}>{t(key)}</ErrorText>
@@ -51,27 +53,33 @@ export const LateCancelCard = ({ control, errors }: LateCancelCardProps) => {
         />
       </RuleRow>
       {message('count')}
-      <RuleRow columns="value" off={off} aria-disabled={off || undefined}>
+      <RuleRow columns="value" off={dimmed('periodDays')} aria-disabled={dimmed('periodDays') || undefined}>
         <Typography variant="subtitle1">{t('bookingRules.lateCancel.period')}</Typography>
         <RuleCell
           control={control}
           name="periodDays"
           label={t('bookingRules.lateCancel.periodLabel')}
           codec={format.days}
-          disabled={off}
+          disabled={dimmed('periodDays')}
           errorId={`${id}-periodDays`}
         />
       </RuleRow>
       {message('periodDays')}
-      <RuleRow columns="wide" off={off} aria-disabled={off || undefined}>
-        <Typography variant="subtitle1">{t('bookingRules.lateCancel.deposit')}</Typography>
+      <RuleRow columns="wide" off={dimmed('deposit')} aria-disabled={dimmed('deposit') || undefined}>
+        <div>
+          <Typography variant="subtitle1">{t('bookingRules.lateCancel.deposit')}</Typography>
+          {/* Credit cannot be topped up in v1, so a customer at the limit can only book at the desk. */}
+          <Typography variant="caption" component="p">
+            {t('bookingRules.lateCancel.depositCaption')}
+          </Typography>
+        </div>
         <RuleCell
           control={control}
           name="deposit"
           label={t('bookingRules.lateCancel.depositLabel')}
           codec={format.money}
           centered={false}
-          disabled={off}
+          disabled={dimmed('deposit')}
           errorId={`${id}-deposit`}
         />
       </RuleRow>
