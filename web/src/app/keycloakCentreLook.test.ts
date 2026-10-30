@@ -441,6 +441,22 @@ describe('centre-look.js (Keycloak theme)', () => {
     }
   })
 
+  it('keeps transitions off for the frames after the reveal, then allows them', async () => {
+    openLogin(withRedirect(ORIGIN))
+    const classes: string[] = []
+    const observer = new MutationObserver(() => classes.push(root().className))
+    observer.observe(root(), { attributeFilter: ['class'] })
+
+    runScript(() => Promise.resolve(json(sever())))
+
+    await vi.waitFor(() => {
+      expect(classes.at(-1)).toBe('')
+    })
+    observer.disconnect()
+    expect(classes).toEqual(['bts-look-pending', 'bts-look-settling', ''])
+    expect(brandVar('light', 'accent')).toBe('#F5D547')
+  })
+
   it('applies a trimmed name', async () => {
     openLogin(withRedirect(ORIGIN))
 

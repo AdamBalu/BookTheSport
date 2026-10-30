@@ -656,10 +656,6 @@ test.describe('Keycloak pages in the centre look (TEN-2, ADR-0027 draft, XC-19, 
   })
 
   test('no frame of the revealed sign-in page shows the base accent (TEN-4)', async ({ page }) => {
-    // Known bug (QE centre-look, owner W4): the page is revealed when the look is applied, but the primary button's
-    // CSS transition then animates from the base teal to the centre accent for about 230 ms. Remove test.fail once
-    // transitions are suppressed until the reveal.
-    test.fail(true, 'Keycloak button animates from the base accent after the reveal')
     await page.addInitScript(() => {
       if (location.port !== '8180') return
       const frames: string[] = []

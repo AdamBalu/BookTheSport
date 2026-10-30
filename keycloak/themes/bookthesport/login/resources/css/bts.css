@@ -29,6 +29,17 @@ body {
   visibility: hidden;
 }
 
+/* No transition while the look is applied and for the first painted frames after it (centre-look.js): the base
+   values would otherwise animate into the centre's (TEN-4). */
+.bts-look-pending *,
+.bts-look-pending *::before,
+.bts-look-pending *::after,
+.bts-look-settling *,
+.bts-look-settling *::before,
+.bts-look-settling *::after {
+  transition: none !important;
+}
+
 h1,
 p {
   margin: 0;

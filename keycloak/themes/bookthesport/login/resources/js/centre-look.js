@@ -9,6 +9,7 @@
   const ORIGIN_KEY = 'bts-centre-origin'
   const LOOK_KEY_PREFIX = 'bts-centre-look:'
   const PENDING_CLASS = 'bts-look-pending'
+  const SETTLING_CLASS = 'bts-look-settling'
   const PENDING_MAX_MS = 1500
   // Keycloak renders error.ftl for a redirect_uri or client_id it rejected, and info.ftl can follow an error, so their
   // query is never trusted; every other page renders only after redirect_uri matched the client's registered URIs.
@@ -206,11 +207,21 @@
   let revealed = false
   let timer = null
 
+  const nextFrame = (callback) => {
+    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(callback)
+    else window.setTimeout(callback, 0)
+  }
+
+  // Transitions stay off (bts.css) until the styles with the centre's values have been computed and painted once;
+  // otherwise the buttons and links would animate from the base design to the centre's colours after the reveal.
   const reveal = () => {
     if (revealed) return
     revealed = true
     if (timer !== null) window.clearTimeout(timer)
+    root.classList.add(SETTLING_CLASS)
     root.classList.remove(PENDING_CLASS)
+    if (document.body) void document.body.offsetWidth
+    nextFrame(() => nextFrame(() => root.classList.remove(SETTLING_CLASS)))
   }
 
   // Layout starts the loads of the faces the page uses (hidden by visibility, still laid out); then wait for them.
