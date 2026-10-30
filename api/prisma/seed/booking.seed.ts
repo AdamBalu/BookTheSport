@@ -139,20 +139,24 @@ const BOOKING_PROFILES: readonly string[] = [
 /**
  * What happened to a seeded booking, from its creation to its final status:
  * - `stale_hold`: held, its hold ran out a minute ago and the sweep has not run;
+ * - `live_hold`: held a minute ago, the hold runs for 14 more minutes (an online checkout in progress);
  * - `timed_out`: held, expired by the sweep;
  * - `unpaid` / `paid`: confirmed with pay later / paid (only the seed reaches `confirmed_paid` before Payments);
  * - `played_*`: confirmed, then completed;
+ * - `checked_in`: paid at the desk, then checked in five minutes before the start;
  * - `cancelled_free`: confirmed unpaid, cancelled 30 h before (no tier, no fee, no strike);
  * - `cancelled_late_paid`: paid, cancelled 5 h before: the < 6 h fee, taken from the payment, and a strike;
  * - `no_show_*`: confirmed, no-show: the 100 % fee (from the payment, or due at the end) and a strike.
  */
-type Story =
+export type Story =
   | 'stale_hold'
+  | 'live_hold'
   | 'timed_out'
   | 'unpaid'
   | 'paid'
   | 'played_paid'
   | 'played_unpaid'
+  | 'checked_in'
   | 'cancelled_free'
   | 'cancelled_late_paid'
   | 'no_show_paid'
@@ -160,21 +164,27 @@ type Story =
 
 const FINAL_STATUS: Readonly<Record<Story, BookingStatus>> = {
   stale_hold: BookingStatus.held,
+  live_hold: BookingStatus.held,
   timed_out: BookingStatus.expired,
   unpaid: BookingStatus.confirmed_unpaid,
   paid: BookingStatus.confirmed_paid,
   played_paid: BookingStatus.completed,
   played_unpaid: BookingStatus.completed,
+  checked_in: BookingStatus.checked_in,
   cancelled_free: BookingStatus.cancelled,
   cancelled_late_paid: BookingStatus.cancelled,
   no_show_paid: BookingStatus.no_show,
   no_show_unpaid: BookingStatus.no_show,
 }
-const PAID_STORIES: readonly Story[] = ['paid', 'played_paid', 'cancelled_late_paid', 'no_show_paid']
-const HOLD_STORIES: readonly Story[] = ['stale_hold', 'timed_out']
+const PAID_STORIES: readonly Story[] = ['paid', 'played_paid', 'checked_in', 'cancelled_late_paid', 'no_show_paid']
+const HOLD_STORIES: readonly Story[] = ['stale_hold', 'live_hold', 'timed_out']
+/** A live hold was created a minute before the run. */
+const LIVE_HOLD_AGE_MS = MINUTE_MS
+/** A checked-in booking was checked in five minutes before its start. */
+const CHECKED_IN_BEFORE_MS = 5 * MINUTE_MS
 const INACTIVE: readonly BookingStatus[] = [BookingStatus.cancelled, BookingStatus.expired]
 
-interface BookingSeed {
+export interface BookingSeed {
   id: string
   activityId: string
   resourceId: string
@@ -187,6 +197,8 @@ interface BookingSeed {
   desk: boolean
   /** The default group's price whatever the profile's groups: the BKG-6 "list price" booking. */
   regularPrice?: boolean
+  /** The hourly court time when the seeded lists price nothing for it (Badminton: `UNLISTED_HOURLY_MINOR`). */
+  unlistedHourlyMinor?: number
 }
 
 interface Lookups {
@@ -224,7 +236,7 @@ function subtract(range: { from: number; to: number }, holes: readonly { from: n
 }
 
 /** The jih-wide hours of a local date: a public holiday's own hours (null: closed), else the schedule in force. */
-async function openRange(tx: Tx, date: LocalDate): Promise<{ from: number; to: number } | null> {
+export async function openRange(tx: Tx, date: LocalDate): Promise<{ from: number; to: number } | null> {
   const day = fromLocalDate(date)
   const holiday = await tx.openingException.findFirst({
     where: {
@@ -644,7 +656,7 @@ async function pricingConfig(
  * seed keeps its rows by fixed ids. An unlisted activity (Badminton) gets one court-time line at
  * `UNLISTED_HOURLY_MINOR`.
  */
-async function priceLines(
+export async function priceLines(
   tx: Tx,
   lookups: Pick<Lookups, 'timezone' | 'currency' | 'now'>,
   seed: BookingSeed,
@@ -658,7 +670,8 @@ async function priceLines(
     lookups.now,
   )
   if (outcome.ok) return linesFromQuote(outcome.quote, seed.id)
-  if (seed.activityId !== ACT.badminton)
+  const hourlyMinor = seed.unlistedHourlyMinor ?? (seed.activityId === ACT.badminton ? UNLISTED_HOURLY_MINOR : null)
+  if (hourlyMinor === null)
     throw new Error(`Seeded booking ${seed.id} has no price (${outcome.reason} on ${outcome.date}).`)
   return [
     {
@@ -670,8 +683,8 @@ async function priceLines(
       customerGroupId: null,
       label: null,
       quantity: minutes,
-      unitPriceMinor: UNLISTED_HOURLY_MINOR,
-      amountMinor: roundHalfUp(UNLISTED_HOURLY_MINOR * minutes, 60),
+      unitPriceMinor: hourlyMinor,
+      amountMinor: roundHalfUp(hourlyMinor * minutes, 60),
       vatRateBp: UNLISTED_VAT_RATE_BP,
     },
   ]
@@ -683,7 +696,7 @@ function tierBp(beforeMs: number): number {
   return tiers.at(-1)?.bp ?? 0
 }
 
-interface BookingRows {
+export interface BookingRows {
   /** The fields later steps read are narrowed from the create input's optional and `Skip` unions. */
   booking: Omit<Prisma.BookingUncheckedCreateInput, 'qrToken'> & {
     id: string
@@ -700,18 +713,19 @@ interface BookingRows {
   participant: Prisma.BookingParticipantCreateManyInput
 }
 
-interface Actors {
+export interface Actors {
   reception: { staffId: string; accountId: string }
   profiles: Map<string, { accountId: string | null; personId: string }>
 }
 
-/** Every row of one seeded booking, from its story (design §2.1–2.3: statuses, events, lines and due parts). */
-function bookingRows(
+/** Every row of one seeded booking, from its story (design §2.1–2.3: statuses, events, lines and due parts), in its order. */
+export function bookingRows(
   centreId: string,
   lookups: Pick<Lookups, 'timezone' | 'currency' | 'now'>,
   actors: Actors,
   seed: BookingSeed,
   priced: OrderLineDraft[],
+  orderIdOfBooking: (bookingId: string) => string = orderIdOf,
 ): BookingRows {
   const { now, timezone } = lookups
   const startsAt = instantAt(seed.date, seed.from, timezone)
@@ -722,14 +736,16 @@ function bookingRows(
   const createdAt =
     story === 'stale_hold'
       ? new Date(now.getTime() - (JIH_SETTINGS.holdMinutes + 1) * MINUTE_MS)
-      : startsAt > now
-        ? new Date(now.getTime() - DAY_MS)
-        : new Date(startsAt.getTime() - 3 * DAY_MS)
+      : story === 'live_hold'
+        ? new Date(now.getTime() - LIVE_HOLD_AGE_MS)
+        : startsAt > now
+          ? new Date(now.getTime() - DAY_MS)
+          : new Date(startsAt.getTime() - 3 * DAY_MS)
   const holdEndsAt = seed.desk ? null : new Date(createdAt.getTime() + JIH_SETTINGS.holdMinutes * MINUTE_MS)
   const paid = PAID_STORIES.includes(story)
   const payLater = !paid && !HOLD_STORIES.includes(story)
   const status = FINAL_STATUS[story]
-  const orderId = orderIdOf(seed.id)
+  const orderId = orderIdOfBooking(seed.id)
 
   const customer = { actorKind: ActorKind.customer, actorAccountId: profile.accountId }
   const staff = { actorKind: ActorKind.staff, actorAccountId: actors.reception.accountId }
@@ -761,7 +777,7 @@ function bookingRows(
     : [event(createdAt, BookingEventKind.created, null, BookingStatus.held, customer)]
   if (story === 'timed_out' && holdEndsAt) {
     events.push(event(holdEndsAt, BookingEventKind.status_changed, BookingStatus.held, BookingStatus.expired, system))
-  } else if (!seed.desk && story !== 'stale_hold') {
+  } else if (!seed.desk && story !== 'stale_hold' && story !== 'live_hold') {
     const at = new Date(createdAt.getTime() + CONFIRMED_AFTER_MS)
     events.push(event(at, BookingEventKind.status_changed, BookingStatus.held, confirmed, customer))
   }
@@ -769,6 +785,9 @@ function bookingRows(
   let fee: { kind: OrderLineKind; amountMinor: number; due: boolean } | null = null
   if (story === 'played_paid' || story === 'played_unpaid') {
     events.push(event(endsAt, BookingEventKind.status_changed, confirmed, BookingStatus.completed, staff))
+  } else if (story === 'checked_in') {
+    const at = new Date(startsAt.getTime() - CHECKED_IN_BEFORE_MS)
+    events.push(event(at, BookingEventKind.status_changed, confirmed, BookingStatus.checked_in, staff))
   } else if (story === 'cancelled_free') {
     const at = new Date(startsAt.getTime() - FREE_CANCEL_BEFORE_MS)
     events.push(event(at, BookingEventKind.status_changed, confirmed, BookingStatus.cancelled, customer))
@@ -929,19 +948,31 @@ async function seedJihRules(tx: Tx, centreId: string, now: Date): Promise<void> 
   }
 }
 
+/** Time on one court that a seed books or keeps free. */
+export interface Span {
+  resourceId: string
+  startsAt: Date
+  endsAt: Date
+}
+
 /**
- * Active bookings the seed did not write (a QE leftover) that overlap a seeded active booking are cancelled with a
- * `seed` reason, so a rerun never fails on `booking_no_overlap` (dev only). Returns how many.
+ * Active bookings the seed did not write (`owned`; a QE leftover) that overlap `spans` are cancelled with a `seed`
+ * reason, so a rerun never fails on `booking_no_overlap` and a span kept free stays free (dev only). Returns how many.
  */
-async function cancelOverlapping(tx: Tx, centreId: string, seeded: readonly BookingRows[], now: Date): Promise<number> {
-  const active = seeded.map((rows) => rows.booking).filter((b) => !INACTIVE.includes(b.status))
+export async function cancelOverlapping(
+  tx: Tx,
+  centreId: string,
+  active: readonly Span[],
+  owned: readonly string[],
+  now: Date,
+): Promise<number> {
   if (active.length === 0) return 0
   const time = (d: Date) => d.getTime()
   const minStart = new Date(Math.min(...active.map((b) => time(b.startsAt))))
   const maxEnd = new Date(Math.max(...active.map((b) => time(b.endsAt))))
   const candidates = await tx.booking.findMany({
     where: {
-      id: { notIn: [...ALL_SEEDED_IDS] },
+      id: { notIn: [...owned] },
       resourceId: { in: [...new Set(active.map((b) => b.resourceId))] },
       status: { notIn: [...INACTIVE] },
       origin: { not: BookingOrigin.imported_history },
@@ -979,39 +1010,21 @@ async function cancelOverlapping(tx: Tx, centreId: string, seeded: readonly Book
   return clashing.length
 }
 
-async function seedJihBookings(
-  tx: Tx,
-  centreId: string,
-  lookups: Pick<Lookups, 'timezone' | 'currency' | 'now'>,
-): Promise<void> {
-  const { now, timezone } = lookups
-  const today = todayIn(timezone, now)
-
+/** Court lookup by activity and name ("Kurt 1"), for seeds that address courts by their seeded names. */
+export async function courtLookup(tx: Tx): Promise<Lookups['courts']> {
   const resources = await tx.resource.findMany({
     where: { activities: { some: {} } },
     select: { id: true, name: true, activities: { select: { activityId: true } } },
   })
-  const court = (activityId: string, name: string): string => {
+  return (activityId, name) => {
     const found = resources.find((r) => r.name === name && r.activities.some((a) => a.activityId === activityId))
     if (!found) throw new Error(`No ${name} for activity ${activityId}; run the catalogue seed first.`)
     return found.id
   }
-  const closureRow = await tx.resourceClosure.findUniqueOrThrow({
-    where: { id: CATALOGUE_IDS.closures.squashKurt4Floor },
-    select: { resourceId: true, startsAt: true, endsAt: true },
-  })
-  const closureStart = localPartsOf(closureRow.startsAt, timezone)
-  const closure: Window = {
-    resourceId: closureRow.resourceId,
-    date: closureStart.date,
-    from: closureStart.minute,
-    to: localPartsOf(closureRow.endsAt, timezone).minute,
-  }
+}
 
-  const named = await namedBookings(tx, today, court, closure)
-  const activeNamed = named.filter((b) => !INACTIVE.includes(FINAL_STATUS[b.story]))
-  const seeds = [...named, ...(await fillerBookings(tx, today, court, activeNamed, closure))]
-
+/** test-reception and the seeds' profiles with their accounts and self persons. */
+export async function loadActors(tx: Tx, seeds: readonly BookingSeed[]): Promise<Actors> {
   const profiles = await tx.customerProfile.findMany({
     where: { id: { in: [...new Set(seeds.map((s) => s.profileId))] } },
     select: { id: true, userAccountId: true, people: { where: { relation: 'self' }, select: { id: true } } },
@@ -1020,7 +1033,7 @@ async function seedJihBookings(
     where: { userAccount: { keycloakSubject: TEST_IDENTITIES['test-reception'].subject } },
     select: { id: true, userAccountId: true },
   })
-  const actors: Actors = {
+  return {
     reception: { staffId: reception.id, accountId: reception.userAccountId },
     profiles: new Map(
       profiles.map((p) => {
@@ -1030,27 +1043,39 @@ async function seedJihBookings(
       }),
     ),
   }
-  const all: BookingRows[] = []
-  for (const seed of seeds) {
-    const startsAt = instantAt(seed.date, seed.from, timezone)
-    all.push(bookingRows(centreId, lookups, actors, seed, await priceLines(tx, lookups, seed, startsAt)))
-  }
+}
 
-  // Every seeded booking leaves the overlap constraint first, so rows that moved with the clock never collide.
-  await tx.booking.updateMany({ where: { id: { in: [...ALL_SEEDED_IDS] } }, data: { status: BookingStatus.cancelled } })
-  const cancelled = await cancelOverlapping(tx, centreId, all, now)
-  if (cancelled > 0) process.stderr.write(`Seed: cancelled ${String(cancelled)} bookings overlapping seeded ones.\n`)
+/**
+ * Writes a seed's bookings by fixed id (`owned`; `orderIdOf` names each booking's order): every owned booking first
+ * leaves the overlap constraint, so rows that moved with the clock never collide; an active booking the seed did not
+ * write that overlaps one is cancelled (`cancelOverlapping`); the owned events, participants, lines and due parts are
+ * replaced, so a move, a cancellation or a no-show is undone (revision 0 only); owned bookings this run does not write
+ * (another weekday, other hours) are removed with their orders.
+ */
+export async function writeBookings(
+  tx: Tx,
+  centreId: string,
+  all: readonly BookingRows[],
+  owned: readonly string[],
+  orderIdOf: (bookingId: string) => string,
+  now: Date,
+): Promise<void> {
+  await tx.booking.updateMany({ where: { id: { in: [...owned] } }, data: { status: BookingStatus.cancelled } })
+  const active = all.map((rows) => rows.booking).filter((b) => !INACTIVE.includes(b.status))
+  const cancelled = await cancelOverlapping(tx, centreId, active, owned, now)
+  if (cancelled > 0)
+    process.stderr.write(`Seed: cancelled ${String(cancelled)} bookings overlapping seeded ones.
+`)
 
-  const seededOrderIds = ALL_SEEDED_IDS.map(orderIdOf)
-  await tx.bookingEvent.deleteMany({ where: { bookingId: { in: [...ALL_SEEDED_IDS] } } })
-  await tx.bookingParticipant.deleteMany({ where: { bookingId: { in: [...ALL_SEEDED_IDS] } } })
+  const ownedOrderIds = owned.map(orderIdOf)
+  await tx.bookingEvent.deleteMany({ where: { bookingId: { in: [...owned] } } })
+  await tx.bookingParticipant.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.orderLine.deleteMany({
-    where: { OR: [{ bookingId: { in: [...ALL_SEEDED_IDS] } }, { orderId: { in: seededOrderIds } }] },
+    where: { OR: [{ bookingId: { in: [...owned] } }, { orderId: { in: ownedOrderIds } }] },
   })
-  await tx.orderDuePart.deleteMany({ where: { orderId: { in: seededOrderIds } } })
-  // Fillers this run does not write (another weekday, other hours) are removed with their orders.
+  await tx.orderDuePart.deleteMany({ where: { orderId: { in: ownedOrderIds } } })
   const keep = new Set(all.map((rows) => rows.booking.id))
-  const unused = ALL_SEEDED_IDS.filter((bookingId) => !keep.has(bookingId))
+  const unused = owned.filter((bookingId) => !keep.has(bookingId))
   await tx.booking.deleteMany({ where: { id: { in: unused } } })
   await tx.order.deleteMany({ where: { id: { in: unused.map(orderIdOf) } } })
 
@@ -1069,6 +1094,41 @@ async function seedJihBookings(
   await tx.orderDuePart.createMany({ data: all.flatMap((rows) => rows.parts) })
   await tx.bookingParticipant.createMany({ data: all.map((rows) => rows.participant) })
   await tx.bookingEvent.createMany({ data: all.flatMap((rows) => rows.events) })
+}
+
+async function seedJihBookings(
+  tx: Tx,
+  centreId: string,
+  lookups: Pick<Lookups, 'timezone' | 'currency' | 'now'>,
+): Promise<void> {
+  const { now, timezone } = lookups
+  const today = todayIn(timezone, now)
+
+  const court = await courtLookup(tx)
+  const closureRow = await tx.resourceClosure.findUniqueOrThrow({
+    where: { id: CATALOGUE_IDS.closures.squashKurt4Floor },
+    select: { resourceId: true, startsAt: true, endsAt: true },
+  })
+  const closureStart = localPartsOf(closureRow.startsAt, timezone)
+  const closure: Window = {
+    resourceId: closureRow.resourceId,
+    date: closureStart.date,
+    from: closureStart.minute,
+    to: localPartsOf(closureRow.endsAt, timezone).minute,
+  }
+
+  const named = await namedBookings(tx, today, court, closure)
+  const activeNamed = named.filter((b) => !INACTIVE.includes(FINAL_STATUS[b.story]))
+  const seeds = [...named, ...(await fillerBookings(tx, today, court, activeNamed, closure))]
+
+  const actors = await loadActors(tx, seeds)
+  const all: BookingRows[] = []
+  for (const seed of seeds) {
+    const startsAt = instantAt(seed.date, seed.from, timezone)
+    all.push(bookingRows(centreId, lookups, actors, seed, await priceLines(tx, lookups, seed, startsAt)))
+  }
+
+  await writeBookings(tx, centreId, all, ALL_SEEDED_IDS, orderIdOf, now)
 
   await seedWatches(tx, centreId, addDays(today, 2), now)
   await seedClosureOutbox(tx, centreId, all, now)

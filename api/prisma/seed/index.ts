@@ -11,6 +11,7 @@ import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
 import { seedPricing } from './pricing.seed'
+import { seedReception } from './reception.seed'
 import { seedSite } from './site.seed'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
@@ -62,6 +63,7 @@ async function seed(): Promise<void> {
     await seedPricing(client)
     await seedBookings(client)
     await seedCustomers(client)
+    await seedReception(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),

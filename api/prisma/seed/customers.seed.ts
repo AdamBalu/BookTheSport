@@ -29,7 +29,7 @@ const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 
-interface DeskProfile {
+export interface DeskProfile {
   id: string
   firstName: string
   lastName: string
@@ -37,7 +37,7 @@ interface DeskProfile {
   email: string | null
 }
 
-const desk = (id: string, name: string, phoneE164: string | null, email: string | null = null): DeskProfile => {
+export const desk = (id: string, name: string, phoneE164: string | null, email: string | null = null): DeskProfile => {
   const [firstName = '', lastName = ''] = name.split(' ')
   return { id, firstName, lastName, phoneE164, email }
 }
@@ -246,7 +246,7 @@ const formatPhone = (e164: string): string =>
   [e164.slice(0, 4), e164.slice(4, 7), e164.slice(7, 10), e164.slice(10)].join(' ')
 
 /** Contact and self person; merge and block state are reset afterwards for every seeded profile at once. */
-async function seedDeskProfile(tx: Tx, centreId: string, profile: DeskProfile): Promise<void> {
+export async function seedDeskProfile(tx: Tx, centreId: string, profile: DeskProfile): Promise<void> {
   const contact = {
     emailNormalized: profile.email,
     phoneE164: profile.phoneE164,

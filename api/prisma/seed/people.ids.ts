@@ -46,3 +46,22 @@ export const CUSTOMER_IDS = {
   evaNote: 'c4000000-0000-4000-8000-000000000001',
   expiredSupportGrant: 'c5000000-0000-4000-8000-000000000001',
 } as const
+
+/**
+ * Fixed ids of the reception seed (reception-calendar design §10, written by `reception.seed.ts`): its desk profiles
+ * (Karel Svoboda for the move, the fillers of the busy day and the Tenis week), Eva Svobodová's second staff note, the
+ * Monday booking a move re-prices and the live online hold. The day and week bookings are `bec00000-…` by position.
+ */
+export const RECEPTION_IDS = {
+  karelSvoboda: 'c2000000-0000-4000-8000-000000000401',
+  ondrejMaly: 'c2000000-0000-4000-8000-000000000402',
+  lucieHorakova: 'c2000000-0000-4000-8000-000000000403',
+  filipKral: 'c2000000-0000-4000-8000-000000000404',
+  terezaBenesova: 'c2000000-0000-4000-8000-000000000405',
+  davidProchazka: 'c2000000-0000-4000-8000-000000000406',
+  veronikaKucerova: 'c2000000-0000-4000-8000-000000000407',
+  jakubVesely: 'c2000000-0000-4000-8000-000000000408',
+  evaCashNote: 'c4000000-0000-4000-8000-000000000002',
+  karelMonday: 'bec00000-0000-4000-8000-000000010001',
+  liveHold: 'bec00000-0000-4000-8000-000000010002',
+} as const
