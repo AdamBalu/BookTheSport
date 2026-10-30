@@ -1,0 +1,179 @@
+import { expect, test } from '@playwright/test'
+
+import {
+  blocksParam,
+  bookUrl,
+  day,
+  freeCell,
+  H,
+  money,
+  quoteOne,
+  signInCustomerAt,
+  SQUASH,
+  squashKurt,
+} from '../support/booking.ts'
+import { centreClient, centreInstant, expectApiError } from '../support/catalogue.ts'
+import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+
+// The booking picker (spec §4.5 BKG-1, BKG-5, BKG-7, BKG-13–BKG-15; design §9, §18.7 and the owner's calendar
+// redesign: one free block per court, each with its own time, one order, one day) on the real stack, real Keycloak
+// sign-in, seeded jih. Every amount asserted is the api's own quote for the same caller (XC-8). Windows: D+8 and D+9
+// (free in the seed); D+2 is the seed's sold-out Squash day, read only.
+
+const CUSTOMER = 'test-customer' // Studenti + Členové: group prices, pay later, court limit 4
+const NO_GROUP = 'test-customer-watch' // no group: list price, no pay later on Squash, court limit 2 (jih default)
+
+const options = { staff: false }
+
+test.describe('Prices per caller', () => {
+  test('a guest sees the list price and a member the group price for the same chip (BKG-1, PRC-4)', async ({
+    page,
+    request,
+  }) => {
+    const date = day(8)
+    const guestPrice = await quoteOne(await centreClient(request, null), squashKurt(1), date, H(18), 60)
+    const memberPrice = await quoteOne(
+      await centreClient(request, CUSTOMER, 'jih', options),
+      squashKurt(1),
+      date,
+      H(18),
+      60,
+    )
+    expect(memberPrice).toBeLessThan(guestPrice)
+
+    const url = bookUrl(SQUASH, date, 'time_slots', '&minutes=60')
+    await page.goto(url)
+    await page.getByRole('button', { name: /^18:00/ }).click()
+    const summary = page.getByText('Vaše rezervace').locator('xpath=..')
+    await expect(summary).toContainText('18:00–19:00')
+    await expect(summary).toContainText('Kurt 1')
+    await expect(summary).toContainText(money(guestPrice))
+    await expect(page.getByRole('button', { name: 'Přihlásit se a pokračovat' })).toBeVisible()
+
+    await signInCustomerAt(page, CUSTOMER, url)
+    await page.getByRole('button', { name: /^18:00/ }).click()
+    await expect(summary).toContainText(money(memberPrice))
+    const proceed = page.getByRole('button', { name: 'Pokračovat' })
+    await expect(proceed).toBeVisible()
+    await expectMinTarget(proceed)
+  })
+
+  test('the calendar fits a phone and the time slots keep their count stepper (BKG-14, XC-24)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(bookUrl(SQUASH, day(8), 'calendar'))
+    await expect(page.getByRole('group', { name: 'Volné časy kurtů' })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
+    await expect(page.getByText('Počet kurtů')).toBeVisible()
+    await expectMinTarget(page.getByRole('button', { name: 'Více kurtů' }))
+    await expectNoHorizontalScroll(page)
+  })
+})
+
+test.describe('A sold-out day', () => {
+  for (const mode of ['time_slots', 'calendar'] as const) {
+    test(`offers the nearest free times and another sport (${mode}, BKG-15)`, async ({ page }) => {
+      await page.goto(bookUrl(SQUASH, day(2), mode))
+      await expect(page.getByText('Nejbližší volné termíny')).toBeVisible()
+      await expect(page.getByText('Badminton').first()).toBeVisible()
+    })
+  }
+})
+
+test.describe('Free blocks on several courts', () => {
+  test('two courts at different times make one order and open one checkout (§18, owner redesign)', async ({
+    page,
+    request,
+  }) => {
+    const date = day(9)
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    const kurt1 = await quoteOne(customer, squashKurt(1), date, H(18), 60)
+    const kurt3 = await quoteOne(customer, squashKurt(3), date, H(19), 30)
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'calendar'))
+
+    await freeCell(page, '18:00', 'Kurt 1').click() // a 30-min block
+    await freeCell(page, '18:30', 'Kurt 1').click() // after it: extends to 19:00
+    await freeCell(page, '19:00', 'Kurt 3').click() // another court, another time
+    await expect(page.getByText('Kurt 1 · 18:00–19:00', { exact: true })).toBeVisible()
+    await expect(page.getByText('Kurt 3 · 19:00–19:30', { exact: true })).toBeVisible()
+    await expect(page.getByText(money(kurt1 + kurt3), { exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/blocks=/)
+
+    await page.getByRole('button', { name: 'Pokračovat' }).click()
+    await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+    const orderId = page.url().split('/').pop() ?? ''
+    try {
+      await expect(page.getByText('Squash · 2 kurty')).toBeVisible()
+      await expect(page.getByText('Kurt 1 · 18:00–19:00', { exact: true })).toBeVisible()
+      await expect(page.getByText('Kurt 3 · 19:00–19:30', { exact: true })).toBeVisible()
+    } finally {
+      expect((await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)).status()).toBe(204)
+    }
+  })
+
+  test('a third court over the limit of 2 is refused with a toast (§18.2, jih default 2)', async ({ page }) => {
+    const url = bookUrl(
+      SQUASH,
+      day(9),
+      'calendar',
+      blocksParam([
+        [squashKurt(1), H(10), 60],
+        [squashKurt(2), H(11), 60],
+      ]),
+    )
+    await signInCustomerAt(page, NO_GROUP, url)
+    await expect(page.getByText('Kurt 2 · 11:00–12:00', { exact: true })).toBeVisible()
+    await freeCell(page, '12:00', 'Kurt 4').click()
+    await expect(page.getByText('Najednou můžete vybrat nejvýš 2 kurty.')).toBeVisible()
+    await expect(page.getByText(/^Kurt 4 ·/)).toHaveCount(0)
+  })
+})
+
+test.describe('Who cannot book online', () => {
+  const blocked = async (request: Parameters<typeof centreClient>[0], user: string, status: number, code: string) => {
+    const client = await centreClient(request, user, 'jih', options)
+    await expectApiError(
+      await client.send('POST', '/bookings', {
+        activityId: SQUASH,
+        items: [{ resourceId: squashKurt(5), startsAt: centreInstant(day(9), H(9)), minutes: 60 }],
+      }),
+      status,
+      code,
+    )
+  }
+
+  test('a customer in debt sees what they owe and the api refuses the hold (BKG-13)', async ({ page, request }) => {
+    await signInCustomerAt(page, 'test-customer-debt', bookUrl(SQUASH, day(9), 'calendar'))
+    await expect(page.getByText('Dlužíte 150 Kč. Online rezervovat můžete po zaplacení na recepci.')).toBeVisible()
+    await blocked(request, 'test-customer-debt', 409, 'BOOKING_BLOCKED_DEBT')
+  })
+
+  test('a repeat late canceller is sent to the reception (BKG-7)', async ({ page, request }) => {
+    await signInCustomerAt(page, 'test-customer-limited', bookUrl(SQUASH, day(9), 'time_slots'))
+    await expect(page.getByText('Máte 2 pozdní storna. Teď rezervujte na recepci.')).toBeVisible()
+    await blocked(request, 'test-customer-limited', 409, 'BOOKING_BLOCKED_LIMIT')
+  })
+
+  test('a sport without pay later for this customer must be booked at the reception (BKG-5, prepay)', async ({
+    page,
+    request,
+  }) => {
+    await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
+    await page.getByRole('button', { name: /^9:00/ }).click()
+    await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
+    await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
+  })
+
+  test('a customer blocked by staff is told to book at the reception, never shown late cancels (customers block)', async ({
+    page,
+    request,
+  }) => {
+    // Known bug (QE 2026-10-30): the web's BlockedCard has no staff_block branch and shows the late-cancel copy with
+    // count 0 ("Máte 0 pozdních storen."). Expected to fail until web/src/features/booking/DayNotices.tsx handles it.
+    test.fail()
+    await signInCustomerAt(page, 'test-customer-blocked', bookUrl(SQUASH, day(9), 'calendar'))
+    await expect(page.getByRole('status').filter({ hasText: /recepci/ })).toBeVisible()
+    await expect(page.getByText(/pozdních storen|pozdní storn/)).toHaveCount(0)
+    await blocked(request, 'test-customer-blocked', 409, 'BOOKING_BLOCKED')
+  })
+})
