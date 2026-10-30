@@ -8,7 +8,7 @@ export interface GroupValidityRule {
   untilDate: LocalDate | null
   /** `yearly`: the next such day (MMDD, e.g. 630) on or after the grant date. */
   untilMmdd: number | null
-  /** `months`: grant date + N months − 1 day. */
+  /** `months`: grant date + N months − 1 day (a clamped month end stays the end). */
   months: number | null
 }
 
@@ -25,12 +25,18 @@ function required<T>(value: T | null, kind: GroupValidityKind): T {
   return value
 }
 
-/** `date` + `months` calendar months; a day past the target month's end reads as its last day (31 Jan + 1 → 28 Feb). */
-function addMonths(date: LocalDate, months: number): LocalDate {
+/**
+ * The last day of a `months` validity: `date` + `months` calendar months − 1 day (15 Jan + 1 → 14 Feb). A grant day the
+ * target month does not have is clamped to its last day, which is then the last day (31 Jan + 1 → 28 Feb, 29 Feb in a
+ * leap year; orchestrator decision, pricing T1 review).
+ */
+function monthsValidUntil(date: LocalDate, months: number): LocalDate {
   const start = fromLocalDate(date)
   const index = start.getUTCFullYear() * 12 + start.getUTCMonth() + months
   const [year, month] = [Math.floor(index / 12), (index % 12) + 1]
-  return dateOf(year, month, Math.min(start.getUTCDate(), daysInMonth(year, month)))
+  const lastDay = daysInMonth(year, month)
+  if (start.getUTCDate() > lastDay) return dateOf(year, month, lastDay)
+  return addDays(dateOf(year, month, start.getUTCDate()), -1)
 }
 
 /** The first `mmdd` on or after `date`; 0229 reads as 0228 in a non-leap year (as a resource season does). */
@@ -62,7 +68,7 @@ export function defaultValidUntil(
     case GroupValidityKind.yearly:
       return nextMmddOnOrAfter(required(rule.untilMmdd, rule.kind), grantDate)
     case GroupValidityKind.months:
-      return addDays(addMonths(grantDate, required(rule.months, rule.kind)), -1)
+      return monthsValidUntil(grantDate, required(rule.months, rule.kind))
     case GroupValidityKind.document:
       return required(documentExpiry, rule.kind)
   }

@@ -99,11 +99,17 @@ describe('Pricing foundations', () => {
       expect(await yearly('2027-03-01', '229')).toEqual({ validUntil: '2028-02-29' })
     })
 
-    it('months: grant date + N months - 1 day; a day past the month end reads as its last day', async () => {
+    it('months: grant date + N months - 1 day; a grant day clamped to a shorter month ends on its last day', async () => {
       const months = (grant: string, n: string) => validUntil(GroupValidityKind.months, grant, { param: n })
       expect(await months('2026-10-30', '12')).toEqual({ validUntil: '2027-10-29' })
       expect(await months('2026-01-01', '1')).toEqual({ validUntil: '2026-01-31' })
-      expect(await months('2026-01-31', '1')).toEqual({ validUntil: '2026-02-27' })
+      // A grant day the target month lacks is clamped to its last day, which is the last day (no − 1).
+      expect(await months('2026-01-31', '1')).toEqual({ validUntil: '2026-02-28' })
+      expect(await months('2028-01-31', '1')).toEqual({ validUntil: '2028-02-29' })
+      expect(await months('2026-01-29', '1')).toEqual({ validUntil: '2026-02-28' })
+      expect(await months('2026-01-28', '1')).toEqual({ validUntil: '2026-02-27' })
+      expect(await months('2026-01-15', '1')).toEqual({ validUntil: '2026-02-14' })
+      expect(await months('2026-08-31', '1')).toEqual({ validUntil: '2026-09-30' })
       expect(await months('2027-11-15', '3')).toEqual({ validUntil: '2028-02-14' })
       expect(await months('2026-09-01', '60')).toEqual({ validUntil: '2031-08-31' })
     })

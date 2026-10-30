@@ -114,6 +114,7 @@ describe('Pricing constraints (pricing)', () => {
         await expectRejected(create({ validityKind: 'yearly', validUntilMmdd: mmdd }), validity)
       }
       await expectRejected(create({ validityKind: 'yearly' }), validity)
+      await expectRejected(create({ validityKind: 'months' }), validity) // a NULL parameter must not pass the CHECK
       await expectRejected(create({ validityKind: 'months', validityMonths: 0 }), validity)
       await expectRejected(create({ validityKind: 'months', validityMonths: 61 }), validity)
       await expectRejected(create({ validityKind: 'document' }), validity)
@@ -280,6 +281,7 @@ describe('Pricing constraints (pricing)', () => {
       await expectUniqueViolation(
         (tx) => tx.customerGroup.create({ data: groupData({ name: name.toUpperCase() }) }),
         ['centre_id'],
+        'pricing_customer_group_name_active_key',
       )
       await inJih((tx) => tx.customerGroup.update({ where: { id: first.id }, data: { archivedAt: new Date() } }))
       await inJih((tx) => tx.customerGroup.create({ data: groupData({ name: name.toUpperCase() }) })) // reusable once archived
@@ -290,10 +292,12 @@ describe('Pricing constraints (pricing)', () => {
       await expectUniqueViolation(
         (tx) => tx.customerGroup.create({ data: groupData({ joinRule: 'automatic' }) }),
         ['centre_id'],
+        'pricing_customer_group_one_default',
       )
       await expectUniqueViolation(
         (tx) => tx.customerGroup.create({ data: groupData({ joinRule: 'automatic', archivedAt: new Date() }) }),
         ['centre_id'],
+        'pricing_customer_group_one_default',
       )
     })
 

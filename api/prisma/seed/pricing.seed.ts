@@ -375,6 +375,9 @@ async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: stri
  * memberships and its Squash, Tenis and Nohejbal lists, sever's Tennis list. Seeded lists are written `published`
  * directly; Badminton, Padel and Beach volejbal stay without a list. Runs as the schema owner with `app.centre_id` set
  * per centre, because FORCE row level security applies to the owner too (ADR-0010).
+ *
+ * A re-seed fails with 23P01 when someone published a list overlapping a seeded Squash, Tenis or Nohejbal list (same
+ * filter) or granted a membership overlapping a seeded one; QE therefore uses Badminton, which the seed leaves unpriced.
  */
 export async function seedPricing(client: ExtendedPrismaClient): Promise<void> {
   const seeds: Record<string, PricingSeed | undefined> = { [CENTRE_IDS.jih]: JIH, [CENTRE_IDS.sever]: SEVER }

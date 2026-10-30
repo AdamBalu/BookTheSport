@@ -6,6 +6,11 @@ import { asApp, inCentre, OwnerTx } from './centre.utils'
 
 type Write = (tx: OwnerTx) => Promise<unknown>
 
+interface DriverAdapterCause {
+  originalMessage?: unknown
+  constraint?: { index?: unknown }
+}
+
 /**
  * Assertions of a constraints spec: each write runs as the owner inside `centreId` (FORCE RLS applies to the owner
  * too) and must fail by the named constraint, as the services map it.
@@ -20,13 +25,21 @@ export function constraintAssertions(db: () => ExtendedPrismaClient, centreId: s
 
     /**
      * The write fails with P2002, and `uniqueViolationFields` names at least the index's plain columns: an index on an
-     * expression such as `lower(name)` has no column for it, and the adapters disagree on it.
+     * expression such as `lower(name)` has no column for it, and the adapters disagree on it. With `index`, the driver
+     * adapter's cause names that index too (its `originalMessage`, or the pg adapter's `constraint.index`).
      */
-    expectUniqueViolation: async (write: Write, columns: string[]) => {
+    expectUniqueViolation: async (write: Write, columns: string[], index?: string) => {
       const error = await failure(write)
       expect(error).toBeInstanceOf(Prisma.PrismaClientKnownRequestError)
-      expect((error as Prisma.PrismaClientKnownRequestError).code).toBe('P2002')
+      const known = error as Prisma.PrismaClientKnownRequestError
+      expect(known.code).toBe('P2002')
       expect(uniqueViolationFields(error)).toEqual(expect.arrayContaining(columns))
+      if (index === undefined) return
+      const cause = (known.meta?.driverAdapterError as { cause?: DriverAdapterCause } | undefined)?.cause
+      const named = [cause?.originalMessage, cause?.constraint?.index].some(
+        (text) => typeof text === 'string' && (text === index || text.includes(`"${index}"`)),
+      )
+      expect({ index, named }).toEqual({ index, named: true })
     },
 
     /** The write fails with SQLSTATE 23P01, and `exclusionViolation` names the constraint. */
