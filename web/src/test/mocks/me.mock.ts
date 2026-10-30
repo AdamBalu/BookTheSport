@@ -31,6 +31,7 @@ export const customerMe: MeDto = {
   claimableProfile: false,
   staff: null,
   platformAdmin: false,
+  support: null,
   twoFactor: false,
 }
 
