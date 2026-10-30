@@ -199,6 +199,7 @@ export class PricingConfigLoader {
             amountMinor: true,
             unit: true,
             weekdays: true,
+            publicHoliday: true,
             fromMinute: true,
             toMinute: true,
             appliesIndoor: true,

@@ -7850,12 +7850,15 @@
             ]
           },
           "weekdays": {
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 7,
             "type": "array",
             "items": {
               "type": "number"
             }
+          },
+          "publicHoliday": {
+            "type": "boolean"
           },
           "fromMinute": {
             "type": "integer",
@@ -7892,6 +7895,7 @@
           "amountMinor",
           "unit",
           "weekdays",
+          "publicHoliday",
           "fromMinute",
           "toMinute",
           "appliesIndoor",
@@ -8049,12 +8053,15 @@
             ]
           },
           "weekdays": {
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 7,
             "type": "array",
             "items": {
               "type": "number"
             }
+          },
+          "publicHoliday": {
+            "type": "boolean"
           },
           "fromMinute": {
             "type": "integer",
@@ -8088,6 +8095,7 @@
           "amountMinor",
           "unit",
           "weekdays",
+          "publicHoliday",
           "fromMinute",
           "toMinute",
           "appliesIndoor",

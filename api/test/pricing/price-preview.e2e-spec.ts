@@ -236,6 +236,7 @@ describe('PriceListsController (preview)', () => {
         amountMinor: 5000,
         unit: 'per_hour',
         weekdays: [2],
+        publicHoliday: false,
         fromMinute: 900,
         toMinute: 960,
         appliesIndoor: null,

@@ -592,6 +592,7 @@ describe('Pricing engine (design §6, ADR-0040 draft)', () => {
       amountMinor,
       unit,
       weekdays: EVERY_DAY,
+      publicHoliday: false,
       fromMinute: H(19),
       toMinute: H(22),
       appliesIndoor: false,
@@ -668,6 +669,42 @@ describe('Pricing engine (design §6, ADR-0040 draft)', () => {
         ['court_time'],
         ['court_time'],
       ])
+    })
+  })
+
+  describe('public-holiday surcharges (T4 review: the G5 "Svátky" chip)', () => {
+    const daySurcharge = (id: number, weekdays: number[], publicHoliday: boolean) => ({
+      id,
+      name: publicHoliday ? 'Svátek' : 'Úterý',
+      amountMinor: 3000,
+      unit: 'per_booking' as const,
+      weekdays,
+      publicHoliday,
+      fromMinute: 0,
+      toMinute: H(24),
+      appliesIndoor: null,
+      appliesFloodlit: null,
+      appliesSurface: null,
+    })
+    const surchargesOn = async (startsAt: string, surcharges: ReturnType<typeof daySurcharge>[]) => {
+      const { quote: q } = await ask({ startsAt, minutes: 60, config: config({ priceLists: [list({ surcharges })] }) })
+      return q.lines.filter((line) => line.kind === 'surcharge').map((line) => [line.surchargeId, line.amountMinor])
+    }
+
+    it('applies a holiday-only surcharge on Út 17. 11. 2026 and not on a normal Tuesday', async () => {
+      const holidayOnly = [daySurcharge(9, [], true)]
+      expect(await surchargesOn('2026-11-17T08:00:00.000Z', holidayOnly)).toEqual([[9, 3000]])
+      expect(await surchargesOn('2026-11-10T08:00:00.000Z', holidayOnly)).toEqual([])
+    })
+
+    it('still applies a weekday surcharge on a holiday of a listed weekday, and a flagged one on any weekday', async () => {
+      const tuesday = daySurcharge(10, [2], false)
+      const saturdayOrHoliday = daySurcharge(11, [6], true)
+      expect(await surchargesOn('2026-11-17T08:00:00.000Z', [tuesday, saturdayOrHoliday])).toEqual([
+        [10, 3000],
+        [11, 3000],
+      ])
+      expect(await surchargesOn('2026-11-10T08:00:00.000Z', [tuesday, saturdayOrHoliday])).toEqual([[10, 3000]])
     })
   })
 

@@ -361,7 +361,8 @@ erDiagram
     string name
     int amountMinor
     ChargeUnit unit
-    int[] weekdays
+    int[] weekdays "empty only with publicHoliday"
+    bool publicHoliday
     int fromMinute
     int toMinute
     bool appliesIndoor "nullable = any"
@@ -877,7 +878,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | PriceList | `pricing_price_list` | A named grid for one activity over a date range with VAT rate, unit and an optional resource-attribute filter. Drafts are edited; published lists are immutable and superseded from an effective date; published lists of one activity and filter never overlap (exclusion). | PRC-1, PRC-2, PRC-8, RES-8, XC-26 |
 | PriceRow | `pricing_price_row` | A day set (weekdays and/or public holidays) × a band in minutes of the local day; no overlap per weekday within a list. | PRC-2, PRC-5, PRC-10 |
 | PriceCell | `pricing_price_cell` | The price for a row × a group; a missing cell = the default group's price. | PRC-2, PRC-4 |
-| Surcharge | `pricing_surcharge` | A named conditional add-on (weekdays, window, resource attributes), per hour or per booking, versioned with its list. | PRC-6 |
+| Surcharge | `pricing_surcharge` | A named conditional add-on (weekdays and/or public holidays, window, resource attributes), per hour or per booking, versioned with its list. | PRC-6 |
 | DiscountRule | `pricing_discount_rule` | A discount evaluated by the pricing engine beside the grid: percent or amount, a stackable flag, and typed jsonb conditions. Version 1 uses it behind discount codes. P4 sibling and repeat-week rules are more rows. | XC-25, VOU-2, PRC-7 |
 | CancellationPolicy | `booking_cancellation_policy` | A set of tiers plus the refund target. Immutable once referenced by a booking: an edit creates a superseding version, and the booking keeps the version it was made under. | BKG-6, XC-25, XC-26 |
 | CancellationTier | `booking_cancellation_tier` | A fee tier: before-start amount in any unit (minutes, hours, days), percent or fixed fee, and a no-show flag. | BKG-6, BKG-9, XC-25 |
@@ -1019,6 +1020,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 39. **The most specific matching list wins** (surface + indoor > surface > indoor > none); the exclusion makes the winner unique. Alternative: forbid overlapping filters. Why: a centre-wide list plus one for a single surface (Hřiště) is the common case.
 40. **Columns owned by later cards come with them:** `CustomerGroup.payLaterAllowed`; `CustomerGroupMembership.verifiedByStaffId`, `cardType`, `membershipId`; `AddOn.vatRateBp`; the `DiscountRule` table. Same reason as Choice 33.
 41. **`PriceRow` has a uuid key, not a sequence** (pricing T1). Alternative: the approved `int` key. Why: `PriceCell` (and later `OrderLine`) reference the row, and a snapshot restore re-keys sequence-backed keys, so no foreign key may point at one (tenancy invariant).
+42. **A surcharge's day set is weekdays and/or public holidays, like a price row's** (`Surcharge.publicHoliday`, pricing T4 review). Alternative: weekdays only. Why: the drawn surcharge dialog offers "Svátky"; a weekday surcharge still applies on a holiday of a listed weekday.
 
 ## Notes for implementation
 

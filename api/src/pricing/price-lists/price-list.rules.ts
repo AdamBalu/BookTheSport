@@ -27,7 +27,12 @@ export interface PriceListBody {
   validTo: string | null
   vatRateBp: number
   rows: readonly BandBody[]
-  surcharges: readonly { weekdays: readonly number[]; fromMinute: number; toMinute: number }[]
+  surcharges: readonly {
+    weekdays: readonly number[]
+    publicHoliday: boolean
+    fromMinute: number
+    toMinute: number
+  }[]
 }
 
 export interface PriceListRuleContext {
@@ -51,7 +56,7 @@ const validBand = (row: BandBody): boolean =>
 
 /** Like a band: whole quarter-hours (T4 review: the G5 dialog draws whole times such as 19:00–22:00). */
 const validSurchargeWindow = (surcharge: PriceListBody['surcharges'][number]): boolean =>
-  surcharge.weekdays.length > 0 &&
+  (surcharge.weekdays.length > 0 || surcharge.publicHoliday) &&
   ascendingDistinct(surcharge.weekdays) &&
   surcharge.fromMinute < surcharge.toMinute &&
   surcharge.fromMinute % BAND_STEP === 0 &&
@@ -83,8 +88,8 @@ function overlappingRows(rows: readonly BandBody[]): [number, number] | null {
  * The body rules of a price list (design §2.3, §2.4, §5), pure: the service and the importer run them before any
  * write. The list's window ends on or after it starts; the VAT rate is the currency's; every row is a day set of
  * ascending distinct weekdays and/or public holidays × a band of whole quarter-hours, and no two bands overlap on a
- * weekday or on public holidays (gaps are allowed and unpriced); every surcharge names ascending distinct weekdays and
- * a window of whole quarter-hours that starts before it ends.
+ * weekday or on public holidays (gaps are allowed and unpriced); every surcharge names ascending distinct weekdays
+ * and/or public holidays and a window of whole quarter-hours that starts before it ends.
  */
 export function validatePriceListBody(body: PriceListBody, ctx: PriceListRuleContext): void {
   if (body.validTo !== null && body.validTo < body.validFrom) {
@@ -111,7 +116,7 @@ export function validatePriceListBody(body: PriceListBody, ctx: PriceListRuleCon
   if (invalidSurcharges.length > 0) {
     throw badRequest(
       ErrorCodeEnum.INVALID_TIME_WINDOW,
-      'Every surcharge needs ascending distinct weekdays and a window of whole quarter-hours that starts before it ends.',
+      'Every surcharge needs ascending distinct weekdays or public holidays, and a window of whole quarter-hours that starts before it ends.',
       invalidSurcharges,
     )
   }

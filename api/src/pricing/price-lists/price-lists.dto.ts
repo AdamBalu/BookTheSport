@@ -123,10 +123,15 @@ export class SaveSurchargeDto {
   @IsEnum(SurchargeUnitEnum)
   unit: SurchargeUnitEnum
 
-  /** Ascending, distinct, at least one. */
-  @ApiProperty({ type: [Number], minItems: 1, maxItems: WEEKDAYS })
-  @Weekdays(1)
+  /** Ascending, distinct; empty only for a public-holiday surcharge. */
+  @ApiProperty({ type: [Number], minItems: 0, maxItems: WEEKDAYS })
+  @Weekdays(0)
   weekdays: number[]
+
+  /** Also on public holidays (whatever their weekday); with no weekday, only on them. */
+  @ApiProperty()
+  @IsBoolean()
+  publicHoliday: boolean
 
   /** Before `toMinute` (else 400 INVALID_TIME_WINDOW). */
   @ApiProperty({ minimum: 0, maximum: DAY_MINUTES - 1, type: 'integer' })

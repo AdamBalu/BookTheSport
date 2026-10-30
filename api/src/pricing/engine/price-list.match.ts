@@ -53,10 +53,14 @@ export function matchRow(list: PricingList, slot: LocalSlot): PricingRow | null 
   return candidates.find((row) => row.startMinute <= slot.minute && slot.minute < row.endMinute) ?? null
 }
 
-/** The slot's weekday is listed, its start is in `fromMinute`–`toMinute`, and every resource condition matches. */
+/**
+ * The slot's weekday is listed (or its date is a public holiday and the surcharge has the flag: a weekday surcharge
+ * still applies on a holiday of a listed weekday), its start is in `fromMinute`–`toMinute`, and every resource
+ * condition matches.
+ */
 export function surchargeApplies(surcharge: PricingSurcharge, resource: Resource, slot: LocalSlot): boolean {
   return (
-    surcharge.weekdays.includes(slot.weekday) &&
+    (surcharge.weekdays.includes(slot.weekday) || (slot.holiday && surcharge.publicHoliday)) &&
     surcharge.fromMinute <= slot.minute &&
     slot.minute < surcharge.toMinute &&
     (surcharge.appliesIndoor === null || surcharge.appliesIndoor === resource.indoor) &&

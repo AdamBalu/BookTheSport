@@ -235,7 +235,7 @@ describe('Pricing constraints (pricing)', () => {
       await inJih((tx) => tx.priceCell.createMany({ data: [cell(defaultGroupId, 0), cell(STUDENTI, 10_000_000)] }))
     })
 
-    it('pricing_surcharge_amount and pricing_surcharge_window: 0-10 000 000; 0 <= from < to <= 1440; weekdays 1-7, not empty', async () => {
+    it('pricing_surcharge_amount and pricing_surcharge_window: 0-10 000 000; 0 <= from < to <= 1440; weekdays 1-7, empty only with publicHoliday', async () => {
       const { listId } = await draftWithRow()
       const surcharge = (overrides: Partial<Prisma.SurchargeUncheckedCreateInput>) => ({
         centreId: JIH,
@@ -268,6 +268,8 @@ describe('Pricing constraints (pricing)', () => {
           data: [
             surcharge({ amountMinor: 0, fromMinute: 0, toMinute: 1440 }),
             surcharge({ amountMinor: 10_000_000, unit: 'per_booking', weekdays: [7] }),
+            // A holiday-only surcharge (T4 review): no weekday, the public-holiday flag.
+            surcharge({ weekdays: [], publicHoliday: true }),
           ],
         }),
       )

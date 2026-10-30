@@ -59,7 +59,7 @@ const INCOMPLETE_MESSAGE = 'A price list needs at least one row, and every row n
 const BAND_MESSAGE =
   'Every row needs ascending distinct weekdays or public holidays, and a band of whole quarter-hours that starts before it ends.'
 const SURCHARGE_MESSAGE =
-  'Every surcharge needs ascending distinct weekdays and a window of whole quarter-hours that starts before it ends.'
+  'Every surcharge needs ascending distinct weekdays or public holidays, and a window of whole quarter-hours that starts before it ends.'
 
 /** The pre-check, which the race test makes miss so the exclusion constraint answers. */
 interface OverlapCheck {
@@ -103,6 +103,7 @@ const surcharge = (overrides: object = {}) => ({
   amountMinor: 5000,
   unit: 'per_hour',
   weekdays: EVERY_DAY,
+  publicHoliday: false,
   fromMinute: 1140,
   toMinute: 1320,
   appliesIndoor: null,
@@ -321,7 +322,7 @@ describe('PriceListsController', () => {
           validFrom: '2026-02-30',
           vatRateBp: 10001,
           rows: [row([0, 8], -15, 1455, [{ groupId: defaultGroupId, amountMinor: 10_000_001 }])],
-          surcharges: [surcharge({ amountMinor: -1, weekdays: [], fromMinute: 1440, appliesSurface: 'ice' })],
+          surcharges: [surcharge({ amountMinor: -1, publicHoliday: 'yes', fromMinute: 1440, appliesSurface: 'ice' })],
         }),
       }).expect(400)
       expect(bad.body).toEqual(invalid(OUT_OF_RANGE_ERRORS))
@@ -499,10 +500,23 @@ describe('PriceListsController', () => {
         { toMinute: 1310 },
         { weekdays: [2, 2] },
         { weekdays: [5, 1] },
+        { weekdays: [] },
       ]) {
         const res = await create({ surcharges: [surcharge(), surcharge(bad)] }).expect(400)
         expect(res.body).toEqual(error(400, 'INVALID_TIME_WINDOW', SURCHARGE_MESSAGE, ['1']))
       }
+    })
+
+    it('accepts a holiday-only surcharge (no weekday, publicHoliday) and audits the flag', async () => {
+      const holiday = surcharge({ name: 'Svátek', unit: 'per_booking', weekdays: [], publicHoliday: true })
+      const res = await create({ surcharges: [holiday, surcharge({ publicHoliday: true })] }).expect(201)
+      expect(res.body.surcharges).toEqual([
+        { id: expect.any(Number), ...holiday },
+        { id: expect.any(Number), ...surcharge({ publicHoliday: true }) },
+      ])
+      expect((await audits())[0]?.newValues).toMatchObject({
+        surcharges: [holiday, surcharge({ publicHoliday: true })],
+      })
     })
 
     it('answers 400 INVALID_VAT_RATE for a rate outside the centre currency (CZK at jih, EUR at sever)', async () => {
@@ -990,7 +1004,7 @@ const OUT_OF_RANGE_ERRORS = [
   'rows.0.endMinute must not be greater than 1440',
   'rows.0.cells.0.amountMinor must not be greater than 10000000',
   'surcharges.0.amountMinor must not be less than 0',
-  'surcharges.0.weekdays must contain at least 1 elements',
+  'surcharges.0.publicHoliday must be a boolean value',
   'surcharges.0.fromMinute must not be greater than 1439',
   'surcharges.0.appliesSurface must be one of the following values: clay, carpet, concrete, hard, artificial_grass, wood, sand, other',
 ]

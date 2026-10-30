@@ -33,6 +33,8 @@ export interface PricingSurcharge {
   amountMinor: number
   unit: ChargeUnit
   weekdays: readonly number[]
+  /** Also on public holidays, whatever their weekday. */
+  publicHoliday: boolean
   fromMinute: number
   toMinute: number
   appliesIndoor: boolean | null

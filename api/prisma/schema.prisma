@@ -935,6 +935,7 @@ model Surcharge {
   amountMinor     Int           @map("amount_minor")
   unit            ChargeUnit
   weekdays        Int[]
+  publicHoliday   Boolean       @default(false) @map("public_holiday")
   fromMinute      Int           @map("from_minute")
   toMinute        Int           @map("to_minute")
   appliesIndoor   Boolean?      @map("applies_indoor")
