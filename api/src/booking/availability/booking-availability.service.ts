@@ -1,0 +1,385 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { BookingOrigin, BookingWatch, Prisma } from '../../../generated/prisma'
+import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { AvailabilityService } from '../../catalogue/availability/availability.service'
+import { AvailabilityAudienceEnum } from '../../catalogue/availability/availability.types'
+import {
+  addDays,
+  datesBetween,
+  fromLocalDate,
+  instantAt,
+  LocalDate,
+  localPartsOf,
+  todayIn,
+} from '../../catalogue/availability/local-time'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
+import { BookingEligibilityService } from '../bookings/eligibility.service'
+import { payLaterReason } from '../bookings/pay-later'
+import { nearestStartsOf, spaceOf } from './alternatives'
+import {
+  BookingActivityDto,
+  BookingDayDto,
+  BookingDayQuery,
+  BookingDaysDto,
+  BookingDaysQuery,
+  BookingPriceDto,
+  BookingPriceRequestDto,
+  BookingSlotsDto,
+  BookingSlotsQuery,
+} from './booking-availability.dto'
+import {
+  BookingActivity,
+  BookingAvailabilityMapper,
+  DayCount,
+  DayMe,
+  ResolvedAlternatives,
+} from './booking-availability.mapper'
+import { DayState, dayStateOf, freeStartsOf, FreeTimeDay, freeTimeOf } from './free-time'
+import { slotGridOf } from './slot-grid'
+
+/** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+/** The catalogue's limit on live activities (design §4): the activities answer is bounded. */
+const ACTIVITIES_MAX = 30
+/** The resolver's window bound: the nearest free times look at most this many days ahead (design §5.1). */
+const WINDOW_DAYS = 31
+const DEFAULT_MINUTES = 60
+const DAY_END_MINUTE = 1440
+
+const ACTIVITY_SELECT = {
+  id: true,
+  name: true,
+  sortOrder: true,
+  slotMinutes: true,
+  offeredMinutes: true,
+  horizonDays: true,
+  defaultPickMode: true,
+  calendarModeEnabled: true,
+  timeSlotsModeEnabled: true,
+  resources: {
+    where: { resource: { archivedAt: null } },
+    select: {
+      resource: { select: { id: true, name: true, sortOrder: true, surface: true, indoor: true, floodlights: true } },
+    },
+  },
+} satisfies Prisma.ActivitySelect
+
+type ActivityRow = Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>
+
+/** The live courts in display order (the resolver's order: sort order, then id). */
+function activityOf({ resources, sortOrder: _sortOrder, ...activity }: ActivityRow): BookingActivity {
+  const courts = resources
+    .map(({ resource }) => resource)
+    .sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map(({ sortOrder: _order, ...resource }) => resource)
+  return { ...activity, resources: courts }
+}
+
+/** The free count's length (architect's call 7) and the default length (60 when offered, else the shortest). */
+const shortestOf = (activity: BookingActivity): number => Math.min(...activity.offeredMinutes)
+const defaultOf = (activity: BookingActivity): number =>
+  activity.offeredMinutes.includes(DEFAULT_MINUTES) ? DEFAULT_MINUTES : shortestOf(activity)
+
+interface Calendar {
+  now: Date
+  tz: string
+  today: LocalDate
+}
+
+/**
+ * The customer's picker reads (customer-booking design §5.1, ADR draft E): one `AvailabilityService.resolve` (audience
+ * `customer`) and one bookings query per window, turned into free time by the pure `free-time.ts`; slot prices through
+ * `PricingQuoteService.priceSlots` for the caller's groups (the default group for guests). The routes are
+ * `Access.optionalSignIn()`: the caller is `ActorContextStore.find()`, null for a guest. Reads only, in the request's
+ * tenant transaction.
+ */
+@Injectable()
+export class BookingAvailabilityService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly actors: ActorContextStore,
+    private readonly centres: CentreContextStore,
+    private readonly availability: AvailabilityService,
+    private readonly pricing: PricingQuoteService,
+    private readonly eligibility: BookingEligibilityService,
+    private readonly mapper: BookingAvailabilityMapper,
+  ) {}
+
+  /** `GET /booking/activities`: live activities with a live court, by sort order, each with today's free count. */
+  async getActivities(): Promise<BookingActivityDto[]> {
+    const calendar = this.calendar()
+    const activities = await this.liveActivities(this.txHost.tx)
+    const answers: BookingActivityDto[] = []
+    for (const activity of activities) {
+      const day = await this.oneDay(activity, calendar.today, calendar)
+      answers.push(
+        this.mapper.mapActivityToDto(activity, {
+          defaultMinutes: defaultOf(activity),
+          today: this.countOf(day, activity, calendar),
+        }),
+      )
+    }
+    return answers
+  }
+
+  /** `GET /booking/days`: the state and free count of each date `from`…`to` (≤ 31 days). */
+  async getDays(query: BookingDaysQuery): Promise<BookingDaysDto> {
+    const calendar = this.calendar()
+    const activity = await this.activity(query.activityId)
+    const days = await this.freeTime(activity, query.from, query.to, calendar)
+    return this.mapper.mapDaysToDto(activity.id, {
+      minutes: shortestOf(activity),
+      days: days.map((day) => ({ date: day.date, ...this.countOf(day, activity, calendar) })),
+    })
+  }
+
+  /** `GET /booking/day`: the calendar timeline with one-slot prices, the alternatives on a sold-out day, the caller. */
+  async getDay(query: BookingDayQuery): Promise<BookingDayDto> {
+    const calendar = this.calendar()
+    const activity = this.withSurface(await this.activity(query.activityId), query.surface)
+    const day = await this.oneDay(activity, query.date, calendar)
+    const { state } = this.countOf(day, activity, calendar)
+    const profileId = await this.callerProfileId()
+    const prices = await this.pricing.priceSlots(
+      {
+        activityId: activity.id,
+        date: day.date,
+        resources: day.resources.map((resource) => ({
+          id: resource.resourceId,
+          slotStarts: day.slots.filter((_, i) => resource.kinds[i] === 'free').map((slot) => slot.startsAt),
+        })),
+        customerProfileId: profileId,
+      },
+      calendar.now,
+    )
+    return this.mapper.mapDayToDto(day, {
+      activity,
+      state,
+      nowMinute: day.date === calendar.today ? localPartsOf(calendar.now, calendar.tz).minute : null,
+      prices,
+      alternatives: await this.alternatives(activity, day, state, profileId, calendar),
+      me: await this.me(profileId, activity.id, day.date, calendar),
+    })
+  }
+
+  /** `GET /booking/slots`: the chip grid for one offered length. */
+  async getSlots(query: BookingSlotsQuery): Promise<BookingSlotsDto> {
+    const calendar = this.calendar()
+    const activity = this.withSurface(await this.activity(query.activityId), query.surface)
+    if (!activity.offeredMinutes.includes(query.minutes))
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.INVALID_BOOKING_LENGTHS,
+        `The length must be one of the activity's offered lengths (${activity.offeredMinutes.join(', ')} minutes).`,
+      )
+    const day = await this.oneDay(activity, query.date, calendar)
+    const { state } = this.countOf(day, activity, calendar)
+    const profileId = await this.callerProfileId()
+    return this.mapper.mapSlotsToDto(day, {
+      activity,
+      state,
+      minutes: query.minutes,
+      rows: slotGridOf(day, query.minutes, calendar.now),
+      alternatives: await this.alternatives(activity, day, state, profileId, calendar),
+      me: await this.me(profileId, activity.id, day.date, calendar),
+    })
+  }
+
+  /**
+   * `POST /booking/price`: the quote for the caller's groups with online add-ons only (pricing's errors pass through;
+   * availability is not checked), and what the caller can finish it with (BKG-5, design §7.2).
+   */
+  async getPrice(body: BookingPriceRequestDto): Promise<BookingPriceDto> {
+    const calendar = this.calendar()
+    const profileId = await this.callerProfileId()
+    const startsAt = new Date(body.startsAt)
+    const { quote } = await this.pricing.quote(
+      {
+        activityId: body.activityId,
+        resourceId: body.resourceId,
+        startsAt,
+        minutes: body.minutes,
+        addOns: body.addOns.map(({ addOnId, quantity }) => ({ addOnId, quantity })),
+        customerProfileId: profileId,
+        onlineOnly: true,
+      },
+      calendar.now,
+    )
+    const checkout =
+      profileId === null
+        ? null
+        : {
+            payLaterReason: await payLaterReason(this.txHost.tx, {
+              profileId,
+              activityId: body.activityId,
+              date: localPartsOf(startsAt, calendar.tz).date,
+              now: calendar.now,
+            }),
+          }
+    return this.mapper.mapPriceToDto(quote, { checkout })
+  }
+
+  private calendar(): Calendar {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('Booking reads need a resolved centre (CentreScope required).')
+    const now = new Date()
+    return { now, tz: centre.timezone, today: todayIn(centre.timezone, now) }
+  }
+
+  /** One activity with its live courts; unknown or foreign → 404 (XC-3). An archived one has no free time. */
+  private async activity(activityId: string): Promise<BookingActivity> {
+    return activityOf(
+      await this.txHost.tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: ACTIVITY_SELECT }),
+    )
+  }
+
+  private async liveActivities(tx: TenantTx): Promise<BookingActivity[]> {
+    const rows = await tx.activity.findMany({
+      where: { archivedAt: null, resources: { some: { resource: { archivedAt: null } } } },
+      select: ACTIVITY_SELECT,
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      take: ACTIVITIES_MAX,
+    })
+    return rows.map(activityOf)
+  }
+
+  /** RES-8: only the courts of `surface`, filtered after the resolve. */
+  private withSurface(activity: BookingActivity, surface: string | undefined): BookingActivity {
+    if (surface === undefined) return activity
+    return { ...activity, resources: activity.resources.filter((resource) => resource.surface === surface) }
+  }
+
+  /** One resolve and one bookings query over `from`…`to`, then the free time of each date. */
+  private async freeTime(
+    activity: BookingActivity,
+    from: LocalDate,
+    to: LocalDate,
+    calendar: Calendar,
+  ): Promise<FreeTimeDay[]> {
+    const tx = this.txHost.tx
+    const rows = await this.availability.resolve(tx, {
+      audience: AvailabilityAudienceEnum.CUSTOMER,
+      activityId: activity.id,
+      from,
+      to,
+      now: calendar.now,
+    })
+    const courts = new Set(activity.resources.map((resource) => resource.id))
+    const availability = rows.filter((row) => courts.has(row.resourceId))
+    const bookings = await tx.booking.findMany({
+      where: {
+        resourceId: { in: [...courts] },
+        status: { notIn: [...INACTIVE_STATUSES] },
+        origin: { not: BookingOrigin.imported_history },
+        deletedAt: null,
+        startsAt: { lt: instantAt(to, DAY_END_MINUTE, calendar.tz) },
+        endsAt: { gt: instantAt(from, 0, calendar.tz) },
+      },
+      select: { resourceId: true, status: true, holdExpiresAt: true, origin: true, startsAt: true, endsAt: true },
+    })
+    const blocking = bookings.filter((booking) => blocksTime(booking, calendar.now))
+    const options = { slotMinutes: activity.slotMinutes, now: calendar.now, tz: calendar.tz }
+    return datesBetween(from, to).map((date) => freeTimeOf(date, availability, blocking, options))
+  }
+
+  private async oneDay(activity: BookingActivity, date: LocalDate, calendar: Calendar): Promise<FreeTimeDay> {
+    const [day] = await this.freeTime(activity, date, date, calendar)
+    if (!day) throw new Error(`No free time was computed for ${date}.`)
+    return day
+  }
+
+  private countOf(day: FreeTimeDay, activity: BookingActivity, calendar: Calendar): DayCount {
+    const freeCount = freeStartsOf(day, shortestOf(activity)).length
+    const state = dayStateOf(day, freeCount, {
+      today: calendar.today,
+      lastDate: addDays(calendar.today, activity.horizonDays),
+    })
+    return { state, freeCount: state === 'free' ? freeCount : 0 }
+  }
+
+  /**
+   * BKG-15 (design §2.11, §5.1), on a sold-out day only: the nearest free times for the default length (one more
+   * resolve over today … the horizon end, at most 31 days) with their prices, and every other live activity with space
+   * that day (one resolve each).
+   */
+  private async alternatives(
+    activity: BookingActivity,
+    day: FreeTimeDay,
+    state: DayState,
+    profileId: string | null,
+    calendar: Calendar,
+  ): Promise<ResolvedAlternatives | null> {
+    if (state !== 'sold_out') return null
+    const minutes = defaultOf(activity)
+    const lastDate = addDays(calendar.today, Math.min(activity.horizonDays, WINDOW_DAYS - 1))
+    const window = await this.freeTime(activity, calendar.today, lastDate, calendar)
+    const starts = nearestStartsOf(day.date, window, { minutes, from: calendar.today, to: lastDate })
+    const nearest: ResolvedAlternatives['nearest'] = []
+    for (const date of [...new Set(starts.map((start) => start.date))]) {
+      const onDate = starts.filter((start) => start.date === date)
+      const prices = await this.pricing.priceSlots(
+        {
+          activityId: activity.id,
+          date,
+          resources: [...new Set(onDate.map((start) => start.resourceId))].map((id) => ({
+            id,
+            slotStarts: onDate.filter((start) => start.resourceId === id).map((start) => start.startsAt),
+          })),
+          customerProfileId: profileId,
+          minutes,
+        },
+        calendar.now,
+      )
+      for (const start of onDate)
+        nearest.push({
+          ...start,
+          minutes,
+          priceMinor: prices.get(start.resourceId)?.get(start.startsAt.toISOString()) ?? null,
+        })
+    }
+    const otherActivities: ResolvedAlternatives['otherActivities'] = []
+    for (const other of await this.liveActivities(this.txHost.tx)) {
+      if (other.id === activity.id) continue
+      const otherDay = await this.oneDay(other, day.date, calendar)
+      const space = spaceOf(otherDay, shortestOf(other))
+      if (space.freeCount > 0) otherActivities.push({ activityId: other.id, name: other.name, ...space })
+    }
+    return { nearest, otherActivities }
+  }
+
+  /** The caller's live watch on the date and why they may not book (design §2.7); null without a profile here. */
+  private async me(profileId: string | null, activityId: string, date: LocalDate, calendar: Calendar): Promise<DayMe> {
+    if (profileId === null) return null
+    const tx = this.txHost.tx
+    const watch: BookingWatch | null =
+      date < calendar.today
+        ? null
+        : await tx.bookingWatch.findFirst({
+            where: { customerProfileId: profileId, activityId, date: fromLocalDate(date), deletedAt: null },
+          })
+    return { watch, blocked: await this.eligibility.blockOf(tx, profileId, calendar.now) }
+  }
+
+  /**
+   * The caller's profile at this centre (RLS keeps the read to it), or null: a guest, or a signed-in caller (staff
+   * included) without a profile here, who sees the default prices.
+   */
+  private async callerProfileId(): Promise<string | null> {
+    const actor = this.actors.find()
+    if (!actor) return null
+    const tx = this.txHost.tx
+    const account = await tx.userAccount.findUnique({ where: { keycloakSubject: actor.subject }, select: { id: true } })
+    if (!account) return null
+    const profile = await tx.customerProfile.findFirst({ where: { userAccountId: account.id }, select: { id: true } })
+    return profile?.id ?? null
+  }
+}

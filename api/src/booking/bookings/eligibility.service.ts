@@ -8,7 +8,7 @@ import { CentreContextStore } from '../../tenancy/centre-context.store'
 const DAY_MS = 86_400_000
 
 /** Why a customer may not book online now (BKG-13 debt, BKG-7 repeat late cancels); customers adds the staff block. */
-enum BookingBlockReasonEnum {
+export enum BookingBlockReasonEnum {
   DEBT = 'debt',
   LIMIT = 'limit',
 }

@@ -3,6 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { addDays, LocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
@@ -22,6 +23,20 @@ export interface PricedQuote {
   quote: Quote
   groupNames: ReadonlyMap<string, string>
 }
+
+/** What `priceSlots` prices: the starts per resource of one activity on one local date, for one caller. */
+export interface PriceSlotsInput {
+  activityId: string
+  date: LocalDate
+  resources: readonly { id: string; slotStarts: readonly Date[] }[]
+  /** null: a guest (the default group alone). */
+  customerProfileId: string | null
+  /** The length priced from each start; defaults to the activity's slot. */
+  minutes?: number
+}
+
+/** Per resource, per start (ISO instant): the price in minor units, or null when that time has no price. */
+export type SlotPrices = Map<string, Map<string, number | null>>
 
 const invalidStart = () =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_TIME_WINDOW, 'The start must be on a whole minute.')
@@ -75,6 +90,38 @@ export class PricingQuoteService {
         String(outcome.minute),
       ])
     return { quote: outcome.quote, groupNames }
+  }
+
+  /**
+   * Customer-booking design §5.1: the price of each start (court time plus matching surcharges, no add-ons) for the
+   * caller's groups, from one config load per call (lists, groups, memberships and holidays once, resource attributes
+   * per resource) and one `quote()` per start. An unpriced start is null, never a 409: the picker shows "Bez ceny".
+   */
+  async priceSlots(input: PriceSlotsInput, now: Date = new Date()): Promise<SlotPrices> {
+    const prices: SlotPrices = new Map(
+      input.resources.map((resource) => [resource.id, new Map<string, number | null>()]),
+    )
+    if (input.resources.every((resource) => resource.slotStarts.length === 0)) return prices
+    const { configs, memberships } = await this.loader.loadForResources({
+      activityId: input.activityId,
+      resourceIds: input.resources.map((resource) => resource.id),
+      first: input.date,
+      // A start late in the day may run into the next one: its lists and holidays count too.
+      last: addDays(input.date, 1),
+      customerProfileId: input.customerProfileId,
+    })
+    for (const resource of input.resources) {
+      const config = configs.get(resource.id)
+      if (!config) throw new Error(`Resource ${resource.id} of the slot prices was not found.`)
+      const minutes = input.minutes ?? config.activity.slotMinutes
+      const byStart = prices.get(resource.id) ?? new Map<string, number | null>()
+      for (const startsAt of resource.slotStarts) {
+        const request = { startsAt, minutes, addOns: [], customer: { memberships }, bookingKind: 'single' } as const
+        const outcome = quote(config, request, now)
+        byStart.set(startsAt.toISOString(), outcome.ok ? outcome.quote.totalMinor : null)
+      }
+    }
+    return prices
   }
 
   private inputOf(body: QuoteRequestDto): Omit<PricingQuoteInput, 'customerProfileId' | 'onlineOnly'> {

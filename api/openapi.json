@@ -1,6 +1,424 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/booking/activities": {
+      "get": {
+        "operationId": "BookingAvailability_getActivities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingActivityDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-availability"
+        ]
+      }
+    },
+    "/booking/days": {
+      "get": {
+        "operationId": "BookingAvailability_getDays",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDaysDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-availability"
+        ]
+      }
+    },
+    "/booking/day": {
+      "get": {
+        "operationId": "BookingAvailability_getDay",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "surface",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CourtSurface"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDayDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-availability"
+        ]
+      }
+    },
+    "/booking/slots": {
+      "get": {
+        "operationId": "BookingAvailability_getSlots",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "surface",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CourtSurface"
+            }
+          },
+          {
+            "name": "minutes",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingSlotsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-availability"
+        ]
+      }
+    },
+    "/booking/price": {
+      "post": {
+        "operationId": "BookingAvailability_getPrice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingPriceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPriceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-availability"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -1791,6 +2209,999 @@
         ]
       }
     },
+    "/pricing/customer-groups": {
+      "get": {
+        "operationId": "CustomerGroups_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupPage"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      },
+      "post": {
+        "operationId": "CustomerGroups_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}": {
+      "get": {
+        "operationId": "CustomerGroups_get",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      },
+      "patch": {
+        "operationId": "CustomerGroups_update",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}/impact": {
+      "get": {
+        "operationId": "CustomerGroups_impact",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GroupValidityKind"
+            }
+          },
+          {
+            "name": "untilDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "untilMmdd",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 101,
+              "maximum": 1231,
+              "example": 630,
+              "type": "number"
+            }
+          },
+          {
+            "name": "months",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 60,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupValidityImpactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}/archive": {
+      "post": {
+        "operationId": "CustomerGroups_archive",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/customer-groups/{groupId}/restore": {
+      "post": {
+        "operationId": "CustomerGroups_restore",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerGroupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-groups"
+        ]
+      }
+    },
+    "/pricing/quotes": {
+      "post": {
+        "operationId": "Quotes_quote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
+    "/pricing/desk-quotes": {
+      "post": {
+        "operationId": "Quotes_deskQuote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskQuoteRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
+    "/pricing/price-lists": {
+      "get": {
+        "operationId": "PriceLists_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListSummaryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      },
+      "post": {
+        "operationId": "PriceLists_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/{priceListId}": {
+      "get": {
+        "operationId": "PriceLists_get",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      },
+      "put": {
+        "operationId": "PriceLists_replace",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePriceListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      },
+      "delete": {
+        "operationId": "PriceLists_delete",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/preview": {
+      "post": {
+        "operationId": "PriceLists_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricePreviewRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/{priceListId}/publish": {
+      "post": {
+        "operationId": "PriceLists_publish",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
+    "/pricing/price-lists/{priceListId}/archive": {
+      "post": {
+        "operationId": "PriceLists_archive",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "price-lists"
+        ]
+      }
+    },
     "/centre-context": {
       "get": {
         "operationId": "CentreContext_get",
@@ -3164,999 +4575,6 @@
         ]
       }
     },
-    "/pricing/customer-groups": {
-      "get": {
-        "operationId": "CustomerGroups_getAll",
-        "parameters": [
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 100,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageNumber",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 0,
-              "type": "number"
-            }
-          },
-          {
-            "name": "includeArchived",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerGroupPage"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      },
-      "post": {
-        "operationId": "CustomerGroups_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCustomerGroupDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerGroupDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      }
-    },
-    "/pricing/customer-groups/{groupId}": {
-      "get": {
-        "operationId": "CustomerGroups_get",
-        "parameters": [
-          {
-            "name": "groupId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerGroupDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      },
-      "patch": {
-        "operationId": "CustomerGroups_update",
-        "parameters": [
-          {
-            "name": "groupId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateCustomerGroupDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerGroupDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      }
-    },
-    "/pricing/customer-groups/{groupId}/impact": {
-      "get": {
-        "operationId": "CustomerGroups_impact",
-        "parameters": [
-          {
-            "name": "groupId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "kind",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/GroupValidityKind"
-            }
-          },
-          {
-            "name": "untilDate",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "untilMmdd",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 101,
-              "maximum": 1231,
-              "example": 630,
-              "type": "number"
-            }
-          },
-          {
-            "name": "months",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 60,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GroupValidityImpactDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      }
-    },
-    "/pricing/customer-groups/{groupId}/archive": {
-      "post": {
-        "operationId": "CustomerGroups_archive",
-        "parameters": [
-          {
-            "name": "groupId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerGroupDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      }
-    },
-    "/pricing/customer-groups/{groupId}/restore": {
-      "post": {
-        "operationId": "CustomerGroups_restore",
-        "parameters": [
-          {
-            "name": "groupId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerGroupDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "customer-groups"
-        ]
-      }
-    },
-    "/pricing/quotes": {
-      "post": {
-        "operationId": "Quotes_quote",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QuoteRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QuoteDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "quotes"
-        ]
-      }
-    },
-    "/pricing/desk-quotes": {
-      "post": {
-        "operationId": "Quotes_deskQuote",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeskQuoteRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QuoteDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "quotes"
-        ]
-      }
-    },
-    "/pricing/price-lists": {
-      "get": {
-        "operationId": "PriceLists_getAll",
-        "parameters": [
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 100,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageNumber",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 0,
-              "type": "number"
-            }
-          },
-          {
-            "name": "includeArchived",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "activityId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceListSummaryPage"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      },
-      "post": {
-        "operationId": "PriceLists_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePriceListDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceListDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      }
-    },
-    "/pricing/price-lists/{priceListId}": {
-      "get": {
-        "operationId": "PriceLists_get",
-        "parameters": [
-          {
-            "name": "priceListId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceListDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      },
-      "put": {
-        "operationId": "PriceLists_replace",
-        "parameters": [
-          {
-            "name": "priceListId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SavePriceListDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceListDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      },
-      "delete": {
-        "operationId": "PriceLists_delete",
-        "parameters": [
-          {
-            "name": "priceListId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      }
-    },
-    "/pricing/price-lists/preview": {
-      "post": {
-        "operationId": "PriceLists_preview",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PricePreviewRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PricePreviewDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      }
-    },
-    "/pricing/price-lists/{priceListId}/publish": {
-      "post": {
-        "operationId": "PriceLists_publish",
-        "parameters": [
-          {
-            "name": "priceListId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceListDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      }
-    },
-    "/pricing/price-lists/{priceListId}/archive": {
-      "post": {
-        "operationId": "PriceLists_archive",
-        "parameters": [
-          {
-            "name": "priceListId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceListDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "price-lists"
-        ]
-      }
-    },
     "/site": {
       "get": {
         "operationId": "Site_get",
@@ -4577,6 +4995,1042 @@
           "other"
         ]
       },
+      "DayState": {
+        "type": "string",
+        "enum": [
+          "free",
+          "sold_out",
+          "closed",
+          "past",
+          "beyond_horizon"
+        ]
+      },
+      "DayCountDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayState"
+              }
+            ]
+          },
+          "freeCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "freeCount"
+        ]
+      },
+      "BookingActivityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "offeredMinutes": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "defaultMinutes": {
+            "type": "integer"
+          },
+          "defaultPickMode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPickMode"
+              }
+            ]
+          },
+          "calendarModeEnabled": {
+            "type": "boolean"
+          },
+          "timeSlotsModeEnabled": {
+            "type": "boolean"
+          },
+          "horizonDays": {
+            "type": "integer"
+          },
+          "resourceCount": {
+            "type": "integer"
+          },
+          "surfaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourtSurface"
+            }
+          },
+          "today": {
+            "$ref": "#/components/schemas/DayCountDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slotMinutes",
+          "offeredMinutes",
+          "defaultMinutes",
+          "defaultPickMode",
+          "calendarModeEnabled",
+          "timeSlotsModeEnabled",
+          "horizonDays",
+          "resourceCount",
+          "surfaces",
+          "today"
+        ]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "NOT_FOUND",
+          "CENTRE_NOT_FOUND",
+          "CONFLICT",
+          "VALIDATION_FAILED",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "RATE_LIMITED",
+          "INTERNAL",
+          "EMAIL_NOT_VERIFIED",
+          "PROFILE_EXISTS",
+          "PROFILE_NOT_FOUND",
+          "INVALID_PHONE",
+          "EMAIL_TAKEN",
+          "ACCOUNT_CONFLICT",
+          "TWO_FACTOR_REQUIRED",
+          "STAFF_EXISTS",
+          "LAST_CENTRE_ADMIN",
+          "OWN_ACCESS_CHANGE",
+          "STAFF_ALREADY_ACTIVE",
+          "IDENTITY_UNAVAILABLE",
+          "STAFF_ACCOUNT_DISABLED",
+          "BRAND_COLOUR_UNREADABLE",
+          "INVALID_LOGO",
+          "FILE_TYPE_NOT_ALLOWED",
+          "FILE_TOO_LARGE",
+          "IMAGE_TOO_SMALL",
+          "IMAGE_UNREADABLE",
+          "PHOTO_LIMIT_REACHED",
+          "PHOTO_ORDER_MISMATCH",
+          "MAP_LOCATION_INCOMPLETE",
+          "SVG_NOT_SUPPORTED",
+          "LOGO_UPLOAD_LIMIT_REACHED",
+          "CENTRE_SLUG_TAKEN",
+          "CENTRE_SLUG_RESERVED",
+          "CENTRE_DOMAIN_TAKEN",
+          "CENTRE_DOMAIN_NOT_ALLOWED",
+          "CENTRE_SUSPENDED",
+          "CENTRE_HAS_ADMIN",
+          "CENTRE_NOT_SUSPENDED",
+          "DATA_JOB_RUNNING",
+          "SNAPSHOT_NOT_READY",
+          "SNAPSHOT_SCHEMA_MISMATCH",
+          "RESTORE_ACCOUNT_CONFLICT",
+          "ACTIVITY_NAME_TAKEN",
+          "RESOURCE_NAME_TAKEN",
+          "ADD_ON_NAME_TAKEN",
+          "CATALOGUE_LIMIT_REACHED",
+          "CATALOGUE_ITEM_ARCHIVED",
+          "INVALID_BOOKING_LENGTHS",
+          "PICK_MODE_DISABLED",
+          "INVALID_SEASON",
+          "OPENING_HOURS_INVALID",
+          "OPENING_SCHEDULE_PAST",
+          "OPENING_EXCEPTION_OVERLAP",
+          "OPENING_EXCEPTION_PAST",
+          "RESOURCE_CLOSURE_OVERLAP",
+          "RESOURCE_CLOSURE_PAST",
+          "INVALID_TIME_WINDOW",
+          "GROUP_NAME_TAKEN",
+          "DEFAULT_GROUP_LOCKED",
+          "CUSTOMER_GROUP_ARCHIVED",
+          "INVALID_GROUP_VALIDITY",
+          "GROUP_MEMBERSHIP_OVERLAP",
+          "PRICING_LIMIT_REACHED",
+          "INVALID_VAT_RATE",
+          "INVALID_PRICE_BAND",
+          "PRICE_ROWS_OVERLAP",
+          "PRICE_LIST_INCOMPLETE",
+          "PRICE_LIST_PUBLISHED",
+          "PRICE_LIST_DRAFT_EXISTS",
+          "PRICE_LIST_SUPERSEDED",
+          "PRICE_LIST_PAST",
+          "PRICE_LIST_OVERLAP",
+          "PRICE_UNAVAILABLE",
+          "RESOURCE_NOT_FOR_ACTIVITY",
+          "ADD_ON_NOT_OFFERED",
+          "SLOT_UNAVAILABLE",
+          "SLOT_TAKEN",
+          "HOLD_EXPIRED",
+          "BOOKING_NOT_HELD",
+          "PRICE_CHANGED",
+          "ONLINE_PAYMENT_UNAVAILABLE",
+          "PAYMENT_METHOD_UNAVAILABLE",
+          "BOOKING_BLOCKED_DEBT",
+          "BOOKING_BLOCKED_LIMIT",
+          "TERMS_CONSENT_REQUIRED",
+          "CANCELLATION_NOT_ALLOWED",
+          "FEE_CHANGED",
+          "REFUND_UNAVAILABLE",
+          "REFUND_TARGET_UNAVAILABLE",
+          "INVALID_CANCELLATION_TIERS",
+          "WATCH_NOT_NEEDED",
+          "WATCH_LIMIT_REACHED"
+        ]
+      },
+      "ErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "statusCode",
+          "code",
+          "message"
+        ]
+      },
+      "BookingDayCountDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayState"
+              }
+            ]
+          },
+          "freeCount": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "state",
+          "freeCount",
+          "date"
+        ]
+      },
+      "BookingDaysDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingDayCountDto"
+            }
+          }
+        },
+        "required": [
+          "activityId",
+          "minutes",
+          "days"
+        ]
+      },
+      "DaySpanDto": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "startMinute",
+          "endMinute"
+        ]
+      },
+      "BookingRunKind": {
+        "type": "string",
+        "enum": [
+          "free",
+          "booked",
+          "past",
+          "closed"
+        ]
+      },
+      "DayRunDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRunKind"
+              }
+            ]
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "startMinute",
+          "endMinute"
+        ]
+      },
+      "FreeSlotDto": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startMinute",
+          "startsAt",
+          "priceMinor"
+        ]
+      },
+      "DayResourceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "surface": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoor": {
+            "type": "boolean"
+          },
+          "floodlights": {
+            "type": "boolean"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayRunDto"
+            }
+          },
+          "freeSlots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreeSlotDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "surface",
+          "indoor",
+          "floodlights",
+          "runs",
+          "freeSlots"
+        ]
+      },
+      "NearestTimeDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "startMinute",
+          "startsAt",
+          "minutes",
+          "resourceId",
+          "resourceName",
+          "priceMinor"
+        ]
+      },
+      "OtherActivityDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "freeCount": {
+            "type": "integer"
+          },
+          "firstStartMinutes": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "activityId",
+          "name",
+          "freeCount",
+          "firstStartMinutes"
+        ]
+      },
+      "AlternativesDto": {
+        "type": "object",
+        "properties": {
+          "nearest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NearestTimeDto"
+            }
+          },
+          "otherActivities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherActivityDto"
+            }
+          }
+        },
+        "required": [
+          "nearest",
+          "otherActivities"
+        ]
+      },
+      "WatchPart": {
+        "type": "string",
+        "enum": [
+          "all_day",
+          "afternoon",
+          "evening"
+        ]
+      },
+      "WatchDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "part": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WatchPart"
+              }
+            ]
+          },
+          "notifiedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "activityId",
+          "date",
+          "part",
+          "notifiedAt"
+        ]
+      },
+      "BookingBlockReason": {
+        "type": "string",
+        "enum": [
+          "debt",
+          "limit"
+        ]
+      },
+      "BookingBlockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBlockReason"
+              }
+            ]
+          },
+          "owedMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "strikes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "depositMinor": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason",
+          "owedMinor",
+          "strikes",
+          "depositMinor"
+        ]
+      },
+      "DayMeDto": {
+        "type": "object",
+        "properties": {
+          "watch": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WatchDto"
+              }
+            ]
+          },
+          "blocked": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBlockDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "watch",
+          "blocked"
+        ]
+      },
+      "BookingDayDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayState"
+              }
+            ]
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "span": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DaySpanDto"
+              }
+            ]
+          },
+          "nowMinute": {
+            "type": "integer",
+            "nullable": true
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayResourceDto"
+            }
+          },
+          "alternatives": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlternativesDto"
+              }
+            ]
+          },
+          "me": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayMeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "activityId",
+          "date",
+          "state",
+          "slotMinutes",
+          "span",
+          "nowMinute",
+          "resources",
+          "alternatives",
+          "me"
+        ]
+      },
+      "BookingChipState": {
+        "type": "string",
+        "enum": [
+          "free",
+          "taken",
+          "none"
+        ]
+      },
+      "SlotChipDto": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingChipState"
+              }
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "resourceIds": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "startMinute",
+          "endMinute",
+          "state",
+          "startsAt",
+          "resourceIds"
+        ]
+      },
+      "SlotRowDto": {
+        "type": "object",
+        "properties": {
+          "chips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotChipDto"
+            }
+          }
+        },
+        "required": [
+          "chips"
+        ]
+      },
+      "SlotResourceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "surface": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourtSurface"
+              }
+            ]
+          },
+          "indoor": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "surface",
+          "indoor"
+        ]
+      },
+      "BookingSlotsDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayState"
+              }
+            ]
+          },
+          "columns": {
+            "type": "integer",
+            "enum": [
+              4
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotRowDto"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotResourceDto"
+            }
+          },
+          "alternatives": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlternativesDto"
+              }
+            ]
+          },
+          "me": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayMeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "activityId",
+          "date",
+          "minutes",
+          "state",
+          "columns",
+          "rows",
+          "resources",
+          "alternatives",
+          "me"
+        ]
+      },
+      "BookingAddOnReqDto": {
+        "type": "object",
+        "properties": {
+          "addOnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "addOnId",
+          "quantity"
+        ]
+      },
+      "BookingPriceRequestDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddOnReqDto"
+            }
+          }
+        },
+        "required": [
+          "activityId",
+          "resourceId",
+          "startsAt",
+          "minutes",
+          "addOns"
+        ]
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "CZK",
+          "EUR"
+        ]
+      },
+      "BookingLineKind": {
+        "type": "string",
+        "enum": [
+          "court_time",
+          "surcharge",
+          "add_on",
+          "cancellation_fee",
+          "no_show_fee"
+        ]
+      },
+      "BookingLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingLineKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "addOnId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unitPriceMinor": {
+            "type": "integer"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "vatRateBp": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "addOnId",
+          "quantity",
+          "unitPriceMinor",
+          "amountMinor",
+          "vatRateBp",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "BookingVatDto": {
+        "type": "object",
+        "properties": {
+          "rateBp": {
+            "type": "integer"
+          },
+          "grossMinor": {
+            "type": "integer"
+          },
+          "vatMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rateBp",
+          "grossMinor",
+          "vatMinor"
+        ]
+      },
+      "RemainderMethod": {
+        "type": "string",
+        "enum": [
+          "pay_later"
+        ]
+      },
+      "PayLaterReason": {
+        "type": "string",
+        "enum": [
+          "activity",
+          "group",
+          "trusted"
+        ]
+      },
+      "BookingCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "remainderMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemainderMethod"
+            }
+          },
+          "payLaterReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayLaterReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "remainderMethods",
+          "payLaterReason"
+        ]
+      },
+      "BookingPriceDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingLineDto"
+            }
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingVatDto"
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "checkout": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingCheckoutDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "currency",
+          "totalMinor",
+          "lines",
+          "vat",
+          "fingerprint",
+          "checkout"
+        ]
+      },
       "SeasonDto": {
         "type": "object",
         "properties": {
@@ -4716,133 +6170,6 @@
           "pageNumber",
           "pageCount",
           "total"
-        ]
-      },
-      "ErrorCode": {
-        "type": "string",
-        "enum": [
-          "NOT_FOUND",
-          "CENTRE_NOT_FOUND",
-          "CONFLICT",
-          "VALIDATION_FAILED",
-          "UNAUTHORIZED",
-          "FORBIDDEN",
-          "RATE_LIMITED",
-          "INTERNAL",
-          "EMAIL_NOT_VERIFIED",
-          "PROFILE_EXISTS",
-          "PROFILE_NOT_FOUND",
-          "INVALID_PHONE",
-          "EMAIL_TAKEN",
-          "ACCOUNT_CONFLICT",
-          "TWO_FACTOR_REQUIRED",
-          "STAFF_EXISTS",
-          "LAST_CENTRE_ADMIN",
-          "OWN_ACCESS_CHANGE",
-          "STAFF_ALREADY_ACTIVE",
-          "IDENTITY_UNAVAILABLE",
-          "STAFF_ACCOUNT_DISABLED",
-          "BRAND_COLOUR_UNREADABLE",
-          "INVALID_LOGO",
-          "FILE_TYPE_NOT_ALLOWED",
-          "FILE_TOO_LARGE",
-          "IMAGE_TOO_SMALL",
-          "IMAGE_UNREADABLE",
-          "PHOTO_LIMIT_REACHED",
-          "PHOTO_ORDER_MISMATCH",
-          "MAP_LOCATION_INCOMPLETE",
-          "SVG_NOT_SUPPORTED",
-          "LOGO_UPLOAD_LIMIT_REACHED",
-          "CENTRE_SLUG_TAKEN",
-          "CENTRE_SLUG_RESERVED",
-          "CENTRE_DOMAIN_TAKEN",
-          "CENTRE_DOMAIN_NOT_ALLOWED",
-          "CENTRE_SUSPENDED",
-          "CENTRE_HAS_ADMIN",
-          "CENTRE_NOT_SUSPENDED",
-          "DATA_JOB_RUNNING",
-          "SNAPSHOT_NOT_READY",
-          "SNAPSHOT_SCHEMA_MISMATCH",
-          "RESTORE_ACCOUNT_CONFLICT",
-          "ACTIVITY_NAME_TAKEN",
-          "RESOURCE_NAME_TAKEN",
-          "ADD_ON_NAME_TAKEN",
-          "CATALOGUE_LIMIT_REACHED",
-          "CATALOGUE_ITEM_ARCHIVED",
-          "INVALID_BOOKING_LENGTHS",
-          "PICK_MODE_DISABLED",
-          "INVALID_SEASON",
-          "OPENING_HOURS_INVALID",
-          "OPENING_SCHEDULE_PAST",
-          "OPENING_EXCEPTION_OVERLAP",
-          "OPENING_EXCEPTION_PAST",
-          "RESOURCE_CLOSURE_OVERLAP",
-          "RESOURCE_CLOSURE_PAST",
-          "INVALID_TIME_WINDOW",
-          "GROUP_NAME_TAKEN",
-          "DEFAULT_GROUP_LOCKED",
-          "CUSTOMER_GROUP_ARCHIVED",
-          "INVALID_GROUP_VALIDITY",
-          "GROUP_MEMBERSHIP_OVERLAP",
-          "PRICING_LIMIT_REACHED",
-          "INVALID_VAT_RATE",
-          "INVALID_PRICE_BAND",
-          "PRICE_ROWS_OVERLAP",
-          "PRICE_LIST_INCOMPLETE",
-          "PRICE_LIST_PUBLISHED",
-          "PRICE_LIST_DRAFT_EXISTS",
-          "PRICE_LIST_SUPERSEDED",
-          "PRICE_LIST_PAST",
-          "PRICE_LIST_OVERLAP",
-          "PRICE_UNAVAILABLE",
-          "RESOURCE_NOT_FOR_ACTIVITY",
-          "ADD_ON_NOT_OFFERED",
-          "SLOT_UNAVAILABLE",
-          "SLOT_TAKEN",
-          "HOLD_EXPIRED",
-          "BOOKING_NOT_HELD",
-          "PRICE_CHANGED",
-          "ONLINE_PAYMENT_UNAVAILABLE",
-          "PAYMENT_METHOD_UNAVAILABLE",
-          "BOOKING_BLOCKED_DEBT",
-          "BOOKING_BLOCKED_LIMIT",
-          "TERMS_CONSENT_REQUIRED",
-          "CANCELLATION_NOT_ALLOWED",
-          "FEE_CHANGED",
-          "REFUND_UNAVAILABLE",
-          "REFUND_TARGET_UNAVAILABLE",
-          "INVALID_CANCELLATION_TIERS",
-          "WATCH_NOT_NEEDED",
-          "WATCH_LIMIT_REACHED"
-        ]
-      },
-      "ErrorDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "number"
-          },
-          "code": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ErrorCode"
-              }
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "statusCode",
-          "code",
-          "message"
         ]
       },
       "CreateActivityDto": {
@@ -5902,1127 +7229,6 @@
           "today",
           "week",
           "exceptions"
-        ]
-      },
-      "CentreStatus": {
-        "type": "string",
-        "enum": [
-          "active",
-          "suspended"
-        ]
-      },
-      "Currency": {
-        "type": "string",
-        "enum": [
-          "CZK",
-          "EUR"
-        ]
-      },
-      "Language": {
-        "type": "string",
-        "enum": [
-          "cs",
-          "en"
-        ]
-      },
-      "FontPair": {
-        "type": "string",
-        "enum": [
-          "manrope",
-          "outfit_inter",
-          "sora_source_sans_3",
-          "fraunces_inter"
-        ]
-      },
-      "ImageDto": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "width": {
-            "type": "number"
-          },
-          "height": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "url",
-          "width",
-          "height"
-        ]
-      },
-      "SchemePaletteDto": {
-        "type": "object",
-        "properties": {
-          "accent": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          },
-          "onAccent": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          },
-          "accentTint": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          },
-          "accentStrong": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          },
-          "accentInk": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          },
-          "secondary": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          },
-          "onSecondary": {
-            "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
-          }
-        },
-        "required": [
-          "accent",
-          "onAccent",
-          "accentTint",
-          "accentStrong",
-          "accentInk",
-          "secondary",
-          "onSecondary"
-        ]
-      },
-      "SchemePalettesDto": {
-        "type": "object",
-        "properties": {
-          "light": {
-            "$ref": "#/components/schemas/SchemePaletteDto"
-          },
-          "dark": {
-            "$ref": "#/components/schemas/SchemePaletteDto"
-          }
-        },
-        "required": [
-          "light",
-          "dark"
-        ]
-      },
-      "CentreLookDto": {
-        "type": "object",
-        "properties": {
-          "fontPair": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FontPair"
-              }
-            ]
-          },
-          "logo": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImageDto"
-              }
-            ]
-          },
-          "palette": {
-            "$ref": "#/components/schemas/SchemePalettesDto"
-          }
-        },
-        "required": [
-          "fontPair",
-          "logo",
-          "palette"
-        ]
-      },
-      "CentreContextDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CentreStatus"
-              }
-            ]
-          },
-          "suspended": {
-            "type": "boolean"
-          },
-          "currency": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Currency"
-              }
-            ]
-          },
-          "defaultLanguage": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          },
-          "timezone": {
-            "type": "string"
-          },
-          "look": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CentreLookDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "name",
-          "status",
-          "suspended",
-          "currency",
-          "defaultLanguage",
-          "timezone",
-          "look"
-        ]
-      },
-      "MeAccountDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "emailVerified": {
-            "type": "boolean"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "emailVerified",
-          "firstName",
-          "lastName"
-        ]
-      },
-      "MyProfileDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "customerNumber": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string",
-            "nullable": true
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true
-          },
-          "language": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          },
-          "marketingConsent": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "customerNumber",
-          "firstName",
-          "lastName",
-          "email",
-          "phone",
-          "language",
-          "marketingConsent"
-        ]
-      },
-      "StaffRole": {
-        "type": "string",
-        "enum": [
-          "reception",
-          "centre_admin"
-        ]
-      },
-      "MeStaffDto": {
-        "type": "object",
-        "properties": {
-          "staffMemberId": {
-            "type": "string"
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StaffRole"
-              }
-            ]
-          },
-          "canRefund": {
-            "type": "boolean"
-          },
-          "canExport": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "staffMemberId",
-          "role",
-          "canRefund",
-          "canExport"
-        ]
-      },
-      "MeDto": {
-        "type": "object",
-        "properties": {
-          "account": {
-            "$ref": "#/components/schemas/MeAccountDto"
-          },
-          "profile": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MyProfileDto"
-              }
-            ]
-          },
-          "claimableProfile": {
-            "type": "boolean"
-          },
-          "staff": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MeStaffDto"
-              }
-            ]
-          },
-          "platformAdmin": {
-            "type": "boolean"
-          },
-          "twoFactor": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "account",
-          "profile",
-          "claimableProfile",
-          "staff",
-          "platformAdmin",
-          "twoFactor"
-        ]
-      },
-      "CreateMyProfileDto": {
-        "type": "object",
-        "properties": {
-          "firstName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "lastName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 32
-          },
-          "language": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          },
-          "acceptTerms": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "marketingConsent": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "firstName",
-          "lastName",
-          "phone",
-          "language",
-          "acceptTerms",
-          "marketingConsent"
-        ]
-      },
-      "MyProfileCreatedDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "customerNumber": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string",
-            "nullable": true
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true
-          },
-          "language": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          },
-          "marketingConsent": {
-            "type": "boolean"
-          },
-          "claimed": {
-            "type": "boolean"
-          },
-          "deskProfileHint": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "customerNumber",
-          "firstName",
-          "lastName",
-          "email",
-          "phone",
-          "language",
-          "marketingConsent",
-          "claimed",
-          "deskProfileHint"
-        ]
-      },
-      "UpdateMyProfileDto": {
-        "type": "object",
-        "properties": {
-          "firstName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "lastName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 32
-          },
-          "language": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          }
-        }
-      },
-      "MarketingConsentReqDto": {
-        "type": "object",
-        "properties": {
-          "granted": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "granted"
-        ]
-      },
-      "CreateWalkInDto": {
-        "type": "object",
-        "properties": {
-          "firstName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "lastName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "phone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          },
-          "email": {
-            "type": "string",
-            "maxLength": 254
-          }
-        },
-        "required": [
-          "firstName",
-          "lastName",
-          "phone"
-        ]
-      },
-      "WalkInCustomerDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "customerNumber": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "customerNumber",
-          "firstName",
-          "lastName",
-          "phone",
-          "email"
-        ]
-      },
-      "PlatformMeDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "centreBaseDomain": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "email",
-          "firstName",
-          "lastName",
-          "centreBaseDomain"
-        ]
-      },
-      "CentreAdminStatus": {
-        "type": "string",
-        "enum": [
-          "none",
-          "invited",
-          "active"
-        ]
-      },
-      "PlatformCentreDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "customDomain": {
-            "type": "string",
-            "nullable": true
-          },
-          "webHost": {
-            "type": "string"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CentreStatus"
-              }
-            ]
-          },
-          "suspendedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "currency": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Currency"
-              }
-            ]
-          },
-          "defaultLanguage": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          },
-          "timezone": {
-            "type": "string"
-          },
-          "adminStatus": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CentreAdminStatus"
-              }
-            ]
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "customDomain",
-          "webHost",
-          "status",
-          "suspendedAt",
-          "currency",
-          "defaultLanguage",
-          "timezone",
-          "adminStatus",
-          "createdAt"
-        ]
-      },
-      "PlatformCentrePage": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PlatformCentreDto"
-            }
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "pageNumber": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "data",
-          "pageSize",
-          "pageNumber",
-          "pageCount",
-          "total"
-        ]
-      },
-      "PlatformCentreSummaryDto": {
-        "type": "object",
-        "properties": {
-          "active": {
-            "type": "number"
-          },
-          "suspended": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "active",
-          "suspended"
-        ]
-      },
-      "CreateCentreDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "slug": {
-            "type": "string",
-            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
-          },
-          "customDomain": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 253,
-            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
-          },
-          "addressStreet": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "addressPostalCode": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 12
-          },
-          "addressCity": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "firstAdminEmail": {
-            "type": "string",
-            "maxLength": 254
-          },
-          "currency": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Currency"
-              }
-            ]
-          },
-          "defaultLanguage": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Language"
-              }
-            ]
-          },
-          "timezone": {
-            "type": "string",
-            "example": "Europe/Prague"
-          }
-        },
-        "required": [
-          "name",
-          "slug",
-          "customDomain",
-          "addressStreet",
-          "addressPostalCode",
-          "addressCity",
-          "firstAdminEmail",
-          "currency",
-          "defaultLanguage",
-          "timezone"
-        ]
-      },
-      "AdminInvitationDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "maxLength": 254
-          }
-        },
-        "required": [
-          "email"
-        ]
-      },
-      "StaffMemberDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "email": {
-            "type": "string"
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StaffRole"
-              }
-            ]
-          },
-          "canRefund": {
-            "type": "boolean"
-          },
-          "canExport": {
-            "type": "boolean"
-          },
-          "twoFactorActive": {
-            "type": "boolean"
-          },
-          "lastSignInAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "invitationSentAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "deactivatedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "firstName",
-          "lastName",
-          "email",
-          "role",
-          "canRefund",
-          "canExport",
-          "twoFactorActive",
-          "lastSignInAt",
-          "invitationSentAt",
-          "deactivatedAt"
-        ]
-      },
-      "StaffMemberPage": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StaffMemberDto"
-            }
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "pageNumber": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "data",
-          "pageSize",
-          "pageNumber",
-          "pageCount",
-          "total"
-        ]
-      },
-      "InviteStaffDto": {
-        "type": "object",
-        "properties": {
-          "firstName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "lastName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "email": {
-            "type": "string",
-            "maxLength": 254
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StaffRole"
-              }
-            ]
-          },
-          "canRefund": {
-            "type": "boolean"
-          },
-          "canExport": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "firstName",
-          "lastName",
-          "email",
-          "role",
-          "canRefund",
-          "canExport"
-        ]
-      },
-      "UpdateStaffDto": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StaffRole"
-              }
-            ]
-          },
-          "canRefund": {
-            "type": "boolean"
-          },
-          "canExport": {
-            "type": "boolean"
-          },
-          "deactivated": {
-            "type": "boolean"
-          }
-        }
-      },
-      "SnapshotKind": {
-        "type": "string",
-        "enum": [
-          "manual",
-          "pre_restore",
-          "pre_import"
-        ]
-      },
-      "SnapshotStatus": {
-        "type": "string",
-        "enum": [
-          "running",
-          "ready",
-          "failed",
-          "expired"
-        ]
-      },
-      "DataJobFailure": {
-        "type": "string",
-        "enum": [
-          "INTERRUPTED",
-          "ARCHIVE_INVALID",
-          "COUNTS_MISMATCH",
-          "SNAPSHOT_SCHEMA_MISMATCH",
-          "CENTRE_NOT_SUSPENDED",
-          "CENTRE_SLUG_TAKEN",
-          "CENTRE_DOMAIN_TAKEN",
-          "RESTORE_ACCOUNT_CONFLICT",
-          "INTERNAL"
-        ]
-      },
-      "CentreSnapshotDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotKind"
-              }
-            ]
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SnapshotStatus"
-              }
-            ]
-          },
-          "byteSize": {
-            "type": "number",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "finishedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "failureCode": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DataJobFailure"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "status",
-          "byteSize",
-          "createdAt",
-          "finishedAt",
-          "expiresAt",
-          "failureCode"
-        ]
-      },
-      "CentreSnapshotPage": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CentreSnapshotDto"
-            }
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "pageNumber": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "data",
-          "pageSize",
-          "pageNumber",
-          "pageCount",
-          "total"
-        ]
-      },
-      "CreateRestoreDto": {
-        "type": "object",
-        "properties": {
-          "snapshotId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "snapshotId"
-        ]
-      },
-      "RestoreStatus": {
-        "type": "string",
-        "enum": [
-          "running",
-          "completed",
-          "failed"
-        ]
-      },
-      "CentreRestoreDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "centreId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "snapshotId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RestoreStatus"
-              }
-            ]
-          },
-          "failureCode": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DataJobFailure"
-              }
-            ]
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "finishedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "centreId",
-          "snapshotId",
-          "status",
-          "failureCode",
-          "createdAt",
-          "finishedAt"
         ]
       },
       "GroupJoinRule": {
@@ -8373,6 +8579,1120 @@
           "totalMinor",
           "lines",
           "vat"
+        ]
+      },
+      "CentreStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "suspended"
+        ]
+      },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "cs",
+          "en"
+        ]
+      },
+      "FontPair": {
+        "type": "string",
+        "enum": [
+          "manrope",
+          "outfit_inter",
+          "sora_source_sans_3",
+          "fraunces_inter"
+        ]
+      },
+      "ImageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height"
+        ]
+      },
+      "SchemePaletteDto": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "onAccent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "accentTint": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "accentStrong": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "accentInk": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "secondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "onSecondary": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          }
+        },
+        "required": [
+          "accent",
+          "onAccent",
+          "accentTint",
+          "accentStrong",
+          "accentInk",
+          "secondary",
+          "onSecondary"
+        ]
+      },
+      "SchemePalettesDto": {
+        "type": "object",
+        "properties": {
+          "light": {
+            "$ref": "#/components/schemas/SchemePaletteDto"
+          },
+          "dark": {
+            "$ref": "#/components/schemas/SchemePaletteDto"
+          }
+        },
+        "required": [
+          "light",
+          "dark"
+        ]
+      },
+      "CentreLookDto": {
+        "type": "object",
+        "properties": {
+          "fontPair": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FontPair"
+              }
+            ]
+          },
+          "logo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageDto"
+              }
+            ]
+          },
+          "palette": {
+            "$ref": "#/components/schemas/SchemePalettesDto"
+          }
+        },
+        "required": [
+          "fontPair",
+          "logo",
+          "palette"
+        ]
+      },
+      "CentreContextDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreStatus"
+              }
+            ]
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "defaultLanguage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "look": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreLookDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "status",
+          "suspended",
+          "currency",
+          "defaultLanguage",
+          "timezone",
+          "look"
+        ]
+      },
+      "MeAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "emailVerified",
+          "firstName",
+          "lastName"
+        ]
+      },
+      "MyProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "marketingConsent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "firstName",
+          "lastName",
+          "email",
+          "phone",
+          "language",
+          "marketingConsent"
+        ]
+      },
+      "StaffRole": {
+        "type": "string",
+        "enum": [
+          "reception",
+          "centre_admin"
+        ]
+      },
+      "MeStaffDto": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRole"
+              }
+            ]
+          },
+          "canRefund": {
+            "type": "boolean"
+          },
+          "canExport": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staffMemberId",
+          "role",
+          "canRefund",
+          "canExport"
+        ]
+      },
+      "MeDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/MeAccountDto"
+          },
+          "profile": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyProfileDto"
+              }
+            ]
+          },
+          "claimableProfile": {
+            "type": "boolean"
+          },
+          "staff": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeStaffDto"
+              }
+            ]
+          },
+          "platformAdmin": {
+            "type": "boolean"
+          },
+          "twoFactor": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "profile",
+          "claimableProfile",
+          "staff",
+          "platformAdmin",
+          "twoFactor"
+        ]
+      },
+      "CreateMyProfileDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "marketingConsent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone",
+          "language",
+          "acceptTerms",
+          "marketingConsent"
+        ]
+      },
+      "MyProfileCreatedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "marketingConsent": {
+            "type": "boolean"
+          },
+          "claimed": {
+            "type": "boolean"
+          },
+          "deskProfileHint": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "firstName",
+          "lastName",
+          "email",
+          "phone",
+          "language",
+          "marketingConsent",
+          "claimed",
+          "deskProfileHint"
+        ]
+      },
+      "UpdateMyProfileDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          }
+        }
+      },
+      "MarketingConsentReqDto": {
+        "type": "object",
+        "properties": {
+          "granted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "granted"
+        ]
+      },
+      "CreateWalkInDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      },
+      "WalkInCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerNumber": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "customerNumber",
+          "firstName",
+          "lastName",
+          "phone",
+          "email"
+        ]
+      },
+      "PlatformMeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "centreBaseDomain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "firstName",
+          "lastName",
+          "centreBaseDomain"
+        ]
+      },
+      "CentreAdminStatus": {
+        "type": "string",
+        "enum": [
+          "none",
+          "invited",
+          "active"
+        ]
+      },
+      "PlatformCentreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "customDomain": {
+            "type": "string",
+            "nullable": true
+          },
+          "webHost": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreStatus"
+              }
+            ]
+          },
+          "suspendedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "defaultLanguage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "adminStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreAdminStatus"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "customDomain",
+          "webHost",
+          "status",
+          "suspendedAt",
+          "currency",
+          "defaultLanguage",
+          "timezone",
+          "adminStatus",
+          "createdAt"
+        ]
+      },
+      "PlatformCentrePage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformCentreDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "PlatformCentreSummaryDto": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "number"
+          },
+          "suspended": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "active",
+          "suspended"
+        ]
+      },
+      "CreateCentreDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+          },
+          "customDomain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+          },
+          "addressStreet": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "addressPostalCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12
+          },
+          "addressCity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "firstAdminEmail": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "defaultLanguage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "customDomain",
+          "addressStreet",
+          "addressPostalCode",
+          "addressCity",
+          "firstAdminEmail",
+          "currency",
+          "defaultLanguage",
+          "timezone"
+        ]
+      },
+      "AdminInvitationDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "StaffMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRole"
+              }
+            ]
+          },
+          "canRefund": {
+            "type": "boolean"
+          },
+          "canExport": {
+            "type": "boolean"
+          },
+          "twoFactorActive": {
+            "type": "boolean"
+          },
+          "lastSignInAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "invitationSentAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "deactivatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email",
+          "role",
+          "canRefund",
+          "canExport",
+          "twoFactorActive",
+          "lastSignInAt",
+          "invitationSentAt",
+          "deactivatedAt"
+        ]
+      },
+      "StaffMemberPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffMemberDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "InviteStaffDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRole"
+              }
+            ]
+          },
+          "canRefund": {
+            "type": "boolean"
+          },
+          "canExport": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "email",
+          "role",
+          "canRefund",
+          "canExport"
+        ]
+      },
+      "UpdateStaffDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRole"
+              }
+            ]
+          },
+          "canRefund": {
+            "type": "boolean"
+          },
+          "canExport": {
+            "type": "boolean"
+          },
+          "deactivated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SnapshotKind": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "pre_restore",
+          "pre_import"
+        ]
+      },
+      "SnapshotStatus": {
+        "type": "string",
+        "enum": [
+          "running",
+          "ready",
+          "failed",
+          "expired"
+        ]
+      },
+      "DataJobFailure": {
+        "type": "string",
+        "enum": [
+          "INTERRUPTED",
+          "ARCHIVE_INVALID",
+          "COUNTS_MISMATCH",
+          "SNAPSHOT_SCHEMA_MISMATCH",
+          "CENTRE_NOT_SUSPENDED",
+          "CENTRE_SLUG_TAKEN",
+          "CENTRE_DOMAIN_TAKEN",
+          "RESTORE_ACCOUNT_CONFLICT",
+          "INTERNAL"
+        ]
+      },
+      "CentreSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotKind"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotStatus"
+              }
+            ]
+          },
+          "byteSize": {
+            "type": "number",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "failureCode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DataJobFailure"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "byteSize",
+          "createdAt",
+          "finishedAt",
+          "expiresAt",
+          "failureCode"
+        ]
+      },
+      "CentreSnapshotPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CentreSnapshotDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "CreateRestoreDto": {
+        "type": "object",
+        "properties": {
+          "snapshotId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "snapshotId"
+        ]
+      },
+      "RestoreStatus": {
+        "type": "string",
+        "enum": [
+          "running",
+          "completed",
+          "failed"
+        ]
+      },
+      "CentreRestoreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "centreId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "snapshotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RestoreStatus"
+              }
+            ]
+          },
+          "failureCode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DataJobFailure"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "centreId",
+          "snapshotId",
+          "status",
+          "failureCode",
+          "createdAt",
+          "finishedAt"
         ]
       },
       "ColourSuggestionDto": {

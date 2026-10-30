@@ -94,6 +94,67 @@ export class PricingConfigLoader {
       localPartsOf(input.startsAt, centre.timezone).date,
       localPartsOf(lastSlotStart, centre.timezone).date,
     ]
+    const shared = await this.loadShared(activity, first, last, input.customerProfileId)
+    return {
+      config: {
+        ...shared.base,
+        resource: {
+          id: resource.id,
+          surface: resource.surface,
+          indoor: resource.indoor,
+          floodlights: resource.floodlights,
+        },
+        addOns,
+      },
+      memberships: shared.memberships,
+      groupNames: shared.groupNames,
+    }
+  }
+
+  /**
+   * One load for many resources of one activity (customer-booking design §5.1, `priceSlots`): the lists, groups,
+   * memberships and holidays of `first`…`last` once, the resource attributes per resource. No add-ons. The caller passes
+   * resources that serve the activity (the availability resolver's); an archived activity answers 409 as `load` does.
+   */
+  async loadForResources(input: {
+    activityId: string
+    resourceIds: readonly string[]
+    first: LocalDate
+    last: LocalDate
+    customerProfileId: string | null
+  }): Promise<{ configs: Map<string, PricingConfig>; memberships: QuoteMembership[] }> {
+    const tx = this.txHost.tx
+    const activity = await tx.activity.findUniqueOrThrow({
+      where: { id: input.activityId },
+      select: { id: true, slotMinutes: true, archivedAt: true },
+    })
+    if (activity.archivedAt) throw archived('The activity is archived.')
+    const resources = await tx.resource.findMany({
+      where: { id: { in: [...input.resourceIds] } },
+      select: { id: true, surface: true, indoor: true, floodlights: true },
+      orderBy: { id: 'asc' },
+    })
+    const shared = await this.loadShared(activity, input.first, input.last, input.customerProfileId)
+    const configs = new Map(
+      resources.map((resource) => [resource.id, { ...shared.base, resource, addOns: [] } satisfies PricingConfig]),
+    )
+    return { configs, memberships: shared.memberships }
+  }
+
+  /** Everything of a config but the resource and the add-ons, for the slot dates `first`…`last`. */
+  private async loadShared(
+    activity: { id: string; slotMinutes: number },
+    first: LocalDate,
+    last: LocalDate,
+    customerProfileId: string | null,
+  ): Promise<{
+    base: Omit<PricingConfig, 'resource' | 'addOns'>
+    memberships: QuoteMembership[]
+    groupNames: ReadonlyMap<string, string>
+  }> {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A quote needs a resolved centre (CentreScope required).')
+    const tx = this.txHost.tx
     const priceLists = await this.loadPublishedLists(activity.id, first, last)
     const groups = await tx.customerGroup.findMany({
       select: { id: true, name: true, sortOrder: true, joinRule: true },
@@ -102,21 +163,13 @@ export class PricingConfigLoader {
     // A deploy-window gap (pricing T1 review): without its `automatic` group a centre has no default price at all.
     if (!groups.some((group) => group.joinRule === GroupJoinRule.automatic))
       throw new Error(`Centre ${centre.id} has no default (automatic) customer group: run the pricing backfill.`)
-    const memberships =
-      input.customerProfileId === null ? [] : await this.loadMemberships(input.customerProfileId, first, last)
+    const memberships = customerProfileId === null ? [] : await this.loadMemberships(customerProfileId, first, last)
     const holidays = await this.availability.publicHolidays(tx, first, last)
-
     return {
-      config: {
+      base: {
         timezone: centre.timezone,
         currency: centre.currency,
         activity: { id: activity.id, slotMinutes: activity.slotMinutes },
-        resource: {
-          id: resource.id,
-          surface: resource.surface,
-          indoor: resource.indoor,
-          floodlights: resource.floodlights,
-        },
         publicHolidays: new Set(holidays),
         priceLists,
         groups: groups.map((group) => ({
@@ -124,7 +177,6 @@ export class PricingConfigLoader {
           sortOrder: group.sortOrder,
           isDefault: group.joinRule === GroupJoinRule.automatic,
         })),
-        addOns,
         discounts: [],
       },
       memberships,

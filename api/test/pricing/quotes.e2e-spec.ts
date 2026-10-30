@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common'
+import { Body, Controller, HttpCode, INestApplication, Module, Post } from '@nestjs/common'
 import request from 'supertest'
 
 import { ChargeUnit } from '../../generated/prisma'
@@ -7,8 +7,11 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
+import { Public } from '../../src/auth/authentication/public.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { DESK_QUOTES_PATH, PRICING_PATH, QUOTES_PATH } from '../../src/pricing/config'
+import { PricingModule } from '../../src/pricing/pricing.module'
+import { PricingQuoteService } from '../../src/pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -74,13 +77,43 @@ const amounts = (body: QuoteBodyDto) => ({
   applied: body.appliedGroups.map((group) => group.name),
 })
 
+const PRICE_SLOTS_PROBE = '/price-slots-probe'
+
+interface PriceSlotsBody {
+  activityId: string
+  date: string
+  resources: { id: string; slotStarts: string[] }[]
+  customerProfileId: string | null
+  minutes?: number
+}
+
+/** Spec-local: `PricingQuoteService.priceSlots` (customer-booking design §5.1) behind a centre-scoped route. */
+@Public()
+@Controller(PRICE_SLOTS_PROBE.slice(1))
+class PriceSlotsProbeController {
+  constructor(private readonly quotes: PricingQuoteService) {}
+
+  @Post()
+  @HttpCode(200)
+  async priceSlots(@Body() body: PriceSlotsBody) {
+    const prices = await this.quotes.priceSlots({
+      ...body,
+      resources: body.resources.map((r) => ({ id: r.id, slotStarts: r.slotStarts.map((s) => new Date(s)) })),
+    })
+    return Object.fromEntries([...prices].map(([id, byStart]) => [id, Object.fromEntries(byStart)]))
+  }
+}
+
+@Module({ imports: [PricingModule], controllers: [PriceSlotsProbeController] })
+class PriceSlotsProbeModule {}
+
 describe('QuotesController', () => {
   let app: INestApplication
   let db: ExtendedPrismaClient
   let defaultGroupId: string
 
   beforeAll(async () => {
-    app = await createTestApp()
+    app = await createTestApp({ imports: [PriceSlotsProbeModule] })
     db = await seedTestCentres(app)
     await seedIdentities(db)
     await seedCatalogue(db)
@@ -545,6 +578,62 @@ describe('QuotesController', () => {
       it('an unknown activity id', async () => {
         const res = await post(DESK_QUOTES, { ...base, activityId: UNKNOWN_ID }).expect(404)
         expect(res.body).toEqual(RECORD_NOT_FOUND)
+      })
+    })
+  })
+  describe('priceSlots (customer-booking T2)', () => {
+    const priceSlots = async (body: PriceSlotsBody) =>
+      (await request(app.getHttpServer()).post(centreUrl('jih', PRICE_SLOTS_PROBE)).send(body).expect(200))
+        .body as Record<string, Record<string, number | null>>
+    // Po 2026-11-02: 9:00 in the 7–15 band, 14:30 runs into 15–22 for an hour, 18:30 in 15–22.
+    const MON_0900 = '2026-11-02T08:00:00.000Z'
+    const MON_1430 = '2026-11-02T13:30:00.000Z'
+    const MON_1830 = '2026-11-02T17:30:00.000Z'
+    const squashSlots = (customerProfileId: string | null, minutes?: number): PriceSlotsBody => ({
+      activityId: ACT.squash,
+      date: '2026-11-02',
+      resources: [
+        { id: SQUASH_KURT_1, slotStarts: [MON_0900, MON_1830] },
+        { id: SQUASH_KURT_2, slotStarts: [MON_1430] },
+      ],
+      customerProfileId,
+      ...(minutes === undefined ? {} : { minutes }),
+    })
+
+    it('prices one slot per start for a guest by the default group (Všichni 300 / 400 per hour)', async () => {
+      expect(await priceSlots(squashSlots(null))).toEqual({
+        [SQUASH_KURT_1]: { [MON_0900]: 15000, [MON_1830]: 20000 },
+        [SQUASH_KURT_2]: { [MON_1430]: 15000 },
+      })
+    })
+
+    it("prices for the profile's groups: Studenti 220 before 15:00, Členové 320 after", async () => {
+      expect(await priceSlots(squashSlots(PEOPLE_IDS.jihCustomer))).toEqual({
+        [SQUASH_KURT_1]: { [MON_0900]: 11000, [MON_1830]: 16000 },
+        [SQUASH_KURT_2]: { [MON_1430]: 11000 },
+      })
+    })
+
+    it('prices a longer length from each start, across a band boundary', async () => {
+      expect(await priceSlots(squashSlots(PEOPLE_IDS.jihCustomer, 60))).toEqual({
+        [SQUASH_KURT_1]: { [MON_0900]: 22000, [MON_1830]: 32000 },
+        // 14:30–15:00 as Studenti (110) + 15:00–15:30 as Členové (160).
+        [SQUASH_KURT_2]: { [MON_1430]: 27000 },
+      })
+    })
+
+    it('answers null for a time without a price, and empty maps without starts', async () => {
+      const badminton = court(7)
+      expect(
+        await priceSlots({
+          activityId: ACT.badminton,
+          date: '2026-11-02',
+          resources: [{ id: badminton, slotStarts: [MON_0900] }],
+          customerProfileId: null,
+        }),
+      ).toEqual({ [badminton]: { [MON_0900]: null } })
+      expect(await priceSlots({ ...squashSlots(null), resources: [{ id: SQUASH_KURT_1, slotStarts: [] }] })).toEqual({
+        [SQUASH_KURT_1]: {},
       })
     })
   })

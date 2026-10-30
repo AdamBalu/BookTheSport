@@ -1,0 +1,48 @@
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { fromLocalDate, LocalDate } from '../../catalogue/availability/local-time'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+
+/** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+/** Why a customer may pay later (BKG-5); benefit cards add `benefit_card` (additive). */
+export enum PayLaterReasonEnum {
+  ACTIVITY = 'activity',
+  GROUP = 'group',
+  TRUSTED = 'trusted',
+}
+
+/**
+ * BKG-5 (customer-booking design §2.6, architect's call 5): a profile may pay later for an activity on a date of play
+ * when the activity allows it for everyone, when it holds a membership valid on that date (pricing Choice 37, not
+ * revoked by `now`) in a non-archived group that allows it, or when staff marked it trusted. The union of the three;
+ * the first reason in that order is named. null: prepayment required.
+ */
+export async function payLaterReason(
+  tx: TenantTx,
+  { profileId, activityId, date, now }: { profileId: string; activityId: string; date: LocalDate; now: Date },
+): Promise<PayLaterReasonEnum | null> {
+  const activity = await tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: { payLaterAllowed: true } })
+  if (activity.payLaterAllowed) return PayLaterReasonEnum.ACTIVITY
+  const day = fromLocalDate(date)
+  const membership = await tx.customerGroupMembership.findFirst({
+    where: {
+      customerProfileId: profileId,
+      validFrom: { lte: day },
+      AND: [
+        { OR: [{ validUntil: null }, { validUntil: { gte: day } }] },
+        { OR: [{ revokedAt: null }, { revokedAt: { gt: now } }] },
+      ],
+      group: { archivedAt: null, payLaterAllowed: true },
+    },
+    select: { id: true },
+  })
+  if (membership) return PayLaterReasonEnum.GROUP
+  const profile = await tx.customerProfile.findUniqueOrThrow({
+    where: { id: profileId },
+    select: { trustedPayLater: true },
+  })
+  return profile.trustedPayLater ? PayLaterReasonEnum.TRUSTED : null
+}

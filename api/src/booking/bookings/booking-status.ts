@@ -1,0 +1,31 @@
+/**
+ * A booking's status as every reader sees it (customer-booking design §2.1, ADR draft A). Pure (depcruise
+ * `booking-free-time-pure`): the unions mirror the Prisma enums `BookingStatus` and `BookingOrigin` structurally, so a
+ * row from the generated client is accepted as it is.
+ */
+export type BookingStatusValue =
+  'held' | 'confirmed_unpaid' | 'confirmed_paid' | 'checked_in' | 'completed' | 'cancelled' | 'no_show' | 'expired'
+type BookingOriginValue = 'native' | 'imported' | 'imported_history'
+
+/** The statuses that never block time (outside the XC-7 exclusion's predicate). */
+export const INACTIVE_STATUSES = ['cancelled', 'expired'] as const satisfies readonly BookingStatusValue[]
+
+interface StatusRow {
+  status: BookingStatusValue
+  holdExpiresAt: Date | null
+}
+
+/** A `held` row past its `holdExpiresAt` is expired for every reader before the sweep writes it (Choice 43). */
+function effectiveStatus(row: StatusRow, now: Date): BookingStatusValue {
+  return row.status === 'held' && row.holdExpiresAt !== null && row.holdExpiresAt <= now ? 'expired' : row.status
+}
+
+/**
+ * Whether a row blocks its time (XC-7, design §2.1 "active"): not cancelled or expired, effectively included (a stale
+ * hold is free), not imported history. The database's `booking_no_overlap` predicate, minus the stale holds it cannot
+ * see (`now()` is not immutable); every insert path expires those first.
+ */
+export function blocksTime(row: StatusRow & { origin: BookingOriginValue }, now: Date): boolean {
+  const status = effectiveStatus(row, now)
+  return status !== 'cancelled' && status !== 'expired' && row.origin !== 'imported_history'
+}
