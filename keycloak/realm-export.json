@@ -67,7 +67,15 @@
           ]
         }
       }
-    ]
+    ],
+    "client": {
+      "bookthesport-api-admin": [
+        {
+          "name": "scoped-admin",
+          "description": "Subject of the fine-grained admin permissions (ADR-0032). Held only by this client's service account."
+        }
+      ]
+    }
   },
   "clients": [
     {
@@ -366,23 +374,23 @@
         ],
         "policies": [
           {
-            "name": "bookthesport-api-admin",
-            "description": "The api service account (ADR-0032).",
-            "type": "client",
+            "name": "bookthesport-api-admin scoped-admin",
+            "description": "The api service account (ADR-0032). Role policy, not a client or user policy: user search filters by partial evaluation, which ignores client policies, and single-resource checks did not match the user policy (T4 fix probe).",
+            "type": "role",
             "logic": "POSITIVE",
             "decisionStrategy": "UNANIMOUS",
             "config": {
-              "clients": "[\"bookthesport-api-admin\"]"
+              "roles": "[{\"id\":\"bookthesport-api-admin/scoped-admin\",\"required\":true}]"
             }
           },
           {
-            "name": "not bookthesport-api-admin",
+            "name": "not bookthesport-api-admin scoped-admin",
             "description": "Denies the api service account (ADR-0032).",
-            "type": "client",
+            "type": "role",
             "logic": "NEGATIVE",
             "decisionStrategy": "UNANIMOUS",
             "config": {
-              "clients": "[\"bookthesport-api-admin\"]"
+              "roles": "[{\"id\":\"bookthesport-api-admin/scoped-admin\",\"required\":true}]"
             }
           },
           {
@@ -394,8 +402,8 @@
             "config": {
               "defaultResourceType": "Users",
               "resources": "[\"Users\"]",
-              "scopes": "[\"manage\",\"map-roles\",\"view\"]",
-              "applyPolicies": "[\"bookthesport-api-admin\"]"
+              "scopes": "[\"map-roles\",\"manage\",\"view\"]",
+              "applyPolicies": "[\"bookthesport-api-admin scoped-admin\"]"
             }
           },
           {
@@ -408,7 +416,7 @@
               "defaultResourceType": "Roles",
               "resources": "[\"370b06ec-361d-41ad-8a5a-dec813d8714e\"]",
               "scopes": "[\"map-role\"]",
-              "applyPolicies": "[\"bookthesport-api-admin\"]"
+              "applyPolicies": "[\"bookthesport-api-admin scoped-admin\"]"
             }
           },
           {
@@ -421,7 +429,7 @@
               "defaultResourceType": "Clients",
               "resources": "[\"2acc0c5b-f025-4d5e-8b2f-cb5abb0fd9da\"]",
               "scopes": "[\"manage\",\"view\"]",
-              "applyPolicies": "[\"bookthesport-api-admin\"]"
+              "applyPolicies": "[\"bookthesport-api-admin scoped-admin\"]"
             }
           },
           {
@@ -433,8 +441,8 @@
             "config": {
               "defaultResourceType": "Users",
               "resources": "[\"00000000-0000-4000-8000-000000000301\"]",
-              "scopes": "[\"reset-password\",\"manage\",\"manage-group-membership\",\"map-roles\",\"impersonate\"]",
-              "applyPolicies": "[\"not bookthesport-api-admin\"]"
+              "scopes": "[\"map-roles\",\"impersonate\",\"manage\",\"reset-password\",\"manage-group-membership\"]",
+              "applyPolicies": "[\"not bookthesport-api-admin scoped-admin\"]"
             }
           }
         ],
@@ -1310,6 +1318,9 @@
         "realm-management": [
           "query-users",
           "query-clients"
+        ],
+        "bookthesport-api-admin": [
+          "scoped-admin"
         ]
       }
     }

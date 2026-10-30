@@ -449,7 +449,7 @@ Keycloak 26.4, dev realm. Built over the admin REST API on a throwaway container
 
 **What the realm now carries (FGAP v2):**
 - `adminPermissionsEnabled: true`; the `admin-permissions` client is in the export with its `authorizationSettings`.
-- Policies: `bookthesport-api-admin` (client policy, positive) and `not bookthesport-api-admin` (same client, negative = deny).
+- Policies: `bookthesport-api-admin scoped-admin` (role policy on the client role `bookthesport-api-admin/scoped-admin`, positive) and `not bookthesport-api-admin scoped-admin` (same role, negative = deny). The role is held only by the service account; the account cannot map it (probed). See "Fix: user search returned nothing" below for why this is a role policy.
 - Permissions:
   - `api-admin: users`: Users, all users, scopes `view`, `manage`, `map-roles`.
   - `api-admin: map role staff`: Roles, only `staff`, scope `map-role`.
@@ -459,7 +459,7 @@ Keycloak 26.4, dev realm. Built over the admin REST API on a throwaway container
 - FGAP resources point at internal ids, so the export now pins `id` on role `staff` (`370b06ec-…`) and client `bookthesport-web` (`2acc0c5b-…`). Users already had fixed ids.
 - `bookthesport-web` also gets `http://platform.localhost:5173/*` and `http://platform.localhost:4173/*` in both redirect URIs and post-logout URIs.
 
-**Probe (service-account token, re-imported dev realm):**
+**Probe (service-account token, re-imported dev realm; superseded by the post-fix probe below, which asserts results as well as status):**
 ```
     PASS  [MUST WORK] findUserByEmail test-reception@example.com -> 200
     PASS  [MUST WORK] createUser -> 201
@@ -492,6 +492,51 @@ Keycloak 26.4, dev realm. Built over the admin REST API on a throwaway container
 State afterwards, read with the admin token: `test-platform-admin` still has `password,otp` and its own e-mail; `test-customer` has no `platform_admin`; `bookthesport-mobile` redirect URIs are unchanged. The only realm role `role-mappings/realm/available` returns to the service account is `staff`. The deny is load-bearing: with the deny permission removed, the same token gets 204 on `PUT /users/<test-platform-admin>`. With the deny in place it gets 403.
 
 **End to end:** a snapshot api built from HEAD `8669e9b` ran on port 8147 against the re-imported realm. `POST /staff` with `Host: jih.localhost`, as `test-centre-admin` with password + TOTP, answered 201 with `invitationSentAt` set. Mailpit received the e-mail ("Aktualizujte svůj účet"), and the new user holds `staff`. `cd e2e && npm run verify` passes, 33 tests.
+
+**Fix: user search returned nothing (after e193084).** QE found that the scoped account got `[]` from `GET /users?email=…&exact=true`, and 0 from `users/count`. `findUserByEmail` never found anyone, so inviting an existing account answered 503. The first probe checked only status codes (200 with an empty list counted as a pass); every search check now asserts the result.
+- Cause: Keycloak builds the user-search filter by *partial evaluation* of the Users permissions, and partial evaluation ignores client policies. Single-resource checks (`GET /users/{id}`, the `PUT` on the client) did honour the client policy.
+- Tried a user policy on the service-account user. Search then works, but every single-resource check answers 403 (`GET /users/{id}`, `POST /users`, `GET` on the web client). Not used.
+- Adopted: a role policy on the client role `bookthesport-api-admin/scoped-admin`, assigned to the service account. It works for search and for single checks. The deny is the negative of the same policy. Dropping the deny permission still turns `PUT /users/<test-platform-admin>` from 403 into 204, so the deny is still what blocks it.
+- `view-users` (realm-management) would also fix search, but it is a blanket realm role outside FGAP. Not used.
+- Probe after the fix (service-account token, dev realm re-imported at `localhost:8180`):
+```
+    PASS  [MUST WORK] findUserByEmail test-reception@example.com -> 200 (1 item(s))
+    PASS  [MUST WORK] findUserByEmail test-platform-admin@example.com (view kept) -> 200 (1 item(s))
+    PASS  [MUST WORK] users/count > 0 -> 200 (8)
+    PASS  [MUST WORK] createUser -> 201
+    PASS  [MUST WORK] findUserByEmail new user -> 200 (1 item(s))
+    PASS  [MUST WORK] getUser (new user) -> 200
+    PASS  [MUST WORK] getUser test-customer -> 200
+    PASS  [MUST WORK] findUserByEmail test-customer@example.com (existing account) -> 200 (1 item(s))
+    PASS  [MUST WORK] getCredentials (normal user) -> 200 (1 item(s))
+    PASS  [MUST WORK] deleteCredential (normal user password) -> 204
+    PASS  [MUST WORK] role-mappings/realm/available -> 200 (1 item(s))
+    PASS  [MUST WORK] map staff -> 204
+    PASS  [MUST WORK] role-mappings/realm/composite -> 200 (4 item(s))
+    PASS  [MUST WORK] execute-actions-email (CONFIGURE_TOTP, UPDATE_PASSWORD) -> 204
+    PASS  [MUST WORK] GET /clients?clientId=bookthesport-web (query-clients) -> 200 (1 item(s))
+    PASS  [MUST WORK] GET client bookthesport-web -> 200
+    PASS  [MUST WORK] PUT client bookthesport-web (unchanged rep) -> 204
+    PASS  [MUST FAIL] available roles must not list platform_admin -> 403
+    PASS  [MUST FAIL] map platform_admin to the new user -> 403
+    PASS  [MUST FAIL] map platform_admin to test-customer -> 403
+    PASS  [MUST FAIL] map realm-management/realm-admin to the new user -> 403
+    PASS  [MUST FAIL] map client role bookthesport-api-admin/scoped-admin to the new user -> 403
+    PASS  [MUST FAIL] reset-password test-platform-admin -> 403
+    PASS  [MUST WORK] GET credentials test-platform-admin (view: allowed by design, metadata only) -> 200 (2 item(s))
+    PASS  [MUST FAIL] DELETE OTP credential test-platform-admin -> 403
+    PASS  [MUST FAIL] PUT test-platform-admin (change e-mail) -> 403
+    PASS  [MUST FAIL] execute-actions-email to test-platform-admin -> 403
+    PASS  [MUST FAIL] DELETE test-platform-admin -> 403
+    PASS  [MUST FAIL] GET client bookthesport-mobile -> 403
+    PASS  [MUST FAIL] PUT client bookthesport-mobile -> 403
+    PASS  [MUST FAIL] PUT client admin-permissions -> 403
+    PASS  [MUST FAIL] PUT realm (disable adminPermissions) -> 403
+```
+- End to end on a snapshot stack built from HEAD `465fb6d` (api on port 8163, web on `127.0.0.31:5173` with `E2E_HOST_RESOLVER_RULES='MAP *localhost 127.0.0.31'`).
+  - Inviting the existing account `test-customer@example.com` at jih as `test-centre-admin` (password + TOTP) answered 201 with `invitationSentAt` set, and Mailpit received the e-mail.
+  - Afterwards I deactivated that membership and removed `staff` from test-customer again, to restore the seed state.
+  - `E2E_BROWSER_CHANNEL=chrome npx playwright test web/specs/staff.spec.ts`: 7 passed, including "staff without an authenticator are denied at sign-in and pointed at the invitation".
 
 **Residuals:**
 - **The deny lists users, not a role.** FGAP v2 has no "users holding role X" resource, and a role policy only describes the caller, not the target user. So the deny lists platform admins one by one. Every new platform admin must be added to `api-admin: never platform admins` in the same step that grants the role. Until then, the api account can reset that admin's credentials, but still cannot grant `platform_admin`.
