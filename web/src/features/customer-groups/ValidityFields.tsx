@@ -7,8 +7,9 @@ import { FormDayMonthField } from 'src/components/form/FormDayMonthField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
+import { validityText } from 'src/utils/groupValidity'
 
-import { sameValidity, validityText } from './customerGroups.format'
+import { sameValidity } from './customerGroups.format'
 import { FieldStack } from './GroupDialog.styles'
 
 import type { GroupValues } from './group.schema'

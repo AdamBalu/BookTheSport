@@ -35,6 +35,13 @@ export const SecondaryButton = styled(Button)(({ theme }) => ({
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
 }))
 
+// Mockup .dialog .btn.danger: the canvas fill in the danger colour, the danger tint on hover (Odebrat, Smazat).
+export const DangerButton = styled(Button)(({ theme }) => ({
+  backgroundColor: theme.vars.palette.background.default,
+  color: theme.vars.palette.error.main,
+  '&:hover': { backgroundColor: theme.vars.palette.dangerTint },
+}))
+
 // A dialog whose width the mockup sets itself (.dialog style="width:…"); without one the theme's 520 px.
 export const Frame = styled(Dialog, { shouldForwardProp: (prop) => prop !== 'paperWidth' })<{ paperWidth?: number }>(
   ({ paperWidth }) => (paperWidth === undefined ? {} : { '& .MuiDialog-paper': { maxWidth: paperWidth } }),

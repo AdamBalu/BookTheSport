@@ -4,7 +4,7 @@ import { Button, IconButton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
-import { Actions, ExtraAction, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
+import { Actions, DangerButton, ExtraAction, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
 import { CloseIcon } from './icons/icons'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
@@ -19,6 +19,7 @@ type AppDialogProps = {
   submitDisabled?: boolean
   submittingLabel?: string
   closeDisabled?: boolean
+  danger?: boolean
   wide?: boolean
   width?: number
   extraAction?: ReactNode
@@ -28,7 +29,8 @@ type AppDialogProps = {
 // A form dialog: title with a close button, the fields, then Zrušit and the one filled action (mockup .dialog);
 // `wide` is the 600 px dialog of a long text, `width` one the mockup sizes itself. `submittingLabel` keeps the
 // action's progress readable beside its spinner (mockup data-confirm); `closeDisabled` holds the dialog open meanwhile.
-// `extraAction` sits alone at the footer's start (an edit dialog's Smazat).
+// `extraAction` sits alone at the footer's start (an edit dialog's Smazat); `danger` is a confirm that removes
+// something (mockup .dialog .btn.danger).
 export const AppDialog = ({
   open,
   onClose,
@@ -39,6 +41,7 @@ export const AppDialog = ({
   submitDisabled = false,
   submittingLabel,
   closeDisabled = false,
+  danger = false,
   wide = false,
   width,
   extraAction,
@@ -51,6 +54,7 @@ export const AppDialog = ({
     if (!closeDisabled) onClose()
   }
   const progress = submitting && submittingLabel !== undefined
+  const Submit = danger ? DangerButton : Button
   return (
     <Frame open={open} onClose={close} aria-labelledby={titleId} fullWidth paperWidth={paperWidth}>
       <Surface noValidate onSubmit={onSubmit}>
@@ -68,7 +72,7 @@ export const AppDialog = ({
           <SecondaryButton size="small" onClick={onClose} disabled={closeDisabled}>
             {t('common.action.cancel')}
           </SecondaryButton>
-          <Button
+          <Submit
             type="submit"
             size="small"
             loading={submitting}
@@ -76,7 +80,7 @@ export const AppDialog = ({
             disabled={submitDisabled}
           >
             {progress ? submittingLabel : submitLabel}
-          </Button>
+          </Submit>
         </Actions>
       </Surface>
     </Frame>

@@ -278,7 +278,12 @@
     "REFUND_UNAVAILABLE": "A paid booking can only be cancelled at the reception for now.",
     "WATCH_NOT_NEEDED": "This part of the day still has free times; book one directly.",
     "WATCH_LIMIT_REACHED": "You can watch at most 10 days at once. Add another once one of them has passed.",
-    "INVALID_COURT_LIMIT": "A group's court count must be higher than the centre's default."
+    "INVALID_COURT_LIMIT": "A group's court count must be higher than the centre's default.",
+    "CUSTOMER_MERGED": "This profile was merged into another one.",
+    "CUSTOMER_FIELD_OWNED_BY_ACCOUNT": "The customer changes the name and e-mail in their account.",
+    "CUSTOMER_NOTE_LIMIT": "The customer already has as many notes as allowed. Delete one first.",
+    "GROUP_NOT_GRANTABLE": "Customers cannot be added to this group from the card.",
+    "GROUP_MEMBERSHIP_MANAGED": "A pass or the previous system manages this membership; it cannot be changed here."
   },
   "components": {
     "select": {
@@ -1733,6 +1738,181 @@
       "created": "The customer has been created.",
       "phoneTaken": "This phone already belongs to {{name}}",
       "openCard": "Open card"
+    }
+  },
+  "customerCard": {
+    "today": "Today",
+    "notFound": "We could not find this customer.",
+    "toList": "Customer list",
+    "loadError": "The customer card could not be loaded.",
+    "merged": "The profile was merged into {{name}}",
+    "header": {
+      "number": "no. {{number}}",
+      "since": "customer since {{month}}/{{year}}",
+      "deskProfile": "No account · created at the desk on {{date}}",
+      "editContact": "Edit contact"
+    },
+    "menu": {
+      "label": "More actions",
+      "block": "Block online booking",
+      "unblock": "Unblock",
+      "trust": "Allow pay later",
+      "untrust": "Withdraw pay later"
+    },
+    "blocked": {
+      "title": "Online booking is blocked",
+      "unblock": "Unblock"
+    },
+    "block": {
+      "title": "Block online booking",
+      "reason": "Reason",
+      "reasonHint": "Only the centre staff see the reason.",
+      "note": "The customer will not be able to book online. The desk still serves the customer.",
+      "submit": "Block"
+    },
+    "contact": {
+      "title": "Edit contact",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "email": "E-mail (optional)",
+      "ownedByAccount": "The customer changes the name and e-mail in their account."
+    },
+    "debt": {
+      "title": "Unpaid",
+      "caption": "Online booking stays closed until the debt is paid.",
+      "lateCancel": "Late cancellation",
+      "payLater": "pay at the centre",
+      "kind": {
+        "cancellation_fee": "Cancellation fee",
+        "no_show_fee": "No-show fee",
+        "charge": "Unpaid booking"
+      },
+      "rate": {
+        "cancellation_fee": "Cancellation fee {{rate}}",
+        "no_show_fee": "No-show fee {{rate}}",
+        "charge": "Unpaid booking"
+      }
+    },
+    "bookings": {
+      "title": "Bookings",
+      "none": "No upcoming booking",
+      "history": "Booking history ({{count}})"
+    },
+    "booking": {
+      "minutes": "{{count}} min",
+      "paid": "Paid",
+      "atDesk": "At the desk · {{price}}",
+      "unpaid": "Unpaid · {{price}}",
+      "completed": "Done",
+      "cancelled": "Cancelled",
+      "cancelledFee": "Cancelled · fee {{price}}",
+      "noShow": "No-show",
+      "expired": "Expired",
+      "debt": "Owes {{price}}"
+    },
+    "history": {
+      "title": "Booking history",
+      "caption_one": "{{name}} · {{count}} booking",
+      "caption_other": "{{name}} · {{count}} bookings",
+      "scope": "Bookings",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "empty": {
+        "upcoming": "No upcoming booking",
+        "past": "No past booking yet"
+      },
+      "failed": "The booking history could not be loaded.",
+      "more": "Load more"
+    },
+    "duplicates": {
+      "one": "Possible duplicate profile",
+      "several": "Possible duplicate profiles ({{count}})",
+      "desk": "created at the desk on {{date}}",
+      "account": "with an account since {{date}}"
+    },
+    "groups": {
+      "title": "Groups",
+      "add": "Add to group",
+      "none": "Not in any group yet",
+      "until": "until {{date}}",
+      "permanent": "permanent",
+      "verified": "verified {{date}}",
+      "added": "added {{date}}",
+      "fromMembership": "from a membership",
+      "imported": "from the previous system",
+      "verify": "Verify student",
+      "menu": "More actions · {{name}}",
+      "revoke": "Remove from group",
+      "revokeTitle": "Remove from {{name}}?",
+      "revokeBody": "{{customer}} loses the {{name}} prices from today. Bookings already confirmed keep their price.",
+      "revokeConfirm": "Remove"
+    },
+    "grant": {
+      "title": "Add to group",
+      "group": "Group",
+      "pick": "Choose a group",
+      "submit": "Add",
+      "renew": "Extend",
+      "heldUntil": "Already in the group until {{date}}. Saving extends it.",
+      "heldPermanent": "Already in the group permanently.",
+      "documentUntil": "Document valid until",
+      "renewUntil": "Extend until",
+      "validUntil": "Valid until {{date}}",
+      "permanent": "Permanent",
+      "rule": "Group rule: {{rule}}"
+    },
+    "verify": {
+      "title": "Verify student",
+      "check": "Check the photo and the name on the ISIC card",
+      "until": "Card valid until",
+      "note": "The student price applies at once. We will not ask again until {{date}}.",
+      "submit": "Save student"
+    },
+    "limit": {
+      "title": "Late cancellations and no-shows",
+      "strikes": "{{strikes}} of {{count}}",
+      "window_one": "In the last {{count}} day",
+      "window_other": "In the last {{count}} days",
+      "caption": "{{window}}. At {{count}}, online booking will be limited.",
+      "limitedCaption": "{{window}}. Online booking is limited because of late cancellations. You can lift the limit.",
+      "free": "Booking without limits",
+      "counts": "No-shows: {{noShows}} · Late cancellations: {{lateCancels}}",
+      "liftHint": "After lifting, the strikes so far no longer count.",
+      "lift": "Lift the limit",
+      "lifted": "Limit lifted {{date}}"
+    },
+    "payLater": {
+      "title": "Pay later allowed",
+      "caption": "Bookings can be paid at the desk on arrival."
+    },
+    "notes": {
+      "title": "Staff notes",
+      "add": "Add",
+      "new": "New note",
+      "save": "Save note",
+      "none": "No notes yet",
+      "menu": "More actions · note",
+      "delete": "Delete note",
+      "deleteTitle": "Delete the note?",
+      "deleteBody": "The note “{{text}}” disappears from the customer card.",
+      "deleteConfirm": "Delete",
+      "newest": "Showing the {{count}} newest"
+    },
+    "toast": {
+      "blocked": "Online booking is blocked.",
+      "unblocked": "Online booking is allowed again.",
+      "trusted": "Pay later is allowed.",
+      "untrusted": "Pay later is withdrawn.",
+      "lifted": "The limit is lifted.",
+      "noteAdded": "The note is saved.",
+      "noteDeleted": "The note is deleted.",
+      "contactSaved": "The contact is saved.",
+      "granted": "Added to {{name}}.",
+      "grantedUntil": "Added to {{name}} until {{date}}.",
+      "renewed": "{{name}} is renewed.",
+      "renewedUntil": "{{name}} is valid until {{date}}.",
+      "revoked": "Removed from {{name}}."
     }
   }
 }

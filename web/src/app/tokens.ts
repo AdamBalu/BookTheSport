@@ -375,4 +375,29 @@ export const mockupTokens = {
     skeletonName: '38%',
     skeletonLine: '64%',
   },
+  // The reception customer card (screen-reception-customer-card): the header's avatar and its initials, the .cols
+  // right column, the booking rows' time column (the history dialog's is wider), the ⋯ menus, the dialogs it sizes, the
+  // header badge's icon and the skeleton's blocks (G-C1).
+  customerCard: {
+    avatar: 56,
+    avatarText: 18,
+    sideColumn: 360,
+    timeColumn: 64,
+    historyTimeColumn: 72,
+    menuWidth: 320,
+    rowMenuWidth: 240,
+    noteMenuWidth: 220,
+    historyDialogWidth: 600,
+    confirmDialogWidth: 480,
+    badgeIcon: 14,
+    skeletonName: 240,
+    skeletonNameHeight: 22,
+    skeletonLine: '52%',
+    skeletonBadge: 150,
+    skeletonBadgeShort: 96,
+    skeletonBlock: 120,
+    skeletonRow: 64,
+    skeletonLabel: '22%',
+    skeletonLabelWide: '30%',
+  },
 } as const

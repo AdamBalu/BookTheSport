@@ -75,6 +75,26 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] **Personál** (staff): invite a staff member, change a role.
 - [ ] As `test-reception`: you see less in the menu, and the admin-only pages say "K této stránce nemáte přístup."
 
+### Customers at the desk (`/customers`, as `test-reception` with the app code)
+
+- [ ] **Search:** "Zákazníci" in the menu, or `/` on any staff screen.
+  - `nová`: results appear while you type, over the page, with the match marked;
+  - `novak`: 8 rows and "Zobrazeno 8 z 14 · upřesněte hledání"; ↑ ↓ and Enter open a card;
+  - `xyz123`: "Nový zákazník" creates a desk profile and opens its card.
+- [ ] **The card** of Eva Svobodová (search `svobodova`):
+  - "Bez účtu · vytvořen na recepci …", the badges Studenti, Členové and Dluh 150 Kč;
+  - the unpaid 75 % cancellation fee, two upcoming bookings, "Historie rezervací (5)";
+  - the late-cancel card "2 z 2" and the note "Preferuje kurt 6".
+- [ ] On Eva's card, try:
+  - "Přidat" a note: it shows your name and today; its ⋯ deletes it after a confirm;
+  - "Ověřit studenta" with a new expiry date: the Studenti row and badge update;
+  - "Přidat do skupiny": Senioři 65+ says "Trvale";
+  - "Zrušit omezení": the card then reads "Omezení zrušeno …";
+  - the pencil edits name, phone and e-mail.
+- [ ] Petr Dvořák (search `dvořák`) is blocked: a red banner with reason, who and when. "Odblokovat" lifts it; ⋯ → "Zablokovat online rezervace" asks for a reason.
+- [ ] As `test-centre-admin`, ⋯ also offers "Povolit platbu později", and the Členové row can be removed.
+- Afterwards, `cd api && npm run seed` puts Eva and Petr back.
+
 ### Booking (signed out, then as the customer accounts)
 
 - [ ] Home: the sport cards show courts and today's free times ("dnes zavřeno" when closed).
@@ -104,7 +124,6 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 
 ## 3. Coming next (not testable yet)
 
-- **Customer search and the customer card at reception.**
 - **Reception calendar** and **check-in**.
 
 ## 4. If something looks wrong

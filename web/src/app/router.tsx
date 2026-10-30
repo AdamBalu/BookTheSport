@@ -15,6 +15,7 @@ import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
 import { CheckoutView } from 'src/features/checkout/CheckoutView'
 import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
+import { CustomerCardView } from 'src/features/customers/card/CustomerCardView'
 import { CustomersListView } from 'src/features/customers/list/CustomersListView'
 import { BookingDetailView } from 'src/features/my-bookings/BookingDetailView'
 import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
@@ -43,6 +44,7 @@ import {
   BOOKING_CONFIRMED_ROUTE,
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
+  CUSTOMER_ROUTE,
   CUSTOMERS_ROUTE,
   DEV_COMPONENTS_ROUTE,
   MY_BOOKING_ROUTE,
@@ -152,6 +154,7 @@ export const router = createBrowserRouter([
         children: [
           { path: STAFF_HOME_ROUTE, element: <StaffHomeView /> },
           { path: CUSTOMERS_ROUTE, element: <CustomersListView /> },
+          { path: CUSTOMER_ROUTE, element: <CustomerCardView /> },
           {
             path: ADMIN_RESOURCES_ROUTE,
             element: (

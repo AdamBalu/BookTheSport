@@ -1,0 +1,63 @@
+import { useState } from 'react'
+import { Button, Card, Typography } from '@mui/material'
+
+import { PlusIcon } from 'src/components/icons/icons'
+
+import { Block, BlockHead } from './CustomerCardView.styles'
+import { NoteCard } from './NoteCard'
+import { NoteComposer } from './NoteComposer'
+import { useCardCopy } from './useCardCopy'
+
+import type { CustomerCardDto } from 'src/api/model'
+
+// G-C11: the staff notes, newest first; "Přidat" opens the inline composer (hidden while it is open). The card holds
+// the newest 50; beyond them a caption says so (there is no route for the rest yet).
+export const NotesList = ({ card }: { card: CustomerCardDto }) => {
+  const { t } = useCardCopy()
+  const [composing, setComposing] = useState(false)
+  const staff = !card.viewer.support
+  return (
+    <Block>
+      <BlockHead>
+        <Typography variant="subtitle1" component="h2">
+          {t('customerCard.notes.title')}
+        </Typography>
+        {staff && !composing && (
+          <Button
+            variant="text"
+            size="small"
+            startIcon={<PlusIcon />}
+            onClick={() => {
+              setComposing(true)
+            }}
+          >
+            {t('customerCard.notes.add')}
+          </Button>
+        )}
+      </BlockHead>
+      {composing && (
+        <NoteComposer
+          customerId={card.id}
+          onClose={() => {
+            setComposing(false)
+          }}
+        />
+      )}
+      {card.notes.length === 0 && !composing && (
+        <Card>
+          <Typography variant="caption" component="p">
+            {t('customerCard.notes.none')}
+          </Typography>
+        </Card>
+      )}
+      {card.notes.map((note) => (
+        <NoteCard key={note.id} customerId={card.id} note={note} staff={staff} />
+      ))}
+      {card.noteCount > card.notes.length && (
+        <Typography variant="caption" component="p">
+          {t('customerCard.notes.newest', { count: card.notes.length })}
+        </Typography>
+      )}
+    </Block>
+  )
+}

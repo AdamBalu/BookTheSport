@@ -110,6 +110,11 @@
 - T8: the panel is an absolutely positioned layer inside the field's anchor (mockup `.search-anchor` / `.search-pop`), not an MUI `Popper` portal: it floats over the page and scrolls with the field. "/" is a window key listener in `StaffLayout` that focuses the field marked `data-customer-search`, else opens `/customers` (whose field focuses on mount).
 - T8: search is debounced 150 ms; later keystrokes keep the previous hits (`keepPreviousData`) under the progress line, the first load shows skeleton rows through `useLoaderVisibility` (300 ms / 400 ms). The stagger plays once per opening (`useSettled`), never on a keystroke.
 - T8: the "Nový zákazník" phone notice reuses the search: the dialog searches the typed phone and shows the first `exact` hit with `matchedBy: phone`. "Otevřít kartu" hands that profile to the caller (navigate → card, pick → the picker).
+- T9: `CUSTOMER_ROUTE` renders `features/customers/card/CustomerCardView.tsx`: the search field, then one card per customer id (keyed, so moving to another customer starts fresh). The card query is the generated `useCustomerCardGet` with `refetchOnWindowFocus: false` and no prefetch anywhere (§2.10). Every card write invalidates the card, the customer's bookings, the search and list keys (their `['POST', url]` prefix) and the duplicates list (`useCardRefresh`). Runtime check: three GETs of Eva's card in one session (open, Back, reload) wrote one `card_view` row.
+- T9: a 409 `CUSTOMER_MERGED` renders `<Navigate replace>` to `details[0]` with router state `{ merged: true }`; once the survivor's card is in, `useMergedToast` shows "Profil byl sloučen do profilu …" and drops the state, so Back or a reload does not repeat it. A 404 shows G-C1's not-found card; any other failure the shared inline `StateView` with "Načíst znovu".
+- T9: the student group of the mockup (icon, "Ověřit studenta") is a desk-verified group whose validity kind is `document`, read from `grantableGroups` (the membership DTO carries no rule). This answers T8's open question for the card without an api change; support viewers get `grantableGroups: []` and see no verify control anyway. The search badges keep T8's approach.
+- T9: "Ověřit studenta" (D4) is a grant into that group with the entered card expiry, i.e. the renewal of §2.4; GrantDialog previews a non-document group's end with `grantValidUntil` (`customerCard.groups.ts`, the api's `defaultValidUntil` restated for the preview only; the api computes the stored value).
+- T9: header badges follow G-C3's order (block, groups, debt), not the search's priority. Staff names on the card are shortened to "Petra K." with a no-break space, as drawn.
 
 ### Deviations
 
@@ -148,6 +153,16 @@
 - T8 (strict): the contact line marks a desk profile with "bez účtu" on every row (G-Q6), including G-Q3's walk-in row that the frame drew without it. A row without an e-mail shows "č. <number>" (D9 padding).
 - T8 (strict): "Celý seznam" is hidden in `mode: 'pick'` (the booking picker must not leave its dialog). The key hints hide below the md breakpoint, where there is no keyboard to point at (G-Q7 draws the panel only).
 - T8: files outside §12's list: `web/src/app/tokens.ts` (`customerSearch` group), `web/src/app/StaffLayout.test.tsx`, `web/src/utils/customerNumber.ts`, `web/src/test/mocks/customers.mock.ts`, `web/src/features/customers/list/CustomersListView.tsx` (T10 grows it).
+- T9 (strict, D2/D3/D6): the action row is hidden while `cardActions.ts` is empty, there is no "Kredit" stat and no pass or membership product card, booking lines show their payment state, and "Zaplatit" is hidden.
+- T9 (strict, D4): "Ověřit studenta" has no card-number field and no expiry e-mail sentence; the group line reads "ověřeno <date> · Petra K." without the card type.
+- T9 (strict, orchestrator copy rule): no deposit or credit copy. The limit card's caption reads "Za posledních 90 dní. Při 2. bude online rezervace omezená." instead of "… jen se zálohou 1 000 Kč na kreditu"; the limited state reads "… Online rezervace má omezené kvůli pozdním stornům. Omezení můžete zrušit." with T8's badge "Omezená online rezervace" (not G-C7's "Rezervace jen se zálohou 1 000 Kč").
+- T9 (strict, orchestrator copy rule): gender-neutral copy: "v centru od 3. 2024", "Nedostavení / Pozdní storna", "ověřeno", and BlockDialog's "Na recepci zákazníka dál obsloužíte." (§11.2 had "ho").
+- T9 (strict): G-C11's "Zobrazit všechny (N)" is not drawn (no notes route; the card holds the newest 50): beyond 50 the list ends with "Zobrazeno 50 nejnovějších", no link.
+- T9 (strict): "Sloučit profily" (the duplicate notice's buttons and the ⋯ item) is not drawn until T10 ships `MergeDialog`; the duplicate notice itself shows (G-C12, one or up to three profiles).
+- T9 (strict): booking rows on the card and in the history are not tappable (`.item.tap`): there is no staff booking detail yet; reception-calendar gives them a target.
+- T9 (strict): VerifyDialog's title has no student icon before it (`AppDialog` takes a text title); the student icon shows on the row and the badge.
+- T9 (strict): the imported-profile line "Importovaný profil · od <date>" is not shown: `CustomerCardDto` says nothing about a profile's origin (no importer yet), so every desk profile reads "Bez účtu · vytvořen na recepci <customerSince>". See the open question.
+- T9: files outside §11's list: `web/src/components/AppDialog.tsx` + `.styles.ts` (`danger` confirm, mockup `.dialog .btn.danger`), `web/src/components/form/FormSelectField.tsx` (`placeholder`), `web/src/utils/groupValidity.ts` (`validityText` moved out of `customer-groups`, its second user; `customerGroups.format.ts`, `GroupsTable.tsx`, `ValidityFields.tsx` import it), `web/src/utils/localTime.ts` (`isoOf` exported), `web/src/app/tokens.ts` (`customerCard` group), `web/src/test/mocks/customerCard.mock.ts`, `docs/testing-guide.md`.
 
 ### Tradeoffs
 
@@ -158,8 +173,12 @@
 - T2: the perf budget is asserted on the HTTP round trip inside the jest process on a shared dev machine; runs under heavy load (other agents' suites) measured up to 470 ms p95 with the same code that measures 195 ms quiet. The spec prints p50 / p95 / max per class for the notes.
 - T2: `bts_customer_search` loses `SELECT (first_name, last_name)` on `customer_person` and gains the three search columns: the function no longer reads the raw names.
 - T7: the guard runs one more query (`centre_support_grant`, indexed on `(centre_id, grantee_account_id)`) for a platform-admin token with no membership at the centre. Customers and staff pay nothing.
+- T9: "Načíst další" in the booking history grows one query's `pageSize` by 10 (`keepPreviousData`) instead of paging, so the rows stay one list; the api caps `pageSize` at 1 000, far above a desk history.
+- T9: GrantDialog's validity preview restates `defaultValidUntil` on the web (yearly, months, until-date, permanent). If the api's rule changes, the preview drifts until this copy follows; the stored `validUntil` is always the api's (the toast and the row show it).
 
 ### Open questions
+
+- T9 (contract gap): `CustomerCardDto` has no profile origin, so the card cannot say "Importovaný profil · od <date>" (orchestrator copy rule) for an imported desk profile. Owner: the data-migration importer (XC-27): an additive `origin: desk | imported` (or `importedAt`) on the card DTO when imports exist.
 
 - T8 (contract gap): `HitGroupDto` has no group kind (student vs other desk-verified), so the search cannot draw the student icon of the mockup's "Student do 30. 9. 2027". Owner: student-status / T2 follow-up (an additive `kind` or `icon` field).
 

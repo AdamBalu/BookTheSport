@@ -281,7 +281,12 @@
     "REFUND_UNAVAILABLE": "Zaplacenou rezervaci teď zrušíte jen na recepci.",
     "WATCH_NOT_NEEDED": "V této části dne je pořád volno, rezervujte rovnou.",
     "WATCH_LIMIT_REACHED": "Najednou můžete hlídat nejvýš 10 dní. Další přidáte, až některý z nich uplyne.",
-    "INVALID_COURT_LIMIT": "Počet kurtů skupiny musí být vyšší než výchozí počet centra."
+    "INVALID_COURT_LIMIT": "Počet kurtů skupiny musí být vyšší než výchozí počet centra.",
+    "CUSTOMER_MERGED": "Tento profil byl sloučen do jiného profilu.",
+    "CUSTOMER_FIELD_OWNED_BY_ACCOUNT": "Jméno a e-mail si zákazník mění ve svém účtu.",
+    "CUSTOMER_NOTE_LIMIT": "Zákazník už má nejvíc poznámek, kolik jde. Nejdřív některou smažte.",
+    "GROUP_NOT_GRANTABLE": "Do této skupiny nejde zákazníka přidat na kartě.",
+    "GROUP_MEMBERSHIP_MANAGED": "Toto členství spravuje permanentka nebo dřívější systém, tady ho změnit nejde."
   },
   "components": {
     "select": {
@@ -1787,6 +1792,185 @@
       "created": "Zákazník je založený.",
       "phoneTaken": "Tento telefon už má {{name}}",
       "openCard": "Otevřít kartu"
+    }
+  },
+  "customerCard": {
+    "today": "Dnes",
+    "notFound": "Tohoto zákazníka jsme nenašli.",
+    "toList": "Seznam zákazníků",
+    "loadError": "Kartu zákazníka se nepodařilo načíst.",
+    "merged": "Profil byl sloučen do profilu {{name}}",
+    "header": {
+      "number": "č. {{number}}",
+      "since": "v centru od {{month}}. {{year}}",
+      "deskProfile": "Bez účtu · vytvořen na recepci {{date}}",
+      "editContact": "Upravit kontakt"
+    },
+    "menu": {
+      "label": "Další akce",
+      "block": "Zablokovat online rezervace",
+      "unblock": "Odblokovat",
+      "trust": "Povolit platbu později",
+      "untrust": "Zrušit platbu později"
+    },
+    "blocked": {
+      "title": "Online rezervace jsou zablokované",
+      "unblock": "Odblokovat"
+    },
+    "block": {
+      "title": "Zablokovat online rezervace",
+      "reason": "Důvod",
+      "reasonHint": "Důvod uvidí jen personál centra.",
+      "note": "Zákazník nebude moct rezervovat online. Na recepci zákazníka dál obsloužíte.",
+      "submit": "Zablokovat"
+    },
+    "contact": {
+      "title": "Upravit kontakt",
+      "firstName": "Jméno",
+      "lastName": "Příjmení",
+      "phone": "Telefon",
+      "email": "E-mail (nepovinné)",
+      "ownedByAccount": "Jméno a e-mail si zákazník mění ve svém účtu."
+    },
+    "debt": {
+      "title": "Nezaplaceno",
+      "caption": "Dokud dluh nezaplatí, nemůže rezervovat online.",
+      "lateCancel": "Pozdní zrušení",
+      "payLater": "platba na místě",
+      "kind": {
+        "cancellation_fee": "Storno poplatek",
+        "no_show_fee": "Poplatek za nedostavení",
+        "charge": "Nezaplacená rezervace"
+      },
+      "rate": {
+        "cancellation_fee": "Storno poplatek {{rate}}",
+        "no_show_fee": "Poplatek za nedostavení {{rate}}",
+        "charge": "Nezaplacená rezervace"
+      }
+    },
+    "bookings": {
+      "title": "Rezervace",
+      "none": "Žádná nadcházející rezervace",
+      "history": "Historie rezervací ({{count}})"
+    },
+    "booking": {
+      "minutes": "{{count}} min",
+      "paid": "Zaplaceno",
+      "atDesk": "Na recepci · {{price}}",
+      "unpaid": "Nezaplaceno · {{price}}",
+      "completed": "Proběhlo",
+      "cancelled": "Zrušeno",
+      "cancelledFee": "Zrušeno · storno {{price}}",
+      "noShow": "Nedostavení",
+      "expired": "Vypršela",
+      "debt": "Dluh {{price}}"
+    },
+    "history": {
+      "title": "Historie rezervací",
+      "caption_one": "{{name}} · {{count}} rezervace",
+      "caption_few": "{{name}} · {{count}} rezervace",
+      "caption_many": "{{name}} · {{count}} rezervací",
+      "caption_other": "{{name}} · {{count}} rezervací",
+      "scope": "Rezervace",
+      "upcoming": "Nadcházející",
+      "past": "Proběhlé",
+      "empty": {
+        "upcoming": "Žádná nadcházející rezervace",
+        "past": "Zatím žádná proběhlá rezervace"
+      },
+      "failed": "Historii rezervací se nepodařilo načíst.",
+      "more": "Načíst další"
+    },
+    "duplicates": {
+      "one": "Možný duplicitní profil",
+      "several": "Možné duplicitní profily ({{count}})",
+      "desk": "vytvořen na recepci {{date}}",
+      "account": "s účtem od {{date}}"
+    },
+    "groups": {
+      "title": "Skupiny",
+      "add": "Přidat do skupiny",
+      "none": "Zatím v žádné skupině",
+      "until": "do {{date}}",
+      "permanent": "trvale",
+      "verified": "ověřeno {{date}}",
+      "added": "přidáno {{date}}",
+      "fromMembership": "z členství",
+      "imported": "z dřívějšího systému",
+      "verify": "Ověřit studenta",
+      "menu": "Další akce · {{name}}",
+      "revoke": "Odebrat ze skupiny",
+      "revokeTitle": "Odebrat ze skupiny {{name}}?",
+      "revokeBody": "{{customer}} od dneška ztratí ceny skupiny {{name}}. Už potvrzené rezervace si svou cenu ponechají.",
+      "revokeConfirm": "Odebrat"
+    },
+    "grant": {
+      "title": "Přidat do skupiny",
+      "group": "Skupina",
+      "pick": "Vyberte skupinu",
+      "submit": "Přidat",
+      "renew": "Prodloužit",
+      "heldUntil": "Už je ve skupině do {{date}}. Uložením platnost prodloužíte.",
+      "heldPermanent": "Už je ve skupině natrvalo.",
+      "documentUntil": "Doklad platí do",
+      "renewUntil": "Prodloužit do",
+      "validUntil": "Platí do {{date}}",
+      "permanent": "Trvale",
+      "rule": "Pravidlo skupiny: {{rule}}"
+    },
+    "verify": {
+      "title": "Ověřit studenta",
+      "check": "Zkontrolujte fotku a jméno na kartě ISIC",
+      "until": "Karta platí do",
+      "note": "Studentská cena platí ihned. Znovu se ptát nebudeme do {{date}}.",
+      "submit": "Uložit studenta"
+    },
+    "limit": {
+      "title": "Pozdní storna a nedostavení",
+      "strikes": "{{strikes}} z {{count}}",
+      "window_one": "Za poslední {{count}} den",
+      "window_few": "Za poslední {{count}} dny",
+      "window_many": "Za posledních {{count}} dní",
+      "window_other": "Za posledních {{count}} dní",
+      "caption": "{{window}}. Při {{count}}. bude online rezervace omezená.",
+      "limitedCaption": "{{window}}. Online rezervace má omezené kvůli pozdním stornům. Omezení můžete zrušit.",
+      "free": "Rezervace bez omezení",
+      "counts": "Nedostavení: {{noShows}} · Pozdní storna: {{lateCancels}}",
+      "liftHint": "Po zrušení se dosavadní storna nepočítají.",
+      "lift": "Zrušit omezení",
+      "lifted": "Omezení zrušeno {{date}}"
+    },
+    "payLater": {
+      "title": "Platba později povolena",
+      "caption": "Rezervace může zaplatit na recepci při příchodu."
+    },
+    "notes": {
+      "title": "Poznámky personálu",
+      "add": "Přidat",
+      "new": "Nová poznámka",
+      "save": "Uložit poznámku",
+      "none": "Zatím žádné poznámky",
+      "menu": "Další akce · poznámka",
+      "delete": "Smazat poznámku",
+      "deleteTitle": "Smazat poznámku?",
+      "deleteBody": "Poznámka „{{text}}“ zmizí z karty zákazníka.",
+      "deleteConfirm": "Smazat",
+      "newest": "Zobrazeno {{count}} nejnovějších"
+    },
+    "toast": {
+      "blocked": "Online rezervace jsou zablokované.",
+      "unblocked": "Online rezervace jsou zase povolené.",
+      "trusted": "Platba později je povolená.",
+      "untrusted": "Platba později je zrušená.",
+      "lifted": "Omezení je zrušené.",
+      "noteAdded": "Poznámka je uložená.",
+      "noteDeleted": "Poznámka je smazaná.",
+      "contactSaved": "Kontakt je uložený.",
+      "granted": "Přidáno do skupiny {{name}}.",
+      "grantedUntil": "Přidáno do skupiny {{name}} do {{date}}.",
+      "renewed": "Skupina {{name}} je obnovená.",
+      "renewedUntil": "Skupina {{name}} platí do {{date}}.",
+      "revoked": "Odebráno ze skupiny {{name}}."
     }
   }
 }

@@ -56,7 +56,8 @@ export const parseMinute = (text: string) => {
 export const formatShortMinute = (minute: number) =>
   minute % MINUTES_PER_HOUR === 0 ? String(minute / MINUTES_PER_HOUR) : formatMinute(minute)
 
-const isoOf = (year: number, month: number, day: number) =>
+// YYYY-MM-DD for a calendar year, month (1–12) and day.
+export const isoOf = (year: number, month: number, day: number) =>
   `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
 // Calendar arithmetic on a YYYY-MM-DD date; no time zone is involved.

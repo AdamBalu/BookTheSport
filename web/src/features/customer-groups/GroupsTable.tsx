@@ -4,8 +4,8 @@ import { IconButton, Typography } from '@mui/material'
 import { TableFrame } from 'src/components/DataTable.styles'
 import { EditIcon, ShieldIcon, UserIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
+import { validityText } from 'src/utils/groupValidity'
 
-import { validityText } from './customerGroups.format'
 import { JoinRule, Table } from './CustomerGroupsView.styles'
 
 import type { CustomerGroupDto } from 'src/api/model'

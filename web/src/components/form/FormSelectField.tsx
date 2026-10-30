@@ -14,10 +14,12 @@ type FormSelectFieldProps<T extends FieldValues, V extends string> = {
   onSurface?: boolean
   onChange?: (value: V) => void
   hint?: string
+  placeholder?: string
 }
 
 // The react-hook-form binding for a dropdown in a form (mockup .field with .ad-sel): label above, the field-sized
-// AppSelect below, the field's error or a hint under it. `onChange` follows a pick (e.g. to adjust other fields).
+// AppSelect below, the field's error or a hint under it. `onChange` follows a pick (e.g. to adjust other fields);
+// `placeholder` reads while nothing is picked yet.
 export const FormSelectField = <T extends FieldValues, V extends string>({
   control,
   name,
@@ -26,6 +28,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
   onSurface = false,
   onChange,
   hint,
+  placeholder,
 }: FormSelectFieldProps<T, V>) => (
   <Controller
     name={name}
@@ -43,6 +46,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
             onChange?.(value)
           }}
           options={options}
+          placeholder={placeholder}
         />
       </FieldFrame>
     )}
