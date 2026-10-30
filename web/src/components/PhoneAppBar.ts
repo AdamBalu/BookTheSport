@@ -9,5 +9,7 @@ export const PhoneAppBar = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   minHeight: mockupTokens.space.appBarHeight,
+  // The bar's buttons keep their 44 px; only the centre name gives way.
+  '& > .MuiButtonBase-root': { flexShrink: 0 },
   [theme.breakpoints.up('md')]: { display: 'none' },
 }))

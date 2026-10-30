@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useCentre } from 'src/centre/useCentre'
 import { initials } from 'src/utils/initials'
 
-import { Logo, LogoImage, Mark } from './CentreLogo.styles'
+import { Logo, LogoImage, Mark, Name } from './CentreLogo.styles'
 
 type CentreLogoProps = { className?: string; withName?: boolean }
 
@@ -29,7 +29,7 @@ export const CentreLogo = ({ className, withName = true }: CentreLogoProps) => {
       ) : (
         <Mark aria-hidden>{initials(centre.name)}</Mark>
       )}
-      {withName && centre.name}
+      {withName && <Name title={centre.name}>{centre.name}</Name>}
     </Logo>
   )
 }

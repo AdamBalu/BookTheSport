@@ -322,9 +322,6 @@ test.describe('public home in the centre look (TEN-1, TEN-2, TEN-6, XC-24)', () 
   }
 
   test('skript public home holds at phone width with its long name (XC-24)', async ({ page }) => {
-    // Known bug (QE centre-look, owner W3): the phone app bar does not shorten a long centre name, the page scrolls
-    // sideways and "Přihlásit se" sits off-screen. Remove test.fail once the bar truncates the name.
-    test.fail(true, 'phone app bar overflows with a long centre name')
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto(centreUrl('skript', '/'))
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

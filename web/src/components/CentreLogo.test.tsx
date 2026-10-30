@@ -34,4 +34,13 @@ describe('CentreLogo', () => {
     expect(screen.getByText('SJ')).toBeInTheDocument()
     expect(screen.getByText('Sportcentrum Jih')).toBeInTheDocument()
   })
+
+  it('shortens a long name with an ellipsis on one line and keeps the full name for every reader (XC-24)', () => {
+    const name = 'Sportcentrum <script>alert(1)</script> s opravdu velmi dlouhým názvem'
+    renderWithProviders(<CentreLogo />, { centre: { ...severCentre, name } })
+
+    const label = screen.getByText(name)
+    expect(label).toHaveAttribute('title', name)
+    expect(label).toHaveStyle({ minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+  })
 })

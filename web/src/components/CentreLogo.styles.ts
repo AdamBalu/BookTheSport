@@ -9,10 +9,19 @@ export const Logo = styled('span')(({ theme }) => ({
   minHeight: tokens.space.minTarget,
   ...theme.typography.body1,
   fontWeight: tokens.type.cardTitle.weight,
-  whiteSpace: 'nowrap',
+  minWidth: 0,
 }))
 
+// A long name shortens with an ellipsis instead of pushing the app bar's action off a phone screen (XC-24).
+export const Name = styled('span')({
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+})
+
 export const Mark = styled('span')(({ theme }) => ({
+  flexShrink: 0,
   width: mockupTokens.space.logoMark,
   height: mockupTokens.space.logoMark,
   borderRadius: mockupTokens.space.optionRadius,
@@ -25,6 +34,7 @@ export const Mark = styled('span')(({ theme }) => ({
 }))
 
 export const LogoImage = styled('img')({
+  flexShrink: 0,
   width: 'auto',
   height: mockupTokens.space.logoMark,
   borderRadius: mockupTokens.space.optionRadius,
