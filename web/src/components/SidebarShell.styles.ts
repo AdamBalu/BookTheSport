@@ -71,7 +71,9 @@ export const Main = styled('main')(({ theme }) => ({
   minWidth: 0,
   padding: theme.spacing(layout.section, layout.card),
   [theme.breakpoints.up('md')]: {
+    width: '100%',
     maxWidth: space.sidebarMainMaxWidth,
+    marginInline: 'auto',
     padding: theme.spacing(layout.section, 12, 14),
   },
 }))

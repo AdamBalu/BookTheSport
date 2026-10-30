@@ -33,4 +33,11 @@ export const CellInput = styled(InputBase, { shouldForwardProp: (prop) => prop !
   '&.Mui-error': { boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.error.main}` },
   '&.Mui-disabled': { opacity: space.disabledOpacity },
   [theme.breakpoints.up('sm')]: { minWidth: hoursEditor.cellMinWidth },
+  // A wide table cell keeps the input at its end, under the column's end-aligned name.
+  [theme.breakpoints.up('xl')]: {
+    display: 'flex',
+    width: '100%',
+    maxWidth: hoursEditor.cellMaxWidth,
+    marginLeft: 'auto',
+  },
 }))

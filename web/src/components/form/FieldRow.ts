@@ -11,5 +11,7 @@ export const FieldRow = styled('div', { shouldForwardProp: (prop) => prop !== 'p
       ? `${px(mockupTokens.editor.postalCodeWidth)} minmax(0, 1fr)`
       : 'repeat(2, minmax(0, 1fr))',
     gap: theme.spacing(layout.gap),
+    // The postal code and town read as one address field, so they stop where a single field does.
+    ...(postalCode && { [theme.breakpoints.up('xl')]: { maxWidth: mockupTokens.space.fieldMaxWidth } }),
   }),
 )

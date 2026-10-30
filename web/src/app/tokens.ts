@@ -143,8 +143,11 @@ export const mockupTokens = {
     avatar: 36,
     logoMark: 32,
     sidebarWidth: 232,
-    // Mockup .desktop caps the staff frame at 1320 px; the main column beside the 232 px sidebar keeps the rest.
-    sidebarMainMaxWidth: 1088,
+    // A wide monitor: the sidebar shells' page grows to this and is centred beside the sidebar; from the xl
+    // breakpoint on, form fields and segmented controls stop at their own caps instead of stretching with it.
+    sidebarMainMaxWidth: 1640,
+    fieldMaxWidth: 560,
+    segmentedMaxWidth: 400,
     contentMaxWidth: 1120,
     dialogWidth: 520,
     segmentHeight: 40,
@@ -199,6 +202,7 @@ export const mockupTokens = {
     timeColumn: 96,
     dashColumn: 12,
     cellMinWidth: 72,
+    cellMaxWidth: 160,
     cellRadius: 12,
     validFromWidth: 164,
     exceptionDialogWidth: 560,

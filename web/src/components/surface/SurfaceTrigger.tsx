@@ -39,6 +39,7 @@ const TriggerRoot = styled(ButtonBase, {
     borderRadius: tokens.space.radius,
     justifyContent: 'space-between',
     ...theme.typography.body1,
+    [theme.breakpoints.up('xl')]: { maxWidth: space.fieldMaxWidth },
   }),
   // Mockup .dialog .input: on a white surface the field takes the canvas fill.
   ...(onSurface && { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' }),

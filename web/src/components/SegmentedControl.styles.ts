@@ -29,6 +29,7 @@ export const Track = styled('div', { shouldForwardProp: (prop) => prop !== 'onSu
     backgroundColor: theme.vars.palette.background.paper,
     boxShadow: theme.vars.palette.shadow.card,
     ...(onSurface && segmentedOnSurface(theme)),
+    [theme.breakpoints.up('xl')]: { maxWidth: space.segmentedMaxWidth },
   }),
 )
 

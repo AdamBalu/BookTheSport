@@ -12,6 +12,7 @@ export const Field = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(3),
   minWidth: 0,
+  [theme.breakpoints.up('xl')]: { maxWidth: space.fieldMaxWidth },
 }))
 
 // Mockup .field label: a small muted label above the input; srOnly keeps it for assistive technology only (an
