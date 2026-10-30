@@ -407,7 +407,7 @@ export class BookingAddOnReqDto {
 }
 
 /** Distinct add-ons of the activity offered online. */
-const AddOnsProperty = (required: boolean) =>
+export const AddOnsProperty = (required: boolean) =>
   applyDecorators(
     ApiProperty({ type: [BookingAddOnReqDto], maxItems: ADD_ONS_MAX, required }),
     IsArray(),

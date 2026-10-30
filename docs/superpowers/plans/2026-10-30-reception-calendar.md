@@ -89,6 +89,12 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 - T1: `BookingTouch.touch` sets `updatedAt` explicitly with `updatedBy` and leaves `version` alone, so a payment or check-in never makes an open panel answer `BOOKING_CHANGED`.
 - T1: `recordView` is staff only (fails closed without a staff actor, also under a support grant: no support route reaches the calendar) and shares the 5-minute coalescing with `recordCardView` through one private writer, per actor, profile and kind.
 - T1: the interim settlement's `settled` and `settledByBooking` count price lines of revision 0 only (§7.1); `bookingMoved` and `bookingNoShow` are no-ops there.
+- T3: `ReceptionBookingDto` lives in `desk/reception-booking.dto.ts` (T4's file) and extends booking's `BookingWhenDto` (`resource` also carries `surface` and `indoor`). T3 ships the fields a create can fill: `id`, the span, `version`, `status`, `customer`, `createdByName` ("Test R.": first name and last initial, null until activated), `payLater`, `lines`, `totalMinor`, `payment { state, settledMinor, outstandingMinor }`. T4 adds `attention`, `flags`, `source`, `origin`, `customerDebtMinor`, `actions` and `history`, and reuses T2's source and origin enums instead of declaring a second pair.
+- T3: the mapper reuses booking's helpers instead of copying them. `MyBookingsMapper.mapLines` is now public and typed on `BookingLinesRow` (window, court, trace, lines), and `paymentOf` and `STATUSES` are exported. T2 exports `STATUSES` with the same one-line change.
+- T3: the walk-in goes through `WalkInService.create` with a body that has no e-mail; the desk DTO's `walkIn` rejects `email` (400 `walkIn.property email should not exist`). The rule "exactly one of `customerProfileId` and `walkIn`" is a `ValidateBy` on `payment`, which every body is validated for (class-validator has no class-level rule). Its message is "Send exactly one of customerProfileId and walkIn."
+- T3: `desk-rules.ts` (pure) holds `deskMinutes` (multiples of the slot in [min, max]), `isOnSlotGrid` and `startsInTime` (`startsAt + slot > now`). T2's `deskMinutes` in `ReceptionActivityDto` can call it.
+- T3: `GET /reception/bookings/pay-later` names the group of a `group` reason as the first non-archived pay-later group (by `sortOrder`) holding a membership valid on the date. A walk-in gets only the activity's own rule. A foreign or unknown profile or activity answers 404.
+- T3: the order's charge part is due at the booking's end for pay later and at `now` for at the desk. `Booking.payLater` is true only for pay later; online confirmation always writes true.
 
 ### Deviations
 
@@ -98,6 +104,9 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 - T1: `reception-calendar-pure` also lets the four pure files import each other (as `booking-free-time-pure` does), which §9's pattern omitted.
 - T1: the 3 new `ErrorCode` values change `openapi.json` (the `ErrorCode` enum only); web copy for them comes with T8–T10.
 - T1: the `test-sever-reception` user was added to the running dev Keycloak by `partialImport` (users only, `ifResourceExists: SKIP`), and to the dev DB by `npm run seed`.
+- T3: the desk `booking_confirmed` outbox row is per order, as the online one is: dedupe `booking_confirmed:<orderId>`, payload `{ orderId }`. §2.3 says `booking_confirmed:<id>`. A desk order has exactly one booking, and notifications renders every confirmation from the order.
+- T3: the audit `updatedBy` and the event's `actorAccountId` are the staff member's `UserAccount` id, as every booking write does (NFR-11). It is not the e-mail.
+- T3: the logging-pii walk-in case of §12.1 is left to T4, which owns `test/logging/logging-pii.e2e-spec.ts`. Request bodies are logged only with `LOG_BODY_ENABLED` (false in `.example.env`; true in tests).
 
 ### Tradeoffs
 

@@ -1488,6 +1488,156 @@
         ]
       }
     },
+    "/reception/bookings/pay-later": {
+      "get": {
+        "operationId": "DeskBookings_payLater",
+        "parameters": [
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerProfileId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPayLaterDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      }
+    },
+    "/reception/bookings": {
+      "post": {
+        "operationId": "DeskBookings_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeskBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -9952,6 +10102,254 @@
           "activityId",
           "date",
           "part"
+        ]
+      },
+      "DeskPayLaterDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayLaterReason"
+              }
+            ]
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "groupName"
+        ]
+      },
+      "DeskWalkInReqDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      },
+      "DeskPayment": {
+        "type": "string",
+        "enum": [
+          "pay_later",
+          "at_desk"
+        ]
+      },
+      "CreateDeskBookingDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddOnReqDto"
+            }
+          },
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "walkIn": {
+            "$ref": "#/components/schemas/DeskWalkInReqDto"
+          },
+          "payment": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskPayment"
+              }
+            ]
+          },
+          "expectedFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "activityId",
+          "resourceId",
+          "startsAt",
+          "minutes",
+          "addOns",
+          "payment",
+          "expectedFingerprint"
+        ]
+      },
+      "ReceptionCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phoneE164": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasAccount": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phoneE164",
+          "hasAccount"
+        ]
+      },
+      "ReceptionPaymentDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              }
+            ]
+          },
+          "settledMinor": {
+            "type": "integer"
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "settledMinor",
+          "outstandingMinor"
+        ]
+      },
+      "ReceptionBookingDto": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/BookingActivityRefDto"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/BookingResourceRefDto"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReceptionCustomerDto"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "payLater": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingLineDto"
+            }
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/ReceptionPaymentDto"
+          }
+        },
+        "required": [
+          "activity",
+          "date",
+          "startMinute",
+          "endMinute",
+          "startsAt",
+          "endsAt",
+          "minutes",
+          "id",
+          "resource",
+          "version",
+          "status",
+          "customer",
+          "createdByName",
+          "payLater",
+          "lines",
+          "totalMinor",
+          "payment"
         ]
       },
       "SeasonDto": {

@@ -32,3 +32,8 @@ export const CALENDAR_PATH = 'calendar.ics'
 export const BOOKING_WATCHES_TAG = 'booking-watches'
 export const WATCHES_PATH = 'watches'
 export const WATCH_PARAM = 'watchId'
+
+// The reception calendar (reception-calendar design §4): staff routes under `/reception`.
+export const RECEPTION_PATH = 'reception'
+export const RECEPTION_BOOKINGS_TAG = 'reception-bookings'
+export const PAY_LATER_PATH = 'pay-later'

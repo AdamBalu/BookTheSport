@@ -20,6 +20,9 @@ import { HoldExpiryService } from './bookings/hold-expiry.service'
 import { BookingTouch } from './calendar/booking-touch'
 import { CancellationService } from './cancellation/cancellation.service'
 import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
+import { DeskBookingsController } from './desk/desk-bookings.controller'
+import { DeskBookingsService } from './desk/desk-bookings.service'
+import { ReceptionBookingMapper } from './desk/reception-booking.mapper'
 import { BookingCallerService } from './me/booking-caller.service'
 import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
@@ -49,6 +52,7 @@ import { WatchesService } from './watches/watches.service'
     MyBookingsController,
     MyOrdersController,
     WatchesController,
+    DeskBookingsController,
   ],
   providers: [
     BookingEligibilityService,
@@ -70,6 +74,8 @@ import { WatchesService } from './watches/watches.service'
     WatchesService,
     WatchesMapper,
     BookingTouch,
+    DeskBookingsService,
+    ReceptionBookingMapper,
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).

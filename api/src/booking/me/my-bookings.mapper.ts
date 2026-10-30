@@ -69,6 +69,11 @@ export const MY_BOOKING_SELECT = {
 
 export type MyBookingRow = Prisma.BookingGetPayload<{ select: typeof MY_BOOKING_SELECT }>
 
+/** What the current lines read of a booking: its window, court, trace and order lines (the desk panel reads them too). */
+export type BookingLinesRow = Pick<MyBookingRow, 'startsAt' | 'endsAt' | 'pricingTrace' | 'orderLines'> & {
+  resource: { id: string }
+}
+
 export interface MyBookingSummaryExtra {
   timezone: string
   /** `SETTLEMENT.settled` of the booking's order. */
@@ -82,7 +87,7 @@ export interface MyBookingExtra extends MyBookingSummaryExtra {
   emailQueued: boolean
 }
 
-const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
+export const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
   held: BookingStatusEnum.HELD,
   confirmed_unpaid: BookingStatusEnum.CONFIRMED_UNPAID,
   confirmed_paid: BookingStatusEnum.CONFIRMED_PAID,
@@ -133,7 +138,7 @@ interface Money {
 const ENDED_STATUSES: readonly BookingStatusEnum[] = [BookingStatusEnum.CANCELLED, BookingStatusEnum.EXPIRED]
 
 /** What is settled of a price; a total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0). */
-const paymentOf = (totalMinor: number, settled: number, payLater: boolean): BookingPaymentDto => {
+export const paymentOf = (totalMinor: number, settled: number, payLater: boolean): BookingPaymentDto => {
   const settledMinor = Math.min(settled, totalMinor)
   return {
     state:
@@ -257,7 +262,7 @@ export class MyBookingsMapper {
    * pricing trace, whose lines are the current quote's in the same order. A row priced outside the engine (seeded, no
    * trace) has the booking's window when it has one court-time line, else none.
    */
-  private mapLines(row: MyBookingRow): BookingLineDto[] {
+  mapLines(row: BookingLinesRow): BookingLineDto[] {
     const current = new Set(currentPriceLines(row.orderLines))
     const lines = row.orderLines.filter((line) => current.has(line) || FEE_LINE_KINDS.includes(line.kind))
     const trace = row.pricingTrace as PricingTraceV1 | null
