@@ -13,7 +13,7 @@ import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { PricingScope } from '../pricing-scope'
-import { incompleteRows, validatePriceListBody } from './price-list.rules'
+import { incompleteRows, supersedeProblem, validatePriceListBody } from './price-list.rules'
 import {
   CreatePriceListDto,
   PriceListDto,
@@ -206,6 +206,7 @@ export class PriceListsService {
     if (predecessor === null && validTo !== null && validTo < today) {
       throw conflict(ErrorCodeEnum.PRICE_LIST_PAST, 'A price list that ended before today cannot be published.')
     }
+    if (predecessor !== null) this.checkSupersede(predecessor, list)
     const predecessorChange = predecessor === null ? null : await this.closePredecessor(predecessor, validFrom)
     const overlapping = await this.overlaps(list, validFrom, validTo)
     if (overlapping !== null) throw overlap(overlapping)
@@ -238,6 +239,17 @@ export class PriceListsService {
       throw conflict(ErrorCodeEnum.CONFLICT, 'A draft is deleted, not archived.')
     }
     if (list.status === PriceListStatus.published) {
+      const draft = await this.txHost.tx.priceList.findFirst({
+        where: { supersedesId: list.id, status: PriceListStatus.draft },
+        select: { id: true },
+      })
+      if (draft !== null) {
+        throw conflict(
+          ErrorCodeEnum.PRICE_LIST_DRAFT_EXISTS,
+          'This price list has an open draft that supersedes it; publish or delete the draft first.',
+          [draft.id],
+        )
+      }
       await this.txHost.tx.priceList.update({
         where: this.whereId(list.id),
         data: { status: PriceListStatus.archived, updatedBy: this.scope.updatedBy() },
@@ -280,8 +292,28 @@ export class PriceListsService {
     return predecessor
   }
 
+  /** The supersede rule (`supersedeProblem`): same filter, no uncovered tail; else 409 PRICE_LIST_SUPERSEDED. */
+  private checkSupersede(predecessor: PriceList, successor: PriceList): void {
+    const side = (list: PriceList) => ({
+      validFrom: toLocalDate(list.validFrom),
+      validTo: list.validTo === null ? null : toLocalDate(list.validTo),
+      surfaceFilter: list.surfaceFilter,
+      indoorFilter: list.indoorFilter,
+    })
+    const problem = supersedeProblem(side(predecessor), side(successor))
+    if (problem === null) return
+    throw conflict(
+      ErrorCodeEnum.PRICE_LIST_SUPERSEDED,
+      problem[0] === 'filter_changed'
+        ? 'A superseding price list keeps the filter of the list it replaces; make a separate list instead.'
+        : 'A superseding price list must run at least as long as the list it replaces; make a separate list for a temporary price.',
+      problem,
+    )
+  }
+
   /**
-   * The predecessor's change for a successor starting on `validFrom`: one that started earlier ends the day before
+   * The predecessor's change for a successor starting on `validFrom`, only when the two overlap (the supersede rule
+   * makes the successor end no earlier): one that started earlier ends the day before
    * (when that is earlier than its own end), one that had not started by then is archived. The audit entry to record,
    * or null when nothing changed.
    */

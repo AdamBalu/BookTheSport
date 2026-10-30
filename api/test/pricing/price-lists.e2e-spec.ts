@@ -15,6 +15,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
+import { freezeDate } from '../utils/clock.utils'
 import { defaultGroupIdOf } from '../utils/pricing.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
 import { jihAuditEntries } from '../utils/site.utils'
@@ -52,10 +53,13 @@ const SUPERSEDED = error(
 const OVERLAP_MESSAGE = 'Another published price list of this activity with the same filter covers some of these dates.'
 const overlapError = (priceListId?: string) =>
   error(409, 'PRICE_LIST_OVERLAP', OVERLAP_MESSAGE, priceListId === undefined ? undefined : [priceListId])
+const ENDS_EARLY_MESSAGE =
+  'A superseding price list must run at least as long as the list it replaces; make a separate list for a temporary price.'
 const INCOMPLETE_MESSAGE = 'A price list needs at least one row, and every row needs a price for the default group.'
 const BAND_MESSAGE =
   'Every row needs ascending distinct weekdays or public holidays, and a band of whole quarter-hours that starts before it ends.'
-const SURCHARGE_MESSAGE = 'Every surcharge needs ascending distinct weekdays and a window that starts before it ends.'
+const SURCHARGE_MESSAGE =
+  'Every surcharge needs ascending distinct weekdays and a window of whole quarter-hours that starts before it ends.'
 
 /** The pre-check, which the race test makes miss so the exclusion constraint answers. */
 interface OverlapCheck {
@@ -145,6 +149,7 @@ describe('PriceListsController', () => {
 
   afterEach(() => {
     jest.restoreAllMocks()
+    jest.useRealTimers()
   })
 
   afterAll(async () => {
@@ -488,7 +493,13 @@ describe('PriceListsController', () => {
         error(400, 'INVALID_TIME_WINDOW', 'The price list must end on or after the day it starts.'),
       )
       await create({ validFrom: addDays(today, 5), validTo: addDays(today, 5) }).expect(201)
-      for (const bad of [{ fromMinute: 1320, toMinute: 1140 }, { weekdays: [2, 2] }, { weekdays: [5, 1] }]) {
+      for (const bad of [
+        { fromMinute: 1320, toMinute: 1140 },
+        { fromMinute: 1145 },
+        { toMinute: 1310 },
+        { weekdays: [2, 2] },
+        { weekdays: [5, 1] },
+      ]) {
         const res = await create({ surcharges: [surcharge(), surcharge(bad)] }).expect(400)
         expect(res.body).toEqual(error(400, 'INVALID_TIME_WINDOW', SURCHARGE_MESSAGE, ['1']))
       }
@@ -716,8 +727,10 @@ describe('PriceListsController', () => {
       const b = await createId({ validFrom: addDays(today, 3) })
       const results = await Promise.all([call('post', publishOf(a)), call('post', publishOf(b))])
       expect(results.map((res) => res.status).sort()).toEqual([200, 409])
+      // The pre-check's error, naming the winner: the lock serialised the two publishes (the constraint race has none).
+      const winner = results[0].status === 200 ? a : b
       const loser = results.find((res) => res.status === 409)
-      expect(loser?.body.code).toBe('PRICE_LIST_OVERLAP')
+      expect(loser?.body).toEqual(overlapError(winner))
     })
   })
 
@@ -798,6 +811,94 @@ describe('PriceListsController', () => {
       expect(await audits()).toEqual([...entries, entry(draft, { status: 'draft' }, { status: 'published' })])
     })
 
+    it('closes an open-ended predecessor the day before an open-ended successor starts', async () => {
+      const open = await publishedId()
+      const tomorrow = addDays(today, 1)
+      const draft = await createId({ supersedesId: open, validFrom: tomorrow, name: 'Badminton 350' })
+      await call('post', publishOf(draft)).expect(200)
+      expect(await stored(open)).toMatchObject({ status: PriceListStatus.published, validTo: fromLocalDate(today) })
+      expect((await audits()).slice(-2)).toEqual([
+        entry(draft, { status: 'draft' }, { status: 'published' }),
+        entry(open, { validTo: null }, { validTo: today }),
+      ])
+    })
+
+    it.each([
+      ['an open-ended predecessor', null],
+      ['a dated predecessor', 60],
+    ] as const)(
+      'refuses a successor that ends before %s with 409 PRICE_LIST_SUPERSEDED ends_early (Supersede rule: no gap)',
+      async (_case, predecessorDays) => {
+        const predecessorEnd = predecessorDays === null ? null : addDays(today, predecessorDays)
+        const predecessor = await publishedId({ validTo: predecessorEnd })
+        const before = await stored(predecessor)
+        const early = { supersedesId: predecessor, validFrom: addDays(today, 1), validTo: addDays(today, 30) }
+        const draft = await createId(early)
+        const entries = await audits()
+        expect((await call('post', publishOf(draft)).expect(409)).body).toEqual(
+          error(409, 'PRICE_LIST_SUPERSEDED', ENDS_EARLY_MESSAGE, [
+            'ends_early',
+            addDays(today, 31),
+            predecessorEnd ?? 'open',
+          ]),
+        )
+        expect(await stored(predecessor)).toEqual(before)
+        expect(await audits()).toEqual(entries)
+        // Ending on the predecessor's own last day (or open-ended) leaves no gap.
+        const body = save({ validFrom: addDays(today, 1), validTo: predecessorEnd })
+        await call('put', list(draft), { body }).expect(200)
+        await call('post', publishOf(draft)).expect(200)
+      },
+    )
+
+    it('refuses a successor with another filter with 409 PRICE_LIST_SUPERSEDED filter_changed', async () => {
+      const predecessor = await publishedId()
+      for (const filter of [{ indoorFilter: true }, { surfaceFilter: 'wood' }]) {
+        const draft = await createId({ supersedesId: predecessor, validFrom: addDays(today, 1), ...filter })
+        expect((await call('post', publishOf(draft)).expect(409)).body).toEqual(
+          error(
+            409,
+            'PRICE_LIST_SUPERSEDED',
+            'A superseding price list keeps the filter of the list it replaces; make a separate list instead.',
+            ['filter_changed'],
+          ),
+        )
+        await call('delete', list(draft)).expect(204)
+      }
+      expect((await stored(predecessor)).validTo).toBeNull()
+    })
+
+    it('leaves the predecessor unchanged when the superseding publish fails on a third list', async () => {
+      const predecessor = await publishedId({ validTo: addDays(today, 10) })
+      const third = await publishedId({ name: 'Badminton jaro', validFrom: addDays(today, 20) })
+      const draft = await createId({ supersedesId: predecessor, validFrom: addDays(today, 5) })
+      const before = await stored(predecessor)
+      const entries = await audits()
+      expect((await call('post', publishOf(draft)).expect(409)).body).toEqual(overlapError(third))
+      expect(await stored(predecessor)).toEqual(before)
+      expect((await stored(draft)).status).toBe(PriceListStatus.draft)
+      expect(await audits()).toEqual(entries)
+    })
+
+    it('reads today at the centre, not in UTC: at 23:30 UTC it is already the next day in Prague', async () => {
+      // 2026-11-02 23:30 UTC = 2026-11-03 00:30 in Prague (UTC+1).
+      freezeDate('2026-11-02T23:30:00Z')
+      const endedYesterday = await createId({ validFrom: '2026-10-01', validTo: '2026-11-02' })
+      expect((await call('post', publishOf(endedYesterday)).expect(409)).body).toEqual(
+        error(409, 'PRICE_LIST_PAST', 'A price list that ended before today cannot be published.'),
+      )
+      await call('delete', list(endedYesterday)).expect(204)
+      const predecessor = await publishedId({ validFrom: '2026-10-01', validTo: '2026-11-03' })
+      const draft = await createId({ supersedesId: predecessor, validFrom: '2026-11-02', validTo: '2026-11-03' })
+      expect((await call('post', publishOf(draft)).expect(409)).body).toEqual(
+        error(409, 'PRICE_LIST_PAST', 'A superseding price list must start today or later.'),
+      )
+      const body = save({ validFrom: '2026-11-03', validTo: '2026-11-03' })
+      await call('put', list(draft), { body }).expect(200)
+      await call('post', publishOf(draft)).expect(200)
+      expect(await stored(predecessor)).toMatchObject({ validTo: fromLocalDate('2026-11-02') })
+    })
+
     it('answers 409 PRICE_LIST_PAST for a superseding draft that starts before today (nothing changes retroactively)', async () => {
       const draft = await call('post', LISTS, { body: squashBody(addDays(today, -1)) }).expect(201)
       expect((await call('post', publishOf(draft.body.id as string)).expect(409)).body).toEqual(
@@ -822,7 +923,20 @@ describe('PriceListsController', () => {
       expect((await create({ supersedesId: archived }).expect(409)).body).toEqual(SUPERSEDED)
       expect((await create({ supersedesId: UNKNOWN_ID }).expect(404)).body).toEqual(RECORD_NOT_FOUND)
       const pending = await call('post', LISTS, { body: squashBody(addDays(today, 1)) }).expect(201)
-      await call('post', archiveOf(SQUASH)).expect(200)
+      // A list with an open superseding draft cannot be archived through the api...
+      expect((await call('post', archiveOf(SQUASH)).expect(409)).body).toEqual(
+        error(
+          409,
+          'PRICE_LIST_DRAFT_EXISTS',
+          'This price list has an open draft that supersedes it; publish or delete the draft first.',
+          [pending.body.id as string],
+        ),
+      )
+      expect((await stored(SQUASH)).status).toBe(PriceListStatus.published)
+      // ...so a predecessor archived meanwhile (another writer) is caught at publish.
+      await inCentre(db, CENTRE_IDS.jih, (tx) =>
+        tx.priceList.update({ where: { id: SQUASH }, data: { status: PriceListStatus.archived } }),
+      )
       expect((await call('post', publishOf(pending.body.id as string)).expect(409)).body).toEqual(SUPERSEDED)
     })
   })

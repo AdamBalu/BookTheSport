@@ -66,6 +66,7 @@ export enum ErrorCodeEnum {
   OPENING_EXCEPTION_PAST = 'OPENING_EXCEPTION_PAST',
   RESOURCE_CLOSURE_OVERLAP = 'RESOURCE_CLOSURE_OVERLAP',
   RESOURCE_CLOSURE_PAST = 'RESOURCE_CLOSURE_PAST',
+  // details: none for a list's validFrom/validTo; else the failing surcharge indexes, request body order (pricing T4).
   INVALID_TIME_WINDOW = 'INVALID_TIME_WINDOW',
   // pricing (design §4): one owner adds them all, the web adds their cs + en copy.
   GROUP_NAME_TAKEN = 'GROUP_NAME_TAKEN',
@@ -75,13 +76,21 @@ export enum ErrorCodeEnum {
   GROUP_MEMBERSHIP_OVERLAP = 'GROUP_MEMBERSHIP_OVERLAP',
   PRICING_LIMIT_REACHED = 'PRICING_LIMIT_REACHED',
   INVALID_VAT_RATE = 'INVALID_VAT_RATE',
+  // details = the failing row indexes in request body order (pricing T4).
   INVALID_PRICE_BAND = 'INVALID_PRICE_BAND',
+  // details = [first row index, second row index] in request body order (pricing T4).
   PRICE_ROWS_OVERLAP = 'PRICE_ROWS_OVERLAP',
+  // details = the row indexes without a default-group cell, in `PriceListDto.rows` order (day-set order, as GET answers
+  // the saved draft; publish has no body); [] for a list without rows (pricing T4).
   PRICE_LIST_INCOMPLETE = 'PRICE_LIST_INCOMPLETE',
   PRICE_LIST_PUBLISHED = 'PRICE_LIST_PUBLISHED',
+  // details: none on a create; [open draft id] on an archive of the list it supersedes (pricing T4).
   PRICE_LIST_DRAFT_EXISTS = 'PRICE_LIST_DRAFT_EXISTS',
+  // details: none (not supersedable), ['filter_changed'], or ['ends_early', first uncovered LocalDate, predecessor's
+  // validTo or 'open'] (the supersede rule, pricing T4).
   PRICE_LIST_SUPERSEDED = 'PRICE_LIST_SUPERSEDED',
   PRICE_LIST_PAST = 'PRICE_LIST_PAST',
+  // details = [the overlapping published list id] from the pre-check; none on the exclusion race (pricing T4).
   PRICE_LIST_OVERLAP = 'PRICE_LIST_OVERLAP',
   // details = [UnpricedReason, LocalDate, minute-of-day as string] (pricing T3).
   PRICE_UNAVAILABLE = 'PRICE_UNAVAILABLE',
