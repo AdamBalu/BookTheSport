@@ -2,72 +2,55 @@
 
 **Slug:** `pricing`
 **Release:** R1 (P1)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 
 ## Spec refs
 
 - §4.4 — Pricing (PRC)
-- Requirement IDs: `PRC-1`–`PRC-10`
+- Requirement IDs: `PRC-1`–`PRC-10`; `XC-8`, `XC-26`; the reserved discount stage of `XC-25`
 - Out of scope for R1: `PRC-11` (P4, group price excluded for recurring bookings)
-- Related: `XC-8`, `XC-25` (discount rules beside the grid), `XC-26`
+- Moved: the `PRC-7` booking snapshot to [[customer-booking]] (the engine's result is the snapshot contract; verified there)
 
 ## Mockup anchors
 
-- [`screen-admin-price-lists`](../../docs/html/files/mockups.html#screen-admin-price-lists) — price grid (day sets × bands × groups), surcharges, preview
-- [`screen-admin-customer-groups`](../../docs/html/files/mockups.html#screen-admin-customer-groups) — groups, validity, join rules
+- [`screen-admin-price-lists`](../../docs/html/files/mockups.html#screen-admin-price-lists) — Ceníky: price grid, surcharges, preview; gap states G1–G8
+- [`screen-admin-customer-groups`](../../docs/html/files/mockups.html#screen-admin-customer-groups) — Skupiny zákazníků: groups, validity, join rules; gap states G9–G10
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
-## API surface
+## Plan
 
-_Indicative, the architect's plan decides._
+- Design: [../../docs/superpowers/specs/2026-10-30-pricing-design.md](../../docs/superpowers/specs/2026-10-30-pricing-design.md); its "surcharge weekdays non-empty" (§2.4, §3, §6.2) is superseded by ADR-0048 and ERD Choice 42
+- LOCKED plan with implementation notes: [../../docs/superpowers/plans/2026-10-30-pricing.md](../../docs/superpowers/plans/2026-10-30-pricing.md)
+- Regression specs: `e2e/web/specs/admin-customer-groups.spec.ts`, `e2e/web/specs/pricing-api.spec.ts`, `e2e/web/specs/admin-price-lists.spec.ts` (helpers in `e2e/web/support/pricing.ts`)
+- QE verified PRC-1–PRC-6, PRC-8–PRC-10, XC-3, XC-8 and XC-26; PRC-7 is verified with customer-booking.
+- Seed: design §8 (`api/prisma/seed/pricing.seed.ts`).
 
-- `GET /admin/price-lists?activity=`, `POST /admin/price-lists` — grid with validity range and VAT rate (PRC-1, PRC-2, PRC-8)
-- `GET /admin/customer-groups`, `POST /admin/customer-groups` — groups, permanent or until a date (PRC-3)
-- `POST /admin/price-lists/:id/preview` — what a group pays for a slot (PRC-9)
-- `POST /quotes` — server-side quote for a booking request; the only price the client shows (XC-8)
+## ADRs
 
-## Domain rules
+- ADR-0043 one pure pricing engine · ADR-0044 price lists are drafts, then immutable; a successor covers the rest · ADR-0045 customer groups and copied validity · ADR-0046 rounding and VAT · ADR-0047 one configuration write lock · ADR-0048 a surcharge's holiday flag adds
+- Applies ADR-0006 (XC-26), ADR-0028 (audit log), ADR-0037 (local time), ADR-0042 (constraint mapping)
 
-- XC-8 / ARC-1 — every price computed on the server
-- PRC-4 — several groups → the lowest applicable price
-- PRC-5 — a booking across bands priced per slot, each by its band
-- PRC-6 — surcharges by condition (time, resource attribute)
-- PRC-7 — booking stores a price snapshot with its make-up; later changes never touch it
-- PRC-8 / NFR-9 — CZK or EUR, VAT-inclusive, minor units
-- PRC-10 — any number of bands per day set
-- XC-26 — price lists and groups effective-dated; in-use ones archived, not deleted
+## Binding invariants
 
-## Dependencies
-
-- [[resources-opening-hours]] — activities, resources and their attributes
-- [[platform-foundation]] — money type, effective dating
-
-## Open questions
-
-- **Centrum Viktoria padel price tables:**
-- **VAT:**
-
-## ADRs affecting this feature
-
-- None.
-
-## Seed data requirements
-
-- Squash price list (valid 1. 9. 2026–31. 8. 2027, VAT 21 %) with bands Po–Pá 7–15 / 15–22 and So–Ne 8–22, groups Všichni / Studenti / Členové: 300 / 220 / 240, 400 / 400 / 320, 360 / 360 / 300 CZK per hour — students cheaper only on weekday mornings (PRC-2)
-- A customer in both Studenti and Členové booking Po 9:00 pays 220, Po 18:00 pays 320 (PRC-4)
-- Squash Po 14:30–15:30 priced 150 + 200 = 350 CZK for Všichni (PRC-5)
-- Indoor tennis winter list (1. 10.–30. 4.) with three bands 7–15 / 15–21 / 21–22 and a summer list (1. 5.–30. 9.) for outdoor antuka (PRC-1, PRC-10)
-- Floodlight surcharge 50 CZK/h after 19:00 on outdoor antuka courts only (PRC-6)
-- Public holiday day set for 17. 11. with its own row (PRC-2)
-- A confirmed booking at 300 CZK; then the price list changes to 350 → the booking still shows 300 and its snapshot (PRC-7, XC-26)
-- "Sportcentrum Sever" priced in EUR (PRC-8)
-- Group Studenti with a member valid until 31. 12. 2026; on 1. 1. 2027 the member pays the Všichni price (PRC-3)
-- Seed users: centre admin (edits, previews), customer in two groups; role model from [[accounts-sign-in]]
+- Every price comes from `quote()` through `PricingQuoteService`; the engine stays pure (depcruise `pricing-engine-pure`, `pricing-public-surface`). Customer-booking re-quotes at confirmation and compares with the fingerprint it stored itself; a client-sent price or fingerprint is never trusted, and the resource and times are checked separately.
+- The lowest price over the default group and the groups valid on the date of play wins; an empty cell = the default price; no default price → unpriced.
+- Published lists are immutable; a successor keeps the filters and ends no earlier than its predecessor (409 `PRICE_LIST_SUPERSEDED`). Lists and groups are archived, never deleted.
+- A surcharge's "Svátky" adds holidays to its weekdays and never excludes them; price rows replace on a holiday.
+- `defaultValidUntil` is the one validity implementation; every granting card (customers, student status, passes, import) calls it. A membership's `revokedAt` is written as now, never in the future (the overlap exclusion frees its dates at once).
+- Binding for customers: a grant into a group whose `until_date` rule has passed is refused with a clear 4xx, never the CHECK's 500.
+- Every pricing write takes `ConfigScope.lock()` before its first lookup; every mutation writes exactly one audit entry, none for a no-op.
+- `ErrorDto.details` is positional `string[]`; each code's positions are documented in `api/src/common/dto/error.dto.ts`.
+- Net = gross − VAT of the `vatBreakdown` row, never rounded on its own (payments, receipts).
 
 ## Notes
 
-- Seed line from resources-opening-hours: the multi-purpose Hřiště (serves Tenis and Nohejbal) needs a different price per activity (RES-1); the PRC-2 holiday row reads `AvailabilityService.publicHolidays` (centre `public_holiday` exceptions; 17. 11. 2026 is seeded); the add-on VAT rate is this card's (PRC-8).
+- Strict deviations, recorded in the plan notes: D1–D8 as designed; the surcharge caption reads "Po–Ne 19:00–22:00", not the drawn "Po–Ne od 19:00", because "od" would imply "until close" (accepted); the surcharge dialog's holiday caption (not drawn); dialog footers follow the shared `AppDialog` because the mockup's footers are inconsistent (open question for design); the nav icon is the drawn `#i-student`.
+- Orchestrator decisions (T7): an archived, ended or superseded published list is read-only, with a note and a link to its successor or draft; "Vycházet z" across price units copies amounts unchanged and warns.
+- The default group is created with every centre and re-created by the list route's safety net; the seed and tests find it by `joinRule = automatic`, never by id.
+- Accepted edge: a `per_booking` surcharge carried by two lists is charged once per list a booking crosses (none is seeded).
+- QE gaps: G8 "no activities" is verified by a component test only; the phone layout of Ceníky was not exercised; the overlap-conflict recompute becomes reachable only once customers grants memberships.
+- Open questions: see open-questions.md, "Pricing (2026-10-30)".
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

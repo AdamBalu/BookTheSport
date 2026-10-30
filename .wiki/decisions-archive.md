@@ -1,6 +1,6 @@
 # Decisions archive
 
-ADR-0001–ADR-0012, moved verbatim from [decisions.md](decisions.md) on 2026-10-30 to keep it under 300 lines. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
+ADR-0001–ADR-0012 (moved 2026-10-30) and ADR-0013–ADR-0023 (moved 2026-10-30, pricing sync), verbatim from [decisions.md](decisions.md) to keep it under 300 lines. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
 
 ## ADR-0001 — Stack lock: agent-stack default stacks
 
@@ -103,3 +103,84 @@ ADR-0001–ADR-0012, moved verbatim from [decisions.md](decisions.md) on 2026-10
 - **Status:** Accepted
 - **Decision:** `@nestjs/throttler` with a per centre+IP limiter (600/min) and a per-centre total (6000/min), plus a per-IP limiter on unknown-centre lookups (60/min) that blocks before the database is queried. Env-configured, applied before authentication, health exempt; 429 `RATE_LIMITED` with a standard `Retry-After`. In-memory storage while the api runs as one replica; a shared store is mandatory with a second replica.
 - **Why:** the smallest correct noisy-neighbour guard within the Nest ecosystem.
+
+## ADR-0013 — `HOSTNAME` renamed to `HOST`
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** The api bind-address variable is `HOST` (deviation from the backend reference).
+- **Why:** Git Bash and Linux shells export `HOSTNAME`, which overrode `.env` and bound the api to the machine's IPv6 address.
+
+## ADR-0014 — Error envelope with stable codes
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** Every error answers `ErrorDto { statusCode, code, message, details? }` (OpenAPI-documented); `code` is a closed enum that domain cards extend; `message` is English for developers and clients translate `code` via `t('errors.<CODE>')`. Prisma and other internal errors reach logs and Sentry by name and code only; 5xx bodies are always generic, except the health route's own 503 body.
+- **Why:** NFR-7 needs error copy through `t()`; NFR-11 keeps personal data out of logs.
+
+## ADR-0015 — The `e2e/` workspace
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `e2e/` is a workspace with the same gate scripts as the others (configs derived from the frontend reference, since no e2e reference exists). Its `test` script only lists the Playwright specs, so CI needs no running stack; `test:web` runs them against the real stack. Env knobs: `E2E_WEB_PORT`, `E2E_BROWSER_CHANNEL`, `E2E_HOST_RESOLVER_RULES`. CI runs one job per tool for it.
+- **Why:** CLAUDE.md "Static analysis doctrine" pt 1 applies to `e2e/` once it has a `package.json`; real-stack runs need Keycloak and seeded data CI does not have.
+
+## ADR-0016 — Declarative access with one global AccessGuard
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `AccessGuard` is the fourth global guard (after centre, throttling and JWT). Routes declare `@Public()`, `Access.signedIn()` or `Access.staff(minRole)`; anything undeclared is denied, and `api/test/auth/route-access-inventory.e2e-spec.ts` fails the build for it. Method-level metadata of either kind overrides class-level. A staff route reads `StaffMember` through `TenantDb.run` on every request: no active membership at this centre → 404 with the same body as an unknown route (XC-3); token without `otp` in `amr` → 403 TWO_FACTOR_REQUIRED; role too low → 403 FORBIDDEN. `Access.staff` needs a resolved centre.
+- **Supersedes:** ADR-0001's placeholder roles (USER / TECH_ADMIN / PRODUCTS_ADMIN, now removed). Implements ADR-0003.
+- **Why:** instant revocation, one decision point, and foreign-centre staff indistinguishable from nonexistent routes. Accepted residual: a known route still answers 401 and carries rate-limit headers where an unknown one does not.
+
+## ADR-0017 — Staff two-factor sign-in and invitations through Keycloak
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** The realm role `staff` marks every account that must use 2FA (`platform_admin` is a composite of it). Custom flows `bts browser` and `bts direct grant` require OTP for `staff`; a staff user without OTP is denied ("finish setup from your invitation link") and can enrol only through the e-mailed action token. `bts reset credentials` resets the password only and asks staff for their existing OTP; authenticator changes (`CONFIGURE_TOTP`, `delete_credential`) require a fresh sign-in (`max_auth_age` 0); a password change signs out other sessions. The api re-checks `amr`. Staff are invited by the service-account client `bookthesport-api-admin` (find or create the user, delete untrusted credentials of an unverified account, grant only `staff`, send `execute-actions-email`); the setup link is built from the resolved centre, never from request headers. Keycloak's default blocking brute-force detector stays on: one of two exactly simultaneous sign-ins of one account fails and succeeds on retry, rather than letting parallel guessing undercount failures.
+- **Clarifies:** ADR-0003 — Keycloak never receives centres, roles or grants; its only writes are user creation and the single marker role.
+- **Why:** XC-15 enforced by the identity provider and verified by the api; a mailbox alone never yields a staff session.
+
+## ADR-0018 — Platform identity rows written through a SECURITY DEFINER function
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `identity_user_account` is read-only for `bts_app`. `app_sync_user_account(subject, email, first, last)` (owner `bts_identity_writer`: NOLOGIN, no superuser, no BYPASSRLS, only SELECT/INSERT/UPDATE on that table; fixed search_path; EXECUTE only for bts_app and bts_platform) upserts it and writes only when something changed. `bts_identity_writer` is provisioned outside migrations like the other roles. Nothing authorises or claims by `identity_user_account.email`.
+- **Why:** the tenant runtime role never gets general write access to platform tables (ADR-0010), and the staff list needs names without admin-API calls inside the request transaction.
+
+## ADR-0019 — Sign-up in two steps; Keycloak sign-in pages in the base design
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** Keycloak registers the shared login (names, e-mail, password, verified e-mail, reset). The centre profile with phone, language and the terms / privacy / marketing consents is created in the app on the first visit to each centre (`POST /me/profile`). The Keycloak pages use the FreeMarker theme `bookthesport` (parent `base`) with tokens and fonts generated from `web/src/app/tokens.ts`; they carry no centre branding until centre-look solves it.
+- **Why:** consents and phone are per centre (AUTH-1, ERD Choice 17) and Keycloak cannot see the requesting centre; Keycloakify was rejected as disproportionate.
+
+## ADR-0020 — Dev stack for sign-in
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** Mailpit (SMTP 1025, UI 127.0.0.1:8025) receives Keycloak mail; test users have fixed Keycloak ids matched by the seed and seeded TOTP secrets (raw `bts-dev-totp-<user>`, codes from `npm run -s totp -- <user>` in `e2e/`); reusable OTP codes are allowed in the dev realm only; the realm re-imports with `docker compose up -d --force-recreate keycloak` without touching PostgreSQL.
+- **Why:** real-identity verification (CLAUDE.md QA doctrine pt 3) for 2FA users and e-mail flows.
+
+## ADR-0021 — Routes with manual tenant transactions
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** `@ManualTenantTransaction()`: the centre resolves and the guards run, but no request transaction opens; each database step is its own `TenantDb.run(centreId, fn)`. Used for routes that call external services (staff invite and resend).
+- **Extends:** ADR-0010 and the "Long work outside the request transaction" pattern.
+- **Why:** no database connection is held during Keycloak calls.
+
+## ADR-0022 — Paginated responses are named per resource
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** A paginated response schema is named after its resource (`StaffMemberPage`), not the reference implementation's shared `GetManyAndCount`.
+- **Deviates from:** the backend reference implementation's `GetPaginatedDto`.
+- **Why:** with one shared name, every new list silently overwrites the previous schema in `openapi.json` and breaks generated clients.
+
+## ADR-0023 — Staff invitations reveal nothing across centres
+
+- **Date:** 2026-10-29
+- **Status:** Accepted
+- **Decision:** An invite answers with the names the admin typed; the list shows a member's real name only after their first two-factor sign-in at this centre; admin-typed names are written only for a Keycloak user the invite created; an already set-up account still receives an (empty-action) invitation mail. Accepted residual: `STAFF_ACCOUNT_DISABLED` reveals that a disabled account exists.
+- **Why:** an admin at one centre must not learn whether a person has an account or what name they registered elsewhere (GDPR).

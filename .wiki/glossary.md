@@ -15,3 +15,8 @@ Domain terms of BookTheSport as the spec, the code and the UI use them. Landed o
 - **Centre look** — a centre's logo, accent and secondary colour and font pair; the api derives the full light and dark palette from it (ADR-0024).
 - **accentInk** — the derived accent shade used for text, links, focus and selection marks, always readable on the page background (ADR-0024).
 - **Terms version** — the number that grows each time a centre's terms text changes; a consent records the version the customer agreed to.
+- **Price list (ceník)** — an activity's prices for a validity range: day sets × time bands × customer groups, plus surcharges; a draft until published, then immutable (ADR-0044).
+- **Superseding draft** — a draft that changes a published list from a date on; publishing it closes or archives the predecessor (ADR-0044).
+- **Default group (Všichni)** — the `automatic` customer group every customer belongs to; its price is the fallback for an empty cell (ADR-0045).
+- **Surcharge (příplatek)** — an amount added for a time window, day set and court condition, such as floodlights; it never replaces a price (ADR-0048).
+- **Quote** — the server's priced answer for a booking request; its lines, trace and fingerprint become the booking's price snapshot (ADR-0043).

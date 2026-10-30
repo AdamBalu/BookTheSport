@@ -15,7 +15,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Platform administration](features/platform-administration.md) | R1 (P0) | Done | §4.17, PLT-1–PLT-3, XC-6, XC-20 | software-architect, api-dev, web-dev |
 | [Accounts and sign-in](features/accounts-sign-in.md) | R1 (P1) | Done | §4.2, AUTH-1–AUTH-6 (excl. AUTH-3), ADM-2 | software-architect, api-dev, web-dev |
 | [Resources and opening hours](features/resources-opening-hours.md) | R1 (P1) | Done | §4.3, RES-1–RES-8 (excl. RES-6) | software-architect, api-dev, web-dev |
-| [Pricing](features/pricing.md) | R1 (P1) | Discovery | §4.4, PRC-1–PRC-10 | software-architect, api-dev, web-dev |
+| [Pricing](features/pricing.md) | R1 (P1) | Done | §4.4, PRC-1–PRC-10 (PRC-7 snapshot with customer-booking), XC-8, XC-26 | software-architect, api-dev, web-dev |
 | [Customer booking](features/customer-booking.md) | R1 (P1) | Discovery | §4.5, BKG-1–BKG-18 (excl. BKG-12), XC-12 | software-architect, api-dev, web-dev |
 | [Customer search and customer card](features/customers.md) | R1 (P1) | Discovery | §4.7, CUS-1–CUS-7 | software-architect, api-dev, web-dev |
 | [Reception calendar](features/reception-calendar.md) | R1 (P1) | Discovery | §4.6, CAL-1–CAL-7 | software-architect, api-dev, web-dev |
@@ -32,7 +32,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 ## Pages
 
 - [decisions.md](decisions.md) — ADRs, append-only
-- [decisions-archive.md](decisions-archive.md) — ADR-0001–ADR-0012, in force, moved verbatim
+- [decisions-archive.md](decisions-archive.md) — ADR-0001–ADR-0023, in force, moved verbatim
 - [patterns.md](patterns.md) — recurring implementation patterns
 - [glossary.md](glossary.md) — domain terms
 - [open-questions.md](open-questions.md) — unresolved questions ledger

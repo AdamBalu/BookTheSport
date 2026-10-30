@@ -65,3 +65,19 @@ Query a model in `SOFT_DELETE_MODELS` directly with an explicit `deletedAt: null
 ## Paste, don't type, in heavy dialogs
 
 In RTL suites, a dialog that re-renders or debounces on every keystroke gets its text with `user.click` + `user.paste` (`enter` / `retype` in `web/src/test/renderOpeningHours.tsx`), not `user.type`; typing per key made the closure suites time out under the full run.
+
+## Configuration writes take the centre lock
+
+A new write under `src/pricing` calls `PricingScope.lock()` (the shared `ConfigScope` lock, ADR-0047) before its first lookup, as catalogue writes call `CatalogueScope.lock()`. Children of a saved aggregate (rows, cells, surcharges) are replaced in the same transaction, and a save that changes nothing audits nothing.
+
+## Shared helpers move on their second use
+
+A helper copied a second time moves to the shared folder in that change (`api/src/common`, `web/src/components`, `web/src/common`, `web/src/utils`) instead of a second copy; jscpd and knip would refuse the copy or a premature export anyway.
+
+## Test helpers never load the app module
+
+Helpers imported at a spec's top (`api/test/utils/*`, `api/test/test-db.ts`) never import `api/test/create-app.ts`: it loads `AppModule`, whose config is read at import time. A spec that sets an env variable (e.g. `TRUST_PROXY`) imports `createTestApp` only after setting it.
+
+## Migrations are never edited once applied
+
+A change to an applied migration, comments included, is a new migration; never patch a database's checksum to make an edited one pass.

@@ -25,6 +25,7 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Centrum Viktoria padel price tables:** are the two tables summer and winter seasons? (spec §11).
 - **"Student confirmations" at Centrum Viktoria:** what are they, and do other centres use similar schemes? Modelled as a benefit card provider meanwhile (spec BEN-1).
 - **VAT:** are typical centres VAT payers, and which rates apply to court hire versus passes and vouchers? Needs an accountant before P2 (spec PRC-8, PAY-4).
+  - Partly resolved 2026-10-30: each price list picks one of its currency's curated rates, none preselected (ADR-0046). Whether typical centres are VAT payers, and the rates for passes and vouchers, still need an accountant before P2.
 - **GDPR processing contract template** between the operator and each centre; legal input before the first paying centre (spec XC-17).
 
 ## Data model (2026-10-29)
@@ -57,6 +58,7 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
   - Resolved 2026-10-30: Keycloak pages carry the centre look (ADR-0027); terms text is edited in the details editor and shown at onboarding.
 - **Sign-out across centre hosts.** Signing out at one centre host leaves another host's tab signed in until its tokens expire. Hosting decides on front- or back-channel logout.
 - **Themed toasts.** Notifications still use the toast library's own colours instead of the design tokens.
+  - Resolved 2026-10-30: toasts use the design tokens and follow `screen-component-toast` (roles, a close button on persistent toasts and Esc, placed above sheet footers and the tab bar through `toastFloor`), portalled to the body so toasts over dialogs are announced.
 - **Invitation e-mails.** Keycloak's default copy reads oddly for an empty action list; an earlier invitation link stays valid after a resend. Branded e-mails come later.
 - **Dev data from e2e runs.** Staff rows cannot be deleted, so each staff spec run leaves `e2e-*` members in the dev database.
 
@@ -66,13 +68,16 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Audit values and personal data.** The audit log stores changed values verbatim with no per-entity field allowlist, and GDPR anonymisation cannot update it (append-only). Owner: architect, with customer-data-gdpr.
 - **Orphan files.** Files left after a crash between storing and the row step have no sweeper yet. Owner: hosting, with the object-storage driver.
 - **Keycloak hardening.** An allow-list of centre hosts in the theme, and removing the inline `onsubmit` in `register.ftl` so a strict script CSP is possible.
+  - Resolved 2026-10-30: strict `script-src 'self'`, theme script in `page.js` and `centre-look.js`, the host allow-list is Keycloak's own redirect-URI check (ADR-0051).
 - **Centre name length.** The api has no maximum; the Keycloak theme caps it at 120. Owner: platform-administration (centre create/edit).
 - **Public text pages on desktop** keep the top-bar nav, which `screen-public-text` does not draw. Owner: design.
 - **Dark-mode cards.** A MUI `Card` reads lighter than a list next to it (Paper elevation overlay); a `MuiCard` `backgroundImage: 'none'` override would align them app-wide.
+  - Resolved 2026-10-30: `MuiPaper` `backgroundImage: 'none'` in `web/src/app/theme.ts`.
 - **Photo deletion has no undo.** The api deletes the file at once; an undo needs a soft delete in the contract.
 - **Preview day chips** in the look editor are drawn as bordered tiles; the mockup draws them plain.
 - **English labels** in the details editor ("Terms and cancellation rules", "House rules") differ from the public page titles.
 - **Concurrent `GET /me` after a sign-up** can answer one 500 (`PrismaClientValidationError`). Owner: accounts-sign-in.
+  - Resolved 2026-10-30: `app_sync_user_account` retries once on its own e-mail-index conflict (ADR-0049).
 - **Platform admins and the api's Keycloak client.** The deny on platform admins lists users one by one; each new platform admin must be added to it (a group-based deny is the alternative). Owner: platform-administration.
 
 ## Platform administration (2026-10-30)
@@ -80,14 +85,17 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Custom domains are redirect URIs without an ownership check.** A mistyped or lapsed domain stays a valid OAuth redirect for the shared realm; whoever controls it could capture sign-ins of any user. Needs a DNS ownership check before registering, and removal on domain change or centre deletion. Owner: platform-administration follow-up, before the first live custom domain.
 - **Staff role held without a membership is never checked.** The reconciler would need realm-management `view-realm` to list role members. Owner: owner decision (ADR-0035).
 - **A Keycloak user deleted while its mirror keeps the e-mail** makes `/me` answer 409 for a new account with that e-mail. Owner: accounts-sign-in.
+  - Resolved 2026-10-30: the holder is tombstoned on Keycloak's own user-not-found answer (ADR-0049).
 - **Restore and GDPR.** Erasures made after a snapshot are not re-applied on restore; consent records are re-keyed and later ones carried over by timestamp. Owner: customer-data-gdpr.
 - **Snapshot hosting.** Object storage for the snapshot store, the key in the secret store, and a keyring so rotating the key keeps old archives restorable. Owner: hosting.
 - **Single-replica job runner.** Interrupted jobs are marked at api boot, so deploys must stop the old api before starting the new one. Owner: hosting.
 - **Cron schedules** for `staff-role-reconcile` and `web-hosts-ensure` have no deployment entry yet. Owner: hosting.
 - **Large centres.** A restore holds the centre in memory and runs in one transaction; chunking belongs to XC-27 tooling.
 - **Platform routes have no throttle** (scope none). Owner: architect.
+  - Resolved 2026-10-30: a third limiter `platform` (ADR-0050).
 - **Slug or domain change after creation** is not supported. Owner: platform-administration follow-up.
 - **The api e2e suite runs on PGlite only.** The pg driver adapter reported unique violations differently and slipped through; a small real-PostgreSQL smoke run would catch the next one. Owner: architect.
+  - Resolved 2026-10-30: `npm run test:e2e:pg` runs curated suites on the dev PostgreSQL (dev-environment.md, "Real-PostgreSQL smoke run"); not part of `verify`.
 - **Platform console details.** No phone mockup; suspend acts without a confirmation; the list loads 100 centres without paging; centre contexts reach the console bundle through `web/src/app/providers.tsx` (never mounted there).
 - **Lost authenticator reset** moves to centre-administration.
 - Resolved: **centre name length** is 1–120 on create (PLT-1).
@@ -109,9 +117,39 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Reordering activities and resources.** `sortOrder` has no UI; new items are appended. Owner: design, when a centre asks.
 - **Several ranges per weekday** (a lunch break): the model and the `ranges` contract allow it, v1 validates one. Owner: design.
 - **Add-on VAT rate** (`AddOn.vatRateBp` in the ERD) is not stored yet. Owner: pricing (PRC-8, with the VAT question).
+  - Partly resolved 2026-10-30: an add-on takes the VAT rate of the list that prices its booking (ADR-0046); `AddOn.vatRateBp` moves to payments (PAY-4, ADM-4).
 - **Flag bookings left outside shortened hours, a new closed day or a shortened season** (without e-mail), through the same derived flag as closures. Recommended yes. Owner: customer-booking.
 - **Review flow for imported (archived) catalogue items** (ERD Choice 18). Owner: the import card (XC-27).
 - Resolved: **a season whose start equals its end** (e.g. 0501–0501) is ambiguous, so the api refuses it with 400 `INVALID_SEASON`; the CHECK still allows it (ADR-0037).
 - Resolved: **ERD Choice 7** names `ResourceClosure` (Choice 31) among the soft-deleted models (ADR-0041).
 - Resolved: **existing bookings inside a new closure** (the mockup's own note) are never cancelled; impact goes through `CLOSURE_IMPACT` (ADR-0038).
 - Resolved: **the per-record foreign-centre 404 helper** handed over by platform-foundation is `expectForeignCentre404` (`api/test/utils`), used by the catalogue and staff specs.
+
+## Pricing (2026-10-30)
+
+- **A surcharge cannot express "weekdays but not holidays".** Price rows replace on a holiday, surcharges only add (ADR-0048), so a weekday surcharge also applies on a holiday of that weekday. Is an exclusion needed? Owner: owner, then design.
+- **Dialog footers in the mockup are inconsistent** (15 secondary small buttons vs 11 text buttons, the customer groups among them). The app follows the shared `AppDialog` footer everywhere (`web/src/components/AppDialog.tsx`). Unify the mockup. Owner: design.
+- **A quote outside the activity's `minMinutes` / `maxMinutes`** (a multiple of the slot, at most 480) is priced; only booking refuses it, so the desk can price any length. Should pricing refuse it? Owner: customer-booking.
+- **Future-dated memberships** (`validFrom` after today) are not recomputed by `applyToExisting`; they keep their granted end. Owner: design, if the customers card grants ahead of time.
+- **`/impact.endedCount`** (members who would lose the group today) is not drawn; the dialog folds them into "ztratí dříve". Owner: design.
+- **The preview skips the save's carried-archived-group check** (it has no `supersedesId`), so it can price a body that a save rejects with 409 `CUSTOMER_GROUP_ARCHIVED`. Owner: pricing follow-up.
+- **Customer-groups dialog leftovers:** the yearly "30. 6." format is not locale-aware in English; `ImpactCard` concatenates translated fragments; the `.b-neutral` ring is missing on the neutral `StatusBadge`. Owner: web.
+- **QE gaps:** G8 "no activities" is verified by a component test only; the phone layout of Ceníky was not exercised; the overlap-conflict recompute (`conflictCount > 0`) is reachable on the real stack only once customers grants memberships. Owner: QE with customers.
+- **Case-insensitive group names with Č, Ř** follow the database collation (`lower(name)`); the dev PostgreSQL and PGlite were not compared. Owner: architect.
+- **Code comments cite the draft ADR numbers** ("ADR-0040 draft" … "ADR-0044 draft" in `api/.dependency-cruiser.cjs` and `api/src`), which now name other ADRs; the landed ids are ADR-0043–ADR-0047. Re-point them. Owner: architect.
+- **Mockup leftover:** the audit-log row "Squash · Zima 2026/27". Owner: design.
+- Resolved: **the G5 "Svátky" surcharge chip** gets `Surcharge.publicHoliday` with additive semantics (ADR-0048).
+- Resolved: **editing a published list that has a successor or an open draft** — the screen shows it read-only with a link (ADR-0044).
+- Resolved: **copying a list across price units** keeps the amounts and warns.
+
+## Accounts and identity follow-ups (2026-10-30)
+
+- **Identity-mirror repairs are not audited** (ADR-0049): they need a centreless write path (a platform step or a SECURITY DEFINER function, actor kind system). Owner: accounts-sign-in.
+- **A deleted user's old customer profile keeps `email_normalized`**, so the new account gets 409 from `POST /me/profile` at that centre. Release or erase it with GDPR erasure? Owner: accounts-sign-in with customer-data-gdpr.
+
+## Web and design follow-ups (2026-10-30)
+
+- **The mockup frame is 1100 px against a 956 px stage at a 1280 px viewport**, so every screen is clipped on the right. Owner: design.
+- **On a phone `AppDialog` is a centred dialog** (e.g. the profile edit dialog), not the drawn bottom sheet; only `ResponsiveSurface` footers and the tab bar are toast floors. Owner: design with web.
+- **A toast container that exists when a MUI dialog opens is `aria-hidden`** until the dialog closes (MUI hides siblings). Owner: web.
+- **List stagger cap:** the web follows the design token (8 steps), the mockup script `Math.min(i, 8)`, so the 9th and later rows differ by 45 ms; the open-state label "Skrýt" was added for strict fidelity. Align the mockup? Owner: design.

@@ -2,88 +2,7 @@
 
 Architecture decision records for BookTheSport. **Append-only**: an existing ADR is never edited — it is superseded by a new ADR that references the old one by ID. Entries land only via `/wiki-sync`.
 
-ADR-0001–ADR-0012 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
-
-## ADR-0013 — `HOSTNAME` renamed to `HOST`
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** The api bind-address variable is `HOST` (deviation from the backend reference).
-- **Why:** Git Bash and Linux shells export `HOSTNAME`, which overrode `.env` and bound the api to the machine's IPv6 address.
-
-## ADR-0014 — Error envelope with stable codes
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Every error answers `ErrorDto { statusCode, code, message, details? }` (OpenAPI-documented); `code` is a closed enum that domain cards extend; `message` is English for developers and clients translate `code` via `t('errors.<CODE>')`. Prisma and other internal errors reach logs and Sentry by name and code only; 5xx bodies are always generic, except the health route's own 503 body.
-- **Why:** NFR-7 needs error copy through `t()`; NFR-11 keeps personal data out of logs.
-
-## ADR-0015 — The `e2e/` workspace
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `e2e/` is a workspace with the same gate scripts as the others (configs derived from the frontend reference, since no e2e reference exists). Its `test` script only lists the Playwright specs, so CI needs no running stack; `test:web` runs them against the real stack. Env knobs: `E2E_WEB_PORT`, `E2E_BROWSER_CHANNEL`, `E2E_HOST_RESOLVER_RULES`. CI runs one job per tool for it.
-- **Why:** CLAUDE.md "Static analysis doctrine" pt 1 applies to `e2e/` once it has a `package.json`; real-stack runs need Keycloak and seeded data CI does not have.
-
-## ADR-0016 — Declarative access with one global AccessGuard
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `AccessGuard` is the fourth global guard (after centre, throttling and JWT). Routes declare `@Public()`, `Access.signedIn()` or `Access.staff(minRole)`; anything undeclared is denied, and `api/test/auth/route-access-inventory.e2e-spec.ts` fails the build for it. Method-level metadata of either kind overrides class-level. A staff route reads `StaffMember` through `TenantDb.run` on every request: no active membership at this centre → 404 with the same body as an unknown route (XC-3); token without `otp` in `amr` → 403 TWO_FACTOR_REQUIRED; role too low → 403 FORBIDDEN. `Access.staff` needs a resolved centre.
-- **Supersedes:** ADR-0001's placeholder roles (USER / TECH_ADMIN / PRODUCTS_ADMIN, now removed). Implements ADR-0003.
-- **Why:** instant revocation, one decision point, and foreign-centre staff indistinguishable from nonexistent routes. Accepted residual: a known route still answers 401 and carries rate-limit headers where an unknown one does not.
-
-## ADR-0017 — Staff two-factor sign-in and invitations through Keycloak
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** The realm role `staff` marks every account that must use 2FA (`platform_admin` is a composite of it). Custom flows `bts browser` and `bts direct grant` require OTP for `staff`; a staff user without OTP is denied ("finish setup from your invitation link") and can enrol only through the e-mailed action token. `bts reset credentials` resets the password only and asks staff for their existing OTP; authenticator changes (`CONFIGURE_TOTP`, `delete_credential`) require a fresh sign-in (`max_auth_age` 0); a password change signs out other sessions. The api re-checks `amr`. Staff are invited by the service-account client `bookthesport-api-admin` (find or create the user, delete untrusted credentials of an unverified account, grant only `staff`, send `execute-actions-email`); the setup link is built from the resolved centre, never from request headers. Keycloak's default blocking brute-force detector stays on: one of two exactly simultaneous sign-ins of one account fails and succeeds on retry, rather than letting parallel guessing undercount failures.
-- **Clarifies:** ADR-0003 — Keycloak never receives centres, roles or grants; its only writes are user creation and the single marker role.
-- **Why:** XC-15 enforced by the identity provider and verified by the api; a mailbox alone never yields a staff session.
-
-## ADR-0018 — Platform identity rows written through a SECURITY DEFINER function
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `identity_user_account` is read-only for `bts_app`. `app_sync_user_account(subject, email, first, last)` (owner `bts_identity_writer`: NOLOGIN, no superuser, no BYPASSRLS, only SELECT/INSERT/UPDATE on that table; fixed search_path; EXECUTE only for bts_app and bts_platform) upserts it and writes only when something changed. `bts_identity_writer` is provisioned outside migrations like the other roles. Nothing authorises or claims by `identity_user_account.email`.
-- **Why:** the tenant runtime role never gets general write access to platform tables (ADR-0010), and the staff list needs names without admin-API calls inside the request transaction.
-
-## ADR-0019 — Sign-up in two steps; Keycloak sign-in pages in the base design
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Keycloak registers the shared login (names, e-mail, password, verified e-mail, reset). The centre profile with phone, language and the terms / privacy / marketing consents is created in the app on the first visit to each centre (`POST /me/profile`). The Keycloak pages use the FreeMarker theme `bookthesport` (parent `base`) with tokens and fonts generated from `web/src/app/tokens.ts`; they carry no centre branding until centre-look solves it.
-- **Why:** consents and phone are per centre (AUTH-1, ERD Choice 17) and Keycloak cannot see the requesting centre; Keycloakify was rejected as disproportionate.
-
-## ADR-0020 — Dev stack for sign-in
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** Mailpit (SMTP 1025, UI 127.0.0.1:8025) receives Keycloak mail; test users have fixed Keycloak ids matched by the seed and seeded TOTP secrets (raw `bts-dev-totp-<user>`, codes from `npm run -s totp -- <user>` in `e2e/`); reusable OTP codes are allowed in the dev realm only; the realm re-imports with `docker compose up -d --force-recreate keycloak` without touching PostgreSQL.
-- **Why:** real-identity verification (CLAUDE.md QA doctrine pt 3) for 2FA users and e-mail flows.
-
-## ADR-0021 — Routes with manual tenant transactions
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** `@ManualTenantTransaction()`: the centre resolves and the guards run, but no request transaction opens; each database step is its own `TenantDb.run(centreId, fn)`. Used for routes that call external services (staff invite and resend).
-- **Extends:** ADR-0010 and the "Long work outside the request transaction" pattern.
-- **Why:** no database connection is held during Keycloak calls.
-
-## ADR-0022 — Paginated responses are named per resource
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** A paginated response schema is named after its resource (`StaffMemberPage`), not the reference implementation's shared `GetManyAndCount`.
-- **Deviates from:** the backend reference implementation's `GetPaginatedDto`.
-- **Why:** with one shared name, every new list silently overwrites the previous schema in `openapi.json` and breaks generated clients.
-
-## ADR-0023 — Staff invitations reveal nothing across centres
-
-- **Date:** 2026-10-29
-- **Status:** Accepted
-- **Decision:** An invite answers with the names the admin typed; the list shows a member's real name only after their first two-factor sign-in at this centre; admin-typed names are written only for a Keycloak user the invite created; an already set-up account still receives an (empty-action) invitation mail. Accepted residual: `STAFF_ACCOUNT_DISABLED` reveals that a disabled account exists.
-- **Why:** an admin at one centre must not learn whether a person has an account or what name they registered elsewhere (GDPR).
+ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits; `HOST`, error envelope, the `e2e/` workspace, declarative access, staff 2FA and invitations, identity rows through a SECURITY DEFINER function, two-step sign-up, the sign-in dev stack, manual tenant transactions, per-resource page names, invitations across centres) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
 
 ## ADR-0024 — The centre palette is derived on the api
 
@@ -231,3 +150,75 @@ ADR-0001–ADR-0012 (stack lock, base design, staff authorisation, tenant isolat
 - **Decision:** A P2002 from a create, rename or restore of a model whose only other unique is `(centre_id, id)` is mapped by that model (`withNameRule` in `api/src/catalogue/catalogue-scope.ts` → `ACTIVITY_NAME_TAKEN` / `ADD_ON_NAME_TAKEN`), never by the column list: a `lower(name)` partial unique reports `["centre_id", "lower(name"]` on PGlite and `["centre_id"]` under `@prisma/adapter-pg`. A 23P01 arrives on both adapters as P2039 with the SQLSTATE in `meta.driverAdapterError.cause.originalCode` and the constraint only in the message; `rethrowOverlap` (`api/src/catalogue/opening-hours/overlap.ts`) maps it by the model written to `OPENING_EXCEPTION_OVERLAP` / `RESOURCE_CLOSURE_OVERLAP`, with the constraint name (`exclusionViolation`) only as a cross-check, so an empty name under a localised `lc_messages` still maps. Services pre-check in the same transaction; the constraint is the race backstop. Each mapping is proven on real PostgreSQL as well as PGlite.
 - **Clarifies:** ADR-0014 and the "Unique violations" pattern.
 - **Why:** an unmapped race answered 500, and a mapping that holds on one adapter only passes the PGlite suite and fails in production.
+
+## ADR-0043 — One pure pricing engine
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `quote(config, request, now)` (`api/src/pricing/engine/pricing.engine.ts`) is the only price computation; `PricingConfigLoader` reads its input and `PricingQuoteService` is the module's public entry. Per slot (cut by real minutes from `startsAt`, localised through `local-time.ts`): the most specific published list of the booked activity, its holiday rows on a public holiday when it has them, the band of the slot's start, and the lowest price over the default group and the groups valid on the date of play (an empty cell = the default price; a tie goes to the default; no default price → unpriced). Equal consecutive slots form a line; then surcharges, add-ons, the reserved discount stage (refuses input until VOU-2), totals, VAT and trace. Tenders never change a price. The result is the PRC-7 snapshot: lines → `OrderLine`, trace → `Booking.pricingTrace`, a sha256 fingerprint of the canonical lines and total. At confirmation the server re-quotes and compares with the fingerprint it stored itself; a client-sent price or fingerprint is never trusted, and the resource and times are checked separately (the fingerprint does not cover them). Depcruise `pricing-engine-pure` and `pricing-public-surface`.
+- **Implements:** XC-8, ARC-1, PRC-4, PRC-5, PRC-7; reserves XC-25's discount stage.
+- **Why:** booking, the desk, the preview and later payments must show one price, and a pure function tests bands, groups, holidays and DST without a database.
+
+## ADR-0044 — Price lists are drafts, then immutable; a successor covers the rest
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A draft is edited, previewed and deleted; publish freezes it. A change to a published list is a superseding draft published from `validFrom ≥ today`. The successor keeps the predecessor's surface and indoor filters and ends no earlier than it (an open end counts as infinity), else 409 `PRICE_LIST_SUPERSEDED` with the reason in `details[0]` (`filter_changed`, `ends_early`); a temporary price is a separate list. At publish, in one transaction, the predecessor is closed to `validFrom − 1`, or archived when it had not started by then, only when the two overlap. Published lists of one activity and filter never overlap (`pricing_price_list_no_overlap`, the race mapped by the model written per ADR-0042). Lists are archived, never deleted; a published list with an open draft cannot be archived (409 `PRICE_LIST_DRAFT_EXISTS`); imports land as drafts. The web shows an archived, ended or superseded published list read-only, with a link to its successor or draft.
+- **Implements:** ADR-0006 and XC-26 for PRC-1; ERD Choices 6, 18, 39. The rule is pure in `api/src/pricing/price-lists/price-list.rules.ts` (`supersedeProblem`).
+- **Why:** a quoted or booked price must stay explainable from an unchanged list, and a successor that left a gap or narrowed the courts would silently leave days or courts without a price.
+
+## ADR-0045 — Customer groups: one way in, a validity rule, copied validity
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Join rule `automatic` (the default group: locked, created with every centre, re-created by a safety net under the config lock), `manual` or `desk_verified` (`membership` with P3). A membership copies `validUntil` at grant through `defaultValidUntil` (`api/src/pricing/customer-groups/group-validity.ts`, the one implementation every granting card calls) and counts on the date of play. `months` ends on the target month's last day when the grant day is clamped to it (31 Jan + 1 → 28 or 29 Feb), otherwise on grant + N months − 1 day (15 Jan + 1 → 14 Feb). Rule changes apply to new members at once; existing ones change only by the explicit recompute after `/impact`, applied today. A revoke is written as now, never a future instant.
+- **Implements:** PRC-3, XC-26; ERD Choices 36, 37.
+- **Why:** a membership's end must not move under a booked price, and one validity function keeps customers, student status, passes and the importer agreeing.
+
+## ADR-0046 — Rounding and VAT
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Integer minor units, one half-up rounding per line, no whole-crown rounding (cash rounding belongs to payments). Prices include VAT; VAT per rate comes from the summed gross, and net = gross − VAT of the `vatBreakdown` row, never rounded on its own (shared with receipts). Curated rates per currency in `api/src/pricing/vat-rates.ts` (CZK 21/12/0 %, EUR 23/19/5/0 %), chosen per list, none preselected; an add-on takes its list's rate until payments adds `AddOn.vatRateBp`. A centre's currency never changes.
+- **Implements:** PRC-8, NFR-9.
+- **Why:** gross = net + VAT must hold to the minor unit on every receipt, and which rate applies is the centre's (accountant's) choice.
+
+## ADR-0047 — One configuration write lock; local time on the catalogue surface
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Catalogue and pricing writes share `ConfigScope.lock()` (`api/src/tenancy/config-scope.ts`, `pg_advisory_xact_lock` on `config:<centreId>`), taken before the first lookup; `CatalogueScope` and `PricingScope` delegate to it. `api/src/catalogue/availability/local-time.ts` joins the `catalogue-public-surface` allowlist, so other modules convert through that one file (ADR-0037) instead of copying it.
+- **Supersedes:** ADR-0040's lock key `catalogue:<centreId>`; its lock rule stands. Old and new instances do not serialise against each other during a rolling deploy that crosses the change.
+- **Why:** a price list's activity checks and a catalogue archive must not interleave, and one lock per centre costs nothing for rare admin writes.
+
+## ADR-0048 — A surcharge's holiday flag adds, it never excludes
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `Surcharge.publicHoliday` (default false). A surcharge applies when the slot's weekday is listed OR (the date is a public holiday AND the flag is set), and its window and resource conditions match. Weekdays may be empty only with the flag (else 400 `INVALID_TIME_WINDOW`). Price rows replace on a holiday; surcharges only add, so an unticked "Svátky" does not mean "not on holidays", and the web never writes "bez svátků". Surcharge windows are whole quarter-hours like the bands.
+- **Supersedes:** the pricing design's §2.4, §3 and §6.2 "surcharge weekdays are non-empty"; recorded as ERD Choice 42.
+- **Why:** the drawn G5 "Svátky" chip needed a meaning, and an additive one never removes a charge a centre set for a weekday. A surcharge cannot express "weekdays but not holidays" (open question).
+
+## ADR-0049 — A stale mirror held by a deleted Keycloak user is tombstoned
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** When the holder's Keycloak user answers 404 with Keycloak's own `{"error":"User not found"}` body, the repair re-syncs the holder with the tombstone e-mail `deleted+<userAccountId>@invalid` (unique per account; `.invalid` is reserved, RFC 2606) and retries the caller's sync once; the old mirror keeps its names, profiles and memberships. Any other 404 → 503 `IDENTITY_UNAVAILABLE` and nothing changes. One repair per request, logged `ACCOUNT_MIRROR_RELEASED` with the account id only (`api/src/identity/user-account.service.ts`). `app_sync_user_account` is PL/pgSQL: on an e-mail-index 23505 for its own row it re-reads with a fresh snapshot and retries once, which requires READ COMMITTED.
+- **Extends:** ADR-0035 and ADR-0018.
+- **Why:** a deleted user's mirror would otherwise block the e-mail forever, a looser 404 check would tombstone live holders, and two concurrent first sign-ins answered 500.
+
+## ADR-0050 — Platform routes have their own rate limit
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `Access.platformAdmin()` routes count against a third limiter, `platform`, per client IP (`TRUST_PROXY` applies), and against no other: `RATE_LIMIT_PLATFORM_PER_MINUTE` (default 120 per 60 s), checked before authentication, 429 `RATE_LIMITED` with `Retry-After`. Health stays unlimited; the centre limits are unchanged; in memory, one replica.
+- **Extends:** ADR-0012.
+- **Why:** platform routes have no centre scope, so the per-centre limiters never counted them.
+
+## ADR-0051 — The Keycloak theme relies on Keycloak's redirect check
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** The realm's CSP is `script-src 'self'`; the theme's script lives in `keycloak/themes/bookthesport/login/resources/js/page.js` and `centre-look.js`, with no inline handlers (one expected `script-src-elem` report after form POSTs, from Keycloak's injected `history.replaceState`, which `page.js` replaces). The centre is taken from `redirect_uri` only on `/protocol/openid-connect/auth` for `bookthesport-web`, so the allow-list of centre hosts is Keycloak's own redirect-URI check (ADR-0032). The Keycloak account console is not used.
+- **Supplements:** ADR-0027.
+- **Why:** a second host list in the theme would drift from the client's redirect URIs, and a strict script CSP needs no inline script.

@@ -41,6 +41,9 @@ Realm `bookthesport`; clients `bookthesport-web` and `bookthesport-mobile` (publ
 | test-centre-admin | staff | jih centre admin |
 | test-invited-reception | staff | jih reception, invitation pending (no password, no OTP) |
 | test-platform-admin | platform_admin (composite of staff) | none |
+| test-customer-trusted, test-customer-limited, test-customer-debt, test-customer-watch | — | jih booking customers (profiles 103–106: pay-later trusted, at the limit, in debt, with a watch) |
+
+The booking seed's filler bookings belong to the desk profile Martin Krátký (jih, no account). Adding realm users without downtime: Keycloak admin API `partialImport` with users only and `ifResourceExists: SKIP`. The Keycloak container bind-mounts `keycloak/realm-export.json` and the theme from the main checkout; never recreate it from a worktree. A realm re-import drops runtime-added centre hosts; `web-hosts-ensure` restores them.
 
 Dev token for curl (staff):
 
@@ -61,6 +64,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - Agents cannot stop processes (the permission classifier blocks it): start dev servers bounded, e.g. `timeout 900 node dist/main` or `timeout 900 npx vite`.
 - agent-browser has hung after the Keycloak redirect; the built-in browser pane or Playwright (`E2E_BROWSER_CHANNEL=chrome`) are the fallbacks for real-login checks.
+- Playwright's bundled Chromium is not installed: run `npm run test:web` with `E2E_BROWSER_CHANNEL=chrome`.
 - If an old Vite holds `[::1]:5173`, bind a new one to `127.0.0.1` and use `E2E_HOST_RESOLVER_RULES='MAP *localhost 127.0.0.1'`.
 
 ## Centre look in dev
@@ -82,6 +86,9 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - Read a shared document before writing it and change it with an edit of what you read; never open it for writing first or rewrite it wholesale. The LOCKED plan of resources-opening-hours was emptied twice by scripts that truncated it before reading.
 - Keycloak's web redirect URIs allow only port 5173 (and 4173). Several agents each bind Vite to their own loopback address (`npx vite --host 127.0.0.<n> --port 5173`) and run Chrome / Playwright with `--host-resolver-rules="MAP *localhost 127.0.0.<n>"` (`E2E_HOST_RESOLVER_RULES`, plus `E2E_WEB_ADDRESS=127.0.0.<n>`), so every agent keeps the allowed port.
 - Ports 4173 and 8113 run the owner's live copy: never bind them and never stop those processes.
+- In a shared file, stage HEAD's version plus your own hunk (built as a blob), never the working copy: a whole-file stage once swept another agent's uncommitted hunk into a commit.
+- Commits made from worktrees and moved onto `main` with `git update-ref` leave the main checkout's files stale; the permission classifier blocks an agent's `git checkout HEAD -- <path>` there, so ask the owner before restoring it.
+- The main checkout's `api/.env` may lack newer keys (e.g. `SNAPSHOT_*`); in a worktree, copy the `.example.env` values into its own `.env`.
 
 ## Platform console in dev
 
@@ -101,3 +108,21 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - The seeded Squash Kurt 4 closure is the next Wednesday strictly after today, 15:00–18:00, recomputed on every run with the same id. Never assert its date literally; derive it (`nextWeekday` in `e2e/web/support/catalogue.ts`).
 - `e2e/web/support/catalogue.ts`: `SEED` ids, `centreClient` (api calls as a test user), `expectApiError`, centre-calendar helpers (`centreToday`, `addDays`, `nextWeekday`, `centreInstant`, `localRange`), `pickDate`, `expectThemeColour`. Rows a spec creates carry `QE_PREFIX` ("QE "), so a spec sweeps what an interrupted run left behind.
 - Staff evidence for hours, seasons and the horizon: `GET /catalogue/availability` as test-reception (dates in the centre's calendar, at most 31 days).
+
+## Real-PostgreSQL smoke run
+
+- `cd api && npm run test:e2e:pg` runs the same `createTestApp` on the dev compose PostgreSQL (about 1 min; not in `verify` or CI). It creates `bookthesport_smoke_<pid>`, migrates it with `prisma migrate deploy`, copies one database per test app with `CREATE DATABASE … TEMPLATE`, connects as `bts_app` / `bts_platform` and drops them all at the end; it never touches `bookthesport`.
+- Logins come from `api/.env` (else `.example.env`); the cluster roles from `docker/postgres/init/01-roles.sql` must exist. No PostgreSQL → `SKIPPED`, exit 0.
+- Curated suites are listed in `api/test/config/jest-e2e-pg.json`; pg-only cases live in `api/test/pg/`. A suite that maps a constraint violation belongs in the list (the adapter break was caught only by a suite that ran here). One suite: `npm run test:e2e:pg -- --testPathPatterns=<name>`.
+- A killed run leaves `bookthesport_smoke_<pid>*` databases; drop them as the owner.
+
+## api e2e memory
+
+- The suites run `--runInBand`, one vm context per spec. Two leaks are fixed and must stay fixed: MSW frees but never closes HTTP parsers, so `api/test/config/msw.setup.ts` closes them (keep it while `@mswjs/interceptors` only calls `parser.free()`); the V8 compilation cache retains `eval` / `new Function` contexts, so `test:e2e` and `test:e2e:pg` run `node --no-compilation-cache`. A larger `--max-old-space-size` is not a fix, and `workerIdleMemoryLimit` has no effect under `--runInBand`.
+- Check: run jest through `node --expose-gc … jest.js --logHeapUsage`; the heap stays flat at about 0.7–0.9 GB after about 10 suites.
+- A spec that fires parallel supertest requests calls `app.listen(0, '127.0.0.1')` first, or supertest starts the server per request and piles up listeners.
+
+## Pricing in dev
+
+- The seed (`api/prisma/seed/pricing.seed.ts`, design §8) publishes jih's Squash, Tenis (winter indoor, summer antuka with the Osvětlení surcharge, Hřiště) and Nohejbal lists and sever's Tennis in EUR; each centre's default group is found by `joinRule = automatic`, never by id.
+- Rows a QE spec creates carry the "QE " prefix (`QE_PREFIX`); price-list specs write only on Badminton, which has no seeded list, so the Badminton lifecycle spec collides with any non-QE Badminton list covering today.
