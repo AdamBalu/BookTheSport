@@ -17,7 +17,7 @@ const PRICE_LINE_KINDS: readonly OrderLineKind[] = [
  *   `confirmed_paid` (a `BookingEvent.toStatus`; only the seed gets there), else 0;
  * - debt counts **fee** due parts past due only, per order less what it settled (a played pay-later booking cannot be
  *   paid at the desk yet, so its charge part would block every pay-later customer);
- * - credit is 0, a refund of any amount is `unsupported`, the hooks post nothing.
+ * - credit is 0, a refund of any amount is `unsupported` (and `canRefund` says so), the hooks post nothing.
  * It reads the booking tables through Prisma only, never `src/booking` (depcruise `sales-not-to-booking`).
  */
 @Injectable()
@@ -37,6 +37,24 @@ export class InterimSettlement implements Settlement {
       orderBy: { orderId: 'asc' },
     })
     for (const sum of sums) settled.set(sum.orderId, sum._sum.amountMinor ?? 0)
+    return settled
+  }
+
+  /** Σ a booking's own price lines when it ever reached `confirmed_paid`, else 0 (§18.5: per booking, not per order). */
+  async settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {
+    const settled = new Map<string, number>(bookingIds.map((id) => [id, 0]))
+    if (bookingIds.length === 0) return settled
+    const sums = await tx.orderLine.groupBy({
+      by: ['bookingId'],
+      where: {
+        bookingId: { in: [...bookingIds] },
+        kind: { in: [...PRICE_LINE_KINDS] },
+        booking: { events: { some: { toStatus: BookingStatus.confirmed_paid } } },
+      },
+      _sum: { amountMinor: true },
+      orderBy: { bookingId: 'asc' },
+    })
+    for (const sum of sums) if (sum.bookingId !== null) settled.set(sum.bookingId, sum._sum.amountMinor ?? 0)
     return settled
   }
 
@@ -61,6 +79,10 @@ export class InterimSettlement implements Settlement {
 
   refund(_tx: TenantTx, req: { amountMinor: number }): Promise<'done' | 'unsupported'> {
     return Promise.resolve(req.amountMinor > 0 ? 'unsupported' : 'done')
+  }
+
+  canRefund(_tx: TenantTx, req: { amountMinor: number }): Promise<boolean> {
+    return Promise.resolve(req.amountMinor === 0)
   }
 
   bookingConfirmed(): Promise<void> {

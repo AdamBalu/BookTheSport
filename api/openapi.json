@@ -743,6 +743,591 @@
         ]
       }
     },
+    "/me/bookings": {
+      "get": {
+        "operationId": "MyBookings_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MyBookingsScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBookingSummaryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my-bookings"
+        ]
+      }
+    },
+    "/me/bookings/{bookingId}": {
+      "get": {
+        "operationId": "MyBookings_get",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my-bookings"
+        ]
+      }
+    },
+    "/me/bookings/{bookingId}/cancel": {
+      "post": {
+        "operationId": "MyBookings_cancel",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my-bookings"
+        ]
+      }
+    },
+    "/me/bookings/{bookingId}/calendar.ics": {
+      "get": {
+        "operationId": "MyBookings_getCalendar",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my-bookings"
+        ]
+      }
+    },
+    "/me/orders/{orderId}/calendar.ics": {
+      "get": {
+        "operationId": "MyOrders_getCalendar",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "my-bookings"
+        ]
+      }
+    },
+    "/booking/watches": {
+      "put": {
+        "operationId": "Watches_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-watches"
+        ]
+      }
+    },
+    "/booking/watches/{watchId}": {
+      "delete": {
+        "operationId": "Watches_delete",
+        "parameters": [
+          {
+            "name": "watchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "booking-watches"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -6638,6 +7223,22 @@
           "acceptTermsVersion"
         ]
       },
+      "BookingSiblingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "resourceName"
+        ]
+      },
       "BookingStatus": {
         "type": "string",
         "enum": [
@@ -6716,6 +7317,132 @@
           "outstandingMinor"
         ]
       },
+      "CancellationBlock": {
+        "type": "string",
+        "enum": [
+          "started",
+          "not_active",
+          "refund_unavailable"
+        ]
+      },
+      "FeeKind": {
+        "type": "string",
+        "enum": [
+          "percent",
+          "fixed"
+        ]
+      },
+      "CancellationTierPreviewDto": {
+        "type": "object",
+        "properties": {
+          "beforeStartMinutes": {
+            "type": "integer"
+          },
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "beforeStartMinutes",
+          "feeKind",
+          "feeValue",
+          "current"
+        ]
+      },
+      "NoShowFeeDto": {
+        "type": "object",
+        "properties": {
+          "feeKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeKind"
+              }
+            ]
+          },
+          "feeValue": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "feeKind",
+          "feeValue"
+        ]
+      },
+      "RefundTarget": {
+        "type": "string",
+        "enum": [
+          "credit",
+          "original_method"
+        ]
+      },
+      "CancellationPreviewDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancellationBlock"
+              }
+            ]
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancellationTierPreviewDto"
+            }
+          },
+          "noShow": {
+            "$ref": "#/components/schemas/NoShowFeeDto"
+          },
+          "feeMinor": {
+            "type": "integer"
+          },
+          "refundMinor": {
+            "type": "integer"
+          },
+          "refundTarget": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "becomesDebt": {
+            "type": "boolean"
+          },
+          "freeUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "tiers",
+          "noShow",
+          "feeMinor",
+          "refundMinor",
+          "refundTarget",
+          "becomesDebt",
+          "freeUntil"
+        ]
+      },
       "MyBookingDto": {
         "type": "object",
         "properties": {
@@ -6749,6 +7476,16 @@
           },
           "minutes": {
             "type": "integer"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siblings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingSiblingDto"
+            }
           },
           "status": {
             "allOf": [
@@ -6788,6 +7525,15 @@
             "type": "string",
             "nullable": true
           },
+          "cancellation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancellationPreviewDto"
+              }
+            ]
+          },
           "emailQueued": {
             "type": "boolean"
           }
@@ -6802,6 +7548,8 @@
           "startsAt",
           "endsAt",
           "minutes",
+          "orderId",
+          "siblings",
           "status",
           "participants",
           "lines",
@@ -6809,6 +7557,7 @@
           "payment",
           "fee",
           "qrToken",
+          "cancellation",
           "emailQueued"
         ]
       },
@@ -6839,26 +7588,12 @@
           "trustedProfileCount"
         ]
       },
-      "RefundTarget": {
-        "type": "string",
-        "enum": [
-          "credit",
-          "original_method"
-        ]
-      },
       "TimeUnit": {
         "type": "string",
         "enum": [
           "minutes",
           "hours",
           "days"
-        ]
-      },
-      "FeeKind": {
-        "type": "string",
-        "enum": [
-          "percent",
-          "fixed"
         ]
       },
       "TierDto": {
@@ -6890,26 +7625,6 @@
         "required": [
           "beforeStart",
           "unit",
-          "feeKind",
-          "feeValue"
-        ]
-      },
-      "NoShowFeeDto": {
-        "type": "object",
-        "properties": {
-          "feeKind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeeKind"
-              }
-            ]
-          },
-          "feeValue": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
           "feeKind",
           "feeValue"
         ]
@@ -7168,6 +7883,166 @@
           "payLater",
           "cancellation",
           "lateCancel"
+        ]
+      },
+      "MyBookingsScope": {
+        "type": "string",
+        "enum": [
+          "upcoming",
+          "past"
+        ]
+      },
+      "MyBookingSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/BookingActivityRefDto"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/BookingResourceRefDto"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siblings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingSiblingDto"
+            }
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/BookingPaymentDto"
+          },
+          "fee": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingFeeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "activity",
+          "resource",
+          "date",
+          "startMinute",
+          "endMinute",
+          "startsAt",
+          "endsAt",
+          "minutes",
+          "orderId",
+          "siblings",
+          "status",
+          "totalMinor",
+          "payment",
+          "fee"
+        ]
+      },
+      "MyBookingSummaryPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyBookingSummaryDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "CancelBookingDto": {
+        "type": "object",
+        "properties": {
+          "expectedFeeMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
+          }
+        },
+        "required": [
+          "expectedFeeMinor"
+        ]
+      },
+      "SaveWatchDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "part": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WatchPart"
+              }
+            ]
+          }
+        },
+        "required": [
+          "activityId",
+          "date",
+          "part"
         ]
       },
       "SeasonDto": {
@@ -8431,6 +9306,14 @@
           },
           "marketingConsent": {
             "type": "boolean"
+          },
+          "preferredPickMode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPickMode"
+              }
+            ]
           }
         },
         "required": [
@@ -8441,7 +9324,8 @@
           "email",
           "phone",
           "language",
-          "marketingConsent"
+          "marketingConsent",
+          "preferredPickMode"
         ]
       },
       "StaffRole": {
@@ -8598,6 +9482,14 @@
           "marketingConsent": {
             "type": "boolean"
           },
+          "preferredPickMode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPickMode"
+              }
+            ]
+          },
           "claimed": {
             "type": "boolean"
           },
@@ -8614,6 +9506,7 @@
           "phone",
           "language",
           "marketingConsent",
+          "preferredPickMode",
           "claimed",
           "deskProfileHint"
         ]
@@ -8640,6 +9533,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "preferredPickMode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPickMode"
               }
             ]
           }

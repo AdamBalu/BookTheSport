@@ -85,6 +85,7 @@ describe('MeController', () => {
           phone: '+420604123456',
           language: 'cs',
           marketingConsent: false,
+          preferredPickMode: null,
         },
         claimableProfile: false,
         staff: null,
@@ -102,6 +103,7 @@ describe('MeController', () => {
         phone: '+421905123456',
         language: 'en',
         marketingConsent: false,
+        preferredPickMode: null,
       })
     })
 
@@ -333,6 +335,7 @@ describe('MeController', () => {
         phone: '+420601222333',
         language: 'en',
         marketingConsent: true,
+        preferredPickMode: null,
         claimed: false,
         deskProfileHint: false,
       })
@@ -400,6 +403,7 @@ describe('MeController', () => {
         phone: '+420603444555',
         language: 'cs',
         marketingConsent: false,
+        preferredPickMode: null,
         claimed: true,
         deskProfileHint: false,
       })
@@ -483,6 +487,24 @@ describe('MeController', () => {
       const cleared = await api().patch(jih(PROFILE)).set(header).send({ phone: null })
       expect(cleared.body.phone).toBeNull()
       await seedIdentities(db)
+    })
+
+    it('remembers the picker mode for the account (BKG-14), null forgets it', async () => {
+      const header = getAuthHeader('test-customer')
+      const saved = await api().patch(jih(PROFILE)).set(header).send({ preferredPickMode: 'time_slots' }).expect(200)
+      expect(saved.body.preferredPickMode).toBe('time_slots')
+      const me = await api().get(jih(ME_PATH)).set(header).expect(200)
+      expect(me.body.profile.preferredPickMode).toBe('time_slots')
+      const severMe = await api().get(sever(ME_PATH)).set(header).expect(200)
+      expect(severMe.body.profile.preferredPickMode).toBeNull()
+      const kept = await api().patch(jih(PROFILE)).set(header).send({ language: 'cs' }).expect(200)
+      expect(kept.body.preferredPickMode).toBe('time_slots')
+      const forgotten = await api().patch(jih(PROFILE)).set(header).send({ preferredPickMode: null }).expect(200)
+      expect(forgotten.body.preferredPickMode).toBeNull()
+      const wrong = await api().patch(jih(PROFILE)).set(header).send({ preferredPickMode: 'list' }).expect(400)
+      expect(wrong.body.details).toEqual([
+        'preferredPickMode must be one of the following values: calendar, time_slots',
+      ])
     })
 
     it('rejects invalid values and unknown properties', async () => {

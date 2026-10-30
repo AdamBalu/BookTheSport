@@ -1,8 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { IsEnum, IsInt, Max, Min } from 'class-validator'
 
+import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
+import { CancellationBlockEnum } from '../cancellation/cancellation.enum'
+import { NoShowFeeDto } from '../rules/booking-rules.dto'
+import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
+import { MyBookingsScopeEnum } from './my-bookings.enum'
+
+/** The largest fee a cancellation can carry: the order line bound (`sales_order_line_amounts`). */
+const FEE_MAX = 100_000_000
 
 export class BookingParticipantDto {
   /** Raw text (XC-19). */
@@ -37,8 +46,77 @@ export class BookingFeeDto {
   outstandingMinor: number
 }
 
+/** A fee tier of the booking's own policy version, its threshold in minutes before the start. */
+export class CancellationTierPreviewDto {
+  @ApiProperty({ type: 'integer' })
+  beforeStartMinutes: number
+
+  @ApiProperty({ enum: FeeKindEnum, enumName: 'FeeKind' })
+  feeKind: FeeKindEnum
+
+  /** Basis points for `percent`, minor units for `fixed`. */
+  @ApiProperty({ type: 'integer' })
+  feeValue: number
+
+  /** The tier a cancellation now falls into. */
+  @ApiProperty()
+  current: boolean
+}
+
+/** BKG-6: what cancelling now costs, under the booking's own policy version (design §2.4, §4). */
+export class CancellationPreviewDto {
+  @ApiProperty()
+  allowed: boolean
+
+  @ApiProperty({ enum: CancellationBlockEnum, enumName: 'CancellationBlock', nullable: true })
+  reason: CancellationBlockEnum | null
+
+  /** Largest threshold first. */
+  @ApiProperty({ type: [CancellationTierPreviewDto] })
+  tiers: CancellationTierPreviewDto[]
+
+  @ApiProperty({ type: NoShowFeeDto })
+  noShow: NoShowFeeDto
+
+  /** The fee of cancelling now: `POST …/cancel` must quote it as `expectedFeeMinor`. */
+  @ApiProperty({ type: 'integer' })
+  feeMinor: number
+
+  /** What was settled beyond the fee and would go back to `refundTarget`. */
+  @ApiProperty({ type: 'integer' })
+  refundMinor: number
+
+  @ApiProperty({ enum: RefundTargetEnum, enumName: 'RefundTarget' })
+  refundTarget: RefundTargetEnum
+
+  /** The fee is above what was settled: the rest becomes a debt that blocks online booking (BKG-13). */
+  @ApiProperty()
+  becomesDebt: boolean
+
+  /** The start less the largest threshold: cancelling is free until then; null without tiers. */
+  @ApiProperty({ type: Date, nullable: true })
+  freeUntil: Date | null
+}
+
+/** Another court of the same order still taking place (design §18.3): "spolu s Kurt 3". */
+export class BookingSiblingDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  resourceName: string
+}
+
 /** The booker's view of one booking (design §4): the confirmation's answer and the detail. */
 export class MyBookingDto extends BookingWhenDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string
+
+  /** The order's other active courts in display order; empty for one court. */
+  @ApiProperty({ type: [BookingSiblingDto] })
+  siblings: BookingSiblingDto[]
+
   /** The effective status: a hold whose time ran out is `expired`. */
   @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus' })
   status: BookingStatusEnum
@@ -63,7 +141,47 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: String, nullable: true })
   qrToken: string | null
 
+  /** For a booking that is not cancelled or expired; null otherwise. */
+  @ApiProperty({ type: CancellationPreviewDto, nullable: true })
+  cancellation: CancellationPreviewDto | null
+
   /** A `booking_confirmed` e-mail row was written ("Potvrzení jsme poslali na …"; sent by notifications). */
   @ApiProperty()
   emailQueued: boolean
+}
+
+/** A page item of `GET /me/bookings` (design §4): no QR token, no lines. */
+export class MyBookingSummaryDto extends BookingWhenDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string
+
+  @ApiProperty({ type: [BookingSiblingDto] })
+  siblings: BookingSiblingDto[]
+
+  @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus' })
+  status: BookingStatusEnum
+
+  @ApiProperty({ type: 'integer' })
+  totalMinor: number
+
+  @ApiProperty({ type: BookingPaymentDto })
+  payment: BookingPaymentDto
+
+  @ApiProperty({ type: BookingFeeDto, nullable: true })
+  fee: BookingFeeDto | null
+}
+
+export class MyBookingsQuery extends PaginatedQuery {
+  @ApiProperty({ enum: MyBookingsScopeEnum, enumName: 'MyBookingsScope' })
+  @IsEnum(MyBookingsScopeEnum)
+  scope: MyBookingsScopeEnum
+}
+
+/** `POST /me/bookings/:bookingId/cancel`: the fee the customer was shown (409 FEE_CHANGED when it moved). */
+export class CancelBookingDto {
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: FEE_MAX })
+  @IsInt()
+  @Min(0)
+  @Max(FEE_MAX)
+  expectedFeeMinor: number
 }

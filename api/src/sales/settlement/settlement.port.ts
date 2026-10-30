@@ -17,6 +17,11 @@ export const SETTLEMENT = Symbol('SETTLEMENT')
 export interface Settlement {
   /** Minor units settled per order (payments, credit, passes, vouchers, benefit cards); every requested id is a key. */
   settled(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>>
+  /**
+   * Minor units settled per booking of a multi-court order (design §18.5): an order's settlements are allocated to its
+   * bookings in display order, each up to its own line sum. Every requested id is a key.
+   */
+  settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
   /** Σ outstanding due parts past their due time of the profile's orders (BKG-13 debt). */
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** The customer's credit balance (BKG-7 deposit). */
@@ -24,12 +29,17 @@ export interface Settlement {
   /** Returns the amount to the target; 'unsupported' when the target cannot be served yet. */
   refund(
     tx: TenantTx,
-    req: { orderId: string; amountMinor: number; target: RefundTarget },
+    req: { orderId: string; bookingId: string; amountMinor: number; target: RefundTarget },
   ): Promise<'done' | 'unsupported'>
+  /** Whether `refund` would serve this now; read-only (the cancellation preview asks before the customer cancels). */
+  canRefund(
+    tx: TenantTx,
+    req: { orderId: string; bookingId: string; amountMinor: number; target: RefundTarget },
+  ): Promise<boolean>
   /** Hooks in the booking's transaction: the ledger binding posts here. */
   bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void>
   bookingCancelled(
     tx: TenantTx,
-    e: { orderId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
+    e: { orderId: string; bookingId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
   ): Promise<void>
 }

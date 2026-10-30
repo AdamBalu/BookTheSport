@@ -1,23 +1,54 @@
 import { Injectable } from '@nestjs/common'
 
-import { OrderLineKind, Prisma } from '../../../generated/prisma'
+import { DuePartPurpose, FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
 import { BookingStatusValue, effectiveStatus } from '../bookings/booking-status'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
-import { MyBookingDto } from './my-bookings.dto'
+import { CancellationBlockEnum } from '../cancellation/cancellation.enum'
+import { CANCELLATION_SELECT, CancellationBlock, CancellationPreview } from '../cancellation/cancellation.service'
+import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
+import {
+  BookingFeeDto,
+  BookingPaymentDto,
+  CancellationPreviewDto,
+  MyBookingDto,
+  MyBookingSummaryDto,
+} from './my-bookings.dto'
 
-/** What `MyBookingDto` reads of a booking: its place, status, QR, trace, participants and order lines. */
-export const MY_BOOKING_SELECT = {
+/** What a page item reads of a booking: its place, status, price lines and fee due parts. */
+export const MY_BOOKING_SUMMARY_SELECT = {
   ...BOOKING_WHEN_SELECT,
   status: true,
   holdExpiresAt: true,
   payLater: true,
+  orderId: true,
+  orderLines: { select: { kind: true, amountMinor: true }, orderBy: { id: 'asc' } },
+  order: {
+    select: {
+      dueParts: { where: { purpose: DuePartPurpose.fee }, select: { amountMinor: true } },
+      // §18.5: the order's courts, for `siblings` (the other active ones, in court display order).
+      bookings: {
+        select: { id: true, status: true, holdExpiresAt: true, resource: { select: { name: true } } },
+        orderBy: [{ resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
+      },
+    },
+  },
+} satisfies Prisma.BookingSelect
+
+type MyBookingSummaryRow = Prisma.BookingGetPayload<{ select: typeof MY_BOOKING_SUMMARY_SELECT }>
+
+/**
+ * What `MyBookingDto` reads of a booking: the page item's fields, the QR, the trace, the participants, every order line
+ * and what the cancellation preview needs (`CANCELLATION_SELECT`).
+ */
+export const MY_BOOKING_SELECT = {
+  ...CANCELLATION_SELECT,
+  ...MY_BOOKING_SUMMARY_SELECT,
   qrToken: true,
   pricingTrace: true,
-  orderId: true,
   participants: { select: { person: { select: { firstName: true, lastName: true } } }, orderBy: { id: 'asc' } },
   orderLines: {
     select: {
@@ -35,14 +66,17 @@ export const MY_BOOKING_SELECT = {
 
 export type MyBookingRow = Prisma.BookingGetPayload<{ select: typeof MY_BOOKING_SELECT }>
 
-export interface MyBookingExtra {
+export interface MyBookingSummaryExtra {
   timezone: string
   /** `SETTLEMENT.settled` of the booking's order. */
   settledMinor: number
-  /** What is still owed of the booking's fees; 0 without fees. */
-  feeOutstandingMinor: number
-  emailQueued: boolean
   now: Date
+}
+
+export interface MyBookingExtra extends MyBookingSummaryExtra {
+  /** `CancellationService.preview`: null for a cancelled or expired booking. */
+  preview: CancellationPreview | null
+  emailQueued: boolean
 }
 
 const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
@@ -62,8 +96,18 @@ const LINE_KINDS: Partial<Record<OrderLineKind, BookingLineKindEnum>> = {
   cancellation_fee: BookingLineKindEnum.CANCELLATION_FEE,
   no_show_fee: BookingLineKindEnum.NO_SHOW_FEE,
 }
+const FEE_KINDS: Record<FeeKind, FeeKindEnum> = { percent: FeeKindEnum.PERCENT, fixed: FeeKindEnum.FIXED }
+const REFUND_TARGETS: Record<RefundTarget, RefundTargetEnum> = {
+  credit: RefundTargetEnum.CREDIT,
+  original_method: RefundTargetEnum.ORIGINAL_METHOD,
+}
+const BLOCKS: Record<CancellationBlock, CancellationBlockEnum> = {
+  started: CancellationBlockEnum.STARTED,
+  not_active: CancellationBlockEnum.NOT_ACTIVE,
+  refund_unavailable: CancellationBlockEnum.REFUND_UNAVAILABLE,
+}
 const PRICE_KINDS: readonly OrderLineKind[] = [OrderLineKind.court_time, OrderLineKind.surcharge, OrderLineKind.add_on]
-const FEE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
+const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 /** The statuses whose booking still takes place: the QR code is shown for them while upcoming (CHK-1). */
 const QR_STATUSES: readonly BookingStatusEnum[] = [
   BookingStatusEnum.CONFIRMED_UNPAID,
@@ -71,22 +115,65 @@ const QR_STATUSES: readonly BookingStatusEnum[] = [
   BookingStatusEnum.CHECKED_IN,
 ]
 
+/** A sibling is active while it is not cancelled or expired (design §2.1, §18.3). */
+const blocksSiblingTime = (status: BookingStatusValue): boolean => status !== 'cancelled' && status !== 'expired'
+
 const sum = (lines: readonly { amountMinor: number }[]): number => lines.reduce((total, l) => total + l.amountMinor, 0)
+
+/** The page item's money: the booking's own price, what was settled of it, and its fees. */
+interface Money {
+  totalMinor: number
+  payment: BookingPaymentDto
+  fee: BookingFeeDto | null
+}
 
 @Injectable()
 export class MyBookingsMapper {
   constructor(private readonly bookings: BookingsMapper) {}
 
+  mapMyBookingSummaryToDto(row: MyBookingSummaryRow, extra: MyBookingSummaryExtra): MyBookingSummaryDto {
+    return {
+      ...this.bookings.mapBookingWhen(row, extra.timezone),
+      status: STATUSES[effectiveStatus(row, extra.now)],
+      ...this.orderOf(row, extra.now),
+      ...this.moneyOf(row, extra.settledMinor),
+    }
+  }
+
+  mapArrayMyBookingSummaryToDto(
+    rows: readonly MyBookingSummaryRow[],
+    extra: Omit<MyBookingSummaryExtra, 'settledMinor'> & { settledByBooking: ReadonlyMap<string, number> },
+  ): MyBookingSummaryDto[] {
+    return rows.map((row) =>
+      this.mapMyBookingSummaryToDto(row, { ...extra, settledMinor: extra.settledByBooking.get(row.id) ?? 0 }),
+    )
+  }
+
   mapMyBookingToDto(row: MyBookingRow, extra: MyBookingExtra): MyBookingDto {
     const status = STATUSES[effectiveStatus(row, extra.now)]
-    const totalMinor = sum(row.orderLines.filter((line) => PRICE_KINDS.includes(line.kind)))
-    const fees = row.orderLines.filter((line) => FEE_KINDS.includes(line.kind))
-    const settledMinor = Math.min(extra.settledMinor, totalMinor)
     return {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
       status,
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
+      ...this.orderOf(row, extra.now),
+      ...this.moneyOf(row, extra.settledMinor),
+      qrToken: QR_STATUSES.includes(status) && row.endsAt > extra.now ? row.qrToken : null,
+      cancellation: extra.preview === null ? null : this.mapPreviewToDto(extra.preview),
+      emailQueued: extra.emailQueued,
+    }
+  }
+
+  /**
+   * What was settled covers the booking's own price first, then its fees; the fee due parts are what the settlement
+   * does not cover of the fees (a fee taken from a payment has none).
+   */
+  private moneyOf(row: MyBookingSummaryRow, settled: number): Money {
+    const totalMinor = sum(row.orderLines.filter((line) => PRICE_KINDS.includes(line.kind)))
+    const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
+    const settledMinor = Math.min(settled, totalMinor)
+    const feeOutstandingMinor = Math.max(0, sum(row.order.dueParts) - (settled - settledMinor))
+    return {
       totalMinor,
       payment: {
         // A total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0).
@@ -100,9 +187,36 @@ export class MyBookingsMapper {
         settledMinor,
         outstandingMinor: totalMinor - settledMinor,
       },
-      fee: fees.length === 0 ? null : { amountMinor: sum(fees), outstandingMinor: extra.feeOutstandingMinor },
-      qrToken: QR_STATUSES.includes(status) && row.endsAt > extra.now ? row.qrToken : null,
-      emailQueued: extra.emailQueued,
+      fee: fees.length === 0 ? null : { amountMinor: sum(fees), outstandingMinor: feeOutstandingMinor },
+    }
+  }
+
+  /** §18.3: the booking's order and its other courts still taking place (a stale hold is expired, so not one). */
+  private orderOf(row: MyBookingSummaryRow, now: Date): Pick<MyBookingSummaryDto, 'orderId' | 'siblings'> {
+    return {
+      orderId: row.orderId,
+      siblings: row.order.bookings
+        .filter((b) => b.id !== row.id && blocksSiblingTime(effectiveStatus(b, now)))
+        .map((b) => ({ id: b.id, resourceName: b.resource.name })),
+    }
+  }
+
+  private mapPreviewToDto(preview: CancellationPreview): CancellationPreviewDto {
+    return {
+      allowed: preview.allowed,
+      reason: preview.reason === null ? null : BLOCKS[preview.reason],
+      tiers: preview.tiers.map((tier) => ({
+        beforeStartMinutes: tier.beforeStartMinutes,
+        feeKind: FEE_KINDS[tier.feeKind],
+        feeValue: tier.feeValue,
+        current: tier.current,
+      })),
+      noShow: { feeKind: FEE_KINDS[preview.noShow.feeKind], feeValue: preview.noShow.feeValue },
+      feeMinor: preview.feeMinor,
+      refundMinor: preview.refundMinor,
+      refundTarget: REFUND_TARGETS[preview.refundTarget],
+      becomesDebt: preview.becomesDebt,
+      freeUntil: preview.freeUntil,
     }
   }
 

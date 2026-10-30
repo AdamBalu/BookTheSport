@@ -31,7 +31,7 @@ import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlem
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { MAX_LIVE_HOLDS } from '../config'
 import { MyBookingDto } from '../me/my-bookings.dto'
-import { MY_BOOKING_SELECT, MyBookingsMapper } from '../me/my-bookings.mapper'
+import { MyBookingsService } from '../me/my-bookings.service'
 import { outboxRow } from '../outbox/outbox'
 import { rethrowBookingOverlap, slotTaken } from './booking-overlap'
 import { effectiveStatus, INACTIVE_STATUSES } from './booking-status'
@@ -109,7 +109,7 @@ export class BookingsService {
     private readonly consents: ConsentService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly mapper: BookingsMapper,
-    private readonly myBookingsMapper: MyBookingsMapper,
+    private readonly myBookings: MyBookingsService,
   ) {}
 
   /** `POST /bookings` (design §5.2 steps 1–10). */
@@ -282,7 +282,7 @@ export class BookingsService {
       skipDuplicates: true,
     })
     await this.settlement.bookingConfirmed(tx, { orderId: booking.orderId, totalMinor: quote.totalMinor })
-    return this.myBooking(booking.id, now)
+    return this.myBookings.toDto(booking.id, now)
   }
 
   /**
@@ -477,22 +477,6 @@ export class BookingsService {
     })
     if (!booking) throw bookingNotFound()
     return booking
-  }
-
-  private async myBooking(bookingId: string, now: Date): Promise<MyBookingDto> {
-    const tx = this.txHost.tx
-    const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: MY_BOOKING_SELECT })
-    const settled = await this.settlement.settled(tx, [row.orderId])
-    const emailQueued = await tx.notificationOutbox.count({
-      where: { dedupeKey: `${NotificationKind.booking_confirmed}:${row.id}` },
-    })
-    return this.myBookingsMapper.mapMyBookingToDto(row, {
-      timezone: this.centre().timezone,
-      settledMinor: settled.get(row.orderId) ?? 0,
-      feeOutstandingMinor: 0,
-      emailQueued: emailQueued > 0,
-      now,
-    })
   }
 
   private confirmedRow(profile: { id: string; centreId: string; language: Language }, bookingId: string, now: Date) {

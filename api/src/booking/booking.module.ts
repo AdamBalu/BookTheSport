@@ -17,10 +17,18 @@ import { BookingsService } from './bookings/bookings.service'
 import { BookingCheckoutService } from './bookings/checkout.service'
 import { BookingEligibilityService } from './bookings/eligibility.service'
 import { HoldExpiryService } from './bookings/hold-expiry.service'
+import { CancellationService } from './cancellation/cancellation.service'
+import { BookingCallerService } from './me/booking-caller.service'
+import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
+import { MyBookingsService } from './me/my-bookings.service'
+import { MyOrdersController } from './me/my-orders.controller'
 import { BookingRulesController } from './rules/booking-rules.controller'
 import { BookingRulesMapper } from './rules/booking-rules.mapper'
 import { BookingRulesService } from './rules/booking-rules.service'
+import { WatchesController } from './watches/watches.controller'
+import { WatchesMapper } from './watches/watches.mapper'
+import { WatchesService } from './watches/watches.service'
 
 /**
  * Customer booking (customer-booking design: BKG-1–18, XC-7, XC-12, PRC-7). T1 lands the foundations: the schema, the
@@ -31,7 +39,14 @@ import { BookingRulesService } from './rules/booking-rules.service'
  */
 @Module({
   imports: [AuditModule, AuthModule, CatalogueModule, CustomerModule, PricingModule, SalesModule, TenancyModule],
-  controllers: [BookingAvailabilityController, BookingsController, BookingRulesController],
+  controllers: [
+    BookingAvailabilityController,
+    BookingsController,
+    BookingRulesController,
+    MyBookingsController,
+    MyOrdersController,
+    WatchesController,
+  ],
   providers: [
     BookingEligibilityService,
     BookingCheckoutService,
@@ -44,6 +59,11 @@ import { BookingRulesService } from './rules/booking-rules.service'
     ConfigScope,
     BookingRulesService,
     BookingRulesMapper,
+    BookingCallerService,
+    MyBookingsService,
+    CancellationService,
+    WatchesService,
+    WatchesMapper,
   ],
 })
 export class BookingModule {}

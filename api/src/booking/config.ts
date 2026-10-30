@@ -21,3 +21,16 @@ export const MAX_LIVE_HOLDS = 4
 // The centre's booking rules (customer-booking T4): reception reads them, the centre admin saves them.
 export const BOOKING_RULES_TAG = 'booking-rules'
 export const RULES_PATH = 'rules'
+
+// My bookings, cancellation and watches (customer-booking T5).
+export const MY_BOOKINGS_PATH = 'me/bookings'
+export const MY_BOOKINGS_TAG = 'my-bookings'
+export const CANCEL_PATH = 'cancel'
+export const CALENDAR_PATH = 'calendar.ics'
+export const BOOKING_WATCHES_TAG = 'booking-watches'
+export const WATCHES_PATH = 'watches'
+export const WATCH_PARAM = 'watchId'
+
+// Multi-court orders (customer-booking design §18.3): the order's calendar file (T5); T3b adds the order routes.
+export const MY_ORDERS_PATH = 'me/orders'
+export const ORDER_PARAM = 'orderId'

@@ -501,6 +501,13 @@ describe('Booking foundations (customer-booking T1)', () => {
         [LIST, 0],
       ])
       expect(await inJih((tx) => settlement.settled(tx, []))).toEqual(new Map())
+      // Design §18.5: per booking, the same rule (a booking's own price lines once it reached confirmed_paid).
+      const byBooking = await inJih((tx) => settlement.settledByBooking(tx, [unpaid.bookingId, paid.bookingId]))
+      expect([...byBooking.entries()]).toEqual([
+        [unpaid.bookingId, 0],
+        [paid.bookingId, 45_000],
+      ])
+      expect(await inJih((tx) => settlement.settledByBooking(tx, []))).toEqual(new Map())
     })
 
     it('owes only fee due parts past due, less what their order settled; charge parts never count', async () => {
@@ -545,11 +552,24 @@ describe('Booking foundations (customer-booking T1)', () => {
     it('holds no credit, refuses every refund of money and posts nothing', async () => {
       await inJih(async (tx) => {
         expect(await settlement.creditBalance(tx, CUSTOMER)).toBe(0)
-        expect(await settlement.refund(tx, { orderId: LIST, amountMinor: 1, target: 'credit' })).toBe('unsupported')
-        expect(await settlement.refund(tx, { orderId: LIST, amountMinor: 0, target: 'credit' })).toBe('done')
+        expect(await settlement.refund(tx, { orderId: LIST, bookingId: LIST, amountMinor: 1, target: 'credit' })).toBe(
+          'unsupported',
+        )
+        expect(await settlement.refund(tx, { orderId: LIST, bookingId: LIST, amountMinor: 0, target: 'credit' })).toBe(
+          'done',
+        )
+        const ask = (amountMinor: number) =>
+          settlement.canRefund(tx, { orderId: LIST, bookingId: LIST, amountMinor, target: 'credit' })
+        expect([await ask(1), await ask(0)]).toEqual([false, true])
         await expect(settlement.bookingConfirmed(tx, { orderId: LIST, totalMinor: 1 })).resolves.toBeUndefined()
         await expect(
-          settlement.bookingCancelled(tx, { orderId: LIST, feeMinor: 0, refundMinor: 0, feeDuePartId: null }),
+          settlement.bookingCancelled(tx, {
+            orderId: LIST,
+            bookingId: LIST,
+            feeMinor: 0,
+            refundMinor: 0,
+            feeDuePartId: null,
+          }),
         ).resolves.toBeUndefined()
       })
     })

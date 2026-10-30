@@ -596,6 +596,8 @@ describe('BookingsController', () => {
       expect(res.body).toEqual({
         id: heldBooking.id,
         status: 'confirmed_unpaid',
+        orderId: expect.any(String),
+        siblings: [],
         ...KURT_1_AT_19,
         participants: [{ firstName: 'Jana', lastName: 'Nováková' }],
         lines: [
@@ -626,6 +628,18 @@ describe('BookingsController', () => {
         payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 37000 },
         fee: null,
         qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+        // T5: jih's default policy here (no tiers, no-show 0 %): cancelling is free.
+        cancellation: {
+          allowed: true,
+          reason: null,
+          tiers: [],
+          noShow: { feeKind: 'percent', feeValue: 0 },
+          feeMinor: 0,
+          refundMinor: 0,
+          refundTarget: 'credit',
+          becomesDebt: false,
+          freeUntil: null,
+        },
         emailQueued: true,
       })
       const accountId = await accountIdOf(db, 'test-customer')

@@ -1,13 +1,18 @@
 import { Injectable } from '@nestjs/common'
 
-import { ConsentRecord, CustomerProfile, Language, Person, UserAccount } from '../../generated/prisma'
+import { BookingPickMode, ConsentRecord, CustomerProfile, Language, Person, UserAccount } from '../../generated/prisma'
 import { ActorContext } from '../auth/authorization/actor-context.store'
 import { StaffAccess } from '../auth/authorization/staff-access.reader'
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
 import { LanguageEnum } from '../centre/centre-context.enum'
 import { MeDto, MeStaffDto, MyProfileCreatedDto, MyProfileDto } from './me.dto'
+import { PreferredPickModeEnum } from './me.enum'
 
 const LANGUAGES: Record<Language, LanguageEnum> = { cs: LanguageEnum.CS, en: LanguageEnum.EN }
+const PICK_MODES: Record<BookingPickMode, PreferredPickModeEnum> = {
+  calendar: PreferredPickModeEnum.CALENDAR,
+  time_slots: PreferredPickModeEnum.TIME_SLOTS,
+}
 
 /** A profile with its `self` person and its latest marketing consent (if any), as `MeService` loads it. */
 export type ProfileWithSelf = CustomerProfile & {
@@ -54,6 +59,7 @@ export class MeMapper {
       phone: profile.phoneE164,
       language: LANGUAGES[profile.language],
       marketingConsent: profile.consents[0]?.granted ?? false,
+      preferredPickMode: profile.preferredPickMode === null ? null : PICK_MODES[profile.preferredPickMode],
     }
   }
 
@@ -68,6 +74,7 @@ export class MeMapper {
       phone: dto.phone,
       language: dto.language,
       marketingConsent: dto.marketingConsent,
+      preferredPickMode: dto.preferredPickMode,
       claimed: extra.claimed,
       deskProfileHint: extra.deskProfileHint,
     }

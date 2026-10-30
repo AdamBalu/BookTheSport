@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ConsentKind, Language, PersonRelation, Prisma } from '../../generated/prisma'
+import { BookingPickMode, ConsentKind, Language, PersonRelation, Prisma } from '../../generated/prisma'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { LanguageEnum } from '../centre/centre-context.enum'
@@ -17,10 +17,15 @@ import { TenantDb } from '../tenancy/tenant-db.service'
 import { ConsentService } from './consent.service'
 import { LIVE_PROFILE } from './live-profile'
 import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyProfileDto } from './me.dto'
+import { PreferredPickModeEnum } from './me.enum'
 import { MeMapper, ProfileWithSelf } from './me.mapper'
 import { normalizePhone, phoneRegionFor } from './phone'
 
 const LANGUAGES: Record<LanguageEnum, Language> = { [LanguageEnum.CS]: Language.cs, [LanguageEnum.EN]: Language.en }
+const PICK_MODES: Record<PreferredPickModeEnum, BookingPickMode> = {
+  [PreferredPickModeEnum.CALENDAR]: BookingPickMode.calendar,
+  [PreferredPickModeEnum.TIME_SLOTS]: BookingPickMode.time_slots,
+}
 
 /** The `self` person and the latest marketing consent: what `MyProfileDto` shows. */
 const PROFILE_INCLUDE = {
@@ -166,6 +171,9 @@ export class MeService {
       data: {
         ...phone,
         ...(body.language === undefined ? {} : { language: LANGUAGES[body.language] }),
+        ...(body.preferredPickMode === undefined
+          ? {}
+          : { preferredPickMode: body.preferredPickMode === null ? null : PICK_MODES[body.preferredPickMode] }),
         updatedBy: accountId,
       },
     })

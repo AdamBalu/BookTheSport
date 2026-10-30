@@ -1,11 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsBoolean, IsEnum, IsIn, IsString, Length } from 'class-validator'
+import { IsBoolean, IsEnum, IsIn, IsString, Length, ValidateIf } from 'class-validator'
 
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
 import { LanguageEnum } from '../centre/centre-context.enum'
 import { IsStringOrNull } from '../common/validation/is-string-or-null.decorator'
 import { NotRequired } from '../common/validation/not-required.decorator'
 import { CustomerNameReqDto, NAME_MAX, NAME_MIN, PHONE_MAX } from './customer.dto'
+import { PreferredPickModeEnum } from './me.enum'
 
 export class MeAccountDto {
   @ApiProperty()
@@ -49,6 +50,10 @@ export class MyProfileDto {
 
   @ApiProperty()
   marketingConsent: boolean
+
+  /** BKG-14: the picker's mode remembered for the account across devices; null until the customer switches. */
+  @ApiProperty({ enum: PreferredPickModeEnum, enumName: 'BookingPickMode', nullable: true })
+  preferredPickMode: PreferredPickModeEnum | null
 }
 
 export class MyProfileCreatedDto extends MyProfileDto {
@@ -142,6 +147,13 @@ export class UpdateMyProfileDto {
   @NotRequired()
   @IsEnum(LanguageEnum)
   language?: LanguageEnum
+
+  /** BKG-14: the picker's mode to remember; null forgets it (the activity's default applies). */
+  @ApiProperty({ enum: PreferredPickModeEnum, enumName: 'BookingPickMode', required: false, nullable: true })
+  @NotRequired()
+  @ValidateIf((_dto: UpdateMyProfileDto, value: unknown) => value !== null)
+  @IsEnum(PreferredPickModeEnum)
+  preferredPickMode?: PreferredPickModeEnum | null
 }
 
 export class MarketingConsentReqDto {

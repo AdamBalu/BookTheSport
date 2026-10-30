@@ -1,0 +1,194 @@
+import { HttpStatus, Inject, Injectable, StreamableFile } from '@nestjs/common'
+import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { BookingEventKind, BookingOrigin, BookingStatus, NotificationKind, Prisma } from '../../../generated/prisma'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
+import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
+import { BookingCaller, BookingCallerService } from './booking-caller.service'
+import { bookingsIcs } from './ics'
+import { CancelBookingDto, MyBookingDto, MyBookingsQuery, MyBookingSummaryDto } from './my-bookings.dto'
+import { MyBookingsScopeEnum } from './my-bookings.enum'
+import { MY_BOOKING_SELECT, MY_BOOKING_SUMMARY_SELECT, MyBookingsMapper } from './my-bookings.mapper'
+
+/** The statuses of a booking that still takes place (design §2.1 "upcoming", with `endsAt > now`). */
+const TAKING_PLACE: readonly BookingStatus[] = [
+  BookingStatus.confirmed_unpaid,
+  BookingStatus.confirmed_paid,
+  BookingStatus.checked_in,
+]
+
+const ICS_TYPE = 'text/calendar; charset=utf-8'
+
+const bookingNotFound = () =>
+  new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The booking was not found.')
+const orderNotFound = () => new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The order was not found.')
+
+/** Upcoming (design §2.1): active, not held, not imported history, and not over yet. */
+const upcomingWhere = (now: Date): Prisma.BookingWhereInput => ({
+  status: { in: [...TAKING_PLACE] },
+  origin: { not: BookingOrigin.imported_history },
+  endsAt: { gt: now },
+})
+
+/** Past: the rest, less the live holds (still at checkout) and the holds the customer released (architect's call 9). */
+const pastWhere = (now: Date): Prisma.BookingWhereInput => ({
+  AND: [
+    { NOT: upcomingWhere(now) },
+    { NOT: { status: BookingStatus.held, holdExpiresAt: { gt: now } } },
+    { events: { none: { kind: BookingEventKind.hold_released } } },
+  ],
+})
+
+/**
+ * The customer's own bookings (design §5.3; BKG-11, CHK-1): the lists, the detail with its cancellation preview, the
+ * cancellation and the `.ics`. Every by-id read is the caller's own booking: another customer's id is as unknown as a
+ * made-up one (404, XC-3). Reads and the cancellation run in the request's tenant transaction.
+ */
+@Injectable()
+export class MyBookingsService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly callers: BookingCallerService,
+    private readonly cancellation: CancellationService,
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly mapper: MyBookingsMapper,
+  ) {}
+
+  /** `GET /me/bookings`: upcoming by start ascending, past by start descending; one snapshot for the page and total. */
+  @Transactional()
+  async getAll(query: MyBookingsQuery): Promise<{ data: MyBookingSummaryDto[]; total: number }> {
+    const tx = this.txHost.tx
+    const now = new Date()
+    const caller = await this.callers.require()
+    const upcoming = query.scope === MyBookingsScopeEnum.UPCOMING
+    const where = { bookerProfileId: caller.profileId, ...(upcoming ? upcomingWhere(now) : pastWhere(now)) }
+    const direction = upcoming ? 'asc' : 'desc'
+    const rows = await tx.booking.findMany({
+      where,
+      select: MY_BOOKING_SUMMARY_SELECT,
+      // Courts of one order sit side by side: same start, then court display order (§18.6).
+      orderBy: [{ startsAt: direction }, { resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }, { id: direction }],
+      take: query.pageSize,
+      skip: query.pageNumber * query.pageSize,
+    })
+    const total = await tx.booking.count({ where })
+    const settledByBooking = await this.settlement.settledByBooking(
+      tx,
+      rows.map((row) => row.id),
+    )
+    const timezone = this.callers.centre().timezone
+    return { data: this.mapper.mapArrayMyBookingSummaryToDto(rows, { timezone, settledByBooking, now }), total }
+  }
+
+  /** `GET /me/bookings/:bookingId`: the detail with its effective status and cancellation preview. */
+  async get(bookingId: string): Promise<MyBookingDto> {
+    const caller = await this.callers.require()
+    await this.ownBooking(caller, bookingId)
+    return this.toDto(bookingId, new Date())
+  }
+
+  /** `POST /me/bookings/:bookingId/cancel` (design §5.3): the cancellation, then the booking as it now is. */
+  @Transactional()
+  async cancel(bookingId: string, body: CancelBookingDto): Promise<MyBookingDto> {
+    const tx = this.txHost.tx
+    const now = new Date()
+    const caller = await this.callers.require()
+    const row = await tx.booking.findFirst({
+      where: { id: bookingId, bookerProfileId: caller.profileId },
+      select: CANCELLATION_SELECT,
+    })
+    if (!row) throw bookingNotFound()
+    await this.cancellation.cancel(tx, row, {
+      caller,
+      expectedFeeMinor: body.expectedFeeMinor,
+      timezone: this.callers.centre().timezone,
+      now,
+    })
+    return this.toDto(bookingId, now)
+  }
+
+  /**
+   * `GET /me/bookings/:bookingId/calendar.ics`: only for an upcoming booking (else 404, like a foreign id). The file's
+   * headers are set only on success, so an error still answers JSON.
+   */
+  getCalendar(bookingId: string): Promise<StreamableFile> {
+    return this.calendarOf({ id: bookingId }, bookingNotFound)
+  }
+
+  /**
+   * `GET /me/orders/:orderId/calendar.ics` (design §18.3): one file with a `VEVENT` per upcoming booking of the caller's
+   * own order, in court display order; none (or another customer's order) → 404.
+   */
+  getOrderCalendar(orderId: string): Promise<StreamableFile> {
+    return this.calendarOf({ orderId }, orderNotFound)
+  }
+
+  private async calendarOf(scope: Prisma.BookingWhereInput, notFound: () => AppException): Promise<StreamableFile> {
+    const tx = this.txHost.tx
+    const now = new Date()
+    const caller = await this.callers.require()
+    const bookings = await tx.booking.findMany({
+      where: { ...scope, bookerProfileId: caller.profileId, ...upcomingWhere(now) },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        activity: { select: { name: true } },
+        resource: { select: { name: true } },
+      },
+      orderBy: [{ startsAt: 'asc' }, { resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
+    })
+    if (bookings.length === 0) throw notFound()
+    const site = await tx.centreSite.findFirst({
+      select: { addressStreet: true, addressPostalCode: true, addressCity: true, addressNote: true },
+    })
+    const city = [site?.addressPostalCode, site?.addressCity].filter((part) => part).join(' ')
+    const ics = bookingsIcs(
+      {
+        centreSlug: this.callers.centre().slug,
+        addressLines: [site?.addressStreet ?? '', city, site?.addressNote ?? ''],
+        events: bookings.map((booking) => ({
+          id: booking.id,
+          activityName: booking.activity.name,
+          resourceName: booking.resource.name,
+          startsAt: booking.startsAt,
+          endsAt: booking.endsAt,
+        })),
+      },
+      now,
+    )
+    return new StreamableFile(Buffer.from(ics, 'utf8'), {
+      type: ICS_TYPE,
+      disposition: 'attachment; filename="booking.ics"',
+    })
+  }
+
+  /** The booker's view of a booking (the detail, the confirmation's and the cancellation's answer). */
+  async toDto(bookingId: string, now: Date): Promise<MyBookingDto> {
+    const tx = this.txHost.tx
+    const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: MY_BOOKING_SELECT })
+    const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
+    const emailQueued = await tx.notificationOutbox.count({
+      where: { dedupeKey: `${NotificationKind.booking_confirmed}:${row.id}` },
+    })
+    return this.mapper.mapMyBookingToDto(row, {
+      timezone: this.callers.centre().timezone,
+      settledMinor,
+      preview: await this.cancellation.preview(tx, row, settledMinor, now),
+      emailQueued: emailQueued > 0,
+      now,
+    })
+  }
+
+  private async ownBooking(caller: BookingCaller, bookingId: string): Promise<void> {
+    const booking = await this.txHost.tx.booking.findFirst({
+      where: { id: bookingId, bookerProfileId: caller.profileId },
+      select: { id: true },
+    })
+    if (!booking) throw bookingNotFound()
+  }
+}

@@ -19,3 +19,9 @@ export function overlapsWatch(part: WatchPartName, window: WatchWindow): boolean
   const { startMinute, endMinute } = WINDOWS[part]
   return window.startMinute < endMinute && window.endMinute > startMinute
 }
+
+/** Whether a start at `minute` of the watched day lies in the part's window (a watch is needed only without one). */
+export function startsInWatch(part: WatchPartName, minute: number): boolean {
+  const { startMinute, endMinute } = WINDOWS[part]
+  return minute >= startMinute && minute < endMinute
+}

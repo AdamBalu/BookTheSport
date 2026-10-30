@@ -31,6 +31,9 @@ const HOLD_SELECT = {
 
 type HoldRow = Prisma.BookingGetPayload<{ select: typeof HOLD_SELECT }>
 
+/** What telling the watchers reads of a booking whose time became free. */
+type FreedRow = Pick<HoldRow, 'id' | 'centreId' | 'bookerProfileId' | 'resourceId' | 'startsAt' | 'endsAt'>
+
 /** How one hold ends: why, by whom, and who is told. */
 export interface HoldEnd {
   /** `status_changed` when it timed out; `hold_released` when the customer let it go (hidden from history). */
@@ -134,8 +137,11 @@ export class HoldExpiryService {
     return true
   }
 
-  /** BKG-16: the live watches of other profiles on the freed time's day, for the activities its resource serves. */
-  private async notifyWatchers(tx: TenantTx, hold: HoldRow, timezone: string, now: Date): Promise<void> {
+  /**
+   * BKG-16: the live watches of other profiles on the freed time's day, for the activities its resource serves; the
+   * cancellation calls it too (design §2.8), in its own transaction.
+   */
+  async notifyWatchers(tx: TenantTx, hold: FreedRow, timezone: string, now: Date): Promise<void> {
     const start = localPartsOf(hold.startsAt, timezone)
     const end = localPartsOf(hold.endsAt, timezone)
     const endMinute = end.date === start.date ? end.minute : end.minute + DAY_MINUTES
