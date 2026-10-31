@@ -3,6 +3,8 @@ node_modules/
 dist/
 build/
 coverage/
+# ...but this is source: the pure benefit-card arithmetic (benefit-cards design §2.3)
+!api/src/benefit-cards/coverage/
 *.tsbuildinfo
 
 # Local env files — committed templates are .example.env and api/test/config/.env.test
