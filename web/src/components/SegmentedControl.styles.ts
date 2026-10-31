@@ -46,7 +46,8 @@ export const Segment = styled(ButtonBase)(({ theme }) => ({
   whiteSpace: 'nowrap',
   color: theme.vars.palette.text.secondary,
   ...pressable(),
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  // A touch screen keeps :hover on the last tapped segment, in the selected segment's colour.
+  '@media (hover: hover)': { '&:hover': { backgroundColor: theme.vars.palette.accentTint } },
   '&[aria-checked="true"]': {
     backgroundColor: theme.vars.palette.accentTint,
     color: theme.vars.palette.accentStrong,
