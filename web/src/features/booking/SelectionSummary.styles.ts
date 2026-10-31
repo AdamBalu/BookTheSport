@@ -1,9 +1,10 @@
 import { ButtonBase } from '@mui/material'
 import { styled, type Theme } from '@mui/material/styles'
 
-import { enterAnimation, motion, pressable, sizeMorph } from 'src/app/motion'
+import { enterAnimation, motion, ms, pressable, reducedMotionQuery, sizeMorph } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { FLOAT_REACH } from 'src/components/floatingRoom'
 import { TOAST_FLOOR } from 'src/components/toastFloor'
 
 import { DENSE } from './DayColumn.styles'
@@ -31,6 +32,8 @@ export const Dock = styled('section', { shouldForwardProp: (prop) => prop !== 'c
     // Above the tab bar when there is one (its height is the toast floor), else above the screen's edge.
     bottom: `calc(var(${TOAST_FLOOR}, 0px) + ${px(booking.dockFloat)})`,
     zIndex: booking.dockLayer,
+    // It stops short of the court map's window, which floats from 1000 px (T29).
+    marginRight: `max(0px, var(${FLOAT_REACH}, 0px) - ${theme.spacing(12)})`,
   }),
   [theme.breakpoints.up('md')]: { padding: theme.spacing(8, layout.section) },
 }))
@@ -126,17 +129,18 @@ export const BarEnd = styled('div')(({ theme }) => ({
 const barWidth = (theme: Theme) => `min(${px(calendar.floatWidth)}, calc(100vw - ${theme.spacing(layout.card * 2)}))`
 
 // owner 2026-10-31: from 1280 px the summary floats at the viewport's bottom centre; the pill and the bar centre in it.
+// It leaves the centre only as far as the court map's window requires (T28).
 export const Floating = styled('div')(({ theme }) => ({
   position: 'fixed',
-  left: 0,
-  right: 0,
-  marginInline: 'auto',
+  right: `max((100% - ${barWidth(theme)}) / 2, var(${FLOAT_REACH}, 0px))`,
   bottom: px(calendar.floatBottom),
   zIndex: booking.dockLayer,
   display: 'flex',
   justifyContent: 'center',
   width: barWidth(theme),
   pointerEvents: 'none',
+  transition: `right ${ms(mockupTokens.courtMap.windowMorph)} ${motion.ease}`,
+  [`@media ${reducedMotionQuery}`]: { transition: 'none' },
 }))
 
 // The box the customer sees. It takes the measured size of what it holds, so the pill grows into the bar and the bar

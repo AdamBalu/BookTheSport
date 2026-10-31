@@ -20,8 +20,11 @@ import {
   PanelPopper,
   SheetClear,
 } from './CourtMap.styles'
+import { CourtMapWindow } from './CourtMapWindow'
+import { MapScroll } from './CourtPicker.styles'
 import { CourtTiles } from './CourtTiles'
 import { useCourtHighlight } from './useCourtHighlight'
+import { useFloatingMap, useMapOpen } from './useFloatingMap'
 
 import type { CourtPicks } from './useCourtPicks'
 import type { BookingActivityDto } from 'src/api/model'
@@ -40,13 +43,17 @@ const STAY_IN_VIEW = [
 ]
 
 // screen-booking-calendar T12, T26, T27: Kalendář's map, a schematic of the activity's courts. Its tiles are the picks
-// Časy uses too. They mark their courts in the calendar until toggled off or cleared, whatever closes the map, so the
-// button says while any are on, and clears them from beside itself. From 600 px the panel leaves the page usable and the
-// pointer previews in both directions; on a phone it is a sheet, and closing it brings the last court picked into view.
+// Časy uses too. They mark their courts in the calendar until toggled off or cleared, whatever closes the map. From 1000 px
+// it is the floating window, minimised by default as the courts are already rows; below that a button says while any are
+// on and clears them from beside itself, from 600 px the panel leaves the page usable and the pointer previews in both
+// directions; on a phone it is a sheet, and closing it brings the last court picked into view.
 export const CourtMap = ({ activity, date, picks }: CourtMapProps) => {
   const { t } = useTranslation()
   const sheet = useSheetLayout()
-  const [open, setOpen] = useState(false)
+  const windowed = useFloatingMap()
+  const [windowOpen, setWindowOpen] = useMapOpen('calendar', false)
+  const [popupOpen, setOpen] = useState(false)
+  const open = windowed ? windowOpen : popupOpen
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const slots = useBookingAvailabilityGetSlots(
     { activityId: activity.id, date, minutes: activity.defaultMinutes },
@@ -55,6 +62,7 @@ export const CourtMap = ({ activity, date, picks }: CourtMapProps) => {
   const courts = slots.data?.resources
   const on = courts ? picks.ids.filter((id) => courts.some((court) => court.id === id)) : picks.ids
   const floating = open && !sheet
+  const popup = floating && !windowed
   const style = useCourtHighlight({ active: floating, kept: on, preview: true })
 
   // After the sheet's own effects in the same commit: they give focus back to the map button, which scrolls to it.
@@ -66,7 +74,7 @@ export const CourtMap = ({ activity, date, picks }: CourtMapProps) => {
   }, [open, sheet])
 
   useEffect(() => {
-    if (!floating) return
+    if (!popup) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       anchor?.focus()
@@ -76,7 +84,7 @@ export const CourtMap = ({ activity, date, picks }: CourtMapProps) => {
     return () => {
       document.removeEventListener('keydown', onKey)
     }
-  }, [floating, anchor])
+  }, [popup, anchor])
 
   const close = () => {
     setOpen(false)
@@ -103,6 +111,16 @@ export const CourtMap = ({ activity, date, picks }: CourtMapProps) => {
     </MapBody>
   )
   const clearInSurface = on.length > 0 && <ClearButton onClick={picks.clear}>{clearLabel}</ClearButton>
+
+  if (windowed)
+    return (
+      <>
+        <style ref={style} />
+        <CourtMapWindow open={open} onOpenChange={setWindowOpen} count={on.length} onClear={picks.clear}>
+          <MapScroll>{body}</MapScroll>
+        </CourtMapWindow>
+      </>
+    )
 
   return (
     <>

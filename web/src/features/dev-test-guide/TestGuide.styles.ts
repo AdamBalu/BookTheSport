@@ -4,16 +4,18 @@ import { styled } from '@mui/material/styles'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { DataTable } from 'src/components/DataTable.styles'
+import { FLOAT_ROOM } from 'src/components/floatingRoom'
 import { TOAST_FLOOR } from 'src/components/toastFloor'
 
 const { space } = mockupTokens
 
-// Bottom right: toasts take the bottom left, and it rides above whatever docks at the bottom (the phone tab bar). Where
+// Bottom right: toasts take the bottom left, and it rides above whatever docks at the bottom (the phone tab bar, the
+// court map's window). Where
 // the booking summary docks across the bottom, with its action at the right, it waits halfway up the left edge instead.
 export const LauncherButton = styled(IconButton)(({ theme }) => ({
   position: 'fixed',
   right: theme.spacing(layout.card),
-  bottom: `max(${theme.spacing(layout.card)}, var(${TOAST_FLOOR}, 0px) + ${theme.spacing(layout.gap)})`,
+  bottom: `max(${theme.spacing(layout.card)}, var(${TOAST_FLOOR}, 0px) + ${theme.spacing(layout.gap)}, var(${FLOAT_ROOM}, 0px))`,
   zIndex: theme.zIndex.speedDial,
   width: tokens.space.minTarget,
   height: tokens.space.minTarget,

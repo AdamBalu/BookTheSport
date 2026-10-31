@@ -5,6 +5,7 @@ import { IconButton, Typography } from '@mui/material'
 import { CheckIcon, CloseIcon } from 'src/components/icons/icons'
 
 import { ClearButton, PanelHead } from './CourtMap.styles'
+import { CourtMapWindow } from './CourtMapWindow'
 import {
   MapScroll,
   MapSurface,
@@ -19,6 +20,7 @@ import {
 } from './CourtPicker.styles'
 import { CourtTiles } from './CourtTiles'
 import { useCourtHighlight } from './useCourtHighlight'
+import { useFloatingMap, useMapOpen } from './useFloatingMap'
 import { useRowAnchor } from './useRowAnchor'
 import { useRowsEnter } from './useRowsEnter'
 import { useStripShown } from './useStripShown'
@@ -36,16 +38,18 @@ type CourtPickerProps = {
   children: ReactNode
 }
 
-// screen-booking-timeslots T21-T25: the map that is always on screen in Časy. From 1280 px a sticky panel beside the
-// columns; below it the map above the rows, then, once the rows reach the top, one sticky strip of the same toggles over
-// them. A court picked here narrows every row to the picked courts. Its state stays out of the rows, which re-render only
-// when the picks change.
+// screen-booking-timeslots T21-T25: the map in Časy, open by default. From 1000 px a window floating over the page; below
+// it the map above the rows, then, once the rows reach the top, one sticky strip of the same toggles over them. A court
+// picked here narrows every row to the picked courts. Its state stays out of the rows, which re-render only when the picks
+// change.
 export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, children }: CourtPickerProps) => {
   const { t } = useTranslation()
   const sentinel = useRef<HTMLSpanElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const shown = useStripShown(sentinel)
-  const style = useCourtHighlight({ active: true, kept: [], preview: picked.length === 0 })
+  const floating = useFloatingMap()
+  const [open, setOpen] = useMapOpen('time_slots', true)
+  const style = useCourtHighlight({ active: !floating || open, kept: [], preview: picked.length === 0 })
   const picksKey = picked.join(' ')
   const holdAnchor = useRowAnchor(host, picksKey)
   // After the anchor's own effect, which still moves the rows.
@@ -64,31 +68,33 @@ export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, chi
     holdRows()
     picks.clear()
   }
+  const tiles = (
+    <MapScroll>
+      <CourtTiles courts={courts} count={count} failed={failed} onRetry={onRetry} picked={picked} onToggle={toggle} />
+      <Typography variant="caption" component="p">
+        {t('booking.map.noteSlots')}
+      </Typography>
+    </MapScroll>
+  )
 
   return (
     <PickerLayout>
       <style ref={style} />
-      <MapSurface aria-label={title}>
-        <PanelHead>
-          <Typography variant="subtitle1" component="p">
-            {title}
-          </Typography>
-          {picked.length > 0 && <ClearButton onClick={clear}>{clearLabel}</ClearButton>}
-        </PanelHead>
-        <MapScroll>
-          <CourtTiles
-            courts={courts}
-            count={count}
-            failed={failed}
-            onRetry={onRetry}
-            picked={picked}
-            onToggle={toggle}
-          />
-          <Typography variant="caption" component="p">
-            {t('booking.map.noteSlots')}
-          </Typography>
-        </MapScroll>
-      </MapSurface>
+      {floating ? (
+        <CourtMapWindow open={open} onOpenChange={setOpen} count={picked.length} onClear={clear}>
+          {tiles}
+        </CourtMapWindow>
+      ) : (
+        <MapSurface aria-label={title}>
+          <PanelHead>
+            <Typography variant="subtitle1" component="p">
+              {title}
+            </Typography>
+            {picked.length > 0 && <ClearButton onClick={clear}>{clearLabel}</ClearButton>}
+          </PanelHead>
+          {tiles}
+        </MapSurface>
+      )}
       <RowsHost ref={host} data-strip={shown}>
         <StripSentinel ref={sentinel} aria-hidden />
         <StripDock>

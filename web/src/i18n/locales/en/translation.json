@@ -1870,6 +1870,7 @@
       "outdoor": "Outdoors",
       "titleCount": "Court map · {{count}}",
       "clear": "Clear selection",
+      "minimise": "Minimise the court map",
       "note": "A schematic, not the real layout. Pick courts to highlight their times.",
       "noteSlots": "A schematic, not the real layout. Picked courts show their times right in the rows.",
       "error": "The courts could not be loaded."

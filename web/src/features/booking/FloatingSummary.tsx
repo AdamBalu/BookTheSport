@@ -4,6 +4,7 @@ import { Tooltip, useMediaQuery } from '@mui/material'
 
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+import { FLOAT_ROOM } from 'src/components/floatingRoom'
 import { ChevronUpIcon, MinusIcon } from 'src/components/icons/icons'
 import { useElementSize } from 'src/components/useElementSize'
 
@@ -40,7 +41,10 @@ export const FloatingSummary = ({ children, count, selectionKey, foldOnChange = 
   }
   return (
     <>
-      <FloatSpacer aria-hidden style={{ height: height + calendar.floatBottom }} />
+      <FloatSpacer
+        aria-hidden
+        style={{ height: `max(0px, ${px(height + calendar.floatBottom)} - var(${FLOAT_ROOM}, 0px))` }}
+      />
       <Floating aria-live="polite">
         <FloatSurface style={height > 0 ? { width, height } : undefined}>
           <FloatContent ref={ref}>

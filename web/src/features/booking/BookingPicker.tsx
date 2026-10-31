@@ -43,7 +43,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const linked = linkedParams.date ?? today
   const chosen = linked < today ? today : linked > lastDay ? lastDay : linked
   const mapped = activity.resourceCount > 1
-  const columns = useDayColumnCount(mapped)
+  const columns = useDayColumnCount()
   // A selection on a day out of range is gone; the calendar shows one day, so the selection's day is that day. When the
   // shown day differs from the link's, the next change writes it, so nothing jumps back.
   const { blocksDate } = linkedParams
@@ -115,7 +115,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
         />
       </ToggleBox>
     ) : null
-  // In time slots the map is always on screen (TimeSlotsPanel); Kalendář opens it from here.
+  // Time slots hold the map themselves (TimeSlotsPanel); Kalendář's starts from here, floating from 1000 px.
   const courtMap = mapped && mode === 'calendar' ? <CourtMap activity={activity} date={date} picks={picks} /> : null
   const toggle =
     modeToggle || courtMap ? (

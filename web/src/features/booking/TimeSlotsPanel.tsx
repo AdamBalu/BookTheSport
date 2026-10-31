@@ -40,9 +40,8 @@ const ALL_SURFACES = 'all'
 const NOTHING_CHOSEN: readonly Block[] = []
 
 // Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then
-// day columns from the chosen date, as many as fit, each listing its times, under or beside the court map when there are
-// several courts. One row is open at a time, and rows holding a
-// chosen court stay open. One order is one day, so a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
+// day columns from the chosen date, as many as fit, each listing its times, with the court map when there are several
+// courts. One row is open at a time, and rows holding a chosen court stay open. One order is one day, so a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
 // nothing in the whole range can be booked, the first day's sold-out or closed card stands instead.
 export const TimeSlotsPanel = ({
   activity,
@@ -61,7 +60,7 @@ export const TimeSlotsPanel = ({
   const beside = !useCalendarLayout().vertical
   const settled = useSettled()
   const mapped = activity.resourceCount > 1
-  const count = useDayColumnCount(mapped)
+  const count = useDayColumnCount()
   const minutes =
     params.minutes !== null && activity.offeredMinutes.includes(params.minutes)
       ? params.minutes

@@ -5,27 +5,20 @@ import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { DAY_HEAD_TOP } from './courtHighlight'
-import { TILE_COLUMNS } from './CourtMap.styles'
 import { CourtChip, DENSE } from './DayColumn.styles'
 
-const { booking, calendar, courtMap, space } = mockupTokens
+const { booking, courtMap, space } = mockupTokens
 const focusRingReach = space.focusRing * 2
 
-// Mockup .cm-layout: the rows under the map; from 1280 px the map's panel beside them.
+// The map, in the page or floating, and the rows.
 export const PickerLayout = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.section),
   minWidth: 0,
-  [theme.breakpoints.up(calendar.horizontalFrom)]: {
-    display: 'grid',
-    gridTemplateColumns: `${px(courtMap.sideWidth)} minmax(0, 1fr)`,
-    gap: theme.spacing(booking.dayColumnGap / 2),
-    alignItems: 'start',
-  },
 }))
 
-// Mockup .cm-full and .cm-side: a day's surface; beside the rows it stays in view, clear of the floating summary.
+// Mockup .cm-full: a day's surface.
 export const MapSurface = styled('section')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
@@ -35,12 +28,6 @@ export const MapSurface = styled('section')(({ theme }) => ({
   borderRadius: tokens.space.radius,
   backgroundColor: theme.vars.palette.background.paper,
   boxShadow: theme.vars.palette.shadow.card,
-  [theme.breakpoints.up(calendar.horizontalFrom)]: {
-    [TILE_COLUMNS]: courtMap.sideColumns,
-    position: 'sticky',
-    top: courtMap.sideTop,
-    maxHeight: `calc(100dvh - ${px(courtMap.sideTop + courtMap.sideBottomReserve)})`,
-  },
 }))
 
 // A long list of courts scrolls here and never pushes the panel off screen; room for a tile's focus ring, which a scroll
@@ -60,7 +47,7 @@ export const MapScroll = styled('div')(({ theme }) => ({
 export const RowsHost = styled('div')(({ theme }) => ({
   minWidth: 0,
   overflowAnchor: 'none',
-  [theme.breakpoints.down(calendar.horizontalFrom)]: {
+  [theme.breakpoints.down(courtMap.windowFrom)]: {
     '&[data-strip="true"]': { [DAY_HEAD_TOP]: px(courtMap.stripHeight) },
   },
 }))
@@ -73,7 +60,7 @@ export const StripDock = styled('div')(({ theme }) => ({
   top: 0,
   height: 0,
   zIndex: courtMap.stripLayer,
-  [theme.breakpoints.up(calendar.horizontalFrom)]: { display: 'none' },
+  [theme.breakpoints.up(courtMap.windowFrom)]: { display: 'none' },
 }))
 
 // Mockup .cm-strip: edge to edge, raised, sliding in as the map leaves the screen.

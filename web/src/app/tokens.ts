@@ -283,8 +283,6 @@ export const mockupTokens = {
     timeCheck: 14,
     // Time slots' day columns: as many as fit at this width beside the page's own padding, up to five.
     dayColumnMin: 320,
-    // Beside the always-on court map (T21): three columns at 1280 and 1440 px, five at 1920 px.
-    dayColumnMinMapped: 300,
     dayColumnGap: 16,
     dayPagePadding: 48,
     dayTimeColumn: 44,
@@ -458,12 +456,18 @@ export const mockupTokens = {
   },
   // Mockup .cm-*: the floating panel, its three tiles a row and the little court on each; a row without the court.
   courtMap: {
-    // Always on in Časy (T21-T25): a sticky panel from calendar.horizontalFrom, clear of the floating summary; below it a
-    // strip.
-    sideWidth: 280,
-    sideTop: 16,
-    sideBottomReserve: 180,
-    sideColumns: 2,
+    // From this width a window floating at the bottom right (T21, T26, T28, T29), minimised a big button; below it the map
+    // in the page, then a strip. windowClear keeps what else floats, and the page's content, that far from it.
+    windowFrom: 1000,
+    windowWidth: 280,
+    windowMaxHeight: 520,
+    windowTopGap: 96,
+    windowEdge: 16,
+    windowClear: 16,
+    windowColumns: 2,
+    windowMorph: 220,
+    fabHeight: 64,
+    fabIcon: 24,
     stripHeight: 50,
     stripLayer: 3,
     stripCheck: 12,

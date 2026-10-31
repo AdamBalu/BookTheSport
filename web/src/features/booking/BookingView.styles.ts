@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { SignInButton } from 'src/auth/SignInButton'
+import { FLOAT_ROOM } from 'src/components/floatingRoom'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
 
 export const BarSignIn = styled(SignInButton)({ marginLeft: 'auto' })
@@ -15,10 +16,11 @@ export const Page = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// A fieldset, so a hold on its way disables every control of the picker at once (review MEDIUM 1).
+// A fieldset, so a hold on its way disables every control of the picker at once (review MEDIUM 1). Its content can scroll
+// clear of the court map's window.
 export const Column = styled('fieldset')(({ theme }) => ({
   margin: 0,
-  padding: 0,
+  padding: `0 0 var(${FLOAT_ROOM}, 0px)`,
   border: 'none',
   display: 'flex',
   flexDirection: 'column',

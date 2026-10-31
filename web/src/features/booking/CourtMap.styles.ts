@@ -1,7 +1,7 @@
-import { Popper } from '@mui/material'
+import { ButtonBase, Popper } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { enterAnimation, markFade, motion } from 'src/app/motion'
+import { enterAnimation, fadeEnter, markFade, motion, ms, pressable, reducedMotionQuery } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { PaperButton } from 'src/components/PaperButton'
@@ -10,10 +10,10 @@ import { COURT_LIT_FILL } from './courtHighlight'
 
 import type { CourtSurface } from 'src/api/model'
 
-const { courtMap, space, type } = mockupTokens
+const { calendar, courtMap, space, type } = mockupTokens
 const { plan } = courtMap
 
-export const TILE_COLUMNS = '--court-tile-columns'
+const TILE_COLUMNS = '--court-tile-columns'
 
 // Mockup .cm-btn: as tall as the mode toggle beside it.
 export const MapButton = styled(PaperButton)(({ theme }) => ({
@@ -83,6 +83,64 @@ export const MapBody = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
+}))
+
+// Mockup .cm-win, .cm-fab: one surface at the bottom right, under dialogs and above the page, that takes the measured size
+// of what it holds. The content keeps its own size meanwhile and is revealed from the corner.
+export const MapFloat = styled('div')(({ theme }) => ({
+  position: 'fixed',
+  right: courtMap.windowEdge,
+  bottom: courtMap.windowEdge,
+  zIndex: courtMap.layer,
+  display: 'flex',
+  justifyContent: 'flex-end',
+  alignItems: 'flex-end',
+  overflow: 'hidden',
+  borderRadius: courtMap.panelRadius,
+  backgroundColor: theme.vars.palette.primary.main,
+  boxShadow: theme.vars.palette.shadow.raised,
+  transition: ['width', 'height', 'background-color']
+    .map((property) => `${property} ${ms(courtMap.windowMorph)} ${motion.ease}`)
+    .join(', '),
+  '&[data-open="true"]': { backgroundColor: theme.vars.palette.raised },
+  [`@media ${reducedMotionQuery}`]: { transition: 'none' },
+}))
+
+export const MapContent = styled('div')({ flex: 'none' })
+
+export const MapWindow = styled('section')(({ theme }) => ({
+  [TILE_COLUMNS]: courtMap.windowColumns,
+  display: 'flex',
+  flexDirection: 'column',
+  width: courtMap.windowWidth,
+  maxHeight: `min(${px(courtMap.windowMaxHeight)}, calc(100dvh - ${px(courtMap.windowTopGap)}))`,
+  padding: theme.spacing(2, 6, 6),
+  ...fadeEnter(),
+}))
+
+export const MapHead = styled(PanelHead)({ flex: 'none' })
+
+export const MapActions = styled(PanelActions)({ gap: 0 })
+
+// The surface clips, so its focus ring goes inside, in the colour of the label.
+export const MapFab = styled(ButtonBase)(({ theme }) => ({
+  gap: theme.spacing(5),
+  height: courtMap.fabHeight,
+  padding: theme.spacing(0, 12),
+  fontSize: px(calendar.floatActionFont),
+  fontWeight: type.segment.weight,
+  whiteSpace: 'nowrap',
+  color: theme.vars.palette.primary.contrastText,
+  backgroundColor: theme.vars.palette.primary.main,
+  ...pressable(),
+  ...fadeEnter(),
+  '&:hover': { backgroundColor: theme.vars.palette.primary.dark },
+  '& svg': { fontSize: courtMap.fabIcon },
+  '&.Mui-focusVisible, &:focus-visible': {
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.contrastText}`,
+    outlineOffset: px(-space.focusRing * 2),
+    borderRadius: courtMap.panelRadius,
+  },
 }))
 
 export const Group = styled('section')(({ theme }) => ({

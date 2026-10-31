@@ -109,7 +109,7 @@ test.describe('Day columns in the time slots', () => {
   test('as many days as fit, the sold-out one a muted line beside usable ones (BKG-15)', async ({ page }) => {
     for (const [width, count] of [
       [1280, 3],
-      [1440, 3],
+      [1440, 4],
       [2000, 5],
     ] as const) {
       await page.setViewportSize({ width, height: 900 })
@@ -231,14 +231,89 @@ test.describe('Day columns in the time slots', () => {
     await expect(page.getByRole('button', { name: /volných kurtů,/ }).first()).toBeVisible()
   })
 
-  test('the panel stays in view on a desktop while a long day scrolls beside it (T21)', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
-    await page.goto(bookUrl(SQUASH, day(10), 'time_slots'))
+  const FLOATING_WIDTHS = [1024, 1280, 1440, 1920, 2560]
+  const boxOf = async (locator: Locator) => {
+    const box = await locator.boundingBox()
+    if (!box) throw new Error('Not on screen')
+    return box
+  }
+
+  test('the window floats at the bottom right, and the last row of the rightmost column scrolls clear of it (T21)', async ({
+    page,
+  }) => {
+    for (const width of FLOATING_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(bookUrl(SQUASH, day(10), 'time_slots', '&minutes=60'))
+      await expect(tile(page, 1)).toBeInViewport()
+      const before = await boxOf(mapOf(page))
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight)
+      })
+      expect(await boxOf(mapOf(page))).toEqual(before)
+      await expect(tile(page, 1)).toBeInViewport()
+      const rows = page.locator('section:has(> [data-resource-ids]), [data-resource-ids]')
+      const last = await boxOf(rows.last())
+      expect(last.y + last.height).toBeLessThanOrEqual(before.y)
+      await expectNoHorizontalScroll(page)
+    }
+  })
+
+  test('the summary at its widest never touches the window, open or minimised (T22, T28)', async ({ page }) => {
+    const date = day(10)
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+    for (const kurt of [1, 2, 3, 4]) await tile(page, kurt).click()
+    for (const kurt of [1, 2, 3, 4]) await courtAt(page, date, kurt, '18:00').click()
+    const summary = page.getByRole('region', { name: 'Vaše rezervace' })
+    await expect(summary).toBeVisible()
+
+    const clear = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 })
+      await expect
+        .poll(async () => {
+          const bar = await boxOf(summary)
+          const float = await boxOf(page.locator('[data-open]'))
+          return bar.x + bar.width <= float.x
+        })
+        .toBe(true)
+    }
+    for (const width of FLOATING_WIDTHS) await clear(width)
+    await page.getByRole('button', { name: 'Minimalizovat mapu kurtů' }).click()
+    await expectMinTarget(page.getByRole('button', { name: 'Mapa kurtů · 4' }))
+    for (const width of FLOATING_WIDTHS) await clear(width)
+  })
+
+  test('minimised is remembered over a reload, the picks stay, and Escape works only inside (T21)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(bookUrl(SQUASH, day(10), 'time_slots', '&minutes=60'))
+    await tile(page, 2).click()
+
+    await page.locator('body').click({ position: { x: 5, y: 300 } })
+    await page.keyboard.press('Escape')
+    await expect(mapOf(page)).toBeVisible()
+
+    await tile(page, 2).focus()
+    await page.keyboard.press('Escape')
+    const fab = page.getByRole('button', { name: 'Mapa kurtů · 1' })
+    await expect(fab).toBeFocused()
+    await expect(mapOf(page)).toHaveCount(0)
+
+    await page.reload()
+    await expect(fab).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`pick=${squashKurt(2)}`))
+    await fab.click()
+    await expect(tile(page, 2)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('below the window width the map stands in the page', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.goto(bookUrl(SQUASH, day(10), 'time_slots', '&minutes=60'))
     await expect(tile(page, 1)).toBeVisible()
     await page.evaluate(() => {
-      window.scrollTo(0, 600)
+      window.scrollTo(0, 0)
     })
-    await expect(tile(page, 1)).toBeInViewport()
+    await expect(page.locator('[data-open]')).toHaveCount(0)
     await expectNoHorizontalScroll(page)
   })
 
@@ -499,8 +574,32 @@ test.describe('The court map in the calendar (T26, T27)', () => {
         .evaluate((element) => getComputedStyle(element).getPropertyValue('--court-lit-fill').trim() !== ''),
     )
 
-  test('a pick outlives the map, by the X and by Escape, and only a clear ends it', async ({ page }) => {
+  test('the window starts minimised, a pick outlives it, and only a clear ends it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
+    await page.getByRole('button', { name: 'Mapa kurtů', exact: true }).click()
+    const map = page.getByRole('region', { name: 'Mapa kurtů' })
+    await map.getByRole('button', { name: /^Kurt 2/ }).click()
+    await marked(page).toBe(true)
+
+    await page.getByRole('button', { name: 'Minimalizovat mapu kurtů' }).click()
+    const fab = page.getByRole('button', { name: 'Mapa kurtů · 1' })
+    await expect(fab).toBeVisible()
+    await expect(map).toHaveCount(0)
+    await marked(page).toBe(true)
+
+    await page.getByRole('radio', { name: 'Časy' }).click()
+    await expect(map.getByRole('button', { name: /^Kurt 2/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('radio', { name: 'Kalendář' }).click()
+    await expect(map).toBeVisible()
+
+    await page.getByRole('button', { name: 'Zrušit výběr' }).click()
+    await marked(page).toBe(false)
+    await expect(page).not.toHaveURL(/pick=/)
+  })
+
+  test('below the window width the popup still outlives its picks, by the X and by Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
     await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
     const button = page.getByRole('button', { name: /^Mapa kurtů/ })
     await button.click()
@@ -516,12 +615,6 @@ test.describe('The court map in the calendar (T26, T27)', () => {
     await page.keyboard.press('Escape')
     await expect(map).toHaveCount(0)
     await marked(page).toBe(true)
-
-    await page.getByRole('radio', { name: 'Časy' }).click()
-    await expect(
-      page.getByRole('region', { name: 'Mapa kurtů' }).getByRole('button', { name: /^Kurt 2/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('radio', { name: 'Kalendář' }).click()
 
     await page.getByRole('button', { name: 'Zrušit výběr' }).click()
     await expect(page.getByRole('button', { name: 'Mapa kurtů', exact: true })).toBeVisible()

@@ -1916,6 +1916,7 @@
       "outdoor": "Venku",
       "titleCount": "Mapa kurtů · {{count}}",
       "clear": "Zrušit výběr",
+      "minimise": "Minimalizovat mapu kurtů",
       "note": "Schéma, ne skutečné rozmístění. Výběrem kurtů zvýrazníte jejich časy.",
       "noteSlots": "Schéma, ne skutečné rozmístění. Vybrané kurty ukážou své časy přímo v řádcích.",
       "error": "Kurty se nepodařilo načíst."

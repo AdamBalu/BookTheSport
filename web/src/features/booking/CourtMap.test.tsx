@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ACTIVITY_ROUTE } from 'src/app/routes'
+import { mockupTokens } from 'src/app/tokens'
 import { badminton, BADMINTON_ID, bookingHandlers, KURT, slotsOf, squash, SQUASH_ID } from 'src/test/mocks/booking.mock'
 import { customerMe, meHandler } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -74,7 +75,7 @@ const firstRow = async (time: string) => {
 const litRule = () =>
   [...document.querySelectorAll('style')].map(({ textContent }) => textContent).find((css) => css.startsWith('[data-'))
 
-describe('The always-on court map in time slots (screen-booking-timeslots T21-T25)', () => {
+describe('The court map in time slots (screen-booking-timeslots T21-T25)', () => {
   beforeEach(() => {
     window.localStorage.clear()
     server.use(meHandler(() => customerMe))
@@ -344,6 +345,110 @@ describe('The always-on court map in time slots (screen-booking-timeslots T21-T2
   })
 })
 
+// Under the window's width and over a phone's: every other query answers as a desktop.
+const mockTablet = () => {
+  const base = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+    Object.assign(base(query), {
+      matches:
+        !query.includes('prefers-reduced-motion') && !query.includes(`${String(mockupTokens.courtMap.windowFrom)}px`),
+    }),
+  )
+}
+
+describe('The floating window (screen-booking-timeslots T21, T26, T28)', () => {
+  const MAP_KEY = 'bts-court-map-open-time_slots'
+  const fab = (name: string | RegExp = /^Court map/) => screen.findByRole('button', { name })
+  const minimise = () => screen.findByRole('button', { name: 'Minimise the court map' })
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    server.use(
+      meHandler(() => customerMe),
+      ...handlers(THREE),
+    )
+    mockViewport('desktop')
+  })
+
+  it('stands open in time slots and takes no focus on load, and minimised it keeps the picks and counts them', async () => {
+    renderPicker({ extra: `&pick=${KURT(2)}` })
+
+    expect(await tileOf(2)).toHaveAttribute('aria-pressed', 'true')
+    expect(document.activeElement).toBe(document.body)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(await minimise())
+
+    expect(await fab('Court map · 1')).toHaveFocus()
+    expect(screen.queryByRole('region', { name: 'Court map' })).not.toBeInTheDocument()
+    expect(search()).toContain(`pick=${KURT(2)}`)
+
+    await userEvent.click(await fab('Court map · 1'))
+    expect(await minimise()).toHaveFocus()
+    expect(await tileOf(2)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('minimises on Escape only while focus is inside it', async () => {
+    renderPicker()
+    await tileOf(1)
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('region', { name: 'Court map' })).toBeInTheDocument()
+
+    await userEvent.click(await tileOf(1))
+    await userEvent.keyboard('{Escape}')
+
+    expect(await fab('Court map · 1')).toHaveFocus()
+  })
+
+  it('remembers open or minimised per device and per mode', async () => {
+    const first = renderPicker()
+    await userEvent.click(await minimise())
+    expect(window.localStorage.getItem(MAP_KEY)).toBe('minimised')
+    first.unmount()
+
+    const second = renderPicker()
+    expect(await fab()).toBeInTheDocument()
+    second.unmount()
+
+    renderPicker({ mode: 'calendar' })
+    await userEvent.click(await fab())
+    expect(await minimise()).toBeInTheDocument()
+    expect(window.localStorage.getItem('bts-court-map-open-calendar')).toBe('open')
+    expect(window.localStorage.getItem(MAP_KEY)).toBe('minimised')
+  })
+
+  it('renders from its default when the storage throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    renderPicker()
+
+    await userEvent.click(await minimise())
+
+    expect(await fab()).toBeInTheDocument()
+  })
+
+  it('stays minimised in the calendar, where it opens to the same tiles and clears inside', async () => {
+    renderPicker({ mode: 'calendar', extra: `&pick=${KURT(2)}` })
+
+    await userEvent.click(await fab('Court map · 1'))
+    expect(await tileOf(2)).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(litRule()).toContain(`[data-resource-id="${KURT(2)}"]`)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+
+    await waitFor(() => {
+      expect(search()).not.toContain('pick=')
+    })
+    expect(litRule()).toBeUndefined()
+  })
+})
+
 describe('The court map in the calendar (T12, T26, T27)', () => {
   const openMap = async () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Court map/ }))
@@ -363,7 +468,7 @@ describe('The court map in the calendar (T12, T26, T27)', () => {
       meHandler(() => customerMe),
       ...handlers(THREE),
     )
-    mockViewport('desktop')
+    mockTablet()
   })
 
   it('picks several courts, and the button counts them', async () => {
@@ -557,11 +662,10 @@ describe('The picks in the link', () => {
 })
 
 describe('The column rule', () => {
-  it('leaves room for the map beside the columns from 1280 px, and none below', () => {
-    expect(columnsFrom(3, true)).toBe(columnsFrom(3))
-    expect(columnsFrom(3, true)).toBeLessThanOrEqual(1280)
-    expect(columnsFrom(4, true)).toBeGreaterThan(1440)
-    expect(columnsFrom(5, true)).toBeLessThanOrEqual(1920)
+  it('gives the columns the whole width: four at 1440 px, five from 1712 px', () => {
+    expect(columnsFrom(3)).toBeLessThanOrEqual(1280)
+    expect(columnsFrom(4)).toBeGreaterThan(1280)
     expect(columnsFrom(4)).toBeLessThanOrEqual(1440)
+    expect(columnsFrom(5)).toBe(1712)
   })
 })
