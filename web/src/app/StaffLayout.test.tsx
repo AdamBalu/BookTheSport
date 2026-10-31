@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
@@ -10,6 +10,7 @@ import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { signOutAndExpectCleared } from 'src/test/signOut'
+import { mockViewport } from 'src/test/viewport'
 
 import {
   ADMIN_AUDIT_LOG_ROUTE,
@@ -26,6 +27,10 @@ import {
 import { StaffLayout } from './StaffLayout'
 
 describe('StaffLayout', () => {
+  beforeEach(() => {
+    mockViewport('desktop')
+  })
+
   it('shows who is signed in and signs out from the sidebar', async () => {
     server.use(meHandler(() => staffMe('centre_admin')))
     const user = userEvent.setup()
@@ -116,5 +121,85 @@ describe('StaffLayout', () => {
 
     await user.click(screen.getByRole('link', { name: `${jihCentre.name} – home page` }))
     expect(await screen.findByText('Centre home')).toBeInTheDocument()
+  })
+})
+
+describe('StaffLayout on a phone', () => {
+  beforeEach(() => {
+    mockViewport('phone')
+  })
+
+  const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Menu' }))
+    return screen.findByRole('dialog', { name: 'Menu' })
+  }
+
+  const renderPages = () =>
+    renderWithProviders(
+      <Routes>
+        <Route element={<StaffLayout />}>
+          <Route path={RECEPTION_CALENDAR_ROUTE} element={<p>Calendar page</p>} />
+          <Route path={CUSTOMERS_ROUTE} element={<p>Customers page</p>} />
+        </Route>
+      </Routes>,
+      { route: RECEPTION_CALENDAR_ROUTE },
+    )
+
+  it('keeps the links behind the menu button, marks the current one and closes on navigation', async () => {
+    server.use(meHandler(() => staffMe('centre_admin')))
+    const user = userEvent.setup()
+    renderPages()
+
+    expect(await screen.findByText('Calendar page')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Menu' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    const menu = within(await openMenu(user))
+    expect(menu.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page')
+    expect(menu.getByRole('link', { name: 'Customers' })).not.toHaveAttribute('aria-current')
+    expect(await menu.findByRole('link', { name: 'Audit log' })).toHaveAttribute('href', ADMIN_AUDIT_LOG_ROUTE)
+    expect(menu.getByText('Centre admin')).toBeInTheDocument()
+
+    await user.click(menu.getByRole('link', { name: 'Customers' }))
+    expect(await screen.findByText('Customers page')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('closes on Esc, on the close button and on the link of the page already open', async () => {
+    server.use(meHandler(() => staffMe('reception')))
+    const user = userEvent.setup()
+    renderPages()
+    const closed = () =>
+      waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+    await openMenu(user)
+    await user.keyboard('{Escape}')
+    await closed()
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus()
+
+    await user.click(within(await openMenu(user)).getByRole('button', { name: 'Close' }))
+    await closed()
+
+    await user.click(within(await openMenu(user)).getByRole('link', { name: 'Calendar' }))
+    await closed()
+  })
+
+  it('offers reception the desk links only, and signs out from the menu', async () => {
+    server.use(meHandler(() => staffMe('reception')))
+    const user = userEvent.setup()
+    const { auth, queryClient } = renderPages()
+
+    const menu = within(await openMenu(user))
+    expect(menu.getByRole('link', { name: 'Customers' })).toHaveAttribute('href', CUSTOMERS_ROUTE)
+    expect(await menu.findByText('Reception')).toBeInTheDocument()
+    expect(menu.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+    expect(menu.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
+    await signOutAndExpectCleared(user, auth, queryClient)
   })
 })

@@ -8,6 +8,7 @@ import { meHandler, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { failure } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
 
 import { DeskShell } from './DeskShell'
 import { CUSTOMERS_ROUTE } from './routes'
@@ -75,6 +76,7 @@ describe('DeskShell', () => {
   })
 
   it('keeps staff in the staff layout without the support banner', async () => {
+    mockViewport('desktop')
     renderDesk(() => staffMe('reception'))
 
     expect(await screen.findByText('Customers page')).toBeInTheDocument()

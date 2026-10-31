@@ -131,6 +131,7 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T4: §9's "one more reception" is not added. `test-invited-reception` already makes jih's three reception with `test-reception` and `test-reception-refund`, and a further active member with no realm user would answer 404 to the staff screen's reset (measured).
 - T4: Jakub Bývalý is written by `audit-log.seed.ts`, not `identities.seed.ts` as §11 lists, so `identities.seed.ts` and `tenancy-invariants` are unchanged. Every api suite runs `seedIdentities` and `staff.e2e-spec.ts` pins jih's list at four. He has no realm user: `staff-role-reconcile` counts him as not found and does not fail.
 - T4: `test/audit/audit-log-seed.e2e-spec.ts` is added, which §11 T4 does not list, to hold "seed twice → identical counts" and §9's shapes.
+- Owner decision, strict: below the `sm` breakpoint the staff navigation is a menu button in the top bar, opening the sidebar's links, who is signed in and sign-out in the phone bottom sheet (`ResponsiveSurface`). The wrapped bar took about 460 px above the page title at 375 px, and G-A1-phone and the other phone frames draw no navigation; no phone navigation is drawn anywhere, so the menu icon and the sheet's "Menu" title are new. From `sm` up nothing changes. Support and platform shells keep their bar, as they have one or two links.
 
 ### Tradeoffs
 

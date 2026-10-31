@@ -185,6 +185,7 @@ export const ListIcon = createOutlineIcon(
   <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
   'ListIcon',
 )
+export const MenuIcon = createOutlineIcon(<path d="M4 7h16M4 12h16M4 17h16" />, 'MenuIcon')
 export const IndoorIcon = createOutlineIcon(
   <>
     <path d="M3 11l9-6 9 6" />

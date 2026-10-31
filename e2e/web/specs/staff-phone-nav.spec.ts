@@ -1,0 +1,110 @@
+import { expect, type Page, test } from '@playwright/test'
+
+import { expectThemeColour } from '../support/catalogue.ts'
+import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { centreUrl, signInStaff } from '../support/stack.ts'
+
+// The staff navigation on a phone: a menu button in the top bar, the same links in a bottom sheet (the phone frames,
+// e.g. G-A1-phone, draw no navigation above the page). Read-only on the seed.
+
+const RECEPTION = 'test-reception'
+const ADMIN = 'test-centre-admin'
+const DESK_LINKS = ['Kalendář', 'Zákazníci', 'Check-in']
+const ADMIN_LINKS = [
+  'Sporty a kurty',
+  'Otevírací doba',
+  'Ceníky',
+  'Skupiny zákazníků',
+  'Pravidla rezervací',
+  'Benefitní karty',
+  'Vzhled',
+  'Personál',
+  'Přístup podpory',
+  'Audit log',
+]
+
+const openAs = async (page: Page, user: string, path: string) => {
+  await page.goto(centreUrl('jih', path))
+  await signInStaff(page, user)
+  await page.waitForURL(centreUrl('jih', path))
+}
+
+const menuButton = (page: Page) => page.getByRole('button', { name: 'Menu', exact: true })
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Menu' })
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`375 px, ${scheme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.setViewportSize({ width: 375, height: 812 })
+    })
+
+    test('centre admin: the page title sits under one bar, every link is in the sheet', async ({ page }) => {
+      await openAs(page, ADMIN, '/admin/audit-log')
+      await expect(page.getByRole('navigation')).toHaveCount(0)
+      await expectMinTarget(menuButton(page))
+      const title = await page.getByRole('heading', { level: 1 }).boundingBox()
+      expect(title?.y ?? 0).toBeLessThan(120)
+      await expectNoHorizontalScroll(page)
+
+      await menuButton(page).click()
+      const menu = sheet(page)
+      await expect(menu.getByText('Nastavení')).toBeVisible()
+      for (const name of [...DESK_LINKS, ...ADMIN_LINKS]) {
+        await expectMinTarget(menu.getByRole('link', { name, exact: true }))
+      }
+      await expectMinTarget(menu.getByRole('button', { name: 'Odhlásit se' }))
+      await expectMinTarget(menu.getByRole('button', { name: 'Zavřít' }))
+      const active = menu.getByRole('link', { name: 'Audit log' })
+      await expect(active).toHaveAttribute('aria-current', 'page')
+      await expectThemeColour(active, 'backgroundColor', 'palette-accentTint')
+      await expectThemeColour(active, 'color', 'palette-accentStrong')
+      await expectThemeColour(menu, 'backgroundColor', 'palette-background-paper')
+      await expect(menu.getByRole('link', { name: 'Ceníky' })).not.toHaveAttribute('aria-current', 'page')
+
+      await menu.getByRole('link', { name: 'Ceníky' }).click()
+      await page.waitForURL(centreUrl('jih', '/admin/price-lists'))
+      await expect(sheet(page)).toHaveCount(0)
+      await expect(page.getByRole('heading', { level: 1, name: /Ceníky/ })).toBeVisible()
+    })
+
+    test('reception: the desk links only; the keyboard opens it and Esc closes it', async ({ page }) => {
+      await openAs(page, RECEPTION, '/customers')
+      await menuButton(page).focus()
+      await page.keyboard.press('Enter')
+      const menu = sheet(page)
+      await expect(menu.getByRole('link', { name: 'Zákazníci' })).toHaveAttribute('aria-current', 'page')
+      for (const name of DESK_LINKS) await expect(menu.getByRole('link', { name, exact: true })).toBeVisible()
+      await expect(menu.getByRole('link')).toHaveCount(DESK_LINKS.length)
+      await expect(menu.getByText('Nastavení')).toHaveCount(0)
+
+      await page.keyboard.press('Tab')
+      await expect(menu.locator(':focus')).toHaveCount(1)
+      await page.keyboard.press('Escape')
+      await expect(sheet(page)).toHaveCount(0)
+      await expect(menuButton(page)).toBeFocused()
+    })
+  })
+
+  test(`1440 px, ${scheme}: the sidebar, no menu button`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openAs(page, ADMIN, '/admin/audit-log')
+    await expect(menuButton(page)).toHaveCount(0)
+    const nav = page.getByRole('navigation', { name: 'Hlavní navigace' })
+    await expect(nav.getByRole('link')).toHaveCount(ADMIN_LINKS.length)
+    await expect(nav.getByText('Nastavení')).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Audit log' })).toHaveAttribute('aria-current', 'page')
+    const box = await nav.boundingBox()
+    expect(box?.x ?? 0).toBeLessThan(40)
+    await expect(page.getByRole('button', { name: 'Odhlásit se' })).toBeVisible()
+  })
+}
+
+test('768 px: the wrapping bar stays, no menu button', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await openAs(page, RECEPTION, '/customers')
+  await expect(menuButton(page)).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Recepce' }).getByRole('link')).toHaveCount(DESK_LINKS.length)
+  await expect(page.getByRole('button', { name: 'Odhlásit se' })).toBeVisible()
+})

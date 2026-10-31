@@ -63,6 +63,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
 
 ### Staff area (`/admin`, as `test-centre-admin` with the app code)
 
+- [ ] **On a phone:** the links sit behind the menu button at the top right. The sheet marks the current page and holds sign-out; a link, Esc or the cross closes it. From 600 px up the bar or sidebar is as before.
 - [ ] **Sporty a kurty:**
   - sports with their courts, surfaces and booking lengths;
   - add a sport or court, archive it, restore it;
