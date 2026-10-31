@@ -58,6 +58,7 @@ import { MyOrdersService } from './me/my-orders.service'
 import { BookingRulesController } from './rules/booking-rules.controller'
 import { BookingRulesMapper } from './rules/booking-rules.mapper'
 import { BookingRulesService } from './rules/booking-rules.service'
+import { BookingSettlementService } from './settlement/booking-settlement.service'
 import { WatchesController } from './watches/watches.controller'
 import { WatchesMapper } from './watches/watches.mapper'
 import { WatchesService } from './watches/watches.service'
@@ -116,6 +117,8 @@ import { WatchesService } from './watches/watches.service'
     CancellationService,
     WatchesService,
     WatchesMapper,
+    BookingSettlementService,
+    BookingSettlementService,
     BookingTouch,
     DeskBookingsService,
     ReceptionBookingMapper,
@@ -139,6 +142,6 @@ import { WatchesService } from './watches/watches.service'
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).
-  exports: [CustomerBookingsReader, BookingTouch, BookingCompletionService],
+  exports: [CustomerBookingsReader, BookingTouch, BookingCompletionService, BookingSettlementService],
 })
 export class BookingModule {}

@@ -15,6 +15,7 @@ import {
   benefitEntries,
   chargeEntries,
   LedgerActor,
+  paymentEntries,
   postLedger,
   writeDownEntries,
   writeDownOf,
@@ -193,15 +194,9 @@ async function seededPayment(
     kind: LedgerTransactionKind.payment,
     actor,
     occurredAt: at,
-    entries: [
-      { account: { kind: 'system', system: tender }, amountMinor },
-      {
-        account: { kind: 'order', orderId: booking.orderId },
-        amountMinor: -amountMinor,
-        orderDuePartId: chargeDuePartId,
-        bookingId: booking.id,
-      },
-    ],
+    entries: paymentEntries({ tender, amountMinor, roundingMinor: 0 }, [
+      { orderId: booking.orderId, orderDuePartId: chargeDuePartId, bookingId: booking.id, amountMinor },
+    ]),
   })
   const { id: paymentId } = await tx.payment.create({
     data: {

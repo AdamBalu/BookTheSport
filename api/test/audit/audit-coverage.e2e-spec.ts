@@ -80,6 +80,10 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /reception/bookings/:bookingId/move-preview': 'read',
   'POST /reception/bookings/summaries': 'read',
   'POST /reception/bookings/:bookingId/no-show': 'booking_event',
+  'POST /due-parts/:duePartId/write-off': 'audit',
+  'POST /reception/payments': 'audit',
+  'POST /reception/payments/:paymentId/invoice': 'audit',
+  'POST /reception/payments/preview': 'read',
   'POST /reception/check-in/kiosks': 'audit',
   // The view of the customer it answers goes to the personal-data log (XC-16); it changes nothing.
   'POST /reception/check-ins/lookup': 'read',

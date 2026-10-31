@@ -25,6 +25,7 @@ export class PaymentReasonSource implements CheckInReasonSource {
     })
     const totalOf = new Map(totals.map((total) => [total.bookingId, total._sum.amountMinor ?? 0]))
     const settled = await this.settlement.settledByBooking(tx, bookingIds)
+    const writtenOff = await this.settlement.chargeWrittenOffByBooking(tx, bookingIds)
     const debts = await this.settlement.otherDebtMany(
       tx,
       subjects.map((subject) => ({ bookingId: subject.bookingId, profileId: subject.bookerProfileId })),
@@ -35,7 +36,7 @@ export class PaymentReasonSource implements CheckInReasonSource {
         subject.bookingId,
         {
           reasons: paymentReasons({
-            totalMinor: totalOf.get(subject.bookingId) ?? 0,
+            totalMinor: (totalOf.get(subject.bookingId) ?? 0) - (writtenOff.get(subject.bookingId) ?? 0),
             settledMinor: settled.get(subject.bookingId) ?? 0,
             payLater: subject.payLater,
             otherDebtMinor: debts.get(subject.bookingId) ?? 0,

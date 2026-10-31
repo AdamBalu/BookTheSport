@@ -315,7 +315,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
       },
     },
     {
@@ -365,11 +365,11 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding and the number series and its defaults are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the number series and its defaults, the billing service, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding)|billing/(number-series\\.service|default-number-series))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding)|billing/(billing\\.service|number-series\\.service|default-number-series)|payments/(payment-posting\\.service|allocation))\\.ts$)',
       },
     },
     {
@@ -450,6 +450,16 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!payments/)' },
       to: { path: '^src/payments/gateway-account/gateway-credentials\\.service\\.ts$' },
+    },
+    {
+      name: 'billing-rules-pure',
+      comment:
+        'payments design §8: what a document prints, how long it is kept, how cash rounds and where money is allocated are pure rules: no Nest, no Prisma.',
+      severity: 'error',
+      from: {
+        path: '^src/sales/(billing/(document-lines|retention|number-pattern)|ledger/cash-rounding|payments/allocation)\\.ts$',
+      },
+      to: { path: '^(generated|src/prisma|node_modules/@nestjs|node_modules/@prisma)' },
     },
     {
       name: 'fake-comgate-test-only',

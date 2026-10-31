@@ -4,11 +4,17 @@ import { ComgateGateway } from '../apis/comgate/comgate.gateway'
 import { ComgateModule } from '../apis/comgate/comgate.module'
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { BookingModule } from '../booking/booking.module'
 import { CompanyModule } from '../centre/company/company.module'
 import { AppConfigModule } from '../config/app-config.module'
 import { LoggingModule } from '../logging/logging.module'
+import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { DeskPaymentsController, DuePartsController } from './desk/desk-payments.controller'
+import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
+import { DeskPaymentsService } from './desk/desk-payments.service'
+import { WriteOffService } from './desk/write-off.service'
 import { PAYMENT_GATEWAYS, PaymentGateways } from './gateway/payment-gateway.port'
 import { GatewayCredentialsModule } from './gateway-account/gateway-credentials.module'
 import { PaymentGatewayController } from './gateway-account/payment-gateway.controller'
@@ -21,13 +27,15 @@ import { PaymentGatewayService } from './gateway-account/payment-gateway.service
     AppConfigModule,
     AuditModule,
     AuthModule,
+    BookingModule,
     ComgateModule,
     CompanyModule,
     GatewayCredentialsModule,
     LoggingModule,
+    SalesModule,
     TenancyModule,
   ],
-  controllers: [PaymentGatewayController],
+  controllers: [DeskPaymentsController, DuePartsController, PaymentGatewayController],
   providers: [
     {
       provide: PAYMENT_GATEWAYS,
@@ -35,8 +43,11 @@ import { PaymentGatewayService } from './gateway-account/payment-gateway.service
       inject: [ComgateGateway],
     },
     ConfigScope,
+    DeskPaymentsMapper,
+    DeskPaymentsService,
     PaymentGatewayMapper,
     PaymentGatewayService,
+    WriteOffService,
   ],
 })
 export class PaymentsModule {}

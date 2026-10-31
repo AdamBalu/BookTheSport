@@ -1,7 +1,7 @@
 import type { AuditedEntity } from '../audit.service'
 import { AuditCategoryEnum } from './audit-log.enum'
 
-const { CUSTOMERS, SETTINGS } = AuditCategoryEnum
+const { CUSTOMERS, MONEY, SETTINGS } = AuditCategoryEnum
 
 /**
  * Design §3.3: exhaustive, so a new audited entity does not compile without a category. `Centre`, `CentreSnapshot` and
@@ -38,6 +38,9 @@ export const AUDIT_CATEGORIES: Record<AuditedEntity, AuditCategoryEnum> = {
   CentreCompany: SETTINGS,
   NumberSeries: SETTINGS,
   PaymentGatewayAccount: SETTINGS,
+  Payment: MONEY,
+  BillingDocument: MONEY,
+  DuePartWriteOff: MONEY,
 }
 
 /** The entity types of one category, for the query's filter. */

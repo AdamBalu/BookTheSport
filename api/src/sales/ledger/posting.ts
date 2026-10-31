@@ -1,6 +1,6 @@
 import { HttpStatus } from '@nestjs/common'
 
-import { ActorKind, Currency, LedgerAccountKind, LedgerTransactionKind } from '../../../generated/prisma'
+import { ActorKind, Currency, LedgerAccountKind, LedgerTransactionKind, Tender } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import type { TenantTx } from '../settlement/settlement.port'
@@ -113,6 +113,54 @@ export function benefitEntries(
     { account: { kind: 'benefit_provider', providerId }, amountMinor: coveredMinor },
     { account: { kind: 'order', orderId }, amountMinor: -coveredMinor, ...duePart },
   ]
+}
+
+/** Which account a tender debits and which kind of transaction it writes. Exhaustive: a new tender does not compile. */
+export function tenderPosting(tender: Tender): { account: SystemAccountKind; kind: LedgerTransactionKind } {
+  switch (tender) {
+    case Tender.gateway:
+      return { account: LedgerAccountKind.gateway_clearing, kind: LedgerTransactionKind.payment }
+    case Tender.cash:
+      return { account: LedgerAccountKind.cash, kind: LedgerTransactionKind.payment }
+    case Tender.card_terminal:
+      return { account: LedgerAccountKind.card_terminal, kind: LedgerTransactionKind.payment }
+  }
+}
+
+/**
+ * Money in (payments design §2.3): Dr the tender, Cr each order per part and booking. `roundingMinor` is signed, the sum
+ * taken minus what the orders are credited: rounded down it is Dr `cash_rounding`, rounded up Cr, so the sum stays zero.
+ */
+export function paymentEntries(
+  payment: { tender: Tender; amountMinor: number; roundingMinor: number },
+  parts: readonly { orderId: string; orderDuePartId: string; bookingId: string | null; amountMinor: number }[],
+): EntryDraft[] {
+  return [
+    { account: { kind: 'system', system: tenderPosting(payment.tender).account }, amountMinor: payment.amountMinor },
+    { account: { kind: 'system', system: LedgerAccountKind.cash_rounding }, amountMinor: 0 - payment.roundingMinor },
+    ...parts.map((part): EntryDraft => ({
+      account: { kind: 'order', orderId: part.orderId },
+      amountMinor: 0 - part.amountMinor,
+      orderDuePartId: part.orderDuePartId,
+      ...(part.bookingId === null ? {} : { bookingId: part.bookingId }),
+    })),
+  ]
+}
+
+/** A debt written off (payments design §2.11): Dr `write_off`, Cr the order on that part and booking. */
+export function writeOffEntries(
+  orderId: string,
+  shares: readonly { duePartId: string; bookingId: string | null; outstandingMinor: number }[],
+): EntryDraft[] {
+  return shares.flatMap((share): EntryDraft[] => [
+    { account: { kind: 'system', system: LedgerAccountKind.write_off }, amountMinor: share.outstandingMinor },
+    {
+      account: { kind: 'order', orderId },
+      amountMinor: 0 - share.outstandingMinor,
+      orderDuePartId: share.duePartId,
+      ...(share.bookingId === null ? {} : { bookingId: share.bookingId }),
+    },
+  ])
 }
 
 /** Versioned accounts (payments design §2.1, ERD Choice 89): only what one customer or order owns. */

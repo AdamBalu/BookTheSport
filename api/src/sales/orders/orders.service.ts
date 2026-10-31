@@ -49,6 +49,15 @@ type UpdatedBy = string | null
  */
 @Injectable()
 export class OrdersService {
+  /**
+   * Payments design §6: every order a money write touches, in ascending id, first in the transaction. The same row lock
+   * the booking paths take, so a payment and a cancellation of one order never interleave.
+   */
+  async lockOrders(tx: TenantTx, orderIds: readonly string[]): Promise<void> {
+    for (const orderId of [...new Set(orderIds)].sort())
+      await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+  }
+
   /** A new `open` order with one due part (seq 1). */
   async createDraft(
     tx: TenantTx,

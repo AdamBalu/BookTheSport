@@ -43,6 +43,11 @@ export interface Settlement {
    * ended bookings; an active booking's outstanding is total − settled, which equals it. Every requested id is a key.
    */
   outstandingByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
+  /**
+   * What was written off each booking's charge (payments design §2.11): owed no more, though never settled, so a played
+   * booking written off stops needing the desk. Every requested id is a key.
+   */
+  chargeWrittenOffByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
   /** Σ what is owed of due parts past their due time, charges and fees, of the profile's orders (BKG-13 debt). */
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** `owedPastDue` for many profiles in a fixed number of reads (search hits, list rows); every id is a key. */

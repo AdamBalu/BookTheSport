@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common'
 
 import { ActorKind, DuePartPurpose, LedgerTransactionKind } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
-import { creditBalance, outstandingByBooking, owedRows, settledByBooking, settledByOrder } from '../ledger/balances'
+import {
+  chargeWrittenOffByBooking,
+  creditBalance,
+  outstandingByBooking,
+  owedRows,
+  settledByBooking,
+  settledByOrder,
+} from '../ledger/balances'
 import { LedgerService } from '../ledger/ledger.service'
 import {
   adjustmentEntries,
@@ -55,6 +62,10 @@ export class LedgerSettlement implements Settlement {
 
   outstandingByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {
     return outstandingByBooking(tx, bookingIds)
+  }
+
+  chargeWrittenOffByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {
+    return chargeWrittenOffByBooking(tx, bookingIds)
   }
 
   async owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number> {

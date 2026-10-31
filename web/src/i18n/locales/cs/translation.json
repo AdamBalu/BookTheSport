@@ -335,6 +335,9 @@
     "GATEWAY_CREDENTIALS_REJECTED": "Comgate klíče odmítl. Zkontrolujte je a v portálu i IP adresu našeho serveru.",
     "GATEWAY_UNAVAILABLE": "Platební brána teď neodpovídá. Zkuste to za chvíli.",
     "LIVE_PAYMENTS_DISABLED": "Ostrý provoz zatím není povolen.",
+    "NOTHING_DUE": "To je víc, než je k zaplacení. Možná to mezitím někdo zaplatil.",
+    "PAYMENT_AMOUNT_MISMATCH": "Částky nesedí. Zkontrolujte je a zkuste to znovu.",
+    "INVOICE_EXISTS": "K této platbě už faktura existuje.",
     "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
     "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
@@ -2624,6 +2627,21 @@
         "created": "Číselná řada vytvořena",
         "changed": "Změna číselné řady",
         "deleted": "Smazání číselné řady"
+      },
+      "Payment": {
+        "created": "Přijetí platby",
+        "changed": "Změna platby",
+        "deleted": "Odstranění platby"
+      },
+      "BillingDocument": {
+        "created": "Vystavení faktury",
+        "changed": "Změna dokladu",
+        "deleted": "Odstranění dokladu"
+      },
+      "DuePartWriteOff": {
+        "created": "Odpis dluhu",
+        "changed": "Změna odpisu",
+        "deleted": "Odstranění odpisu"
       },
       "PaymentGatewayAccount": {
         "created": "Připojení platební brány",

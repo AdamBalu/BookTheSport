@@ -76,6 +76,13 @@ export async function outstandingByBooking(tx: TenantTx, bookingIds: readonly st
   return keyedMap(bookingIds, rows, (minor) => Math.max(0, minor))
 }
 
+/** The charge of a booking with an unconfirmed card use is the desk's to resolve; a fee on it is still owed. */
+const NOT_AWAITING_CARDS = Prisma.sql`NOT (p.purpose = 'charge' AND EXISTS (
+  SELECT 1 FROM benefit_card_use u
+  WHERE u.centre_id = e.centre_id AND u.booking_id = e.booking_id AND u.covered_minor IS NULL
+    AND u.deleted_at IS NULL
+))`
+
 /** A past-due group of entries with something owed, and the profile that owes it. */
 export interface OwedRow extends OutstandingRow {
   profileId: string
@@ -96,14 +103,54 @@ export async function owedRows(tx: TenantTx, profileIds: readonly string[], now:
     WHERE ${OF_THE_CENTRE}
       AND o.customer_profile_id = ANY(${[...profileIds]}::uuid[])
       AND p.due_at <= ${now}::timestamptz
-      AND NOT (p.purpose = 'charge' AND EXISTS (
-        SELECT 1 FROM benefit_card_use u
-        WHERE u.centre_id = e.centre_id AND u.booking_id = e.booking_id AND u.covered_minor IS NULL
-          AND u.deleted_at IS NULL
-      ))
+      AND ${NOT_AWAITING_CARDS}
     GROUP BY o.customer_profile_id, o.id, e.order_due_part_id, e.booking_id
     HAVING SUM(e.amount_minor) > 0`
   return rows.map(({ sum, ...row }) => ({ ...row, outstandingMinor: minorOf(sum) }))
+}
+
+/** A past-due share of any customer of the centre, with its due time. */
+export interface OpenItemRow extends OwedRow {
+  dueAt: Date
+}
+
+/** Every past-due share of the centre, oldest first, one page and the total (payments design §2.11, "Nezaplaceno"). */
+export async function openItems(
+  tx: TenantTx,
+  now: Date,
+  page: { take: number; skip: number },
+): Promise<{ rows: OpenItemRow[]; total: number }> {
+  const rows = await tx.$queryRaw<(Omit<OpenItemRow, 'outstandingMinor'> & { sum: bigint; total: bigint })[]>`
+    SELECT o.customer_profile_id AS "profileId", o.id AS "orderId", e.order_due_part_id AS "duePartId",
+      e.booking_id AS "bookingId", p.due_at AS "dueAt", SUM(e.amount_minor)::bigint AS sum,
+      COUNT(*) OVER ()::bigint AS total
+    FROM ${ORDER_ENTRIES} ${WITH_ORDER}
+      JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
+    WHERE ${OF_THE_CENTRE} AND p.due_at <= ${now}::timestamptz AND ${NOT_AWAITING_CARDS}
+    GROUP BY o.customer_profile_id, o.id, e.order_due_part_id, e.booking_id, p.due_at
+    HAVING SUM(e.amount_minor) > 0
+    ORDER BY p.due_at, o.id, e.order_due_part_id, e.booking_id
+    LIMIT ${page.take} OFFSET ${page.skip}`
+  return {
+    rows: rows.map(({ sum, total: _total, ...row }) => ({ ...row, outstandingMinor: minorOf(sum) })),
+    total: rows[0] === undefined ? 0 : minorOf(rows[0].total),
+  }
+}
+
+/** What was written off a booking's charge: credited to the order as `fee_waiver`, owed no more but never settled. */
+export async function chargeWrittenOffByBooking(
+  tx: TenantTx,
+  bookingIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (bookingIds.length === 0) return new Map()
+  const rows = await tx.$queryRaw<{ id: string; sum: bigint | null }[]>`
+    SELECT e.booking_id AS id, SUM(e.amount_minor)::bigint AS sum
+    FROM ${ORDER_ENTRIES} ${WITH_TRANSACTION}
+      JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
+    WHERE ${OF_THE_CENTRE} AND e.booking_id = ANY(${[...bookingIds]}::uuid[])
+      AND t.kind = 'fee_waiver' AND p.purpose = 'charge'
+    GROUP BY e.booking_id`
+  return keyedMap(bookingIds, rows, negate)
 }
 
 /** What is outstanding per (order, due part, booking), due or not. */

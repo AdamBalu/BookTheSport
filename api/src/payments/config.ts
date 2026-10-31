@@ -5,3 +5,13 @@ export const GATEWAY_MODE_PATH = 'mode'
 export const GATEWAY_TEST_PATH = 'test'
 /** Where a centre's merchant sends its notifications (§5.2), under the browser-facing api prefix. */
 export const COMGATE_NOTIFY_PATH = 'payments/comgate/notify'
+
+// The desk's money routes (payments design §4). The fixed segments come before `:paymentId` in the controller (plan P17).
+export const PAYMENTS_TAG = 'payments'
+export const RECEPTION_PAYMENTS_PATH = 'reception/payments'
+export const PAYMENT_DUE_PATH = 'due'
+export const PAYMENT_PREVIEW_PATH = 'preview'
+export const OPEN_ITEMS_PATH = 'open-items'
+export const PAYMENT_INVOICE_PATH = 'invoice'
+export const DUE_PARTS_PATH = 'due-parts'
+export const WRITE_OFF_PATH = 'write-off'

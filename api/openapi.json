@@ -6922,6 +6922,393 @@
         ]
       }
     },
+    "/reception/payments/due": {
+      "get": {
+        "operationId": "DeskPayments_getDue",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskDueDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/payments/preview": {
+      "post": {
+        "operationId": "DeskPayments_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskPaymentPreviewReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPaymentPreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/payments/open-items": {
+      "get": {
+        "operationId": "DeskPayments_getOpenItems",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemPage"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/payments": {
+      "post": {
+        "operationId": "DeskPayments_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedPaymentsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/payments/{paymentId}": {
+      "get": {
+        "operationId": "DeskPayments_get",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/payments/{paymentId}/invoice": {
+      "post": {
+        "operationId": "DeskPayments_issueInvoice",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingDocumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/due-parts/{duePartId}/write-off": {
+      "post": {
+        "operationId": "DueParts_writeOff",
+        "parameters": [
+          {
+            "name": "duePartId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/payment-gateway": {
       "get": {
         "operationId": "PaymentGateway_get",
@@ -10779,6 +11166,15 @@
           "PaymentGatewayAccount.created",
           "PaymentGatewayAccount.changed",
           "PaymentGatewayAccount.deleted",
+          "Payment.created",
+          "Payment.changed",
+          "Payment.deleted",
+          "BillingDocument.created",
+          "BillingDocument.changed",
+          "BillingDocument.deleted",
+          "DuePartWriteOff.created",
+          "DuePartWriteOff.changed",
+          "DuePartWriteOff.deleted",
           "OpeningException.created",
           "OpeningException.changed",
           "OpeningException.deleted",
@@ -11175,7 +11571,10 @@
           "COMPANY_INCOMPLETE",
           "GATEWAY_CREDENTIALS_REJECTED",
           "GATEWAY_UNAVAILABLE",
-          "LIVE_PAYMENTS_DISABLED"
+          "LIVE_PAYMENTS_DISABLED",
+          "NOTHING_DUE",
+          "PAYMENT_AMOUNT_MISMATCH",
+          "INVOICE_EXISTS"
         ]
       },
       "ErrorDto": {
@@ -20310,6 +20709,738 @@
             "maximum": 2000000000
           }
         }
+      },
+      "DeskCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "anonymised": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "anonymised"
+        ]
+      },
+      "DueKind": {
+        "type": "string",
+        "enum": [
+          "charge",
+          "fee"
+        ]
+      },
+      "DeskDueItemDto": {
+        "type": "object",
+        "properties": {
+          "duePartId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DueKind"
+              }
+            ]
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duePartId",
+          "bookingId",
+          "orderId",
+          "kind",
+          "activityName",
+          "resourceName",
+          "startsAt",
+          "outstandingMinor"
+        ]
+      },
+      "DeskDueDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/DeskCustomerDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskDueItemDto"
+            }
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer",
+          "items",
+          "currency"
+        ]
+      },
+      "RecordPaymentItemDto": {
+        "type": "object",
+        "properties": {
+          "duePartId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "duePartId",
+          "bookingId",
+          "amountMinor"
+        ]
+      },
+      "DeskTender": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "card_terminal"
+        ]
+      },
+      "RecordPaymentTenderDto": {
+        "type": "object",
+        "properties": {
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskTender"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tenderedMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "tender",
+          "amountMinor"
+        ]
+      },
+      "DeskPaymentPreviewReqDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordPaymentItemDto"
+            }
+          },
+          "tenders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordPaymentTenderDto"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "tenders"
+        ]
+      },
+      "DeskPaymentPreviewTenderDto": {
+        "type": "object",
+        "properties": {
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskTender"
+              }
+            ]
+          },
+          "dueMinor": {
+            "type": "integer"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "roundingMinor": {
+            "type": "integer"
+          },
+          "changeMinor": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "tender",
+          "dueMinor",
+          "amountMinor",
+          "roundingMinor",
+          "changeMinor"
+        ]
+      },
+      "DeskPaymentPreviewDto": {
+        "type": "object",
+        "properties": {
+          "tenders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskPaymentPreviewTenderDto"
+            }
+          },
+          "totalMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tenders",
+          "totalMinor"
+        ]
+      },
+      "OpenItemDto": {
+        "type": "object",
+        "properties": {
+          "duePartId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DueKind"
+              }
+            ]
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/DeskCustomerDto"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duePartId",
+          "bookingId",
+          "orderId",
+          "kind",
+          "activityName",
+          "resourceName",
+          "startsAt",
+          "outstandingMinor",
+          "customer",
+          "dueAt"
+        ]
+      },
+      "OpenItemPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenItemDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "RecordPaymentsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordPaymentItemDto"
+            }
+          },
+          "tenders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordPaymentTenderDto"
+            }
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "items",
+          "tenders",
+          "clientRequestId"
+        ]
+      },
+      "Tender": {
+        "type": "string",
+        "enum": [
+          "gateway",
+          "cash",
+          "card_terminal"
+        ]
+      },
+      "BillingDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentKind"
+              }
+            ]
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "testMode": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "issuedAt",
+          "totalMinor",
+          "currency",
+          "testMode",
+          "ready"
+        ]
+      },
+      "RecordedPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "roundingMinor": {
+            "type": "integer"
+          },
+          "tenderedMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "changeMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/BillingDocumentDto"
+          }
+        },
+        "required": [
+          "id",
+          "tender",
+          "amountMinor",
+          "roundingMinor",
+          "tenderedMinor",
+          "changeMinor",
+          "receipt"
+        ]
+      },
+      "RecordedPaymentsDto": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordedPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "payments"
+        ]
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": [
+          "created",
+          "pending",
+          "paid",
+          "cancelled",
+          "failed"
+        ]
+      },
+      "DeskPaymentPartDto": {
+        "type": "object",
+        "properties": {
+          "duePartId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duePartId",
+          "bookingId",
+          "orderId",
+          "amountMinor"
+        ]
+      },
+      "RefundStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "sending",
+          "accepted",
+          "needs_check",
+          "failed"
+        ]
+      },
+      "RefundReason": {
+        "type": "string",
+        "enum": [
+          "closure",
+          "customer_request",
+          "service_problem",
+          "price_change",
+          "recording_error",
+          "other",
+          "customer_cancelled",
+          "payment_too_late",
+          "surplus"
+        ]
+      },
+      "DeskRefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStatus"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
+          },
+          "hasNote": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "amountMinor",
+          "target",
+          "tender",
+          "status",
+          "reason",
+          "hasNote",
+          "note",
+          "at",
+          "staffName"
+        ]
+      },
+      "DeskPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentStatus"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "roundingMinor": {
+            "type": "integer"
+          },
+          "tenderedMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "testMode": {
+            "type": "boolean"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/DeskCustomerDto"
+          },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskPaymentPartDto"
+            }
+          },
+          "refundableMinor": {
+            "type": "integer"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskRefundDto"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "tender",
+          "status",
+          "amountMinor",
+          "roundingMinor",
+          "tenderedMinor",
+          "currency",
+          "paidAt",
+          "testMode",
+          "customer",
+          "recordedByName",
+          "parts",
+          "refundableMinor",
+          "refunds",
+          "documents"
+        ]
+      },
+      "InvoiceRequestDto": {
+        "type": "object",
+        "properties": {
+          "companyName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "ico": {
+            "type": "string",
+            "pattern": "^\\d{8}$"
+          },
+          "dic": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}\\d{8,12}$"
+          },
+          "addressLines": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "companyName",
+          "ico",
+          "addressLines"
+        ]
+      },
+      "WriteOffReason": {
+        "type": "string",
+        "enum": [
+          "bad_debt",
+          "goodwill",
+          "other"
+        ]
+      },
+      "WriteOffDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WriteOffReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "PaymentProvider": {
         "type": "string",

@@ -186,6 +186,10 @@ export enum ErrorCodeEnum {
   // 502: the gateway could not be asked, which says nothing about the credentials.
   GATEWAY_UNAVAILABLE = 'GATEWAY_UNAVAILABLE',
   LIVE_PAYMENTS_DISABLED = 'LIVE_PAYMENTS_DISABLED',
+  // payments design §2.11, §2.13.
+  NOTHING_DUE = 'NOTHING_DUE',
+  PAYMENT_AMOUNT_MISMATCH = 'PAYMENT_AMOUNT_MISMATCH',
+  INVOICE_EXISTS = 'INVOICE_EXISTS',
 }
 
 export class ErrorDto {

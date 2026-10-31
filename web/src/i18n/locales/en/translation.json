@@ -333,6 +333,9 @@
     "GATEWAY_CREDENTIALS_REJECTED": "Comgate refused the keys. Check them, and our server’s IP address in the portal too.",
     "GATEWAY_UNAVAILABLE": "The payment gateway is not answering right now. Try again in a moment.",
     "LIVE_PAYMENTS_DISABLED": "Live payments are not allowed yet.",
+    "NOTHING_DUE": "This is more than is outstanding. It may have been paid in the meantime.",
+    "PAYMENT_AMOUNT_MISMATCH": "The amounts do not add up. Check the sums and try again.",
+    "INVOICE_EXISTS": "This payment already has an invoice.",
     "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
     "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
@@ -2540,6 +2543,21 @@
         "created": "Number series created",
         "changed": "Number series change",
         "deleted": "Number series deletion"
+      },
+      "Payment": {
+        "created": "Payment recorded",
+        "changed": "Payment change",
+        "deleted": "Payment removal"
+      },
+      "BillingDocument": {
+        "created": "Invoice issued",
+        "changed": "Document change",
+        "deleted": "Document removal"
+      },
+      "DuePartWriteOff": {
+        "created": "Debt written off",
+        "changed": "Write-off change",
+        "deleted": "Write-off removal"
       },
       "PaymentGatewayAccount": {
         "created": "Payment gateway connection",

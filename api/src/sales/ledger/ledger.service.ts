@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common'
 
+import { LedgerTransactionKind } from '../../../generated/prisma'
 import type { OutstandingRow, TenantTx } from '../settlement/settlement.port'
-import { outstandingRows } from './balances'
-import { LedgerPosting, postLedger } from './posting'
+import { OpenItemRow, openItems, outstandingRows } from './balances'
+import { LedgerActor, LedgerPosting, postLedger, writeOffEntries } from './posting'
 
 /**
  * The double-entry core (ADR-0005, payments design §2.1, §5.1). Every money write is a balanced transaction here, in the
@@ -14,11 +15,34 @@ export class LedgerService {
     return postLedger(tx, t)
   }
 
+  /** A debt written off (payments design §2.11): the shares as they stand, each on its due part and booking. */
+  writeOff(
+    tx: TenantTx,
+    orderId: string,
+    shares: readonly OutstandingRow[],
+    posting: { actor: LedgerActor; occurredAt: Date },
+  ): Promise<{ transactionId: string } | null> {
+    return postLedger(tx, {
+      kind: LedgerTransactionKind.fee_waiver,
+      entries: writeOffEntries(orderId, shares),
+      ...posting,
+    })
+  }
+
   /** What is outstanding per (order, due part, booking), due or not: the desk's due list reads it. */
   outstandingRows(
     tx: TenantTx,
     scope: { orderIds: readonly string[] } | { profileId: string },
   ): Promise<OutstandingRow[]> {
     return outstandingRows(tx, scope)
+  }
+
+  /** Every past-due share of the centre, oldest first: the desk's "Nezaplaceno". */
+  openItems(
+    tx: TenantTx,
+    now: Date,
+    page: { take: number; skip: number },
+  ): Promise<{ rows: OpenItemRow[]; total: number }> {
+    return openItems(tx, now, page)
   }
 }
