@@ -1437,7 +1437,7 @@
       "title": "Reminder",
       "label": "Send a reminder",
       "cellLabel": "Reminder, hours before the start",
-      "caption": "Anyone can turn reminders off in their profile."
+      "caption": "0 = no reminder. Anyone can turn reminders off in their profile."
     },
     "courtLimit": {
       "title": "Several courts at once",

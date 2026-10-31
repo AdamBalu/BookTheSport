@@ -308,7 +308,7 @@ describe('BookingRulesView', () => {
       expect(cell(LEAD)).toHaveValue('24 h before the start')
       const reminder = card('Reminder')
       expect(reminder.getByText('Send a reminder')).toBeInTheDocument()
-      expect(reminder.getByText('Anyone can turn reminders off in their profile.')).toBeInTheDocument()
+      expect(reminder.getByText('0 = no reminder. Anyone can turn reminders off in their profile.')).toBeInTheDocument()
       const unpaid = screen.getByRole('region', { name: 'Unpaid booking' })
       expect(unpaid.nextElementSibling).toBe(screen.getByRole('region', { name: 'Reminder' }))
     })

@@ -1468,7 +1468,7 @@
       "title": "Připomenutí",
       "label": "Poslat připomínku",
       "cellLabel": "Připomenutí, hodin před začátkem",
-      "caption": "Připomínky si každý může vypnout v profilu."
+      "caption": "0 = bez připomínky. Připomínky si každý může vypnout v profilu."
     },
     "courtLimit": {
       "title": "Více kurtů najednou",
