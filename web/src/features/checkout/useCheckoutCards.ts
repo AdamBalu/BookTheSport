@@ -7,10 +7,7 @@ import { invalidatePrices, type OrderAddOns, useCheckoutPrice } from './checkout
 
 import type { BenefitCardsReqDto, BookingBenefitOfferDto, HeldOrderDto } from 'src/api/model'
 
-const startOf = ({ providerId, maxCards }: BookingBenefitOfferDto): BenefitCardsReqDto => ({
-  providerId,
-  cards: maxCards,
-})
+const startOf = ({ providerId }: BookingBenefitOfferDto): BenefitCardsReqDto => ({ providerId, cards: 1 })
 
 // The method and the cards of a checkout, and the quote for them. The hold's answer says whether the desk takes a
 // remainder at all: a quote with cards says [pay_later] for anyone whose cards cover everything (§2.4). Every figure is
@@ -86,7 +83,7 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
     noMethod: !atDesk && !chosen && offers.length === 0,
     choose,
     pick: (offer: BookingBenefitOfferDto) => {
-      choose(startOf(offer))
+      if (offer.providerId !== chosen?.providerId) choose(startOf(offer))
     },
     refused,
     clearNotes: () => {

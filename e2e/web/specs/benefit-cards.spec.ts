@@ -318,21 +318,25 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
       await expect(page.getByText('Doplatit', { exact: true })).toHaveCount(0)
 
       await pickMultiSport(page)
+      await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
+      await expect(fewer(page)).toBeDisabled()
+      await expect(toPay(page)).toContainText(money(half))
+      await expect(page.getByText(`Zbytek ${money(half)} zaplatíte na recepci při příchodu.`)).toBeVisible()
+      await expect(
+        page.getByText('Karty a doklady ukážete na recepci. Když jich přinesete méně, rozdíl doplatíte na místě.'),
+      ).toBeVisible()
+      await expect(page.locator('body')).not.toContainText(/online|Google Pay|kredit/i)
+
+      await more(page).click()
       await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
       await expect(toPay(page)).toContainText(money(0))
       await expect(page.getByText(`−${money(priced)}`)).toBeVisible()
       await expect(more(page)).toBeDisabled()
       await expect(page.getByText('Nic nedoplácíte. Karty ukážete na recepci.')).toBeVisible()
-      await expect(
-        page.getByText('Karty a doklady ukážete na recepci. Když jich přinesete méně, rozdíl doplatíte na místě.'),
-      ).toBeVisible()
 
       await fewer(page).click()
       await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
-      await expect(fewer(page)).toBeDisabled()
       await expect(toPay(page)).toContainText(money(half))
-      await expect(page.getByText(`Zbytek ${money(half)} zaplatíte na recepci při příchodu.`)).toBeVisible()
-      await expect(page.locator('body')).not.toContainText(/online|Google Pay|kredit/i)
 
       await confirmButton(page).click()
       await page.waitForURL(new RegExp(`/book/confirmed/${orderId}$`))
@@ -371,6 +375,13 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     let ids: string[] = []
     try {
       await pickMultiSport(page)
+      await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
+      await expect(page.getByText('Kurt 1 · 1 karta')).toBeVisible()
+      await expect(page.getByText('Kurt 2 · 0 karet')).toBeVisible()
+      await expect(toPay(page)).toContainText(money(priced * 1.5))
+      await more(page).click()
+      await more(page).click()
+      await more(page).click()
       await expect(page.getByText('4 karty', { exact: true })).toBeVisible()
       await expect(more(page)).toBeDisabled()
       await fewer(page).click()
@@ -425,11 +436,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     try {
       await expect(page.getByText('Na recepci při příchodu', { exact: true })).toHaveCount(0)
       await expect(page.getByText('Kolik karet přinesete?')).toBeVisible()
-      await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
-      await expect(toPay(page)).toContainText(money(0))
-      await expect(confirmButton(page)).toBeEnabled()
-
-      await fewer(page).click()
+      await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
       await expect(
         page.getByText(
           `Zbytek ${money(half)} u tohoto sportu nejde zaplatit na recepci. Přidejte kartu, nebo rezervujte přímo na recepci.`,
@@ -503,6 +510,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     try {
       await restoringSquash(request, async (admin, provider) => {
         await pickMultiSport(page)
+        await more(page).click()
         await expect(toPay(page)).toContainText(money(0))
         await setCoverage(admin, provider.id, SEED.squash, 15)
         await confirmButton(page).click()
@@ -532,6 +540,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     try {
       await restoringSquash(request, async (admin, provider) => {
         await pickMultiSport(page)
+        await more(page).click()
         await expect(toPay(page)).toContainText(money(0))
         await setEnabled(admin, provider.id, false)
         await confirmButton(page).click()
@@ -562,6 +571,8 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
       await expect(toPay(page)).toContainText(money(0))
       await page.getByRole('button', { name: /^Karta:/ }).click()
       await page.getByRole('option', { name: /MultiSport/ }).click()
+      await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
+      await more(page).click()
       await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
     } finally {
       await releaseHold(request, CUSTOMER, orderId)
@@ -586,6 +597,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     try {
       await restoringSquash(request, async () => {
         await pickMultiSport(page)
+        await more(page).click()
         await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
         await setCoverage(admin, provider.id, SEED.squash, 60)
         await confirmButton(page).click()
@@ -1267,7 +1279,6 @@ test.describe('The 8-item checklist (strict; 360 and 1440 px, light and dark)', 
         await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
         orderId = page.url().split('/').pop() ?? ''
         await pickMultiSport(page)
-        await fewer(page).click()
         await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
         const label = page.getByText('Doplatit', { exact: true })
         await expectThemeColour(label, 'color', 'palette-text-primary')

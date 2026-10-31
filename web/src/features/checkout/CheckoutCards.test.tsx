@@ -40,6 +40,15 @@ import type {
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
 const WAIT = { timeout: 3000 }
+const ONE_CARD = { ...MULTISPORT, minutesPerCard: 60, maxCards: 1 }
+const THREE_CARDS = {
+  offers: [{ ...MULTISPORT, maxCards: 3 }],
+  figures: {
+    1: { coveredMinor: 12300, remainderMinor: 24700, courts: [] },
+    2: { coveredMinor: 24600, remainderMinor: 12400, courts: [] },
+    3: { coveredMinor: 37000, remainderMinor: 0, courts: [] },
+  },
+}
 
 type Scenario = {
   order?: HeldOrderDto
@@ -86,7 +95,7 @@ describe('Checkout with benefit cards', () => {
   })
 
   it('offers the card beside the reception and shows only what the quote answers (G-B3)', async () => {
-    const { user, prices, confirms } = renderOrder({ confirmAnswers: [confirmedOrder(37000)] })
+    const { user, confirms } = renderOrder({ confirmAnswers: [confirmedOrder(37000)] })
 
     expect(await screen.findByRole('radio', { name: 'At the reception on arrival' })).toBeChecked()
     expect(screen.getByRole('radio', { name: /MultiSport.*1 card covers 30 min/ })).not.toBeChecked()
@@ -95,27 +104,29 @@ describe('Checkout with benefit cards', () => {
 
     await pickCards(user)
 
-    expect(await screen.findByText('2 cards')).toBeInTheDocument()
+    expect(await screen.findByText('1 card')).toBeInTheDocument()
     expect(await screen.findByText('MultiSport covers', undefined, WAIT)).toBeInTheDocument()
-    expect(screen.getByText(exactly(`−${czk(37000)}`))).toBeInTheDocument()
+    expect(screen.getByText(exactly(`−${czk(12300)}`))).toBeInTheDocument()
     expect(screen.getByText('To pay')).toBeInTheDocument()
-    expect(await figure(0)).toBeInTheDocument()
-    expect(screen.getByText('Nothing left to pay. Show the cards at the reception.')).toBeInTheDocument()
+    expect(await figure(24700)).toBeInTheDocument()
+    expect(
+      screen.getByText(exactly(`You pay the remaining ${czk(24700)} at the reception on arrival.`)),
+    ).toBeInTheDocument()
     expect(
       screen.getByText(
         'Show the cards and your ID at the reception. If you bring fewer, you pay the difference there.',
       ),
     ).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'More cards' }))
+
+    expect(await screen.findByText(exactly(`−${czk(37000)}`), undefined, WAIT)).toBeInTheDocument()
+    expect(await figure(0)).toBeInTheDocument()
+    expect(screen.getByText('Nothing left to pay. Show the cards at the reception.')).toBeInTheDocument()
+
     await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
 
-    expect(await screen.findByText(exactly(`−${czk(12300)}`), undefined, WAIT)).toBeInTheDocument()
     expect(await figure(24700)).toBeInTheDocument()
-    expect(
-      screen.getByText(exactly(`You pay the remaining ${czk(24700)} at the reception on arrival.`)),
-    ).toBeInTheDocument()
-    expect(prices.at(-1)?.benefitCards).toEqual({ providerId: MULTISPORT.providerId, cards: 1 })
-
     await enabledConfirm()
     await user.click(await confirmButton())
     await waitFor(() => {
@@ -129,17 +140,20 @@ describe('Checkout with benefit cards', () => {
     })
   })
 
-  it('keeps the stepper between 1 and the maximum', async () => {
-    const { user } = renderOrder()
+  it('starts at one card and keeps the stepper between 1 and the maximum', async () => {
+    const { user, prices } = renderOrder()
     await pickCards(user)
-
-    expect(await screen.findByRole('button', { name: 'More cards' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Fewer cards' })).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
 
     expect(await screen.findByText('1 card')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fewer cards' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'More cards' })).toBeEnabled()
+    await waitFor(() => {
+      expect(prices.at(-1)?.benefitCards).toEqual({ providerId: MULTISPORT.providerId, cards: 1 })
+    }, WAIT)
+    await user.click(screen.getByRole('button', { name: 'More cards' }))
+
+    expect(await screen.findByText('2 cards')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More cards' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Fewer cards' })).toBeEnabled()
   })
 
   it('goes back to the total when the reception is picked again', async () => {
@@ -181,33 +195,33 @@ describe('Checkout with benefit cards', () => {
 
     await pickCards(user)
     await waitFor(() => {
-      expect(asked).toContain(2)
-    }, WAIT)
-    expect(await confirmButton()).toBeDisabled()
-
-    await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
-    await waitFor(() => {
       expect(asked).toContain(1)
     }, WAIT)
-    await user.click(screen.getByRole('button', { name: 'More cards' }))
-    expect(await screen.findByText('2 cards')).toBeInTheDocument()
-    await new Promise((resolve) => {
-      setTimeout(resolve, 300)
-    })
-
-    act(() => {
-      gates[1]?.()
-    })
-    await new Promise((resolve) => {
-      setTimeout(resolve, 300)
-    })
     expect(await confirmButton()).toBeDisabled()
-    expect(screen.queryByText(exactly(`−${czk(12300)}`))).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'More cards' }))
+    await waitFor(() => {
+      expect(asked).toContain(2)
+    }, WAIT)
+    await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
+    expect(await screen.findByText('1 card')).toBeInTheDocument()
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300)
+    })
 
     act(() => {
       gates[2]?.()
     })
-    expect(await screen.findByText(exactly(`−${czk(37000)}`), undefined, WAIT)).toBeInTheDocument()
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300)
+    })
+    expect(await confirmButton()).toBeDisabled()
+    expect(screen.queryByText(exactly(`−${czk(37000)}`))).not.toBeInTheDocument()
+
+    act(() => {
+      gates[1]?.()
+    })
+    expect(await screen.findByText(exactly(`−${czk(12300)}`), undefined, WAIT)).toBeInTheDocument()
     await enabledConfirm()
     await user.click(await confirmButton())
     await waitFor(() => {
@@ -215,8 +229,8 @@ describe('Checkout with benefit cards', () => {
     })
     expect(confirms[0]?.benefitCards).toEqual({
       providerId: MULTISPORT.providerId,
-      cards: 2,
-      expectedRemainderMinor: 0,
+      cards: 1,
+      expectedRemainderMinor: 24700,
     })
   })
 
@@ -230,10 +244,7 @@ describe('Checkout with benefit cards', () => {
 
     expect(await screen.findByRole('radio', { name: /MultiSport/ })).toBeChecked()
     expect(screen.queryByRole('radio', { name: 'At the reception on arrival' })).not.toBeInTheDocument()
-    expect(await screen.findByText('2 cards')).toBeInTheDocument()
-    await enabledConfirm()
-
-    await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
+    expect(await screen.findByText('1 card')).toBeInTheDocument()
 
     expect(
       await screen.findByText(
@@ -258,7 +269,8 @@ describe('Checkout with benefit cards', () => {
   it('asks a customer who must prepay to remove the add-on when every card is used (G-B4)', async () => {
     const scenario = {
       payLater: false,
-      figures: { 2: { coveredMinor: 37000, remainderMinor: 5000, courts: [] } },
+      offers: [ONE_CARD],
+      figures: { 1: { coveredMinor: 37000, remainderMinor: 5000, courts: [] } },
     }
     renderOrder({ order: cardsOrder(scenario), price: cardsQuote(scenario) })
 
@@ -275,7 +287,7 @@ describe('Checkout with benefit cards', () => {
   })
 
   it('says add-ons are not covered when every card is used and something is left (G-B3)', async () => {
-    const scenario = { figures: { 2: { coveredMinor: 37000, remainderMinor: 5000, courts: [] } } }
+    const scenario = { offers: [ONE_CARD], figures: { 1: { coveredMinor: 37000, remainderMinor: 5000, courts: [] } } }
     const { user } = renderOrder({ order: cardsOrder(scenario), price: cardsQuote(scenario) })
     await pickCards(user)
 
@@ -292,11 +304,11 @@ describe('Checkout with benefit cards', () => {
     let tighter = false
     const before = cardsQuote()
     const after = cardsQuote({
-      figures: { 2: { coveredMinor: 25000, remainderMinor: 12000, courts: [] } },
+      figures: { 1: { coveredMinor: 5000, remainderMinor: 32000, courts: [] } },
     })
     const { user, confirms } = renderOrder({
       price: (body) => (tighter ? after(body) : before(body)),
-      confirmAnswers: [failure(409, 'BENEFIT_COVERAGE_CHANGED', ['12000']), confirmedOrder(37000)],
+      confirmAnswers: [failure(409, 'BENEFIT_COVERAGE_CHANGED', ['32000']), confirmedOrder(37000)],
     })
     await pickCards(user)
     await enabledConfirm()
@@ -306,36 +318,55 @@ describe('Checkout with benefit cards', () => {
 
     const note = await screen.findByRole('status', {}, WAIT)
     await waitFor(() => {
-      expect(note).toHaveTextContent(/The card now covers less play, you pay CZK\s120\. Check the summary/)
+      expect(note).toHaveTextContent(/The card now covers less play, you pay CZK\s320\. Check the summary/)
     })
-    expect(await figure(12000)).toBeInTheDocument()
-    expect(screen.getByText('2 cards')).toBeInTheDocument()
+    expect(await figure(32000)).toBeInTheDocument()
+    expect(screen.getByText('1 card')).toBeInTheDocument()
 
     await enabledConfirm()
     await user.click(await confirmButton())
     await waitFor(() => {
       expect(confirms).toHaveLength(2)
     })
-    expect(confirms[1]?.benefitCards?.expectedRemainderMinor).toBe(12000)
+    expect(confirms[1]?.benefitCards?.expectedRemainderMinor).toBe(32000)
   })
 
-  it('lowers the count when the api says it is too many now', async () => {
+  it('lowers the count to the maximum on a refused confirmation, not back to one', async () => {
     let tighter = false
-    const before = cardsQuote()
-    const after = cardsQuote({ offers: [{ ...MULTISPORT, minutesPerCard: 60, maxCards: 1 }] })
+    const before = cardsQuote(THREE_CARDS)
+    const after = cardsQuote({ ...THREE_CARDS, offers: [{ ...MULTISPORT, maxCards: 2 }] })
     const { user } = renderOrder({
       price: (body) => (tighter ? after(body) : before(body)),
-      confirmAnswers: [failure(409, 'BENEFIT_CARDS_TOO_MANY', ['1'])],
+      confirmAnswers: [failure(409, 'BENEFIT_CARDS_TOO_MANY', ['2'])],
     })
     await pickCards(user)
+    await user.click(await screen.findByRole('button', { name: 'More cards' }))
+    await user.click(await screen.findByRole('button', { name: 'More cards' }))
+    expect(await screen.findByText('3 cards')).toBeInTheDocument()
     await enabledConfirm()
 
     tighter = true
     await user.click(await confirmButton())
 
-    expect(await screen.findByText('1 card', undefined, WAIT)).toBeInTheDocument()
+    expect(await screen.findByText('2 cards', undefined, WAIT)).toBeInTheDocument()
     expect(await screen.findByText(/The card now covers more play/, undefined, WAIT)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'More cards' })).toBeDisabled()
+  })
+
+  it('lowers the count to the maximum when the quote refuses it, not back to one', async () => {
+    const quote = cardsQuote(THREE_CARDS)
+    const { user, prices } = renderOrder({
+      price: (body) => (body.benefitCards?.cards === 3 ? failure(409, 'BENEFIT_CARDS_TOO_MANY', ['2']) : quote(body)),
+    })
+    await pickCards(user)
+    await user.click(await screen.findByRole('button', { name: 'More cards' }))
+    await user.click(await screen.findByRole('button', { name: 'More cards' }))
+
+    await waitFor(() => {
+      expect(prices.some((body) => body.benefitCards?.cards === 3)).toBe(true)
+    }, WAIT)
+    expect(await screen.findByText('2 cards', undefined, WAIT)).toBeInTheDocument()
+    expect(await figure(12400)).toBeInTheDocument()
   })
 
   it('takes the method away when the provider turned off during the hold (G-B5)', async () => {
@@ -374,6 +405,7 @@ describe('Checkout with benefit cards', () => {
       price: (body) => (off ? none(body) : on(body)),
       confirmAnswers: [failure(409, 'BENEFIT_NOT_COVERED', [])],
     })
+    await user.click(await screen.findByRole('button', { name: 'More cards' }))
     await enabledConfirm()
 
     off = true
@@ -401,6 +433,13 @@ describe('Checkout with benefit cards', () => {
     const { user, prices } = renderOrder({ order: cardsOrder(scenario), price: cardsQuote(scenario) })
 
     await pickCards(user, 'Benefit card')
+    expect(await screen.findByText('1 card')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More cards' }))
+    expect(await screen.findByText('2 cards')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Card/ }))
+    await user.click(await screen.findByRole('option', { name: /MultiSport/ }))
+    await user.click(screen.getByRole('button', { name: 'Confirm MultiSport' }))
     expect(await screen.findByText('2 cards')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Card/ }))
@@ -426,14 +465,24 @@ describe('Checkout with benefit cards', () => {
     const scenario = {
       offers: [{ ...MULTISPORT, maxCards: 4 }],
       figures: {
+        1: {
+          coveredMinor: 18500,
+          remainderMinor: 55500,
+          courts: [split(KURT_2_ID, 1, 18500), split(KURT_3_ID, 0, 37000)],
+        },
+        2: { coveredMinor: 37000, remainderMinor: 37000, courts: [split(KURT_2_ID, 2, 0), split(KURT_3_ID, 0, 37000)] },
         3: { coveredMinor: 55500, remainderMinor: 18500, courts: [split(KURT_2_ID, 2, 0), split(KURT_3_ID, 1, 18500)] },
         4: { coveredMinor: 74000, remainderMinor: 0, courts: [split(KURT_2_ID, 2, 0), split(KURT_3_ID, 2, 0)] },
       },
     }
     const { user } = renderOrder({ order: cardsOrder(scenario, courts), price: cardsQuote(scenario) })
     await pickCards(user)
-    expect(await screen.findByText('4 cards')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
+    expect(await screen.findByText('Kurt 2 · 1 card', undefined, WAIT)).toBeInTheDocument()
+    expect(screen.getByText('Kurt 3 · 0 cards')).toBeInTheDocument()
+    expect(screen.getByText(exactly(`to pay ${czk(18500)}`))).toBeInTheDocument()
+    expect(screen.getByText(exactly(`to pay ${czk(37000)}`))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More cards' }))
+    await user.click(screen.getByRole('button', { name: 'More cards' }))
 
     expect(await screen.findByText('Kurt 2 · 2 cards', undefined, WAIT)).toBeInTheDocument()
     expect(screen.getByText('Kurt 3 · 1 card')).toBeInTheDocument()
