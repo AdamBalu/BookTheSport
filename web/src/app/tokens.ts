@@ -436,6 +436,7 @@ export const mockupTokens = {
     noteMenuWidth: 220,
     historyDialogWidth: 600,
     confirmDialogWidth: 480,
+    anonymiseDialogWidth: 520,
     badgeIcon: 14,
     skeletonName: 240,
     skeletonNameHeight: 22,
@@ -460,6 +461,7 @@ export const mockupTokens = {
     nameColumn: 240,
     mergeDialogWidth: 680,
     refusedDialogWidth: 640,
+    confirmDialogWidth: 520,
   },
   // The check-in screen (screen-reception-check-in, G-K1–G-K14): the result column, the layout's two widths (phone sheet
   // below, three columns from the second), .scan.rc-scan and its frame, the 48 px avatar and state icon, the drawn 64 px

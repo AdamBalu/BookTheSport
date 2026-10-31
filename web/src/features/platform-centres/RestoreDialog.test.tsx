@@ -123,6 +123,18 @@ describe('RestoreDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('tells the admin to run the restore again when erasures were not applied', async () => {
+    server.use(...restoreHandlers([{ status: 'failed', failureCode: 'ERASURE_REAPPLY_FAILED' }]))
+    await startRestore()
+    await nextPoll()
+
+    expect(
+      await screen.findByText(
+        'The restore failed. Data erased since the snapshot was not erased again. Run the restore again.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('says why a restore failed and stays open', async () => {
     server.use(...restoreHandlers([{ status: 'failed', failureCode: 'RESTORE_ACCOUNT_CONFLICT' }]))
     const { onClose } = await startRestore()

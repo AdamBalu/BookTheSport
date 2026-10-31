@@ -17,6 +17,8 @@ import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { apiErrorCode, apiErrorDetails, apiErrorStatus } from 'src/utils/apiError'
 
 import { MergeDialog, type MergePair } from '../merge/MergeDialog'
+import { AnonymiseCustomerDialog } from './AnonymiseCustomerDialog'
+import { AnonymisedCard } from './AnonymisedCard'
 import { BlockDialog } from './BlockDialog'
 import { BlockedNotice } from './BlockedNotice'
 import { CardHeader } from './CardHeader'
@@ -41,7 +43,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   // Opening the card is the personal-data view (CUS-5): never prefetched, not re-read on focus (§2.10).
   const query = useCustomerCardGet(customerId, { query: { refetchOnWindowFocus: false } })
   const { showLoader } = useLoaderVisibility(query.isPending)
-  const [dialog, setDialog] = useState<'contact' | 'block' | null>(null)
+  const [dialog, setDialog] = useState<'contact' | 'block' | 'anonymise' | null>(null)
   const merge = useItemDialog<MergePair>()
   const navigate = useNavigate()
   useMergedToast(query.data)
@@ -88,6 +90,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   }
   if (!query.isSuccess) return showLoader ? <CardSkeleton /> : null
   const card = query.data
+  if (card.anonymisedAt !== null) return <AnonymisedCard card={card} anonymisedAt={card.anonymisedAt} />
   const mergeWith = (duplicate: ProfileSideDto | undefined) => {
     if (duplicate) merge.show([card, duplicate])
   }
@@ -103,6 +106,9 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         }}
         onMerge={() => {
           mergeWith(card.duplicates[0])
+        }}
+        onAnonymise={() => {
+          setDialog('anonymise')
         }}
       />
       <BlockedNotice card={card} />
@@ -123,6 +129,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         <>
           <EditContactDialog card={card} open={dialog === 'contact'} onClose={close} />
           <BlockDialog card={card} open={dialog === 'block'} onClose={close} />
+          <AnonymiseCustomerDialog card={card} open={dialog === 'anonymise'} onClose={close} />
           <MergeDialog
             open={merge.open}
             pair={merge.item}

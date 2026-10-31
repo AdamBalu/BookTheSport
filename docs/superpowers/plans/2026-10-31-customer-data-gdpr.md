@@ -132,6 +132,13 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T6: the re-apply runs the login rule (`afterProfileErased`) after each batch. A DB failure there fails the restore; a Keycloak failure stays with the hourly task, as for the job. `afterProfileErased` now answers at once for a mirror with `erasedAt` set, so Keycloak is not asked about a deleted user.
 - T6: a subject `deleted:…` (an anchor in an archive) counts as erased without asking Keycloak, which would answer a 404 that is not user-not-found, so the restore would fail.
 - T6: a re-apply batch has T5's 60 s transaction timeout: the same 200 erasures, and a batch over the limit would fail the restore every time.
+- T9: "shorter" is measured against the saved value, not the shown one. After a failed save the field shows a value nobody saved, and a pick above it could otherwise shorten without the dialog.
+- T9: the dialog's confirm goes through the field's autosave, so it keeps the drawn "Zkráceno" beat on success. On a failure the dialog closes and the field shows the X, whose click saves again.
+- T9: the anonymise dialog reads the preview with `staleTime: 0` and shows the skeleton on every fetch: an irreversible action must not be decided on an old count. A refusal (not a 5xx) reads the preview again.
+- T9: `csvRowCount` moved from `features/audit-log` to `src/utils/csvRowCount.ts`, since the list export is its second user. The list's toast counts the file's rows, because the route answers only the file.
+- T9: `staff.format` is typed properly: `StaffWithLogin` and the `hasLogin` guard replace the stopgap `email ?? ''` of 0e9ac3c. Only a member with a login reaches the name helpers, the menu and the dialogs.
+- T9: a stored period outside the seven options (the api takes 12–120) is added to the dropdown as "18 měsících", so the field is never blank.
+- T9: `errors.ERASURE_REAPPLY_FAILED` reads alone on reactivation and after "Obnovení se nepodařilo." in `RestoreDialog`. `errors.IDENTITY_UNAVAILABLE` reads well after that prefix, so it stays unchanged.
 
 ### Deviations
 
@@ -168,6 +175,15 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T6: fixed a bug already on main: restoring over a centre with a merged profile failed `INTERNAL`. Pass 2 nulled `merged_into_id` before its delete, which the CHECK `customer_profile_merge` refuses while `merged_at` is set. `merged_at` is now cleared with it (`PAIRED_WITH_SELF_REFERENCE`). Found by the merged-duplicate test. The seed has no merged profile, which is why it never showed.
 - T6: outside §11's list: `src/customer-data/erasure/{erasure-reapply,account-erasure}.service.ts`, `src/customer-data/customer-data.module.ts` (exports the re-apply), `src/platform/snapshots/{data-job.runner,snapshots.enum}.ts`, `src/platform/centres/platform-centres.service.ts`, `src/common/dto/error.dto.ts`, `openapi.json`. No new route, so no `AUDITED_WRITES` line.
 - T6: evidence on a throwaway database (P2) with the seeded Karel, plus a fresh Keycloak user (P3). The removed mirror and the returning stranger were made with SQL there. The failing re-apply used a temporary trigger there that refuses `bts_app`'s anonymising update.
+- T9 (D1): "Anonymizovaný zákazník" reads "Anonymizovaný profil" (G-D3 draws it so).
+- T9 (D3): the anonymised row is not in the customer list; the api leaves it out, and the web adds nothing.
+- T9 (D4): the note composer gains the caption "Zákazník si může své údaje vyžádat." (G-D5). It is inline, not a dialog (orchestrator decision 3).
+- T9 (D5): the list has no "Kredit" column.
+- T9: G-D3's "Tím zmizí i přihlášení zákazníka." and "Přihlášení zákazníka zůstane." are not implemented. The preview gives only `hasLogin` (orchestrator decision 1), and either line would tell staff about another centre. With a login the dialog says "Zákazník se k tomuto profilu už nepřihlásí.", true in every case; without one it says nothing.
+- T9: the caption "Příští běh: 3." reads "Příští běh: 3 zákazníci" (orchestrator decision 4).
+- T9: `staff.status.deactivated` changes from "Deaktivován" to "Deaktivováno" on every deactivated row, not only the erased one (orchestrator decision 6, and G-D5 draws both so).
+- T9: outside §11's list: `features/audit-log/{auditLog.format,useAuditDownload,AuditLogView.test}` (`csvRowCount`), `features/platform-centres/RestoreDialog.test.tsx` and `errors.ERASURE_REAPPLY_FAILED` (orchestrator's addition after T6), `src/app/tokens.ts`.
+- T9: evidence ran through Playwright with system Chrome, not agent-browser (the known hang after the Keycloak redirect), on a throwaway database that is now dropped (P2). The `=` name was set with SQL there, and an erased staff row with `erasure_requested_at` set by SQL there, as the seed has neither.
 
 ### Tradeoffs
 
@@ -195,6 +211,8 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T6: after a failed re-apply the resurrected people stay in the suspended database, and their files on disk, until a rerun. They are served to nobody, because the centre cannot reopen.
 - T5: an unswept `held` booking counts as activity until the hold sweep marks it `expired`: this keeps a person a little longer, never the reverse.
 - T5: T2's erasure deletes a document whose `retainUntil` is today; the sweep waits until the day after (§5.4's `retainUntil < today`). Both are as designed, and only that one day differs.
+- T9: the export's filenames are written by the web from the centre's slug, matching the api's `Content-Disposition` values, because `downloadPostedFile` takes a name. If the api renames the files, the web keeps the old names until it is changed too.
+- T9: a retention pick that happens while an impact request is still running can open the dialog for the earlier pick. The admin sees the period it names and can cancel, so there is no guard for it.
 
 ### Open questions
 
@@ -211,3 +229,4 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T5: `customer-anonymise` has no schedule yet. Owner: hosting (daily, §16).
 - T6: the web has no copy for `errors.ERASURE_REAPPLY_FAILED` yet. `RestoreDialog` falls back to `errors.INTERNAL`, which does not tell the admin to run the restore again. Owner: T9 or QE (cs + en); `IDENTITY_UNAVAILABLE` should be checked for fit in the same dialog.
 - T6: the limit §2.8 states stands: a restore into an absent centre has no later log, so `restore-erasure.e2e-spec.ts` pins that such a person's profile comes back live, linked to a stripped mirror when the Keycloak user is gone. For the operator's runbook, and the lawyer's list if it matters.
+- T9: `docs/testing-guide.md` has no lines yet for the desk's export, retention dropdown and anonymise dialog; this task was `web/` only. Owner: the orchestrator.

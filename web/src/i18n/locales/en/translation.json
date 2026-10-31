@@ -129,7 +129,9 @@
       "pending": "Waiting for setup",
       "deactivated": "Deactivated"
     },
+    "erased": "Deleted account",
     "lastSignIn": {
+      "none": "—",
       "today": "Today {{time}}",
       "yesterday": "Yesterday {{time}}",
       "date": "{{date}} {{time}}",
@@ -331,6 +333,10 @@
     "WATCH_LIMIT_REACHED": "You can watch at most 10 days at once. Add another once one of them has passed.",
     "INVALID_COURT_LIMIT": "A group's court count must be higher than the centre's default.",
     "CUSTOMER_MERGED": "This profile was merged into another one.",
+    "CUSTOMER_ANONYMISED": "This profile is anonymised and cannot be changed.",
+    "ERASURE_BLOCKED": "Upcoming bookings or an unpaid fee must be dealt with first.",
+    "ACCOUNT_ERASURE_PENDING": "This account is being deleted.",
+    "ERASURE_REAPPLY_FAILED": "Data erased since the snapshot was not erased again. Run the restore again.",
     "CUSTOMER_FIELD_OWNED_BY_ACCOUNT": "The customer changes the name and e-mail in their account.",
     "CUSTOMER_NOTE_LIMIT": "The customer already has as many notes as allowed. Delete one first.",
     "GROUP_NOT_GRANTABLE": "Customers cannot be added to this group from the card.",
@@ -1955,6 +1961,64 @@
   },
   "customers": {
     "title": "Customers",
+    "export": {
+      "action": "Export",
+      "done_one": "Export finished: {{count, number}} customer.",
+      "done_other": "Export finished: {{count, number}} customers.",
+      "failed": "The export failed. Please try again.",
+      "customerDone": "The customer's data is downloaded.",
+      "searchIgnored": "The export holds all customers. The search text does not apply to it.",
+      "searchIgnoredGroup": "The export holds the whole {{group}} group. The search text does not apply to it."
+    },
+    "retention": {
+      "lead": "Inactive customers are anonymised after",
+      "label": "Time until anonymisation",
+      "after": {
+        "12": "1 year",
+        "24": "2 years",
+        "36": "3 years",
+        "48": "4 years",
+        "60": "5 years",
+        "84": "7 years",
+        "120": "10 years"
+      },
+      "afterMonths_one": "{{count}} month",
+      "afterMonths_other": "{{count}} months",
+      "period": {
+        "12": "1 year",
+        "24": "2 years",
+        "36": "3 years",
+        "48": "4 years",
+        "60": "5 years",
+        "84": "7 years",
+        "120": "10 years"
+      },
+      "nextRun_one": "Next run: {{count, number}} customer",
+      "nextRun_other": "Next run: {{count, number}} customers",
+      "shortenTitle": "Shorten the time to {{period}}?",
+      "shortenBody_one": "<b>{{count, number}}</b> customer will be anonymised at the next run. This cannot be undone.",
+      "shortenBody_other": "<b>{{count, number}}</b> customers will be anonymised at the next run. This cannot be undone.",
+      "shortenConfirm": "Shorten",
+      "shortenDone": "Shortened"
+    },
+    "anonymise": {
+      "name": "Anonymised profile",
+      "badge": "Anonymised",
+      "title": "Anonymise this customer?",
+      "body": "The name and contacts go away; notes and groups are deleted. Booking history and accounting records stay, without the name. This cannot be undone.",
+      "login": "The customer can no longer sign in to this profile.",
+      "merged_one": "{{count, number}} merged profile is anonymised too.",
+      "merged_other": "{{count, number}} merged profiles are anonymised too.",
+      "upcoming": "The customer has upcoming bookings ({{count, number}}). Cancel them first.",
+      "keepDebt": "Keep the debt without a name",
+      "keepDebtCaption": "The amount stays in the reports, but nobody can tell who owes it.",
+      "waiveFirst": "Or waive the fee on the booking first, then anonymise.",
+      "confirm": "Anonymise",
+      "confirmDone": "Anonymised",
+      "done": "The profile is anonymised.",
+      "failed": "Anonymising failed and nothing changed. Please try again.",
+      "previewFailed": "We could not load what would happen. Close the dialog and try again."
+    },
     "search": {
       "label": "Search customers",
       "placeholder": "Name, phone, e-mail or number",
@@ -2014,6 +2078,8 @@
       "editContact": "Edit contact"
     },
     "menu": {
+      "download": "Download customer's data",
+      "anonymise": "Anonymise customer",
       "label": "More actions",
       "block": "Block online booking",
       "unblock": "Unblock",
@@ -2151,6 +2217,7 @@
       "caption": "Bookings can be paid at the desk on arrival."
     },
     "notes": {
+      "copyCaption": "The customer may ask for a copy of their data.",
       "title": "Staff notes",
       "add": "Add",
       "new": "New note",

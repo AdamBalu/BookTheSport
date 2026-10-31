@@ -4,8 +4,22 @@ import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { AdminNote } from 'src/components/AdminNote'
 import { DataTable, tapRows } from 'src/components/DataTable.styles'
+import { PaperButton } from 'src/components/PaperButton'
 
-const { customersList: list } = mockupTokens
+const { customersList: list, space } = mockupTokens
+
+// Mockup .btn.secondary.sm; on a phone .btn.block under the title.
+export const ExportAction = styled(PaperButton)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { flexBasis: '100%', minHeight: space.controlHeight },
+}))
+
+// Mockup .row.wrap: the retention sentence with its dropdown, status slot and count.
+export const RetentionRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.spacing(4),
+}))
 
 // Mockup .row.wrap: the search field (480 px at most) and the group dropdown.
 export const FilterRow = styled('div')(({ theme }) => ({

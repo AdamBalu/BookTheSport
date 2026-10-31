@@ -5,6 +5,7 @@ import { openRowMenu } from 'src/test/menu'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import {
   adminMember,
+  erasedMember,
   pendingMember,
   refundMember,
   resendFailsHandler,
@@ -189,6 +190,19 @@ describe('StaffView', () => {
     await user.click(within(await openRowMenu(user, 'Martin S.')).getByRole('menuitem', { name: 'Deactivate' }))
 
     expect(await screen.findByText('The centre needs at least one admin.')).toBeInTheDocument()
+  })
+
+  it('shows an erased account as a deactivated row with no e-mail, sign-in, permissions or menu', async () => {
+    server.use(staffListHandler(() => [adminMember, erasedMember]))
+    userEvent.setup()
+    renderWithProviders(<StaffView />)
+
+    const erased = await row('Deleted account')
+    expect(within(erased).getByText('Reception')).toBeInTheDocument()
+    expect(within(erased).getByText('Deactivated')).toBeInTheDocument()
+    expect(within(erased).queryByText(/@/)).not.toBeInTheDocument()
+    expect(within(erased).queryByText('Export')).not.toBeInTheDocument()
+    expect(within(erased).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('opens the edit dialog with the member read-only and the admin permissions locked on', async () => {

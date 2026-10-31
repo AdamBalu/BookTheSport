@@ -1,0 +1,242 @@
+import { Route, Routes } from 'react-router'
+import { screen, waitFor, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { CUSTOMER_ROUTE } from 'src/app/routes'
+import { freezeDate } from 'src/test/clock'
+import { cardHandler, EVA_ID, evaCard } from 'src/test/mocks/customerCard.mock'
+import {
+  anonymiseFailsHandler,
+  anonymiseHandler,
+  customerCopyHandler,
+  erasurePreview,
+  erasurePreviewHandler,
+} from 'src/test/mocks/customerData.mock'
+import { meHandler, staffMe } from 'src/test/mocks/me.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
+
+import { CustomerCardView } from './CustomerCardView'
+
+import type { CustomerCardDto, MeDto } from 'src/api/model'
+
+const anonymisedCard = (fields: Partial<CustomerCardDto> = {}) =>
+  evaCard('centre_admin', {
+    anonymisedAt: '2026-10-04T10:00:00.000Z',
+    firstName: 'Anonymizovaný',
+    lastName: 'profil',
+    phoneE164: null,
+    groups: [],
+    notes: [],
+    noteCount: 0,
+    debt: { owedMinor: 0, items: [] } as unknown as CustomerCardDto['debt'],
+    ...fields,
+  })
+
+const renderCard = (card: () => CustomerCardDto, me: MeDto = staffMe(card().viewer.role ?? 'reception')) => {
+  server.use(
+    meHandler(() => me),
+    cardHandler(card),
+  )
+  const user = userEvent.setup()
+  renderWithProviders(
+    <Routes>
+      <Route path={CUSTOMER_ROUTE} element={<CustomerCardView />} />
+    </Routes>,
+    { route: `/customers/${EVA_ID}` },
+  )
+  return user
+}
+
+const withoutExport = (): MeDto => {
+  const me = staffMe('reception')
+  if (!me.staff) throw new Error('staff expected')
+  return { ...me, staff: { ...me.staff, canExport: false } }
+}
+
+const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+  await screen.findByRole('heading', { name: 'Eva Svobodová', level: 1 })
+  await user.click(screen.getByRole('button', { name: 'More actions' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Anonymise customer' }))
+  return screen.findByRole('dialog', { name: 'Anonymise this customer?' })
+}
+
+describe('anonymising and downloading from the card', () => {
+  freezeDate('2026-10-30T10:00:00.000Z')
+  beforeEach(() => {
+    mockViewport('desktop')
+  })
+
+  describe('the menu', () => {
+    const items = async (user: ReturnType<typeof userEvent.setup>) => {
+      await screen.findByRole('heading', { name: 'Eva Svobodová', level: 1 })
+      await user.click(screen.getByRole('button', { name: 'More actions' }))
+      return (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
+    }
+
+    it('offers an admin both actions', async () => {
+      const user = renderCard(() => evaCard('centre_admin'))
+      const labels = await items(user)
+      expect(labels).toContain("Download customer's data")
+      expect(labels).toContain('Anonymise customer')
+    })
+
+    it('offers reception with the permission the download only', async () => {
+      const user = renderCard(() => evaCard('reception'))
+      const labels = await items(user)
+      expect(labels).toContain("Download customer's data")
+      expect(labels).not.toContain('Anonymise customer')
+    })
+
+    it('offers reception without the permission neither', async () => {
+      const user = renderCard(() => evaCard('reception'), withoutExport())
+      const labels = await items(user)
+      expect(labels).not.toContain("Download customer's data")
+      expect(labels).not.toContain('Anonymise customer')
+    })
+
+    it('downloads the copy under the api name', async () => {
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+      const calls: number[] = []
+      server.use(customerCopyHandler(() => calls.push(1)))
+      const user = renderCard(() => evaCard('centre_admin'))
+      await items(user)
+
+      await user.click(screen.getByRole('menuitem', { name: "Download customer's data" }))
+
+      expect(await screen.findByText("The customer's data is downloaded.")).toBeInTheDocument()
+      expect(calls).toHaveLength(1)
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('bookthesport-data-jih.json')
+    })
+  })
+
+  describe('the dialog', () => {
+    it('anonymises after the plain question; the card turns read-only with the toast', async () => {
+      const bodies: unknown[] = []
+      let current = evaCard('centre_admin', { debt: { owedMinor: 0, items: [] } as unknown as CustomerCardDto['debt'] })
+      server.use(
+        erasurePreviewHandler(() => erasurePreview()),
+        anonymiseHandler((body) => {
+          bodies.push(body)
+          current = anonymisedCard()
+        }),
+      )
+      const user = renderCard(() => current)
+      const dialog = await openDialog(user)
+
+      expect(await within(dialog).findByText(/Booking history and accounting records stay/)).toBeInTheDocument()
+      expect(within(dialog).getByText('Eva Svobodová')).toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+
+      expect(await screen.findByText('The profile is anonymised.')).toBeInTheDocument()
+      expect(bodies).toEqual([{ acceptDebt: false }])
+      expect(await screen.findByRole('heading', { name: 'Anonymised profile', level: 1 })).toBeInTheDocument()
+    })
+
+    it('says one neutral line about a login, nothing of another centre', async () => {
+      server.use(erasurePreviewHandler(() => erasurePreview({ hasLogin: true })))
+      const user = renderCard(() => evaCard('centre_admin'))
+      const dialog = await openDialog(user)
+
+      expect(await within(dialog).findByText('The customer can no longer sign in to this profile.')).toBeInTheDocument()
+      expect(dialog).not.toHaveTextContent(/centre|stays|another/i)
+    })
+
+    it('counts merged profiles', async () => {
+      server.use(erasurePreviewHandler(() => erasurePreview({ mergedProfiles: 2 })))
+      const user = renderCard(() => evaCard('centre_admin'))
+      const dialog = await openDialog(user)
+
+      expect(await within(dialog).findByText('2 merged profiles are anonymised too.')).toBeInTheDocument()
+    })
+
+    it('needs the debt to be left without a name first', async () => {
+      const bodies: unknown[] = []
+      server.use(
+        erasurePreviewHandler(() => erasurePreview({ debtMinor: 18500, blockers: ['debt'] })),
+        anonymiseHandler((body) => bodies.push(body)),
+      )
+      const user = renderCard(() => evaCard('centre_admin'))
+      const dialog = await openDialog(user)
+
+      const keep = await within(dialog).findByRole('checkbox', { name: /Keep the debt without a name/ })
+      expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
+
+      await user.click(keep)
+      await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+
+      await waitFor(() => {
+        expect(bodies).toEqual([{ acceptDebt: true }])
+      })
+    })
+
+    it('refuses while bookings are upcoming', async () => {
+      server.use(erasurePreviewHandler(() => erasurePreview({ upcomingBookings: 2, blockers: ['upcoming_booking'] })))
+      const user = renderCard(() => evaCard('centre_admin'))
+      const dialog = await openDialog(user)
+
+      expect(
+        await within(dialog).findByText('The customer has upcoming bookings (2). Cancel them first.'),
+      ).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
+      expect(within(dialog).queryByText(/Booking history/)).not.toBeInTheDocument()
+    })
+
+    it('says nothing changed on a failure and shows the api refusal when there is one', async () => {
+      server.use(
+        erasurePreviewHandler(() => erasurePreview()),
+        anonymiseFailsHandler(500, 'INTERNAL'),
+      )
+      const user = renderCard(() => evaCard('centre_admin'))
+      const dialog = await openDialog(user)
+      await within(dialog).findByText(/Booking history/)
+
+      await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Anonymising failed and nothing changed. Please try again.',
+      )
+
+      server.use(anonymiseFailsHandler(409, 'ERASURE_BLOCKED'))
+      await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+      await waitFor(() => {
+        expect(within(dialog).getByRole('alert')).toHaveTextContent(
+          'Upcoming bookings or an unpaid fee must be dealt with first.',
+        )
+      })
+    })
+  })
+
+  describe('the anonymised card', () => {
+    it('reads as G-D3: the label, the badge with its date, and no controls', async () => {
+      renderCard(() => anonymisedCard())
+
+      expect(await screen.findByRole('heading', { name: 'Anonymised profile', level: 1 })).toBeInTheDocument()
+      expect(screen.getByText('Anonymised')).toBeInTheDocument()
+      expect(screen.getByText('04/10/2026')).toBeInTheDocument()
+      expect(screen.queryByText('Anonymizovaný profil')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit contact' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+    })
+
+    it('keeps a debt as a figure, without the booking caption', async () => {
+      const { debt } = evaCard()
+      renderCard(() => anonymisedCard({ debt }))
+
+      await screen.findByRole('heading', { name: 'Anonymised profile', level: 1 })
+      expect(screen.getByRole('region', { name: 'Unpaid' })).toBeInTheDocument()
+      expect(screen.queryByText(/online booking/i)).not.toBeInTheDocument()
+    })
+  })
+
+  it('tells staff in the composer that notes are in the customer copy', async () => {
+    const user = renderCard(() => evaCard('reception'))
+    await screen.findByRole('heading', { name: 'Eva Svobodová', level: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByText('The customer may ask for a copy of their data.')).toBeInTheDocument()
+  })
+})

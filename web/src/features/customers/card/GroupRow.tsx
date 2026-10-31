@@ -6,6 +6,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { ShieldIcon, StudentIcon, UsersIcon } from 'src/components/icons/icons'
 
 import { ConfirmDialog } from './ConfirmDialog'
+import { isReadOnlyCard } from './customerCard.readOnly'
 import { Grow, InlineTextButton, Item } from './CustomerCardView.styles'
 import { RemoveMenu } from './RemoveMenu'
 import { useCardCopy } from './useCardCopy'
@@ -28,7 +29,7 @@ export const GroupRow = ({ card, membership, student, onVerify }: GroupRowProps)
   const feedback = useCardFeedback(card.id)
   const revoke = useCustomerMembershipsRevoke()
   const [confirming, setConfirming] = useState(false)
-  const staff = !card.viewer.support
+  const staff = !isReadOnlyCard(card)
   const name = membership.groupName
   const granted = copy.instantDate(membership.grantedAt)
   const origin = {

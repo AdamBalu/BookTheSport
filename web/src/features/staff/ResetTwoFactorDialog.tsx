@@ -12,13 +12,12 @@ import { AlertIcon } from 'src/components/icons/icons'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { resetTwoFactorErrorKey } from 'src/utils/resetTwoFactorError'
 
-import { staffInitials, staffName } from './staff.format'
+import { staffInitials, staffName, type StaffWithLogin } from './staff.format'
 import { useStaffRefresh } from './useStaffRefresh'
 
 import type { SubmitEventHandler } from 'react'
-import type { StaffMemberDto } from 'src/api/model'
 
-type ResetTwoFactorDialogProps = { member: StaffMemberDto; open: boolean; onClose: () => void }
+type ResetTwoFactorDialogProps = { member: StaffWithLogin; open: boolean; onClose: () => void }
 
 // "Obnovit dvoufázové přihlášení" for a colleague who lost the authenticator (G-A2). It stays open on a failure, the
 // state in place, so pressing again is the retry.

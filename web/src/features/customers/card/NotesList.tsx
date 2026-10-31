@@ -3,6 +3,7 @@ import { Button, Card, Typography } from '@mui/material'
 
 import { PlusIcon } from 'src/components/icons/icons'
 
+import { isReadOnlyCard } from './customerCard.readOnly'
 import { Block, BlockHead } from './CustomerCardView.styles'
 import { NoteCard } from './NoteCard'
 import { NoteComposer } from './NoteComposer'
@@ -15,7 +16,7 @@ import type { CustomerCardDto } from 'src/api/model'
 export const NotesList = ({ card }: { card: CustomerCardDto }) => {
   const { t } = useCardCopy()
   const [composing, setComposing] = useState(false)
-  const staff = !card.viewer.support
+  const staff = !isReadOnlyCard(card)
   return (
     <Block>
       <BlockHead>

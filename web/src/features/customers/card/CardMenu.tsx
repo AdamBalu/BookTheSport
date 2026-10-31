@@ -4,24 +4,31 @@ import { MenuItem } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 import { hasStaffRole } from 'src/auth/staffRole'
-import { LockIcon, ShieldIcon, UsersIcon } from 'src/components/icons/icons'
+import { useMe } from 'src/auth/useMe'
+import { DownloadIcon, LockIcon, ShieldIcon, UserIcon, UsersIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
+import { mayExport } from '../mayExport'
+import { DangerItem } from './CustomerCardView.styles'
+import { useCustomerDataDownload } from './useCustomerDataDownload'
 import { useStandingActions } from './useStandingActions'
 
 import type { CustomerCardDto } from 'src/api/model'
 
-type CardMenuProps = { card: CustomerCardDto; onBlock: () => void; onMerge: () => void }
+type CardMenuProps = { card: CustomerCardDto; onBlock: () => void; onMerge: () => void; onAnonymise: () => void }
 
 // G-C8, G-C9: the header's ⋯ menu: merge with a possible duplicate (while there is one), block or unblock online
-// booking (reception and up), allow or withdraw pay later (centre admins).
-export const CardMenu = ({ card, onBlock, onMerge }: CardMenuProps) => {
+// booking (reception and up), allow or withdraw pay later (centre admins). G-D3: download the customer's data (Export
+// permission), anonymise (centre admins).
+export const CardMenu = ({ card, onBlock, onMerge, onAnonymise }: CardMenuProps) => {
   const { t } = useTranslation()
   const menuId = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const { unblock, setPayLater } = useStandingActions(card.id)
   const admin = card.viewer.role !== null && hasStaffRole(card.viewer.role, 'centre_admin')
+  const canExport = mayExport(useMe().data?.staff)
+  const download = useCustomerDataDownload(card.id)
   const close = () => {
     setAnchor(null)
   }
@@ -67,6 +74,30 @@ export const CardMenu = ({ card, onBlock, onMerge }: CardMenuProps) => {
           >
             <ShieldIcon />
             {t(card.trustedPayLater ? 'customerCard.menu.untrust' : 'customerCard.menu.trust')}
+          </MenuItem>
+        )}
+        {canExport && (
+          <MenuItem
+            onClick={() => {
+              close()
+              void download()
+            }}
+          >
+            <DownloadIcon />
+            {t('customerCard.menu.download')}
+          </MenuItem>
+        )}
+        {admin && (
+          <MenuItem
+            onClick={() => {
+              close()
+              onAnonymise()
+            }}
+          >
+            <DangerItem>
+              <UserIcon />
+              {t('customerCard.menu.anonymise')}
+            </DangerItem>
           </MenuItem>
         )}
       </ListMenu>

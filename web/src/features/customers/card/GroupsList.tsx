@@ -6,6 +6,7 @@ import { PlusIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 
 import { isDocumentGroup } from './customerCard.groups'
+import { isReadOnlyCard } from './customerCard.readOnly'
 import { Block, BlockHead } from './CustomerCardView.styles'
 import { GrantDialog } from './GrantDialog'
 import { GroupRow } from './GroupRow'
@@ -20,7 +21,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
   const refresh = useCardRefresh(card.id)
   const [granting, setGranting] = useState(false)
   const [verifying, setVerifying] = useState<CustomerMembershipDto | null>(null)
-  const canGrant = !card.viewer.support && card.grantableGroups.length > 0
+  const canGrant = !isReadOnlyCard(card) && card.grantableGroups.length > 0
   return (
     <Block>
       <BlockHead>

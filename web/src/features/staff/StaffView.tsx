@@ -12,12 +12,12 @@ import { StaffDialog } from './StaffDialog'
 import { StaffTable } from './StaffTable'
 import { StaffTableSkeleton } from './StaffTableSkeleton'
 
-import type { StaffMemberDto } from 'src/api/model'
+import type { StaffWithLogin } from './staff.format'
 
 // A centre's whole staff on one page; the count says so when a centre ever outgrows it.
 const STAFF_PAGE_SIZE = 200
 
-type DialogState = { open: false } | { open: true; member: StaffMemberDto | null }
+type DialogState = { open: false } | { open: true; member: StaffWithLogin | null }
 
 // screen-admin-staff: the centre's staff with roles, extra permissions and two-factor state; invite and edit.
 export const StaffView = () => {
@@ -25,7 +25,7 @@ export const StaffView = () => {
   const staff = useStaffGetAll({ pageSize: STAFF_PAGE_SIZE })
   const selfId = useMe().data?.staff?.staffMemberId ?? null
   const [dialog, setDialog] = useState<DialogState>({ open: false })
-  const openDialog = (member: StaffMemberDto | null) => {
+  const openDialog = (member: StaffWithLogin | null) => {
     setDialog({ open: true, member })
   }
 

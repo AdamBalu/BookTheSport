@@ -24,8 +24,8 @@ import { hit, searchHandler } from 'src/test/mocks/customers.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
+import { csvRowCount } from 'src/utils/csvRowCount'
 
-import { csvRowCount } from './auditLog.format'
 import { AuditLogView } from './AuditLogView'
 
 import type { AuditLogRowDto } from 'src/api/model'

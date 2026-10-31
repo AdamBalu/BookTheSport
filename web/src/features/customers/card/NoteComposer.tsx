@@ -10,11 +10,13 @@ import { FormTextField } from 'src/components/form/FormTextField'
 import { StackCard } from 'src/components/StackCard'
 
 import { noteSchema, type NoteValues } from './card.schema'
+import { FieldNote } from './CustomerCardView.styles'
 import { useCardFeedback } from './useCardFeedback'
 
 type NoteComposerProps = { customerId: string; onClose: () => void }
 
-// G-C11: the inline composer, a plain-text note of up to 500 characters with its counter.
+// G-C11: the inline composer, a plain-text note of up to 500 characters with its counter. G-D5 (D4): notes are in the
+// customer's copy of their data, so staff are told.
 export const NoteComposer = ({ customerId, onClose }: NoteComposerProps) => {
   const { t } = useTranslation()
   const feedback = useCardFeedback(customerId)
@@ -36,6 +38,7 @@ export const NoteComposer = ({ customerId, onClose }: NoteComposerProps) => {
         maxLength={customerNotesCreateBodyTextMax}
         onSurface
       />
+      <FieldNote variant="caption">{t('customerCard.notes.copyCaption')}</FieldNote>
       <Actions>
         <Button variant="text" size="small" onClick={onClose} disabled={create.isPending}>
           {t('common.action.cancel')}

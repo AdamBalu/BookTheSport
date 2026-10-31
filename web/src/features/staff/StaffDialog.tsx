@@ -15,14 +15,14 @@ import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { errorMessageKey } from 'src/utils/apiError'
 
-import { staffName } from './staff.format'
+import { staffName, type StaffWithLogin } from './staff.format'
 import { splitName, staffDialogSchema, type StaffDialogValues, staffEditSchema } from './staff.schema'
 import { ReadOnly, RowText } from './StaffDialog.styles'
 import { useStaffRefresh } from './useStaffRefresh'
 
-import type { StaffMemberDto, StaffRole } from 'src/api/model'
+import type { StaffRole } from 'src/api/model'
 
-type StaffDialogProps = { member: StaffMemberDto | null; open: boolean; onClose: () => void }
+type StaffDialogProps = { member: StaffWithLogin | null; open: boolean; onClose: () => void }
 
 const PERMISSIONS = ['canRefund', 'canExport'] as const
 const PERMISSION_COPY = {
@@ -30,7 +30,7 @@ const PERMISSION_COPY = {
   canExport: { title: 'staff.permission.export', caption: 'staff.permission.exportCaption' },
 } as const
 
-const defaultsFor = (member: StaffMemberDto | null): StaffDialogValues => ({
+const defaultsFor = (member: StaffWithLogin | null): StaffDialogValues => ({
   name: member ? staffName(member) : '',
   email: member?.email ?? '',
   role: member?.role ?? 'reception',

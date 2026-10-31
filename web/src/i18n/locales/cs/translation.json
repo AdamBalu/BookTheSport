@@ -129,9 +129,11 @@
     "status": {
       "active": "Aktivní",
       "pending": "Čeká na nastavení",
-      "deactivated": "Deaktivován"
+      "deactivated": "Deaktivováno"
     },
+    "erased": "Smazaný účet",
     "lastSignIn": {
+      "none": "—",
       "today": "Dnes {{time}}",
       "yesterday": "Včera {{time}}",
       "date": "{{date}} {{time}}",
@@ -334,6 +336,10 @@
     "WATCH_LIMIT_REACHED": "Najednou můžete hlídat nejvýš 10 dní. Další přidáte, až některý z nich uplyne.",
     "INVALID_COURT_LIMIT": "Počet kurtů skupiny musí být vyšší než výchozí počet centra.",
     "CUSTOMER_MERGED": "Tento profil byl sloučen do jiného profilu.",
+    "CUSTOMER_ANONYMISED": "Tento profil je anonymizovaný a nejde změnit.",
+    "ERASURE_BLOCKED": "Nejdřív je potřeba vyřešit nadcházející rezervace nebo nezaplacený poplatek.",
+    "ACCOUNT_ERASURE_PENDING": "Tento účet se právě maže.",
+    "ERASURE_REAPPLY_FAILED": "Údaje smazané od vytvoření zálohy se znovu nesmazaly. Spusťte obnovení znovu.",
     "CUSTOMER_FIELD_OWNED_BY_ACCOUNT": "Jméno a e-mail si zákazník mění ve svém účtu.",
     "CUSTOMER_NOTE_LIMIT": "Zákazník už má nejvíc poznámek, kolik jde. Nejdřív některou smažte.",
     "GROUP_NOT_GRANTABLE": "Do této skupiny nejde zákazníka přidat na kartě.",
@@ -2007,6 +2013,74 @@
   },
   "customers": {
     "title": "Zákazníci",
+    "export": {
+      "action": "Exportovat",
+      "done_one": "Export je hotový: {{count, number}} zákazník.",
+      "done_few": "Export je hotový: {{count, number}} zákazníci.",
+      "done_many": "Export je hotový: {{count, number}} zákazníků.",
+      "done_other": "Export je hotový: {{count, number}} zákazníků.",
+      "failed": "Export se nepovedl. Zkuste to znovu.",
+      "customerDone": "Údaje zákazníka jsou stažené.",
+      "searchIgnored": "Export obsahuje všechny zákazníky. Hledaný text se do něj nepromítá.",
+      "searchIgnoredGroup": "Export obsahuje celou skupinu {{group}}. Hledaný text se do něj nepromítá."
+    },
+    "retention": {
+      "lead": "Neaktivní zákazníky anonymizujeme po",
+      "label": "Doba do anonymizace",
+      "after": {
+        "12": "1 roce",
+        "24": "2 letech",
+        "36": "3 letech",
+        "48": "4 letech",
+        "60": "5 letech",
+        "84": "7 letech",
+        "120": "10 letech"
+      },
+      "afterMonths_one": "{{count}} měsíci",
+      "afterMonths_few": "{{count}} měsících",
+      "afterMonths_many": "{{count}} měsících",
+      "afterMonths_other": "{{count}} měsících",
+      "period": {
+        "12": "1 rok",
+        "24": "2 roky",
+        "36": "3 roky",
+        "48": "4 roky",
+        "60": "5 let",
+        "84": "7 let",
+        "120": "10 let"
+      },
+      "nextRun_one": "Příští běh: {{count, number}} zákazník",
+      "nextRun_few": "Příští běh: {{count, number}} zákazníci",
+      "nextRun_many": "Příští běh: {{count, number}} zákazníků",
+      "nextRun_other": "Příští běh: {{count, number}} zákazníků",
+      "shortenTitle": "Zkrátit dobu na {{period}}?",
+      "shortenBody_one": "Anonymizuje se <b>{{count, number}}</b> zákazník při příštím běhu. Nelze to vrátit.",
+      "shortenBody_few": "Anonymizují se <b>{{count, number}}</b> zákazníci při příštím běhu. Nelze to vrátit.",
+      "shortenBody_many": "Anonymizuje se <b>{{count, number}}</b> zákazníků při příštím běhu. Nelze to vrátit.",
+      "shortenBody_other": "Anonymizuje se <b>{{count, number}}</b> zákazníků při příštím běhu. Nelze to vrátit.",
+      "shortenConfirm": "Zkrátit",
+      "shortenDone": "Zkráceno"
+    },
+    "anonymise": {
+      "name": "Anonymizovaný profil",
+      "badge": "Anonymizováno",
+      "title": "Anonymizovat zákazníka?",
+      "body": "Jméno a kontakty zmizí, poznámky a skupiny se smažou. Historie rezervací a účetní záznamy zůstanou bez jména. Nelze to vrátit.",
+      "login": "Zákazník se k tomuto profilu už nepřihlásí.",
+      "merged_one": "Anonymizuje se i sloučený profil ({{count, number}}).",
+      "merged_few": "Anonymizují se i sloučené profily ({{count, number}}).",
+      "merged_many": "Anonymizují se i sloučené profily ({{count, number}}).",
+      "merged_other": "Anonymizují se i sloučené profily ({{count, number}}).",
+      "upcoming": "Zákazník má nadcházející rezervace ({{count, number}}). Nejdřív je zrušte.",
+      "keepDebt": "Ponechat dluh bez jména",
+      "keepDebtCaption": "Částka zůstane v přehledech, ale nepůjde určit, kdo ji dluží.",
+      "waiveFirst": "Nebo poplatek nejdřív prominout u rezervace a pak anonymizovat.",
+      "confirm": "Anonymizovat",
+      "confirmDone": "Anonymizováno",
+      "done": "Profil je anonymizovaný.",
+      "failed": "Anonymizace se nepovedla a nic se nezměnilo. Zkuste to znovu.",
+      "previewFailed": "Nepodařilo se načíst, co se stane. Zavřete dialog a zkuste to znovu."
+    },
     "search": {
       "label": "Hledat zákazníka",
       "placeholder": "Jméno, telefon, e-mail nebo číslo",
@@ -2070,6 +2144,8 @@
       "editContact": "Upravit kontakt"
     },
     "menu": {
+      "download": "Stáhnout údaje zákazníka",
+      "anonymise": "Anonymizovat zákazníka",
       "label": "Další akce",
       "block": "Zablokovat online rezervace",
       "unblock": "Odblokovat",
@@ -2211,6 +2287,7 @@
       "caption": "Rezervace může zaplatit na recepci při příchodu."
     },
     "notes": {
+      "copyCaption": "Zákazník si může své údaje vyžádat.",
       "title": "Poznámky personálu",
       "add": "Přidat",
       "new": "Nová poznámka",

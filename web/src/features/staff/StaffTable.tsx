@@ -4,15 +4,16 @@ import { Typography } from '@mui/material'
 import { useCentre } from 'src/centre/useCentre'
 import { Avatar } from 'src/components/Avatar'
 import { TableFrame } from 'src/components/DataTable.styles'
+import { UserIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 
-import { lastSignInLabel, shortDate, staffInitials, staffName } from './staff.format'
+import { hasLogin, lastSignInLabel, shortDate, staffInitials, staffName, type StaffWithLogin } from './staff.format'
 import { StaffRowMenu } from './StaffRowMenu'
 import { Badges, Person, Table } from './StaffView.styles'
 
 import type { StaffMemberDto } from 'src/api/model'
 
-type StaffTableProps = { members: StaffMemberDto[]; selfId: string | null; onEdit: (member: StaffMemberDto) => void }
+type StaffTableProps = { members: StaffMemberDto[]; selfId: string | null; onEdit: (member: StaffWithLogin) => void }
 
 const Permissions = ({ member }: { member: StaffMemberDto }) => {
   const { t } = useTranslation()
@@ -56,6 +57,32 @@ const LastSignIn = ({ member }: { member: StaffMemberDto }) => {
   )
 }
 
+// G-D5: a deactivated member whose login is gone: no e-mail, no sign-in, no ⋯ (the api refuses reactivation too).
+const ErasedRow = ({ member }: { member: StaffMemberDto }) => {
+  const { t } = useTranslation()
+  return (
+    <tr className="deactivated">
+      <td>
+        <Person>
+          <Avatar aria-hidden>
+            <UserIcon />
+          </Avatar>
+          <Typography variant="subtitle1">{t('staff.erased')}</Typography>
+        </Person>
+      </td>
+      <td>{t(`staff.role.${member.role}`)}</td>
+      <td>
+        <Typography variant="caption">{t('staff.permission.none')}</Typography>
+      </td>
+      <td>
+        <StatusBadge tone="neutral">{t('staff.status.deactivated')}</StatusBadge>
+      </td>
+      <td className="muted">{t('staff.lastSignIn.none')}</td>
+      <td />
+    </tr>
+  )
+}
+
 // The staff list of screen-admin-staff: who, role, extra permissions, two-factor state, last sign-in, actions.
 export const StaffTable = ({ members, selfId, onEdit }: StaffTableProps) => {
   const { t } = useTranslation()
@@ -73,34 +100,38 @@ export const StaffTable = ({ members, selfId, onEdit }: StaffTableProps) => {
           </tr>
         </thead>
         <tbody>
-          {members.map((member) => (
-            <tr key={member.id} className={member.deactivatedAt === null ? undefined : 'deactivated'}>
-              <td>
-                <Person>
-                  <Avatar aria-hidden>{staffInitials(member)}</Avatar>
-                  <div>
-                    <Typography variant="subtitle1">{staffName(member)}</Typography>
-                    {member.firstName && member.lastName && (
-                      <Typography variant="caption" component="p">
-                        {member.email}
-                      </Typography>
-                    )}
-                  </div>
-                </Person>
-              </td>
-              <td>{t(`staff.role.${member.role}`)}</td>
-              <td>
-                <Permissions member={member} />
-              </td>
-              <td>
-                <TwoFactor member={member} />
-              </td>
-              <LastSignIn member={member} />
-              <td>
-                <StaffRowMenu member={member} self={member.id === selfId} onEdit={onEdit} />
-              </td>
-            </tr>
-          ))}
+          {members.map((member) =>
+            !hasLogin(member) ? (
+              <ErasedRow key={member.id} member={member} />
+            ) : (
+              <tr key={member.id} className={member.deactivatedAt === null ? undefined : 'deactivated'}>
+                <td>
+                  <Person>
+                    <Avatar aria-hidden>{staffInitials(member)}</Avatar>
+                    <div>
+                      <Typography variant="subtitle1">{staffName(member)}</Typography>
+                      {member.firstName && member.lastName && (
+                        <Typography variant="caption" component="p">
+                          {member.email}
+                        </Typography>
+                      )}
+                    </div>
+                  </Person>
+                </td>
+                <td>{t(`staff.role.${member.role}`)}</td>
+                <td>
+                  <Permissions member={member} />
+                </td>
+                <td>
+                  <TwoFactor member={member} />
+                </td>
+                <LastSignIn member={member} />
+                <td>
+                  <StaffRowMenu member={member} self={member.id === selfId} onEdit={onEdit} />
+                </td>
+              </tr>
+            ),
+          )}
         </tbody>
       </Table>
     </TableFrame>

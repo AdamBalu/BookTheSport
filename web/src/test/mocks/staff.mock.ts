@@ -56,6 +56,12 @@ const deactivatedMember = member('205', {
   deactivatedAt: '2026-10-25T10:00:00.000Z',
   lastSignInAt: '2026-10-24T16:03:00.000Z',
 })
+// G-D5: a member whose login is gone: no e-mail, no name.
+export const erasedMember: StaffMemberDto = {
+  ...member('206', { deactivatedAt: '2026-10-25T10:00:00.000Z', canExport: true }),
+  email: null,
+  accountErased: true,
+}
 const staffMembers = [refundMember, adminMember, deactivatedMember, pendingMember]
 
 const isAuthorized = (request: Request) => request.headers.get('Authorization') === 'Bearer test-access-token'

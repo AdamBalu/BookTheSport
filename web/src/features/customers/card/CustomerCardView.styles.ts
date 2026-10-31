@@ -72,6 +72,7 @@ export const ContactLine = styled('div')(({ theme }) => ({
 export const Badges = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
+  alignItems: 'center',
   gap: theme.spacing(3),
   '& svg': { fontSize: card.badgeIcon },
 }))
@@ -200,6 +201,16 @@ export const IconRow = styled('div')(({ theme }) => ({
   '& > svg': { flexShrink: 0, color: theme.vars.palette.text.secondary },
   '& > .grow': { flex: 1, minWidth: 0 },
   '& .tnum': { fontVariantNumeric: 'tabular-nums' },
+}))
+
+// Mockup .cap "margin-top:-6px": a caption drawn close under the field above it.
+export const FieldNote = styled(Typography)(({ theme }) => ({ display: 'block', marginTop: theme.spacing(-3) }))
+
+// Mockup .bk-sk.line: a preview's lines while it loads.
+export const SkeletonLines = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(4),
 }))
 
 // Mockup .dialog without a form: the title row and the content a section apart.

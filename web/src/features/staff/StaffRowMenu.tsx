@@ -11,12 +11,10 @@ import { RowMenuButton } from 'src/components/RowMenuButton'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { ResetTwoFactorDialog } from './ResetTwoFactorDialog'
-import { staffName } from './staff.format'
+import { staffName, type StaffWithLogin } from './staff.format'
 import { useStaffRefresh } from './useStaffRefresh'
 
-import type { StaffMemberDto } from 'src/api/model'
-
-type StaffRowMenuProps = { member: StaffMemberDto; self: boolean; onEdit: (member: StaffMemberDto) => void }
+type StaffRowMenuProps = { member: StaffWithLogin; self: boolean; onEdit: (member: StaffWithLogin) => void }
 
 // Row actions: edit, resend the invitation while two-factor setup is pending, reset an activated colleague's
 // two-factor sign-in (G-A2), deactivate or reactivate. The own row offers none of these but the resend (the api

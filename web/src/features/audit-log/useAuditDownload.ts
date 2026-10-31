@@ -5,9 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { getAuditLogGetAllQueryKey } from 'src/api/endpoints/audit-log/audit-log'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
+import { csvRowCount } from 'src/utils/csvRowCount'
 import { downloadPostedFile } from 'src/utils/downloadFile'
-
-import { csvRowCount } from './auditLog.format'
 
 import type { AuditLogFilterDto } from 'src/api/model'
 

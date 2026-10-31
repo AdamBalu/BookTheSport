@@ -5,11 +5,17 @@ import { shortName } from 'src/utils/shortName'
 import type { TFunction } from 'i18next'
 import type { StaffMemberDto } from 'src/api/model'
 
-// Names stay hidden until the first two-factor sign-in at this centre (T5, GDPR): the e-mail stands in for them.
-export const staffName = ({ firstName, lastName, email }: StaffMemberDto) => shortName(firstName, lastName, email ?? '')
+export type StaffWithLogin = StaffMemberDto & { email: string }
 
-export const staffInitials = ({ firstName, lastName, email }: StaffMemberDto) =>
-  personInitials(firstName, lastName, email ?? '')
+// An erased account has no e-mail and no name, only the "Smazaný účet" row: everything else here needs a login.
+export const hasLogin = (member: StaffMemberDto): member is StaffWithLogin =>
+  !member.accountErased && member.email !== null
+
+// Names stay hidden until the first two-factor sign-in at this centre (T5, GDPR): the e-mail stands in for them.
+export const staffName = ({ firstName, lastName, email }: StaffWithLogin) => shortName(firstName, lastName, email)
+
+export const staffInitials = ({ firstName, lastName, email }: StaffWithLogin) =>
+  personInitials(firstName, lastName, email)
 
 const formatter = (language: string, timeZone: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(dateLocale(language), { ...options, timeZone })

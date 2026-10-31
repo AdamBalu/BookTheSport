@@ -10,7 +10,7 @@ import type { CustomerDebtDto, DebtItemDto } from 'src/api/model'
 
 // G-C4: what the customer owes, on the warning tint: the total, each item (its amount once there are several), and
 // that online booking waits for the payment (BKG-13). "Zaplatit" comes with payments (D6); no debt, no card.
-export const DebtCard = ({ debt }: { debt: CustomerDebtDto }) => {
+export const DebtCard = ({ debt, bookable = true }: { debt: CustomerDebtDto; bookable?: boolean }) => {
   const copy = useCardCopy()
   const { t } = copy
   if (debt.owedMinor <= 0) return null
@@ -51,9 +51,11 @@ export const DebtCard = ({ debt }: { debt: CustomerDebtDto }) => {
           )}
         </Between>
       ))}
-      <Typography variant="caption" component="p">
-        {t('customerCard.debt.caption')}
-      </Typography>
+      {bookable && (
+        <Typography variant="caption" component="p">
+          {t('customerCard.debt.caption')}
+        </Typography>
+      )}
     </DebtSurface>
   )
 }

@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { freezeDate } from 'src/test/clock'
+import { retentionHandlers } from 'src/test/mocks/customerData.mock'
 import { groupsStore, studenti } from 'src/test/mocks/customerGroups.mock'
 import { novaHits, searchHandler, walkInHandler } from 'src/test/mocks/customers.mock'
 import {
@@ -44,6 +45,7 @@ const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: {
   server.use(
     meHandler(() => me),
     ...groupsStore().handlers,
+    ...retentionHandlers({ anonymiseAfterMonths: 36, nextRunCount: 3 }, () => 0),
   )
   const user = userEvent.setup()
   renderWithProviders(
