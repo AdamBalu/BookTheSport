@@ -4,27 +4,20 @@ import { execFileSync } from 'node:child_process'
 // psql runs inside the docker compose PostgreSQL container as bts_platform (BYPASSRLS), so forced row level security
 // does not hide the rows. E2E_PG_CONTAINER overrides the container name.
 const CONTAINER = process.env.E2E_PG_CONTAINER ?? 'bookthesport-postgres-1'
+// E2E_PG_DATABASE: a throwaway database of the same stack (notifications specs), instead of the shared dev one.
+const DATABASE = process.env.E2E_PG_DATABASE ?? 'bookthesport'
 
-export const psql = (sql: string): string =>
+const psqlAs = (role: string, sql: string): string =>
   execFileSync(
     'docker',
-    [
-      'exec',
-      '-i',
-      CONTAINER,
-      'psql',
-      '-U',
-      'bts_platform',
-      '-d',
-      'bookthesport',
-      '-tA',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-f',
-      '-',
-    ],
+    ['exec', '-i', CONTAINER, 'psql', '-U', role, '-d', DATABASE, '-tA', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
     { input: sql, encoding: 'utf8' },
   ).trim()
+
+export const psql = (sql: string): string => psqlAs('bts_platform', sql)
+
+// The owner, for what the platform role may not write (a row's `created_at`, as a spec's clock).
+export const psqlOwner = (sql: string): string => psqlAs('bookthesport', sql)
 
 const literal = (value: string) => `'${value.replace(/'/g, "''")}'`
 

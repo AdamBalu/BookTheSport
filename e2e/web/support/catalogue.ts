@@ -60,6 +60,11 @@ export const centreClient = async (
   { staff = true } = {},
 ): Promise<CentreClient> => {
   const token = user === null ? null : await tokenFor(request, user, staff)
+  return clientWithToken(request, token, slug)
+}
+
+// The same with a token the caller already has (an account made by the spec, whose password is not its name).
+export const clientWithToken = (request: APIRequestContext, token: string | null, slug: string): CentreClient => {
   const send = (method: Method, path: string, data?: unknown) => {
     const { url, headers } = hostApi(`${slug}.localhost`, path)
     return request.fetch(url, {
