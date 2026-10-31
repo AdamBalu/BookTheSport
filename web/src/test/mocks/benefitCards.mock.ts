@@ -27,8 +27,8 @@ export const multiSport: BenefitProviderDto = {
 }
 export const studentConfirmations: BenefitProviderDto = {
   id: 'b00c0000-0000-4000-8000-000000060002',
-  name: 'Studentská potvrzení',
-  mark: 'SP',
+  name: 'Firemní benefit',
+  mark: 'FB',
   enabled: false,
   coverage: [{ activityId: BADMINTON.id, minutesPerCard: 30 }],
 }

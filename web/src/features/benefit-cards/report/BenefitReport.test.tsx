@@ -51,7 +51,7 @@ describe('BenefitReport', () => {
   it('marks a provider that is off but has visits in the month', async () => {
     renderReport()
 
-    const off = await row('Studentská potvrzení')
+    const off = await row('Firemní benefit')
     expect(off.getByText('Off')).toBeInTheDocument()
     expect((await row('MultiSport')).queryByText('Off')).not.toBeInTheDocument()
   })

@@ -70,7 +70,7 @@ describe('BenefitCardsView', () => {
     expect(tenis).toHaveAttribute('placeholder', 'not covered')
     expect(provider.getByText('Tenis')).toHaveStyle({ color: 'var(--mui-palette-text-secondary)' })
     expect(provider.getByText('Squash')).not.toHaveStyle({ color: 'var(--mui-palette-text-secondary)' })
-    expect(await card('Studentská potvrzení')).toBeTruthy()
+    expect(await card('Firemní benefit')).toBeTruthy()
   })
 
   it('is not for reception', async () => {
@@ -166,7 +166,7 @@ describe('BenefitCardsView', () => {
 
     const provider = await card('MultiSport')
     const name = provider.getByRole('textbox', { name: 'Name' })
-    await retype(user, name, 'Studentská potvrzení')
+    await retype(user, name, 'Firemní benefit')
 
     await waitFor(() => {
       expect(statusOf(name)).toHaveTextContent('You already use this name at this centre.')

@@ -65,7 +65,7 @@ describe('benefit cards in the calendar', () => {
   it('marks a waiting block with the provider, and keeps a past one unfaded', async () => {
     const past = block('Jana Nováková', 1, 480, 540, { attention: 'verify_benefit', benefitMark: 'MS' })
     const ended = block('Eva Horáková', 2, 480, 540)
-    const flagged = block('Radek Beneš', 3, 480, 540, { attention: 'closure', benefitMark: 'SP' })
+    const flagged = block('Radek Beneš', 3, 480, 540, { attention: 'closure', benefitMark: 'FB' })
     server.use(...calendarHandlers({ day: () => dayOf({ bookings: [past, ended, flagged] }) }))
     renderWithProviders(<ReceptionCalendarView />)
 
@@ -78,7 +78,7 @@ describe('benefit cards in the calendar', () => {
     const closed = screen.getByRole('button', { name: /Radek Beneš/ })
     expect(closed).toHaveClass('flag')
     expect(closed).not.toHaveClass('past')
-    expect(within(closed).getByText('SP')).toBeInTheDocument()
+    expect(within(closed).getByText('FB')).toBeInTheDocument()
     expect(screen.getByText('Cards to verify')).toBeVisible()
   })
 

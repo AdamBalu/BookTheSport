@@ -206,7 +206,7 @@ test.describe('The admin screen (BEN-1, BEN-5, G-B1, G-B2)', () => {
     await expect(cells('MultiSport')).toHaveText(['MultiSport', '49', '119', '2', '375 Kč'])
     await expect(cells('Squash')).toHaveText(['Squash', '37', '72', '2', '300 Kč'])
     await expect(cells('Padel')).toHaveText(['Padel', '12', '47', '0', '75 Kč'])
-    await expect(cells('Studentská potvrzení')).toHaveText(['Studentská potvrzení', '5', '10', '0', '0 Kč'])
+    await expect(cells('Firemní benefit')).toHaveText(['Firemní benefit', '5', '10', '0', '0 Kč'])
     await expect(cells('Badminton')).toHaveText(['Badminton', '5', '10', '0', '0 Kč'])
     await expect(report.getByText('K doplacení', { exact: true })).toBeVisible()
     await expect(report.getByText('Doplaceno')).toHaveCount(0)
@@ -552,20 +552,20 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     request,
   }) => {
     const admin = await centreClient(request, ADMIN)
-    await setCoverage(admin, BENEFIT.student, SEED.squash, 60)
+    await setCoverage(admin, BENEFIT.company, SEED.squash, 60)
     const orderId = await openCheckout(page, CUSTOMER, day(11), [[squashKurt(1), H(9), 60]])
     try {
       await page.getByText('Benefitní karta', { exact: true }).click()
       await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: /^Karta:/ }).click()
-      await page.getByRole('option', { name: /Studentská potvrzení/ }).click()
+      await page.getByRole('option', { name: /Firemní benefit/ }).click()
       await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
       await expect(more(page)).toBeDisabled()
-      await expect(page.getByText('Studentská potvrzení pokryje')).toBeVisible()
+      await expect(page.getByText('Firemní benefit pokryje')).toBeVisible()
       await expect(toPay(page)).toContainText(money(0))
     } finally {
       await releaseHold(request, CUSTOMER, orderId)
-      await setCoverage(admin, BENEFIT.student, SEED.squash, null)
+      await setCoverage(admin, BENEFIT.company, SEED.squash, null)
     }
   })
 
@@ -812,7 +812,7 @@ test.describe('At the desk (BEN-3, CHK-0, G-B9–G-B11)', () => {
     try {
       await expect(page.getByText(/^Nezaplaceno .* · tato rezervace/)).toBeVisible()
       await page.getByRole('button', { name: 'Přidat kartu' }).click()
-      await expect(page.getByText('Ověřte Studentská potvrzení')).toBeVisible()
+      await expect(page.getByText('Ověřte Firemní benefit')).toBeVisible()
       await expect(page.getByText('Použito karet: 1', { exact: true })).toBeVisible()
       await expect(page.getByText(/^Nezaplaceno .* · tato rezervace/)).toHaveCount(0)
 

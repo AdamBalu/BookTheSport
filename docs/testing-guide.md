@@ -220,7 +220,7 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 
 ### Benefit cards at the centre (`/admin/benefit-cards`, as `test-centre-admin` with the app code)
 
-- [ ] "Benefitní karty" sits in the staff menu after "Pravidla rezervací". MultiSport covers Squash 30 min and Padel 15 min; Studentská potvrzení covers Badminton 30 min. An empty cell reads "nepokryto".
+- [ ] "Benefitní karty" sits in the staff menu after "Pravidla rezervací". MultiSport covers Squash 30 min and Padel 15 min; Firemní benefit covers Badminton 30 min. An empty cell reads "nepokryto".
 - [ ] Name, mark, "Přijímáme" and each minutes cell save on their own: a loader, then a check; a refused value gets an X with its reason. There is no save button.
 - [ ] "Přidat poskytovatele" asks for a name and a mark. A taken name says so at its field. A new provider starts turned off.
 - [ ] **The report:** last month opens first, with MultiSport's visits, cards and "K doplacení", and a row per sport under each provider. "Neuzavřených návštěv" counts the cards never resolved. A month with nothing says "V tomto měsíci žádné návštěvy". "Stáhnout CSV" is off without a visit.
@@ -239,7 +239,7 @@ Run the seed during opening hours (8:00–20:00). Radek Beneš has the seeded ca
 - [ ] **"Vrátit check-in":** asks first, says "Check-in vrácen", and the stepper is back at 2 z 2.
 - [ ] **Two courts:** his next booking is two courts with 4 cards each. "Ověřte 8× MultiSport" has a stepper per court, each with its own "K doplacení". Untick "Odbavit i Kurt 2": its stepper leaves and the title reads 4×. Tick it again; one tap checks in both with the cards shown.
 - [ ] **"Přidat kartu":** on Filip Novotný's Badminton booking, unpaid and with no cards.
-  - The button sits under "Nezaplaceno …". One provider covers Badminton: "Ověřte Studentská potvrzení", "Použito karet: 1", and the unpaid row is gone.
+  - The button sits under "Nezaplaceno …". One provider covers Badminton: "Ověřte Firemní benefit", "Použito karet: 1", and the unpaid row is gone.
   - − back to 0 takes the card away and brings the row back.
   - As `test-centre-admin`, give MultiSport Badminton too. Now the card comes first: "Karta" with "Vyberte kartu" and the minutes per card; the stepper appears after the pick.
   - A paid booking has no "Přidat kartu".

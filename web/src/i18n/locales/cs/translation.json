@@ -1518,8 +1518,8 @@
     "add": {
       "title": "Přidat poskytovatele",
       "submit": "Přidat",
-      "namePlaceholder": "např. Studentská potvrzení",
-      "markPlaceholder": "např. SP",
+      "namePlaceholder": "např. Firemní benefit",
+      "markPlaceholder": "např. FB",
       "markHint": "Nejvýš 3 znaky",
       "startsOff": "Poskytovatel se přidá vypnutý.",
       "created": "Poskytovatel {{name}} je přidaný."

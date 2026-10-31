@@ -55,7 +55,7 @@ const FIRST_MONDAY_IN_DAYS = 3
 const MONDAY = 1
 
 const MULTISPORT = { name: 'MultiSport', mark: 'MS' }
-const STUDENT = { name: 'Studentská potvrzení', mark: 'SP' }
+const COMPANY = { name: 'Firemní benefit', mark: 'FB' }
 
 const RADEK_BENES = desk(I.radekBenes, 'Radek Beneš', '+420604500401')
 /** Carries every seeded no-show, so its past-due fee never shows as Radek's debt on C3's and C4's panel. */
@@ -83,7 +83,7 @@ interface Context {
 
 interface Providers {
   multiSport: string
-  student: string
+  company: string
 }
 
 /** A seeded booking with its cards: `cardsUsed` set means reception confirmed them at check-in. */
@@ -198,7 +198,7 @@ function slots(
 
 /**
  * Last month (design §9): 37 MultiSport visits on Squash and 12 on Padel, 3 of them with a remainder, 2 MultiSport
- * no-shows and 5 Studentská potvrzení visits on Badminton. When today is the 1st, C5 is itself one of the two no-shows.
+ * no-shows and 5 Firemní benefit visits on Badminton. When today is the 1st, C5 is itself one of the two no-shows.
  */
 async function lastMonth(tx: Tx, ctx: Context, providers: Providers, c5Date: LocalDate): Promise<CardSeed[]> {
   const court = await courtLookup(tx)
@@ -243,7 +243,7 @@ async function lastMonth(tx: Tx, ctx: Context, providers: Providers, c5Date: Loc
     ...badminton.map((slot) => ({
       ...multiSport,
       ...slot,
-      providerId: providers.student,
+      providerId: providers.company,
       activityId: ACT.badminton,
       minutesPerCard: BADMINTON_MINUTES_PER_CARD,
       cardsDeclared: 2,
@@ -381,19 +381,22 @@ async function seedProvider(
   tx: Tx,
   centreId: string,
   scheme: { name: string; mark: string },
-  fallbackId: string,
+  fixedId: string,
 ): Promise<string> {
-  const found = await tx.benefitProvider.findFirst({
-    where: { centreId, name: { equals: scheme.name, mode: 'insensitive' } },
-    select: { id: true },
-  })
+  // The fixed id first: a run after the seed renamed the provider updates its row (and its unique id) in place.
+  const found =
+    (await tx.benefitProvider.findFirst({ where: { centreId, id: fixedId }, select: { id: true } })) ??
+    (await tx.benefitProvider.findFirst({
+      where: { centreId, name: { equals: scheme.name, mode: 'insensitive' } },
+      select: { id: true },
+    }))
   const values = { ...scheme, enabled: true }
   if (found) {
     await tx.benefitProvider.update({ where: { id: found.id }, data: values })
     return found.id
   }
-  await tx.benefitProvider.create({ data: { id: fallbackId, centreId, ...values } })
-  return fallbackId
+  await tx.benefitProvider.create({ data: { id: fixedId, centreId, ...values } })
+  return fixedId
 }
 
 /** The centre's first row is the MultiSport every centre starts with, whatever an earlier run's admin renamed it to. */
@@ -428,18 +431,18 @@ async function seedCoverage(
 async function seedJihProviders(tx: Tx, centreId: string): Promise<Providers> {
   const multiSport = await defaultProviderId(tx, centreId)
   await tx.benefitProvider.update({ where: { id: multiSport }, data: { ...MULTISPORT, enabled: true } })
-  const student = await seedProvider(tx, centreId, STUDENT, I.studentProvider)
+  const company = await seedProvider(tx, centreId, COMPANY, I.companyProvider)
   // A provider QE added stays, turned off (providers are never deleted, design §2.1).
   await tx.benefitProvider.updateMany({
-    where: { centreId, id: { notIn: [multiSport, student] } },
+    where: { centreId, id: { notIn: [multiSport, company] } },
     data: { enabled: false },
   })
   await seedCoverage(tx, centreId, multiSport, [
     { activityId: ACT.squash, minutesPerCard: SQUASH_MINUTES_PER_CARD },
     { activityId: ACT.padel, minutesPerCard: PADEL_MINUTES_PER_CARD },
   ])
-  await seedCoverage(tx, centreId, student, [{ activityId: ACT.badminton, minutesPerCard: BADMINTON_MINUTES_PER_CARD }])
-  return { multiSport, student }
+  await seedCoverage(tx, centreId, company, [{ activityId: ACT.badminton, minutesPerCard: BADMINTON_MINUTES_PER_CARD }])
+  return { multiSport, company }
 }
 
 async function seedJih(tx: Tx, now: Date): Promise<void> {

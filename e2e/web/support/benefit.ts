@@ -16,7 +16,7 @@ export const WATCH = 'test-customer-watch'
 export const customerOnly = { staff: false }
 
 export const BENEFIT = {
-  student: 'be000000-0000-4000-8000-000000000001',
+  company: 'be000000-0000-4000-8000-000000000001',
   c3: 'bec30000-0000-4000-8000-000000000003',
   c4Kurt1: 'bec30000-0000-4000-8000-000000000004',
   c4Kurt2: 'bec30000-0000-4000-8000-000000000005',

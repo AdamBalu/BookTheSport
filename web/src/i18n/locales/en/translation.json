@@ -1489,8 +1489,8 @@
     "add": {
       "title": "Add a provider",
       "submit": "Add",
-      "namePlaceholder": "e.g. Student confirmations",
-      "markPlaceholder": "e.g. SC",
+      "namePlaceholder": "e.g. Company benefit",
+      "markPlaceholder": "e.g. CB",
       "markHint": "At most 3 characters",
       "startsOff": "The provider is added turned off.",
       "created": "Provider {{name}} is added."
