@@ -405,9 +405,6 @@ test.describe('Ceníky as the centre admin', () => {
     page,
     request,
   }) => {
-    // Stale since the day-set dialogs changed (range clicks; "Přidat časové pásmo" has its own day chips, no "Sada dnů"
-    // select), not because of Beach volejbal: its grid walk needs rewriting against the current G-frames.
-    test.fixme(true, 'Rewrite against the current day-set and band dialogs')
     test.setTimeout(150_000)
     const name = `${QE_PREFIX}Grid ${stamp()}`
     const today = centreToday()
@@ -471,7 +468,7 @@ test.describe('Ceníky as the centre admin', () => {
     // "Přidat časové pásmo" adds a band to an existing day set; an overlapping band is refused.
     await main.getByRole('button', { name: 'Přidat časové pásmo' }).click()
     const band = page.getByRole('dialog', { name: 'Přidat časové pásmo' })
-    await expect(band.getByRole('button', { name: 'Sada dnů: Po–Pá' })).toBeVisible()
+    for (const day of ['Po', 'Út', 'St', 'Čt', 'Pá']) await pickWeekday(band, day)
     await band.getByRole('textbox', { name: 'Od' }).fill('14:00')
     await band.getByRole('textbox', { name: 'Do' }).fill('22:00')
     await band.getByRole('button', { name: 'Přidat' }).click()
