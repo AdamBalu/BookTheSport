@@ -8,6 +8,7 @@ import { LoggingModule } from '../../logging/logging.module'
 import { PaymentMailSource } from '../../payments/mail/payment-mail.source'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
+import { CreditMailSource } from '../../sales/credit/notifications/credit-mail.source'
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { MAIL_SENDER } from '../mail/mail-sender.port'
 import { SmtpMailSender } from '../mail/smtp-mail-sender'
@@ -39,6 +40,7 @@ import { NotificationsSendTask } from './notifications-send.task'
         new BookingMailSource(),
         new StudentStatusMailSource(),
         new PaymentMailSource(),
+        new CreditMailSource(),
       ],
     },
   ],

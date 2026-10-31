@@ -14,7 +14,7 @@ import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { CreditMapper } from './credit/credit.mapper'
-import { DeskCreditController } from './credit/desk-credit.controller'
+import { CreditRestoreController, DeskCreditController } from './credit/desk-credit.controller'
 import { CustomerCreditController, WalletController } from './credit/wallet.controller'
 import { WalletService } from './credit/wallet.service'
 import { DeskPaymentsController, DuePartsController } from './desk/desk-payments.controller'
@@ -53,6 +53,7 @@ import { RefundsController } from './refunds/refunds.controller'
   ],
   controllers: [
     CustomerCreditController,
+    CreditRestoreController,
     DeskCreditController,
     DeskPaymentsController,
     DuePartsController,

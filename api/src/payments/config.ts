@@ -25,6 +25,7 @@ export const CUSTOMER_CREDIT_PATH = `:${CREDIT_CUSTOMER_PARAM}/credit`
 export const CUSTOMER_CREDIT_ENTRIES_PATH = `${CUSTOMER_CREDIT_PATH}/entries`
 export const RECEPTION_CUSTOMERS_PATH = 'reception/customers'
 export const CREDIT_TOP_UPS_PATH = `${CUSTOMER_CREDIT_PATH}/top-ups`
+export const CUSTOMER_CREDIT_RESTORE_PATH = `${CUSTOMER_CREDIT_PATH}/restore-expired`
 
 // Refunds (payments design §4).
 export const PAYMENTS_PATH = 'payments'

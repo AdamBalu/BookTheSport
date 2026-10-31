@@ -1,4 +1,6 @@
+import { LocalDate, localPartsOf } from '../../catalogue/availability/local-time'
 import type { TenantTx } from '../settlement/settlement.port'
+import { expiresOn } from './credit-rules'
 
 /**
  * What an expiry date runs from (credit design §2.8), for many profiles in one statement: the latest of a booking of the
@@ -48,4 +50,15 @@ export async function creditAnchors(tx: TenantTx, profileIds: readonly string[])
     GROUP BY source.root`
   for (const row of rows) anchors.set(row.id, row.anchor)
   return anchors
+}
+
+/** The one expiry date of a profile's balance (credit design §2.8); null with no rule or nothing to run from. */
+export async function expiryDateOf(
+  tx: TenantTx,
+  profileId: string,
+  { months, timezone }: { months: number | null; timezone: string },
+): Promise<LocalDate | null> {
+  if (months === null) return null
+  const anchor = (await creditAnchors(tx, [profileId])).get(profileId) ?? null
+  return anchor === null ? null : expiresOn(localPartsOf(anchor, timezone).date, months)
 }

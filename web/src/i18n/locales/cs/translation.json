@@ -341,6 +341,7 @@
     "GATEWAY_UNAVAILABLE": "Platební brána teď neodpovídá. Zkuste to za chvíli.",
     "LIVE_PAYMENTS_DISABLED": "Ostrý provoz zatím není povolen.",
     "NOTHING_DUE": "To je víc, než je k zaplacení. Možná to mezitím někdo zaplatil.",
+    "CREDIT_NOTHING_EXPIRED": "Žádný propadlý kredit tu není, není co obnovit.",
     "PAYMENT_AMOUNT_MISMATCH": "Částky nesedí. Zkontrolujte je a zkuste to znovu.",
     "INVOICE_EXISTS": "K této platbě už faktura existuje.",
     "DOCUMENT_NOT_READY": "Doklad se ještě připravuje. Zkuste to za chvíli.",

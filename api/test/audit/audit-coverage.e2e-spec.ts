@@ -36,6 +36,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'DELETE /reception/check-in/kiosks/:kioskId': 'audit',
   'DELETE /resource-closures/:closureId': 'audit',
   'DELETE /site/photos/:photoId': 'audit',
+  'POST /customers/:customerId/credit/restore-expired': 'audit',
   'PATCH /benefit-providers/:providerId': 'audit',
   'PATCH /catalogue/activities/:activityId': 'audit',
   'PATCH /catalogue/add-ons/:addOnId': 'audit',

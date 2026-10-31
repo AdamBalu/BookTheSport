@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable } from '@nestjs/common'
 
 import {
+  ActorKind,
   BillingDocument,
   BillingDocumentKind,
   DuePartPurpose,
@@ -10,11 +11,14 @@ import {
   RefundReason,
   Tender,
 } from '../../../generated/prisma'
-import { LocalDate, localPartsOf } from '../../catalogue/availability/local-time'
+import { LocalDate } from '../../catalogue/availability/local-time'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
 import { creditAvailable, creditBalance } from '../ledger/balances'
+import { creditExpiryEntries, postLedger } from '../ledger/posting'
 import type { TenantTx } from '../settlement/settlement.port'
-import { creditAnchors } from './credit-anchor'
-import { expiresOn, TopUpRules } from './credit-rules'
+import { expiryDateOf } from './credit-anchor'
+import { TopUpRules } from './credit-rules'
 
 /** The centre's credit rules (`CentreSettings`, credit design §3.1). */
 export interface CreditRules extends TopUpRules {
@@ -127,9 +131,7 @@ export class CreditService {
     profileId: string,
     { balanceMinor, months, timezone }: { balanceMinor: number; months: number | null; timezone: string },
   ): Promise<LocalDate | null> {
-    if (months === null || balanceMinor <= 0) return null
-    const anchor = (await creditAnchors(tx, [profileId])).get(profileId) ?? null
-    return anchor === null ? null : expiresOn(localPartsOf(anchor, timezone).date, months)
+    return balanceMinor <= 0 ? null : expiryDateOf(tx, profileId, { months, timezone })
   }
 
   /** A page of the account, newest first, with what labels it. A wallet row is one transaction (credit design §2.10). */
@@ -182,6 +184,36 @@ export class CreditService {
       WHERE e.centre_id = app_current_centre_id() AND a.customer_profile_id = ${profileId}::uuid
         AND t.kind = 'credit_expiry'`
     return Math.max(0, minorOf(row?.sum ?? null))
+  }
+
+  /**
+   * Puts back the whole net of what expiry took, by the same kind with opposite signs, under the lock so two admins cannot
+   * both do it. It only ever returns what lapsed, and the net is 0 afterwards. The new entry moves the anchor, so the money
+   * cannot lapse again the next night (credit design §2.8).
+   */
+  async restoreExpired(
+    tx: TenantTx,
+    profileId: string,
+    { expectedMinor, staffId, now }: { expectedMinor: number; staffId: string; now: Date },
+  ): Promise<{ transactionId: string; amountMinor: number }> {
+    await this.lock(tx, profileId)
+    const amountMinor = await this.restorable(tx, profileId)
+    if (amountMinor === 0)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CREDIT_NOTHING_EXPIRED,
+        'No expired credit is left to restore.',
+      )
+    if (amountMinor !== expectedMinor)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, 'The expired credit changed in the meantime.')
+    const posted = await postLedger(tx, {
+      kind: LedgerTransactionKind.credit_expiry,
+      actor: { kind: ActorKind.staff, staffId },
+      occurredAt: now,
+      entries: creditExpiryEntries(profileId, 0 - amountMinor),
+    })
+    if (posted === null) throw new Error('A restore of a positive amount posted nothing.')
+    return { transactionId: posted.transactionId, amountMinor }
   }
 
   /** Each row with the order, booking and purpose its transaction's order entries name, in posting order. */

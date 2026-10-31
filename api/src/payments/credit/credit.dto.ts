@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { IsInt, Min } from 'class-validator'
 
 import { Currency, Tender } from '../../../generated/prisma'
 import type { LocalDate } from '../../catalogue/availability/local-time'
@@ -138,4 +139,12 @@ export class CustomerCreditDto {
   /** What expiry took and nothing has put back; 0 offers no restore. */
   @ApiProperty({ type: 'integer' })
   restorableMinor: number
+}
+
+export class RestoreExpiredReqDto {
+  /** The figure the admin saw: a restore always puts back the whole net, so another figure means it changed. */
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  @IsInt()
+  @Min(1)
+  expectedMinor: number
 }

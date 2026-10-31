@@ -374,12 +374,20 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the refunds, the credit service and rules, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3), but the merge module lists the ledger merge step (ledger-merge-step-binding).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the refunds, the credit service and rules, its cron module and task, its mail source, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3), but the merge module lists the ledger merge step (ledger-merge-step-binding).',
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
       },
+    },
+    {
+      name: 'credit-mail-source-binding',
+      comment:
+        'notifications design §7.1, credit design §9: the credit mail source is listed in the notifications cron module, which imports its class file only.',
+      severity: 'error',
+      from: { path: '^src/(?!sales/credit/notifications/|notifications/cron/notifications-cron\\.module\\.ts$)' },
+      to: { path: '^src/sales/credit/notifications/credit-mail\\.source\\.ts$' },
     },
     {
       name: 'credit-rules-pure',

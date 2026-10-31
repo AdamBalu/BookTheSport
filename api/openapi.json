@@ -7103,6 +7103,76 @@
         ]
       }
     },
+    "/customers/{customerId}/credit/restore-expired": {
+      "post": {
+        "operationId": "CreditRestore_restoreExpired",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreExpiredReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerCreditDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
     "/reception/customers/{customerId}/credit/top-ups": {
       "post": {
         "operationId": "DeskCredit_topUp",
@@ -12643,6 +12713,7 @@
           "CREDIT_TOP_UP_AMOUNT_INVALID",
           "CREDIT_TOP_UP_OFF",
           "CREDIT_INSUFFICIENT",
+          "CREDIT_NOTHING_EXPIRED",
           "CREDIT_UNAVAILABLE"
         ]
       },
@@ -22326,6 +22397,18 @@
           "pageNumber",
           "pageCount",
           "total"
+        ]
+      },
+      "RestoreExpiredReqDto": {
+        "type": "object",
+        "properties": {
+          "expectedMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedMinor"
         ]
       },
       "DeskTopUpTender": {

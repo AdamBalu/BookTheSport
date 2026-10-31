@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { BookingDepositService } from '../../booking/bookings/booking-deposit.service'
 import { CompanyService } from '../../centre/company/company.service'
@@ -14,7 +15,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CreditService } from '../../sales/credit/credit.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
-import { CreditEntryDto, CustomerCreditDto, WalletDto } from './credit.dto'
+import { CreditEntryDto, CustomerCreditDto, RestoreExpiredReqDto, WalletDto } from './credit.dto'
 import { CreditMapper } from './credit.mapper'
 
 const pageOf = (query: PaginatedQuery) => ({ take: query.pageSize, skip: query.pageNumber * query.pageSize })
@@ -35,6 +36,7 @@ export class WalletService {
     private readonly deposits: BookingDepositService,
     private readonly company: CompanyService,
     private readonly mapper: CreditMapper,
+    private readonly audit: AuditService,
   ) {}
 
   /** `GET /me/wallet`. */
@@ -95,6 +97,34 @@ export class WalletService {
   ): Promise<{ data: CreditEntryDto[]; total: number }> {
     await this.assertStaffCanRead(customerId)
     return this.entriesOf(customerId, query)
+  }
+
+  /** `POST /customers/:customerId/credit/restore-expired` (credit design §2.8): the amount alone goes to the audit log. */
+  @Transactional()
+  async restoreExpired(customerId: string, { expectedMinor }: RestoreExpiredReqDto): Promise<CustomerCreditDto> {
+    const tx = this.txHost.tx
+    const { staff } = this.actors.get()
+    if (!staff) throw new Error('A restore of expired credit needs a staff actor (Access.staff).')
+    await this.assertStaffCanRead(customerId)
+    const { anonymisedAt } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: customerId },
+      select: { anonymisedAt: true },
+    })
+    if (anonymisedAt !== null)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CREDIT_UNAVAILABLE, 'This customer was anonymised.')
+    const { transactionId, amountMinor } = await this.credit.restoreExpired(tx, customerId, {
+      expectedMinor,
+      staffId: staff.staffMemberId,
+      now: new Date(),
+    })
+    await this.audit.record(tx, {
+      entityType: 'CreditExpiryRestore',
+      entityId: transactionId,
+      oldValues: null,
+      newValues: { amountMinor },
+      anchors: { customerProfileId: customerId },
+    })
+    return this.getCustomerCredit(customerId)
   }
 
   private async entriesOf(
