@@ -18,6 +18,8 @@ export default defineConfig([
         console: 'readonly',
         fetch: 'readonly',
         process: 'readonly',
+        clearInterval: 'readonly',
+        setInterval: 'readonly',
         setTimeout: 'readonly',
         URL: 'readonly',
       },
