@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useCallback, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
@@ -23,12 +23,15 @@ type DayColumnProps = {
   minutes: number
   surface: CourtSurface | undefined
   chosen: readonly Block[]
+  picks: readonly string[] | null
   limited: boolean
   step: number | null
   openStart: number | null
   onOpen: (day: string, start: number | null) => void
   onTap: (day: string, resourceId: string, start: number, courtLimit: number) => void
 }
+
+const NOTHING_CHOSEN: readonly Block[] = []
 
 // One day of screen-booking-timeslots: its start times, each a TimeRow, or "full" when no court is free. It loads and
 // fails on its own; a closed or full day is one muted line. Until this day's answer it keeps what it showed, then a
@@ -39,6 +42,7 @@ export const DayColumn = ({
   minutes,
   surface,
   chosen,
+  picks,
   limited,
   step,
   openStart,
@@ -53,6 +57,20 @@ export const DayColumn = ({
   )
   const { data } = slots
   const stale = slots.isPlaceholderData
+  const rows = useMemo(() => (data ? timeRowsOf(data.rows, data.resources) : []), [data])
+  const courtLimit = data?.courtLimit
+  const openHere = useCallback(
+    (start: number | null) => {
+      onOpen(day, start)
+    },
+    [onOpen, day],
+  )
+  const tapHere = useCallback(
+    (resourceId: string, start: number) => {
+      onTap(day, resourceId, start, courtLimit ?? 1)
+    },
+    [onTap, day, courtLimit],
+  )
   const { showLoader } = useLoaderVisibility(!slots.isError && (!data || stale))
   const label = formatBookingDay(day, i18n.language)
   const line = (text: string) => (
@@ -78,7 +96,6 @@ export const DayColumn = ({
         </Reserved>
       )
     if (data.state === 'closed') return line(t('booking.slots.closed'))
-    const rows = timeRowsOf(data.rows, data.resources)
     if (rows.every(({ courts }) => courts.length === 0)) return line(t('booking.slots.full'))
     return (
       <DayRows step={step} stale={stale} inert={stale}>
@@ -93,15 +110,12 @@ export const DayColumn = ({
               key={row.start}
               row={row}
               dayLabel={label}
-              chosen={stale ? [] : chosen}
+              chosen={stale ? NOTHING_CHOSEN : chosen}
+              picks={picks}
               limited={limited}
               open={!stale && openStart === row.start}
-              onOpen={(start) => {
-                onOpen(day, start)
-              }}
-              onTap={(resourceId, start) => {
-                onTap(day, resourceId, start, data.courtLimit)
-              }}
+              onOpen={openHere}
+              onTap={tapHere}
             />
           ),
         )}

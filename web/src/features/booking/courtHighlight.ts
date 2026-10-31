@@ -5,6 +5,7 @@ import type { BookingResourceRefDto } from 'src/api/model'
 export const COURT_LIT = '--court-lit'
 export const COURT_LIT_FILL = '--court-lit-fill'
 export const COURT_TILE_ATTRIBUTE = 'data-court-tile'
+export const DAY_HEAD_TOP = '--day-head-top'
 
 type Colors = { ring: string; fill: string }
 
@@ -18,6 +19,10 @@ export const courtRule = (id: string, colors: Colors) =>
   `[data-resource-id="${id}"],${tileSelector(id)}${litProperties(colors)}` +
   `[data-resource-ids~="${id}"] [aria-expanded]{${COURT_LIT}:${colors.ring}}` +
   `[data-resource-ids]:not([data-resource-ids~="${id}"]){opacity:${String(mockupTokens.courtMap.quietOpacity)}}`
+
+// What stays marked in the calendar after the map closes: the picked courts' names and free stretches.
+export const picksRule = (ids: readonly string[], colors: Colors) =>
+  ids.length === 0 ? '' : `${ids.map((id) => `[data-resource-id="${id}"]`).join(',')}${litProperties(colors)}`
 
 export const tilesRule = (ids: readonly string[], colors: Colors) =>
   ids.length === 0 ? '' : `${ids.map(tileSelector).join(',')}${litProperties(colors)}`

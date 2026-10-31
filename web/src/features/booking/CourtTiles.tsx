@@ -1,0 +1,88 @@
+import { useTranslation } from 'react-i18next'
+import { Button, Skeleton, Typography } from '@mui/material'
+
+import { mockupTokens } from 'src/app/tokens'
+import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { capitalize } from 'src/utils/capitalize'
+
+import { COURT_TILE_ATTRIBUTE, courtGroups } from './courtHighlight'
+import { Group, GroupHead, Plan, Tile, TileCheck, TileName, Tiles, TileSurface } from './CourtMap.styles'
+import { DayRetry } from './DayColumn.styles'
+
+import type { BookingResourceRefDto } from 'src/api/model'
+
+type CourtTilesProps = {
+  courts: readonly BookingResourceRefDto[] | undefined
+  count: number
+  failed: boolean
+  onRetry: () => void
+  picked: readonly string[]
+  onToggle: (id: string) => void
+}
+
+// The map's courts under Uvnitř and Venku (no heading when there is one group), each a toggle with its surface in words.
+// Time slots and the calendar share it.
+export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }: CourtTilesProps) => {
+  const { t, i18n } = useTranslation()
+  if (failed)
+    return (
+      <DayRetry>
+        <Typography variant="caption" component="p">
+          {t('booking.map.error')}
+        </Typography>
+        <Button onClick={onRetry}>{t('common.action.reload')}</Button>
+      </DayRetry>
+    )
+  if (!courts)
+    return (
+      <Tiles>
+        {Array.from({ length: count }, (_, index) => (
+          <Skeleton key={index} variant="rounded" height={mockupTokens.courtMap.tileMinHeight} />
+        ))}
+      </Tiles>
+    )
+  const groups = courtGroups(courts)
+  // Courts that state no surface are just names; "Neuvedeno" only tells one apart from the others.
+  const anySurface = courts.some(({ surface }) => surface !== null)
+  return groups.map(({ key, courts: inGroup }) => (
+    <Group key={key} aria-label={t(`booking.map.${key}`)}>
+      {groups.length > 1 && (
+        <GroupHead>
+          {key === 'indoor' ? <IndoorIcon /> : <SunIcon />}
+          {t(`booking.map.${key}`)}
+        </GroupHead>
+      )}
+      <Tiles>
+        {inGroup.map(({ id, name, surface }) => {
+          const on = picked.includes(id)
+          return (
+            <Tile
+              key={id}
+              type="button"
+              {...{ [COURT_TILE_ATTRIBUTE]: id }}
+              aria-pressed={on}
+              onClick={() => {
+                onToggle(id)
+              }}
+            >
+              <Plan surface={surface} aria-hidden />
+              {on && (
+                <TileCheck aria-hidden>
+                  <CheckIcon />
+                </TileCheck>
+              )}
+              <TileName>{name}</TileName>
+              {anySurface && (
+                <TileSurface>
+                  {surface
+                    ? capitalize(t(`catalogue.surface.${surface}`), i18n.language)
+                    : t('catalogue.resource.surfaceNone')}
+                </TileSurface>
+              )}
+            </Tile>
+          )
+        })}
+      </Tiles>
+    </Group>
+  ))
+}

@@ -20,6 +20,7 @@ import { DateChips } from './DateChips'
 import { firstColumn } from './dayColumns.model'
 import { TimeSlotsPanel } from './TimeSlotsPanel'
 import { useBookingParams } from './useBookingParams'
+import { useCourtPicks } from './useCourtPicks'
 import { useDayColumnCount } from './useDayColumnCount'
 import { usePickMode } from './usePickMode'
 
@@ -41,7 +42,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const lastDay = addDays(today, activity.horizonDays)
   const linked = linkedParams.date ?? today
   const chosen = linked < today ? today : linked > lastDay ? lastDay : linked
-  const columns = useDayColumnCount()
+  const mapped = activity.resourceCount > 1
+  const columns = useDayColumnCount(mapped)
   // A selection on a day out of range is gone; the calendar shows one day, so the selection's day is that day. When the
   // shown day differs from the link's, the next change writes it, so nothing jumps back.
   const { blocksDate } = linkedParams
@@ -52,6 +54,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const update: typeof updateLink = (change) => {
     updateLink(date === chosen ? change : { date, ...change })
   }
+
+  const picks = useCourtPicks(linkedParams.picks, update)
 
   // The device remembers the activity it last showed (`/book` opens it next time); storage is outside React.
   useEffect(() => {
@@ -111,8 +115,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
         />
       </ToggleBox>
     ) : null
-  // With one court there is nothing to tell apart.
-  const courtMap = activity.resourceCount > 1 ? <CourtMap activity={activity} date={date} /> : null
+  // In time slots the map is always on screen (TimeSlotsPanel); Kalendář opens it from here.
+  const courtMap = mapped && mode === 'calendar' ? <CourtMap activity={activity} date={date} picks={picks} /> : null
   const toggle =
     modeToggle || courtMap ? (
       <ModeRow>
@@ -126,7 +130,19 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
       ...(mode === 'time_slots' && { minutes: String(nearest.minutes) }),
       blocks: [{ resourceId: nearest.resourceId, start: nearest.startMinute, minutes: nearest.minutes }],
     }).toString()}`
-  const panel = { activity, date, today, selectionDay: blocksDay ?? date, title, chips, toggle, params, update, linkTo }
+  const panel = {
+    activity,
+    date,
+    today,
+    selectionDay: blocksDay ?? date,
+    title,
+    chips,
+    toggle,
+    params,
+    update,
+    picks,
+    linkTo,
+  }
 
   return mode === 'calendar' ? <CalendarPanel {...panel} /> : <TimeSlotsPanel {...panel} />
 }

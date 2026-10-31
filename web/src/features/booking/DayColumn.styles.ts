@@ -5,7 +5,7 @@ import { motion, ms, pressable, staggeredEnter, trackHover } from 'src/app/motio
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-import { COURT_LIT } from './courtHighlight'
+import { COURT_LIT, DAY_HEAD_TOP } from './courtHighlight'
 import { columnsFrom } from './dayColumns.model'
 
 const { booking, space, type } = mockupTokens
@@ -41,8 +41,9 @@ export const DaySection = styled('section')(({ theme }) => ({
 // Mockup .dc-head: stays in sight down a long day.
 export const DayHead = styled('h2')(({ theme }) => ({
   position: 'sticky',
-  top: 0,
+  top: `var(${DAY_HEAD_TOP}, 0px)`,
   zIndex: 1,
+  transition: `top ${ms(motion.state)} ${motion.ease}`,
   margin: 0,
   padding: theme.spacing(6, 0, layout.gap),
   ...theme.typography.subtitle1,

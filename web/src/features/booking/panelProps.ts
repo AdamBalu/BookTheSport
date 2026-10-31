@@ -1,4 +1,5 @@
 import type { BookingParams, ParamChange } from './booking.params'
+import type { CourtPicks } from './useCourtPicks'
 import type { ReactNode } from 'react'
 import type { BookingActivityDto, NearestTimeDto } from 'src/api/model'
 
@@ -15,5 +16,6 @@ export type PanelProps = {
   toggle: ReactNode
   params: BookingParams
   update: (change: ParamChange) => void
+  picks: CourtPicks
   linkTo: (nearest: NearestTimeDto) => string
 }

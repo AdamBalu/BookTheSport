@@ -5,7 +5,8 @@ import type { Block } from './timeline.model'
 // The picker's state lives in the URL, so a reload, a shared link and the sign-in round trip (G1) all come back to the
 // same selection: per-court `blocks`. Links from before the per-court time slots keep working: `start`, `minutes` and
 // `resources` read as one block per court; `courts` is ignored and dropped with the next change. `blocksDate` is the
-// selection's day when it is not `date`: time slots show several days, and a tap must not move the columns.
+// selection's day when it is not `date`: time slots show several days, and a tap must not move the columns. `pick` holds
+// the courts picked on the map (T21-T27), which narrow the view and select nothing.
 export type BookingParams = {
   date: string | null
   mode: BookingPickMode | null
@@ -13,6 +14,7 @@ export type BookingParams = {
   surface: CourtSurface | null
   blocks: Block[]
   blocksDate: string | null
+  picks: string[]
   restored: boolean
 }
 
@@ -20,6 +22,7 @@ export type ParamChange = Partial<
   Record<'date' | 'blocksDate' | 'mode' | 'minutes' | 'surface' | 'restored', string | null>
 > & {
   blocks?: readonly Block[]
+  picks?: readonly string[]
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/u
@@ -50,6 +53,10 @@ const readLegacySelection = (search: URLSearchParams, minutes: number | null) =>
   return ids.map((resourceId) => ({ resourceId, start: Number(start), minutes }))
 }
 
+const UUID = /^[0-9a-f-]{36}$/u
+
+const readPicks = (text: string | null) => [...new Set((text ?? '').split(',').filter((id) => UUID.test(id)))]
+
 const oneOf = <T extends string>(values: Record<string, T>, text: string | null) =>
   Object.values(values).find((value) => value === text) ?? null
 
@@ -65,6 +72,7 @@ export const readParams = (search: URLSearchParams): BookingParams => {
     minutes,
     surface: oneOf(CourtSurface, search.get('surface')),
     blocks: blocks.length > 0 ? blocks : readLegacySelection(search, minutes),
+    picks: readPicks(search.get('pick')),
     restored: search.get('restored') === '1',
   }
 }
@@ -75,10 +83,11 @@ const put = (search: URLSearchParams, key: string, value: string | null | undefi
   else search.set(key, value)
 }
 
-export const applyChange = (current: URLSearchParams, { blocks, ...rest }: ParamChange) => {
+export const applyChange = (current: URLSearchParams, { blocks, picks, ...rest }: ParamChange) => {
   const next = new URLSearchParams(current)
   for (const [key, value] of Object.entries(rest)) put(next, key, value)
   next.delete('courts')
+  if (picks) put(next, 'pick', picks.length === 0 ? null : picks.join(','))
   if (blocks) {
     next.delete('start')
     next.delete('resources')

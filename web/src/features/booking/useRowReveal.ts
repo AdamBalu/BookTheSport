@@ -5,15 +5,27 @@ import { motion, reducedMotionQuery } from 'src/app/motion'
 const heightOf = (element: Element | null | undefined) => (element instanceof HTMLElement ? element.offsetHeight : 0)
 
 // A time row's swap between its count and its courts: the row eases to the content's height (a chip's check can wrap it
-// too, hence `contentKey`) and the new content fades in. Nothing runs on mount or on a day's new data. The returned
-// function moves focus to the content of the next swap: the first usable chip, or the count button.
-export const useRowReveal = (slot: RefObject<HTMLElement | null>, revealed: boolean, contentKey: string) => {
+// too, hence `contentKey`) and the new content fades in. Nothing runs on mount, on a day's new data, or when the map's
+// picks change (`picksKey`), which change every row at once. The returned function moves focus to the content of the next swap: the first usable chip, or the count button.
+export const useRowReveal = (
+  slot: RefObject<HTMLElement | null>,
+  revealed: boolean,
+  contentKey: string,
+  picksKey: string,
+) => {
   const wasRevealed = useRef(revealed)
   const openHeight = useRef(0)
   const easing = useRef<Animation | null>(null)
   const focusPending = useRef(false)
+  const lastPicks = useRef(picksKey)
 
   useLayoutEffect(() => {
+    if (lastPicks.current !== picksKey) {
+      lastPicks.current = picksKey
+      wasRevealed.current = revealed
+      openHeight.current = 0
+      return
+    }
     const box = slot.current
     const content = box?.firstElementChild
     if (!box || !(content instanceof HTMLElement)) return
@@ -54,7 +66,7 @@ export const useRowReveal = (slot: RefObject<HTMLElement | null>, revealed: bool
       easing.current = null
       box.style.overflow = ''
     }
-  }, [slot, revealed, contentKey])
+  }, [slot, revealed, contentKey, picksKey])
 
   return () => {
     focusPending.current = true

@@ -13,6 +13,8 @@ import type { CourtSurface } from 'src/api/model'
 const { courtMap, space, type } = mockupTokens
 const { plan } = courtMap
 
+export const TILE_COLUMNS = '--court-tile-columns'
+
 // Mockup .cm-btn: as tall as the mode toggle beside it.
 export const MapButton = styled(PaperButton)(({ theme }) => ({
   flex: 'none',
@@ -44,11 +46,38 @@ export const Panel = styled('div')(({ theme }) => ({
   ...enterAnimation(motion.rise),
 }))
 
-export const PanelHead = styled('div')({
+export const PanelHead = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
-})
+  gap: theme.spacing(4),
+  minHeight: tokens.space.minTarget,
+}))
+
+export const PanelActions = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(2),
+}))
+
+// Mockup .cm-clear: a small text action.
+export const ClearButton = styled('button')(({ theme }) => ({
+  flex: 'none',
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(0, 4),
+  border: 'none',
+  borderRadius: courtMap.rowRadius,
+  backgroundColor: 'transparent',
+  fontFamily: 'inherit',
+  fontSize: theme.typography.caption.fontSize,
+  fontWeight: type.segment.weight,
+  color: theme.vars.palette.accentInk,
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+  ...focusRing(theme),
+}))
+
+export const SheetClear = styled(ClearButton)({ alignSelf: 'flex-end' })
 
 export const MapBody = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -76,12 +105,13 @@ export const GroupHead = styled('h3')(({ theme }) => ({
 
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: `repeat(${String(courtMap.columns)}, minmax(0, 1fr))`,
+  gridTemplateColumns: `repeat(var(${TILE_COLUMNS}, ${String(courtMap.columns)}), minmax(0, 1fr))`,
   gap: theme.spacing(4),
 }))
 
 // Mockup .cm-tile: a plain button, its ring set from outside through COURT_LIT so a highlight re-renders nothing.
 export const Tile = styled('button')(({ theme }) => ({
+  position: 'relative',
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(3),
@@ -100,6 +130,7 @@ export const Tile = styled('button')(({ theme }) => ({
   outlineOffset: px(space.hairline),
   ...trackHover('background-color'),
   '&:hover, &[aria-pressed="true"]': { backgroundColor: theme.vars.palette.accentTint },
+  '&[aria-pressed="true"]': { boxShadow: `inset 0 0 0 ${px(space.focusRing)} ${theme.vars.palette.primary.main}` },
   ...focusRing(theme),
 }))
 
@@ -129,6 +160,22 @@ export const Plan = styled('span', { shouldForwardProp: (prop) => prop !== 'surf
     marginLeft: -space.ring / 2,
     backgroundColor: theme.vars.palette.courtSurface.line,
   },
+}))
+
+// Mockup .cm-check: a pick is more than its colour.
+export const TileCheck = styled('span')(({ theme }) => ({
+  position: 'absolute',
+  top: courtMap.checkInset,
+  right: courtMap.checkInset,
+  width: courtMap.checkSize,
+  height: courtMap.checkSize,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: '50%',
+  backgroundColor: theme.vars.palette.primary.main,
+  color: theme.vars.palette.primary.contrastText,
+  '& svg': { fontSize: mockupTokens.booking.timeCheck },
 }))
 
 export const TileName = styled('span')(({ theme }) => ({

@@ -1868,7 +1868,10 @@
       "title": "Court map",
       "indoor": "Indoors",
       "outdoor": "Outdoors",
-      "note": "A schematic, not the real layout. Choose a court to highlight the times it is free.",
+      "titleCount": "Court map · {{count}}",
+      "clear": "Clear selection",
+      "note": "A schematic, not the real layout. Pick courts to highlight their times.",
+      "noteSlots": "A schematic, not the real layout. Picked courts show their times right in the rows.",
       "error": "The courts could not be loaded."
     },
     "modes": {
@@ -1916,6 +1919,8 @@
       "closed": "Closed",
       "courtTime": "{{court}}, {{time}} to {{end}}, {{day}}",
       "courtsAt": "{{courts}}, {{time}} to {{end}}, {{day}}",
+      "pickedTaken_one": "Selected court is taken",
+      "pickedTaken_other": "Selected courts are taken",
       "freeCourts_one": "{{count}} free court",
       "freeCourts_other": "{{count}} free courts"
     },

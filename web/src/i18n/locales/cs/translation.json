@@ -1914,7 +1914,10 @@
       "title": "Mapa kurtů",
       "indoor": "Uvnitř",
       "outdoor": "Venku",
-      "note": "Schéma, ne skutečné rozmístění. Výběrem kurtu zvýrazníte časy, kdy je volný.",
+      "titleCount": "Mapa kurtů · {{count}}",
+      "clear": "Zrušit výběr",
+      "note": "Schéma, ne skutečné rozmístění. Výběrem kurtů zvýrazníte jejich časy.",
+      "noteSlots": "Schéma, ne skutečné rozmístění. Vybrané kurty ukážou své časy přímo v řádcích.",
       "error": "Kurty se nepodařilo načíst."
     },
     "modes": {
@@ -1964,6 +1967,9 @@
       "closed": "Zavřeno",
       "courtTime": "{{court}}, {{time}} až {{end}}, {{day}}",
       "courtsAt": "{{courts}}, {{time}} až {{end}}, {{day}}",
+      "pickedTaken_one": "Vybraný kurt je obsazený",
+      "pickedTaken_few": "Vybrané kurty jsou obsazené",
+      "pickedTaken_other": "Vybrané kurty jsou obsazené",
       "freeCourts_one": "{{count}} volný kurt",
       "freeCourts_few": "{{count}} volné kurty",
       "freeCourts_other": "{{count}} volných kurtů"

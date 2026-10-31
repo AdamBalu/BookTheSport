@@ -1,0 +1,119 @@
+import { type ReactNode, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { IconButton, Typography } from '@mui/material'
+
+import { CheckIcon, CloseIcon } from 'src/components/icons/icons'
+
+import { ClearButton, PanelHead } from './CourtMap.styles'
+import {
+  MapScroll,
+  MapSurface,
+  PickerLayout,
+  RowsHost,
+  Strip,
+  StripClear,
+  StripDock,
+  StripList,
+  StripSentinel,
+  StripToggle,
+} from './CourtPicker.styles'
+import { CourtTiles } from './CourtTiles'
+import { useCourtHighlight } from './useCourtHighlight'
+import { useRowAnchor } from './useRowAnchor'
+import { useStripShown } from './useStripShown'
+
+import type { CourtPicks } from './useCourtPicks'
+import type { BookingResourceRefDto } from 'src/api/model'
+
+type CourtPickerProps = {
+  courts: readonly BookingResourceRefDto[] | undefined
+  count: number
+  failed: boolean
+  onRetry: () => void
+  picked: readonly string[]
+  picks: CourtPicks
+  children: ReactNode
+}
+
+// screen-booking-timeslots T21-T25: the map that is always on screen in Časy. From 1280 px a sticky panel beside the
+// columns; below it the map above the rows, then, once the rows reach the top, one sticky strip of the same toggles over
+// them. A court picked here narrows every row to the picked courts. Its state stays out of the rows, which re-render only
+// when the picks change.
+export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, children }: CourtPickerProps) => {
+  const { t } = useTranslation()
+  const sentinel = useRef<HTMLSpanElement>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const shown = useStripShown(sentinel)
+  const style = useCourtHighlight({ active: true, kept: [], preview: picked.length === 0 })
+  const holdRows = useRowAnchor(host, picked.join(' '))
+  const title = t('booking.map.title')
+  const clearLabel = t('booking.map.clear')
+  const toggle = (id: string) => {
+    holdRows()
+    picks.toggle(id)
+  }
+  const clear = () => {
+    holdRows()
+    picks.clear()
+  }
+
+  return (
+    <PickerLayout>
+      <style ref={style} />
+      <MapSurface aria-label={title}>
+        <PanelHead>
+          <Typography variant="subtitle1" component="p">
+            {title}
+          </Typography>
+          {picked.length > 0 && <ClearButton onClick={clear}>{clearLabel}</ClearButton>}
+        </PanelHead>
+        <MapScroll>
+          <CourtTiles
+            courts={courts}
+            count={count}
+            failed={failed}
+            onRetry={onRetry}
+            picked={picked}
+            onToggle={toggle}
+          />
+          <Typography variant="caption" component="p">
+            {t('booking.map.noteSlots')}
+          </Typography>
+        </MapScroll>
+      </MapSurface>
+      <RowsHost ref={host} data-strip={shown}>
+        <StripSentinel ref={sentinel} aria-hidden />
+        <StripDock>
+          <Strip role="group" aria-label={title} aria-hidden={!shown} inert={!shown} data-shown={shown}>
+            <StripList>
+              {courts?.map(({ id, name }) => {
+                const on = picked.includes(id)
+                return (
+                  <StripToggle
+                    key={id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      toggle(id)
+                    }}
+                  >
+                    {on && <CheckIcon />}
+                    {name}
+                  </StripToggle>
+                )
+              })}
+            </StripList>
+            {picked.length > 0 && (
+              <StripClear>
+                <IconButton aria-label={clearLabel} onClick={clear}>
+                  <CloseIcon />
+                </IconButton>
+              </StripClear>
+            )}
+          </Strip>
+        </StripDock>
+        {children}
+      </RowsHost>
+    </PickerLayout>
+  )
+}
