@@ -1,4 +1,4 @@
-import { ButtonBase, Popper } from '@mui/material'
+import { ButtonBase, Popper, Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { enterAnimation, fadeEnter, markFade, motion, ms, pressable, reducedMotionQuery } from 'src/app/motion'
@@ -14,6 +14,8 @@ const { calendar, courtMap, space, type } = mockupTokens
 const { plan } = courtMap
 
 const TILE_COLUMNS = '--court-tile-columns'
+const TILE_MIN_HEIGHT = '--court-tile-min-height'
+const PLAN_HEIGHT = '--court-plan-height'
 
 // Mockup .cm-btn: as tall as the mode toggle beside it.
 export const MapButton = styled(PaperButton)(({ theme }) => ({
@@ -110,6 +112,8 @@ export const MapContent = styled('div')({ flex: 'none' })
 
 export const MapWindow = styled('section')(({ theme }) => ({
   [TILE_COLUMNS]: courtMap.windowColumns,
+  [TILE_MIN_HEIGHT]: px(courtMap.windowTileMinHeight),
+  [PLAN_HEIGHT]: px(courtMap.windowPlanHeight),
   display: 'flex',
   flexDirection: 'column',
   width: courtMap.windowWidth,
@@ -164,6 +168,10 @@ export const GroupHead = styled('h3')(({ theme }) => ({
   '& svg': { fontSize: space.attributeIcon },
 }))
 
+export const TileSkeleton = styled(Skeleton)({
+  height: `var(${TILE_MIN_HEIGHT}, ${px(courtMap.tileMinHeight)})`,
+})
+
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: `repeat(var(${TILE_COLUMNS}, ${String(courtMap.columns)}), minmax(0, 1fr))`,
@@ -177,7 +185,7 @@ export const Tile = styled('button')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(3),
   minWidth: 0,
-  minHeight: courtMap.tileMinHeight,
+  minHeight: `var(${TILE_MIN_HEIGHT}, ${px(courtMap.tileMinHeight)})`,
   padding: theme.spacing(3, 3, 4),
   border: 'none',
   borderRadius: courtMap.tileRadius,
@@ -201,7 +209,7 @@ export const Plan = styled('span', { shouldForwardProp: (prop) => prop !== 'surf
   return {
     display: 'flex',
     justifyContent: 'center',
-    height: plan.height,
+    height: `var(${PLAN_HEIGHT}, ${px(plan.height)})`,
     borderRadius: plan.radius,
     backgroundColor: courtSurface[surface ?? 'none'],
     color:

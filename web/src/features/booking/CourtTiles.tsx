@@ -1,13 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Skeleton, Typography } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 
-import { mockupTokens } from 'src/app/tokens'
 import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { capitalize } from 'src/utils/capitalize'
 
 import { CourtDrawing } from './CourtDrawing'
 import { COURT_TILE_ATTRIBUTE, courtGroups } from './courtHighlight'
-import { Group, GroupHead, Plan, Tile, TileCheck, TileName, Tiles, TileSurface } from './CourtMap.styles'
+import { Group, GroupHead, Plan, Tile, TileCheck, TileName, Tiles, TileSkeleton, TileSurface } from './CourtMap.styles'
 import { DayRetry } from './DayColumn.styles'
 
 import type { BookingResourceRefDto } from 'src/api/model'
@@ -38,7 +37,7 @@ export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }:
     return (
       <Tiles>
         {Array.from({ length: count }, (_, index) => (
-          <Skeleton key={index} variant="rounded" height={mockupTokens.courtMap.tileMinHeight} />
+          <TileSkeleton key={index} variant="rounded" />
         ))}
       </Tiles>
     )

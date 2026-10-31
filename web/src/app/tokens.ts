@@ -466,8 +466,10 @@ export const mockupTokens = {
     // From this width a window floating at the bottom right (T21, T26, T28, T29), minimised a big button; below it the map
     // in the page, then a strip. windowClear keeps what else floats, and the page's content, that far from it.
     windowFrom: 1000,
-    windowWidth: 280,
-    windowMaxHeight: 520,
+    windowWidth: 380,
+    windowMaxHeight: 680,
+    windowTileMinHeight: 104,
+    windowPlanHeight: 48,
     windowTopGap: 96,
     windowEdge: 16,
     windowClear: 16,
