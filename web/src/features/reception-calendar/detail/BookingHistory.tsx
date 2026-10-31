@@ -77,6 +77,9 @@ export const BookingHistory = ({ booking }: { booking: ReceptionBookingDto }) =>
     if (entry.kind === 'limit_lifted') return t('receptionBooking.history.limitLifted')
     if (entry.kind === 'fee_waived')
       return t('receptionBooking.history.waived', { amount: money(entry.details.waivedFeeMinor ?? 0) })
+    if (entry.details.reason === 'check_in_undone') return t('receptionBooking.history.checkInUndone')
+    if (entry.toStatus === 'checked_in' && entry.details.method)
+      return t(`receptionBooking.history.checkIn.${entry.details.method}`)
     if (entry.toStatus === 'cancelled') return cancelled(entry)
     if (entry.toStatus === 'no_show') return t('receptionBooking.history.noShow', { fee: fee(entry) })
     if (entry.kind === 'created' && entry.actorKind === 'staff')
@@ -85,7 +88,10 @@ export const BookingHistory = ({ booking }: { booking: ReceptionBookingDto }) =>
     return t(`receptionBooking.history.status.${entry.toStatus ?? 'confirmed_unpaid'}`)
   }
 
-  const actor = (entry: BookingHistoryDto) => entry.actorName ?? t(`receptionBooking.history.actor.${entry.actorKind}`)
+  const actor = (entry: BookingHistoryDto) =>
+    entry.details.method === 'self_service'
+      ? t('receptionBooking.history.kiosk')
+      : (entry.actorName ?? t(`receptionBooking.history.actor.${entry.actorKind}`))
 
   const when = (entry: BookingHistoryDto) => {
     const clock = wallClock(entry.at, timezone)

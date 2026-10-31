@@ -155,6 +155,25 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - a paid booking says it can only be cancelled at reception.
   - On a two-court order, cancelling one court keeps the other.
 
+### Check-in (`http://jih.localhost:4173/check-in`, as `test-reception` with the app code)
+
+The seed times its bookings from "now", so run it during opening hours (8:00–20:00). Check-in opens 60 minutes before a booking starts.
+
+- [ ] "Check-in" sits in the staff menu after "Zákazníci". The screen has its own top bar with the calendar and your account.
+- [ ] The camera asks for permission. On a phone or tablet it needs https; without it the screen says so and the search still works.
+- [ ] **A scan:** show a booking's QR code from "Moje rezervace" (as `test-customer`) to the camera. The result appears at once with "Kód načten". Holding the code there changes nothing. A different code replaces a result you didn't act on.
+- [ ] **Without a code:** search by name or phone in "Bez kódu: jméno nebo telefon…". The list narrows to that customer's bookings today, with a chip to clear. Or pick anyone from the list of arrivals in the next hour.
+- [ ] **The seeded cases:**
+  - Jana Nováková: "Není co řešit" with "Studenti: platné do …".
+  - Vojtěch Beneš: "Studenti: platnost skončila …". "Ověřit studenta" turns the row valid and says "Cena této rezervace se nemění".
+  - Filip Novotný: "Nezaplaceno …". "Odbavit" checks in anyway.
+  - Lenka Marková: "Odbavit i Kurt 4" is ticked, and one tap checks in both courts.
+  - Eva Svobodová: "Dluh 150 Kč · starší poplatky" on its own row.
+- [ ] **After "Odbavit":** the button says "Odbaveno", then "Odbaveno 18:02 · …" and "Vrátit check-in". The list shows a tick. Undoing asks first and says "Check-in vrácen".
+- [ ] **On the phone:** the result opens as a sheet over the page. It closes after "Odbavit", by dragging it down, or by tapping beside it.
+- [ ] **From the calendar:** the hover card and the side panel have "Check-in", which opens the same result in a dialog. A checked-in booking offers "Vrátit check-in" and says the no-show has to wait for it. The history shows who checked in and how.
+- [ ] **From the customer card:** "Check-in 18:00" for one booking today. With several, "Check-in" lists today's bookings to pick from.
+
 ### Platform console (`http://platform.localhost:4173`, as `test-platform-admin` with the app code)
 
 - [ ] List of centres, suspend and reactivate a centre, create a centre.
@@ -167,7 +186,7 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
 
 ## 3. Coming next (not testable yet)
 
-- **Check-in**.
+- **Self check-in** on an entrance tablet.
 
 ## 4. If something looks wrong
 

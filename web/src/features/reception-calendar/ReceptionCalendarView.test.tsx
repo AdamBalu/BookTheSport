@@ -335,7 +335,7 @@ describe('the hover card', () => {
     expect(within(card).getByText('Platí vždy hotově')).toBeInTheDocument()
     expect(within(card).getByText('Petra K.')).toBeInTheDocument()
     expect(within(card).getByText('+3 more')).toBeInTheDocument()
-    expect(within(card).queryByText(/Credit|Check-in|MultiSport/)).not.toBeInTheDocument()
+    expect(within(card).queryByText(/Credit|MultiSport/)).not.toBeInTheDocument()
   })
 
   it('closes on Esc and on leaving', async () => {

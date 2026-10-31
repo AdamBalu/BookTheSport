@@ -6,17 +6,18 @@ import { Typography } from '@mui/material'
 import { AdminNote } from 'src/components/AdminNote'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormSelectField } from 'src/components/form/FormSelectField'
+import { ExpiryField } from 'src/components/group-membership/ExpiryField'
+import { grantSchema, type GrantValues } from 'src/components/group-membership/grant.schema'
+import { PersonSummary } from 'src/components/group-membership/PersonSummary'
+import { useGrantMembership } from 'src/components/group-membership/useGrantMembership'
 import { CalendarIcon, InfoIcon } from 'src/components/icons/icons'
 import { validityText } from 'src/utils/groupValidity'
 import { formatPhone } from 'src/utils/phone'
 
-import { grantSchema, type GrantValues } from './card.schema'
 import { currentMembership, grantValidUntil } from './customerCard.groups'
 import { FlatCard, Grow } from './CustomerCardView.styles'
-import { ExpiryField } from './ExpiryField'
-import { PersonSummary } from './PersonSummary'
 import { useCardCopy } from './useCardCopy'
-import { useGrantMembership } from './useGrantMembership'
+import { useCardRefresh } from './useCardRefresh'
 
 import type { CustomerCardDto } from 'src/api/model'
 
@@ -31,7 +32,7 @@ const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.s
 export const GrantDialog = ({ card, open, onClose }: GrantDialogProps) => {
   const { t, i18n } = useTranslation()
   const copy = useCardCopy()
-  const { grant, pending } = useGrantMembership(card.id)
+  const { grant, pending } = useGrantMembership(card.id, useCardRefresh(card.id))
   const { control, handleSubmit, reset, setError } = useForm<GrantValues>({
     resolver: zodResolver(grantSchema),
     defaultValues: EMPTY,
@@ -63,7 +64,10 @@ export const GrantDialog = ({ card, open, onClose }: GrantDialogProps) => {
       submitDisabled={!group}
       closeDisabled={pending}
     >
-      <PersonSummary card={card} caption={card.phoneE164 ? formatPhone(card.phoneE164) : (card.email ?? '')} />
+      <PersonSummary
+        name={`${card.firstName} ${card.lastName}`}
+        caption={card.phoneE164 ? formatPhone(card.phoneE164) : (card.email ?? '')}
+      />
       <FormSelectField
         control={control}
         name="groupId"

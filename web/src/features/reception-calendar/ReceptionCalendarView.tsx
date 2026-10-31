@@ -15,6 +15,7 @@ import { HiddenText } from 'src/components/visuallyHidden'
 import { CalendarError, NoActivity } from './CalendarStates'
 import { DayView } from './day/DayView'
 import { BookingPanel } from './detail/BookingPanel'
+import { CalendarCheckInDialog } from './detail/CalendarCheckInDialog'
 import { usePanelPresence } from './detail/usePanelPresence'
 import { usePanelRefresh } from './detail/usePanelRefresh'
 import { GridSkeleton } from './grid/GridSkeleton'
@@ -176,6 +177,7 @@ export const ReceptionCalendarView = () => {
         onChanged={onChanged}
         onRepreview={move.repreview}
       />
+      <CalendarCheckInDialog />
     </PageStack>
   )
 }

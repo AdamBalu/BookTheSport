@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Typography } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { ChevronRightIcon, LockIcon } from 'src/components/icons/icons'
@@ -28,10 +28,12 @@ export const PanelActions = ({ booking, handlers }: PanelActionsProps) => {
         .map((action) => {
           const view = viewOf(action)
           const Icon = action.icon
+          const primary = action.variant === 'primary'
+          const ActionButton = primary ? Button : SecondaryButton
           return (
             <div key={action.key}>
-              <SecondaryButton
-                size="small"
+              <ActionButton
+                size={primary ? undefined : 'small'}
                 fullWidth
                 startIcon={Icon && <Icon />}
                 disabled={view.disabled}
@@ -40,7 +42,7 @@ export const PanelActions = ({ booking, handlers }: PanelActionsProps) => {
                 }}
               >
                 {view.label}
-              </SecondaryButton>
+              </ActionButton>
               {view.caption && (
                 <Typography variant="caption" component="p">
                   {view.caption}

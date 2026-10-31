@@ -8,11 +8,11 @@ import { customerStandingBlockBodyReasonMax } from 'src/api/zod/customer-desk/cu
 import { AdminNote } from 'src/components/AdminNote'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormTextField } from 'src/components/form/FormTextField'
+import { PersonSummary } from 'src/components/group-membership/PersonSummary'
 import { InfoIcon } from 'src/components/icons/icons'
 import { formatPhone } from 'src/utils/phone'
 
 import { blockSchema, type BlockValues } from './card.schema'
-import { PersonSummary } from './PersonSummary'
 import { useCardCopy } from './useCardCopy'
 import { useCardFeedback } from './useCardFeedback'
 
@@ -50,7 +50,10 @@ export const BlockDialog = ({ card, open, onClose }: BlockDialogProps) => {
       submitting={block.isPending}
       closeDisabled={block.isPending}
     >
-      <PersonSummary card={card} caption={copy.join(card.phoneE164 && formatPhone(card.phoneE164), card.email)} />
+      <PersonSummary
+        name={`${card.firstName} ${card.lastName}`}
+        caption={copy.join(card.phoneE164 && formatPhone(card.phoneE164), card.email)}
+      />
       <FormTextField
         control={control}
         name="reason"

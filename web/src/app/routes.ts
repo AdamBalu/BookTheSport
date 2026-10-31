@@ -30,4 +30,6 @@ export const RECEPTION_CALENDAR_ROUTE = '/calendar'
 // Staff customer desk; a search query reaches the list through router state, never the URL.
 export const CUSTOMERS_ROUTE = '/customers'
 export const CUSTOMER_ROUTE = '/customers/:customerId'
+// The scanner screen; `booking` in the query is the open result, an id. A QR code never enters a URL.
+export const CHECK_IN_ROUTE = '/check-in'
 export const DEV_COMPONENTS_ROUTE = '/dev/components'

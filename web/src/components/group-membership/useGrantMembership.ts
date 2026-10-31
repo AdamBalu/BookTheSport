@@ -1,19 +1,17 @@
+import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 
 import { useCustomerMembershipsGrant } from 'src/api/endpoints/customer-desk/customer-desk'
 import { errorMessageKey } from 'src/utils/apiError'
-
-import { useCardCopy } from './useCardCopy'
-import { useCardRefresh } from './useCardRefresh'
+import { formatLocalDate } from 'src/utils/localTime'
 
 import type { GrantMembershipDto } from 'src/api/model'
 
-// A grant from the card (GrantDialog, VerifyDialog): a new membership or the renewal of the current one (§2.4), said
-// by the toast; the card is read again either way.
-export const useGrantMembership = (customerId: string) => {
-  const { t, date } = useCardCopy()
+// A grant at the desk (GrantDialog, VerifyDocumentDialog): a new membership or the renewal of the current one (§2.4),
+// said by the toast; `onSettled` reads again what shows the customer, either way.
+export const useGrantMembership = (customerId: string, onSettled: () => void) => {
+  const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
-  const refresh = useCardRefresh(customerId)
   const grant = useCustomerMembershipsGrant()
   return {
     pending: grant.isPending,
@@ -25,7 +23,7 @@ export const useGrantMembership = (customerId: string) => {
             const until = membership.validUntil
             const key = membership.renewed ? 'customerCard.toast.renewed' : 'customerCard.toast.granted'
             const message = until
-              ? t(`${key}Until`, { name: membership.groupName, date: date(until) })
+              ? t(`${key}Until`, { name: membership.groupName, date: formatLocalDate(until, i18n.language, true) })
               : t(key, { name: membership.groupName })
             enqueueSnackbar(message, { variant: 'success' })
             onDone()
@@ -33,7 +31,7 @@ export const useGrantMembership = (customerId: string) => {
           onError: (error) => {
             enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
           },
-          onSettled: refresh,
+          onSettled,
         },
       )
     },

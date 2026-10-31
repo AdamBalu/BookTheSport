@@ -1,9 +1,11 @@
 import { Route, Routes } from 'react-router'
-import { screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { jihCentre } from 'src/test/fixtures/centre-context'
+import { jihRules } from 'src/test/mocks/bookingRules.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -13,6 +15,7 @@ import {
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
+  CHECK_IN_ROUTE,
   CUSTOMERS_ROUTE,
   HOME_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
@@ -73,6 +76,25 @@ describe('StaffLayout', () => {
 
     expect(field).toHaveFocus()
     expect(field).toHaveValue('')
+  })
+
+  it('has "Check-in" after "Customers" until the centre turns it off', async () => {
+    server.use(meHandler(() => staffMe('reception')))
+    const { unmount } = renderWithProviders(<StaffLayout />)
+    expect(await screen.findByRole('link', { name: 'Check-in' })).toHaveAttribute('href', CHECK_IN_ROUTE)
+    const links = screen.getAllByRole('link').map((link) => link.textContent)
+    expect(links.indexOf('Check-in')).toBe(links.indexOf('Customers') + 1)
+    unmount()
+
+    server.use(
+      http.get('http://localhost/api/booking/rules', () =>
+        HttpResponse.json({ ...jihRules([], []), checkIn: { mode: 'off', selfCheckIn: false, kiosks: [] } }),
+      ),
+    )
+    renderWithProviders(<StaffLayout />)
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Check-in' })).not.toBeInTheDocument()
+    })
   })
 
   it('leads back to the centre home from the logo', async () => {

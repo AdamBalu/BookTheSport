@@ -20,7 +20,8 @@
     "desk": "Front desk",
     "customers": "Customers",
     "supportAccess": "Support access",
-    "calendar": "Calendar"
+    "calendar": "Calendar",
+    "checkIn": "Check-in"
   },
   "languages": {
     "cs": "Čeština",
@@ -314,7 +315,10 @@
     "NOT_A_DUPLICATE_PAIR": "These profiles no longer share a phone number.",
     "SUPPORT_REQUEST_OPEN": "You already have an open request or an active access at this centre.",
     "SUPPORT_GRANT_NOT_PENDING": "Someone else answered this request meanwhile, or it lapsed.",
-    "SUPPORT_GRANT_NOT_ACTIVE": "This access has already ended."
+    "SUPPORT_GRANT_NOT_ACTIVE": "This access has already ended.",
+    "CHECK_IN_OFF": "Check-in is turned off at this centre.",
+    "CHECK_IN_NOT_ALLOWED": "This booking cannot be checked in right now.",
+    "CHECK_IN_UNDO_NOT_ALLOWED": "This check-in can no longer be undone."
   },
   "components": {
     "select": {
@@ -2237,7 +2241,7 @@
         "noShow": "No-show",
         "expired": "Expired",
         "completed": "Over",
-        "checkedIn": "On site"
+        "checkedIn": "Checked in"
       },
       "line": {
         "court": "Court {{count}} min",
@@ -2260,7 +2264,8 @@
       "feeLabel": "No-show fee {{fee}}",
       "freeLabel": "No no-show fee",
       "fromPayment": "The fee is covered by what was paid.",
-      "refundLocked": "{{amount}} would have to go back to the customer. The app cannot return money yet, so this cannot be marked now."
+      "refundLocked": "{{amount}} would have to go back to the customer. The app cannot return money yet, so this cannot be marked now.",
+      "undoFirst": "Undo the check-in first"
     },
     "cancel": {
       "title": "Cancel booking",
@@ -2347,7 +2352,14 @@
         "platform_admin": "Support",
         "system": "System",
         "import": "Import"
-      }
+      },
+      "checkIn": {
+        "desk_scan": "Check-in · QR code",
+        "desk_manual": "Check-in · no code",
+        "self_service": "Self check-in"
+      },
+      "checkInUndone": "Check-in undone",
+      "kiosk": "Entrance tablet"
     }
   },
   "receptionCalendar": {
@@ -2443,5 +2455,132 @@
     "noActivity": "The centre has no sport yet.",
     "settings": "Set up sports and courts",
     "weekDay": "{{weekday}} {{day}}"
+  },
+  "checkIn": {
+    "title": "Check-in",
+    "shell": {
+      "account": "Account: {{name}}"
+    },
+    "scan": {
+      "caption": "Point the camera at the QR code from the e-mail or the app",
+      "hit": "Code read"
+    },
+    "camera": {
+      "label": "Camera",
+      "askingTitle": "Allow access to the camera",
+      "askingBody": "The browser is asking for permission. Without a camera, search by name or phone.",
+      "deniedTitle": "The camera is not allowed",
+      "deniedBody": "Allow the camera in the browser settings, or search without a code",
+      "noneTitle": "No camera found",
+      "noneBody": "This device has no camera. Search without a code by name or phone.",
+      "insecureTitle": "The camera does not work here",
+      "insecureBody": "The camera needs a secure address (https). For now, search without a code.",
+      "retry": "Try again"
+    },
+    "search": {
+      "placeholder": "No code: name or phone…"
+    },
+    "arrivals": {
+      "loading": "Loading arrivals…",
+      "failed": "The arrivals could not be loaded",
+      "retry": "Try again",
+      "empty": "Nobody is expected in the next hour",
+      "noBooking": "{{name}} has no booking today",
+      "pick": "Choose the booking to check in.",
+      "clear": "Clear the selection: {{name}}",
+      "waiting": "waiting for check-in",
+      "payment": {
+        "paid": "paid",
+        "partly_paid": "part paid",
+        "unpaid": "unpaid"
+      }
+    },
+    "panel": {
+      "idle": "Scan a code or choose a booking",
+      "loading": "Loading the booking…",
+      "lookupFailed": "The booking could not be loaded.",
+      "scanned": "Code read",
+      "manual": "No code",
+      "check": "Check",
+      "nothing": "Nothing to check",
+      "place": "{{time}} {{resource}}",
+      "placeDay": "{{day}} · {{time}} {{resource}}",
+      "courts_one": "{{count}} court",
+      "courts_other": "{{count}} courts",
+      "action": "Check in",
+      "done": "Checked in",
+      "also": "Also check in {{resource}}",
+      "siblingDone": "{{resource}} · already checked in",
+      "undone": "Check-in undone",
+      "changed": "The booking has changed in the meantime. Showing its current state.",
+      "samePrice": "The price of this booking does not change",
+      "opensAt": "Check-in opens at {{time}}",
+      "opensAtDay": "Check-in opens on {{date}} at {{time}}"
+    },
+    "line": {
+      "checked": "Checked in {{when}} · {{who}}",
+      "already": "Already checked in {{when}} · {{who}}",
+      "self": "self-service",
+      "desk": "reception"
+    },
+    "undo": {
+      "action": "Undo check-in",
+      "title": "Undo check-in?",
+      "body": "{{subject}} will be waiting for check-in again.",
+      "dayOver": "A check-in can only be undone on the day of the booking."
+    },
+    "refusal": {
+      "completed": {
+        "badge": "Completed",
+        "text": "The booking has taken place"
+      },
+      "cancelled": {
+        "badge": "Cancelled",
+        "text": "The booking is cancelled"
+      },
+      "noShow": {
+        "badge": "No-show",
+        "text": "Marked as a no-show"
+      },
+      "expired": {
+        "badge": "Expired",
+        "text": "The booking has expired"
+      },
+      "held": {
+        "badge": "Booking online",
+        "text": "The booking is not confirmed yet"
+      }
+    },
+    "unknown": {
+      "title": "This code does not belong to a booking at this centre",
+      "body": "Try another code, or search without a code."
+    },
+    "off": {
+      "title": "Check-in is turned off at this centre"
+    },
+    "reason": {
+      "unpaid": "Unpaid {{amount}} · this booking",
+      "debt": "Debt {{amount}} · older fees",
+      "documentExpired": "{{group}}: expired on {{date}}",
+      "documentUnverified": "{{group}}: not verified",
+      "documentCheck": "Check the ISIC card"
+    },
+    "confirmation": {
+      "until": "{{group}}: valid until {{date}}",
+      "valid": "{{group}}: valid",
+      "caption": "Verified, no need to show the card"
+    },
+    "revoke": {
+      "action": "Status no longer valid",
+      "title": "Status no longer valid?",
+      "confirm": "Remove from the group"
+    },
+    "card": {
+      "one": "Check-in {{time}}",
+      "many": "Check-in",
+      "menu": "Today's bookings",
+      "row": "{{time}} · {{activity}} · {{resource}}",
+      "done": "checked in"
+    }
   }
 }

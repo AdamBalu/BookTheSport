@@ -19,6 +19,14 @@ type CustomerSearchFieldProps = {
   onPick?: (customer: PickedCustomer) => void
   focusOnMount?: boolean
   limit?: number
+  // The field's own hint (the check-in screen's "Bez kódu: …"), else the search's.
+  placeholder?: string
+  // Without the "Nový zákazník" row: the search only finds someone who already has a booking.
+  allowNew?: boolean
+  // A pick field on the page's canvas instead of on a card or dialog: it keeps the paper fill.
+  onPage?: boolean
+  // The pick stays elsewhere (a chip): the field empties for the next search, and a pasted code does not linger.
+  clearOnPick?: boolean
 }
 
 const focusNode = (node: HTMLInputElement | null) => {
@@ -31,6 +39,10 @@ export const CustomerSearchField = ({
   onPick,
   focusOnMount = false,
   limit,
+  placeholder,
+  allowNew = true,
+  onPage = false,
+  clearOnPick = false,
 }: CustomerSearchFieldProps) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -42,7 +54,8 @@ export const CustomerSearchField = ({
   const [enterPending, setEnterPending] = useState(false)
   const { query, enabled, search, settling, answered } = useCustomerSearch(text, limit)
   // Platform support reads the desk without staff: no new customer from the search (G-S3).
-  const canCreate = (useMe().data?.staff ?? null) !== null
+  const staff = useMe().data?.staff ?? null
+  const canCreate = allowNew && staff !== null
   const visible = open && isSearchable(searchQueryOf(text)) && enabled
   const items = search.data?.items ?? []
   const last = canCreate ? items.length : Math.max(0, items.length - 1)
@@ -55,6 +68,7 @@ export const CustomerSearchField = ({
   }
   const choose = (customer: PickedCustomer) => {
     close()
+    if (clearOnPick) setText('')
     if (mode === 'pick') onPick?.(customer)
     else void navigate(generatePath(CUSTOMER_ROUTE, { customerId: customer.id }))
   }
@@ -108,7 +122,7 @@ export const CustomerSearchField = ({
       <ClickAwayListener onClickAway={close}>
         <Anchor block={mode === 'pick'}>
           <SearchInput
-            onSurface={mode === 'pick'}
+            onSurface={mode === 'pick' && !onPage}
             inputRef={focusOnMount ? focusNode : undefined}
             value={text}
             onChange={(event) => {
@@ -122,7 +136,7 @@ export const CustomerSearchField = ({
             }}
             onBlur={close}
             onKeyDown={onKeyDown}
-            placeholder={t('customers.search.placeholder')}
+            placeholder={placeholder ?? t('customers.search.placeholder')}
             startAdornment={<SearchIcon />}
             endAdornment={mode === 'navigate' && <Kbd aria-hidden>Esc</Kbd>}
             inputProps={{

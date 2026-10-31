@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Card, Typography } from '@mui/material'
 
+import { VerifyDocumentDialog } from 'src/components/group-membership/VerifyDocumentDialog'
 import { PlusIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 
@@ -9,13 +10,14 @@ import { Block, BlockHead } from './CustomerCardView.styles'
 import { GrantDialog } from './GrantDialog'
 import { GroupRow } from './GroupRow'
 import { useCardCopy } from './useCardCopy'
-import { VerifyDialog } from './VerifyDialog'
+import { useCardRefresh } from './useCardRefresh'
 
 import type { CustomerCardDto, CustomerMembershipDto } from 'src/api/model'
 
 // G-C6: the groups the customer is in today or later, "Přidat do skupiny" where the viewer may grant one.
 export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
   const { t } = useCardCopy()
+  const refresh = useCardRefresh(card.id)
   const [granting, setGranting] = useState(false)
   const [verifying, setVerifying] = useState<CustomerMembershipDto | null>(null)
   const canGrant = !card.viewer.support && card.grantableGroups.length > 0
@@ -68,9 +70,10 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
           }}
         />
       )}
-      <VerifyDialog
-        card={card}
-        membership={verifying}
+      <VerifyDocumentDialog
+        customer={{ id: card.id, name: `${card.firstName} ${card.lastName}` }}
+        group={verifying}
+        onSettled={refresh}
         onClose={() => {
           setVerifying(null)
         }}

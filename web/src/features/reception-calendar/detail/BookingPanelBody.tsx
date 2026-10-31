@@ -6,10 +6,12 @@ import { Typography } from '@mui/material'
 import { CUSTOMER_ROUTE } from 'src/app/routes'
 import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
+import { UndoCheckInDialog } from 'src/components/check-in/UndoCheckInDialog'
 import { AlertIcon, ChevronRightIcon, ClockIcon, CourtIcon, InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 import { initials } from 'src/utils/initials'
+import { formatMinute } from 'src/utils/localTime'
 import { formatPhone } from 'src/utils/phone'
 
 import { MoveNote } from '../move/MoveNote'
@@ -17,6 +19,7 @@ import { actionable } from './bookingActions'
 import { BookingHistory } from './BookingHistory'
 import { CustomerLink, IconLine, MoneyLine, Rule, Tight } from './BookingPanel.styles'
 import { CancelDialog } from './CancelDialog'
+import { useCheckInDialogStore } from './checkInDialog.store'
 import { NoShowDialog } from './NoShowDialog'
 import { PanelActions } from './PanelActions'
 import { SiblingCourts } from './SiblingCourts'
@@ -70,7 +73,8 @@ export const BookingPanelBody = ({
   const money = useMoney()
   const copy = usePanelCopy()
   const placeNote = usePlaceNote()
-  const [dialog, setDialog] = useState<'noShow' | 'cancel' | null>(null)
+  const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | null>(null)
+  const openCheckIn = useCheckInDialogStore((state) => state.open)
   const closeDialog = () => {
     setDialog(null)
   }
@@ -184,6 +188,14 @@ export const BookingPanelBody = ({
           <PanelActions
             booking={booking}
             handlers={{
+              checkIn: () => {
+                onAct()
+                openCheckIn(booking.id)
+              },
+              undoCheckIn: () => {
+                onAct()
+                setDialog('undoCheckIn')
+              },
               move: onMove,
               noShow: () => {
                 onAct()
@@ -198,6 +210,15 @@ export const BookingPanelBody = ({
           <BookingHistory booking={booking} />
         </>
       )}
+      <UndoCheckInDialog
+        open={dialog === 'undoCheckIn'}
+        bookingId={booking.id}
+        expectedVersion={booking.version}
+        subject={`${customer.name} · ${formatMinute(booking.startMinute)} ${booking.resource.name}`}
+        onUndone={() => undefined}
+        onChanged={onChanged}
+        onClose={closeDialog}
+      />
       <NoShowDialog
         open={dialog === 'noShow'}
         booking={booking}

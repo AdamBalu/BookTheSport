@@ -23,3 +23,9 @@ export const ListMenu = styled(Menu, { shouldForwardProp: (prop) => prop !== 'me
     },
   }),
 )
+
+// Mockup .pop-h: what the menu is about, above its items.
+export const ListMenuHead = styled('li')(({ theme }) => ({
+  listStyle: 'none',
+  padding: theme.spacing(4, layout.card),
+}))

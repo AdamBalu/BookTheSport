@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
+import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
@@ -12,6 +13,7 @@ import {
   CourtIcon,
   ListIcon,
   PaletteIcon,
+  ScanIcon,
   ShieldIcon,
   StudentIcon,
   TagIcon,
@@ -34,6 +36,7 @@ import {
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
+  CHECK_IN_ROUTE,
   CUSTOMERS_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
 } from './routes'
@@ -47,6 +50,8 @@ export const StaffLayout = () => {
   useApplyProfileLanguage(me?.profile?.language)
   const staff = me?.staff ?? null
   const navigate = useNavigate()
+  // Gone under "Vypnuto" (G-K11); while the rules load it stays, as most centres have check-in on.
+  const checkInOff = useBookingRulesGet({ query: { retry: false } }).data?.checkIn.mode === 'off'
   // "/" focuses the customer search from any staff screen; without one mounted it opens the customers page.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -70,6 +75,12 @@ export const StaffLayout = () => {
             <UsersIcon />
             {t('nav.customers')}
           </SideNavLink>
+          {!checkInOff && (
+            <SideNavLink to={CHECK_IN_ROUTE}>
+              <ScanIcon />
+              {t('nav.checkIn')}
+            </SideNavLink>
+          )}
         </SideNav>
         {staff && hasStaffRole(staff.role, 'centre_admin') && (
           <SideNav aria-label={t('nav.label')}>

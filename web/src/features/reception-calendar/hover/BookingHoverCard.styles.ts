@@ -77,3 +77,9 @@ export const NoteList = styled('dd')(({ theme }) => ({
   '& > span': { display: 'flex', flexDirection: 'column' },
   '& .by, & .more': { color: theme.vars.palette.text.secondary },
 }))
+
+// Mockup .grid2 at the card's end: "Otevřít" alone, or beside "Check-in" (G-K14).
+export const Actions = styled('div')(({ theme }) => ({
+  display: 'flex',
+  gap: theme.spacing(layout.gap),
+}))

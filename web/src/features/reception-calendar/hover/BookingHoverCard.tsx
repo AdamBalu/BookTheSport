@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Skeleton, Typography } from '@mui/material'
+import { Button, Skeleton, Typography } from '@mui/material'
 
 import { useReceptionBookingsSummary } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { mockupTokens } from 'src/app/tokens'
@@ -8,7 +8,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Avatar } from 'src/components/Avatar'
-import { AlertIcon } from 'src/components/icons/icons'
+import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatWindow } from 'src/utils/bookingFormat'
 import { telHref } from 'src/utils/contactLinks'
@@ -16,7 +16,19 @@ import { initials } from 'src/utils/initials'
 import { formatLocalDate, formatMinute, wallClock } from 'src/utils/localTime'
 import { formatPhone } from 'src/utils/phone'
 
-import { Badges, Card, CardPopper, Divider, FlagNote, NoteList, Row, Rows, Who } from './BookingHoverCard.styles'
+import { useCheckInDialogStore } from '../detail/checkInDialog.store'
+import {
+  Actions,
+  Badges,
+  Card,
+  CardPopper,
+  Divider,
+  FlagNote,
+  NoteList,
+  Row,
+  Rows,
+  Who,
+} from './BookingHoverCard.styles'
 import { hoverRows } from './hoverRows'
 
 import type { BookingHoverDto } from 'src/api/model'
@@ -127,10 +139,17 @@ const SummaryBody = ({ summary, flag }: { summary: BookingHoverDto; flag: string
           </>
         ) : (
           <>
-            <Row>
-              <dt>{t('receptionCalendar.hover.paid')}</dt>
-              <dd>{money(payment.settledMinor)}</dd>
-            </Row>
+            {summary.status === 'checked_in' ? (
+              <Row>
+                <dt>{t('receptionCalendar.hover.status')}</dt>
+                <dd>{t('checkIn.panel.done')}</dd>
+              </Row>
+            ) : (
+              <Row>
+                <dt>{t('receptionCalendar.hover.paid')}</dt>
+                <dd>{money(payment.settledMinor)}</dd>
+              </Row>
+            )}
             <Row>
               <dt>{t('receptionCalendar.hover.outstanding')}</dt>
               <dd>{money(payment.outstandingMinor)}</dd>
@@ -176,6 +195,7 @@ export const BookingHoverCard = ({
 }: BookingHoverCardProps) => {
   const { t } = useTranslation()
   const summary = useReceptionBookingsSummary(bookingId, { query: { refetchOnWindowFocus: false } })
+  const openCheckIn = useCheckInDialogStore((state) => state.open)
   const dismiss = useEffectEvent(onDismiss)
   // Esc closes the card wherever the focus is (a pointer's hover leaves it on the page).
   useEffect(() => {
@@ -209,9 +229,24 @@ export const BookingHoverCard = ({
         ) : (
           <CardSkeleton />
         )}
-        <SecondaryButton fullWidth onClick={onOpen}>
-          {t('receptionCalendar.hover.open')}
-        </SecondaryButton>
+        <Actions>
+          <SecondaryButton size="small" fullWidth onClick={onOpen}>
+            {t('receptionCalendar.hover.open')}
+          </SecondaryButton>
+          {summary.data?.checkIn.allowed && (
+            <Button
+              size="small"
+              fullWidth
+              startIcon={<CheckIcon />}
+              onClick={() => {
+                onDismiss()
+                openCheckIn(bookingId)
+              }}
+            >
+              {t('checkIn.title')}
+            </Button>
+          )}
+        </Actions>
       </Card>
     </CardPopper>
   )

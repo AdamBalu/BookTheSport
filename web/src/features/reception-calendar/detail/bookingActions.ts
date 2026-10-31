@@ -1,4 +1,4 @@
-import { ArrowRightIcon } from 'src/components/icons/icons'
+import { ArrowRightIcon, CheckIcon } from 'src/components/icons/icons'
 
 import { refundLocked, type usePanelCopy } from './usePanelCopy'
 
@@ -8,7 +8,13 @@ import type { ReceptionBookingDto } from 'src/api/model'
 type PanelCopy = ReturnType<typeof usePanelCopy>
 
 // What the panel can do with what its actions open.
-export type ActionHandlers = { move: () => void; noShow: () => void; cancel: () => void }
+export type ActionHandlers = {
+  checkIn: () => void
+  undoCheckIn: () => void
+  move: () => void
+  noShow: () => void
+  cancel: () => void
+}
 
 type ActionView = { label: string; caption: string | null; disabled: boolean }
 
@@ -26,14 +32,30 @@ export type BookingAction = {
 export const actionable = ({ actions: { move } }: ReceptionBookingDto) =>
   move.reason !== 'held' && move.reason !== 'not_active'
 
-// §7.3: the panel's actions in order. This card ships these three (D2); check-in adds "Check-in" (the filled button),
-// payments "Přijmout platbu", benefit-cards "Ověřit karty".
+const checkedIn = ({ status }: ReceptionBookingDto) => status === 'checked_in'
+
+// §7.3: the panel's actions in order. Payments adds "Přijmout platbu", benefit-cards "Ověřit karty". A checked-in booking
+// keeps its locked rows, each saying why (G-K14); a closed one can still be marked as a no-show (check-in §2.5).
 export const bookingActions: readonly BookingAction[] = [
+  {
+    key: 'checkIn',
+    variant: 'primary',
+    icon: CheckIcon,
+    visible: ({ actions: { checkIn } }) => checkIn.allowed || checkIn.reason === 'too_early',
+    view: (booking, copy, t) => ({
+      label: t('checkIn.title'),
+      caption: copy.checkInCaption(booking),
+      disabled: !booking.actions.checkIn.allowed,
+    }),
+    onSelect: (handlers) => {
+      handlers.checkIn()
+    },
+  },
   {
     key: 'move',
     variant: 'secondary',
     icon: ArrowRightIcon,
-    visible: actionable,
+    visible: (booking) => actionable(booking) || checkedIn(booking),
     view: (booking, copy, t) => ({
       label: t('receptionBooking.panel.move'),
       caption: copy.moveCaption(booking),
@@ -44,9 +66,22 @@ export const bookingActions: readonly BookingAction[] = [
     },
   },
   {
+    key: 'undoCheckIn',
+    variant: 'list',
+    visible: ({ actions: { undoCheckIn } }) => undoCheckIn.allowed,
+    view: (booking, copy, t) => ({
+      label: t('checkIn.undo.action'),
+      caption: copy.checkedInCaption(booking),
+      disabled: false,
+    }),
+    onSelect: (handlers) => {
+      handlers.undoCheckIn()
+    },
+  },
+  {
     key: 'noShow',
     variant: 'list',
-    visible: actionable,
+    visible: (booking) => actionable(booking) || checkedIn(booking) || booking.actions.noShow.allowed,
     view: (booking, copy, t) => ({
       label: t('receptionBooking.noShow.title'),
       caption: copy.noShowCaption(booking),
@@ -60,7 +95,7 @@ export const bookingActions: readonly BookingAction[] = [
     key: 'cancel',
     variant: 'list',
     danger: true,
-    visible: actionable,
+    visible: (booking) => actionable(booking) || checkedIn(booking),
     view: (booking, copy, t) => ({
       label: t('receptionBooking.cancel.title'),
       caption: copy.cancelCaption(booking),

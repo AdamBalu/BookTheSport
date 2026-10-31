@@ -11,6 +11,8 @@ import { ProfileView } from 'src/features/account/ProfileView'
 import { BookingView } from 'src/features/booking/BookingView'
 import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
+import { CheckInShell } from 'src/features/check-in/CheckInShell'
+import { CheckInView } from 'src/features/check-in/CheckInView'
 import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
 import { CheckoutView } from 'src/features/checkout/CheckoutView'
 import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
@@ -46,6 +48,7 @@ import {
   BOOK_ACTIVITY_ROUTE,
   BOOK_ROUTE,
   BOOKING_CONFIRMED_ROUTE,
+  CHECK_IN_ROUTE,
   CHECKOUT_ROUTE,
   CHECKOUT_START_ROUTE,
   CUSTOMER_ROUTE,
@@ -145,6 +148,18 @@ export const router = createBrowserRouter([
             ),
           },
         ],
+      },
+      {
+        path: CHECK_IN_ROUTE,
+        element: (
+          <RequireSignIn>
+            <RequireStaff minRole="reception">
+              <CheckInShell>
+                <CheckInView />
+              </CheckInShell>
+            </RequireStaff>
+          </RequireSignIn>
+        ),
       },
       {
         element: (

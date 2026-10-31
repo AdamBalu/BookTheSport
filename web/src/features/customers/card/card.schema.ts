@@ -55,10 +55,3 @@ export const contactBody = (values: ContactValues, card: CustomerCardDto): Updat
   if (values.email !== before.email) body.email = values.email === '' ? null : values.email
   return body
 }
-
-// GrantDialog (G-C6) and VerifyDialog: the group, and the document's expiry where the group's rule needs it ('' = none).
-export const grantSchema = z.object({
-  groupId: z.string().min(1, 'validation.required'),
-  validUntil: z.string(),
-})
-export type GrantValues = z.infer<typeof grantSchema>

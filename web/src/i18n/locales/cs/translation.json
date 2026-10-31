@@ -20,7 +20,8 @@
     "desk": "Recepce",
     "customers": "Zákazníci",
     "supportAccess": "Přístup podpory",
-    "calendar": "Kalendář"
+    "calendar": "Kalendář",
+    "checkIn": "Check-in"
   },
   "languages": {
     "cs": "Čeština",
@@ -317,7 +318,10 @@
     "NOT_A_DUPLICATE_PAIR": "Tyto profily už nemají stejné telefonní číslo.",
     "SUPPORT_REQUEST_OPEN": "U tohoto centra už máte otevřenou žádost nebo platný přístup.",
     "SUPPORT_GRANT_NOT_PENDING": "Žádost mezitím vyřídil někdo jiný, nebo propadla.",
-    "SUPPORT_GRANT_NOT_ACTIVE": "Přístup mezitím skončil."
+    "SUPPORT_GRANT_NOT_ACTIVE": "Přístup mezitím skončil.",
+    "CHECK_IN_OFF": "Check-in je v tomto centru vypnutý.",
+    "CHECK_IN_NOT_ALLOWED": "Tuto rezervaci teď nejde odbavit.",
+    "CHECK_IN_UNDO_NOT_ALLOWED": "Check-in už nejde vrátit."
   },
   "components": {
     "select": {
@@ -2302,7 +2306,7 @@
         "noShow": "Nedostavení",
         "expired": "Vypršelo",
         "completed": "Proběhlo",
-        "checkedIn": "Na místě"
+        "checkedIn": "Odbaveno"
       },
       "line": {
         "court": "Kurt {{count}} min",
@@ -2325,7 +2329,8 @@
       "feeLabel": "Poplatek za nedostavení {{fee}}",
       "freeLabel": "Bez poplatku za nedostavení",
       "fromPayment": "Poplatek se uhradí ze zaplacené částky.",
-      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze aplikace zatím neumí, proto to teď nejde označit."
+      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze aplikace zatím neumí, proto to teď nejde označit.",
+      "undoFirst": "Nejdřív vraťte check-in"
     },
     "cancel": {
       "title": "Zrušit rezervaci",
@@ -2412,7 +2417,14 @@
         "platform_admin": "Podpora",
         "system": "Systém",
         "import": "Import"
-      }
+      },
+      "checkIn": {
+        "desk_scan": "Check-in · QR kód",
+        "desk_manual": "Check-in · bez kódu",
+        "self_service": "Samoobslužný check-in"
+      },
+      "checkInUndone": "Check-in vrácen",
+      "kiosk": "Tablet u vstupu"
     }
   },
   "receptionCalendar": {
@@ -2510,5 +2522,134 @@
     "noActivity": "Centrum zatím nemá žádný sport.",
     "settings": "Nastavit sporty a kurty",
     "weekDay": "{{weekday}} {{day}}."
+  },
+  "checkIn": {
+    "title": "Check-in",
+    "shell": {
+      "account": "Účet: {{name}}"
+    },
+    "scan": {
+      "caption": "Namiřte kameru na QR kód z e-mailu nebo aplikace",
+      "hit": "Kód načten"
+    },
+    "camera": {
+      "label": "Kamera",
+      "askingTitle": "Povolte přístup ke kameře",
+      "askingBody": "Prohlížeč se ptá na povolení. Bez kamery hledejte podle jména nebo telefonu.",
+      "deniedTitle": "Kamera není povolená",
+      "deniedBody": "Povolte kameru v nastavení prohlížeče, nebo hledejte bez kódu",
+      "noneTitle": "Kamera nenalezena",
+      "noneBody": "Toto zařízení nemá kameru. Hledejte bez kódu podle jména nebo telefonu.",
+      "insecureTitle": "Kamera tu nefunguje",
+      "insecureBody": "Kamera potřebuje zabezpečenou adresu (https). Zatím hledejte bez kódu.",
+      "retry": "Zkusit znovu"
+    },
+    "search": {
+      "placeholder": "Bez kódu: jméno nebo telefon…"
+    },
+    "arrivals": {
+      "loading": "Načítám příchody…",
+      "failed": "Příchody se nepodařilo načíst",
+      "retry": "Zkusit znovu",
+      "empty": "V příští hodině nikoho nečekáme",
+      "noBooking": "{{name}} dnes nemá rezervaci",
+      "pick": "Vyberte rezervaci, kterou chcete odbavit.",
+      "clear": "Zrušit výběr: {{name}}",
+      "waiting": "čeká na check-in",
+      "payment": {
+        "paid": "zaplaceno",
+        "partly_paid": "zbývá doplatit",
+        "unpaid": "nezaplaceno"
+      }
+    },
+    "panel": {
+      "idle": "Naskenujte kód nebo vyberte rezervaci",
+      "loading": "Načítám rezervaci…",
+      "lookupFailed": "Rezervaci se nepodařilo načíst.",
+      "scanned": "Kód načten",
+      "manual": "Bez kódu",
+      "check": "Zkontrolujte",
+      "nothing": "Není co řešit",
+      "place": "{{time}} {{resource}}",
+      "placeDay": "{{day}} · {{time}} {{resource}}",
+      "courts_one": "{{count}} kurt",
+      "courts_few": "{{count}} kurty",
+      "courts_many": "{{count}} kurtů",
+      "courts_other": "{{count}} kurtů",
+      "action": "Odbavit",
+      "done": "Odbaveno",
+      "also": "Odbavit i {{resource}}",
+      "siblingDone": "{{resource}} · už odbaveno",
+      "undone": "Check-in vrácen",
+      "changed": "Rezervace se mezitím změnila. Zobrazujeme aktuální stav.",
+      "samePrice": "Cena této rezervace se nemění",
+      "opensAt": "Check-in začne v {{time}}",
+      "opensAtDay": "Check-in začne {{date}} v {{time}}"
+    },
+    "line": {
+      "checked": "Odbaveno {{when}} · {{who}}",
+      "already": "Už odbaveno {{when}} · {{who}}",
+      "self": "samoobslužně",
+      "desk": "recepce"
+    },
+    "undo": {
+      "action": "Vrátit check-in",
+      "title": "Vrátit check-in?",
+      "body": "{{subject}} bude znovu čekat na check-in.",
+      "dayOver": "Vrátit check-in lze jen v den rezervace."
+    },
+    "refusal": {
+      "completed": {
+        "badge": "Proběhlo",
+        "text": "Rezervace proběhla"
+      },
+      "cancelled": {
+        "badge": "Zrušeno",
+        "text": "Rezervace je zrušená"
+      },
+      "noShow": {
+        "badge": "Nedostavení",
+        "text": "Zapsáno nedostavení"
+      },
+      "expired": {
+        "badge": "Vypršela",
+        "text": "Rezervace vypršela"
+      },
+      "held": {
+        "badge": "Rezervuje online",
+        "text": "Rezervace ještě není potvrzená"
+      }
+    },
+    "unknown": {
+      "title": "Kód nepatří k rezervaci tohoto centra",
+      "body": "Zkuste jiný kód, nebo hledejte bez kódu."
+    },
+    "off": {
+      "title": "Check-in je v tomto centru vypnutý"
+    },
+    "reason": {
+      "unpaid": "Nezaplaceno {{amount}} · tato rezervace",
+      "debt": "Dluh {{amount}} · starší poplatky",
+      "documentExpired": "{{group}}: platnost skončila {{date}}",
+      "documentUnverified": "{{group}}: neověřeno",
+      "documentCheck": "Zkontrolujte kartu ISIC"
+    },
+    "confirmation": {
+      "until": "{{group}}: platné do {{date}}",
+      "valid": "{{group}}: platné",
+      "caption": "Ověřeno, kartu není třeba ukazovat"
+    },
+    "revoke": {
+      "action": "Status už neplatí",
+      "title": "Status už neplatí?",
+      "confirm": "Odebrat ze skupiny"
+    },
+    "card": {
+      "one": "Check-in {{time}}",
+      "many": "Check-in",
+      "menu": "Dnešní rezervace",
+      "row": "{{time}} · {{activity}} · {{resource}}",
+      "done": "odbaveno"
+    }
   }
 }

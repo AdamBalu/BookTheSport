@@ -21,7 +21,7 @@ export const Header = styled('div')(({ theme }) => ({
 }))
 
 // The confirm interaction's done state: the button calms into the success tint and takes no second press.
-const confirmed = (theme: Theme) => ({
+export const confirmed = (theme: Theme) => ({
   backgroundColor: theme.vars.palette.successTint,
   color: theme.vars.palette.accentStrong,
   pointerEvents: 'none' as const,

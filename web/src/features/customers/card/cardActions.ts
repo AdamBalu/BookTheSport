@@ -14,8 +14,8 @@ export type CardAction = {
   onSelect: (card: CustomerCardDto, navigate: NavigateFunction) => void
 }
 
-// §7.5: the card's quick-action row, in the drawn order (Check-in, Přijmout platbu, Nová rezervace, Dobít kredit,
-// Prodat permanentku). Each later card adds its entry with its flow; until then the row is hidden (D2).
+// §7.5: the card's quick-action row after "Check-in" (CheckInAction), in the drawn order (Přijmout platbu, Nová
+// rezervace, Dobít kredit, Prodat permanentku). Each later card adds its entry with its flow.
 export const cardActions: readonly CardAction[] = [
   {
     key: 'newBooking',

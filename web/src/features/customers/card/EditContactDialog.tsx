@@ -8,11 +8,11 @@ import { AppDialog } from 'src/components/AppDialog'
 import { CaptionNote } from 'src/components/CaptionNote'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
+import { PersonSummary } from 'src/components/group-membership/PersonSummary'
 import { InfoIcon } from 'src/components/icons/icons'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { contactBody, contactSchema, type ContactValues, toContactValues } from './card.schema'
-import { PersonSummary } from './PersonSummary'
 import { useCardRefresh } from './useCardRefresh'
 
 import type { CustomerCardDto } from 'src/api/model'
@@ -84,7 +84,7 @@ export const EditContactDialog = ({ card, open, onClose }: EditContactDialogProp
     >
       {card.hasAccount ? (
         <>
-          <PersonSummary card={card} caption={card.email ?? ''} />
+          <PersonSummary name={`${card.firstName} ${card.lastName}`} caption={card.email ?? ''} />
           {phone}
           <CaptionNote>
             <InfoIcon />

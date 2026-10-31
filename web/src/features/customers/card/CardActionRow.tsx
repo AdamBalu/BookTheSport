@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { CardPaperButton } from 'src/components/PaperButton'
 
 import { cardActions } from './cardActions'
+import { CheckInAction } from './CheckInAction'
 import { ActionRow } from './CustomerCardView.styles'
 
 import type { CustomerCardDto } from 'src/api/model'
@@ -16,6 +17,7 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
   if (actions.length === 0) return null
   return (
     <ActionRow>
+      <CheckInAction customerId={card.id} />
       {actions.map((action) => (
         <CardPaperButton
           key={action.key}

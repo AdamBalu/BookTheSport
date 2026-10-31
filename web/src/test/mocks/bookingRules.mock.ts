@@ -68,3 +68,6 @@ export const rulesStore = (seed: BookingRulesDto) => {
   ]
   return { state, saved, handlers }
 }
+
+// The staff shell reads the mode for its navigation.
+export const rulesWithCheckInOn = http.get(RULES_URL, () => HttpResponse.json(jihRules([], [])))
