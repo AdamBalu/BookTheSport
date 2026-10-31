@@ -252,11 +252,7 @@ test('a scan over an open name list opens the code and picks no name', async ({ 
   await expect(page.getByRole('option')).toHaveCount(0)
 })
 
-// BUG (medium, web): `inDialog` in useDeskScanner.ts asks only for `.MuiDialog-root`, and the date popup of "Ověřit
-// studenta" is portalled outside it. A scan with that popup open looks the code up, the panel moves to the other booking
-// and the half-filled dialog closes. Remove test.fail once it acts on nothing.
 test('under the calendar popup of a dialog a code acts on nothing either', async ({ page, request }) => {
-  test.fail()
   const client = await receptionClient(request)
   await arrange(client, [K.k2, K.k3])
   await openCheckIn(page)

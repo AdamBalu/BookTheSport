@@ -816,6 +816,47 @@ describe('the check-in screen', () => {
       expect(dialog).toBeVisible()
     })
 
+    it('acts on nothing under the date popup of a dialog, and keeps the dialog', async () => {
+      const lookups: LookupBody[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(
+          () =>
+            checkInView({
+              reasons: [
+                {
+                  kind: 'document_expired',
+                  ...NO_GROUP,
+                  amountMinor: null,
+                  payLater: null,
+                  groupId: GROUP_ID,
+                  groupName: 'Students',
+                  date: '2026-09-30',
+                  membershipId: 4,
+                },
+              ],
+            }),
+          lookups,
+        ),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await scan(QR)
+      await user.click(await screen.findByRole('button', { name: 'Verify: Students' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Verify: Students' })
+      await user.click(within(dialog).getByRole('button', { name: /^Document valid until/ }))
+      const popup = await screen.findByRole('dialog', { name: 'Document valid until' })
+      await user.keyboard(`${OTHER_QR}{Enter}`)
+      await act(async () => {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 150)
+        })
+      })
+      expect(lookups).toEqual([{ qr: QR }])
+      expect(popup).toBeVisible()
+      expect(dialog).toBeInTheDocument()
+    })
+
     it('ignores a code under the sheet at phone width', async () => {
       const lookups: LookupBody[] = []
       const writes: CheckInDto[] = []

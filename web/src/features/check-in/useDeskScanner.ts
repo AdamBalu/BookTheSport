@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
-import { dialogClasses } from '@mui/material'
+import { modalClasses } from '@mui/material'
 
 import { checkInLookupBodyQrRegExp } from 'src/api/zod/check-in/check-in.zod'
 import { useRepeatGuard } from 'src/components/qr-scan/useRepeatGuard'
@@ -21,7 +21,9 @@ const onUsLayout = ({ code, shiftKey }: KeyboardEvent) => {
   return digit && !shiftKey ? digit : ' '
 }
 
-const inDialog = () => Boolean(document.activeElement?.closest(`.${dialogClasses.root}`))
+// Every dialog, sheet, menu and date popup is a modal in a portal of its own, whatever has the focus. The search's name
+// list is not one: a scan over it still counts.
+const underModal = () => document.querySelector(`.${modalClasses.root}:not(.${modalClasses.hidden})`) !== null
 
 type DeskScannerOptions = {
   // As the camera's: a code read while paused does nothing.
@@ -33,15 +35,15 @@ type DeskScannerOptions = {
 
 // A USB scanner at the desk (keyboard wedge) types the code into whatever has the focus, usually with an Enter after it,
 // so the keys are read before anything on the page gets them. Its Enter never reaches the focused button or row, which
-// may belong to the booking before. Under an open dialog a code acts on nothing. A name typed in the search never has
+// may belong to the booking before. Under an open dialog or popup a code acts on nothing. A name typed in the search never has
 // the code's shape, and a code typed slowly or pasted counts with its Enter or at once. A burst is read twice, by its
 // characters and by its physical keys; the characters win when they have the shape.
 export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) => {
   const pass = useRepeatGuard()
   const read = useEffectEvent((code: string) => {
-    const dialog = inDialog()
-    if (!dialog) onRead()
-    if (pass(code, paused || dialog)) onCode(code)
+    const blocked = underModal()
+    if (!blocked) onRead()
+    if (pass(code, paused || blocked)) onCode(code)
   })
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) =
     }
 
     const onEnter = (event: KeyboardEvent) => {
-      const typed = event.target instanceof HTMLInputElement && !inDialog() ? event.target.value.trim() : ''
+      const typed = event.target instanceof HTMLInputElement && !underModal() ? event.target.value.trim() : ''
       const code = [byKey, byCode].find(isCode) ?? typed
       const trailing = readAt !== null && event.timeStamp - readAt <= TRAILING_ENTER_MS
       forgetBurst()
@@ -99,7 +101,7 @@ export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) =
 
     const onPaste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData('text').trim() ?? ''
-      if (!isCode(text) || inDialog()) return
+      if (!isCode(text) || underModal()) return
       swallow(event)
       read(text)
     }
