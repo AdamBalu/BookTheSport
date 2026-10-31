@@ -1,6 +1,168 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/audit-log": {
+      "get": {
+        "operationId": "AuditLog_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AuditCategory"
+            }
+          },
+          {
+            "name": "actorAccountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogRowPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "audit-log"
+        ]
+      }
+    },
+    "/audit-log/actors": {
+      "get": {
+        "operationId": "AuditLog_getActors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditLogActorDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "audit-log"
+        ]
+      }
+    },
+    "/audit-log/export": {
+      "post": {
+        "operationId": "AuditLog_export",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditLogFilterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "audit-log"
+        ]
+      }
+    },
     "/benefit-providers": {
       "get": {
         "operationId": "BenefitProviders_getAll",
@@ -9486,108 +9648,311 @@
       }
     },
     "schemas": {
-      "BenefitCoverageDto": {
+      "AuditCategory": {
+        "type": "string",
+        "enum": [
+          "bookings",
+          "money",
+          "customers",
+          "settings"
+        ]
+      },
+      "AuditAction": {
+        "type": "string",
+        "enum": [
+          "Activity.created",
+          "Activity.changed",
+          "Activity.deleted",
+          "AddOn.created",
+          "AddOn.changed",
+          "AddOn.deleted",
+          "AuditLogExport.created",
+          "AuditLogExport.changed",
+          "AuditLogExport.deleted",
+          "BenefitCoverage.created",
+          "BenefitCoverage.changed",
+          "BenefitCoverage.deleted",
+          "BenefitProvider.created",
+          "BenefitProvider.changed",
+          "BenefitProvider.deleted",
+          "CancellationPolicy.created",
+          "CancellationPolicy.changed",
+          "CancellationPolicy.deleted",
+          "Centre.created",
+          "Centre.changed",
+          "Centre.deleted",
+          "CentrePhoto.created",
+          "CentrePhoto.changed",
+          "CentrePhoto.deleted",
+          "CentreRestore.created",
+          "CentreRestore.changed",
+          "CentreRestore.deleted",
+          "CentreSettings.created",
+          "CentreSettings.changed",
+          "CentreSettings.deleted",
+          "CentreSite.created",
+          "CentreSite.changed",
+          "CentreSite.deleted",
+          "CentreSnapshot.created",
+          "CentreSnapshot.changed",
+          "CentreSnapshot.deleted",
+          "CheckInKiosk.created",
+          "CheckInKiosk.changed",
+          "CheckInKiosk.deleted",
+          "CustomerDuplicateDismissal.created",
+          "CustomerDuplicateDismissal.changed",
+          "CustomerDuplicateDismissal.deleted",
+          "CustomerErasure.created",
+          "CustomerErasure.changed",
+          "CustomerErasure.deleted",
+          "CustomerExport.created",
+          "CustomerExport.changed",
+          "CustomerExport.deleted",
+          "CustomerGroup.created",
+          "CustomerGroup.changed",
+          "CustomerGroup.deleted",
+          "CustomerGroupMembership.created",
+          "CustomerGroupMembership.changed",
+          "CustomerGroupMembership.deleted",
+          "CustomerNote.created",
+          "CustomerNote.changed",
+          "CustomerNote.deleted",
+          "CustomerProfile.created",
+          "CustomerProfile.changed",
+          "CustomerProfile.deleted",
+          "OpeningException.created",
+          "OpeningException.changed",
+          "OpeningException.deleted",
+          "OpeningSchedule.created",
+          "OpeningSchedule.changed",
+          "OpeningSchedule.deleted",
+          "PriceList.created",
+          "PriceList.changed",
+          "PriceList.deleted",
+          "Resource.created",
+          "Resource.changed",
+          "Resource.deleted",
+          "ResourceClosure.created",
+          "ResourceClosure.changed",
+          "ResourceClosure.deleted",
+          "StaffMember.created",
+          "StaffMember.changed",
+          "StaffMember.deleted",
+          "SupportGrant.created",
+          "SupportGrant.changed",
+          "SupportGrant.deleted",
+          "Booking.created",
+          "Booking.moved",
+          "Booking.cancelled",
+          "Booking.no_show",
+          "Booking.checked_in",
+          "Booking.check_in_undone",
+          "Booking.completed",
+          "Booking.expired",
+          "Booking.status_changed",
+          "Booking.fee_waived",
+          "Booking.limit_lifted",
+          "Booking.hold_released",
+          "View.card_view",
+          "View.hover_view",
+          "View.booking_view",
+          "View.support_view",
+          "View.export",
+          "View.document_download"
+        ]
+      },
+      "ActorKind": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "staff",
+          "platform_admin",
+          "system",
+          "import"
+        ]
+      },
+      "AuditLogActorRefDto": {
         "type": "object",
         "properties": {
-          "activityId": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActorKind"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ]
+      },
+      "AuditObject": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "booking",
+          "price_list",
+          "activity",
+          "staff",
+          "other"
+        ]
+      },
+      "AuditLogObjectDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditObject"
+              }
+            ]
+          },
+          "id": {
             "type": "string"
           },
-          "minutesPerCard": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label",
+          "deleted",
+          "customerId"
+        ]
+      },
+      "AuditChangeKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "money",
+          "date",
+          "boolean"
+        ]
+      },
+      "AuditChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditChangeKind"
+              }
+            ]
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "kind",
+          "from",
+          "to"
+        ]
+      },
+      "AuditLogRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditCategory"
+              }
+            ]
+          },
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditAction"
+              }
+            ]
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditLogActorRefDto"
+          },
+          "object": {
+            "$ref": "#/components/schemas/AuditLogObjectDto"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditChangeDto"
+            }
+          },
+          "moreChanges": {
             "type": "number"
           }
         },
         "required": [
-          "activityId",
-          "minutesPerCard"
-        ]
-      },
-      "BenefitProviderDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "mark": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "coverage": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BenefitCoverageDto"
-            }
-          }
-        },
-        "required": [
           "id",
-          "name",
-          "mark",
-          "enabled",
-          "coverage"
+          "at",
+          "category",
+          "action",
+          "actor",
+          "object",
+          "changes",
+          "moreChanges"
         ]
       },
-      "BenefitActivityDto": {
+      "AuditLogRowPage": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
-      "BenefitProvidersDto": {
-        "type": "object",
-        "properties": {
-          "providers": {
+          "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BenefitProviderDto"
+              "$ref": "#/components/schemas/AuditLogRowDto"
             }
           },
-          "activities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BenefitActivityDto"
-            }
+          "pageSize": {
+            "type": "number"
           },
-          "checkInOff": {
-            "type": "boolean"
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
           }
         },
         "required": [
-          "providers",
-          "activities",
-          "checkInOff"
-        ]
-      },
-      "CreateBenefitProviderDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "mark": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 3
-          }
-        },
-        "required": [
-          "name",
-          "mark"
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
         ]
       },
       "ErrorCode": {
@@ -9754,6 +10119,159 @@
           "statusCode",
           "code",
           "message"
+        ]
+      },
+      "AuditLogActorDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "deactivated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accountId",
+          "name",
+          "deactivated"
+        ]
+      },
+      "AuditLogFilterDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditCategory"
+              }
+            ]
+          },
+          "actorAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BenefitCoverageDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string"
+          },
+          "minutesPerCard": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "activityId",
+          "minutesPerCard"
+        ]
+      },
+      "BenefitProviderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "coverage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitCoverageDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark",
+          "enabled",
+          "coverage"
+        ]
+      },
+      "BenefitActivityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "BenefitProvidersDto": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitProviderDto"
+            }
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitActivityDto"
+            }
+          },
+          "checkInOff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "activities",
+          "checkInOff"
+        ]
+      },
+      "CreateBenefitProviderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "mark": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3
+          }
+        },
+        "required": [
+          "name",
+          "mark"
         ]
       },
       "UpdateBenefitProviderDto": {

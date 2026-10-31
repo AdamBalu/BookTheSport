@@ -36,6 +36,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'PATCH /pricing/customer-groups/:groupId': 'audit',
   'PATCH /resource-closures/:closureId': 'audit',
   'PATCH /staff/:staffMemberId': 'audit',
+  'POST /audit-log/export': 'audit',
   'POST /benefit-providers': 'audit',
   'POST /catalogue/activities': 'audit',
   'POST /catalogue/activities/:activityId/add-ons': 'audit',

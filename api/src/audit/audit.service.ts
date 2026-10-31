@@ -13,7 +13,7 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 type AuditTx = Pick<TenantTx, 'auditLogEntry'>
 
 /** The audited entities; each new one is added here with its card. */
-type AuditedEntity =
+export type AuditedEntity =
   | 'CentreSite'
   | 'CentrePhoto'
   | 'Centre'
@@ -45,6 +45,8 @@ type AuditedEntity =
   // customer-data-gdpr (design §6): ids, enums and counts only, never personal values.
   | 'CustomerErasure'
   | 'CustomerExport'
+  // the audit log's own copy (design §2.2): the filter and the row count, no names.
+  | 'AuditLogExport'
 
 type AuditValues = Record<string, unknown>
 

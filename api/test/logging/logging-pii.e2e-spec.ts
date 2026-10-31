@@ -6,6 +6,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
+import { AUDIT_LOG_TAG, EXPORT_PATH } from '../../src/audit/log/audit-log.controller'
 import { createKioskToken } from '../../src/auth/authorization/kiosk-token'
 import {
   BOOKINGS_PATH,
@@ -88,6 +89,20 @@ describe('LoggingInterceptor (NFR-11)', () => {
 
     // Request logging is the outermost interceptor: REQUEST_START (call 0) is logged before the tenant transaction opens.
     expect(log.mock.invocationCallOrder[0] ?? Infinity).toBeLessThan(run.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('logs only the query keys of the audit log, and nothing of its file', async () => {
+    const log = jest.spyOn(app.get(CustomLogger), 'log')
+    const customerId = PEOPLE_IDS.evaSvobodova
+    const admin = getAuthHeader('test-centre-admin')
+    const url = centreUrl('jih', `/${AUDIT_LOG_TAG}`)
+    await request(app.getHttpServer()).get(`${url}?customerId=${customerId}`).set(admin).expect(200)
+    await request(app.getHttpServer()).post(`${url}/${EXPORT_PATH}`).set(admin).send({}).expect(200)
+    const records = log.mock.calls.map(([record]) => record as LogRecord)
+    expect(records.find((record) => record.code === 'REQUEST_START')).toMatchObject({ queryKeys: ['customerId'] })
+    const logged = JSON.stringify(records)
+    expect(logged).not.toContain(customerId)
+    expect(logged).not.toContain('Svobodov')
   })
 
   it('logs no name or phone of a walk-in booked at the desk, its panel or its hover card (body logging off)', async () => {

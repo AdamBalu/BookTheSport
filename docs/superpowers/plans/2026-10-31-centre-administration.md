@@ -98,6 +98,15 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T3: the platform-admin and disabled checks run after the claim and before the first deletion, so a refused reset deletes nothing and gives the slot back. A second press within the minute reaches no Keycloak call at all.
 - T3: the platform path answers 404 `NOT_FOUND` for an e-mail that is no active centre admin there, before any Keycloak call. T6's inline state (G-A2) reads the 404 of this mutation. The path registers the centre's hosts first, because Keycloak refuses the link for an unknown host and that must not come after the OTP is gone.
 - T3: the platform path takes any active centre admin, as §2.4 says; "sole admin" is the operator's reason, not an enforced rule.
+- T2: for T5: `object.label` null with `deleted: true` reads "Smazaný záznam"; null with `deleted: false` is an entity with no name of its own (`CentreSettings`, `CustomerExport`, `OpeningSchedule`…), so the row's action says what it is. Named: price list ("Squash · Zima 2026/27"), activity, resource, add-on, customer group, benefit provider, staff member, customer; a booking's label is its customer's name, and the client adds "· rezervace".
+- T2: for T5: `changes[].field` is the path of the value (`rows.0.priceMinor`), so its label key is the last segment, with a humanised fallback. A contact edit is `{ field: 'changedFields', to: 'phone, email' }`. A move is `resource` (names), `startsAt` (ISO) and `totalMinor` when each differs. An amount on a booking event is `feeMinor`, `refundMinor` or `waivedFeeMinor`, with `from` null.
+- T2: the ids a reader filters by (`customerProfileId`, `profileAId`, `profileBId`) never read as a change, also on a created entry, where they are in the values.
+- T2: a move's `to` comes from the next move's `from`, else the booking as it stands: one read of the moved events on the page, because the event stores only where it came from.
+- T2: a booking event's free-text `reason` stays out of the row and the file (the CSV has no customer names, and a reason can hold one). A refund's reason is Payments' decision (§7).
+- T2: a row of a merged duplicate names the survivor, and a filter on the duplicate's id finds the same history as the survivor's.
+- T2: an action name no enum value matches throws, so a new audited entity must extend `AuditActionEnum`; the enum's spec fails first, listing it.
+- T2: `csvFile` in `src/common/csv/csv-cell.ts` holds the BOM, separator and CRLF beside `textCell`, and `visits-csv.ts` uses both. GDPR's T3 reuses them.
+- T2: GDPR's T1 landed first, so `CustomerExport` and `CustomerErasure` are in the map and the enum. An erasure is found by `entityId`; GDPR's T2 must write the profile id there, or the customer filter misses it.
 
 ### Deviations
 
@@ -106,11 +115,20 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T1: the evidence ran on a throwaway database (P7), which was dropped afterwards, so restoring the flag was not needed on the shared one. It was still restored there.
 - T3: a disabled Keycloak account answers the existing 409 `STAFF_ACCOUNT_DISABLED`, which §2.4 does not list. Keycloak would otherwise refuse the e-mail only after the OTP was deleted.
 - T3: §11 T3's "sign in → the OTP setup" does not exist in this realm: a staff sign-in without OTP is denied, and enrolment is only through the e-mail's link. The evidence signs in with no code and with the old code (both 401), then completes the link's setup and signs in with the new code.
+- T2: §4's DTO gains `object.deleted`. With `label` alone, a row with no name of its own could not be told from a hard-deleted one, and `CentreSettings` would read "Smazaný záznam".
+- T2: `GET /audit-log/actors` leaves out a member who never activated, against §4's "every membership". They have done nothing and have no name to show (ADR-0023), so a null name would read "Smazaný účet".
+- T2: the spec is `test/audit/audit-log-read.e2e-spec.ts`, because §11's `audit-log.e2e-spec.ts` already holds the write side's tests.
+- T2: `shortStaffName` is copied into the service: `src/booking/staff-name.ts` is behind `booking-public-surface`, and widening a boundary for four lines is not worth it.
+- T2: the evidence ran before T4's seed, so `total 40+` and Jakub Bývalý's rows are not shown. The throwaway database had the seed's staff booking events, real writes, and stand-in rows for the price cell and the waiver. T4 owns the seed's shapes.
 
 ### Tradeoffs
 
 - T3: a failure after the OTP deletion (logout or e-mail) answers 503 with no audit entry, as §2.4 says, and the OTP stays deleted. The slot is released, so the admin can retry at once, and the retry finishes the job. Until then the person cannot sign in, and only `KEYCLOAK_ADMIN_FAILED` in the log shows it.
+- T2: a staff export row is told from a customer's own copy by its actor, because `PersonalDataAccess` has no actor kind. Once a staff account is erased (`SetNull`), that staff member's per-profile rows look like customers' own copies and show without a customer filter. It needs an erased staff account with a list export in the window, and the rows are still true, so no column was added.
+- T2: the file stops at the newest 50 000 rows (§2.2) with nothing in it saying so; `rowCount` in its entry shows the cap was hit. The 92-day window keeps this far away at today's volumes.
+- T2: each branch reads its own `limit + offset` newest rows and the outer query pages over them, so a deep page costs more but a first page does not sort the window. Measured at 1 000 000 rows over 180 days (146 000 in the window), p95: default 115 ms, tenth page 112 ms, money 69 ms, staff member 54 ms, customer 260 ms (the slowest; it has no index on the anchors in the values and scans the window), the file at 50 000 rows 1.9 s, inside the tenant transaction's 5 s.
 
 ### Open questions
 
 - T3: the logout ends Keycloak's sessions, but the api validates access tokens locally, so one already issued keeps working until it expires (`accessTokenLifespan` is 1800 s in the dev realm). Is up to 30 minutes acceptable for "a lost phone may be a stolen one"? Nothing here depends on the answer; shortening the lifespan or checking the user's not-before would be a separate change.
+- T2: should the file say when it was cut at 50 000 rows? Owner: design, when a centre gets near it.

@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — customer-data-gdpr
+Last updated: 2026-10-31 — centre-administration
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -1102,6 +1102,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 83. **A deactivated staff membership keeps the account as a nameless anchor.** Alternative: `StaffMember.userAccountId` nullable. Why: every staff history read stays valid with no null handling; a stripped row holds no personal data.
 84. **The copy is a direct download, never a stored `Document`.** Alternative: a job with a link. Why: no second copy to retain or erase; `DocumentKind.data_export` stays unused.
 85. **`CustomerErasure` audit entries are the erasure log a restore re-applies.** Alternative: a new table. Why: the table is append-only and already survives a restore.
+86. **The audit log screen reads three append-only sources through one query, with no fourth table.** Alternative: mirror booking events and views into `AuditLogEntry`. Why: three writers would have to be changed for no new information, and a mirror can drift.
+87. **Staff entries hold role and permission values, never names or e-mails.** Why: the log is append-only, and a former employee's erasure (Choice 83) must leave nothing behind.
 
 ## Notes for implementation
 

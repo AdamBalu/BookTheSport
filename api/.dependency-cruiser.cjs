@@ -408,6 +408,22 @@ module.exports = {
         path: '^src/(booking/(?!check-in/check-in-reasons\\.port\\.ts$)|sales/(?!settlement/settlement\\.port\\.ts$)|customer-desk/|pricing/)',
       },
     },
+    {
+      name: 'audit-log-read-side-private',
+      comment:
+        'centre administration design §8: the read side of the audit log is reachable only through its module, from AppModule; every domain writes through AuditModule.',
+      severity: 'error',
+      from: { path: '^src/(?!audit/log/|app\\.module\\.ts$)' },
+      to: { path: '^src/audit/log/(?!audit-log\\.module\\.ts$)' },
+    },
+    {
+      name: 'audit-log-pure-helpers',
+      comment:
+        'centre administration design §8: the categories, the change walk and the file are pure: no Nest, no Prisma, no generated client.',
+      severity: 'error',
+      from: { path: '^src/audit/log/(audit-changes|audit-categories|audit-log-csv)\\.ts$' },
+      to: { path: '^(generated|node_modules/@nestjs|node_modules/@prisma)' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules', '^generated/'] },

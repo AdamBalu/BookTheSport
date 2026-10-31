@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { APP_FILTER } from '@nestjs/core'
 
 import { AuditModule } from './audit/audit.module'
+import { AuditLogModule } from './audit/log/audit-log.module'
 import { AuthModule } from './auth/auth.module'
 import { BenefitCardsModule } from './benefit-cards/benefit-cards.module'
 import { BookingModule } from './booking/booking.module'
@@ -35,6 +36,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     TenancyModule,
     AuthModule,
     AuditModule,
+    AuditLogModule,
     BenefitCardsModule,
     BookingModule,
     CatalogueModule,
