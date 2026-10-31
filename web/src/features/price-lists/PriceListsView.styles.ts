@@ -20,13 +20,6 @@ export const Cols = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }))
 
-// Mockup .select-btn in the page .stack: stretched across the page, its content kept at the start.
-export const SelectBar = styled('div')({
-  display: 'flex',
-  flexDirection: 'column',
-  '& > .MuiButtonBase-root': { justifyContent: 'flex-start' },
-})
-
 // Mockup .row.wrap: the list dropdown, its badge, "Uložit koncept"; "Nový ceník" and ⋯ at the end.
 export const ListBarRow = styled('div')(({ theme }) => ({
   display: 'flex',

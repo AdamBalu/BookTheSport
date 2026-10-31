@@ -144,6 +144,3 @@ export const OptionBox = styled('span')(({ theme }) => ({
   '&& .check': { color: theme.vars.palette.primary.contrastText, fontSize: optionBox.icon },
   '[aria-selected="true"] &': { backgroundColor: theme.vars.palette.primary.main, boxShadow: 'none' },
 }))
-
-// The trigger's value where it can outgrow the field (a multi-select's list of labels).
-export const TriggerText = styled('span')({ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' })

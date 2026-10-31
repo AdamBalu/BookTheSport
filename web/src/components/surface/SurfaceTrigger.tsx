@@ -13,6 +13,10 @@ const { space } = mockupTokens
 const TriggerRoot = styled(ButtonBase, {
   shouldForwardProp: (prop) => prop !== 'field' && prop !== 'onSurface',
 })<{ field: boolean; onSurface: boolean }>(({ theme, field, onSurface }) => ({
+  // As wide as its text whatever the parent (owner's call, though the mockup's .main stretches its .select-btn); a
+  // value too long for the parent truncates.
+  width: 'fit-content',
+  maxWidth: '100%',
   height: space.controlHeight,
   padding: theme.spacing(0, 6, 0, 7),
   borderRadius: space.controlRadius,
@@ -23,9 +27,10 @@ const TriggerRoot = styled(ButtonBase, {
   color: theme.vars.palette.text.primary,
   whiteSpace: 'nowrap',
   '&:hover, &:active': { backgroundColor: theme.vars.palette.accentTint },
-  '& .lead': { display: 'inline-flex', color: theme.vars.palette.accentInk },
-  '& .chevron': { color: theme.vars.palette.text.secondary, fontSize: space.chevron },
-  '& .end': { display: 'inline-flex', color: theme.vars.palette.text.secondary },
+  '& .lead': { display: 'inline-flex', flexShrink: 0, color: theme.vars.palette.accentInk },
+  '& .text': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
+  '& .chevron': { flexShrink: 0, color: theme.vars.palette.text.secondary, fontSize: space.chevron },
+  '& .end': { display: 'inline-flex', flexShrink: 0, color: theme.vars.palette.text.secondary },
   '&.Mui-focusVisible': {
     outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
     outlineOffset: px(space.focusRing),
@@ -69,7 +74,7 @@ export const SurfaceTrigger = ({
 }: SurfaceTriggerProps) => (
   <TriggerRoot aria-expanded={expanded} field={field} onSurface={onSurface} {...props}>
     {icon && <span className="lead">{icon}</span>}
-    {text}
+    <span className="text">{text}</span>
     {endIcon ? <span className="end">{endIcon}</span> : <ChevronDownIcon className="chevron" />}
   </TriggerRoot>
 )

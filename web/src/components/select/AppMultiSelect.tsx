@@ -6,7 +6,7 @@ import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { SurfaceTrigger } from 'src/components/surface/SurfaceTrigger'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
-import { Heading, PopoverBody, TriggerText } from './AppSelect.styles'
+import { Heading, PopoverBody } from './AppSelect.styles'
 import { SelectListbox } from './SelectListbox'
 import { type AppSelectOption, scrollToOption } from './selectOption'
 import { useListboxNavigation } from './useListboxNavigation'
@@ -104,7 +104,7 @@ export const AppMultiSelect = <V extends string>({
         field={field}
         onSurface={onSurface}
         icon={icon}
-        text={<TriggerText>{text}</TriggerText>}
+        text={text}
         onClick={open}
       />
       <ResponsiveSurface
