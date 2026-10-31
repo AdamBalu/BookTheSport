@@ -4,6 +4,7 @@ import { BookingPersonalData } from '../booking/personal-data/booking-personal-d
 import { PERSONAL_DATA_STEPS, PersonalDataStep } from './personal-data.port'
 import { CustomerPersonalData } from './steps/customer-personal-data'
 import { PaymentsPersonalData } from './steps/payments-personal-data'
+import { ProductsPersonalData } from './steps/products-personal-data'
 
 /**
  * The one binding of the personal-data steps (customer-data-gdpr design §7.1, the ADR-0060 pattern): a fixed, ordered
@@ -17,6 +18,7 @@ import { PaymentsPersonalData } from './steps/payments-personal-data'
       useValue: [
         new BookingPersonalData(),
         new PaymentsPersonalData(),
+        new ProductsPersonalData(),
         new CustomerPersonalData(),
       ] satisfies readonly PersonalDataStep[],
     },
