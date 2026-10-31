@@ -926,6 +926,8 @@ describe('BookingAvailabilityController', () => {
         courts: [{ resourceId: KURT_1, totalMinor: 45_000, fingerprint: res.body.fingerprint as string, lines }],
         checkout: null,
         benefit: null,
+        discount: null,
+        remainderMinor: 45_000,
       })
     })
 

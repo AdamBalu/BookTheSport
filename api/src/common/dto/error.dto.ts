@@ -202,6 +202,14 @@ export enum ErrorCodeEnum {
   // passes G-V12: a service that is not booked has no courts, either way round.
   ACTIVITY_HAS_RESOURCES = 'ACTIVITY_HAS_RESOURCES',
   ACTIVITY_NOT_BOOKABLE = 'ACTIVITY_NOT_BOOKABLE',
+  // passes design §2.6: what a right code that cannot be used says; wrong and unknown read the same.
+  CODE_NOT_VALID = 'CODE_NOT_VALID',
+  CODE_EXPIRED = 'CODE_EXPIRED',
+  CODE_USED_UP = 'CODE_USED_UP',
+  CODE_NOT_FOR_ACTIVITY = 'CODE_NOT_FOR_ACTIVITY',
+  CODE_ATTEMPTS_BLOCKED = 'CODE_ATTEMPTS_BLOCKED',
+  VOUCHER_EMPTY = 'VOUCHER_EMPTY',
+  VOUCHER_NOT_READY = 'VOUCHER_NOT_READY',
   DOCUMENT_NOT_READY = 'DOCUMENT_NOT_READY',
   // credit design §2.3, §2.4, §4.
   CREDIT_TOP_UP_AMOUNT_INVALID = 'CREDIT_TOP_UP_AMOUNT_INVALID',

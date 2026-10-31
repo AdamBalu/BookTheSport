@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseUUIDPipe, Post } from '@nestjs/common'
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
+import { CodeRoute } from '../../products/codes/code-route'
 import { BookingErrorResponses } from '../booking-error-responses'
 import {
   BOOKINGS_PATH,
@@ -43,12 +44,17 @@ export class BookingsController {
     return this.bookingsService.getOrder(orderId)
   }
 
+  @CodeRoute()
   @Post(`${ORDER_ID_PATH}/${CONFIRM_PATH}`)
   @ApiOkResponse({ type: MyOrderDto })
   @BookingErrorResponses()
   @HttpCode(200)
-  confirm(@Param(ORDER_PARAM, ParseUUIDPipe) orderId: string, @Body() body: ConfirmOrderDto): Promise<MyOrderDto> {
-    return this.bookingsService.confirm(orderId, body)
+  confirm(
+    @Param(ORDER_PARAM, ParseUUIDPipe) orderId: string,
+    @Body() body: ConfirmOrderDto,
+    @Ip() ip: string,
+  ): Promise<MyOrderDto> {
+    return this.bookingsService.confirm(orderId, body, ip)
   }
 
   @Delete(`${ORDER_ID_PATH}/${HOLD_PATH}`)

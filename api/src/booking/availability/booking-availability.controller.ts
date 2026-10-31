@@ -1,4 +1,4 @@
-import { applyDecorators, Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common'
+import { applyDecorators, Body, Controller, Get, HttpCode, Ip, Post, Query } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -11,6 +11,7 @@ import {
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { CodeRoute } from '../../products/codes/code-route'
 import {
   ACTIVITIES_PATH,
   BOOKING_AVAILABILITY_TAG,
@@ -80,13 +81,14 @@ export class BookingAvailabilityController {
     return this.availabilityService.getSlots(query)
   }
 
-  /** 409 CATALOGUE_ITEM_ARCHIVED or PRICE_UNAVAILABLE as the pricing quote answers them. */
+  /** 409 CATALOGUE_ITEM_ARCHIVED or PRICE_UNAVAILABLE as the pricing quote answers them; 409 or 429 for a code. */
+  @CodeRoute()
   @Post(PRICE_PATH)
   @ApiOkResponse({ type: BookingPriceDto })
   @ApiConflictResponse({ type: ErrorDto })
   @ReadErrors()
   @HttpCode(200)
-  getPrice(@Body() body: BookingPriceRequestDto): Promise<BookingPriceDto> {
-    return this.availabilityService.getPrice(body)
+  getPrice(@Body() body: BookingPriceRequestDto, @Ip() ip: string): Promise<BookingPriceDto> {
+    return this.availabilityService.getPrice(body, ip)
   }
 }

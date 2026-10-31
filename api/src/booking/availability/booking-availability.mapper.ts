@@ -40,6 +40,7 @@ const LINE_KINDS = {
   court_time: BookingLineKindEnum.COURT_TIME,
   surcharge: BookingLineKindEnum.SURCHARGE,
   add_on: BookingLineKindEnum.ADD_ON,
+  discount: BookingLineKindEnum.DISCOUNT,
 } as const satisfies Record<Quote['lines'][number]['kind'], BookingLineKindEnum>
 /** A price check names no booking: the order lines' booking id is not part of the answer. */
 const NO_BOOKING = ''
@@ -257,7 +258,12 @@ export class BookingAvailabilityMapper {
    */
   mapPriceToDto(
     courts: readonly CourtQuote[],
-    extra: { checkout: CheckoutOptions | null; benefit: OrderCoverage | null },
+    extra: {
+      checkout: CheckoutOptions | null
+      benefit: OrderCoverage | null
+      /** A code was applied: its label; what it took off comes from the quotes' lines. */
+      discount: { label: string | null } | null
+    },
   ): BookingPriceDto {
     const [first] = courts
     if (!first) throw new Error('A price has at least one court.')
@@ -280,9 +286,13 @@ export class BookingAvailabilityMapper {
         const sum = vat.get(rateBp) ?? { rateBp, grossMinor: 0, vatMinor: 0 }
         vat.set(rateBp, { rateBp, grossMinor: sum.grossMinor + grossMinor, vatMinor: sum.vatMinor + vatMinor })
       }
+    const totalMinor = perCourt.reduce((total, court) => total + court.totalMinor, 0)
+    const discountedMinor = courts
+      .flatMap(({ quote }) => quote.lines)
+      .reduce((total, line) => (line.kind === 'discount' ? total - line.amountMinor : total), 0)
     return {
       currency: CURRENCIES[first.quote.currency],
-      totalMinor: perCourt.reduce((total, court) => total + court.totalMinor, 0),
+      totalMinor,
       lines: perCourt.flatMap((court) => court.lines),
       vat: [...vat.values()],
       fingerprint: orderFingerprint(first.quote.currency, refs),
@@ -296,6 +306,8 @@ export class BookingAvailabilityMapper {
               benefitOffers: extra.checkout.benefitOffers.map((offer) => ({ ...offer })),
             },
       benefit: extra.benefit === null ? null : this.mapBenefitToDto(extra.benefit),
+      discount: extra.discount === null ? null : { label: extra.discount.label, amountMinor: discountedMinor },
+      remainderMinor: extra.benefit?.remainderMinor ?? totalMinor,
     }
   }
 

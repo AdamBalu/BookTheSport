@@ -25,6 +25,8 @@ import { ConsentService } from '../../customer/consent.service'
 import type { Quote } from '../../pricing/engine/pricing.types'
 import { orderFingerprint, PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CodeGate, GatedDiscount } from '../../products/codes/code-gate.service'
+import { DiscountRuleFacts } from '../../products/discounts/discount-inputs'
 import { HoldingsService } from '../../products/holdings/holdings.service'
 import { DuePartDraft, linesFromQuote, LIVE_PAYMENT_STATUSES, OrdersService } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
@@ -41,6 +43,7 @@ import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.
 import { BookingCheckoutService, CheckoutOptions, forAmount, withCards } from './checkout.service'
 import { CheckoutCourt, CheckoutSnapshot, pricedFromSnapshot } from './checkout-snapshot'
 import { buildCoverageCourts } from './coverage-courts'
+import { quoteDiscounted } from './discounted-quotes'
 import { BookingEligibilityService } from './eligibility.service'
 import { HoldEnd, HoldExpiryService } from './hold-expiry.service'
 import { bookingConfirmedRow, confirmedEvent } from './order-confirmed'
@@ -99,6 +102,8 @@ interface CheckedOrder {
   priced: PricedBooking[]
   totalMinor: number
   coverage: OrderCoverage | null
+  /** The code asked for, through the gate; a confirmation redeems it. */
+  discount: GatedDiscount | null
 }
 
 /** A confirmation's body without its method: what the checks need of it. */
@@ -215,6 +220,7 @@ export class BookingsService {
     private readonly benefitCards: BenefitCardUsesService,
     private readonly holds: HoldExpiryService,
     private readonly consents: ConsentService,
+    private readonly codes: CodeGate,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly mapper: BookingsMapper,
     private readonly myOrders: MyOrdersService,
@@ -378,13 +384,20 @@ export class BookingsService {
 
   /** `POST /bookings/orders/:orderId/confirm` (design §18.4): every booking of the order is confirmed, or none. */
   @Transactional()
-  async confirm(orderId: string, body: ConfirmOrderDto): Promise<MyOrderDto> {
+  async confirm(orderId: string, body: ConfirmOrderDto, ip: string): Promise<MyOrderDto> {
     const tx = this.txHost.tx
     const now = new Date()
     // Paying has its own route, because it leaves the order held (payments design §4).
     if (body.remainder === RemainderMethodEnum.GATEWAY) throw methodUnavailable()
     const caller = await this.requireCaller()
-    const { rows, priced, totalMinor, coverage } = await this.checkedOrder(caller, orderId, body, body.remainder, now)
+    const { rows, priced, totalMinor, coverage, discount } = await this.checkedOrder(
+      caller,
+      orderId,
+      body,
+      body.remainder,
+      now,
+      body.discountCode === undefined ? null : { code: body.discountCode, ip },
+    )
 
     const updatedBy = caller.accountId
     const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: lastEndOf(rows) }
@@ -413,6 +426,8 @@ export class BookingsService {
       skipDuplicates: true,
     })
     await this.settlement.bookingConfirmed(tx, { orderId, totalMinor })
+    if (discount !== null)
+      await this.codes.redeem(tx, discount, { orderId, customerProfileId: caller.profile.id, updatedBy })
     return this.myOrders.toDto(orderId, caller.profile.id, now)
   }
 
@@ -495,6 +510,7 @@ export class BookingsService {
     body: OrderChoices,
     remainder: RemainderMethodEnum,
     now: Date,
+    asked: { code: string; ip: string } | null = null,
   ): Promise<CheckedOrder> {
     const tx = this.txHost.tx
     await this.assertNoPaymentInFlight(caller, orderId)
@@ -504,11 +520,19 @@ export class BookingsService {
     const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
     // With cards the method depends on what they leave to pay, known only once re-quoted below.
     if (body.benefitCards === undefined && !checkout.remainderMethods.includes(remainder)) throw methodUnavailable()
+    const discount =
+      asked === null
+        ? null
+        : await this.codes.discountFor(tx, asked.code, {
+            activityId: first.activityId,
+            actor: { customerProfileId: caller.profile.id, ip: asked.ip },
+            now,
+          })
     await this.acceptTerms(caller.profile, body.acceptTermsVersion)
     const ids = new Set(rows.map((row) => row.id))
     if (body.addOns.some((addOn) => !ids.has(addOn.bookingId.toLowerCase()))) throw bookingNotFound()
 
-    const priced = await this.quoteEach(caller, rows, body.addOns, now)
+    const priced = await this.quoteEach(caller, rows, body.addOns, now, discount?.rule ?? null)
     const totalMinor = totalOf(priced)
     const fingerprint = fingerprintOf(priced)
     if (fingerprint !== body.expectedFingerprint)
@@ -519,7 +543,7 @@ export class BookingsService {
     if (body.benefitCards === undefined && !forAmount(checkout, totalMinor).remainderMethods.includes(remainder))
       throw methodUnavailable()
     const coverage = await this.coverageConfirmed(first.activityId, priced, checkout, body, remainder)
-    return { rows, priced, totalMinor, coverage }
+    return { rows, priced, totalMinor, coverage, discount }
   }
 
   /** The caller's own order (404 otherwise), locked, with no payment on its way (plan P5). */
@@ -614,15 +638,15 @@ export class BookingsService {
     return { first, rows }
   }
 
-  /** One quote per booking (display order) with its own add-ons. */
+  /** One quote per booking (display order) with its own add-ons, and its share of a code's rule. */
   private async quoteEach(
     caller: Caller,
     rows: readonly OrderBooking[],
     addOns: readonly { bookingId: string; addOnId: string; quantity: number }[],
     now: Date,
+    rule: DiscountRuleFacts | null = null,
   ): Promise<PricedBooking[]> {
-    const priced: PricedBooking[] = []
-    for (const row of rows) {
+    const quotes = await quoteDiscounted(rows, rule, async (row, discount) => {
       const { quote } = await this.pricing.quote(
         {
           activityId: row.activityId,
@@ -634,12 +658,17 @@ export class BookingsService {
             .map(({ addOnId, quantity }) => ({ addOnId, quantity })),
           customerProfileId: caller.profile.id,
           onlineOnly: true,
+          discount,
         },
         now,
       )
-      priced.push({ row, quote })
-    }
-    return priced
+      return quote
+    })
+    return rows.map((row, i) => {
+      const quote = quotes[i]
+      if (!quote) throw new Error('Every booking of an order has its quote.')
+      return { row, quote }
+    })
   }
 
   /**

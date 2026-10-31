@@ -302,9 +302,8 @@ describe('Booking constraints (customer-booking)', () => {
         { kind: 'discount' as const, unitPriceMinor: -100, amountMinor: 100 },
         { vatRateBp: -1 },
         { vatRateBp: 10_001 },
-        // Reception-calendar design §3.2: a reversal negates a price line; a price line never is negative.
-        { kind: 'reversal' as const, unitPriceMinor: -40_000, amountMinor: 100 },
-        { kind: 'reversal' as const, unitPriceMinor: 100, amountMinor: -40_000 },
+        // A reversal negates a price line, a discount's too (passes design §2.5), within the same bounds; any other price line never is negative.
+        { kind: 'reversal' as const, unitPriceMinor: 100_000_001, amountMinor: 100 },
         { kind: 'reversal' as const, unitPriceMinor: -100_000_001, amountMinor: -40_000 },
         { kind: 'court_time' as const, unitPriceMinor: -40_000, amountMinor: -40_000 },
       ]) {
@@ -316,6 +315,7 @@ describe('Booking constraints (customer-booking)', () => {
         await line({ kind: 'imported', quantity: 1, unitPriceMinor: -5_000, amountMinor: -5_000 })(tx)
         await line({ kind: 'reversal', revision: 1, unitPriceMinor: -40_000, amountMinor: -40_000 })(tx)
         await line({ kind: 'reversal', revision: 1, unitPriceMinor: 0, amountMinor: 0 })(tx)
+        await line({ kind: 'reversal', revision: 1, unitPriceMinor: 5_000, amountMinor: 5_000 })(tx)
       })
     })
 

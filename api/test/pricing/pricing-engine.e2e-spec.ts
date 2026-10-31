@@ -900,4 +900,127 @@ describe('Pricing engine (design §6, ADR-0043)', () => {
       expect([await post(q.lines), await post(reversed)]).toEqual([q.fingerprint, q.fingerprint])
     })
   })
+
+  describe('discounts (design §6.5, passes design §2.5)', () => {
+    /** Thursday 10:00, an hour at the default group's 300. */
+    const base = { startsAt: '2026-11-12T09:00:00.000Z', minutes: 60 }
+    const rule = (id: string, kind: 'percent' | 'amount', value: number, stackable = false) => ({
+      id,
+      kind,
+      value,
+      stackable,
+      appliesTo: 'court_time' as const,
+      name: null,
+    })
+    const discountsOf = async (discounts: ReturnType<typeof rule>[], extra: Partial<Ask> = {}) => {
+      const { quote: q } = await ask({ ...base, ...extra, config: { ...(extra.config ?? config()), discounts } })
+      return {
+        total: q.totalMinor,
+        lines: q.lines.flatMap((line) => (line.kind === 'discount' ? [[line.discountRuleId, line.amountMinor]] : [])),
+      }
+    }
+
+    it('rounds a percent half up on the court time alone, and leaves add-ons and surcharges whole', async () => {
+      const surcharged = config({
+        priceLists: [
+          list({
+            surcharges: [
+              {
+                id: 7,
+                name: 'Světla',
+                amountMinor: 1000,
+                unit: 'per_booking',
+                weekdays: WEEKDAYS,
+                publicHoliday: false,
+                fromMinute: 0,
+                toMinute: 1440,
+                appliesIndoor: null,
+                appliesFloodlit: null,
+                appliesSurface: null,
+              },
+            ],
+          }),
+        ],
+      })
+      // 30 000 × 0,05 % = 15, whichever the surcharge; 12,5 % of 1 would need the half up: 1 000 × 0,15 % = 1,5.
+      expect(await discountsOf([rule('p', 'percent', 5)], { config: surcharged })).toEqual({
+        total: 31_000 - 15,
+        lines: [['p', -15]],
+      })
+      const cheap = config({ priceLists: [list({ rows: [row(WEEKDAYS, 7, 15, { [DEFAULT]: 1000 })] })] })
+      expect(await discountsOf([rule('p', 'percent', 15)], { config: cheap })).toEqual({
+        total: 1000 - 2,
+        lines: [['p', -2]],
+      })
+    })
+
+    it('caps an amount, and a percent above the whole, at the court time', async () => {
+      expect(await discountsOf([rule('a', 'amount', 99_999)])).toEqual({ total: 0, lines: [['a', -30_000]] })
+      expect(await discountsOf([rule('p', 'percent', 20_000)])).toEqual({ total: 0, lines: [['p', -30_000]] })
+    })
+
+    it('sums stackable ones, and takes the larger of that sum and the best single one', async () => {
+      const stacks = [rule('s1', 'amount', 1000, true), rule('s2', 'amount', 2000, true)]
+      expect(await discountsOf(stacks)).toEqual({
+        total: 27_000,
+        lines: [
+          ['s1', -1000],
+          ['s2', -2000],
+        ],
+      })
+      expect(await discountsOf([...stacks, rule('single', 'amount', 2500)])).toEqual({
+        total: 27_000,
+        lines: [
+          ['s1', -1000],
+          ['s2', -2000],
+        ],
+      })
+      expect(await discountsOf([...stacks, rule('single', 'amount', 3500)])).toEqual({
+        total: 26_500,
+        lines: [['single', -3500]],
+      })
+      expect(await discountsOf([rule('s1', 'amount', 20_000, true), rule('s2', 'amount', 20_000, true)])).toEqual({
+        total: 0,
+        lines: [
+          ['s1', -20_000],
+          ['s2', -10_000],
+        ],
+      })
+    })
+
+    it('keeps each VAT rate’s gross at zero or above when the court time spans two rates', async () => {
+      const everyHour = (cell: number) => [row(WEEKDAYS, 0, 24, { [DEFAULT]: cell })]
+      const midnight = config({
+        priceLists: [
+          list({ id: 'to-12th', validTo: '2026-11-12', vatRateBp: 2100, rows: everyHour(6000) }),
+          list({ id: 'from-13th', validFrom: '2026-11-13', vatRateBp: 1200, rows: everyHour(6000) }),
+        ],
+        discounts: [rule('p', 'percent', 10_000)],
+      })
+      const { quote: q } = await ask({ startsAt: '2026-11-12T22:30:00.000Z', minutes: 60, config: midnight })
+      expect(q.totalMinor).toBe(0)
+      expect(q.vat).toEqual([
+        { rateBp: 2100, grossMinor: 0, vatMinor: 0 },
+        { rateBp: 1200, grossMinor: 0, vatMinor: 0 },
+      ])
+    })
+
+    it('a discount changes the fingerprint, what it is called does not', async () => {
+      const named = async (name: string | null) => {
+        const { quote: q } = await ask({
+          ...base,
+          config: config({ discounts: [{ ...rule('p', 'percent', 2000), name }] }),
+        })
+        return q.fingerprint
+      }
+      const { quote: plain } = await ask(base)
+      expect(await named('20 %')).toBe(await named(null))
+      expect(await named(null)).not.toBe(plain.fingerprint)
+    })
+
+    it('leaves "Běžná cena" at the price without a code', async () => {
+      const { quote: q } = await ask({ ...base, config: config({ discounts: [rule('p', 'percent', 2000)] }) })
+      expect(q.regularTotalMinor).toBe(30_000)
+    })
+  })
 })

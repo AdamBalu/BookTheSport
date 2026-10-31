@@ -334,6 +334,16 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V4: `membershipHorizons` counts a later period too (not voided, not over), since renewals are contiguous. A voided middle period leaves a gap in which a date can be held at the horizon but at the non-member price; the price is the engine's, so nothing is wrong in money.
 - V4: `/me/*` reads the caller's profile and those merged into it; `HoldingPassDto.remaining` is posted uses only, and V5 subtracts live reservations where a choice depends on it. `BookingActivityDto.horizonDays` is now the caller's, because the picker computes its last day from it; no contract shape changes.
 
+- V3: a failure is counted after the rollback, not beside the open transaction. `TenantDb.run` refuses to nest, and a second connection under the first would deadlock on PGlite's one session and hold two connections under load. So `@CodeRoute()` is `ManualTenantTransaction`, `NoBodyLog` and an interceptor that runs the same one tenant transaction and, once a `WrongCodeException` has rolled it back, calls `CodeAttemptsService.fail` in its own `TenantDb.run`. `/codes/check` answers a wrong code with 200, so it counts it itself after its read. **V5, V7, V9: a route that takes a code uses `@CodeRoute()` or does the same; `CodeGate.resolve` only reads and never counts.** `fail` never throws: a failed count is logged and must not change the answer.
+- V3: only `not_valid` from an unknown code counts as a failure. A right code that can't be used (expired, used up, another sport, empty, not started) and a voucher's code in the discount field count nothing, since whoever has it isn't guessing.
+- V3: all code refusals are 409, the block 429. An archived code reads `CODE_EXPIRED`, a voided voucher `VOUCHER_EMPTY`. A code not started yet reads `CODE_NOT_VALID`, uncounted: "expired" would be untrue, and §7 has no reason for it.
+- V3: the discount's label is locale-free, on the line and in `BookingPriceDto.discount`: "20 %" for a percent, null for an amount. **W3 and the documents add the word through `t()`** ("Sleva 20 %"), as drawn; a label is stored on an order line and the trace, so it can never be the code. `discount.amountMinor` is positive; the `discount` lines carry it negative.
+- V3: with a code each court is quoted twice (`quoteDiscounted`), since what an amount leaves for a court depends on the court time before it. Without a code nothing changes.
+- V3: a limited code is guarded by `version` at redemption, and a loser answers 409 `CONFLICT`, not `CODE_USED_UP`, because the race may not have been for the last use. An unlimited code takes no guard, so its parallel confirmations don't refuse each other.
+- V3: a move reads the rule through the current `discount` line: a percent is applied again, an amount keeps what the booking's line says (its share of the order, not the rule's value). A court the amount never reached has no line and stays undiscounted.
+- V3: benefit coverage reads the play net of the discount (`PLAY_LINE_KINDS`, `benefit-reason.source.ts`), and the benefit report's `TOTAL_LINES` gains `discount`: step 1 comes before step 2, and those two lists are local copies depcruise keeps apart from `TOTAL_LINE_KINDS`.
+- V3: `remainderMinor` is the total, or the cards' remainder with `benefitCards`. V5 takes it over.
+
 ### Deviations
 
 - M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
@@ -352,6 +362,13 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V2 adds two `ErrorCode` values §7 does not list: `ACTIVITY_HAS_RESOURCES` (decided, G-V12) and `ACTIVITY_NOT_BOOKABLE`. `PaymentMethodEnum` mirrors all five database values, `benefit_card` included, so credit's C5 reuses it instead of adding its own.
 - V2 keeps a product's `name` in its audit values, against the plain reading of "never a code, a hash or a name" (§10, Global Constraints). §10's own Product row asks for the fields changed, old and new, and a product name is a catalogue label like an activity's or a group's, both of which are audited by name. A person's name is never there. The owner or the independent review can reverse this.
 
+- V3 adds a migration not in §6.2: `sales_order_line_amounts` allowed a `reversal` only at or below zero, and the reversal of a discount is positive, so a move of a discounted booking would have been refused by the CHECK. A reversal now takes either sign.
+- V3 departs from pricing §6.5's "one negative line per applied rule" in one case: court time at two VAT rates (lists that change at midnight) gets one line per rate, in proportion. One line at one rate could take that rate's gross below zero, which `vatBreakdown` refuses.
+- V3 adds `codes/code-route` to `products-public-surface`, for the decorator on booking's and later payments' controllers. No other file.
+- V3: the quote routes' `QuoteLineKindEnum` gains no `discount` and its mapper throws on one: those routes take no code. `BookingLineKindEnum` gains `DISCOUNT`.
+- V3 omits `discountCode` from `PayOrderDto`, which T5a derives from `ConfirmOrderDto`, and `/pay` is not a `@CodeRoute()` yet. Until V9 writes the plan into the snapshot and redeems on `PAID`, a code there would take money off and spend no use, so the whitelist refuses it. **V9: drop the omit, make the route `@CodeRoute()`, pass the code to `checkedOrder` (its last argument) and add the route to the inventory test.**
+- V3 leaves `expectedRemainderMinor` to V5: it guards tenders, and until they exist the fingerprint covers everything a code changes.
+
 ### Tradeoffs
 
 - V4: §15 case 8's readers needed no change. `MyOrdersService.toDto` answers 404 for an order with no booking, `/me/bookings` and `CustomerBookingsReader` read bookings, and debt reads entries, of which an unfulfilled order has none. `fulfilment.e2e-spec` pins them. `exportBookingData` lists a product order's lines, which is correct: it is the person's data.
@@ -361,6 +378,10 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V0: `tenderPosting` throws on `voucher`, as it does on `credit`, until V5 gives it its posting.
 - V1: `product-postings` joins the pg suite, so its races and past-zero checks run for real; on PGlite those three race tests skip, through `onPg`, as `number-series` does.
 - V2: `GET /products` and `GET /discount-codes` have no cap or paging, as §7 specifies. A centre's catalogue is small and each row is made by hand.
+
+- V3: `/codes/check` answers from the voucher's balance, not `voucherAvailable`, which V5 adds with the reservations. V5 swaps it inside `CodeGate.resolve`, with the assertion Review Focus 3 asks for.
+- V3: `VOUCHER_NOT_READY` and the reason `not_ready` exist, as §7 asks, but the gate can't reach them: a voucher before `prepare` has no hash, so no code can find it, and it reads as wrong (§14). G-V8's and G-V10's frames for it won't occur at the field. Nobody needs to act unless V6 finds a state that does reach them.
+- V3: pruning `CodeAttempt` is `ProductsWorkTask`'s (§8.5), so V6 owns it and its test. Rows stay until then; the read looks back only 20 minutes.
 
 ### Open questions
 

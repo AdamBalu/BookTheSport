@@ -465,11 +465,11 @@ module.exports = {
     {
       name: 'products-public-surface',
       comment:
-        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate and the pure discount and voucher helpers are reachable. The merge step, the data step and the cron task join as their tasks land.',
+        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The merge step, the data step and the cron task join as their tasks land.',
       severity: 'error',
       from: { path: '^src/(?!products/)' },
       to: {
-        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.service|codes/code-gate\\.service|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code)\\.ts$)',
+        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code)\\.ts$)',
       },
     },
     {

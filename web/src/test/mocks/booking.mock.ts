@@ -209,6 +209,8 @@ export const priceHandler = (
       fingerprint: 'a'.repeat(64),
       courts: [],
       benefit: null,
+      discount: null,
+      remainderMinor: courts * COURT_PRICE,
       checkout: signedIn
         ? {
             remainderMethods: prepay ? [] : ['pay_later'],

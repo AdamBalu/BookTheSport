@@ -71,13 +71,15 @@ interface PricingAddOn {
   vatRateBp: number | null
 }
 
-/** Reserved for VOU-2 (design §6.5); the service passes [] and the engine refuses anything else until then. */
-interface DiscountInput {
+/** VOU-2 (pricing design §6.5, passes design §2.5): percent in basis points, an amount in minor units; `id` is the rule's. */
+export interface DiscountInput {
   id: string
   kind: 'percent' | 'amount'
   value: number
   stackable: boolean
   appliesTo: 'court_time'
+  /** What the line shows beside the web's word for a discount; never the code. */
+  name: string | null
 }
 
 export interface PricingConfig {
@@ -162,7 +164,17 @@ export interface AddOnLine {
   vatRateBp: number
 }
 
-export type QuoteLine = CourtTimeLine | SurchargeLine | AddOnLine
+/** Negative: what a rule takes off the court time, at the court time's VAT rate (design §6.5). */
+export interface DiscountLine {
+  kind: 'discount'
+  discountRuleId: string
+  name: string | null
+  unitPriceMinor: number
+  amountMinor: number
+  vatRateBp: number
+}
+
+export type QuoteLine = CourtTimeLine | SurchargeLine | AddOnLine | DiscountLine
 
 /** VAT of one rate over the whole quote (design §2.5). */
 export interface VatAmount {
@@ -209,7 +221,7 @@ export interface PricingTraceV1 {
   }[]
   surcharges: { priceListId: string; surchargeId: number | null; matchedMinutes: number }[]
   addOns: { addOnId: string; quantity: number }[]
-  lines: (TraceLine<CourtTimeLine> | SurchargeLine | AddOnLine)[]
+  lines: (TraceLine<CourtTimeLine> | SurchargeLine | AddOnLine | DiscountLine)[]
   totals: { totalMinor: number; regularTotalMinor: number; vat: VatAmount[] }
 }
 

@@ -7544,6 +7544,108 @@
         ]
       }
     },
+    "/codes/check": {
+      "post": {
+        "operationId": "Codes_check",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeCheckReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeCheckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "codes"
+        ]
+      }
+    },
+    "/reception/codes/check": {
+      "post": {
+        "operationId": "Codes_checkAtDesk",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskCodeCheckReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeCheckDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "codes"
+        ]
+      }
+    },
     "/centre-context": {
       "get": {
         "operationId": "CentreContext_get",
@@ -13346,6 +13448,13 @@
           "PRODUCT_NOT_ON_SALE",
           "ACTIVITY_HAS_RESOURCES",
           "ACTIVITY_NOT_BOOKABLE",
+          "CODE_NOT_VALID",
+          "CODE_EXPIRED",
+          "CODE_USED_UP",
+          "CODE_NOT_FOR_ACTIVITY",
+          "CODE_ATTEMPTS_BLOCKED",
+          "VOUCHER_EMPTY",
+          "VOUCHER_NOT_READY",
           "DOCUMENT_NOT_READY",
           "CREDIT_TOP_UP_AMOUNT_INVALID",
           "CREDIT_TOP_UP_OFF",
@@ -14480,6 +14589,11 @@
           },
           "benefitCards": {
             "$ref": "#/components/schemas/BenefitCardsReqDto"
+          },
+          "discountCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -14502,6 +14616,7 @@
           "surcharge",
           "add_on",
           "imported",
+          "discount",
           "cancellation_fee",
           "no_show_fee"
         ]
@@ -14753,6 +14868,22 @@
           "courts"
         ]
       },
+      "BookingDiscountPriceDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "amountMinor"
+        ]
+      },
       "BookingPriceDto": {
         "type": "object",
         "properties": {
@@ -14804,6 +14935,18 @@
                 "$ref": "#/components/schemas/BookingBenefitPriceDto"
               }
             ]
+          },
+          "discount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingDiscountPriceDto"
+              }
+            ]
+          },
+          "remainderMinor": {
+            "type": "integer"
           }
         },
         "required": [
@@ -14814,7 +14957,9 @@
           "fingerprint",
           "courts",
           "checkout",
-          "benefit"
+          "benefit",
+          "discount",
+          "remainderMinor"
         ]
       },
       "HoldItemDto": {
@@ -15206,6 +15351,11 @@
           },
           "benefitCards": {
             "$ref": "#/components/schemas/ConfirmBenefitCardsReqDto"
+          },
+          "discountCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -23293,6 +23443,96 @@
           "passes",
           "memberships",
           "vouchers"
+        ]
+      },
+      "CodeCheckReqDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "code",
+          "activityId"
+        ]
+      },
+      "CodeKind": {
+        "type": "string",
+        "enum": [
+          "discount",
+          "voucher"
+        ]
+      },
+      "CodeReason": {
+        "type": "string",
+        "enum": [
+          "not_valid",
+          "expired",
+          "used_up",
+          "not_for_activity",
+          "empty",
+          "not_ready"
+        ]
+      },
+      "CodeCheckDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeKind"
+              }
+            ]
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReason"
+              }
+            ]
+          },
+          "last4": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "last4",
+          "remainingMinor",
+          "validUntil"
+        ]
+      },
+      "DeskCodeCheckReqDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "CentreStatus": {

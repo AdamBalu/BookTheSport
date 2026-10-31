@@ -22,11 +22,14 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { ownProfileId } from '../../customer/own-profile'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CodeGate, GatedDiscount } from '../../products/codes/code-gate.service'
+import { discountLabelOf } from '../../products/discounts/discount-inputs'
 import { HoldingsService } from '../../products/holdings/holdings.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
 import { BookingCheckoutService, forAmount, withCards } from '../bookings/checkout.service'
 import { buildCoverageCourts } from '../bookings/coverage-courts'
+import { quoteDiscounted } from '../bookings/discounted-quotes'
 import { BookingEligibilityService } from '../bookings/eligibility.service'
 import { nearestStartsOf, spaceOf } from './alternatives'
 import {
@@ -132,6 +135,7 @@ export class BookingAvailabilityService {
     private readonly checkout: BookingCheckoutService,
     private readonly benefitCards: BenefitCardUsesService,
     private readonly holdings: HoldingsService,
+    private readonly codes: CodeGate,
     private readonly mapper: BookingAvailabilityMapper,
   ) {}
 
@@ -221,11 +225,13 @@ export class BookingAvailabilityService {
   /**
    * `POST /booking/price`: one quote per court for the caller's groups with online add-ons only (pricing's errors pass
    * through; availability is not checked), the courts in display order, what the caller can finish it with (BKG-5,
-   * design §7.2, §18.3) and what the asked cards would cover (benefit-cards design §2.4; a guest gets none).
+   * design §7.2, §18.3), what the asked cards would cover (benefit-cards design §2.4; a guest gets none) and what a code
+   * takes off (passes design §2.5; a guest's is a 401).
    */
-  async getPrice(body: BookingPriceRequestDto): Promise<BookingPriceDto> {
+  async getPrice(body: BookingPriceRequestDto, ip: string): Promise<BookingPriceDto> {
     const calendar = await this.calendar()
     const { profileId } = calendar
+    const gated = await this.discountOf(body, profileId, ip, calendar)
     const startsAt = new Date(body.startsAt)
     // Each court at its own time, or the top-level one (owner 2026-10-30).
     const requested = (
@@ -245,8 +251,7 @@ export class BookingAvailabilityService {
         rank(a.resourceId) - rank(b.resourceId) ||
         (a.resourceId < b.resourceId ? -1 : a.resourceId > b.resourceId ? 1 : 0),
     )
-    const quotes = []
-    for (const court of courts) {
+    const priced = await quoteDiscounted(courts, gated?.rule ?? null, async (court, courtDiscount) => {
       const { quote } = await this.pricing.quote(
         {
           activityId: body.activityId,
@@ -256,12 +261,19 @@ export class BookingAvailabilityService {
           addOns: court.addOns.map(({ addOnId, quantity }) => ({ addOnId, quantity })),
           customerProfileId: profileId,
           onlineOnly: true,
+          discount: courtDiscount,
         },
         calendar.now,
       )
-      quotes.push({ resourceId: court.resourceId, startsAt: court.startsAt, minutes: court.minutes, quote })
-    }
-    if (profileId === null) return this.mapper.mapPriceToDto(quotes, { checkout: null, benefit: null })
+      return quote
+    })
+    const quotes = courts.map((court, i) => {
+      const quote = priced[i]
+      if (!quote) throw new Error('Every court of a price check has its quote.')
+      return { resourceId: court.resourceId, startsAt: court.startsAt, minutes: court.minutes, quote }
+    })
+    const discount = gated === null ? null : { label: discountLabelOf(gated.rule) }
+    if (profileId === null) return this.mapper.mapPriceToDto(quotes, { checkout: null, benefit: null, discount })
     const tx = this.txHost.tx
     const checkout = await this.checkout.options(tx, {
       profileId,
@@ -272,7 +284,7 @@ export class BookingAvailabilityService {
     })
     if (body.benefitCards === undefined) {
       const totalMinor = quotes.reduce((total, court) => total + court.quote.totalMinor, 0)
-      return this.mapper.mapPriceToDto(quotes, { checkout: forAmount(checkout, totalMinor), benefit: null })
+      return this.mapper.mapPriceToDto(quotes, { checkout: forAmount(checkout, totalMinor), benefit: null, discount })
     }
     const benefit = await this.benefitCards.coverageOfOrder(tx, {
       activityId: body.activityId,
@@ -280,7 +292,28 @@ export class BookingAvailabilityService {
       cards: body.benefitCards.cards,
       courts: buildCoverageCourts(quotes.map((court) => ({ ...court, bookingId: null }))),
     })
-    return this.mapper.mapPriceToDto(quotes, { checkout: withCards(checkout, benefit.remainderMinor), benefit })
+    return this.mapper.mapPriceToDto(quotes, {
+      checkout: withCards(checkout, benefit.remainderMinor),
+      benefit,
+      discount,
+    })
+  }
+
+  /** The code through the gate, for a signed-in caller; a guest cannot try one (no one to count it against). */
+  private async discountOf(
+    body: BookingPriceRequestDto,
+    profileId: string | null,
+    ip: string,
+    calendar: Calendar,
+  ): Promise<GatedDiscount | null> {
+    if (body.discountCode === undefined) return null
+    if (!this.actors.find())
+      throw new AppException(HttpStatus.UNAUTHORIZED, ErrorCodeEnum.UNAUTHORIZED, 'Sign in to use a code.')
+    return this.codes.discountFor(this.txHost.tx, body.discountCode, {
+      activityId: body.activityId,
+      actor: { customerProfileId: profileId, ip },
+      now: calendar.now,
+    })
   }
 
   private courtLimit(profileId: string | null, date: LocalDate, calendar: Calendar): Promise<number> {

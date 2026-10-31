@@ -33,6 +33,7 @@ const TOTAL_LINES: readonly OrderLineKind[] = [
   OrderLineKind.surcharge,
   OrderLineKind.add_on,
   OrderLineKind.imported,
+  OrderLineKind.discount,
   OrderLineKind.reversal,
 ]
 

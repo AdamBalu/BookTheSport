@@ -15,3 +15,7 @@ export const SHOP_PATH = 'products'
 export const HOLDINGS_PATH = 'holdings'
 export const CUSTOMER_PARAM = 'customerId'
 export const RECEPTION_CUSTOMER_HOLDINGS_PATH = `customers/:${CUSTOMER_PARAM}/${HOLDINGS_PATH}`
+
+// One field takes both kinds of code, so one gate does (passes design §2.6).
+export const CODES_PATH = 'codes'
+export const CHECK_PATH = 'check'

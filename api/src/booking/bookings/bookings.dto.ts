@@ -8,7 +8,9 @@ import {
   IsArray,
   IsEnum,
   IsInt,
+  IsString,
   IsUUID,
+  Length,
   Matches,
   Max,
   Min,
@@ -17,6 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator'
 
+import { CODE_MAX } from '../../common/validation/code-max'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { BenefitCardsReqDto, BookingAddOnReqDto, BookingPriceDto } from '../availability/booking-availability.dto'
@@ -184,6 +187,13 @@ export class ConfirmOrderDto {
   @ValidateNested()
   @Type(() => ConfirmBenefitCardsReqDto)
   benefitCards?: ConfirmBenefitCardsReqDto
+
+  /** The code the price was shown with; the fingerprint covers what it takes off (passes design §4.1). */
+  @ApiProperty({ required: false, minLength: 1, maxLength: CODE_MAX })
+  @NotRequired()
+  @IsString()
+  @Length(1, CODE_MAX)
+  discountCode?: string
 }
 
 /** Which of the gateway's tiles the customer chose (payments design §2.5). */
@@ -194,7 +204,7 @@ export enum PaymentChannelEnum {
 }
 
 /** `POST /bookings/orders/:orderId/pay` (payments design §4): what a confirmation sends, the method being this route. */
-export class PayOrderDto extends OmitType(ConfirmOrderDto, ['remainder'] as const) {
+export class PayOrderDto extends OmitType(ConfirmOrderDto, ['remainder', 'discountCode'] as const) {
   @ApiProperty({ enum: PaymentChannelEnum, enumName: 'PaymentChannel' })
   @IsEnum(PaymentChannelEnum)
   channel: PaymentChannelEnum

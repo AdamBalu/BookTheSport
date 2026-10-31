@@ -100,6 +100,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
     'none: no customer names, not a personal-data export (payments design §2.14)',
   'POST /reception/payments/preview': 'read',
   'POST /reception/check-in/kiosks': 'audit',
+  'POST /reception/codes/check': 'read',
   // The view of the customer it answers goes to the personal-data log (XC-16); it changes nothing.
   'POST /reception/check-ins/lookup': 'read',
   'POST /resource-closures': 'audit',

@@ -287,6 +287,8 @@ describe('BookingsController', () => {
           ],
           checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group', benefitOffers: [] },
           benefit: null,
+          discount: null,
+          remainderMinor: 32000,
         },
         addOns: [
           { addOnId: RAKETA, name: 'Zapůjčení rakety', unit: 'per_booking', priceMinor: 5000 },
@@ -1146,6 +1148,8 @@ describe('BookingsController', () => {
         ],
         checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group', benefitOffers: [] },
         benefit: null,
+        discount: null,
+        remainderMinor: 64000,
       })
       // The order fingerprint is the price check's for the same courts (design §18.3).
       const priced = await request(server())

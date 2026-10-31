@@ -2,7 +2,7 @@
  * The one price computation (pricing design §6, ADR-0043). Pure: the same inputs give the same output, byte for
  * byte; `now` serves only revocation and `quotedAt`. The booking is cut into slots of the activity's `slotMinutes`,
  * each localised through `local-time.ts` (DST-correct, midnight crossing allowed), priced by its own list, row and group
- * (§6.1), then surcharges, add-ons, the reserved discount stage (§6.5), totals and VAT (§6.2), trace and fingerprint
+ * (§6.1), then surcharges, add-ons, the discount stage (§6.5), totals and VAT (§6.2), trace and fingerprint
  * (§6.4).
  */
 import { localPartsOf, weekdayOf } from '../../catalogue/availability/local-time'
@@ -12,6 +12,8 @@ import { LocalSlot, matchPriceList, matchRow, surchargeApplies } from './price-l
 import type {
   AddOnLine,
   CourtTimeLine,
+  DiscountInput,
+  DiscountLine,
   LocalDate,
   PricingConfig,
   PricingGroup,
@@ -29,6 +31,7 @@ import type {
 
 const MINUTE_MS = 60_000
 const HOUR_MINUTES = 60
+const BP = 10_000
 
 interface Slot {
   startsAt: Date
@@ -231,6 +234,61 @@ function addOns(config: PricingConfig, request: QuoteRequest, fallbackVatRateBp:
   })
 }
 
+/**
+ * A rule's amount as negative lines: one in the ordinary case. Court time at two VAT rates (lists that change at
+ * midnight) takes it in proportion, so neither rate's gross can go below zero.
+ */
+function linesOfRule(discount: DiscountInput, amountMinor: number, court: readonly CourtTimeLine[]): DiscountLine[] {
+  const byRate = new Map<number, number>()
+  for (const line of court) byRate.set(line.vatRateBp, (byRate.get(line.vatRateBp) ?? 0) + line.amountMinor)
+  const subtotal = sum(court)
+  let grossLeft = subtotal
+  let left = amountMinor
+  return [...byRate.entries()].flatMap(([vatRateBp, gross]) => {
+    const share = grossLeft === gross ? left : Math.min(left, roundHalfUp(amountMinor * gross, subtotal))
+    grossLeft -= gross
+    left -= share
+    if (share === 0) return []
+    return [
+      {
+        kind: 'discount',
+        discountRuleId: discount.id,
+        name: discount.name,
+        unitPriceMinor: -share,
+        amountMinor: -share,
+        vatRateBp,
+      } satisfies DiscountLine,
+    ]
+  })
+}
+
+/**
+ * §6.5: each rule on the court-time subtotal (percent half up, an amount capped); stackable ones summed; the larger of
+ * that sum and the best single non-stackable applies, capped at the subtotal; negative lines per applied rule.
+ */
+function discountLines(config: PricingConfig, court: readonly CourtTimeLine[]): DiscountLine[] {
+  const subtotal = sum(court)
+  if (subtotal === 0) return []
+  const computed = config.discounts.map((discount) => ({
+    discount,
+    amountMinor:
+      discount.kind === 'percent'
+        ? Math.min(roundHalfUp(subtotal * discount.value, BP), subtotal)
+        : Math.min(discount.value, subtotal),
+  }))
+  const stackable = computed.filter(({ discount }) => discount.stackable)
+  const best = computed
+    .filter(({ discount }) => !discount.stackable)
+    .reduce<(typeof computed)[number] | null>((a, b) => (a === null || b.amountMinor > a.amountMinor ? b : a), null)
+  const applied = best !== null && best.amountMinor > sum(stackable) ? [best] : stackable
+  let left = subtotal
+  return applied.flatMap(({ discount, amountMinor }) => {
+    const capped = Math.min(amountMinor, left)
+    left -= capped
+    return linesOfRule(discount, capped, court)
+  })
+}
+
 /** The groups whose prices the court-time lines use, in precedence order. */
 function appliedGroups(config: PricingConfig, lines: readonly CourtTimeLine[]): string[] {
   const used = new Set(lines.map((line) => line.groupId))
@@ -251,7 +309,6 @@ const traceLine = (line: QuoteLine): PricingTraceV1['lines'][number] =>
     : { ...line }
 
 export function quote(config: PricingConfig, request: QuoteRequest, now: Date): QuoteOutcome {
-  if (config.discounts.length > 0) throw new Error('Discounts arrive with VOU-2 (pricing design §6.5).')
   const slots = slotsOf(config, request)
   const memberships = request.customer.memberships.filter((m) => m.revokedAt === null || m.revokedAt > now)
   const own = priceSlots(config, slots, memberships)
@@ -264,14 +321,15 @@ export function quote(config: PricingConfig, request: QuoteRequest, now: Date): 
   const [firstSlot] = own.slots
   if (!firstSlot) throw new Error('A quote has at least one slot.')
   const matchedSurcharges = surcharges(config, own.slots)
-  const lines: QuoteLine[] = [
+  const undiscounted: QuoteLine[] = [
     ...court.lines,
     ...matchedSurcharges.map(({ line }) => line),
     ...addOns(config, request, firstSlot.list.vatRateBp),
   ]
-  // §6.2 step 4, discounts: reserved for VOU-2; nothing reaches here until then.
+  const lines: QuoteLine[] = [...undiscounted, ...discountLines(config, court.lines)]
   const totalMinor = sum(lines)
-  const regularTotalMinor = totalMinor - sum(court.lines) + sum(courtTime(config, regular.slots).lines)
+  // "Běžná cena" is the default group's price with no code.
+  const regularTotalMinor = sum(undiscounted) - sum(court.lines) + sum(courtTime(config, regular.slots).lines)
   const vat = vatBreakdown(lines)
 
   const trace: PricingTraceV1 = {

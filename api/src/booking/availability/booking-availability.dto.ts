@@ -8,7 +8,9 @@ import {
   IsArray,
   IsEnum,
   IsInt,
+  IsString,
   IsUUID,
+  Length,
   Max,
   Min,
   ValidateIf,
@@ -16,6 +18,7 @@ import {
 } from 'class-validator'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { CODE_MAX } from '../../common/validation/code-max'
 import { CourtsOnly, InSingleCourtForm } from '../../common/validation/courts-form.decorator'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
@@ -509,6 +512,13 @@ export class BookingPriceRequestDto {
   @ValidateNested()
   @Type(() => BenefitCardsReqDto)
   benefitCards?: BenefitCardsReqDto
+
+  /** Signed in only (a guest gets 401); goes through the code gate, and never reaches a log (passes design §2.6). */
+  @ApiProperty({ required: false, minLength: 1, maxLength: CODE_MAX })
+  @NotRequired()
+  @IsString()
+  @Length(1, CODE_MAX)
+  discountCode?: string
 }
 
 /** A line of a booking's price: court time carries its window ("Kurt 2 · 60 min"), a surcharge or add-on its name. */
@@ -651,6 +661,16 @@ export class BookingCourtPriceDto {
   lines: BookingLineDto[]
 }
 
+/** What a code takes off the order (passes design §7). `label` is "20 %", or null for an amount; the web adds the word. */
+export class BookingDiscountPriceDto {
+  @ApiProperty({ type: 'string', nullable: true })
+  label: string | null
+
+  /** Positive; the `discount` lines carry the same sum, negative. */
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+}
+
 /**
  * The price shown is the price charged (PRC-7): the confirmation compares `fingerprint`. `totalMinor`, `lines`, `vat`
  * and `fingerprint` are the order's (design §18.3; for one court the court's own).
@@ -682,4 +702,12 @@ export class BookingPriceDto {
   /** null without `benefitCards` and for guests and callers without a profile here. */
   @ApiProperty({ type: BookingBenefitPriceDto, nullable: true })
   benefit: BookingBenefitPriceDto | null
+
+  /** null without `discountCode`. */
+  @ApiProperty({ type: BookingDiscountPriceDto, nullable: true })
+  discount: BookingDiscountPriceDto | null
+
+  /** What is left to settle after what this answer applied (passes design §4.1). */
+  @ApiProperty({ type: 'integer' })
+  remainderMinor: number
 }

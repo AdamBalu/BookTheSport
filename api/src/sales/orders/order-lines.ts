@@ -9,6 +9,8 @@ export interface OrderLineDraft {
   priceListId: string | null
   priceRowId: string | null
   customerGroupId: string | null
+  /** The rule of a `discount` line: a move reads it back whatever the rule's validity now (passes design §2.5). */
+  discountRuleId?: string | null
   /** The quoted name of a surcharge or an add-on, so a later rename never changes a past booking; null otherwise. */
   label: string | null
   quantity: number
@@ -60,6 +62,16 @@ export function linesFromQuote(quote: Quote, bookingId: string): OrderLineDraft[
           label: line.name,
           quantity: line.quantity,
         }
+      case 'discount':
+        return {
+          ...none,
+          ...amounts,
+          kind: 'discount',
+          bookingId,
+          discountRuleId: line.discountRuleId,
+          label: line.name,
+          quantity: 1,
+        }
     }
   })
 }
@@ -81,10 +93,11 @@ export function reversalOf(line: OrderLineDraft): OrderLineDraft {
 const negate = (minor: number): number => (minor === 0 ? 0 : -minor)
 
 /**
- * The lines a booking's own price is made of (court time, surcharges, add-ons, the source amount of an imported booking):
- * one revision of them is the booking's price (reception-calendar design §2.4, data migration design §7.3).
+ * The lines a booking's own price is made of (court time, surcharges, add-ons, a code's discount, the source amount of an
+ * imported booking): one revision of them is the booking's price (reception-calendar design §2.4, data migration design
+ * §7.3).
  */
-export const PRICE_LINE_KINDS: readonly OrderLineKind[] = ['court_time', 'surcharge', 'add_on', 'imported']
+export const PRICE_LINE_KINDS: readonly OrderLineKind[] = ['court_time', 'surcharge', 'add_on', 'discount', 'imported']
 
 /**
  * What every reader sums for a booking's total (design §7.1): the price lines of every revision and the reversals that

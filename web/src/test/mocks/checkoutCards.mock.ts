@@ -64,6 +64,7 @@ export const cardsQuote =
         cards: asked.cards,
         ...answer,
       },
+      remainderMinor: answer.remainderMinor,
       checkout:
         answer.remainderMinor === 0
           ? { remainderMethods: ['pay_later'], payLaterReason: 'benefit_card', benefitOffers: offers }

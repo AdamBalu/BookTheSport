@@ -10,7 +10,7 @@ export enum QuoteChargeUnitEnum {
   PER_HOUR = 'per_hour',
 }
 
-/** The kinds of a quote line (design §4); a `discount` kind arrives with VOU-2 (§6.5). */
+/** The kinds of a quote line on the quote routes (design §4); they take no code, so never a `discount`. */
 export enum QuoteLineKindEnum {
   COURT_TIME = 'court_time',
   SURCHARGE = 'surcharge',

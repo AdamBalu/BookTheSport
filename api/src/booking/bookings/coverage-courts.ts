@@ -5,13 +5,14 @@ import { currentPriceLines, TOTAL_LINE_KINDS } from '../../sales/orders/orders.s
 
 const MINUTE_MS = 60_000
 /**
- * What cards cover: the play. Add-ons are extras the customer chose (benefit-cards design §2.3). An imported line is one
- * sum with no split, so all of it is the play.
+ * What cards cover: the play, net of a code (step 1 of passes design §4.1 comes first). Add-ons are extras the customer
+ * chose (benefit-cards design §2.3). An imported line is one sum with no split, so all of it is the play.
  */
 const PLAY_LINE_KINDS: readonly OrderLineKind[] = [
   OrderLineKind.court_time,
   OrderLineKind.surcharge,
   OrderLineKind.imported,
+  OrderLineKind.discount,
 ]
 
 const sum = (lines: readonly { amountMinor: number }[]): number =>

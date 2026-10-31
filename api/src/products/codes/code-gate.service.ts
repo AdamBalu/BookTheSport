@@ -1,0 +1,205 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+
+import { Prisma } from '../../../generated/prisma'
+import { LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { LedgerService } from '../../sales/ledger/ledger.service'
+import { TenantTx } from '../../sales/settlement/settlement.port'
+import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { DiscountRuleFacts } from '../discounts/discount-inputs'
+import { discountRefusalOf } from '../discounts/discount-limits'
+import { voucherCodeHash } from '../vouchers/voucher-code'
+import { CodeActor } from './code-attempts'
+import { CodeAttemptsService } from './code-attempts.service'
+import { CodeReasonEnum } from './codes.enum'
+
+const DISCOUNT_SELECT = {
+  id: true,
+  version: true,
+  validFrom: true,
+  validTo: true,
+  maxUses: true,
+  maxUsesPerCustomer: true,
+  archivedAt: true,
+  discountRule: { select: { id: true, kind: true, value: true, stackable: true, activityId: true } },
+} satisfies Prisma.DiscountCodeSelect
+
+type DiscountRow = Prisma.DiscountCodeGetPayload<{ select: typeof DISCOUNT_SELECT }>
+
+/** A usable voucher as a checkout or the desk reads it. Never its code or hash. */
+interface GatedVoucher {
+  id: string
+  last4: string | null
+  remainingMinor: number
+  validUntil: LocalDate | null
+}
+
+/** A discount code the gate let through, with what confirming it needs. */
+export interface GatedDiscount {
+  id: string
+  version: number
+  limited: boolean
+  rule: DiscountRuleFacts
+}
+
+/** What a code turned out to be. `not_valid` is the one reason that counts as a guess. */
+export type CodeResolution =
+  | { kind: 'discount'; code: DiscountRow }
+  | { kind: 'voucher'; voucher: GatedVoucher }
+  | { kind: 'refused'; reason: CodeReasonEnum; of: 'voucher' | null }
+
+/** A wrong or unknown code: `CodeRouteInterceptor` counts it once the request's transaction has rolled back. */
+export class WrongCodeException extends AppException {
+  constructor(readonly actor: CodeActor) {
+    super(HttpStatus.CONFLICT, ErrorCodeEnum.CODE_NOT_VALID, 'This code is not valid.')
+  }
+}
+
+const REFUSALS: Record<Exclude<CodeReasonEnum, CodeReasonEnum.NOT_VALID>, [ErrorCodeEnum, string]> = {
+  [CodeReasonEnum.EXPIRED]: [ErrorCodeEnum.CODE_EXPIRED, 'This code has expired.'],
+  [CodeReasonEnum.USED_UP]: [ErrorCodeEnum.CODE_USED_UP, 'This code has been used up.'],
+  [CodeReasonEnum.NOT_FOR_ACTIVITY]: [
+    ErrorCodeEnum.CODE_NOT_FOR_ACTIVITY,
+    'This code does not apply to this activity.',
+  ],
+  [CodeReasonEnum.EMPTY]: [ErrorCodeEnum.VOUCHER_EMPTY, 'This voucher has nothing left.'],
+  [CodeReasonEnum.NOT_READY]: [ErrorCodeEnum.VOUCHER_NOT_READY, 'This voucher is not ready yet.'],
+}
+
+/** A right code that can't be used now says why; no attempt is counted, since whoever has it can already spend it. */
+const refusal = (reason: CodeReasonEnum): AppException => {
+  if (reason === CodeReasonEnum.NOT_VALID)
+    return new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CODE_NOT_VALID, 'This code is not valid.')
+  const [code, message] = REFUSALS[reason]
+  return new AppException(HttpStatus.CONFLICT, code, message)
+}
+
+/**
+ * One field takes both kinds of code, so one gate does (VOU-3, passes design §2.6): every route that takes a code comes
+ * through here, or it is an unlimited oracle. It only reads; `CodeRouteInterceptor` and `CodesService` count a failure
+ * after the transaction this runs in. Wrong and unknown read the same.
+ */
+@Injectable()
+export class CodeGate {
+  constructor(
+    private readonly centres: CentreContextStore,
+    private readonly attempts: CodeAttemptsService,
+    private readonly ledger: LedgerService,
+  ) {}
+
+  /** What this code is. 429 CODE_ATTEMPTS_BLOCKED during a block, whatever the code. */
+  async resolve(tx: TenantTx, code: string, actor: CodeActor, now: Date = new Date()): Promise<CodeResolution> {
+    const centre = this.centre()
+    if (await this.attempts.blocked(tx, centre.id, actor, now))
+      throw new AppException(
+        HttpStatus.TOO_MANY_REQUESTS,
+        ErrorCodeEnum.CODE_ATTEMPTS_BLOCKED,
+        'Too many attempts; try again later.',
+      )
+    const discount = await tx.discountCode.findFirst({
+      where: { centreId: centre.id, code: code.trim() },
+      select: DISCOUNT_SELECT,
+    })
+    if (discount) return { kind: 'discount', code: discount }
+    const voucher = await tx.giftVoucher.findFirst({
+      where: { centreId: centre.id, codeHash: voucherCodeHash(code) },
+      select: { id: true, codeLast4: true, validUntil: true, voidedAt: true },
+    })
+    if (!voucher) return { kind: 'refused', reason: CodeReasonEnum.NOT_VALID, of: null }
+    const today = todayIn(centre.timezone, now)
+    const validUntil = voucher.validUntil === null ? null : toLocalDate(voucher.validUntil)
+    if (validUntil !== null && today > validUntil)
+      return { kind: 'refused', reason: CodeReasonEnum.EXPIRED, of: 'voucher' }
+    const balances = await this.ledger.voucherBalances(tx, [voucher.id])
+    const remainingMinor = voucher.voidedAt === null ? (balances.get(voucher.id) ?? 0) : 0
+    if (remainingMinor <= 0) return { kind: 'refused', reason: CodeReasonEnum.EMPTY, of: 'voucher' }
+    return { kind: 'voucher', voucher: { id: voucher.id, last4: voucher.codeLast4, remainingMinor, validUntil } }
+  }
+
+  /** Why this discount code can't be used by this actor now, or null. `activityId` null: the desk names none. */
+  async discountRefusal(
+    tx: TenantTx,
+    code: DiscountRow,
+    ctx: { activityId: string | null; customerProfileId: string | null; now: Date },
+  ): Promise<CodeReasonEnum | null> {
+    const usesOf = (where: Prisma.DiscountCodeRedemptionWhereInput) =>
+      tx.discountCodeRedemption.count({ where: { discountCodeId: code.id, ...where } })
+    return discountRefusalOf(
+      {
+        archived: code.archivedAt !== null,
+        validFrom: code.validFrom === null ? null : toLocalDate(code.validFrom),
+        validTo: code.validTo === null ? null : toLocalDate(code.validTo),
+        activityId: code.discountRule.activityId,
+        maxUses: code.maxUses,
+        maxUsesPerCustomer: code.maxUsesPerCustomer,
+        uses: code.maxUses === null ? 0 : await usesOf({}),
+        usesByCustomer:
+          code.maxUsesPerCustomer === null || ctx.customerProfileId === null
+            ? 0
+            : await usesOf({ customerProfileId: ctx.customerProfileId }),
+      },
+      { today: todayIn(this.centre().timezone, ctx.now), activityId: ctx.activityId },
+    )
+  }
+
+  /**
+   * The discount code of a price check or a confirmation, usable now, or the refusal. A voucher's code in the discount
+   * field is no guess, so it is refused without being counted.
+   */
+  async discountFor(
+    tx: TenantTx,
+    code: string,
+    ctx: { activityId: string; actor: CodeActor; now: Date },
+  ): Promise<GatedDiscount> {
+    const resolved = await this.resolve(tx, code, ctx.actor, ctx.now)
+    if (resolved.kind === 'refused' && resolved.of === null) throw new WrongCodeException(ctx.actor)
+    if (resolved.kind !== 'discount')
+      throw refusal(resolved.kind === 'refused' ? resolved.reason : CodeReasonEnum.NOT_VALID)
+    const reason = await this.discountRefusal(tx, resolved.code, {
+      activityId: ctx.activityId,
+      customerProfileId: ctx.actor.customerProfileId,
+      now: ctx.now,
+    })
+    if (reason !== null) throw refusal(reason)
+    const { id, version, maxUses, maxUsesPerCustomer, discountRule } = resolved.code
+    const { activityId: _activityId, ...rule } = discountRule
+    return { id, version, limited: maxUses !== null || maxUsesPerCustomer !== null, rule }
+  }
+
+  /**
+   * The use, spent at confirmation (design §2.5): one row, and with a limit the `version` read at the check, so the last
+   * use goes to one order and a confirmation that read an old limit loses (409 CONFLICT, the transaction rolls back).
+   * An unlimited code takes no such guard: its parallel confirmations have nothing to lose to each other.
+   */
+  async redeem(
+    tx: TenantTx,
+    discount: GatedDiscount,
+    use: { orderId: string; customerProfileId: string; updatedBy: string },
+  ): Promise<void> {
+    const centreId = this.centre().id
+    if (discount.limited) {
+      const { count } = await tx.discountCode.updateMany({
+        where: { id: discount.id, version: discount.version },
+        data: { version: { increment: 1 }, updatedBy: use.updatedBy },
+      })
+      if (count === 0)
+        throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, 'This code has just changed; try again.')
+    }
+    await tx.discountCodeRedemption.create({
+      data: {
+        centreId,
+        discountCodeId: discount.id,
+        orderId: use.orderId,
+        customerProfileId: use.customerProfileId,
+      },
+      select: { id: true },
+    })
+  }
+
+  private centre(): ResolvedCentre {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A code route ran without a resolved centre.')
+    return centre
+  }
+}

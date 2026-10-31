@@ -11,6 +11,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { orderFingerprint } from '../engine/order-fingerprint'
 import { quote } from '../engine/pricing.engine'
+import type { DiscountInput } from '../engine/pricing.types'
 import { PricingConfigInput, PricingConfigLoader } from './pricing-config.loader'
 import { DeskQuoteDto, DeskQuoteRequestDto, QuoteDto, QuoteRequestDto } from './quotes.dto'
 import { OrderQuote, PricedQuote, QuotesMapper } from './quotes.mapper'
@@ -20,8 +21,11 @@ export { orderFingerprint } from '../engine/order-fingerprint'
 
 const MINUTE_MS = 60_000
 
-/** What one quote prices (the loader's input): the public surface's name for it. */
-export type PricingQuoteInput = PricingConfigInput
+/** What one quote prices (the loader's input, and a code's rule when one applies): the public surface's name for it. */
+export interface PricingQuoteInput extends PricingConfigInput {
+  /** This court's share of a code (passes design §2.5); the caller has already passed it through the code gate. */
+  discount?: DiscountInput | null
+}
 
 /** What `quoteOrder` prices: several courts of one activity at one start and length, each with its own add-ons. */
 export interface OrderQuoteInput extends Omit<PricingQuoteInput, 'resourceId' | 'addOns'> {
@@ -130,7 +134,7 @@ export class PricingQuoteService {
     if (input.startsAt.getTime() % MINUTE_MS !== 0) throw invalidStart()
     const { config, memberships, groupNames } = await this.loader.load(input)
     const outcome = quote(
-      config,
+      { ...config, discounts: input.discount ? [input.discount] : [] },
       {
         startsAt: input.startsAt,
         minutes: input.minutes,

@@ -114,6 +114,7 @@ const LINE_KINDS: Partial<Record<OrderLineKind, BookingLineKindEnum>> = {
   surcharge: BookingLineKindEnum.SURCHARGE,
   add_on: BookingLineKindEnum.ADD_ON,
   imported: BookingLineKindEnum.IMPORTED,
+  discount: BookingLineKindEnum.DISCOUNT,
   cancellation_fee: BookingLineKindEnum.CANCELLATION_FEE,
   no_show_fee: BookingLineKindEnum.NO_SHOW_FEE,
 }

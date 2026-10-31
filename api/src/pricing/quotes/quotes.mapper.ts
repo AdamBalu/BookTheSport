@@ -132,6 +132,8 @@ export class QuotesMapper {
           amountMinor: line.amountMinor,
           vatRateBp: line.vatRateBp,
         }
+      case 'discount':
+        throw new Error('The quote routes take no code: only a checkout or a move prices a discount.')
     }
   }
 }

@@ -80,13 +80,16 @@ export const quoteOf = (
     const totalMinor = lines.reduce((total, entry) => total + entry.amountMinor, 0)
     return { resourceId, totalMinor, fingerprint, lines }
   })
+  const orderTotalMinor = courts.reduce((total, court) => total + court.totalMinor, 0)
   return {
     currency: 'CZK',
-    totalMinor: courts.reduce((total, court) => total + court.totalMinor, 0),
+    totalMinor: orderTotalMinor,
     lines: courts.flatMap((court) => court.lines),
     vat: [],
     fingerprint,
     benefit: null,
+    discount: null,
+    remainderMinor: orderTotalMinor,
     checkout: {
       remainderMethods: payLater ? ['pay_later'] : [],
       payLaterReason: payLater ? 'group' : null,

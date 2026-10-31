@@ -56,6 +56,7 @@ export enum BookingLineKindEnum {
   SURCHARGE = 'surcharge',
   ADD_ON = 'add_on',
   IMPORTED = 'imported',
+  DISCOUNT = 'discount',
   CANCELLATION_FEE = 'cancellation_fee',
   NO_SHOW_FEE = 'no_show_fee',
 }

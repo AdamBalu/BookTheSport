@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { LoggingModule } from '../logging/logging.module'
 import { PricingModule } from '../pricing/pricing.module'
 import { SalesModule } from '../sales/sales.module'
 import { SettlementModule } from '../sales/settlement/settlement.module'
@@ -10,6 +11,10 @@ import { TenancyModule } from '../tenancy/tenancy.module'
 import { ProductsController } from './catalogue/products.controller'
 import { ProductsMapper } from './catalogue/products.mapper'
 import { ProductsService } from './catalogue/products.service'
+import { CodeAttemptsService } from './codes/code-attempts.service'
+import { CodeGate } from './codes/code-gate.service'
+import { CodesController } from './codes/codes.controller'
+import { CodesService } from './codes/codes.service'
 import { DiscountCodesController } from './discounts/discount-codes.controller'
 import { DiscountCodesMapper } from './discounts/discount-codes.mapper'
 import { DiscountCodesService } from './discounts/discount-codes.service'
@@ -24,8 +29,14 @@ import { ProductSalesService } from './sales/product-sales.service'
  * booking write; it reaches sales through the public surface, and never imports booking or payments.
  */
 @Module({
-  imports: [AuditModule, AuthModule, PricingModule, SalesModule, SettlementModule, TenancyModule],
-  controllers: [ProductsController, DiscountCodesController, MyHoldingsController, ReceptionHoldingsController],
+  imports: [AuditModule, AuthModule, LoggingModule, PricingModule, SalesModule, SettlementModule, TenancyModule],
+  controllers: [
+    ProductsController,
+    DiscountCodesController,
+    MyHoldingsController,
+    ReceptionHoldingsController,
+    CodesController,
+  ],
   providers: [
     ConfigScope,
     ProductsService,
@@ -35,7 +46,10 @@ import { ProductSalesService } from './sales/product-sales.service'
     HoldingsService,
     HoldingsMapper,
     ProductSalesService,
+    CodeAttemptsService,
+    CodeGate,
+    CodesService,
   ],
-  exports: [HoldingsService, ProductSalesService],
+  exports: [HoldingsService, ProductSalesService, CodeAttemptsService, CodeGate],
 })
 export class ProductsModule {}

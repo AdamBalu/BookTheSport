@@ -15,6 +15,7 @@ import { outboxRow } from '../../notifications/outbox'
 import { Quote } from '../../pricing/engine/pricing.types'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { keptDiscountOf } from '../../products/discounts/discount-inputs'
 import {
   currentPriceLines,
   linesFromQuote,
@@ -52,6 +53,14 @@ const MOVE_SELECT = {
   resourceId: true,
   activityId: true,
   bookerProfile: { select: { ...RECEPTION_BOOKING_SELECT.bookerProfile.select, language: true } },
+  // A move keeps a code's discount, whatever its rule's validity now (passes design §2.5).
+  orderLines: {
+    ...RECEPTION_BOOKING_SELECT.orderLines,
+    select: {
+      ...RECEPTION_BOOKING_SELECT.orderLines.select,
+      discountRule: { select: { id: true, kind: true, value: true, stackable: true } },
+    },
+  },
 } satisfies Prisma.BookingSelect
 
 type MoveRow = Prisma.BookingGetPayload<{ select: typeof MOVE_SELECT }>
@@ -65,6 +74,7 @@ const DRAFT_LINE_SELECT = {
   priceListId: true,
   priceRowId: true,
   customerGroupId: true,
+  discountRuleId: true,
   label: true,
   quantity: true,
   unitPriceMinor: true,
@@ -326,6 +336,7 @@ export class BookingMoveService {
         ),
         customerProfileId: row.bookerProfileId,
         onlineOnly: false,
+        discount: keptDiscountOf(currentPriceLines(row.orderLines)),
       },
       now,
     )
