@@ -1,0 +1,507 @@
+# Data Migration Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** A centre leaves its old system on a Saturday night and opens on ours on Sunday morning with its customers, credit, passes, debts and bookings, every total agreeing with the old system. Nobody gets an e-mail because of the move. Customers sign up later with the same e-mail and find their profile. If it goes wrong before opening, the centre goes back to where it was.
+
+**Architecture:** see the design. In short:
+- A platform-operator CLI in the api image: `adapt`, `stage`, `check`, `commit`, `verify`, `revert`, `golive`. No route accepts an import.
+- `src/import/format/` declares every file once; validator, templates and field guide come from it. A mapping profile turns a messy source into that format, and nothing past `adapt` knows a source's columns.
+- One generic table `import_staging.row`, outside the ERD and the snapshots. `check` writes a report that holds no personal values.
+- `commit` takes a `pre_import` snapshot, then runs `IMPORT_STEPS` in resumable chunks of set-based SQL under `bts_import` (forced RLS, no BYPASSRLS). Undo is restoring that snapshot, until go-live.
+- `CentreStatus.prelive`: this centre's staff get in, customers don't, and every job skips it.
+- The ledger holds what is open at cutover. The past goes to `ImportedPayment`, never to `Payment`.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, Keycloak 26, React 19, MUI 9, csv-parse, iconv-lite, exceljs (all three new).
+
+**Spec:** `docs/superpowers/specs/2026-10-31-data-migration-design.md`. It is binding and cited as §N, including its owner decisions (`prelive`, tombstones and dated consents flagged for the lawyer, inactive people imported and anonymised by the first night's job). This plan renumbers §19's tasks so the ones that wait stand apart, and resolves the mismatches below. §17's tests and §20's cases still apply where this plan doesn't say otherwise.
+- Spec IDs: XC-27, with XC-2, XC-6, XC-7, XC-10, XC-14, XC-16, XC-17, XC-20, XC-25, XC-26, AUTH-5, CUS-4, GDPR-1–4, PLT-3.
+- Mockups: `screen-centre-suspended`, `screen-platform-centres`, `screen-reception-customer-card`, plus the gaps G-M1–G-M6 (§18), **none of which is drawn yet** (D1, D2).
+- Out of scope: as §1. A console or upload UI, audit history from a source, camps and health data, per-vendor adapters.
+
+## What can start now
+
+Checked against origin/main at `2cde4812`: Payments T0, T1, P2-T1 and P2-T2 have landed. **Everything down to QE1 starts without waiting for Payments, Credit or Passes.** Only the last group waits.
+
+| Order | Task | Start | Design's task |
+|---|---|---|---|
+| 1 | **I0** `IMPORT_COVERAGE` and its spec | **Now**, first and alone | T1, part |
+| 2 | **I1** schema, ERD, roles, config, rules | **Now**, after I0 | T1 |
+| 2 | **I2** the format and the row validator | **Now**, after I0 | T3, part |
+| 2 | **I3** streaming snapshot, snapshot core module | **Now**, needs nothing | T2 |
+| 3 | **I4** imported line kinds | **Now**, needs nothing | T6, part |
+| 3 | **I5** `adapt`, the fake-centre fixture | **Now**, after I2 | T3, part |
+| 3 | **I6** `CentreStatus.prelive` in the api | **Now**, after I1 | T8, part |
+| any | **D1** G-M1–G-M5 | **Now**, needs nothing | §18 |
+| 4 | **I7** CLI skeleton, `ImportDb`, the grant | **Now**, after I1, I3 | T5, part |
+| 5 | **I8** `stage`, staging, the file store | **Now**, after I2, I7 | T4, part |
+| 6 | **I9** `check` and the report | **Now**, after I5, I8 | T4, part |
+| 7 | **I10** commit engine, config and people | **Now**, after I3, I9 | T5 |
+| 8 | **I11** bookings, visits, past payments, future-booking postings | **Now**, after I4, I10 | T6 |
+| 8 | **I12** erasure, merge, purge, archive | **Now**, after I10 | T7 |
+| 9 | **I13** `verify`, `revert`, `golive` | **Now**, after I6, I11, I12 | T8 |
+| 10 | **W1** `prelive` and the small reads | **Now**, after D1, I6, I11 | T9 |
+| 10 | **G1** performance gate | **Now**, after I13 | T11 |
+| 11 | **QE1** real stack, regressions, everything but open money | **Now**, after W1 | T10 |
+| 12 | **I14** credit and debts, refund to credit | **Waits** for Payments T2, T3 | §19 "Payments" |
+| 12 | **D2** G-M6 | **Waits** for Payments D3 | §18 |
+| 13 | **I15** billing documents, closing the series | **Waits** for Payments T7 | §19 "Payments" |
+| 14 | **I16** passes, memberships, vouchers, products, discount codes | **Inside the passes card** (§7.7) | §19 "Passes" |
+| 15 | **QE2**, then **R1** full rehearsal | **Waits** for all above | T10, T12 |
+
+Credit adds no step of its own: `customer_credit` is the ledger's (§7.7). Until I14 and I15 land, `check` validates those files and reports their totals, and `commit` refuses with the §7.7 message, so a centre's data can be tried today and nothing is dropped silently.
+
+## Global Constraints
+
+- **Nothing external:**
+  - No vendor is contacted and no real centre's data enters the repo. The fixture is invented. The first real mapping profile is written from the first real file.
+  - No other product's code, wording, layout or column names, in the fixture either.
+- **Personal data:**
+  - The report, console output and logs hold no personal values (§6, NFR-11). A failing Postgres error passes through `scrubbedError`.
+  - Plain source files never enter the repo, `Document` or logs. Never write a real export under `api/`.
+- **Tenancy:**
+  - A batch writes one centre, under forced RLS, as `bts_import`. It never sets `app.platform_restore`. Every staged reference resolves through staging or `ExternalRef` of this source, never as a raw uuid.
+  - All SQL is parameterised, or built from catalog identifiers through `ident()`.
+- **Data and audit:**
+  - Never edit an applied migration. Migration timestamps are **hand-set after the latest on main at landing** (today `20261031160000_number_series_backfill`). Rerun the drift check after the last rebase.
+  - `docs/erd.md` changes in the same commit as the schema, carried by I1 (and by I16 for the passes card's rows). **Line 3 is never touched** and nobody re-asks for approval.
+  - Money is integer minor units, parsed without floats. Every opening posting goes through `LedgerService`, never bulk SQL (§7.1).
+  - Raw SQL sets `updated_at` itself, because Prisma's `@updatedAt` doesn't apply there and the column has no default.
+- **Contract:**
+  - A task that changes a DTO re-dumps `api/openapi.json` in its commit, and updates the typed web fixtures if it adds a required field (table below).
+  - No task adds a route. `AUDITED_WRITES` gets no line; the route inventory asserts none under `import` (I6).
+- **Fidelity and copy (W1, D1, D2):** effective fidelity strict. Tokens only, copy through `t()` in cs and en, gender-neutral, promises only what the system does (no opening date). Touch targets at least 44 px. No explainer or KPI cards. Patch `docs/html/files/mockups.html` directly.
+- **Gates (owner, restated):**
+  - Risk level **high** for every api task here, because they touch migrations, tenancy or money; D1 and W1 are **medium**. An independent review runs before the card closes, and never blocks the next task.
+  - Per task: `ts:check`, `lint:check`, `knip`, `depcruise` in the touched workspace, plus only the touched or added suites (`npm run test:e2e -- --testPathPatterns=<yours>`, `npm run test:e2e:pg -- --testPathPatterns=<yours>`, `npx vitest run <paths>`). Full `node scripts/verify.mjs` and full `test:e2e:pg` run once at QE1 and once at QE2.
+  - Every task has its real-runtime evidence, below. Web evidence uses Playwright with Chrome on the agent's own `127.0.0.x:5173`. Read your own screenshots; don't send them to the owner.
+- **Throwaway database, always:** every CLI, migration and seed step runs on a throwaway database created for the task and dropped afterwards, never on the shared dev database or the owner's live copy. Evidence centres are created with `POST /platform/centres` there. A `test-*` user becomes its centre admin by a `StaffMember` row in that throwaway database only; the Keycloak user is never touched.
+- **Roles are cluster-wide:** `bts_import` must exist on the dev cluster before I1's migration can run anywhere (P3). I1 creates it there first and says so in its report.
+- **New dependencies:** I5 adds `csv-parse`, `iconv-lite`, `exceljs`. A commit adding an api dependency breaks every worktree junctioning the main checkout's `node_modules`, so I5 runs `npm install --ignore-scripts` in the main checkout's `api/` and says so.
+- **Parallel agents:**
+  - **At most 3 of this plan's tasks at once.** Payments runs alongside, so rebase carefully on `schema.prisma`, `docs/erd.md`, `.dependency-cruiser.cjs` and `src/sales/ledger/`.
+  - Own worktree of origin/main under the scratchpad, `node_modules` junctioned, junctions removed before `git worktree remove`. Land by rebasing on origin/main, `git update-ref refs/heads/main <NEW>`, `git push origin main`. Never `--no-verify`, never touch `git stash`. CI is disabled: don't trigger it.
+  - Ports 4173 and 8113–8115 are the owner's live copy. Don't reset or delete any `test-*` Keycloak user.
+- **Wiki:** agents never edit `.wiki/`. ADR drafts A–I (§21), the new open questions (§22), `.wiki/dev-environment.md` for the role and the two env vars (§15.4), and the card land through `/wiki-sync` from this plan's running notes.
+- **Docs:** I13 writes `docs/import/runbook.md` (§8.7), W1 keeps `docs/testing-guide.md` current (§18).
+
+## Owner questions
+
+None block the build; all three of §16 are decided. See "Owner handoffs" at the end for what is still owed before the first live centre.
+
+## Mismatches found on main, and how they are resolved
+
+Checked against origin/main at `2cde4812`. Paths and symbols not listed here exist as the design names them, including `migration_equity`, `imported_settlement` in the enums and in `IS_SETTLEMENT` (`src/sales/ledger/balances.ts`), `SnapshotKind.pre_import`, `DocumentKind.import_report`, `ActorKind.import`, `ConsentSource.imported`, `BookingOrigin.imported_history` and its trigger, `OrderLineKind.imported`, `customer_number_seq`, `checkin_attendance_actor`, `AuditService.recordAs`.
+
+| # | Design says | Main or the design itself says | Resolution |
+|---|---|---|---|
+| M1 | Top and §19: T1–T9 start now, the rest "waits for Payments" | T0, T1, P2-T1, P2-T2 have landed: every payments table, `LedgerService`, `postLedger`, company and series exist | P1: `company`, `number_series` and future-booking postings move forward. Only credit, debts, the refund rule and documents wait |
+| M2 | §7.7: future-booking postings wait for Payments | Since T1 a status alone no longer means paid. A `confirmed_paid` imported booking with no entries reads unpaid, and its cancel and move post against nothing | I11 posts them with the booking |
+| M3 | §7.2: future charge is "the native `bookingConfirmed`" | `LedgerSettlement.actor()` reads `ActorContextStore` and would write `system` from the CLI, and `posting.ts` is forbidden by `ledger-private` | P7: same entries through `chargeEntries`, actor `import`, built in a new `ledger/opening-postings.ts` |
+| M4 | §4: `bts_import` as a member of `bts_app` "holds exactly the runtime's table rights, plus staging" | §15.1 denies `bts_app` writes on `import_external_ref`, `imported_payment`, `import_batch`. Inheritance alone can't write them | P4: the grant table below, explicit grants for `bts_import` |
+| M5 | §4: `bts_platform` may `SET ROLE` to `bts_import` | A plain `GRANT bts_import TO bts_platform` makes `bts_platform` inherit `bts_app`'s rights, undoing `REVOKE UPDATE ON document` and possibly the `appendOnly` reading in `catalog.ts`. `SET ROLE` is also checked against the session user, which the PGlite superuser hides | P3: `WITH INHERIT FALSE, SET TRUE`, tested on real PostgreSQL |
+| M6 | §15.1: new models via default grants | `ALTER DEFAULT PRIVILEGES` gives `bts_app` and `bts_platform` everything on a new table. If `bts_platform` lost DELETE, the catalog would read the table as append-only and a restore would keep its rows | P4: `REVOKE` first for `bts_app`; `bts_platform` keeps all, pinned by a test |
+| M7 | §10.2: the closing stage moves `customer_number_seq` | A blank number takes `nextval` in stage B. A later chunk's imported `100005` can then collide with the walk-in number just given, and the unique index fails the commit | P8: advance **before** the customers step |
+| M8 | §10.2: duplicate numbers in the file are a blocker | A file number can also equal a live profile's number, with a different person | I9 adds blocker `CUSTOMER_NUMBER_TAKEN` |
+| M9 | §4, §8: commit "takes the `centre-data:<id>` advisory lock" | `lockCentreData` is `pg_advisory_xact_lock`, gone at the end of a chunk. `SessionLock` exists and uses the same `hashtextextended` key | P9 |
+| M10 | §2.1 table | §10.3, §8.7 archive the source, §3.1 needs `templates`, §8.5 needs `--drop-pending`; none is listed, and a console-suspended `prelive` centre has no way back | P10: `templates`, `archive-source`, `prelive` added |
+| M11 | §8.5: reactivate refuses "a suspended centre with an unverified batch" | A suspended centre with a *verified* batch, not yet live, would reach `active` past the gate | P11: `ImportBatch.wentLiveAt`; any written batch not through `golive` holds the centre |
+| M12 | §8.6: `golive` invalidates the resolver | `CentreResolver` caches 60 s in the api's own process. A CLI can't reach it | P12 |
+| M13 | §8.3: "NDJSON read line by line" | `openArchive` authenticates the whole file before parsing a line ("nothing unauthenticated is ever used"). A stream hands out plaintext before the GCM tag | P5: two passes |
+| M14 | §8.3: streaming export | `readCentre` puts accounts right after the centre, but only knows them after reading every row | P5: accounts after the rows, reader order-tolerant, no format bump |
+| M15 | §11 budgets restore at 30 min | `orderSelfReferenced` does a `rows.find` with `JSON.stringify` per row and per FK: quadratic. `customer_profile` at 20 000 rows has a self-reference | P5: a `Map`; only self-referencing tables are buffered |
+| M16 | §8.3: "the CLI module omits the hook" | `DataJobRunner` carries the hook and `SnapshotService` injects the runner; `SnapshotsModule` also holds controllers. `create` and `RestoreService.create` read `PlatformActor`, which needs a request; both run in the background | P6: `SnapshotCoreModule`, `DataJobBootSweep`, `exportPreImport`, `restoreForImport` |
+| M17 | §8.3: a snapshot marked `INTERRUPTED` makes the commit stop | `runExport`'s last update has no status condition, so it writes `ready` over the sweep's `failed` | P6: conditional update; the CLI reads the row after |
+| M18 | §3.4: "the same pure validators as the DTOs" | The settings rules are class-validator decorators in `booking-rules.dto.ts` plus service code. No pure validator exists. `validatePriceListBody` does exist | I10 extracts `src/booking/rules/booking-rules.validate.ts`, called by DTO path and importer |
+| M19 | §12: the report goes by "the existing sweep" | `sweepDocuments` takes only `personal` and `special_category` documents with an anonymised subject, in `active` centres. An `internal` report is never swept | The purge job deletes it, row and bytes (I12) |
+| M20 | §10.3: erasure deletes staging rows by `target_id` | §15.1 gives `bts_app` nothing on staging, and erasure runs as `bts_app` | P4: column `SELECT` plus `DELETE` |
+| M21 | §10.3: the erasure step uses `IMPORT_TOMBSTONE_KEY` | Steps inject nothing and are bound with `useValue` | P13: `useFactory`, key as a constructor argument |
+| M22 | §10.3: hash includes `sourceId`; `check` looks up hashes | A re-import under a new `--source` label would miss the e-mail hash | P13: e-mail checked against every unarchived source |
+| M23 | §15.4: `AuditedEntity` gains `ImportBatch` | `AuditActionEnum`, `AUDIT_CATEGORIES` and the web's `auditLog.action.*` are bound to it, and `AuditLogView.test.tsx` checks the bundle | I1 adds them all |
+| M24 | §15.5 rules only | `platform-db-private`, `platform-module-leaf`, `ledger-private`, `sales-public-surface`, `pricing-public-surface`, `booking-public-surface`, `merge-steps-inject-nothing` all forbid what the design wires | P14: exact additions |
+| M25 | §15.1 "Joi required" | A newly required env var breaks every worktree with a stale `.env`. P2-T2's pattern: required in stage and production, dev placeholder otherwise | Follow that pattern (I1) |
+| M26 | §7.4 is "binding for payments" | Payments plan T2 doesn't carry it, and its walk goes per payment | I14 owns it, in the refund walk, after T2 lands. Noted to the orchestrator |
+| M27 | §8.1: `qrToken` freshly random in set-based SQL | Tokens are `randomBytes(32).toString('base64url')`, and storing them in staging would keep a secret there | P15 |
+| M28 | ERD `ImportBatchStatus.validated`, `dryRun` | §15.1 removes `dryRun`; nothing writes `validated` | I1's ERD delta drops `validated` too: `check` writes `dry_run_reported` |
+| M29 | §15.4 names only `PRICE_LINE_KINDS` | §7.3 says both, and `TOTAL_LINE_KINDS` spreads `PRICE_LINE_KINDS`, so one edit serves both | No conflict; I4 tests both readers |
+| M30 | §7.3 debt on a past booking | A second `imported` line on the booking's order, with `bookingId`, would double its total | I14: the booking's order gets a due part and a posting, no second line; a `fee` kind gets a `cancellation_fee` line |
+
+## Plan decisions (beyond the design)
+
+- **P1 — What waits, redrawn (M1, M2).** Loading waits for a card only when reading or using the money needs that card:
+  - Now: `company`, `number_series` (I10); charge and settlement of future bookings (I11).
+  - After Payments T2 and T3: `credit_balances`, `debts`, §7.4. A debt must be payable and writable off, and a merge of a profile with credit needs `ledger-profile-merge`.
+  - After Payments T7: `billing_documents`, closing the series.
+  - Until then: the file's `FormatFile.status` is `pending`.
+- **P2 — The coverage spec comes first.** I0 lands before anything else, so every later task, in this card and any other, fails on an unclassified table. A table named by the design that doesn't exist yet carries `until`, and the row fails when the table appears, forcing its card to decide.
+- **P3 — `bts_import` provisioning (M5).** In `docker/postgres/init/01-roles.sql`, in the same comment style as `bts_customer_erasure`:
+  ```sql
+  CREATE ROLE bts_import NOLOGIN NOBYPASSRLS;
+  GRANT bts_app TO bts_import;
+  GRANT bts_import TO bts_platform WITH INHERIT FALSE, SET TRUE;
+  ```
+  - The migration refuses to run without the role, as `20261031120000_customer_data` does.
+  - `PROVISION_ROLES` in `test/pglite-db.ts` and `ROLES` in `test/config/pg-global-setup.ts` gain it.
+  - An existing volume runs the three statements by hand, as the owner. I1 does this on the dev cluster before landing and gives the orchestrator the statements for the live copy's refresh.
+- **P4 — Grants (M4, M6, M20).** The migration revokes from `bts_app` first, then:
+
+  | Table | `bts_platform` | `bts_import` (own grants) | `bts_app` |
+  |---|---|---|---|
+  | `import_source` | all | `SELECT`, `UPDATE (archived_at, updated_at)` | `SELECT` |
+  | `import_batch` | all | `SELECT`, `UPDATE` | none |
+  | `import_external_ref` | all | `SELECT`, `INSERT`, `UPDATE` | `SELECT`, `DELETE`, `UPDATE (entity_id, updated_at)` |
+  | `imported_payment` | all | `SELECT`, `INSERT` | `SELECT`, `UPDATE (customer_profile_id, method_label, reference, updated_at)` |
+  | `import_tombstone` | all | `SELECT`, `DELETE` | `SELECT`, `INSERT` |
+  | `import_staging.row` | all | `SELECT`, `UPDATE` | `SELECT (batch_id, centre_id, entity_type, seq, external_id, target_id)`, `DELETE` |
+
+  `USAGE` on schema `import_staging` for all three. `app_enable_tenant_rls` applies to the staging table too; the catalog skips it because it reads only `public`. `app_import_advance_customer_number` is `EXECUTE` for `bts_import` only.
+- **P5 — The streaming archive (M13, M14, M15).**
+  - **Bytes unchanged:** `head | AES-256-GCM(gzip(NDJSON)) | tag`. `ARCHIVE_FORMAT_VERSION` stays 1, and an archive from before this task still restores (tested).
+  - **Export:** one REPEATABLE READ READ ONLY step, as today. `DECLARE … CURSOR` per table, `FETCH 1000`, written with backpressure through gzip and cipher to a temp file, hashed as it goes. Order: `meta`, `centre`, rows in catalog order, `account` records (known by then). The step ends; then `document_bytes` one at a time, `end`, tag. `store` renames the temp file when the manifest is written.
+  - **Restore, pass 1 (verify):** stream the whole file. Check size, sha256 and tag, count per table, check centre ids, collect the centre row, the accounts and the document keys. Nothing is used until the tag verified, which keeps the guarantee of `openArchive`.
+  - **Restore, pass 1b:** a second read writes document bytes, with the `written` bookkeeping as today.
+  - **Restore, pass 2:** the same one transaction, a third read. Rows come in catalog order and are inserted in the existing 1 000-row statements. A table with self-references is buffered for that table only, ordered through a `Map` keyed by the referenced columns. The tag is checked again at the end, inside the transaction, so a file that changed between passes rolls back.
+  - **Limits:** `DATA_JOB_STEP.timeout` and `DATA_JOB_STATEMENT_TIMEOUT` come from `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT` (Joi, today's values as defaults).
+- **P6 — What the CLI may reuse (M16, M17).**
+  - `SnapshotCoreModule` (`src/platform/snapshots/snapshot-core.module.ts`): `DataJobRunner`, `SnapshotService`, `RestoreService`, mapper, stores. `SnapshotsModule` imports it and adds the controllers and `DataJobBootSweep`, a provider holding only the `onApplicationBootstrap` of today.
+  - `SnapshotService.exportPreImport(centreId, accountId): Promise<string>` claims, inserts `pre_import`, awaits `runExport`.
+  - `RestoreService.restoreForImport(snapshotId, accountId): Promise<void>` is `create` without `PlatformActor` and `recordPlatform`, awaited instead of started. It audits through `recordAs(tx, centreId, change, ActorKind.import, accountId)`.
+  - `runExport` and `runJob` finish with `updateMany where { id, status: running }`. Zero rows means the api's sweep marked it, so the CLI stops with `INTERRUPTED`.
+  - `DataJobRunner.claim` and `assertNoRunningRestore` use `pg_try_advisory_xact_lock` and answer `DATA_JOB_RUNNING`. A blocking wait behind a commit's session lock would only time out as a 500. Pass 2 keeps the blocking `lockCentreData`.
+- **P7 — Opening postings (M3).** `src/sales/ledger/opening-postings.ts`, pure, builds `LedgerPosting` values with `actor { kind: import, staffId: null }` and `occurredAt = cutoverAt`: `importedChargePosting`, `importedSettlementPosting`, `openingCreditPosting`, `openingDebtPosting`, `deltaPosting`. The step calls `LedgerService.post` with the step's transaction. An order mixing past and future bookings gets one charge part for the future lines only, and only they post.
+- **P8 — The customer number sequence (M7).** The customers step begins by calling `app_import_advance_customer_number(p_max)` with the highest numeric number of up to 9 digits among this batch's staged rows, in one chunk's transaction. The function never moves the sequence back (`setval` under `GREATEST` of `last_value`, on the owner's rights). The closing step calls it again for re-runs. A restore doesn't lower it.
+- **P9 — One job per centre (M9).** Order in `commit`: the snapshot through `exportPreImport`, which claims with the transaction lock; then `SessionLock.run('centre-data:<id>', chunks)`. So any `claim` in the api answers 409 for the whole commit. Inside, `commit` compares `progress.runId` with its own per chunk, and a restarted run takes the id over, so a stale second process stops at its next chunk.
+- **P10 — Three more commands (M10).**
+  - `templates`: writes `docs/import/`; no database, like `adapt`.
+  - `archive-source --centre <slug> --source <label>`: sets `archivedAt`, deletes that source's tombstones, audit entry. No grant needed: it reads nothing about a person.
+  - `prelive --centre <slug>`: suspended → `prelive`, allowed only while a batch holds the centre (P11).
+  - `adapt` and `templates` dispatch before any Nest bootstrap, so they need no env and no database.
+- **P11 — What holds a centre (M11).** New `ImportBatch.wentLiveAt`, set by `golive` on every written, unreverted batch. A batch *holds* the centre when its status is `committing`, `committed` or `failed`, and `wentLiveAt` is null. Console reactivate answers 409 `IMPORT_IN_PROGRESS` while one holds, whatever its verification. A batch never written holds nothing. A forward fix after opening therefore means suspend, `commit`, `verify`, `golive`, through the same gate.
+- **P12 — Status changes from the CLI (M12).** The api's cache expires within 60 s.
+  - `stage` and `golive` print that the change reaches the public site within a minute. The runbook opens at 07:00 with `golive` at 06:30, so this costs nothing.
+  - `revert` suspends, then waits `IMPORT_STATUS_SETTLE_MS` (an injected constant, default 65 000, 0 in tests) before restoring, so no staff write from a cached `prelive` lands during the restore.
+- **P13 — Tombstones (M21, M22).**
+  - `tombstoneHash(key, centreId, sourceId, value)` is pure, in `src/import/tombstones/tombstone-hash.ts`, using `node:crypto` only.
+  - `PERSONAL_DATA_STEPS` becomes `useFactory: (config) => [...]`, with `new ImportPersonalData(config.importTombstoneKey)`. The step still imports no Nest.
+  - It runs **before** `CustomerPersonalData`, which clears the e-mail and the link.
+  - It writes, per unarchived source, one hash per `ExternalRef` of that source and one of the e-mail. No `ImportSource` means none.
+  - `check` tests ids against this source, and the e-mail against every unarchived source of the centre.
+- **P14 — Dependency-cruiser, exact additions (M24), beyond §15.5.** Each lands in the task that first needs it.
+  - `import-coverage-pure`: from `^src/import/coverage\.ts$` to `^(src/|generated|node_modules/)` (I0).
+  - `platform-db-private`: from-exception `src/import/db/` (I7).
+  - `platform-module-leaf`: from-exception `src/import/` (I7). New `import-platform-surface`: from `^src/import/` to `^src/platform/`, except `db/`, `snapshots/(snapshot-core\.module|snapshot\.service|restore\.service|archive|data-job\.runner)` (I7).
+  - `ledger-private` and `sales-public-surface` admit `ledger/opening-postings`. New `opening-postings-from-import`: from `^src/(?!sales/|import/)` to that file (I11).
+  - `pricing-public-surface` admits `price-lists/price-list.rules`; `booking-public-surface` admits `rules/booking-rules.validate` (I10).
+  - `merge-steps-inject-nothing` extends its `from` to `^src/import/merge/import-profile-merge\.ts$`, allowed `customer-desk/merge/profile-merge.port`, `prisma/prisma.client` (I12). `personal-data-steps-inject-nothing` already covers `customer-data/steps`.
+  - `no-orphans` and `knip.json`'s `entry` gain `src/import/cli/import.ts` (I2).
+- **P15 — QR tokens (M27).** Each booking chunk generates tokens in Node and passes them as an array parameter joined by ordinality to the staged rows. Never in staging, never the source's.
+- **P16 — Resume and the snapshot.** A re-run with `preImportSnapshotId` set and the batch `committing` or `failed` takes no new snapshot, or undo would restore a half-written state. A batch restored by `revert` returns to `dry_run_reported`, then `revert` sets `reverted`. `check` accepts `staged`, `dry_run_reported`, `failed` and `reverted`, so a corrected re-commit needs no new `stage` (§8.3) but always a new `check`.
+- **P17 — The rest of `src/` never reaches the tool.** `src/import/` is reached only by `src/cron/import-purge.ts`, the merge binding and the erasure binding. Platform-centres reads `ImportBatch` by Prisma, and the card and panel read refs and `ImportedPayment` by Prisma, so `import-module-leaf` holds.
+- **P18 — `prelive` guards.**
+  - `@Public()` routes carry no token, so `CentreGuard` answers them: 503 `CENTRE_SUSPENDED` when `prelive` and the route isn't `@AvailableWhenSuspended()`.
+  - `Access.kiosk()`: 503 in `prelive`. A kiosk is customers checking themselves in.
+  - Every other route goes through `AccessGuard`, after authentication and after `staff` and `grant` are read: 503 unless `staff` is set, or the caller is a two-factor platform admin with a live grant. A grant holder still reaches only `support: true` routes, otherwise the existing 404.
+  - A request with no token on a signed-in route stays 401.
+- **P19 — Staff need a way in (G-M1).** The prelive page has one quiet "Přihlásit se" link to `START_ROUTE`. Without it a new centre admin can't reach the grant screen. It belongs in the D1 drawing. A customer who signs in gets 503 from `/me`, and `IndexRedirect` shows the same prelive page rather than a generic error.
+- **P20 — Evidence before the fixture is complete.** Tasks before I9 use what they need from `canonical/`. `expected/` is finalised by I9 and extended by each commit task.
+
+### Required DTO fields and the fixtures they break
+
+| Field | Task | Fixtures to update |
+|---|---|---|
+| `CentreContextDto.prelive` | I6 | `web/src/test/mocks` centre context and the 2 files holding `suspended: false` |
+| `CustomerCardDto.importedAt` | I10 | customer-card mocks |
+| Panel DTO in `reception-booking.dto.ts`: `paidInSourceMinor` | I11 | reception-calendar fixtures, `BookingPanel.test.tsx` |
+
+`CentreStatusEnum.PRELIVE` and `CheckInMethod` `imported` (I1) widen unions: run `npm run generate-api && npm run ts:check` in `web/` before committing.
+
+## Phases
+
+"[x]" = depends on. At most 3 run at once; a free slot takes the next ready task. D1 can take any free slot.
+
+- **A:** I0.
+- **B:** I1 [I0] ∥ I2 [I0] ∥ I3.
+- **C:** I4 ∥ I5 [I2] ∥ I6 [I1].
+- **D:** I7 [I1, I3] ∥ D1.
+- **E:** I8 [I2, I7].
+- **F:** I9 [I5, I8].
+- **G:** I10 [I3, I9].
+- **H:** I11 [I4, I10] ∥ I12 [I10].
+- **I:** I13 [I6, I11, I12].
+- **J:** W1 [D1, I6, I11] ∥ G1 [I13].
+- **K:** QE1 [I13, W1], then `/wiki-sync` for what has landed and the orchestrator's live-copy refresh.
+- **L (waits):** I14 [I13, Payments T2, T3] ∥ D2 [Payments D3].
+- **M (waits):** I15 [I13, Payments T7].
+- **N (inside the passes card):** I16.
+- **O (waits):** QE2 [I14, I15, I16], G1 rerun, R1.
+
+The card itself: the orchestrator runs `/change-request` with the design's "Card update" before I0. It doesn't block I0.
+
+Tokens as calendar §12 (`tok`, `$ADMIN`, `$REC`), on the throwaway database. `$CLI` = `npm run import --`.
+
+## Tasks
+
+### I0 (api-dev): `IMPORT_COVERAGE`. Start: now, first
+
+- **Files:** `api/src/import/coverage.ts`; `api/test/import/coverage.e2e-spec.ts`; `api/.dependency-cruiser.cjs` (`import-coverage-pure`).
+- **Interface:** pure, no imports:
+  ```ts
+  type ImportTreatment = 'importable' | 'derived' | 'excluded'
+  interface ImportCoverageRow {
+    table: string                 // the @@map name
+    treatment: ImportTreatment
+    file: string | null           // canonical file; required when importable
+    reason: string | null         // required when excluded or derived
+    until: string | null          // the card whose migration creates this table
+  }
+  export const IMPORT_COVERAGE: readonly ImportCoverageRow[]
+  ```
+  Content: §14 row by row, in table names from `docs/erd.md`. `until: 'data-migration'` on the five import tables, `until: 'passes-memberships-vouchers'` on `Product`, `ProductPassItem`, `Pass`, `PassAllowance`, `PassUse`, `Membership`, `GiftVoucher`, `DiscountRule`, `DiscountCode`, `DiscountCodeRedemption`, `CodeAttempt`.
+- **Tests:** `coverage.e2e-spec.ts`, reading the catalog (`pg_class`, schema `public`, relkind `r`, excluding `_prisma_migrations`), not a list:
+  - `every table of the public schema has a row`, which also covers the non-RLS `centre` and `identity_user_account`;
+  - `every forced-RLS table has a row` through `tenantTableNames`;
+  - `a row with no until names an existing table`;
+  - `a row with until names a table that does not exist yet`: so the card that creates it must remove `until`;
+  - `importable has a file, excluded and derived have a reason`;
+  - `no table appears twice`.
+- **Evidence:** the suite run; then in the throwaway worktree add a dummy forced-RLS table migration, see the first test fail by name, and remove it.
+
+### I1 (api-dev): schema, ERD, roles, config, rules. Start: now, after I0
+
+- **Files:** `api/prisma/schema.prisma`; migrations, hand-timed in order: `*_import_enum_values` (`ALTER TYPE centre_status ADD VALUE 'prelive'`, `check_in_method ADD VALUE 'imported'`, alone, because a value can't be used in its own transaction), `*_import_tables` (generated plus hand SQL), `*_import_grants`; `docs/erd.md`; `docker/postgres/init/01-roles.sql`; `api/test/pglite-db.ts`; `api/test/config/pg-global-setup.ts`; `api/.dependency-cruiser.cjs` (the five rules of §15.5); `src/config/*` (Joi, `AppConfigService`), `api/.example.env`, `api/test/config/.env.test`; `src/audit/{audit.service.ts, log/audit-categories.ts, log/audit-log.enum.ts}` and the web's `auditLog.action.*` in cs and en; the exhaustive maps on `CentreStatus` and `CheckInMethod` (`platform-centre.mapper.ts`, `centre-context.mapper.ts`, `CentreStatusEnum`, the attendance mappers); `api/openapi.json`; `src/import/coverage.ts` (drop `until` on the five tables, add `ImportedPayment`, `ImportTombstone` treatment); `PERSONAL_DATA_MAP` rows (§10.3), with `test/customer-data/money-fixtures.ts` or `erasure-fixtures.ts` planting a row in each.
+- **Content:**
+  - §15.1 models plus `ImportSource`, `ExternalRef` from ERD diagram 6, and `ImportBatch.wentLiveAt` (P11). `ConsentRecord.importBatchId`. `ImportBatchStatus` without `validated` (M28). `ImportSystem` as approved. None in `SOFT_DELETE_MODELS`.
+  - Hand SQL: forced RLS on all five through `app_enable_tenant_rls`; schema and `import_staging.row` with its PK, index and policy (§5.2); P4's grants; `app_import_advance_customer_number` (P8); the index on `import_external_ref (centre_id, entity_type, entity_id)`.
+  - Config, per M25: `IMPORT_STORE_DIR`, `IMPORT_TOMBSTONE_KEY`.
+  - Audit: `AuditedEntity` `ImportBatch`; actions `ImportBatch.created|changed`.
+  - Nothing sets `prelive` yet, so a guard change can wait for I6.
+- **ERD:** §15.2's diagram, `Entities`, `Enums`, Choices numbered at landing (today's last is 97), the implementation-note replacements, `wentLiveAt`, and `ImportBatchStatus` without `validated`. Line 3 untouched.
+- **Tests:** `test/tenancy/tenancy-invariants.e2e-spec.ts`: RLS forced on all five, `import_staging.row` not in `tenantTableNames`. New `test/import/roles.e2e-spec.ts`: `bts_import lacks BYPASSRLS`; `bts_platform gains nothing from bts_app` (`has_table_privilege('bts_platform', 'document', 'UPDATE')` stays false, `audit_log_entry` DELETE stays false); `no import table reads as append-only` (`tenantTableNames`); `bts_app cannot insert import_external_ref or imported_payment, and cannot read staging's raw`; `bts_import inserts them`; the P4 table row by row. `test/pg/import-role.e2e-spec.ts` on the pg suite: a real `bts_platform` login runs `SET LOCAL ROLE bts_import`, which PGlite's superuser can't prove. `personal-data-map`, `coverage`, `AuditLogView.test.tsx`, `snapshots` green.
+- **Evidence:** the three role statements on the dev cluster, quoted. Throwaway DB migrated from empty, `prisma migrate diff` no drift, `npm run seed`, api boots, `GET /health`. psql: `\d import_staging.row`; `SELECT rolbypassrls FROM pg_roles WHERE rolname='bts_import'` false; as `bts_import` with another centre's `app.centre_id`, an insert into `import_external_ref` refused with 42501. `npm run depcruise`.
+
+### I2 (api-dev): the format and the row validator. Start: now, after I0
+
+- **Files:** `api/src/import/format/{format.ts, format.types.ts, files/*.ts, parse-money.ts, validate-row.ts, manifest.ts, render-templates.ts}`; `api/src/import/cli/import.ts` (`templates` only, P10); `api/package.json` (`"import"`); `api/knip.json`, `.dependency-cruiser.cjs` (P14); `docs/import/` (generated templates, cs and en field guide); `src/import/coverage.ts` file names.
+- **Interfaces:**
+  ```ts
+  interface FormatColumn { name: string; type: ColumnType; required: boolean | 'future' }
+  interface FormatFile {
+    file: string; entityType: string; stage: 'A'|'B'|'C'|'D'|'E'|'F'
+    importClass: 'M'|'S'|'future-M-past-S'; naturalKey: string[] | null
+    status: 'ready' | 'pending'; waitsFor: 'payments'|'passes'|'p4'|null
+    columns: FormatColumn[]
+  }
+  export const FORMAT_FILES: readonly FormatFile[]           // §3.3 order, §13's reserved names pending
+  validateRow(file, row, ctx: { currency }): { normalized, problems: RowProblem[] }
+  validateManifest(json): { manifest, problems }
+  parseMoney(text, decimals): number | RowProblem            // no floats
+  renderTemplates(): Map<string, string>
+  ```
+  Pure per `import-format-pure`. Timezone reading sits in `src/import/check/` (I9), because `local-time-only-in-catalogue` keeps `@date-fns/tz` out; here an instant only has its shape checked. Status: `pending` for `credit_balances`, `debts`, `billing_documents`, `products`, `discount_codes`, `passes`, `memberships`, `gift_vouchers`, and §13's `persons`, `booking_participants`, `due_parts`.
+- **Tests:** `test/import/format.e2e-spec.ts`: every type rule, by table; `unknown column refused`, including `password_hash` and `card_token`; `BOM tolerated`; `money: 1234.50, too many decimals, comma, negative, 0.1+0.2 stays exact`; `currency column that differs is a blocker`; `only customers is required`; `docs/import equals renderTemplates()`; `every importable coverage row names a FORMAT_FILES file, and every file has a row` (extends `coverage.e2e-spec.ts`).
+- **Evidence:** `$CLI templates` with no env file and no database, then `git diff --exit-code docs/import`.
+
+### I3 (api-dev): streaming snapshot and the core module. Start: now, needs nothing
+
+- **Files:** `src/platform/snapshots/{archive.ts, snapshot.service.ts, restore.service.ts, data-job.runner.ts, data-job-boot-sweep.ts, snapshot-core.module.ts, snapshots.module.ts, store/snapshot-store.ts, store/filesystem.driver.ts}`; config for the two limits (P5); `test/platform/snapshots.e2e-spec.ts`, new `test/pg/snapshot-streaming.e2e-spec.ts`.
+- **Interfaces:** P5, P6. `sealArchive` and `openArchive` give way to `ArchiveWriter` and `readArchive(stream, key): AsyncIterable<ArchiveRecord>` with a final tag check. `SnapshotStore` gains `openWrite`, `commitWrite(manifest)`, `openRead`, and drops what nothing uses (knip). `RestoreService.consentsAfter` excludes `source: imported` (§8.3).
+- **Tests:**
+  - Existing `snapshots` and `restore-erasure` suites green, unchanged in meaning.
+  - `an archive sealed the old way still restores`, using a buffer-based seal kept in the test.
+  - `a tampered byte fails before anything is written`; `a file changed between the passes rolls back` (driver wrapper).
+  - `accounts after rows still remap`.
+  - `self-referenced rows insert in order`, 20 000 `customer_profile` rows with merges, under a time budget.
+  - `imported consents do not carry across a restore`; `a later desk consent still does`.
+  - `claim answers DATA_JOB_RUNNING at once while the lock is held` (pg list).
+  - `the boot sweep runs only with SnapshotsModule`; `a snapshot marked by the sweep does not become ready`.
+  - `export and restore stay bounded in memory` on `test:e2e:pg` with generated rows: peak RSS sampled during the run stays under a stated limit at two sizes, not growing with row count.
+- **Evidence:** on a throwaway DB, `npm run seed:volume`, then generated rows up to 3 M: export and restore through the platform routes, with timing and peak RSS reported, and counts equal. `GET` the snapshot row: `ready`. Name the exact numbers; G1 uses them.
+
+### I4 (api-dev): imported line kinds. Start: now, needs nothing
+
+- **Files:** `src/sales/orders/order-lines.ts` (`PRICE_LINE_KINDS` gains `imported`, so `TOTAL_LINE_KINDS` follows); new `test/sales/imported-lines.e2e-spec.ts`.
+- **Tests:** rows planted directly, with `postFixtureLedger`, in `origin: imported`: `total reads the source amount` in `calendar.mapper`, `arrivals.mapper`, `reception-booking.mapper`, `my-bookings.mapper`, `customer-bookings.reader`, `booking-mail.source`, `coverage-courts`, `payment-reason.source`; `a move reverses the imported line` (`reversal` negative, total right, due part right); `a cancel writes the charge share down`; `currentPriceLines returns it, on its revision`; `history with imported lines and no account owes 0`; `fees stay out of the benefit report` still green; `an imported fee debt line reads with its own label through originOf`. §20's case 2.
+- **Evidence:** throwaway DB, one imported future booking planted by SQL: `curl` its panel as `$REC` shows the source amount as total; `POST …/cancel`; psql: entries balance.
+
+### I5 (api-dev): `adapt` and the fixture. Start: now, after I2
+
+- **Files:** `src/import/adapt/{adapt.ts, profile.ts, read-source.ts}`; `src/import/cli/import.ts`; `api/package.json` (three dependencies); `api/test/fixtures/import/fake-centre/{source/, profile.json, canonical/, expected/, defects.md}`; `test/import/adapt.e2e-spec.ts`.
+- **Content:**
+  - §3.2: file and sheet, encoding, delimiter, decimal comma, date formats, column mapping or fixed value, value maps. Streaming. Refuses an unmapped value and an oversized file. No transform function until a real source needs one.
+  - The fixture is exactly §17.1: invented centre "Sportovní areál Testov", XLSX plus Windows-1250 `;` CSV, about 300 customers and 3 000 bookings, one deliberate defect per §6 code named in `defects.md`, and all of §17.1's cases.
+- **Tests:** `adapt.e2e-spec.ts`: `fixture source becomes canonical exactly`; `unmapped value refused, naming file, row and column, no value`; `a password column in the source never leaves adapt`; `corrupt XLSX fails cleanly`; `oversized file refused`; `path traversal in a named file refused`. `canonical` passes `validateRow` except the listed defects.
+- **Evidence:** `$CLI adapt --profile test/fixtures/import/fake-centre/profile.json --in …/source --out <tmp>` with no database, then `diff -r <tmp> …/canonical`.
+
+### I6 (api-dev): `CentreStatus.prelive` in the api. Start: now, after I1
+
+- **Files:** `src/tenancy/centre.guard.ts`; `src/auth/authorization/access.guard.ts`; `src/centre/{centre-context.dto.ts, centre-context.mapper.ts}`; `src/platform/centres/platform-centres.service.ts`, `platform-centre.dto.ts`, mapper; `src/common/dto/error.dto.ts` (`IMPORT_IN_PROGRESS`); web copy for the code; `api/openapi.json`; web fixtures.
+- **Interfaces:** P18. `CentreContextDto.prelive: boolean`. `summary()` gains `prelive`. The list filter accepts it. `setStatus(active)` calls `assertNoImportHolds(tx, centreId)` (P11), after the existing asserts; from `prelive`, reactivate is refused, and suspend works. No DTO or route can set `prelive`.
+- **Tests:** `test/tenancy/prelive.e2e-spec.ts`, §17.3: `public route 503, allowlist passes` (`centre-context`, `files`, `health`); `customer token 503 on signed-in and optional routes`; `a guest on a signed-in route 401`; `this centre's staff pass`; `another centre's staff 503`; `platform admin with no grant 503`; `with a live grant, support routes pass and others 404`; `kiosk 503`. `test/platform/centres.e2e-spec.ts`: `reactivate refused while a batch holds, verified or not`; `a never-written batch holds nothing`; `a batch through golive holds nothing`; `reactivate of prelive refused`; `no route sets prelive`; support request allowed in `prelive`, still refused when suspended. Route inventory: `nothing under import`. **Jobs:** `test/import/prelive-jobs.e2e-spec.ts`: booking-complete, holds, reminders, student status, anonymise, notifications-send each skip a `prelive` centre, row counts unchanged.
+- **Evidence:** throwaway DB, one centre set `prelive` by SQL. `curl` as `$ADMIN` of it: `GET /reception/...` 200; as `test-customer`: `GET /me` 503 `CENTRE_SUSPENDED`; anonymous `GET /centre-context` 200 with `prelive: true`; platform `POST …/reactivate` 409.
+
+### D1 (orchestrator or web-dev): G-M1–G-M5. Start: now
+
+- **Files:** `docs/html/files/mockups.html` only, with `data-gap` ids.
+- **Content:** §18, with P19's sign-in link on G-M1: `screen-centre-prelive`; the staff banner; the "Před spuštěním" chip and row menu; the panel's "Zaplaceno ve starém systému" line; "Importovaný profil · od {date}" as one caption. Phone and desktop, light and dark.
+- **Accept:** every state has a labelled frame. Screenshots read by the drawer.
+
+### I7 (api-dev): CLI skeleton, `ImportDb`, the grant. Start: now, after I1, I3
+
+- **Files:** `src/import/cli/{import.ts, import-cli.module.ts, import-cli.task.ts, args.ts, commands.ts}`; `src/import/db/{import-db.service.ts, import-db.module.ts}`; `src/import/grant/import-grant.service.ts`; `src/import/audit/import-audit.ts`; `.dependency-cruiser.cjs` (P14); `test/import/cli.e2e-spec.ts`, `test/import/grant.e2e-spec.ts`, `test/import/tenancy.e2e-spec.ts`, `test/pg/import-db.e2e-spec.ts`.
+- **Interfaces:**
+  ```ts
+  ImportDb.step<T>(centreId, fn: (tx: TenantTx) => Promise<T>): Promise<T>
+  // PlatformDb.run, then SET LOCAL ROLE bts_import, set_config('app.centre_id', …, true), statement timeout
+  ImportGrantService.assertLive(tx, centreId, grantId): Promise<{ grantId, granteeAccountId }>
+  // activeSupportGrantWhere, of this centre, grantee not null
+  importAudit(tx, centreId, batchId, action, counts)  // AuditService.recordAs, ActorKind.import
+  ```
+  `src/import/cli/import.ts` uses `runTask(ImportCliModule, ImportCliTask)` for database commands. The module imports `SnapshotCoreModule`, never `AppModule` or `SnapshotsModule`. `args.ts` parses by a table, and an unknown command or flag exits non-zero, listing commands. Commands not yet built say so.
+- **Tests:** `cli.e2e-spec.ts`: `booting ImportCliModule leaves a running snapshot row running` (§20 case 8); `unknown command exits non-zero`. `grant.e2e-spec.ts`, §17.3: no grant, expired, revoked, declined, another centre's, grantee erased; each refused. `tenancy.e2e-spec.ts`: `a row of another centre is refused by RLS` (§4's wrong row), for one table of each kind; `a step never leaves bts_import set after commit`. `import-db.e2e-spec.ts` (pg list): role switch on a real login; `current_user` is `bts_import`.
+- **Evidence:** throwaway DB. Request a grant with `POST /platform/centres/:id/support-requests`, approve it as the centre admin. `$CLI` with a harmless command that calls `assertLive`, then with a revoked grant: refused. psql: the `AuditLogEntry` shows `actor_kind import`, counts only, and the centre admin's `GET /audit-log` lists it.
+
+### I8 (api-dev): `stage`. Start: now, after I2, I7
+
+- **Files:** `src/import/stage/{stage.service.ts, staging-writer.ts}`; `src/import/files/{import-file.store.ts, import-files.module.ts}`; `.dependency-cruiser.cjs` (`snapshot-store-private`, with its one-line reason); `test/import/stage.e2e-spec.ts`.
+- **Interfaces:** `StageService.run({ centreSlug, sourceLabel, grantId, dir }): Promise<{ batchId, counts }>`. Creates or finds `ImportSource` by label; creates `ImportBatch` `staged` with `supportGrantId`, `startedByAccountId`, `cutoverAt`. Stores each file encrypted through P5's writer in `IMPORT_STORE_DIR`, with its sha256. Streams each CSV in chunks of 2 000 through `jsonb_populate_recordset` on the platform client; `target_id` uuid v7 in Node. Moves an `active` centre with no bookings to `prelive`, with an audit entry and P12's message. Refuses an unknown or unexpected file before writing.
+- **Tests:** `stage.e2e-spec.ts`: `every row tagged with centre and batch`; `no row of a live table changes` (count of every forced-RLS table before and after); `a centre with bookings stays as it was`; `active with no bookings becomes prelive`; `refused without a grant`; `a CSV with an unknown column stores nothing`; `the stored file is encrypted and round-trips`; `no value in the log` (canary); `CSV injection-like and =1+1 ids stored as text`.
+- **Evidence:** `$CLI stage --centre <slug> --source fake --grant <id> --dir …/canonical` on the throwaway DB. psql: staged counts per entity; the file under `IMPORT_STORE_DIR` holds no fixture name (`grep -c` on the raw bytes).
+
+### I9 (api-dev): `check` and the report. Start: now, after I5, I8
+
+- **Files:** `src/import/check/{check.service.ts, row-pass.ts, cross-row.sql.ts, plan-pass.ts, instants.ts, phones.ts, codes.ts}`; `src/import/report/{report.service.ts, messages.ts, sheets.ts}`; `src/import/tombstones/{tombstone-hash.ts}`; `src/customer/phone.ts` untouched, wrapped in `phones.ts` (§5.2); fixture `expected/`; `test/import/check.e2e-spec.ts`, `test/import/report.e2e-spec.ts`.
+- **Interfaces:** `CheckService.run(batchId): Promise<{ reportSha8, skipCount, blockerCount }>`. Passes per §5.2. Writes `plan`, `problems`, `checksum`, `normalized`; voucher codes become hash and last four in the same pass (§3.3). Status `dry_run_reported`, `reportSha256`, `checkedAt`, `counts`, the schema fingerprint in `counts`. `check` accepts the statuses of P16.
+- **Content:** every §6 code, plus `CUSTOMER_NUMBER_TAKEN` (M8), `ACTING_STAFF_UNKNOWN`, `FILE_NOT_LOADABLE_YET` (warning at check, refusal at commit, for a `pending` file with rows). §10.1's e-mail grouping happens here, not at commit (§20 case 4). Group membership overlaps per §7.6. §5.3's plan against refs, tombstones (P13) and live rows; tombstone counts carried with no detail. All six sheets, in cs and en by the centre's default language, string cells only, as a `Document` (`import_report`, `internal`, `retainUntil` 120 days) and in the working directory. `pending` files report their totals on the Money sheet.
+- **Tests:** `check.e2e-spec.ts`: `every code: severity, row, copy`, driven by `defects.md`; `no live table changes`; `report sha stable`; `class M can never be a skip`; `open money is never a skip`; `DST: a missing local time blocks, an ambiguous one warns`; `a file naming another centre's uuid finds nothing`; `voucher codes absent from staging after check`; `a pending file with rows reports its totals`; `After go-live counts`. `report.e2e-spec.ts`: `sheets in cs and en`; `canary: no fixture name, e-mail or phone in the XLSX or the logs`; `no formula cell, =1+1 stays text`; `corrupt report dir fails cleanly`.
+- **Evidence:** `$CLI check --batch <id>`. Open the XLSX with `exceljs` in a throwaway script and read each sheet critically; quote the Summary verdict. `grep` the file for three fixture names: none. Row counts of live tables unchanged, quoted.
+
+### I10 (api-dev): commit engine, config and people. Start: now, after I3, I9
+
+- **Files:** `src/import/commit/{commit.service.ts, chunks.ts, preconditions.ts}`; `src/import/steps/{import-steps.ts, step.types.ts}` and a file per step: `centre-settings`, `company`, `number-series`, `activities`, `resources`, `add-ons`, `opening-hours`, `customer-groups`, `price-lists`, `benefit-providers`, `customers`, `consents`, `customer-notes`, `group-memberships`; `src/booking/rules/booking-rules.validate.ts` (M18) with `booking-rules.dto.ts` or service calling it; `src/customer-desk/card/{customer-card.dto.ts, customer-card.mapper.ts, customer-card.service.ts}` (`importedAt`); `.dependency-cruiser.cjs`; `api/openapi.json`; web fixtures.
+- **Interfaces:**
+  ```ts
+  interface ImportStep {
+    entityType: ImportEntityType; file: string
+    commit(tx: TenantTx, ctx: StepContext, fromSeq: number, toSeq: number): Promise<StepCounts>
+    verify(tx: TenantTx, ctx: StepContext): Promise<ReconciliationLine[]>
+  }
+  export const IMPORT_STEPS: readonly ImportStep[]      // §3.3 order; check logic stays in I9's passes
+  CommitService.run({ batchId, reportSha8, acceptSkips }): Promise<void>
+  ```
+  Preconditions §8.1, plus P16, P9 and `FILE_NOT_LOADABLE_YET` with the §7.7 sentence. Chunks of 10 000 with `synchronous_commit` off. One `INSERT … SELECT` per table, plus `ExternalRef`, plus `progress`, in one transaction. A spec pins that `IMPORT_STEPS` matches `FORMAT_FILES` where `status` is `ready`.
+- **Content:** §3.4; adopt then create; created activities, resources and groups archived; price lists draft through `validatePriceListBody`; §10.1, §10.2, P8; one `self` person per profile; acting staff on notes and blocks; `anonymised_at` rows with the fixed label; §10.3's consent table; re-run rows of §5.3 for what's in this task.
+- **Tests:** `commit-config.e2e-spec.ts`: `adopt by natural key`; `created items land archived, price lists draft`; `an invalid late-cancel rule blocks at check`; `company and number_series load`, `nextNumber never lowered`. `commit-people.e2e-spec.ts`: `a self person each`; §10.1 row by row (`family mailbox`, `same-person duplicate adds up`, `adopts a live profile with an account, nothing overwritten`, `a phone never matches`); `number kept and searchable`; **`a blank number never collides with a later imported 100005`** (M7); `a live number held by someone else blocks`. `claim.e2e-spec.ts`: §17.2. `consent.e2e-spec.ts`: §10.3 row by row, `a sign-up after import wins`. `rerun.e2e-spec.ts`: `an identical re-run writes nothing` (row counts and `updated_at`), `a claimed profile is untouched`, `an edited config stays ours`. `resume.e2e-spec.ts`: `a failure injected per step resumes to the same state as an uninterrupted run, row for row`; `a resume takes no second snapshot`; `a stale second process stops at its next chunk`. `no-side-effects.e2e-spec.ts`: `outbox empty`; `zero Keycloak calls through MSW`. `commit refuses`: `pending file with rows`, `stale report sha`, `wrong skip count`, `active centre`, `no grant`, `schema changed since check`. `test/customer-desk/customer-card`: `importedAt`, role and another-centre cases.
+- **Evidence:** `$CLI commit --batch <id> --report <sha8> --accept-skips <n>` then run it again: second run's counts all zero, `updated_at` unchanged, quoted. `curl` as `$REC`: the card of an imported customer, by old number through `POST /customers/search`. Mailpit: no message.
+
+### I11 (api-dev): bookings, visits, past payments, future postings. Start: now, after I4, I10
+
+- **Files:** `src/import/steps/{bookings.ts, visits.ts, past-payments.ts, booking-mapping.ts}`; `src/sales/ledger/opening-postings.ts`; `.dependency-cruiser.cjs`; panel DTO, mapper and service in `src/booking/desk/`; `api/openapi.json`; web fixtures.
+- **Content:**
+  - §8.1 entire: the mapping table; `Order` when new, one `imported` line, a charge part only for a future booking, one participant, one event, tokens per P15, null trace and staff. The archived no-tier policy for history; the centre's current version for future.
+  - **Future postings in the step's transaction (P1, P7):** charge T, then `imported_settlement` S per part and booking. No posting of any kind for history (§7.1).
+  - §5.3's booking rows and `fullExport` deletion, with the difference posted through `deltaPosting`.
+  - `paidInSourceMinor` from `ImportedPayment` by order.
+  - `§7.4` isn't here: until I14 a refund above 0 stays `unsupported`, and a test pins that.
+- **Tests:** `commit-bookings.e2e-spec.ts`, §17.2 and:
+  - every row of §8.1's mapping; `a past upcoming and a future played block at check`;
+  - **`a history row owes 0 and writes no due part`** (§20 case 1); `no booking without a participant`;
+  - `a future imported booking checks in and writes attendance`; `blocks a native booking, 23P01 → 409`; `history does not block`;
+  - `a paid future booking reads paid through settledByBooking`; `unpaid reads owed at ends_at`; `a mixed order posts only its future lines`;
+  - `move and cancel post natively on imported lines`; `history update and delete refused for bts_import`; `no limitStrike`; `no qr token equals a source value, none in staging`.
+  - `rerun.e2e-spec.ts` additions: `a changed future booking posts the difference, one status_changed event, no mail`; `played by the final load stays imported, completed`; `deletion inference only under fullExport`.
+  - `ledger`: `every transaction sums to 0`; `the equity identity holds for future settled`.
+  - `test/booking/...panel`: `paidInSourceMinor`, role, another centre's 404. `visits`: `Attendance method imported`.
+- **Evidence:** `$CLI commit`, then `curl` as `$REC`: a future imported booking's panel (paid, total), `POST` check-in, attendance row quoted; a past booking's panel with "paid in source"; psql: `SELECT sum(amount_minor) FROM ledger_entry` = 0; `SELECT count(*) FROM notification_outbox` = 0.
+
+### I12 (api-dev): erasure, merge, purge, archive. Start: now, after I10
+
+- **Files:** `src/customer-data/steps/import-personal-data.ts`, `personal-data-steps.module.ts`, `personal-data-map.ts`; `src/import/merge/import-profile-merge.ts`, `src/customer-desk/merge/profile-merge.module.ts`; `src/import/cron/{import-purge.task.ts, import-cron.module.ts}`, `src/cron/import-purge.ts`; `src/import/source/archive-source.ts`; deployment config for the daily entry (§12) if the repo holds one, else a running note and open question; `.dependency-cruiser.cjs`.
+- **Content:** P13; §10.3's table; §10.4; §12's retention, batched deletes. The purge clears `reportDocumentId`, then deletes the report's row and bytes (M19), and sets `purgedAt`. A failure on one batch continues and exits non-zero. Counts only in logs.
+- **Tests:** `erasure.e2e-spec.ts`, §17.2: `not back by id`, `not back by e-mail with a new id`, `not back under a new source label` (M22), `refs gone, staging rows gone`, `tombstones hold no plain value` (GDPR canary extended), `merged duplicates`, `restore then re-import`, `archive removes tombstones`, `no ImportSource, no tombstone`. `test/customer-data/erasure-canary`, `export-canary`, `personal-data-map` green with the new rows; `imported_payment` in the customer's copy. `merge.e2e-spec.ts`: `refs and payments re-pointed`, `a re-run upserts into the survivor`, `preview equals merge counts`. `purge.e2e-spec.ts`: `staging, file, report by date`, `other batches untouched`, `reportDocumentId cleared first`, `one failure continues and exits non-zero`.
+- **Evidence:** on the throwaway stack, erase an imported customer through `POST` as `$ADMIN`; `$CLI stage` plus `check` again: count line "{n} lidí…" in the XLSX, no row written. `node dist/cron/import-purge.js` with a date moved back on one batch.
+
+### I13 (api-dev): `verify`, `revert`, `golive`. Start: now, after I6, I11, I12
+
+- **Files:** `src/import/verify/{verify.service.ts, reconciliation.ts}`; `src/import/revert/revert.service.ts`; `src/import/golive/golive.service.ts`; `src/import/cli/commands.ts`; `docs/import/runbook.md`; `src/import/report/sheets.ts`.
+- **Interfaces:**
+  - `verify`: §8.4's table through each step's `verify`, a sheet appended to a new report version, `reconciliation`, `verifiedAt` only when every difference is 0. 20 random source ids, per §8.4, printed ids only. Money lines for `pending` files read "not loaded in this release".
+  - `revert`: grant first, then the window check, then suspend if `prelive`, P12's wait, `restoreForImport`, `assertErasuresReapplied`, `reverted`, back to `prelive`, audit. Window: no `AuditLogEntry` with `entityType 'Centre'`, this `entityId`, `newValues.status = 'active'`, later than the snapshot's `createdAt`. That entry may have a null `centre_id`, so it is read on the platform client.
+  - `golive`: §8.6's gate; `--drop-pending` (outcome `stale`); `--confirm`; status `active`; `wentLiveAt`; a `Centre` audit entry through `recordAs` with `ActorKind.import`.
+  - `prelive`, per P10.
+- **Tests:** `verify.e2e-spec.ts`: `a clean run is all zero`; `a row tampered after commit is caught`, per check. `revert.e2e-spec.ts`: `state equals the snapshot`; `refused after active`; `reverted recorded, staging kept, re-check then re-commit works`; `an adopted profile loses the import's consents`; `refused with no grant`; `an expired snapshot refuses`. `golive.e2e-spec.ts`: each gate item refuses alone (`no verifiedAt`, `a difference`, `future booking on an archived resource`, `activity with no published list`, `pending outbox`, `held booking`); `--confirm required`; `after golive reminders are the expected set` and `the report's after-go-live counts equal what then happens` (`no-side-effects`).
+- **Evidence:** the full sequence on a throwaway centre with outputs quoted: `adapt`, `stage`, `check`, `commit`, `verify`, `golive --confirm`; then a second centre: `commit`, `revert`, psql counts equal the snapshot's manifest. Route answers per role before and after `golive`.
+
+### W1 (web-dev): `prelive` and the small reads. Start: now, after D1, I6, I11
+
+- **Files:** `web/src/centre/{boot.ts, BootFallbackView.tsx, CentrePreliveView.tsx}`; `web/src/app/{CustomerLayout.tsx, IndexRedirect.tsx, StaffLayout.tsx, PreliveBanner.tsx}`; `web/src/features/platform-centres/{CentresView.tsx, CentresTable.tsx, CentreRowMenu.tsx, CentreStatusAction.tsx, centre.format.ts}`; the panel and card components; `web/src/i18n` cs and en; `docs/testing-guide.md`.
+- **Content:** G-M1–G-M5. `prelive` boots as `ok`, so staff routes render; `CustomerLayout` renders the prelive page in place of its outlet (P19). The console row shows the chip, menu Suspend only. Effective fidelity strict; the 8-item checklist per screen; assert `--mui-*` on the banner.
+- **Tests:** vitest on `boot`, `CustomerLayout`, `IndexRedirect` with 503, `StaffLayout` banner, `CentresTable`, the panel line, the card caption, cs and en.
+- **Evidence:** Playwright with Chrome, real login, centre set `prelive` on the throwaway DB. Anonymous: G-M1. `$ADMIN`: staff app with banner, **no 503 in the network log on any staff screen walked** (calendar, customers, settings), because a staff screen calling a `@Public()` route would fail here. Customer: prelive page. Console: chip. Then panel and card on imported data. 375 px and desktop, light and dark.
+
+### G1 (api-dev): performance gate. Start: now, after I13
+
+- **Files:** `api/scripts/generate-import-fixture.mjs` (seeded; only the script is committed). Results as a running note, then §11 and `docs/import/runbook.md`.
+- **Content:** §11's table on dev compose PostgreSQL, a dedicated throwaway database, 20 000 / 500 000. Report measured numbers per step, RSS, NFR-1 and NFR-2 after `ANALYZE`, another centre's calendar during `commit`, and the audit log screen with 500 000 past `booking_event` rows. Rerun after I14 for the ledger share.
+- **Accept:** a miss is investigated and written up before the first live centre; it blocks no other task.
+
+### QE1 (quality-engineer): real stack, everything but open money. Start: now, after W1
+
+- **Content:** full `node scripts/verify.mjs` and `test:e2e:pg` once. §17.4 on the real stack, a throwaway centre by PLT-1, grant approved in the browser. Reception finds an imported customer by old number and name, sees history read-only, checks in a future imported booking. A new Keycloak user with a fixture e-mail signs up through Mailpit verification, gets "we found your profile", sees bookings, **with no duplicate at the desk**. Mailpit shows only that verification. `$CLI revert` on a second run.
+- **Regression:** `e2e/web/specs/data-migration.spec.ts`, authored by QE. It runs its CLI steps through a helper on the shard's own database.
+- **Then:** `/wiki-sync` for what has landed; the orchestrator refreshes the live copy, adding the role first (P3).
+
+### I14 (api-dev): credit and debts, refund to credit. Waits: Payments T2, T3
+
+- **Files:** `src/import/steps/{credit-balances.ts, debts.ts}`; `src/sales/ledger/opening-postings.ts`; `src/sales/refunds/*` (§7.4; the walk gains a step for `imported_settlement` money with `paymentId` null, target forced to credit, `accepted` at once); `src/import/format/files/{credit_balances,debts}.ts` (`ready`); `src/import/verify/reconciliation.ts`; cancel preview DTO (one line reason, G-M6).
+- **Content:** §7.2's two rows and the delta rule; M30. `verify` to the crown and per account. A tombstoned person's credit as one figure (§10.3).
+- **Tests:** `money.e2e-spec.ts`, §17.2: `zero credit posts nothing`; `negative refused at check`; `each §7.2 row and the identity`; `a past order owes nothing`; `an imported debt counts in owedPastDue, blocks online booking, can be paid and written off`; `a delta while only opening entries`; `a delta refused once spent or paid`; `refund of an imported settlement goes to credit, Refund.paymentId null, accepted`; `a booking paid partly imported, partly native refunds each its own way`; `erased person's credit is one figure and reconciles`; `credit survives a merge onto the survivor`. `commit refuses` loses those two files.
+- **Evidence:** `$CLI` sequence on fixture with credit and debts; `curl` as `$REC`: customer's credit and debt; cancel an imported paid booking: refund to credit; `$CLI verify` all zero. psql: `migration_equity` balance equals the identity.
+
+### D2 (orchestrator or web-dev): G-M6. Waits: Payments D3
+
+The cancel dialog's refund line for an imported prepaid booking, drawn with Payments' G-P3. W-side implementation goes in I14's follow-up or Payments W2, whichever lands later, as one line and one `t()` key.
+
+### I15 (api-dev): billing documents, closing the series. Waits: Payments T7
+
+- **Files:** `src/import/steps/{billing-documents.ts, closing.ts}`; format file `ready`; path-traversal guard on `billing_pdfs`.
+- **Content:** §3.3 stage F: `BillingDocument` keeps its source number, no series, no order (ERD). `Document` `invoice_pdf` or `receipt_pdf` with bytes through `DocumentBytes`. Closing sets `nextNumber` above the highest imported of the same pattern (§7.6) and advances the customer sequence again (P8).
+- **Tests:** `billing-documents.e2e-spec.ts`: `number kept`; `path traversal refused`; `oversized PDF refused`; `series next above the imported`; `re-run writes nothing`; `restore keeps the higher value`; `document in the customer's copy`, `erased per retention`.
+- **Evidence:** `$CLI` on fixture; `curl` a document as `$ADMIN`.
+
+### I16 (owner: the passes-memberships-vouchers card): its steps. Binding, §7.7
+
+Not scheduled here. That card's plan cites §7.7 and carries `products`, `discount_codes`, `passes`, `memberships`, `gift_vouchers`, their merge, erasure and coverage rows, pass value postings, and removes `until` from its coverage rows, which its own migration forces (P2). The `credit` card carries spending, expiry from `as_of` and the erasure blocker for imported credit, nothing in the format.
+
+### QE2 and R1: Waits: all above
+
+- **QE2 (quality-engineer):** full gate; §17.4 with credit, debts, passes, vouchers; the regression spec extended.
+- **R1 (operator):** §8.7's runbook, cutover style, on a test environment (XC-22) with the full-size set, including `revert`. **Tooling is "ready" only when this passes** (XC-27). Stays with the owner and hosting if no such environment exists yet.
+
+## Owner handoffs (nothing here blocks the build)
+
+- **Lawyer, before the first live migration:** tombstones and dated marketing consents (§16 item 2); the fallbacks are written.
+- **Processing contract:** spec §11 item 10 now blocks the first migration too.
+- **First real file:** spec §11 item 11; the first mapping profile is written from it. The agreed channel for receiving it (§22).
+- **Hosting:** provisioning `bts_import` (P3's statements, including `WITH INHERIT FALSE, SET TRUE`), `IMPORT_TOMBSTONE_KEY`, `IMPORT_STORE_DIR`, the daily `import-purge`, a deploy freeze during a commit, `ImportFileStore` on object storage.
+
+## Review Focus
+
+§20 lists what reviewers check against the design. These are failure modes the code implies but the design's tests don't exercise; each test is in the owning task above.
+
+1. **The membership grant (I1).** Without `INHERIT FALSE`, `bts_platform` silently regains rights on `document` through `bts_import` → `bts_app`. Nothing fails until a test reads `has_table_privilege`. And `SET ROLE` works on PGlite whatever the grants say, so only the pg suite proves it.
+2. **A new import table reading as append-only (I1).** The restore would skip deleting it, and `revert` would then fail on an FK, only on a real revert.
+3. **The blank customer number (I10).** The collision appears only when a blank row's chunk precedes a high imported number, and the fixture must hold exactly that order.
+4. **A resume taking a new snapshot (I10).** Undo would then restore a half-written centre, and nothing looks wrong until someone needs it.
+5. **Authenticated before used (I3).** Streaming tempts a reader into inserting rows before the tag. A tampered archive must fail with nothing written, and a file swapped between passes must roll back.
+6. **The sweep's `failed` overwritten (I3).** An api restart during a CLI export, then `ready` on top. Conditional update, tested.
+7. **Quadratic self-references (I3).** Passes on any small test; only 20 000 rows show it.
+8. **`imported_settlement` without entries by booking (I11).** Posted only at order level, `settledByBooking` reads 0 and a paid booking shows unpaid. Each entry names part and booking.
+9. **A mixed order (I11).** One past, one future booking: the due part and charge cover the future share only, or history becomes a debt (§20 case 1) by another route.
+10. **`prelive` on `@Public()` (I6, W1).** No token reaches those routes, so `AccessGuard` can't tell staff from anyone. A staff screen calling one fails only in `prelive`, which is why W1's evidence reads the network log.
+11. **The gate skipped through the console (I6).** A suspended centre with a verified batch must still refuse reactivate (P11).
+12. **A stale cache around a restore (I13).** `revert` without the wait lets a staff write from a cached `prelive` land during the restore.
+13. **The tombstone written too late (I12).** After `CustomerPersonalData` the e-mail is gone, so the step order is load-bearing, also in `ErasureReapplyService`.
+14. **A report that isn't deleted (I12).** `internal` documents aren't in any existing sweep.
+15. **The session lock on the wrong side of the snapshot (I10).** Taken before `exportPreImport`, its `claim` meets the CLI's own lock and refuses every commit on real PostgreSQL, while PGlite's single session passes.
+
+## Implementation notes (running)
