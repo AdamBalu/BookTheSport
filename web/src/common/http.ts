@@ -55,19 +55,13 @@ http.interceptors.response.use(undefined, async (error: unknown) => {
 
 // A request sent as the page goes away (pagehide): the browser finishes it after the document is gone, so it carries
 // the bearer itself and nobody waits for the answer.
-export const sendOnLeave = (method: 'DELETE', url: string) => {
+export const sendOnLeave = (method: 'POST', url: string) => {
   const token = accessTokenProvider()
   void fetch(`${env.API_URL}${url}`, {
     method,
     keepalive: true,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   }).catch(() => undefined)
-}
-
-// The same request handed to a service worker, which outlives the page and sends it a moment later, unless a window on
-// the path `unlessOpen` is there by then: only that tells a reload from a closed tab.
-export const sendAfterLeaving = (worker: ServiceWorker, method: 'DELETE', url: string, unlessOpen: string) => {
-  worker.postMessage({ method, url: `${env.API_URL}${url}`, token: accessTokenProvider(), unlessOpen })
 }
 
 export const customInstance = <T>(config: AxiosRequestConfig): Promise<T> =>

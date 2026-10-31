@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { http, HttpResponse } from 'msw'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -324,43 +325,38 @@ describe('CheckoutView', () => {
       })
     })
 
-    it('sends a keepalive release with the bearer when the tab closes', async () => {
+    it('asks for a deferred release, keepalive with the bearer, when the page goes away', async () => {
       server.use(orderHandler(heldOrder()))
       const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
       renderCheckout({ route: checkoutPath(ORDER_ID) })
       await confirmButton()
       window.dispatchEvent(new Event('pagehide'))
       expect(send).toHaveBeenCalledWith(
-        `http://localhost/api/bookings/orders/${ORDER_ID}/hold`,
+        `http://localhost/api/bookings/orders/${ORDER_ID}/hold/deferred-release`,
         expect.objectContaining({
-          method: 'DELETE',
+          method: 'POST',
           keepalive: true,
           headers: { Authorization: 'Bearer test-access-token' },
         }),
       )
     })
 
-    it('hands the release to the worker, which can still tell a reload from a closed tab', async () => {
-      const postMessage = vi.fn()
-      const register = vi.fn().mockResolvedValue({ active: { postMessage } })
-      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register } })
-      try {
-        server.use(orderHandler(heldOrder()))
-        const send = vi.spyOn(globalThis, 'fetch')
-        renderCheckout({ route: checkoutPath(ORDER_ID) })
-        await confirmButton()
-        send.mockClear()
-        window.dispatchEvent(new Event('pagehide'))
-        expect(postMessage).toHaveBeenCalledWith({
-          method: 'DELETE',
-          url: `http://localhost/api/bookings/orders/${ORDER_ID}/hold`,
-          token: 'test-access-token',
-          unlessOpen: window.location.pathname,
-        })
-        expect(send).not.toHaveBeenCalled()
-      } finally {
-        Reflect.deleteProperty(navigator, 'serviceWorker')
-      }
+    it('reads the order again when the page returns from the back/forward cache', async () => {
+      let reads = 0
+      server.use(
+        http.get(`*/bookings/orders/${ORDER_ID}`, () => {
+          reads += 1
+          return HttpResponse.json(heldOrder())
+        }),
+      )
+      renderCheckout({ route: checkoutPath(ORDER_ID) })
+      await confirmButton()
+      expect(reads).toBe(1)
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+      await waitFor(() => {
+        expect(reads).toBe(2)
+      })
     })
   })
 })

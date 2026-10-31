@@ -116,8 +116,10 @@ test("the browser's back button from checkout releases the held courts (T7 fix H
 
 test.describe('A reload is not leaving checkout', () => {
   const HELD = /^Kurt držíme ještě (\d+):(\d\d)$/
-  // A little past the release worker's wait (public/hold-release-worker.js).
-  const PAST_THE_WAIT_MS = 6000
+  // A little past the api's delay of a deferred release (DEFERRED_RELEASE_MS).
+  const PAST_THE_DELAY_MS = 32_000
+  // Longer than the service worker this replaced waited, which lost the hold here.
+  const SLOW_DOCUMENT_MS = 6000
 
   const open = async (page: Page, kurt: number) => {
     await signInCustomerAt(
@@ -139,30 +141,51 @@ test.describe('A reload is not leaving checkout', () => {
     const customer = await centreClient(request, CUSTOMER, 'jih', options)
     await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)
   }
+  const expiryOf = (orderId: string) =>
+    psql(`SELECT hold_expires_at, original_hold_expires_at FROM booking WHERE order_id = '${orderId}'`)
+  // The page went away: the hold ends with the delay, the time is free for a new hold, which ends the old row.
+  const expectFreedAfterTheDelay = async (request: APIRequestContext, orderId: string, kurt: number) => {
+    await expect
+      .poll(() => psql(`SELECT original_hold_expires_at IS NOT NULL FROM booking WHERE order_id = '${orderId}'`))
+      .toBe('t')
+    expect(statusOf(orderId)).toBe('held')
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    const body = {
+      activityId: SQUASH,
+      items: [{ resourceId: squashKurt(kurt), startsAt: centreInstant(day(10), H(12)), minutes: 60 }],
+    }
+    await new Promise((resolve) => setTimeout(resolve, PAST_THE_DELAY_MS))
+    const { orderId: next } = await customer.json<{ orderId: string }>('POST', '/bookings', 201, body)
+    expect(statusOf(orderId)).toBe('expired')
+    await customer.send('DELETE', `/bookings/orders/${next}/hold`)
+  }
 
   test('a reload keeps the hold and the countdown, also when the page comes back slowly (XC-12)', async ({
     page,
     request,
   }) => {
+    test.setTimeout(120_000)
     const orderId = await open(page, 5)
     try {
+      const before = psql(`SELECT hold_expires_at FROM booking WHERE order_id = '${orderId}'`)
       await page.reload()
       await expect(page.getByText(HELD)).toBeVisible()
       const left = await secondsLeft(page)
       expect(left).toBeGreaterThan(60)
-      await page.waitForTimeout(PAST_THE_WAIT_MS)
+      expect(expiryOf(orderId)).toBe(`${before}|`)
+      await page.waitForTimeout(PAST_THE_DELAY_MS)
       expect(statusOf(orderId)).toBe('held')
       await expect(page.getByRole('heading', { name: 'Čas na dokončení vypršel' })).toHaveCount(0)
       expect(await secondsLeft(page)).toBeLessThan(left)
 
       // The document itself comes back slowly, as on a bad connection.
       await page.route(`**/book/checkout/${orderId}`, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500))
+        await new Promise((resolve) => setTimeout(resolve, SLOW_DOCUMENT_MS))
         await route.continue()
       })
       await page.reload()
       await expect(page.getByText(HELD)).toBeVisible()
-      await page.waitForTimeout(PAST_THE_WAIT_MS)
+      expect(expiryOf(orderId)).toBe(`${before}|`)
       expect(statusOf(orderId)).toBe('held')
     } finally {
       await release(request, orderId)
@@ -170,12 +193,13 @@ test.describe('A reload is not leaving checkout', () => {
   })
 
   test('closing the tab still releases, a moment later', async ({ page, request }) => {
+    test.setTimeout(120_000)
     const orderId = await open(page, 6)
     // The context stays open without the tab, as the browser does when one tab of many closes.
     const other = await page.context().newPage()
     try {
       await page.close({ runBeforeUnload: true })
-      await expect.poll(() => statusOf(orderId), { timeout: 15_000 }).toBe('expired')
+      await expectFreedAfterTheDelay(request, orderId, 6)
     } finally {
       await other.close()
       await release(request, orderId)
@@ -183,10 +207,11 @@ test.describe('A reload is not leaving checkout', () => {
   })
 
   test('navigating away to another page of the site still releases', async ({ page, request }) => {
+    test.setTimeout(120_000)
     const orderId = await open(page, 5)
     try {
       await page.goto(new URL('/', page.url()).href)
-      await expect.poll(() => statusOf(orderId), { timeout: 15_000 }).toBe('expired')
+      await expectFreedAfterTheDelay(request, orderId, 5)
     } finally {
       await release(request, orderId)
     }
