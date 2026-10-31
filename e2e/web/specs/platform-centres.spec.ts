@@ -57,10 +57,10 @@ test.describe('platform console: list (PLT-1, PLT-2, XC-20, screen-platform-cent
     const api = await platformApi(request)
     const listed = await api.centres()
 
-    // Header: "N center · bez přístupu k osobním údajům zákazníků" with N = what the api lists.
-    await expect(page.getByText(/^\d+ (centrum|centra|center) · bez přístupu k osobním údajům zákazníků$/)).toHaveText(
-      new RegExp(`^${String(listed.length)} `),
-    )
+    // Header: "N center · M pozastavená · bez přístupu k osobním údajům zákazníků" with N = what the api lists.
+    await expect(
+      page.getByText(/^\d+ (centrum|centra|center)( · \d+ pozastaven\S+)? · bez přístupu k osobním údajům zákazníků$/),
+    ).toHaveText(new RegExp(`^${String(listed.length)} `))
     await expect(dataRows(page)).toHaveCount(listed.length)
     for (const name of SEEDED) await expect(centreRow(page, name)).toBeVisible()
 
@@ -76,14 +76,9 @@ test.describe('platform console: list (PLT-1, PLT-2, XC-20, screen-platform-cent
     await expect(jih.getByText('Vlastní doména')).toBeVisible()
     await expect(centreRow(page, 'Sportcentrum Sever').getByText('EUR · angličtina · Europe/Bratislava')).toBeVisible()
 
-    // Stat tiles from /summary and /health.
-    const active = listed.filter((c) => c.status === 'active').length
-    await expect(page.getByText('Aktivní centra').locator('xpath=..')).toContainText(String(active))
-    await expect(page.getByText('Pozastavená', { exact: true }).first().locator('xpath=..')).toContainText(
-      String(listed.length - active),
-    )
-    await expect(page.getByText('Vše v pořádku')).toBeVisible()
-    await expect(page.getByText('Osobní údaje zákazníků zde nevidíte.')).toBeVisible()
+    // The live counts of the subtitle, which replaced the stat tiles (no KPI tiles).
+    const suspended = listed.filter((c) => c.status !== 'active').length
+    await expect(page.getByText(new RegExp(` · ${String(suspended)} pozastaven\\S+ · bez přístupu `))).toBeVisible()
 
     // Fidelity (strict): tokens through --mui-* (badges, primary button), mockup type scale, 44 px targets.
     expect(await cssVar(page, '--mui-palette-primary-main')).toBe('#0F7C6E')

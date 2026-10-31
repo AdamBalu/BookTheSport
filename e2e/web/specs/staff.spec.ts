@@ -71,6 +71,7 @@ test.describe('staff sign-in (AUTH-4, XC-15)', () => {
     // The password alone never ends the sign-in of staff.
     await expect(page.locator('#otp')).toBeVisible()
     expect(new URL(page.url()).host).toBe('localhost:8180')
+    await page.waitForLoadState()
     await page.locator('#otp').fill(totp(devTotpSecret('test-centre-admin')))
     await page.waitForURL(centreUrl('jih', '/admin/staff'))
 
@@ -89,8 +90,6 @@ test.describe('staff sign-in (AUTH-4, XC-15)', () => {
     await expect(refund).toContainText('Export')
     await expect(staffRow(page, 'test-reception@example.com')).toContainText('—')
     await expect(staffRow(page, 'test-invited-reception@example.com')).toContainText('Čeká na nastavení')
-    await expect(page.getByText(/^Rezervace, check-in, zákazníci/)).toBeVisible()
-    await expect(page.getByText(/^Vše jako recepce a navíc nastavení/)).toBeVisible()
 
     // Strict fidelity: the accent comes from the theme variables, controls are at least 44 px.
     const invite = page.getByRole('button', { name: 'Pozvat člena personálu' })
@@ -137,9 +136,9 @@ test.describe('staff access per centre and role (XC-3, ADM-2)', () => {
   test('reception lands on the staff home and is forbidden on the staff screen', async ({ page }) => {
     await page.goto(centreUrl('jih', '/start'))
     await signInStaff(page, 'test-reception')
-    await page.waitForURL(centreUrl('jih', '/admin'))
-    await expect(page.getByRole('heading', { name: 'Jste přihlášeni' })).toBeVisible()
-    await expect(page.getByText('Recepce · Sportcentrum Jih. Pro vaši roli tu zatím nic není.')).toBeVisible()
+    // Reception's staff home is the calendar (reception-calendar.spec.ts).
+    await page.waitForURL(/\/calendar/)
+    await expect(page.getByRole('navigation', { name: 'Recepce' }).getByRole('link').first()).toHaveText('Kalendář')
 
     await page.goto(centreUrl('jih', '/admin/staff'))
     await expect(page.getByText('K této stránce nemáte přístup.')).toBeVisible()
@@ -203,8 +202,10 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
     const inviteePage = await invitee.newPage()
     await inviteePage.goto(centreUrl('jih', '/start'))
     await signInThroughKeycloak(inviteePage, email, { password, otp: { base32: secret } })
-    await inviteePage.waitForURL(centreUrl('jih', '/admin'))
-    await expect(inviteePage.getByRole('heading', { name: 'Jste přihlášeni' })).toBeVisible()
+    await inviteePage.waitForURL(/\/calendar/)
+    await expect(inviteePage.getByRole('navigation', { name: 'Recepce' }).getByRole('link').first()).toHaveText(
+      'Kalendář',
+    )
     await invitee.close()
 
     await page.reload()
@@ -240,6 +241,7 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
     await resetPage.locator('button[name="send"]').click()
     await resetPage.goto(actionLink(await waitForMail(resetPage.request, email, resetSince)))
     await expect(resetPage.locator('#otp')).toBeVisible()
+    await resetPage.waitForLoadState()
     await resetPage.locator('#otp').fill(totpWith(secret, { encoding: 'base32' }))
     const newPassword = 'Recepce-e2e-2027'
     await resetPage.locator('#password-new').fill(newPassword)

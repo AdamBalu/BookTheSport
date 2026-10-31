@@ -182,7 +182,7 @@ export const pickDayMonth = async (page: Page, scope: Locator, label: string, mo
   await scope.getByRole('button', { name: new RegExp(`^${label}:`) }).click()
   const popup = page.getByRole('dialog', { name: label })
   await popup.getByRole('button', { name: /, vybrat měsíc$/ }).click()
-  await popup.getByRole('radio', { name: month }).click()
+  await popup.getByRole('radio', { name: month, exact: true }).click()
   await popup.getByRole('gridcell', { name: day, exact: true }).click()
   await expect(popup).toBeHidden()
 }

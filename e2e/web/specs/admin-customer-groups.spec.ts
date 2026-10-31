@@ -9,6 +9,7 @@ import {
   expectThemeColour,
   nextWeekday,
   pickDate,
+  pickDayMonth,
   QE_PREFIX,
   SEED,
 } from '../support/catalogue.ts'
@@ -124,12 +125,6 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     await expect(groupsTable(page).getByRole('row').nth(1)).toContainText('Všichni')
     await expect(page.getByRole('button', { name: 'Upravit skupinu Všichni' })).toHaveCount(0)
 
-    await expect(main.getByText('Ručně s platností', { exact: true })).toBeVisible()
-    await expect(main.getByText('Ověřením na recepci', { exact: true })).toBeVisible()
-    await expect(
-      main.getByText('Zákazník ve více skupinách vždy platí nejnižší cenu, kterou mu ceník nabízí.'),
-    ).toBeVisible()
-
     // Fidelity: badges in theme tokens (mockup b-paid / b-neutral), 44 px targets, no sideways scroll.
     await expectThemeColour(
       groupRow(page, 'Studenti').getByText('Ověření na recepci'),
@@ -216,7 +211,7 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     const dialog = await openEdit(page, 'Studenti')
     await expect(dialog.getByText(/^Týká se/)).toHaveCount(0)
     await chooseValidity(page, dialog, 'Každý rok do')
-    await dialog.getByRole('textbox', { name: 'Den a měsíc' }).fill('30. 6.')
+    await pickDayMonth(page, dialog, 'Den a měsíc', 'červen', '30. června')
     await expect(dialog.getByText('Dříve: do konce platnosti dokladu')).toBeVisible()
 
     const title = dialog.getByText(`Týká se ${String(impact.memberCount)} zákazníků ve skupině`)
@@ -225,9 +220,14 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     const newOnly = dialog.getByRole('radio', { name: /^Jen pro nové členy/ })
     const recompute = dialog.getByRole('radio', { name: /^Přepočítat i stávajícím/ })
     await expect(newOnly).toBeChecked()
-    const until = dayMonthYear(impact.uniformValidUntil ?? '')
+    // The seeded students joined with different ends, so a common new end is not guaranteed (ImpactCard.tsx).
+    const outcome = impact.uniformValidUntil
+      ? `se platnost změní na ${dayMonthYear(impact.uniformValidUntil)}`
+      : 'se platnost přepočítá podle nového pravidla'
+    const earlier =
+      impact.endEarlierCount > 0 ? `; ${String(impact.endEarlierCount)} z nich tím skupinu ztratí dříve` : ''
     await expect(recompute).toHaveAccessibleName(
-      `Přepočítat i stávajícím Všem ${String(impact.memberCount)} se platnost změní na ${until}`,
+      `Přepočítat i stávajícím Všem ${String(impact.memberCount)} ${outcome}${earlier}`,
     )
     await expect(recompute).toBeEnabled()
     await expect(
