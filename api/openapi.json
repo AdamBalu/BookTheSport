@@ -21056,7 +21056,8 @@
         "enum": [
           "gateway",
           "cash",
-          "card_terminal"
+          "card_terminal",
+          "credit"
         ]
       },
       "BillingDocumentDto": {
@@ -21218,7 +21219,8 @@
           "other",
           "customer_cancelled",
           "payment_too_late",
-          "surplus"
+          "surplus",
+          "credit_payout"
         ]
       },
       "DeskRefundDto": {

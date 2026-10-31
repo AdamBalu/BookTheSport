@@ -787,11 +787,19 @@ describe('DeskPaymentsController', () => {
 
   describe('seams for the credit card (credit design §8.1)', () => {
     it('tenderPosting names the debit account and the kind of every tender', () => {
-      expect(Object.values(Tender).map((tender) => [tender, tenderPosting(tender)])).toEqual([
+      const money = [Tender.gateway, Tender.cash, Tender.card_terminal]
+      expect(money.map((tender) => [tender, tenderPosting(tender)])).toEqual([
         ['gateway', { account: 'gateway_clearing', kind: 'payment' }],
         ['cash', { account: 'cash', kind: 'payment' }],
         ['card_terminal', { account: 'card_terminal', kind: 'payment' }],
       ])
+      expect(() => tenderPosting(Tender.credit)).toThrow('Credit is not posted as a payment yet')
+    })
+
+    it('credit is no desk tender', async () => {
+      const fixture = await booking(20000)
+      const res = await record([item(fixture, 20000)], [{ tender: Tender.credit, amountMinor: 20000 }]).expect(400)
+      expect(res.body.details).toEqual(['tenders.0.tender must be one of the following values: cash, card_terminal'])
     })
 
     it('an order with no booking pays by its due part, and a credit note works with no payment or original', async () => {

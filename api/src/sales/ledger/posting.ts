@@ -124,6 +124,8 @@ export function tenderPosting(tender: Tender): { account: SystemAccountKind; kin
       return { account: LedgerAccountKind.cash, kind: LedgerTransactionKind.payment }
     case Tender.card_terminal:
       return { account: LedgerAccountKind.card_terminal, kind: LedgerTransactionKind.payment }
+    case Tender.credit:
+      throw new Error('Credit is not posted as a payment yet: the credit card adds it here.')
   }
 }
 
