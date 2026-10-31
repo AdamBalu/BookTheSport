@@ -124,7 +124,8 @@ export class PriceListsService {
     await this.audit.record(this.txHost.tx, {
       entityType: 'PriceList',
       entityId: created.id,
-      oldValues: null,
+      // An edit of a published list says what it changes (ADM-5, XC-26): the log reads the old price against this one.
+      oldValues: predecessor === null ? null : this.mapper.mapPriceListToAudit(predecessor),
       newValues: this.mapper.mapPriceListToAudit(saved),
     })
     return this.get(created.id)

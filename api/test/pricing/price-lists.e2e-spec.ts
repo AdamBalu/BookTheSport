@@ -837,6 +837,20 @@ describe('PriceListsController', () => {
       expect(await audits()).toEqual([...entries, entry(draft, { status: 'draft' }, { status: 'published' })])
     })
 
+    it('audits the superseding draft against its predecessor: the old and the new price, as a change (ADM-5, XC-26)', async () => {
+      const open = await publishedId()
+      const cells = (amountMinor: number) => [row(EVERY_DAY, 420, 1320, [{ groupId: defaultGroupId, amountMinor }])]
+      const draft = await createId({ supersedesId: open, validFrom: addDays(today, 1), rows: cells(35000) })
+      // The entry stores the keys that differ.
+      expect((await audits()).at(-1)).toEqual(
+        entry(
+          draft,
+          { supersedesId: null, validFrom: today, rows: cells(30000) },
+          { supersedesId: open, validFrom: addDays(today, 1), rows: cells(35000) },
+        ),
+      )
+    })
+
     it('closes an open-ended predecessor the day before an open-ended successor starts', async () => {
       const open = await publishedId()
       const tomorrow = addDays(today, 1)
