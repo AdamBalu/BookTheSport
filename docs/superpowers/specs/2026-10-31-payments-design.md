@@ -731,9 +731,10 @@ Idempotent. Earlier seeds that write `confirmed_paid` post a real order charge a
 ### 10.3 Copy (binding; cs + en; `{…}` values; neutral; no customer name in a mail)
 - Receipt mail: subject "Doklad o platbě {number}", "Platbu {amount} jsme přijali. Doklad je v příloze."
 - Refund mail, gateway: "Vrácení {amount} jsme zadali platební bráně. Na účet dorazí podle lhůt vaší banky." **Never a date, never "vráceno"** (§2.8).
-- Refund mail, credit: "{amount} jsme vrátili na váš kredit v {centre}." Cash: "{amount} vám bylo vráceno hotově na recepci." Terminal: "… na kartu přes terminál na recepci."
+- Refund mail, credit: "{amount} jsme vrátili na váš kredit u {centre}." Cash: "{amount} vám bylo vráceno hotově na recepci." Terminal: "… na kartu přes terminál na recepci."
 - Late money: "Platba {amount} dorazila po vypršení rezervace. Celou ji vracíme platební bráně; termín už není držený."
-- Staff statuses: `accepted` "Zadáno", `needs_check` "Zkontrolujte v Comgate", `failed` "Nepovedlo se", `pending`/`sending` "Zadává se".
+- Staff statuses: `accepted` "Zadáno" for a gateway refund and "Vráceno" for a cash, terminal or credit refund, also in "Moje platby" (Owner delegated, 2026-10-31), `needs_check` "Zkontrolujte v Comgate", `failed` "Nepovedlo se", `pending`/`sending` "Zadává se".
+- "Moje platby" stays a row in Profil; there is no fourth tab (Owner delegated, 2026-10-31).
 - All `errors.<CODE>` in cs and en.
 
 **Checklist (strict):** tokens only; `--mui-*` asserted on the pay button, a status chip and a daily row's amount; ≥ 44 px on tiles, chips, rows and the dropdown; skeleton after 300 ms; every figure from the server; every string through `t()`.
