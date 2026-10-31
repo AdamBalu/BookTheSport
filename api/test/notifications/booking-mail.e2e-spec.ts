@@ -248,6 +248,7 @@ describe('Booking e-mails', () => {
         { filename: 'booking.ics', contentType: 'text/calendar; charset=utf-8' },
       ])
       expect(message.attachments[0]?.content).toContain(`UID:${bookingId}@jih`)
+      expect(message.attachments[0]?.content).toContain('SEQUENCE:0\r\n')
     })
 
     it('en, two courts: one e-mail, one subject without the activity, two codes, one `order.ics` with both', async () => {
@@ -457,6 +458,21 @@ describe('Booking e-mails', () => {
           },
         }),
       )
+      await inCentre(db, JIH, (tx) =>
+        tx.orderLine.create({
+          data: {
+            centreId: JIH,
+            orderId: made.orderId,
+            bookingId: made.bookingId,
+            kind: 'court_time',
+            revision: 1,
+            quantity: 1,
+            unitPriceMinor: opts?.to ?? 32000,
+            amountMinor: opts?.to ?? 32000,
+            vatRateBp: 0,
+          },
+        }),
+      )
       return made
     }
 
@@ -485,6 +501,7 @@ describe('Booking e-mails', () => {
       expect(message.inlineImages[0]?.content.equals(await qrOf(await tokenOf(bookingId)))).toBe(true)
       expect(message.attachments[0]?.filename).toBe('booking.ics')
       expect(message.attachments[0]?.content).toContain(`UID:${bookingId}@jih`)
+      expect(message.attachments[0]?.content).toContain('SEQUENCE:1\r\n')
     })
 
     it('en: the same price says nothing about the price', async () => {

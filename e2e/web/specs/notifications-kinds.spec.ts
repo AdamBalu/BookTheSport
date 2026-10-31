@@ -456,13 +456,20 @@ test("a moved booking's .ics carries a higher SEQUENCE, so a strict calendar rep
   request,
 }) => {
   needsThrowawayDatabase()
-  test.fail(
-    true,
-    'BUG NT-QE-1 (low): src/booking/me/ics.ts writes no SEQUENCE. The moved e-mail keeps the UID, which design §2.2 relies on, but RFC 5546 revises an event by SEQUENCE, and a client that follows it keeps the old time. Not tried on real calendar apps.',
-  )
   const customer = await newCustomer(request, { label: 'seq' })
   const reception = await receptionClient(request)
   const { bookingId, slot } = await bookSomewhere(customer)
+  await sendMail()
+  const icsOf = async (subject: string) => {
+    const mail = await onlyMail(request, customer.email, subject)
+    return (await mailPart(request, mail.ID, mail.Attachments[0]?.PartID ?? '')).toString('utf8')
+  }
+  const sequenceOf = (ics: string) => /^SEQUENCE:(\d+)/m.exec(ics)?.[1]
+  const download = async () => (await customer.client.send('GET', `/me/bookings/${bookingId}/calendar.ics`)).text()
+  const confirmed = await icsOf('Rezervace potvrzena: ')
+  expect(sequenceOf(confirmed)).toBe('0')
+  expect(sequenceOf(await download())).toBe('0')
+
   const day = await dayOf(reception, slot.date, SQUASH)
   const panel = await panelOf(reception, bookingId)
   const target = { resourceId: kurt(6), startsAt: slotAt(day, freeHourOn(day, kurt(6))) }
@@ -473,7 +480,10 @@ test("a moved booking's .ics carries a higher SEQUENCE, so a strict calendar rep
     expectedVersion: panel.version,
   })
   await sendMail()
-  const mail = await onlyMail(request, customer.email, 'Rezervace přesunuta: ')
-  const raw = (await mailPart(request, mail.ID, mail.Attachments[0]?.PartID ?? '')).toString('utf8')
-  expect(Number(/^SEQUENCE:(\d+)/m.exec(raw)?.[1] ?? 0)).toBeGreaterThan(0)
+  const moved = await icsOf('Rezervace přesunuta: ')
+  expect(Number(sequenceOf(moved))).toBeGreaterThan(0)
+  const downloaded = await download()
+  expect(sequenceOf(downloaded), 'the same number as the calendar download').toBe(sequenceOf(moved))
+  expect(parseIcs(moved).events[0]?.uid, 'the same event').toBe(parseIcs(confirmed).events[0]?.uid)
+  expect(parseIcs(downloaded).events[0]?.uid).toBe(parseIcs(confirmed).events[0]?.uid)
 })

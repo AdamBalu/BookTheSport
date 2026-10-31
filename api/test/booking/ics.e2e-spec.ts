@@ -93,6 +93,7 @@ describe('MyBookingsController — calendar export', () => {
           'BEGIN:VEVENT',
           `UID:${id}@jih`,
           'DTSTAMP:20261110T090000Z',
+          'SEQUENCE:0',
           'DTSTART:20261112T180000Z',
           'DTEND:20261112T190000Z',
           'SUMMARY:Squash · Kurt 1\\; venku\\, A\\\\B',
@@ -108,6 +109,34 @@ describe('MyBookingsController — calendar export', () => {
     } finally {
       await onJih((tx) => tx.resource.update({ where: { id: court(1) }, data: { name: 'Kurt 1' } }))
     }
+  })
+
+  it('numbers the event by the revision, and keeps the UID, so a calendar replaces a moved booking (RFC 5546)', async () => {
+    const id = await bookViaApi(app, 'test-customer', squashAt(2, D, '18:00'))
+    const sequence = async () => {
+      const { text } = await ics('test-customer', id).expect(200)
+      expect(text).toContain(`UID:${id}@jih`)
+      return text.split('\r\n').filter((line) => line.startsWith('SEQUENCE:'))
+    }
+    expect(await sequence()).toEqual(['SEQUENCE:0'])
+
+    const { orderId } = await onJih((tx) => tx.booking.findUniqueOrThrow({ where: { id }, select: { orderId: true } }))
+    await onJih((tx) =>
+      tx.orderLine.create({
+        data: {
+          centreId: JIH,
+          orderId,
+          bookingId: id,
+          kind: 'court_time',
+          revision: 1,
+          quantity: 1,
+          unitPriceMinor: 32000,
+          amountMinor: 32000,
+          vatRateBp: 0,
+        },
+      }),
+    )
+    expect(await sequence()).toEqual(['SEQUENCE:1'])
   })
 
   it('answers 404 for a past or cancelled booking, another customer, an unknown id and a foreign host (XC-3)', async () => {

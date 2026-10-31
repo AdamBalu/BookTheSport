@@ -17,7 +17,7 @@ import {
 } from '../../notifications/notification-source.port'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { ENDED_STATUSES, INACTIVE_STATUSES } from '../bookings/booking-status'
-import { bookingsIcs } from '../me/ics'
+import { bookingsIcs, ICS_SEQUENCE_SELECT, icsSequenceOf } from '../me/ics'
 import { BOOKING_MAIL_COPY } from './booking-mail.copy'
 import { mailSpan, mailStart } from './booking-mail-format'
 import { isCurrent, isLive, isStillTrue, occupies, startsThen } from './booking-mail-rules'
@@ -36,6 +36,7 @@ const COURT_SELECT = {
   bookerProfileId: true,
   activity: { select: { name: true } },
   resource: { select: { name: true } },
+  ...ICS_SEQUENCE_SELECT,
 } satisfies Prisma.BookingSelect
 
 type Court = Prisma.BookingGetPayload<{ select: typeof COURT_SELECT }>
@@ -118,6 +119,7 @@ const icsOf = (courts: readonly Court[], centre: MailCentre, now: Date) => ({
         resourceName: court.resource.name,
         startsAt: court.startsAt,
         endsAt: court.endsAt,
+        sequence: icsSequenceOf(court),
       })),
     },
     now,

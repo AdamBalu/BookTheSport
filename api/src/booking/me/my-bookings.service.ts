@@ -10,7 +10,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
 import { BookingCaller, BookingCallerService } from './booking-caller.service'
-import { bookingsIcs } from './ics'
+import { bookingsIcs, ICS_SEQUENCE_SELECT, icsSequenceOf } from './ics'
 import { CancelBookingDto, MyBookingDto, MyBookingsQuery, MyBookingSummaryDto } from './my-bookings.dto'
 import { MyBookingsScopeEnum } from './my-bookings.enum'
 import { MY_BOOKING_SELECT, MY_BOOKING_SUMMARY_SELECT, MyBookingsMapper } from './my-bookings.mapper'
@@ -149,6 +149,7 @@ export class MyBookingsService {
         endsAt: true,
         activity: { select: { name: true } },
         resource: { select: { name: true } },
+        ...ICS_SEQUENCE_SELECT,
       },
       orderBy: [{ startsAt: 'asc' }, { resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
     })
@@ -167,6 +168,7 @@ export class MyBookingsService {
           resourceName: booking.resource.name,
           startsAt: booking.startsAt,
           endsAt: booking.endsAt,
+          sequence: icsSequenceOf(booking),
         })),
       },
       now,

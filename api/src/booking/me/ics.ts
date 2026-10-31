@@ -16,7 +16,18 @@ interface IcsEvent {
   resourceName: string
   startsAt: Date
   endsAt: Date
+  /** `SEQUENCE`, from `icsSequenceOf`: a client that follows RFC 5546 keeps the old time without a higher one. */
+  sequence: number
 }
+
+/** What `icsSequenceOf` reads of a booking: its highest order line revision. */
+export const ICS_SEQUENCE_SELECT = {
+  orderLines: { select: { revision: true }, orderBy: { revision: 'desc' as const }, take: 1 },
+}
+
+/** The booking's revision: 0 at confirmation, and each move adds one (reception-calendar design §2.4). */
+export const icsSequenceOf = ({ orderLines }: { orderLines: readonly { revision: number }[] }): number =>
+  orderLines[0]?.revision ?? 0
 
 export interface IcsCalendar {
   /** The centre's slug: the UID's domain part, unique across centres. */
@@ -74,6 +85,7 @@ export function bookingsIcs(calendar: IcsCalendar, now: Date): string {
       'BEGIN:VEVENT',
       `UID:${event.id}@${calendar.centreSlug}`,
       `DTSTAMP:${utc(now)}`,
+      `SEQUENCE:${String(event.sequence)}`,
       `DTSTART:${utc(event.startsAt)}`,
       `DTEND:${utc(event.endsAt)}`,
       `SUMMARY:${escapeText(`${event.activityName} · ${event.resourceName}`)}`,
