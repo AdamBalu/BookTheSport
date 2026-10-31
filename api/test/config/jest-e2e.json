@@ -5,13 +5,14 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/pg/"],
-  "maxWorkers": "10%",
+  "maxWorkers": 2,
+  "workerIdleMemoryLimit": "2GB",
   "testTimeout": 30000,
   "setupFilesAfterEnv": [
     "<rootDir>/config/msw.setup.ts",
     "<rootDir>/config/document-store.setup.ts",
     "<rootDir>/config/snapshot-store.setup.ts"
   ],
-  "transform": { "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.test.json" }] },
+  "transform": { "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.test.json", "transpilation": true }] },
   "reporters": ["default", "jest-summary-reporter"]
 }
