@@ -22,6 +22,7 @@ export const STUB_CONTENT: MailContent = {
   action: null,
   codes: [],
   attachments: [],
+  documents: [],
   caption: null,
 }
 

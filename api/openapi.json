@@ -7490,6 +7490,57 @@
         ]
       }
     },
+    "/me/billing-documents/{id}/pdf": {
+      "get": {
+        "operationId": "MyBillingDocuments_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/payment-gateway": {
       "get": {
         "operationId": "PaymentGateway_get",
@@ -7765,6 +7816,57 @@
             "description": "",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/billing-documents/{id}/pdf": {
+      "get": {
+        "operationId": "ReceptionBillingDocuments_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/pdf": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorDto"
                 }
@@ -12466,7 +12568,8 @@
           "INVOICE_EXISTS",
           "PRODUCT_INVALID",
           "ACTIVITY_HAS_RESOURCES",
-          "ACTIVITY_NOT_BOOKABLE"
+          "ACTIVITY_NOT_BOOKABLE",
+          "DOCUMENT_NOT_READY"
         ]
       },
       "ErrorDto": {
@@ -23134,7 +23237,9 @@
         "type": "string",
         "enum": [
           "upcoming_booking",
-          "debt"
+          "debt",
+          "credit",
+          "pending_payment"
         ]
       },
       "ErasureCentreDto": {
@@ -23144,6 +23249,9 @@
             "type": "integer"
           },
           "debtMinor": {
+            "type": "integer"
+          },
+          "creditMinor": {
             "type": "integer"
           },
           "currency": {
@@ -23169,6 +23277,7 @@
         "required": [
           "upcomingBookings",
           "debtMinor",
+          "creditMinor",
           "currency",
           "blockers",
           "centreName",
@@ -23259,6 +23368,9 @@
           "debtMinor": {
             "type": "integer"
           },
+          "creditMinor": {
+            "type": "integer"
+          },
           "currency": {
             "allOf": [
               {
@@ -23282,6 +23394,7 @@
         "required": [
           "upcomingBookings",
           "debtMinor",
+          "creditMinor",
           "currency",
           "blockers",
           "mergedProfiles",
@@ -23292,6 +23405,9 @@
         "type": "object",
         "properties": {
           "acceptDebt": {
+            "type": "boolean"
+          },
+          "acceptCredit": {
             "type": "boolean"
           }
         },
@@ -25291,6 +25407,7 @@
           "CENTRE_SLUG_TAKEN",
           "CENTRE_DOMAIN_TAKEN",
           "RESTORE_ACCOUNT_CONFLICT",
+          "PAYMENT_KEY_MISSING",
           "IDENTITY_UNAVAILABLE",
           "ERASURE_REAPPLY_FAILED",
           "INTERNAL"

@@ -72,6 +72,7 @@ export class StudentStatusMailSource implements NotificationSource {
       codes: [],
       action: null,
       attachments: [],
+      documents: [],
       caption: null,
     }
   }

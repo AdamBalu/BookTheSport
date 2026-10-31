@@ -17,7 +17,12 @@ interface BookingMailCopy {
   codeAlt: string
   confirmed: KindCopy & { price: (total: string) => string; paid: string }
   reminder: KindCopy & { caption: string }
-  cancelled: KindCopy & { fee: (fee: string) => string; bookAgain: string }
+  cancelled: KindCopy & {
+    fee: (fee: string) => string
+    refundToCredit: (amount: string, centre: string) => string
+    refundToOriginal: (amount: string) => string
+    bookAgain: string
+  }
   moved: KindCopy & { now: string; was: string; newPrice: (total: string) => string; codeStays: string }
   expired: KindCopy & { body: string }
   closure: KindCopy & { body: string; reception: (contact: string) => string }
@@ -47,6 +52,8 @@ export const BOOKING_MAIL_COPY: Readonly<Record<Language, BookingMailCopy>> = {
       subject: (what) => `Rezervace zrušena: ${what}`,
       heading: 'Rezervace je zrušená',
       fee: (fee) => `Storno poplatek: ${fee}`,
+      refundToCredit: (amount, centre) => `Vrácení ${amount}: na váš kredit u ${centre}`,
+      refundToOriginal: (amount) => `Vrácení ${amount}: původním způsobem platby`,
       bookAgain: 'Rezervovat znovu',
     },
     moved: {
@@ -96,6 +103,8 @@ export const BOOKING_MAIL_COPY: Readonly<Record<Language, BookingMailCopy>> = {
       subject: (what) => `Booking cancelled: ${what}`,
       heading: 'Your booking is cancelled',
       fee: (fee) => `Cancellation fee: ${fee}`,
+      refundToCredit: (amount, centre) => `Refund of ${amount}: to your credit at ${centre}`,
+      refundToOriginal: (amount) => `Refund of ${amount}: by the original payment method`,
       bookAgain: 'Book again',
     },
     moved: {

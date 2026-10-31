@@ -198,6 +198,7 @@ export enum ErrorCodeEnum {
   // passes G-V12: a service that is not booked has no courts, either way round.
   ACTIVITY_HAS_RESOURCES = 'ACTIVITY_HAS_RESOURCES',
   ACTIVITY_NOT_BOOKABLE = 'ACTIVITY_NOT_BOOKABLE',
+  DOCUMENT_NOT_READY = 'DOCUMENT_NOT_READY',
 }
 
 export class ErrorDto {

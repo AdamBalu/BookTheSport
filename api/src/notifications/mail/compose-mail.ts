@@ -13,12 +13,22 @@ interface ComposeInput {
   centre: MailCentre
   content: MailContent
   rendered: RenderedMail
+  /** The stored files of `content.documents`, read outside the transaction. */
+  files?: MailMessage['attachments']
   /** The platform's sending address (`MAIL_FROM_ADDRESS`). */
   fromAddress: string
 }
 
 /** Design §2.5: sender, Reply-To and the headers. The `Message-ID` comes from the row, so a retry repeats it (§5.3). */
-export const composeMail = ({ row, to, centre, content, rendered, fromAddress }: ComposeInput): MailMessage => {
+export const composeMail = ({
+  row,
+  to,
+  centre,
+  content,
+  rendered,
+  files = [],
+  fromAddress,
+}: ComposeInput): MailMessage => {
   const replyTo = centre.contact.email
   return {
     from: { name: oneLine(centre.name), address: fromAddress },
@@ -28,7 +38,7 @@ export const composeMail = ({ row, to, centre, content, rendered, fromAddress }:
     subject: oneLine(content.subject),
     messageId: `<${row.id}@${fromAddress.slice(fromAddress.indexOf('@') + 1)}>`,
     headers: { 'Auto-Submitted': 'auto-generated' },
-    attachments: content.attachments,
+    attachments: [...content.attachments, ...files],
     ...rendered,
   }
 }

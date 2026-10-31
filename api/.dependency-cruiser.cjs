@@ -495,9 +495,16 @@ module.exports = {
         'payments design §8: what a document prints, how long it is kept, how cash rounds and where money is allocated are pure rules: no Nest, no Prisma.',
       severity: 'error',
       from: {
-        path: '^src/sales/(billing/(document-lines|retention|number-pattern)|ledger/cash-rounding|payments/allocation)\\.ts$',
+        path: '^src/(sales/(billing/(document-lines|retention|number-pattern)|ledger/cash-rounding|payments/allocation)|payments/documents/billing-pdf)\\.ts$',
       },
       to: { path: '^(generated|src/prisma|node_modules/@nestjs|node_modules/@prisma)' },
+    },
+    {
+      name: 'pdfkit-only-in-billing-pdf',
+      comment: 'payments design §8: pdfkit stays behind the one pure renderer of a document.',
+      severity: 'error',
+      from: { path: '^src/(?!payments/documents/billing-pdf\\.ts$)' },
+      to: { path: '^node_modules/pdfkit' },
     },
     {
       name: 'fake-comgate-test-only',

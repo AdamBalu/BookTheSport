@@ -36,6 +36,8 @@ export enum DataJobFailureEnum {
   CENTRE_SLUG_TAKEN = 'CENTRE_SLUG_TAKEN',
   CENTRE_DOMAIN_TAKEN = 'CENTRE_DOMAIN_TAKEN',
   RESTORE_ACCOUNT_CONFLICT = 'RESTORE_ACCOUNT_CONFLICT',
+  /** A merchant's secret in the archive is sealed under a key no longer in the keyring: nothing changed. */
+  PAYMENT_KEY_MISSING = 'PAYMENT_KEY_MISSING',
   /** Keycloak could not answer which accounts of the archive are gone: nothing changed. */
   IDENTITY_UNAVAILABLE = 'IDENTITY_UNAVAILABLE',
   /** The data is restored, but erasures made since the snapshot are not applied again: the centre stays suspended. */

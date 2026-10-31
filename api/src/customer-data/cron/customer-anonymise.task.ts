@@ -12,6 +12,7 @@ import { TenantDb } from '../../tenancy/tenant-db.service'
 import { AccountErasureService } from '../erasure/account-erasure.service'
 import { ProfileErasureService } from '../erasure/profile-erasure.service'
 import { TenantTx } from '../personal-data.port'
+import { clearExpiredBillingLinks, retentionCutoff } from '../retention/billing-retention'
 import { inactivityCutoff, isInactiveProfile, nextInactiveProfiles } from '../retention/inactivity'
 
 /** Profiles or documents per tenant transaction (design §2.6), so a large centre never holds one open for long. */
@@ -138,7 +139,9 @@ export class CustomerAnonymiseTask {
 
   /**
    * Design §5.4: a personal document whose retention ended and whose subject was anonymised goes, row and then bytes. Its
-   * erasure kept it only because `retainUntil` was still in the future.
+   * erasure kept it only because `retainUntil` was still in the future. A billing document's row stays with its number and
+   * amounts, without its buyer (payments design §2.13). The guard reads the database's date, which can trail the centre's
+   * by a day around midnight, so the cutoff is the earlier of the two, or the night's batch would be refused.
    */
   private async sweepDocuments(centreId: string, now: Date): Promise<number> {
     let total = 0
@@ -152,10 +155,11 @@ export class CustomerAnonymiseTask {
 
   private async sweepBatch(tx: TenantTx, centreId: string, now: Date): Promise<string[]> {
     const { timezone } = await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { timezone: true } })
+    const cutoff = await retentionCutoff(tx, fromLocalDate(todayIn(timezone, now)))
     const rows = await tx.document.findMany({
       where: {
         centreId,
-        retainUntil: { lt: fromLocalDate(todayIn(timezone, now)) },
+        retainUntil: { lt: cutoff },
         sensitivity: { in: [DocumentSensitivity.personal, DocumentSensitivity.special_category] },
         subjectProfile: { anonymisedAt: { not: null } },
       },
@@ -163,7 +167,9 @@ export class CustomerAnonymiseTask {
       orderBy: { id: 'asc' },
       take: BATCH,
     })
-    await tx.document.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } })
+    const ids = rows.map((row) => row.id)
+    await clearExpiredBillingLinks(tx, { documentId: { in: ids } }, cutoff)
+    await tx.document.deleteMany({ where: { id: { in: ids } } })
     return rows.map((row) => row.storageKey)
   }
 }

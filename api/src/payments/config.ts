@@ -27,3 +27,8 @@ export const CUSTOMER_CREDIT_ENTRIES_PATH = `${CUSTOMER_CREDIT_PATH}/entries`
 // Refunds (payments design §4).
 export const PAYMENTS_PATH = 'payments'
 export const PAYMENT_REFUNDS_PATH = 'refunds'
+
+// The two PDF downloads (payments design §4).
+export const BILLING_DOCUMENTS_PATH = 'billing-documents'
+export const RECEPTION_BILLING_DOCUMENTS_PATH = 'reception/billing-documents'
+export const BILLING_DOCUMENT_PDF_PATH = 'pdf'

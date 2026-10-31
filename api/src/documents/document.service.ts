@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 
-import { DocumentSensitivity } from '../../generated/prisma'
+import { DocumentKind, DocumentSensitivity } from '../../generated/prisma'
 import { describeError } from '../common/exceptions/error-description'
 import { browserFileUrl } from '../files/config'
 import { CustomLogger } from '../logging/logger.service'
@@ -30,6 +30,17 @@ export interface StoredImage {
   width: number
   height: number
   contentType: 'image/png' | 'image/webp'
+}
+
+/** A generated PDF: its id is the caller's, so a retry lands on the same storage key (payments design §2.13). */
+export interface StorePdfInput {
+  centreId: string
+  id: string
+  kind: DocumentKind
+  sensitivity: DocumentSensitivity
+  subjectProfileId: string | null
+  retainUntil: Date | null
+  bytes: Buffer
 }
 
 /** A public Document ready to stream: its headers come from the row, the bytes from the store. */
@@ -85,6 +96,33 @@ export class DocumentService {
       throw err
     }
     return image
+  }
+
+  /**
+   * Stores a generated PDF outside any transaction, then its row in one `TenantDb.run` step with `link`, which says
+   * what points to it. The key is deterministic, so a retry overwrites its own file. Nothing removes the file when the
+   * step fails: another run may have committed the row.
+   */
+  async storePdf(input: StorePdfInput, link: (tx: TenantTx) => Promise<void>): Promise<void> {
+    this.assertResolvedCentre(input.centreId)
+    const { bytes, ...fields } = input
+    const storageKey = `${input.centreId}/${input.id}.pdf`
+    await this.store.put(storageKey, bytes)
+    await this.tenantDb.run(input.centreId, async (tx) => {
+      await tx.document.createMany({
+        data: [
+          {
+            ...fields,
+            storageKey,
+            contentType: 'application/pdf',
+            byteSize: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+          },
+        ],
+        skipDuplicates: true,
+      })
+      await link(tx)
+    })
   }
 
   /**

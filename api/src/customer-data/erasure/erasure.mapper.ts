@@ -11,6 +11,7 @@ export class ErasureMapper {
     return {
       upcomingBookings: preview.upcomingBookings,
       debtMinor: preview.debtMinor,
+      creditMinor: preview.creditMinor,
       currency: preview.currency,
       blockers: preview.blockers,
       mergedProfiles: preview.mergedProfiles,
@@ -24,6 +25,7 @@ export class ErasureMapper {
       current: extra.current,
       upcomingBookings: preview.upcomingBookings,
       debtMinor: preview.debtMinor,
+      creditMinor: preview.creditMinor,
       currency: preview.currency,
       blockers: preview.blockers,
     }

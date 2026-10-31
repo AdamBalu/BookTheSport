@@ -52,6 +52,7 @@ const CONTENT: MailContent = {
     { caption: 'Kód rezervace · Kurt 3', alt: 'QR kód rezervace · Kurt 3', token: 'token-of-court-three' },
   ],
   attachments: [],
+  documents: [],
   caption: 'Připomínky můžete vypnout v profilu.',
 }
 

@@ -4,6 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { CentreStatus, NotificationOutcome, OutboxStatus } from '../../../generated/prisma'
 import { AppConfigService } from '../../config/app-config.service'
+import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { TenantDb } from '../../tenancy/tenant-db.service'
@@ -40,7 +41,15 @@ interface Tally {
 }
 
 /** What the read step of a row decided: it ended there, it waits, or this goes out. */
-type Prepared = { result: SettleResult } | { deferred: true } | { to: string; content: MailContent }
+type Prepared =
+  { result: SettleResult } | { deferred: true } | { to: string; content: MailContent; files: readonly StoredFile[] }
+
+/** A file a mail attaches: its row was read in the transaction, its bytes are read after it. */
+interface StoredFile {
+  filename: string
+  contentType: string
+  storageKey: string
+}
 
 /** The only failure details a log line may carry (design §6). */
 interface FailureDetail {
@@ -68,6 +77,7 @@ export class NotificationsSendTask {
     private readonly centres: MailCentreReader,
     private readonly config: AppConfigService,
     private readonly logger: CustomLogger,
+    private readonly documents: DocumentBytes,
     @Inject(MAIL_SENDER) private readonly sender: MailSender,
     @Inject(NOTIFICATION_SOURCES) sources: readonly NotificationSource[],
   ) {
@@ -156,6 +166,7 @@ export class NotificationsSendTask {
         centre,
         content: prepared.content,
         rendered: await renderMail(prepared.content, centre, mailPaletteOf(centre.look), row.language),
+        files: await this.readFiles(prepared.files),
         fromAddress: this.config.mail.from,
       })
     } catch (err: unknown) {
@@ -198,7 +209,32 @@ export class NotificationsSendTask {
       await deferClaimed(tx, row.id, content.deferUntil)
       return { deferred: true }
     }
-    return { to, content }
+    return { to, content, files: await this.filesOf(tx, content) }
+  }
+
+  /** A mail's stored files. One that is gone fails the attempt, so the mail never goes out without it (§2.13). */
+  private async filesOf(tx: TenantTx, { documents }: MailContent): Promise<StoredFile[]> {
+    if (documents.length === 0) return []
+    const rows = await tx.document.findMany({
+      where: { id: { in: documents.map(({ documentId }) => documentId) } },
+      select: { id: true, storageKey: true, contentType: true },
+    })
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    return documents.map(({ documentId, filename }) => {
+      const row = byId.get(documentId)
+      if (!row) throw new Error('A document of a mail is gone.')
+      return { filename, contentType: row.contentType, storageKey: row.storageKey }
+    })
+  }
+
+  private readFiles(files: readonly StoredFile[]): Promise<MailMessage['attachments']> {
+    return Promise.all(
+      files.map(async ({ filename, contentType, storageKey }) => ({
+        filename,
+        contentType,
+        content: await this.documents.read(storageKey),
+      })),
+    )
   }
 
   /** §2.4: the profile's e-mail now. A merged recipient is followed once: merge chains are flattened (ADR-0060). */

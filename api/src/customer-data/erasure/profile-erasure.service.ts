@@ -10,6 +10,7 @@ import { CustomerProfileLock } from '../../customer/profile-lock'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { ANONYMISED_NAME } from '../config'
 import { PERSONAL_DATA_STEPS, PersonalDataInput, PersonalDataStep, TenantTx } from '../personal-data.port'
+import { clearExpiredBillingLinks } from '../retention/billing-retention'
 import { ErasureBlockerEnum } from './erasure.enum'
 
 /**
@@ -19,7 +20,7 @@ import { ErasureBlockerEnum } from './erasure.enum'
 type ErasureMode =
   | { kind: 'customer' }
   | { kind: 'everywhere' }
-  | { kind: 'staff'; acceptDebt: boolean }
+  | { kind: 'staff'; acceptDebt: boolean; acceptCredit: boolean }
   | { kind: 'inactivity' }
   | { kind: 'resume' }
 
@@ -35,6 +36,7 @@ export interface ErasurePreview {
   centreName: string
   upcomingBookings: number
   debtMinor: number
+  creditMinor: number
   currency: Currency
   blockers: ErasureBlockerEnum[]
   mergedProfiles: number
@@ -135,11 +137,12 @@ export class ProfileErasureService {
     if (profile.anonymisedAt !== null)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CUSTOMER_ANONYMISED, 'This customer was anonymised.')
     const subject = await this.subjectOf(tx, profile, now)
-    const { upcomingBookings, debtMinor, blockers } = await this.blockersOf(tx, subject)
+    const { upcomingBookings, debtMinor, creditMinor, blockers } = await this.blockersOf(tx, subject)
     return {
       centreName: subject.centre.name,
       upcomingBookings,
       debtMinor,
+      creditMinor,
       currency: subject.centre.currency,
       blockers,
       mergedProfiles: subject.input.profileIds.length - 1,
@@ -196,23 +199,28 @@ export class ProfileErasureService {
     for (const step of this.steps) fromSteps.push(...(await step.blockers(tx, input)))
     const owed = await this.settlement.owedPastDueOf(tx, input.profileIds, input.now)
     const debtMinor = [...owed.values()].reduce((sum, minor) => sum + minor, 0)
-    const upcomingBookings = fromSteps
-      .filter((step) => step.blocker === (ErasureBlockerEnum.UPCOMING_BOOKING as string))
-      .reduce((sum, step) => sum + step.count, 0)
+    const countOf = (blocker: ErasureBlockerEnum) =>
+      fromSteps.filter((step) => step.blocker === (blocker as string)).reduce((sum, step) => sum + step.count, 0)
+    const upcomingBookings = countOf(ErasureBlockerEnum.UPCOMING_BOOKING)
+    const creditMinor = countOf(ErasureBlockerEnum.CREDIT)
     const blockers: ErasureBlockerEnum[] = [
       ...(upcomingBookings > 0 ? [ErasureBlockerEnum.UPCOMING_BOOKING] : []),
       ...(debtMinor > 0 ? [ErasureBlockerEnum.DEBT] : []),
+      ...(creditMinor > 0 ? [ErasureBlockerEnum.CREDIT] : []),
+      ...(countOf(ErasureBlockerEnum.PENDING_PAYMENT) > 0 ? [ErasureBlockerEnum.PENDING_PAYMENT] : []),
     ]
-    return { upcomingBookings, debtMinor, blockers }
+    return { upcomingBookings, debtMinor, creditMinor, blockers }
   }
 
   /** §2.3.1: 409 `ERASURE_BLOCKED` with `[centreName, blocker]` by pair (ADR-0014). */
   private async assertAllowed(tx: TenantTx, subject: ErasureSubject, mode: ErasureMode): Promise<void> {
     if (mode.kind !== 'customer' && mode.kind !== 'staff') return
     const { blockers } = await this.blockersOf(tx, subject)
-    const refusing = blockers.filter(
-      (blocker) => !(mode.kind === 'staff' && mode.acceptDebt && blocker === ErasureBlockerEnum.DEBT),
-    )
+    const accepted = (blocker: ErasureBlockerEnum): boolean =>
+      mode.kind === 'staff' &&
+      ((mode.acceptDebt && blocker === ErasureBlockerEnum.DEBT) ||
+        (mode.acceptCredit && blocker === ErasureBlockerEnum.CREDIT))
+    const refusing = blockers.filter((blocker) => !accepted(blocker))
     if (refusing.length === 0) return
     throw new AppException(
       HttpStatus.CONFLICT,
@@ -243,12 +251,18 @@ export class ProfileErasureService {
     }
   }
 
-  /** §2.1: every document of the subject goes, unless retained by law; a retained one keeps its link until the sweep. */
+  /**
+   * §2.1: every document of the subject goes, unless retained by law; a retained one keeps its link until the sweep. A
+   * billing document's PDF past its retention gives up its link first, keeping the number (payments design §2.13). One
+   * whose last retained day is today waits for the sweep, because the guard refuses to clear the link until tomorrow.
+   */
   private async deleteDocuments(tx: TenantTx, { centre, input }: ErasureSubject, now: Date): Promise<string[]> {
     const today = fromLocalDate(todayIn(centre.timezone, now))
+    await clearExpiredBillingLinks(tx, { subjectProfileId: { in: [...input.profileIds] } }, today)
     const where = {
       subjectProfileId: { in: [...input.profileIds] },
       OR: [{ retainUntil: null }, { retainUntil: { lte: today } }],
+      billingDocuments: { none: {} },
     }
     const documents = await tx.document.findMany({ where, select: { storageKey: true }, orderBy: { id: 'asc' } })
     await tx.document.deleteMany({ where })

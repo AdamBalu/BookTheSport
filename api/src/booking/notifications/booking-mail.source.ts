@@ -5,6 +5,8 @@ import {
   NotificationKind,
   OutboxStatus,
   Prisma,
+  RefundStatus,
+  RefundTarget,
 } from '../../../generated/prisma'
 import { localPartsOf, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { mailDay, mailMoney, mailPhone } from '../../notifications/mail/mail-format'
@@ -200,6 +202,7 @@ export class BookingMailSource implements NotificationSource {
       codes: codesOf(courts, language),
       action: myBookingsAction(courts, centre, language),
       attachments: [icsOf(courts, centre, now)],
+      documents: [],
       caption: null,
     }
   }
@@ -247,6 +250,7 @@ export class BookingMailSource implements NotificationSource {
       codes: codesOf(courts, language),
       action: myBookingsAction(courts, centre, language),
       attachments: [],
+      documents: [],
       caption: copy.reminder.caption,
     }
   }
@@ -262,6 +266,7 @@ export class BookingMailSource implements NotificationSource {
     if (court === null || !isStillTrue('booking_cancelled', court, now)) return null
     const copy = BOOKING_MAIL_COPY[language]
     const fee = numberOf(payload, 'feeMinor') ?? 0
+    const refunds = await this.refundLines(tx, court.id, centre, language)
     return {
       subject: copy.cancelled.subject(whatOf([court], centre, language)),
       heading: copy.cancelled.heading,
@@ -271,6 +276,7 @@ export class BookingMailSource implements NotificationSource {
         ...(fee > 0
           ? [{ kind: 'text' as const, text: copy.cancelled.fee(mailMoney(fee, centre.currency, language)) }]
           : []),
+        ...refunds.map((text) => ({ kind: 'text' as const, text })),
       ],
       codes: [],
       action: {
@@ -278,8 +284,31 @@ export class BookingMailSource implements NotificationSource {
         href: pickerHref(centre, court.activityId, localPartsOf(court.startsAt, centre.timezone).date),
       },
       attachments: [],
+      documents: [],
       caption: null,
     }
+  }
+
+  /** Payments design §7.6: what goes back and where, by target. The refund's own mail says when it has gone. */
+  private async refundLines(
+    tx: TenantTx,
+    bookingId: string,
+    { currency, name }: MailCentre,
+    language: Language,
+  ): Promise<string[]> {
+    const refunds = await tx.refund.groupBy({
+      by: ['target'],
+      where: { bookingId, status: { not: RefundStatus.failed } },
+      _sum: { amountMinor: true },
+      orderBy: { target: 'asc' },
+    })
+    const copy = BOOKING_MAIL_COPY[language].cancelled
+    return refunds.flatMap(({ target, _sum }) => {
+      const amount = _sum.amountMinor ?? 0
+      if (amount <= 0) return []
+      const text = mailMoney(amount, currency, language)
+      return [target === RefundTarget.credit ? copy.refundToCredit(text, name) : copy.refundToOriginal(text)]
+    })
   }
 
   private async moved(
@@ -336,6 +365,7 @@ export class BookingMailSource implements NotificationSource {
       codes: [{ caption: copy.moved.codeStays, alt: copy.codeAlt, token: court.qrToken }],
       action: myBookingsAction([court], centre, language),
       attachments: [icsOf([court], centre, now)],
+      documents: [],
       caption: null,
     }
   }
@@ -368,6 +398,7 @@ export class BookingMailSource implements NotificationSource {
         href: pickerHref(centre, first.activityId, localPartsOf(first.startsAt, centre.timezone).date),
       },
       attachments: [],
+      documents: [],
       caption: null,
     }
   }
@@ -421,6 +452,7 @@ export class BookingMailSource implements NotificationSource {
       codes: [],
       action: null,
       attachments: [],
+      documents: [],
       caption: null,
     }
   }
@@ -480,6 +512,7 @@ export class BookingMailSource implements NotificationSource {
       codes: [],
       action: { label: copy.book, href: pickerHref(centre, watch.activityId, date) },
       attachments: [],
+      documents: [],
       caption: null,
     }
   }

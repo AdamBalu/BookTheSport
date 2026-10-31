@@ -16,7 +16,7 @@ export interface MailMessage {
   text: string
   /** Referenced from the HTML as `cid:<cid>` (the QR codes, never a data URI or a hosted URL). */
   inlineImages: readonly { cid: string; filename: string; contentType: string; content: Buffer }[]
-  attachments: readonly { filename: string; contentType: string; content: string }[]
+  attachments: readonly { filename: string; contentType: string; content: string | Buffer }[]
 }
 
 export interface MailSender {

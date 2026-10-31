@@ -22,6 +22,15 @@ const BlockerText = ({ centre, blocker }: { centre: ErasureCentreDto; blocker: E
         components={{ n: <span className="tnum" /> }}
       />
     )
+  if (blocker === 'pending_payment') return <Trans i18nKey="account.data.blocker.pendingPayment" />
+  if (blocker === 'credit')
+    return (
+      <Trans
+        i18nKey="account.data.blocker.credit"
+        values={{ amount: formatMoney(centre.creditMinor, centre.currency, i18n.language) }}
+        components={{ b: <b /> }}
+      />
+    )
   return (
     <Trans
       i18nKey="account.data.blocker.debt"

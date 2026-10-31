@@ -6,6 +6,7 @@ import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
+import { AppConfigService } from '../../config/app-config.service'
 import { ErasureReapplyService } from '../../customer-data/erasure/erasure-reapply.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
@@ -42,6 +43,8 @@ type Row = Record<string, unknown>
 
 /** The append-only consent log (GDPR-3): its records written after the snapshot are carried over a restore. */
 const CONSENT_TABLE = 'customer_consent'
+/** Merchant secrets stay sealed through a restore, so the keyring must still hold what sealed them (payments design §7.7). */
+const GATEWAY_ACCOUNT_TABLE = 'payment_gateway_account'
 
 /** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
 const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
@@ -155,6 +158,7 @@ export class RestoreService {
     private readonly resolver: CentreResolver,
     private readonly erasures: ErasureReapplyService,
     private readonly logger: CustomLogger,
+    private readonly config: AppConfigService,
   ) {}
 
   /** `POST /platform/restores`: the request-level preconditions, the claim and the audit entry, then 202. */
@@ -257,6 +261,7 @@ export class RestoreService {
     accountId: string,
   ): Promise<Record<string, number>> {
     const content = contentOf(await this.snapshots.readVerified(manifest))
+    this.assertKeysHeld(content)
     const existed = await this.platformDb.run((tx) => this.assertRestorable(tx, manifest))
     if (existed) {
       const preRestoreSnapshotId = await this.snapshots.exportBeforeRestore(manifest.centreId, accountId)
@@ -286,6 +291,17 @@ export class RestoreService {
     for (const centre of result.resolverCentres) this.resolver.invalidateCentre(centre)
     await this.reapplyErasures(restoreId, manifest.centreId)
     return result.counts
+  }
+
+  /** Before anything changes: a restored merchant whose secret nobody can open could neither take nor refund money. */
+  private assertKeysHeld(content: ArchiveContent): void {
+    const keyring = this.config.payments.secretKeys
+    const accounts = content.rows.get(GATEWAY_ACCOUNT_TABLE) ?? []
+    if (accounts.every((account) => keyring.has(String(account.key_ref)))) return
+    throw new DataJobFailure(
+      DataJobFailureEnum.PAYMENT_KEY_MISSING,
+      'A merchant secret is sealed under an unknown key.',
+    )
   }
 
   /**
@@ -348,6 +364,7 @@ export class RestoreService {
     const before = await tx.centre.findUnique({ where: { id: centreId }, select: { slug: true, customDomain: true } })
     const oldStorageKeys = existed ? await this.storageKeysOf(tx, centreId) : []
     const laterConsents = existed ? await this.consentsAfter(tx, centreId, new Date(content.meta.createdAt)) : []
+    const currentSeries = existed ? await this.seriesOf(tx, centreId) : []
 
     if (existed) {
       for (const table of [...catalog.tables].reverse()) {
@@ -377,6 +394,7 @@ export class RestoreService {
       await this.insertRows(tx, table, rows)
     }
     const carried = await this.carryConsents(tx, centreId, laterConsents)
+    await this.keepSeriesHigh(tx, centreId, currentSeries)
 
     const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: content.accounts.length }
     for (const table of catalog.tables) {
@@ -422,6 +440,27 @@ export class RestoreService {
     const data = consents.filter((c) => present.has(c.customerProfileId)).map(({ id: _id, ...consent }) => consent)
     if (data.length > 0) await tx.consentRecord.createMany({ data })
     return data.length
+  }
+
+  private seriesOf(tx: PlatformTx, centreId: string) {
+    return tx.numberSeries.findMany({ where: { centreId }, select: { kind: true, year: true, nextNumber: true } })
+  }
+
+  /**
+   * Payments design §7.7: a printed number must never be issued a second time, so a series keeps the higher of the
+   * snapshot's position and the current one: the later year, and within a year the higher number.
+   */
+  private async keepSeriesHigh(
+    tx: PlatformTx,
+    centreId: string,
+    current: Awaited<ReturnType<RestoreService['seriesOf']>>,
+  ): Promise<void> {
+    const restored = new Map((await this.seriesOf(tx, centreId)).map((series) => [series.kind, series]))
+    for (const { kind, year, nextNumber } of current) {
+      const series = restored.get(kind)
+      if (!series || series.year > year || (series.year === year && series.nextNumber >= nextNumber)) continue
+      await tx.numberSeries.updateMany({ where: { centreId, kind }, data: { year, nextNumber } })
+    }
   }
 
   private async storageKeysOf(tx: PlatformTx, centreId: string): Promise<string[]> {

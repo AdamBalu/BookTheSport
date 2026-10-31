@@ -45,6 +45,8 @@ export interface MailContent {
   /** Rendered as inline PNGs. The token never leaves this structure except as the image. */
   codes: readonly { caption: string; alt: string; token: string }[]
   attachments: readonly { filename: string; contentType: string; content: string }[]
+  /** Stored files, by id only: the send task reads their bytes outside the transaction (payments design §2.13). */
+  documents: readonly { documentId: string; filename: string }[]
   caption: string | null
 }
 

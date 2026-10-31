@@ -218,6 +218,7 @@ describe('Erasure rules', () => {
         body: {
           upcomingBookings: 0,
           debtMinor: 0,
+          creditMinor: 0,
           currency: 'CZK',
           blockers: [],
           mergedProfiles: 0,
@@ -236,6 +237,7 @@ describe('Erasure rules', () => {
       expect((await preview(profileId)).body).toEqual({
         upcomingBookings: 1,
         debtMinor: 15_000,
+        creditMinor: 0,
         currency: 'CZK',
         blockers: ['upcoming_booking', 'debt'],
         mergedProfiles: 1,

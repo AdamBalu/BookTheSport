@@ -1,3 +1,5 @@
+import { LedgerAccountKind, PaymentStatus } from '../../../generated/prisma'
+import { ErasureBlockerEnum } from '../erasure/erasure.enum'
 import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../personal-data.port'
 
 /**
@@ -11,8 +13,25 @@ import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../p
 export class PaymentsPersonalData implements PersonalDataStep {
   readonly name = 'payments'
 
-  blockers(): Promise<StepBlocker[]> {
-    return Promise.resolve([])
+  /**
+   * §7.4: a positive credit balance, whose `count` is the balance in minor units, and a live payment, whose money may
+   * still arrive. The ledger is read directly: a step injects nothing.
+   */
+  async blockers(tx: TenantTx, input: PersonalDataInput): Promise<StepBlocker[]> {
+    const profileIds = { in: [...input.profileIds] }
+    const credit = await tx.ledgerEntry.aggregate({
+      where: { account: { kind: LedgerAccountKind.customer_credit, customerProfileId: profileIds } },
+      _sum: { amountMinor: true },
+    })
+    // Credit-normal: what the centre owes is negative in the entries.
+    const creditMinor = -Number(credit._sum.amountMinor ?? 0)
+    const livePayments = await tx.payment.count({
+      where: { customerProfileId: profileIds, status: { in: [PaymentStatus.created, PaymentStatus.pending] } },
+    })
+    return [
+      ...(creditMinor > 0 ? [{ blocker: ErasureBlockerEnum.CREDIT, count: creditMinor }] : []),
+      ...(livePayments > 0 ? [{ blocker: ErasureBlockerEnum.PENDING_PAYMENT, count: livePayments }] : []),
+    ]
   }
 
   /** The copy (§7.4): payments, refunds, documents and credit. No staff id, no `updatedBy`, no gateway reference. */
@@ -53,10 +72,18 @@ export class PaymentsPersonalData implements PersonalDataStep {
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
+    // A receipt names no subject, so it is theirs through its payment; a credit note without a buyer, through its refund.
     const billingDocuments = await tx.billingDocument.findMany({
-      where: { subjectProfileId: profileIds },
+      where: {
+        OR: [
+          { subjectProfileId: profileIds },
+          { payment: { customerProfileId: profileIds } },
+          { refund: { order: { customerProfileId: profileIds } } },
+        ],
+      },
       select: {
         id: true,
+        documentId: true,
         subjectProfileId: true,
         paymentId: true,
         refundId: true,

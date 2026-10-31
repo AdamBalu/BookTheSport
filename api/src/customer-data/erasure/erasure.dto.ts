@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { IsBoolean } from 'class-validator'
 
 import { Currency } from '../../../generated/prisma'
+import { NotRequired } from '../../common/validation/not-required.decorator'
 import { ErasureBlockerEnum, LoginOutcomeEnum } from './erasure.enum'
 
 /** `POST /customers/:customerId/anonymise`. */
@@ -10,6 +11,12 @@ export class AnonymiseCustomerDto {
   @ApiProperty()
   @IsBoolean()
   acceptDebt: boolean
+
+  /** The centre admin leaves a balance as an anonymous figure; otherwise it refuses (payments design §7.4). */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  acceptCredit?: boolean
 }
 
 /** What holds an erasure back at one centre, with the amounts from the server. */
@@ -19,6 +26,10 @@ class ErasureCountsDto {
 
   @ApiProperty({ type: 'integer' })
   debtMinor: number
+
+  /** What the centre still owes this person as credit. */
+  @ApiProperty({ type: 'integer' })
+  creditMinor: number
 
   @ApiProperty({ enum: Currency, enumName: 'Currency' })
   currency: Currency

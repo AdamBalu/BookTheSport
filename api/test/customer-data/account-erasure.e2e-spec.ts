@@ -273,6 +273,7 @@ describe('Account erasure', () => {
             current: true,
             upcomingBookings: 0,
             debtMinor: 0,
+            creditMinor: 0,
             currency: 'EUR',
             blockers: [],
           },
@@ -281,6 +282,7 @@ describe('Account erasure', () => {
             current: false,
             upcomingBookings: 1,
             debtMinor: 0,
+            creditMinor: 0,
             currency: 'CZK',
             blockers: ['upcoming_booking'],
           },
@@ -791,7 +793,7 @@ describe('Account erasure', () => {
         .get(customerUrl(ERASURE_PREVIEW_PATH, await requireProfile('jih', who.accountId)))
         .set(getAuthHeader('test-centre-admin'))
       expect(Object.keys(res.body as object).sort()).toEqual(
-        ['blockers', 'currency', 'debtMinor', 'hasLogin', 'mergedProfiles', 'upcomingBookings'].sort(),
+        ['blockers', 'creditMinor', 'currency', 'debtMinor', 'hasLogin', 'mergedProfiles', 'upcomingBookings'].sort(),
       )
     })
 

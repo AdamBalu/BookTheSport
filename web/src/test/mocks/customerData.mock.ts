@@ -20,6 +20,7 @@ const CSV_HEADER = 'Číslo;Jméno;Příjmení\r\n'
 export const erasurePreview = (fields: Partial<CustomerErasurePreviewDto> = {}): CustomerErasurePreviewDto => ({
   upcomingBookings: 0,
   debtMinor: 0,
+  creditMinor: 0,
   currency: 'CZK',
   blockers: [],
   mergedProfiles: 0,

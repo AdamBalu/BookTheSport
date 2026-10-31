@@ -7,6 +7,7 @@ import { AuthModule } from '../auth/auth.module'
 import { BookingModule } from '../booking/booking.module'
 import { CompanyModule } from '../centre/company/company.module'
 import { AppConfigModule } from '../config/app-config.module'
+import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
 import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
@@ -18,6 +19,11 @@ import { DeskPaymentsController, DuePartsController } from './desk/desk-payments
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import { DeskPaymentsService } from './desk/desk-payments.service'
 import { WriteOffService } from './desk/write-off.service'
+import {
+  MyBillingDocumentsController,
+  ReceptionBillingDocumentsController,
+} from './documents/billing-documents.controller'
+import { BillingDocumentsService } from './documents/billing-documents.service'
 import { PAYMENT_GATEWAYS, PaymentGateways } from './gateway/payment-gateway.port'
 import { GatewayCredentialsModule } from './gateway-account/gateway-credentials.module'
 import { PaymentGatewayController } from './gateway-account/payment-gateway.controller'
@@ -36,6 +42,7 @@ import { RefundsController } from './refunds/refunds.controller'
     BookingModule,
     ComgateModule,
     CompanyModule,
+    DocumentsModule,
     GatewayCredentialsModule,
     LoggingModule,
     SalesModule,
@@ -45,8 +52,10 @@ import { RefundsController } from './refunds/refunds.controller'
     CustomerCreditController,
     DeskPaymentsController,
     DuePartsController,
+    MyBillingDocumentsController,
     PaymentGatewayController,
     RefundsController,
+    ReceptionBillingDocumentsController,
     WalletController,
   ],
   providers: [
@@ -55,6 +64,7 @@ import { RefundsController } from './refunds/refunds.controller'
       useFactory: (comgate: ComgateGateway): PaymentGateways => ({ comgate }),
       inject: [ComgateGateway],
     },
+    BillingDocumentsService,
     ConfigScope,
     CreditMapper,
     DeskPaymentsMapper,

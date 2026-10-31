@@ -93,6 +93,22 @@ export class PersonalDataAccessService {
     await this.writeSupport(tx, profileIds, support)
   }
 
+  /** XC-16 (payments design §2.13): one row per download of a document naming a buyer, never coalesced. */
+  async recordDocumentDownload(tx: TenantTx, profileId: string): Promise<void> {
+    const { staff } = this.actors.get()
+    // Fail closed: only staff of the resolved centre download someone's document from the desk.
+    if (!staff) throw new Error('A document download needs a staff actor.')
+    await tx.personalDataAccess.create({
+      data: {
+        centreId: this.centreId(),
+        actorAccountId: staff.userAccountId,
+        customerProfileId: profileId,
+        kind: DataAccessKind.document_download,
+        createdAt: new Date(),
+      },
+    })
+  }
+
   /**
    * An export left the centre with these profiles' data (customer-data-gdpr design §2.5), never coalesced, one row per
    * profile. `self`: the customer's own copy, with a null actor, because a row holding their account id would tie an

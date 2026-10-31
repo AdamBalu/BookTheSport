@@ -288,7 +288,7 @@ describe('Booking e-mails', () => {
       expect(message.inlineImages[1]?.content.equals(await qrOf(await tokenOf(second.bookingId)))).toBe(true)
       const ics = message.attachments[0]
       expect(ics?.filename).toBe('order.ics')
-      expect(ics?.content.match(/BEGIN:VEVENT/g)).toHaveLength(2)
+      expect(String(ics?.content).match(/BEGIN:VEVENT/g)).toHaveLength(2)
       expect(ics?.content).toContain(`UID:${first.bookingId}@jih`)
       expect(ics?.content).toContain(`UID:${second.bookingId}@jih`)
     })

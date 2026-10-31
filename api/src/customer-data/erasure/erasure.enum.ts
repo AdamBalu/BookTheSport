@@ -2,6 +2,8 @@
 export enum ErasureBlockerEnum {
   UPCOMING_BOOKING = 'upcoming_booking',
   DEBT = 'debt',
+  CREDIT = 'credit',
+  PENDING_PAYMENT = 'pending_payment',
 }
 
 /** What happens to the shared login (design §2.4). Told to the customer only, never to a centre's staff (XC-3). */

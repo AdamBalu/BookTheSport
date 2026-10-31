@@ -3,7 +3,9 @@ import { Module } from '@nestjs/common'
 import { BookingMailSource } from '../../booking/notifications/booking-mail.source'
 import { AppConfigModule } from '../../config/app-config.module'
 import { StudentStatusMailSource } from '../../customer/notifications/student-status-mail.source'
+import { DocumentsModule } from '../../documents/documents.module'
 import { LoggingModule } from '../../logging/logging.module'
+import { PaymentMailSource } from '../../payments/mail/payment-mail.source'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
 import { TenancyModule } from '../../tenancy/tenancy.module'
@@ -19,14 +21,25 @@ import { NotificationsSendTask } from './notifications-send.task'
  * the factory, and nothing else. A row whose kind has no source ends `failed` / `no_source`.
  */
 @Module({
-  imports: [clsRootModule({ mountMiddleware: false }), PrismaModule, AppConfigModule, LoggingModule, TenancyModule],
+  imports: [
+    clsRootModule({ mountMiddleware: false }),
+    PrismaModule,
+    AppConfigModule,
+    LoggingModule,
+    TenancyModule,
+    DocumentsModule,
+  ],
   providers: [
     NotificationsSendTask,
     MailCentreReader,
     { provide: MAIL_SENDER, useClass: SmtpMailSender },
     {
       provide: NOTIFICATION_SOURCES,
-      useFactory: (): NotificationSource[] => [new BookingMailSource(), new StudentStatusMailSource()],
+      useFactory: (): NotificationSource[] => [
+        new BookingMailSource(),
+        new StudentStatusMailSource(),
+        new PaymentMailSource(),
+      ],
     },
   ],
 })

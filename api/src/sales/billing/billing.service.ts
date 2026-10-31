@@ -44,8 +44,28 @@ export interface InvoiceBuyer {
 export interface BillingSnapshot {
   templateVersion: number
   company: { legalName: string; ico: string | null; dic: string | null; addressLines: string[]; vatPayer: boolean }
-  look: { centreName: string; accentColor: string | null; fontPairKey: string | null; logoDocumentId: string | null }
-  lines: (DocumentLine & { activityName: string | null; resourceName: string | null; startsAt: string | null })[]
+  look: {
+    centreName: string
+    accentColor: string | null
+    fontPairKey: string | null
+    logoDocumentId: string | null
+    phone: string | null
+    email: string | null
+  }
+  /** The centre's zone, in which every time on the document prints. */
+  timezone: string
+  /** When the money came, for an invoice's "uhrazeno"; null on a credit note. */
+  paidAt: string | null
+  /** The document this one refers to: a credit note's original, an invoice's receipt. */
+  originalNumber: string | null
+  /** A credit note's refund: where the money went, and why. */
+  refund: { target: string; reason: string } | null
+  lines: (DocumentLine & {
+    activityName: string | null
+    resourceName: string | null
+    startsAt: string | null
+    endsAt: string | null
+  })[]
   vatBreakdown: { rateBp: number; grossMinor: number; vatMinor: number }[]
   tender: string | null
   roundingMinor: number
@@ -102,7 +122,18 @@ interface DocumentDraft {
   buyer: InvoiceBuyer | null
   issuer: Issuer
   issuedAt: Date
-  body: Pick<BillingSnapshot, 'lines' | 'vatBreakdown' | 'tender' | 'roundingMinor' | 'tenderedMinor' | 'changeMinor'>
+  body: Pick<
+    BillingSnapshot,
+    | 'lines'
+    | 'vatBreakdown'
+    | 'tender'
+    | 'roundingMinor'
+    | 'tenderedMinor'
+    | 'changeMinor'
+    | 'paidAt'
+    | 'originalNumber'
+    | 'refund'
+  >
 }
 
 const changeOf = (payment: { tenderedMinor: number | null; amountMinor: number }): number | null =>
@@ -152,12 +183,16 @@ export class BillingService {
     if (existing > 0)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.INVOICE_EXISTS, 'This payment already has an invoice.')
     const issuer = await this.issuerOf(tx, row.centreId)
+    const receipt = await tx.billingDocument.findFirst({
+      where: { paymentId: row.id, kind: BillingDocumentKind.receipt },
+      select: { number: true },
+    })
     const document = await this.issue(tx, {
       ...this.ofPayment(row, issuer),
       kind: BillingDocumentKind.invoice,
       subjectProfileId: row.customerProfileId,
       buyer,
-      body: await this.bodyOf(tx, row, issuer),
+      body: { ...(await this.bodyOf(tx, row, issuer)), originalNumber: receipt?.number ?? null },
     })
     // Online invoices have no staff actor, and ADM-5 is staff actions (§6).
     if (actor.kind === ActorKind.staff)
@@ -187,6 +222,8 @@ export class BillingService {
         amountMinor: true,
         roundingMinor: true,
         tender: true,
+        target: true,
+        reason: true,
         order: { select: { currency: true, customerProfileId: true, customerProfile: { select: { language: true } } } },
         payment: { select: { testMode: true, customerProfileId: true } },
         paymentId: true,
@@ -202,7 +239,7 @@ export class BillingService {
               paymentId: row.paymentId,
               kind: { in: [BillingDocumentKind.receipt, BillingDocumentKind.invoice] },
             },
-            select: { id: true, kind: true, buyer: true },
+            select: { id: true, kind: true, buyer: true, number: true },
           })
     const invoice = documents.find((document) => document.kind === BillingDocumentKind.invoice)
     const original = invoice ?? documents[0] ?? null
@@ -233,6 +270,9 @@ export class BillingService {
         roundingMinor: row.roundingMinor,
         tenderedMinor: null,
         changeMinor: null,
+        paidAt: null,
+        originalNumber: original?.number ?? null,
+        refund: { target: row.target, reason: row.reason },
       },
     })
   }
@@ -294,6 +334,9 @@ export class BillingService {
       roundingMinor: row.roundingMinor,
       tenderedMinor: row.tenderedMinor,
       changeMinor: changeOf(row),
+      paidAt: row.paidAt?.toISOString() ?? null,
+      originalNumber: null,
+      refund: null,
     }
   }
 
@@ -313,7 +356,13 @@ export class BillingService {
     const bookingIds = printed.lines.flatMap((line) => (line.bookingId === null ? [] : [line.bookingId]))
     const bookings = await tx.booking.findMany({
       where: { id: { in: [...new Set(bookingIds)] } },
-      select: { id: true, startsAt: true, activity: { select: { name: true } }, resource: { select: { name: true } } },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        activity: { select: { name: true } },
+        resource: { select: { name: true } },
+      },
     })
     const factsOf = new Map(bookings.map((booking) => [booking.id, booking]))
     return {
@@ -325,6 +374,7 @@ export class BillingService {
           activityName: facts?.activity.name ?? null,
           resourceName: facts?.resource.name ?? null,
           startsAt: facts?.startsAt.toISOString() ?? null,
+          endsAt: facts?.endsAt.toISOString() ?? null,
         }
       }),
     }
@@ -336,7 +386,15 @@ export class BillingService {
       select: {
         name: true,
         timezone: true,
-        site: { select: { accentColor: true, fontPairKey: true, logoDocumentId: true } },
+        site: {
+          select: {
+            accentColor: true,
+            fontPairKey: true,
+            logoDocumentId: true,
+            contactPhoneE164: true,
+            contactEmail: true,
+          },
+        },
       },
     })
     // `CompanyService.isComplete` gates every path that takes money.
@@ -354,6 +412,8 @@ export class BillingService {
         accentColor: centre.site?.accentColor ?? null,
         fontPairKey: centre.site?.fontPairKey ?? null,
         logoDocumentId: centre.site?.logoDocumentId ?? null,
+        phone: centre.site?.contactPhoneE164 ?? null,
+        email: centre.site?.contactEmail ?? null,
       },
     }
   }
@@ -369,6 +429,7 @@ export class BillingService {
       templateVersion: TEMPLATE_VERSION,
       company: issuer.company,
       look: issuer.look,
+      timezone: issuer.timezone,
       ...body,
     }
     return tx.billingDocument.create({
