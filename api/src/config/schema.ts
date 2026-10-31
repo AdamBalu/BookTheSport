@@ -29,6 +29,9 @@ const BASE64_KEY_32_BYTES = /^[A-Za-z0-9+/]{43}=$/
 const DEV_SNAPSHOT_ENCRYPTION_KEY = 'REVWLU9OTFktUExBQ0VIT0xERVItTk9ULVNFQ1JFVCE='
 /** test/config/.env.test's throwaway key (base64 of `test-only-snapshot-key-throwaway`): never in stage or production. */
 const TEST_SNAPSHOT_ENCRYPTION_KEY = 'dGVzdC1vbmx5LXNuYXBzaG90LWtleS10aHJvd2F3YXk='
+const DEFAULT_DATA_JOB_STEP_TIMEOUT_MS = 15 * 60_000
+/** A PostgreSQL duration such as `10min`. */
+const POSTGRES_DURATION = /^[1-9][0-9]*(ms|s|min|h)$/
 /** A short label naming the key in each archive's header, so a rotated key is recognised, never guessed. */
 const KEY_ID = /^[A-Za-z0-9._-]{1,64}$/
 
@@ -194,6 +197,10 @@ export const ConfigSchema = Joi.object({
   SNAPSHOT_ENCRYPTION_KEY_ID: Joi.string().pattern(KEY_ID, 'key id').required(),
   // Ready snapshots older than this are deleted when the next data job starts.
   SNAPSHOT_RETENTION_DAYS: Joi.number().integer().positive().default(30),
+  // A data job's long step (one export, one restore's pass 2). Raise them for a centre of millions of rows. The statement
+  // timeout goes into SET LOCAL, so only a duration is accepted.
+  DATA_JOB_STEP_TIMEOUT_MS: Joi.number().integer().positive().default(DEFAULT_DATA_JOB_STEP_TIMEOUT_MS),
+  DATA_JOB_STATEMENT_TIMEOUT: Joi.string().pattern(POSTGRES_DURATION, 'duration').default('10min'),
   // ADR-0029 draft: the static map image of a centre's public page is rendered from these tiles when its location is
   // saved; viewers never contact the tile server. The OSM tile policy requires an identifying User-Agent.
   // Stage and production fetch tiles over https only.

@@ -60,6 +60,13 @@ export interface DocumentStoreConfigData {
   dir: string
 }
 
+interface DataJobLimitsConfigData {
+  /** The Prisma transaction timeout of one export or one restore's pass 2. */
+  stepTimeoutMs: number
+  /** A PostgreSQL duration, for `SET LOCAL statement_timeout`. */
+  statementTimeout: string
+}
+
 export interface SnapshotStoreConfigData {
   /** As configured: absolute, or relative to the working directory. */
   dir: string
@@ -219,6 +226,13 @@ export class AppConfigService {
       encryptionKey: Buffer.from(this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY'), 'base64'),
       encryptionKeyId: this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY_ID'),
       retentionDays: this.configService.getOrThrow<number>('SNAPSHOT_RETENTION_DAYS'),
+    }
+  }
+
+  get dataJobLimits(): DataJobLimitsConfigData {
+    return {
+      stepTimeoutMs: this.configService.getOrThrow<number>('DATA_JOB_STEP_TIMEOUT_MS'),
+      statementTimeout: this.configService.getOrThrow<string>('DATA_JOB_STATEMENT_TIMEOUT'),
     }
   }
 

@@ -1,20 +1,17 @@
-import { BeforeApplicationShutdown, HttpStatus, Injectable, OnApplicationBootstrap } from '@nestjs/common'
+import { BeforeApplicationShutdown, HttpStatus, Injectable } from '@nestjs/common'
 import { ClsService } from 'nestjs-cls'
 
 import { Prisma, RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { toCapturableError } from '../../common/exceptions/error-description'
+import { AppConfigService } from '../../config/app-config.service'
 import { CustomLogger } from '../../logging/logger.service'
-import { PlatformDb, PlatformTx } from '../db/platform-db.service'
+import { PlatformTx } from '../db/platform-db.service'
 import { DataJobFailureEnum } from './snapshots.enum'
 
-/**
- * A data job's own steps may run long (design §14, large centres): Prisma's 5 s transaction default would kill a real
- * export or restore. The statement timeout bounds a single runaway statement inside such a step.
- */
-export const DATA_JOB_STEP = { maxWait: 30_000, timeout: 15 * 60_000 } as const
-export const DATA_JOB_STATEMENT_TIMEOUT = '10min'
+/** How long a data job's step waits for a connection. */
+const DATA_JOB_MAX_WAIT_MS = 30_000
 
 /** A data job ended for a known reason: stored as the row's `failureCode`. */
 export class DataJobFailure extends Error {
@@ -44,35 +41,28 @@ export function scrubbedError(err: unknown): Error {
 export const dataJobRunning = () =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.DATA_JOB_RUNNING, 'Another data job is running for this centre.')
 
-/**
- * The in-process runner of snapshot exports and restores (ADR-0034 draft). Only correct with a single replica, like
- * ADR-0012: rows still `running` at boot belong to a process that died and are marked failed (`INTERRUPTED`).
- */
+/** The in-process runner of snapshot exports and restores (ADR-0034 draft). `DataJobBootSweep` stays with the routes. */
 @Injectable()
-export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationShutdown {
+export class DataJobRunner implements BeforeApplicationShutdown {
   private readonly pending = new Set<Promise<void>>()
 
   constructor(
     private readonly cls: ClsService,
-    private readonly platformDb: PlatformDb,
+    private readonly config: AppConfigService,
     private readonly logger: CustomLogger,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
-    const finishedAt = new Date()
-    const interrupted = { failureCode: DataJobFailureEnum.INTERRUPTED, finishedAt }
-    await this.cls.run({ ifNested: 'override' }, () =>
-      this.platformDb.run(async (tx) => {
-        await tx.centreSnapshot.updateMany({
-          where: { status: SnapshotStatus.running },
-          data: { ...interrupted, status: SnapshotStatus.failed },
-        })
-        await tx.centreRestore.updateMany({
-          where: { status: RestoreStatus.running },
-          data: { ...interrupted, status: RestoreStatus.failed },
-        })
-      }),
-    )
+  /**
+   * The limits of a data job's long step (design §14, large centres): Prisma's 5 s transaction default would kill a real
+   * export or restore.
+   */
+  get step(): { maxWait: number; timeout: number } {
+    return { maxWait: DATA_JOB_MAX_WAIT_MS, timeout: this.config.dataJobLimits.stepTimeoutMs }
+  }
+
+  /** Bounds a single runaway statement inside such a step. A `SET LOCAL` value: the config schema admits only a duration. */
+  get statementTimeout(): string {
+    return this.config.dataJobLimits.statementTimeout
   }
 
   /** Lets the jobs in flight finish before the clients disconnect (Nest calls this before `onApplicationShutdown`). */
@@ -83,10 +73,11 @@ export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationS
   /**
    * The start step of every data job, before its row is inserted: the per-centre advisory lock, then no running job of
    * either kind. The partial uniques allow one running export *and* one running restore; the lock makes this check and
-   * the insert atomic against another start, so the two kinds exclude each other too.
+   * the insert atomic against another start, so the two kinds exclude each other too. It never waits: behind a commit's
+   * session lock a wait would only end as a 500.
    */
   async claim(tx: PlatformTx, centreId: string): Promise<void> {
-    await lockCentreData(tx, centreId)
+    await tryLockCentreData(tx, centreId)
     const running =
       (await tx.centreSnapshot.count({ where: { centreId, status: SnapshotStatus.running } })) +
       (await tx.centreRestore.count({ where: { centreId, status: RestoreStatus.running } }))
@@ -94,12 +85,16 @@ export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationS
   }
 
   /**
-   * Runs `work` in the background, in its own empty CLS context: never inside the request's context, whose
-   * `PlatformDb` step flag (if the caller is inside a step) would refuse every step of the job as nested.
+   * Runs `work` in its own empty CLS context: never inside the request's context, whose `PlatformDb` step flag (if the
+   * caller is inside a step) would refuse every step of the job as nested.
    */
+  isolated<T>(work: () => Promise<T>): Promise<T> {
+    return this.cls.run({ ifNested: 'override' }, work)
+  }
+
+  /** Runs `work` in the background, in its own context. */
   start(work: () => Promise<void>): void {
-    const job = this.cls
-      .run({ ifNested: 'override' }, work)
+    const job = this.isolated(work)
       .catch((err: unknown) => {
         this.logger.errorWithCapture(
           { message: 'A data job failed outside its own error handling.', code: 'DATA_JOB_UNHANDLED' },
@@ -117,12 +112,12 @@ export class DataJobRunner implements OnApplicationBootstrap, BeforeApplicationS
 }
 
 /**
- * For a reactivation (`PlatformCentresService`): 409 `DATA_JOB_RUNNING` while a restore of the centre runs. Takes the
- * data-job lock, so it cannot interleave with a restore's start. The caller holds the centre row `FOR UPDATE` first,
- * the lock order of pass 2 (centre row, then data-job lock).
+ * For a reactivation (`PlatformCentresService`): 409 `DATA_JOB_RUNNING` while a restore of the centre runs, or while
+ * anything else holds the data-job lock. It cannot interleave with a restore's start. The caller holds the centre row
+ * `FOR UPDATE` first, the lock order of pass 2 (centre row, then data-job lock).
  */
 export async function assertNoRunningRestore(tx: PlatformTx, centreId: string): Promise<void> {
-  await lockCentreData(tx, centreId)
+  await tryLockCentreData(tx, centreId)
   if ((await tx.centreRestore.count({ where: { centreId, status: RestoreStatus.running } })) > 0) {
     throw dataJobRunning()
   }
@@ -151,4 +146,11 @@ export async function assertErasuresReapplied(tx: PlatformTx, centreId: string):
 /** `pg_advisory_xact_lock` on `centre-data:<id>`: held until the step's transaction ends. */
 export async function lockCentreData(tx: PlatformTx, centreId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`centre-data:${centreId}`}, 0))`
+}
+
+/** `lockCentreData` that answers 409 `DATA_JOB_RUNNING` at once when the lock is taken. */
+async function tryLockCentreData(tx: PlatformTx, centreId: string): Promise<void> {
+  const [row] = await tx.$queryRaw<{ locked: boolean }[]>`
+    SELECT pg_try_advisory_xact_lock(hashtextextended(${`centre-data:${centreId}`}, 0)) AS locked`
+  if (!row?.locked) throw dataJobRunning()
 }

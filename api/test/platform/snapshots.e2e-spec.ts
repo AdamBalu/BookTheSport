@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common'
-import { createHash, randomUUID } from 'node:crypto'
+import { createCipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { Readable, Writable } from 'node:stream'
+import { gzipSync } from 'node:zlib'
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
@@ -11,12 +13,17 @@ import { AppConfigService } from '../../src/config/app-config.service'
 import { ConfigSchema } from '../../src/config/schema'
 import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import { PLATFORM_TAG } from '../../src/platform/config'
-import { openArchive } from '../../src/platform/snapshots/archive'
+import { ArchiveRecord, readArchive } from '../../src/platform/snapshots/archive'
 import { readCatalog } from '../../src/platform/snapshots/catalog'
 import { RESTORES_PATH } from '../../src/platform/snapshots/config'
-import { DataJobRunner } from '../../src/platform/snapshots/data-job.runner'
+import { DataJobFailure, DataJobRunner } from '../../src/platform/snapshots/data-job.runner'
+import { DataJobBootSweep } from '../../src/platform/snapshots/data-job-boot-sweep'
+import { RestoreService } from '../../src/platform/snapshots/restore.service'
 import { SnapshotService } from '../../src/platform/snapshots/snapshot.service'
+import { SnapshotCoreModule } from '../../src/platform/snapshots/snapshot-core.module'
 import { SnapshotManifest } from '../../src/platform/snapshots/snapshot-manifest'
+import { SnapshotsModule } from '../../src/platform/snapshots/snapshots.module'
+import { SnapshotStore } from '../../src/platform/snapshots/store/snapshot-store'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { ownerDb } from '../test-db'
@@ -35,6 +42,35 @@ const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 
 const ISO = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
 const UUID = expect.stringMatching(/^[0-9a-f-]{36}$/)
+
+/** An archive's records, the way a restore reads them, tag included. */
+async function readAll(archive: Buffer, key: { key: Buffer; keyId: string }): Promise<ArchiveRecord[]> {
+  const records: ArchiveRecord[] = []
+  for await (const record of readArchive(Readable.from([archive]), key)) records.push(record)
+  return records
+}
+
+/** The writer of every archive before streaming (data migration plan P5), kept here as what old archives are made of. */
+function sealTheOldWay(records: ArchiveRecord[], { key, keyId }: { key: Buffer; keyId: string }): Buffer {
+  const plain = gzipSync(Buffer.from(records.map((r) => `${JSON.stringify(r)}\n`).join(''), 'utf8'))
+  const iv = randomBytes(12)
+  const id = Buffer.from(keyId, 'utf8')
+  const head = Buffer.concat([Buffer.from('BTSSNAP', 'ascii'), Buffer.from([1, id.length]), id, iv])
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  cipher.setAAD(head)
+  const body = Buffer.concat([cipher.update(plain), cipher.final()])
+  return Buffer.concat([head, body, cipher.getAuthTag()])
+}
+
+/** The old order: the accounts right after the centre. */
+const inTheOldOrder = (records: ArchiveRecord[]): ArchiveRecord[] => {
+  const rank = { meta: 0, centre: 1, account: 2, row: 3, document_bytes: 4, end: 5 }
+  return [...records].sort((a, b) => rank[a.kind] - rank[b.kind])
+}
+
+/** Bytes written by `sealArchive` of the release before streaming (`0fa67383`), under test/config/.env.test's key. */
+const SEALED_BY_THE_PREVIOUS_RELEASE =
+  'QlRTU05BUAEKdGVzdC1rZXktMZTLR0i7sE7hsCv69qvtCIJbNjGxEGBmHuKf4EBuNyU5QeO1nRqx8tTRXjOkeCDYcShuof42/4HVF2DSWCOPwVjKFaiDBsSiZZoU1JbS/53Rm6U0cnjiWWr8R70SxfQxkqOLwZk3B0L/LYshSOxVhSO+RQyP5BwYaJXxPtF56pazmofZA08vTKAhKB8uWJetTXfQS07Zmh36kMyBeq/jULjEdy/uvCYDS/L2dnX+nfupGAuqrXPZMB+cJ/iUdUMlA1IMh1BntBIKW8uFYG8L+v618sEA+OjqsEEJ74q2Ym6cieKZ/YNBX7hZLftTQqJFIXaTG7tgl7IN7ymUD1Z6c9nA2o04xSlwwHtJ81mVkkBxGg+XqnuPsDS7M71wP/MMdFCzc+4sGnFAU4VZ6Tf+ghYjmivf7ghMYgqqnpUgYQ=='
 
 /** Per tenant table: row count and an md5 over the rows' JSON (sequence keys left out where `rekeyed`). */
 async function checksums(
@@ -233,7 +269,7 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       const { encryptionKey, encryptionKeyId } = app.get(AppConfigService).snapshotStore
       const archive = await readFile(archivePath(id))
       expect(archive.includes(Buffer.from('Sportcentrum'))).toBe(false) // encrypted
-      const records = await openArchive(archive, { key: encryptionKey, keyId: encryptionKeyId })
+      const records = await readAll(archive, { key: encryptionKey, keyId: encryptionKeyId })
       const rows = records.filter((r) => r.kind === 'row')
       expect(rows.length).toBeGreaterThan(0)
       expect(rows.filter((r) => r.row.centre_id !== jih)).toEqual([])
@@ -531,6 +567,31 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       expect(member.role).toBe('centre_admin')
       expect(sha256(await readFile(documentPath(logoKey)))).toBe(sha256(logo))
     })
+
+    it('accounts after rows still remap', async () => {
+      const { id: snapshotId } = await exportCentre(sever)
+      const { encryptionKey, encryptionKeyId } = app.get(AppConfigService).snapshotStore
+      const records = await readAll(await readFile(archivePath(snapshotId)), {
+        key: encryptionKey,
+        keyId: encryptionKeyId,
+      })
+      const kinds = records.map((r) => r.kind)
+      expect(kinds.lastIndexOf('row')).toBeLessThan(kinds.indexOf('account'))
+      const subject = TEST_IDENTITIES['test-sever-admin'].subject
+      const inA = await db.userAccount.findUniqueOrThrow({ where: { keycloakSubject: subject } })
+      expect(records).toContainEqual(expect.objectContaining({ kind: 'row', table: 'identity_staff_member' }))
+
+      const result = await restore(snapshotId, appB)
+      expect(result).toEqual(expect.objectContaining({ centreId: sever, status: 'completed', failureCode: null }))
+
+      const dbB = ownerDb(appB)
+      const inB = await dbB.userAccount.findUniqueOrThrow({ where: { keycloakSubject: subject } })
+      expect(inB.id).not.toBe(inA.id)
+      const member = await inCentre(dbB, sever, (tx) =>
+        tx.staffMember.findFirstOrThrow({ where: { userAccountId: inB.id } }),
+      )
+      expect(member.role).toBe('centre_admin')
+    })
   })
 
   describe('review round: authenticated metadata, races, consent, pass-2 failures', () => {
@@ -663,6 +724,34 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       expect(withdrawals).toEqual([{ source: 'account_settings' }])
     })
 
+    it('imported consents do not carry across a restore; a later desk consent still does', async () => {
+      const profile = await inCentre(db, jih, (tx) =>
+        tx.customerProfile.findFirstOrThrow({ where: { centreId: jih }, orderBy: { id: 'asc' } }),
+      )
+      const givenAt = new Date('2020-02-02T12:00:00.000Z')
+      await inCentre(db, jih, (tx) =>
+        tx.consentRecord.createMany({
+          data: (['imported', 'desk'] as const).map((source) => ({
+            centreId: jih,
+            customerProfileId: profile.id,
+            kind: 'marketing' as const,
+            granted: true,
+            source,
+            givenAt,
+          })),
+        }),
+      )
+      const result = await restore(snapshotId)
+      expect(result).toEqual(expect.objectContaining({ status: 'completed', failureCode: null }))
+      const later = await inCentre(db, jih, (tx) =>
+        tx.consentRecord.findMany({
+          where: { customerProfileId: profile.id, givenAt },
+          select: { source: true },
+        }),
+      )
+      expect(later).toEqual([{ source: 'desk' }])
+    })
+
     // The view log is append-only for bts_platform (customers T1 review): a restore keeps every row, even the view of a
     // profile the restore removes (no FK into customer_profile).
     it('keeps the personal-data views written after the snapshot', async () => {
@@ -772,11 +861,380 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
     })
   })
 
+  describe('the streaming archive (data migration plan P5)', () => {
+    const archiveKey = () => {
+      const { encryptionKey, encryptionKeyId } = app.get(AppConfigService).snapshotStore
+      return { key: encryptionKey, keyId: encryptionKeyId }
+    }
+    const store = () => app.get(SnapshotStore)
+    const replaceArchive = async (snapshotId: string, archive: Buffer) => {
+      await writeFile(archivePath(snapshotId), archive)
+      await writeFile(
+        manifestPath(snapshotId),
+        JSON.stringify({ ...(await readManifest(snapshotId)), byteSize: archive.length, sha256: sha256(archive) }),
+      )
+    }
+    const jihState = async () => ({
+      rows: await checksums(db, jih, { rekeyed: false }),
+      files: (await readdir(join(process.env.DOCUMENT_STORE_DIR ?? '', jih))).sort(),
+    })
+
+    afterEach(async () => {
+      jest.restoreAllMocks()
+      await reactivate(db, jih)
+    })
+
+    it('reads bytes the previous release sealed', async () => {
+      const centre = '00000000-0000-4000-8000-000000000002'
+      const records = await readAll(Buffer.from(SEALED_BY_THE_PREVIOUS_RELEASE, 'base64'), archiveKey())
+      expect(records).toEqual([
+        {
+          kind: 'meta',
+          snapshotId: '00000000-0000-4000-8000-000000000001',
+          centreId: centre,
+          schemaFingerprint: 'f',
+          createdAt: '2026-10-31T00:00:00.000Z',
+        },
+        { kind: 'centre', row: { id: centre, name: 'Příliš žluťoučký' } },
+        { kind: 'account', row: { id: 'a', keycloak_subject: 's' } },
+        { kind: 'row', table: 'centre_site', row: { centre_id: centre, n: '12.50' } },
+        { kind: 'document_bytes', storageKey: 'k', data: 'AAEC' },
+        { kind: 'end', counts: { centre: 1 } },
+      ])
+    })
+
+    it('reads an archive split at any byte: the lines, the header and the tag span chunks', async () => {
+      const archive = Buffer.from(SEALED_BY_THE_PREVIOUS_RELEASE, 'base64')
+      const whole = await readAll(archive, archiveKey())
+      const records: ArchiveRecord[] = []
+      const oneByteAtATime = Readable.from([...archive].map((byte) => Buffer.from([byte])))
+      for await (const record of readArchive(oneByteAtATime, archiveKey())) records.push(record)
+      expect(records).toEqual(whole)
+    })
+
+    it.each([
+      ['empty', Buffer.alloc(0), 'The snapshot archive is truncated.'],
+      ['not an archive', Buffer.from('plain text, certainly not an archive'), 'The file is not a snapshot archive.'],
+      ['cut in the tag', Buffer.from(SEALED_BY_THE_PREVIOUS_RELEASE, 'base64').subarray(0, 40), null],
+    ])('refuses a file that is %s', async (_name, archive, message) => {
+      const read = readAll(archive, archiveKey())
+      await expect(read).rejects.toMatchObject(message ? { message } : { name: 'Error' })
+    })
+
+    it('an archive sealed the old way still restores', async () => {
+      const { id: snapshotId } = await exportCentre(jih)
+      const exported = await checksums(db, jih, { rekeyed: true })
+      const records = await readAll(await readFile(archivePath(snapshotId)), archiveKey())
+      await replaceArchive(snapshotId, sealTheOldWay(inTheOldOrder(records), archiveKey()))
+
+      await inCentre(db, jih, (tx) =>
+        tx.centreSite.update({ where: { centreId: jih }, data: { accentColor: '#654321' } }),
+      )
+      await suspend(db, jih)
+      const result = await restore(snapshotId)
+      expect(result).toEqual(expect.objectContaining({ status: 'completed', failureCode: null }))
+
+      const { audit_log_entry: _audit, ...restored } = await checksums(db, jih, { rekeyed: true })
+      const { audit_log_entry: _exportedAudit, ...expected } = exported
+      expect(restored).toEqual(expected)
+    })
+
+    it('a tampered byte fails before anything is written', async () => {
+      const { id: snapshotId } = await exportCentre(jih)
+      const archive = await readFile(archivePath(snapshotId))
+      const index = archive.length - 40
+      archive[index] = (archive[index] ?? 0) ^ 1
+      await replaceArchive(snapshotId, archive)
+      await suspend(db, jih)
+      const write = jest.spyOn(app.get(DocumentBytes), 'write')
+      const exportBeforeRestore = jest.spyOn(app.get(SnapshotService), 'exportBeforeRestore')
+      const before = await jihState()
+
+      const result = await restore(snapshotId)
+
+      expect(result).toEqual(expect.objectContaining({ status: 'failed', failureCode: 'ARCHIVE_INVALID' }))
+      expect(write).not.toHaveBeenCalled()
+      expect(exportBeforeRestore).not.toHaveBeenCalled()
+      expect(await jihState()).toEqual(before)
+    })
+
+    const READ_CHUNK = 256
+
+    /** The read number `nth` of `snapshotId` answers other bytes; every other read is the file's. */
+    const changeTheRead = (snapshotId: string, nth: number, change: (archive: Buffer) => Buffer) => {
+      const reads = { count: 0 }
+      const openRead = store().openRead.bind(store())
+      jest.spyOn(store(), 'openRead').mockImplementation(async (id) => {
+        if (id !== snapshotId) return openRead(id)
+        reads.count += 1
+        if (reads.count !== nth) return openRead(id)
+        // In small chunks, as a large file arrives: rows reach the caller before the end of the file does.
+        const changed = change(await readFile(archivePath(id)))
+        const chunks = Array.from({ length: Math.ceil(changed.length / READ_CHUNK) }, (_, i) =>
+          changed.subarray(i * READ_CHUNK, (i + 1) * READ_CHUNK),
+        )
+        return Readable.from(chunks)
+      })
+      return reads
+    }
+
+    it('a file changed between the passes rolls back', async () => {
+      const { id: snapshotId } = await exportCentre(jih)
+      await inCentre(db, jih, (tx) =>
+        tx.centreSite.update({ where: { centreId: jih }, data: { accentColor: '#112233' } }),
+      )
+      await suspend(db, jih)
+      const insert = jest.spyOn(RestoreService.prototype as never, 'insertRows' as never)
+      const reads = changeTheRead(snapshotId, 3, (archive) => {
+        // The tag's own last byte: every row decrypts, so pass 2 writes them all, and only the end of the file says no.
+        const changed = Buffer.from(archive)
+        const index = changed.length - 1
+        changed[index] = (changed[index] ?? 0) ^ 1
+        return changed
+      })
+      const before = await jihState()
+
+      const result = await restore(snapshotId)
+
+      expect(result).toEqual(expect.objectContaining({ status: 'failed', failureCode: 'ARCHIVE_INVALID' }))
+      expect(reads.count).toBe(3) // pass 1, pass 1b, pass 2
+      expect(insert).toHaveBeenCalled() // pass 2 did write, before the tag said no
+      expect(await jihState()).toEqual(before)
+      expect((await db.centreRestore.findUniqueOrThrow({ where: { id: result.id } })).counts).toBeNull()
+    })
+
+    it('document bytes that differ from what pass 1 verified are never written, even under a valid tag', async () => {
+      const { id: snapshotId } = await exportCentre(jih)
+      const records = await readAll(await readFile(archivePath(snapshotId)), archiveKey())
+      const forged = sealTheOldWay(
+        records.map((r) =>
+          r.kind === 'document_bytes' ? { ...r, data: Buffer.from('forged').toString('base64') } : r,
+        ),
+        archiveKey(),
+      )
+      await suspend(db, jih)
+      changeTheRead(snapshotId, 2, () => forged)
+      const write = jest.spyOn(app.get(DocumentBytes), 'write')
+      const before = await jihState()
+
+      const result = await restore(snapshotId)
+
+      expect(result).toEqual(expect.objectContaining({ status: 'failed', failureCode: 'ARCHIVE_INVALID' }))
+      expect(write).not.toHaveBeenCalled()
+      expect(await jihState()).toEqual(before)
+    })
+
+    it('refuses an archive whose tables come in another order than this catalog, and changes nothing', async () => {
+      const { id: snapshotId } = await exportCentre(jih)
+      const records = await readAll(await readFile(archivePath(snapshotId)), archiveKey())
+      const rows = records.filter((r) => r.kind === 'row')
+      const others = records.filter((r) => r.kind !== 'row')
+      const [meta, ...rest] = others
+      if (!meta) throw new Error('The archive has no records.')
+      await replaceArchive(snapshotId, sealTheOldWay([meta, ...[...rows].reverse(), ...rest], archiveKey()))
+      await suspend(db, jih)
+      const before = await jihState()
+
+      const result = await restore(snapshotId)
+
+      expect(result).toEqual(expect.objectContaining({ status: 'failed', failureCode: 'SNAPSHOT_SCHEMA_MISMATCH' }))
+      expect(await jihState()).toEqual(before)
+    })
+
+    it('a failed export leaves no archive behind, whatever failed', async () => {
+      const files = async () => (await readdir(storeDir())).sort()
+      const before = await files()
+      const readBytes = jest.spyOn(app.get(DocumentBytes), 'read').mockRejectedValueOnce(new Error('no such file'))
+      const res = await api().post(snapshotsUrl(jih)).set(asPlatform)
+      await idle()
+      expect(readBytes).toHaveBeenCalled()
+      const failed = await db.centreSnapshot.findUniqueOrThrow({ where: { id: res.body.id } })
+      expect({ status: failed.status, failureCode: failed.failureCode }).toEqual({
+        status: 'failed',
+        failureCode: 'INTERNAL',
+      })
+      expect(await files()).toEqual(before)
+
+      jest.spyOn(store(), 'openWrite').mockResolvedValueOnce(
+        new Writable({
+          write: (_chunk, _encoding, done) => {
+            done(new Error('The disk is full.'))
+          },
+        }),
+      )
+      const full = await api().post(snapshotsUrl(jih)).set(asPlatform)
+      await idle()
+      const noSpace = await db.centreSnapshot.findUniqueOrThrow({ where: { id: full.body.id } })
+      expect({ status: noSpace.status, failureCode: noSpace.failureCode }).toEqual({
+        status: 'failed',
+        failureCode: 'INTERNAL',
+      })
+      expect(await files()).toEqual(before)
+    })
+
+    // The 20 000 rows and the time budget are in test/pg/snapshot-streaming.e2e-spec.ts: too slow for PGlite.
+    it('self-referenced rows insert in order, along a chain and in pairs', async () => {
+      // Ids rise along each chain, so the export's ORDER BY id hands every merged row out before its survivor.
+      const idOf = (n: string) => `('c9000000-0000-4000-8000-' || lpad((${n})::text, 12, '0'))::uuid`
+      const merged = 'g < 100 OR (g > 100 AND g % 2 = 1 AND g < 200)'
+      await inCentre(db, sever, (tx) =>
+        tx.$executeRawUnsafe(
+          `INSERT INTO customer_profile (id, centre_id, language, merged_into_id, merged_at, updated_at)
+           SELECT ${idOf('g')}, $1::uuid, 'cs', CASE WHEN ${merged} THEN ${idOf('g + 1')} END,
+             CASE WHEN ${merged} THEN now() END, now()
+           FROM generate_series(1, 200) g`,
+          sever,
+        ),
+      )
+      const before = await checksums(db, sever, { rekeyed: true })
+      const { id: snapshotId } = await exportCentre(sever)
+      await suspend(db, sever)
+      const result = await restore(snapshotId)
+      await reactivate(db, sever)
+      expect(result).toEqual(expect.objectContaining({ status: 'completed', failureCode: null }))
+      expect((await checksums(db, sever, { rekeyed: true })).customer_profile).toEqual(before.customer_profile)
+      await inCentre(db, sever, async (tx) => {
+        const fake = `id >= ${idOf('1')} AND id <= ${idOf('200')}`
+        await tx.$executeRawUnsafe(`UPDATE customer_profile SET merged_into_id = NULL, merged_at = NULL WHERE ${fake}`)
+        await tx.$executeRawUnsafe(`DELETE FROM customer_profile WHERE ${fake}`)
+      })
+    })
+  })
+
+  describe('what the import CLI may reuse (data migration plan P6)', () => {
+    const accountId = () => accountIdOf(db, 'test-platform-admin')
+    const sweep = () => app.get(DataJobBootSweep).onApplicationBootstrap()
+
+    afterEach(async () => {
+      jest.restoreAllMocks()
+      await reactivate(db, sever)
+    })
+
+    it('the boot sweep runs only with SnapshotsModule', () => {
+      const providers = (module: object) => Reflect.getMetadata('providers', module) as unknown[]
+      const controllers = (module: object) => Reflect.getMetadata('controllers', module) as unknown[] | undefined
+      expect(providers(SnapshotsModule)).toEqual([DataJobBootSweep])
+      expect(providers(SnapshotCoreModule)).not.toContain(DataJobBootSweep)
+      expect(controllers(SnapshotCoreModule) ?? []).toEqual([])
+      expect('onApplicationBootstrap' in app.get(DataJobRunner)).toBe(false)
+    })
+
+    it('a snapshot marked by the sweep does not become ready, and leaves no archive', async () => {
+      const store = app.get(SnapshotStore)
+      const commitWrite = store.commitWrite.bind(store)
+      jest.spyOn(store, 'commitWrite').mockImplementationOnce(async (manifest) => {
+        await commitWrite(manifest)
+        await sweep() // an api restarts between the file and the row
+      })
+      await expect(app.get(SnapshotService).exportPreImport(sever, await accountId())).rejects.toMatchObject({
+        code: 'INTERRUPTED',
+      })
+      const row = await db.centreSnapshot.findFirstOrThrow({
+        where: { centreId: sever, kind: 'pre_import' },
+        orderBy: { createdAt: 'desc' },
+      })
+      expect({ status: row.status, failureCode: row.failureCode }).toEqual({
+        status: 'failed',
+        failureCode: 'INTERRUPTED',
+      })
+      await expect(readFile(archivePath(row.id))).rejects.toMatchObject({ code: 'ENOENT' })
+      await expect(readFile(manifestPath(row.id))).rejects.toMatchObject({ code: 'ENOENT' })
+    })
+
+    it('a restore marked by the sweep stays failed', async () => {
+      const { id: snapshotId } = await exportCentre(sever)
+      await suspend(db, sever)
+      const snapshots = app.get(SnapshotService)
+      const expire = snapshots.expire.bind(snapshots)
+      jest.spyOn(snapshots, 'expire').mockImplementationOnce(async () => {
+        await expire()
+        await sweep()
+      })
+      const res = await api().post(RESTORES_URL).set(asPlatform).send({ snapshotId })
+      await idle()
+      const row = await db.centreRestore.findUniqueOrThrow({ where: { id: res.body.id } })
+      expect({ status: row.status, failureCode: row.failureCode }).toEqual({
+        status: 'failed',
+        failureCode: 'INTERRUPTED',
+      })
+    })
+
+    it('exportPreImport leaves a ready pre_import snapshot, and refuses while another job runs', async () => {
+      const actor = await accountId()
+      const id = await app.get(SnapshotService).exportPreImport(sever, actor)
+      const row = await db.centreSnapshot.findUniqueOrThrow({ where: { id } })
+      expect({ kind: row.kind, status: row.status, by: row.requestedByAccountId }).toEqual({
+        kind: 'pre_import',
+        status: 'ready',
+        by: actor,
+      })
+      const running = await db.centreSnapshot.create({ data: { centreId: sever, kind: 'manual' } })
+      await expect(app.get(SnapshotService).exportPreImport(sever, actor)).rejects.toMatchObject({
+        code: 'DATA_JOB_RUNNING',
+      })
+      await db.centreSnapshot.delete({ where: { id: running.id } })
+    })
+
+    it('restoreForImport restores, audits as the import, and throws the failure code', async () => {
+      const actor = await accountId()
+      const snapshots = app.get(SnapshotService)
+      const restores = app.get(RestoreService)
+      const id = await snapshots.exportPreImport(sever, actor)
+      await inCentre(db, sever, (tx) =>
+        tx.customerProfile.create({ data: { centreId: sever, language: 'cs' }, select: { id: true } }),
+      )
+      const notSuspended = restores.restoreForImport(id, actor)
+      await expect(notSuspended).rejects.toMatchObject({ code: 'CENTRE_NOT_SUSPENDED' })
+
+      await suspend(db, sever)
+      await restores.restoreForImport(id, actor)
+
+      const row = await db.centreRestore.findFirstOrThrow({
+        where: { centreId: sever, snapshotId: id },
+        orderBy: { id: 'desc' },
+      })
+      expect({ status: row.status, by: row.requestedByAccountId }).toEqual({ status: 'completed', by: actor })
+      const entries = await inCentre(db, sever, (tx) =>
+        tx.auditLogEntry.findMany({ where: { centreId: sever, entityId: row.id } }),
+      )
+      expect(entries).toEqual([
+        expect.objectContaining({
+          actorKind: 'import',
+          actorAccountId: actor,
+          entityType: 'CentreRestore',
+          newValues: { centreId: sever, snapshotId: id, status: 'running' },
+        }),
+      ])
+      expect((await readManifest(id)).counts.customer_profile).toBe(
+        await inCentre(db, sever, (tx) => tx.customerProfile.count({ where: { centreId: sever } })),
+      )
+
+      const archive = await readFile(archivePath(id))
+      archive[archive.length - 1] = (archive[archive.length - 1] ?? 0) ^ 1
+      await writeFile(archivePath(id), archive)
+      const failure = await restores.restoreForImport(id, actor).catch((err: unknown) => err)
+      expect(failure).toBeInstanceOf(DataJobFailure)
+      expect(failure).toMatchObject({ code: 'ARCHIVE_INVALID' })
+    })
+
+    it('reads its limits from the config, and admits only a duration into SET LOCAL', () => {
+      expect(app.get(DataJobRunner).step).toEqual({ maxWait: 30_000, timeout: 900_000 })
+      expect(app.get(DataJobRunner).statementTimeout).toBe('10min')
+      const validate = (value: string) =>
+        ConfigSchema.validate(
+          { DATA_JOB_STATEMENT_TIMEOUT: value },
+          { abortEarly: false, allowUnknown: true },
+        ).error?.details.filter((d) => d.path[0] === 'DATA_JOB_STATEMENT_TIMEOUT') ?? []
+      expect(validate('45min')).toEqual([])
+      expect(validate("1s'; DROP TABLE centre; --").map((d) => d.type)).toEqual(['string.pattern.name'])
+    })
+  })
+
   describe('job lifecycle', () => {
     it('marks jobs still running at boot as failed INTERRUPTED', async () => {
       const snapshot = await db.centreSnapshot.create({ data: { centreId: sever, kind: 'manual' } })
       const restoreRow = await db.centreRestore.create({ data: { centreId: sever, snapshotId: snapshot.id } })
-      await app.get(DataJobRunner).onApplicationBootstrap()
+      await app.get(DataJobBootSweep).onApplicationBootstrap()
       const rows = [
         await db.centreSnapshot.findUniqueOrThrow({ where: { id: snapshot.id } }),
         await db.centreRestore.findUniqueOrThrow({ where: { id: restoreRow.id } }),

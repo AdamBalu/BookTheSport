@@ -17,18 +17,11 @@ import {
   ArchiveInvalidError,
   ArchiveMeta,
   ArchiveRecord,
-  openArchive,
-  sealArchive,
+  ArchiveWriter,
+  readArchive,
 } from './archive'
 import { ACCOUNT_TABLE, CENTRE_TABLE, exportSelectList, ident, readCatalog } from './catalog'
-import {
-  DATA_JOB_STATEMENT_TIMEOUT,
-  DATA_JOB_STEP,
-  DataJobFailure,
-  DataJobRunner,
-  dataJobRunning,
-  scrubbedError,
-} from './data-job.runner'
+import { DataJobFailure, DataJobRunner, dataJobRunning, scrubbedError } from './data-job.runner'
 import { SnapshotManifest } from './snapshot-manifest'
 import { CentreSnapshotDto } from './snapshots.dto'
 import { DataJobFailureEnum } from './snapshots.enum'
@@ -47,9 +40,8 @@ export const SNAPSHOT_STORE_PROVIDER: Provider = {
   inject: [AppConfigService],
 }
 
-/** What one consistent read of a centre yields, before its document bytes are added. */
+/** What the rows' pass over a centre leaves for the rest of the export. */
 interface CentreExport {
-  records: ArchiveRecord[]
   counts: Record<string, number>
   storageKeys: string[]
   /** The database clock at the snapshot's first read. */
@@ -58,6 +50,23 @@ interface CentreExport {
   name: string
   schemaFingerprint: string
 }
+
+/** What pass 1 of a restore proved and keeps: everything but the rows and the bytes, which later passes read again. */
+export interface VerifiedArchive {
+  meta: ArchiveMeta
+  centre: Record<string, unknown>
+  accounts: Record<string, unknown>[]
+  /** Document storage key → sha256 of its base64 bytes, so a later read can use nothing but what was verified. */
+  documents: Map<string, string>
+  /** The keys that sealed the merchant secrets in the archive (payments design §7.7). */
+  gatewayKeyRefs: string[]
+}
+
+/** A server-side cursor per table, one at a time inside the export's transaction. */
+const EXPORT_CURSOR = 'snapshot_export'
+const FETCH_SIZE = 1_000
+/** Merchant secrets stay sealed through a restore, so the keyring must still hold what sealed them. */
+const GATEWAY_ACCOUNT_TABLE = 'payment_gateway_account'
 
 const parseLines = (rows: { line: string }[]): Record<string, unknown>[] =>
   rows.map((r) => JSON.parse(r.line) as Record<string, unknown>)
@@ -132,6 +141,22 @@ export class SnapshotService {
     return snapshot.id
   }
 
+  /**
+   * The `pre_import` snapshot of the import's `commit` (data migration plan P6): claims the slot, awaits the export. A
+   * throw means no usable snapshot. The caller runs outside any request, and must take its session lock only after this.
+   */
+  exportPreImport(centreId: string, accountId: string): Promise<string> {
+    return this.runner.isolated(async () => {
+      const snapshot = await this.platformDb.run(async (tx) => {
+        await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { id: true } })
+        await this.runner.claim(tx, centreId)
+        return this.insertRunning(tx, centreId, SnapshotKind.pre_import, accountId)
+      })
+      await this.runExport(snapshot.id, centreId)
+      return snapshot.id
+    })
+  }
+
   /** The manifest of a snapshot in the store (of this database or another), or null. */
   getManifest(snapshotId: string): Promise<SnapshotManifest | null> {
     return this.store.getManifest(snapshotId)
@@ -143,48 +168,97 @@ export class SnapshotService {
   }
 
   /**
-   * Pass 1 of a restore: the archive must be exactly the manifest's file (size, sha256) and authenticate under this
-   * key; its authenticated first record must equal the manifest (id, centre, fingerprint, time); it must hold exactly
-   * the manifest's per-table counts, only rows of the manifest's centre, and only bytes of its own Document rows.
+   * The archive's records, for any pass of a restore. Reaching the end of the loop proves it is exactly the manifest's
+   * file (size, sha256) and authenticates under this key, so a file changed since pass 1 throws here. Until then the
+   * records are unauthenticated (see `readArchive`). Any failure is `ARCHIVE_INVALID`.
    */
-  async readVerified(manifest: SnapshotManifest): Promise<{ meta: ArchiveMeta; records: ArchiveRecord[] }> {
+  async *readRecords(manifest: SnapshotManifest): AsyncGenerator<ArchiveRecord> {
     const { encryptionKey, encryptionKeyId } = this.config.snapshotStore
-    let records: ArchiveRecord[]
+    const hash = createHash('sha256')
+    let byteSize = 0
+    const measured = async function* (file: AsyncIterable<Uint8Array>) {
+      for await (const chunk of file) {
+        hash.update(chunk)
+        byteSize += chunk.length
+        yield chunk
+      }
+    }
     try {
-      const archive = await this.store.getArchive(manifest.snapshotId)
-      if (archive.length !== manifest.byteSize || sha256(archive) !== manifest.sha256) {
+      const file = (await this.store.openRead(manifest.snapshotId)) as AsyncIterable<Uint8Array>
+      yield* readArchive(measured(file), { key: encryptionKey, keyId: encryptionKeyId })
+      if (byteSize !== manifest.byteSize || hash.digest('hex') !== manifest.sha256) {
         throw new ArchiveInvalidError('The snapshot archive does not match its manifest.')
       }
-      records = await openArchive(archive, { key: encryptionKey, keyId: encryptionKeyId })
     } catch (err: unknown) {
       throw new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, describeError(err))
     }
+  }
+
+  /**
+   * Pass 1 of a restore: reads the whole archive and uses nothing of it until the end. The file must be the manifest's
+   * and authenticate (`readRecords`); its authenticated first record must equal the manifest (id, centre, fingerprint,
+   * time); it must hold exactly the manifest's per-table counts, only rows of the manifest's centre, and only bytes of
+   * its own Document rows.
+   */
+  async verifyArchive(manifest: SnapshotManifest): Promise<VerifiedArchive> {
     const invalid = (message: string) => new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, message)
-    const [meta] = records
-    if (meta?.kind !== 'meta') throw invalid('The archive has no authenticated metadata.')
-    const claimed = [manifest.snapshotId, manifest.centreId, manifest.schemaFingerprint, manifest.createdAt]
-    const sealed = [meta.snapshotId, meta.centreId, meta.schemaFingerprint, meta.createdAt]
-    if (claimed.some((value, i) => value !== sealed[i])) throw invalid('The manifest differs from the sealed archive.')
-    const counts: Record<string, number> = {}
+    let meta: ArchiveMeta | null = null
+    let centre: Record<string, unknown> | null = null
     let declared: Record<string, number> | null = null
+    const accounts: Record<string, unknown>[] = []
+    const counts: Record<string, number> = {}
     const documentKeys = new Set<unknown>()
-    const byteKeys: string[] = []
-    for (const record of records) {
+    const documents = new Map<string, string>()
+    const gatewayKeyRefs: string[] = []
+    for await (const record of this.readRecords(manifest)) {
+      if (!meta) {
+        if (record.kind !== 'meta') throw invalid('The archive has no authenticated metadata.')
+        meta = record
+        const claimed = [manifest.snapshotId, manifest.centreId, manifest.schemaFingerprint, manifest.createdAt]
+        const sealed = [meta.snapshotId, meta.centreId, meta.schemaFingerprint, meta.createdAt]
+        if (claimed.some((value, i) => value !== sealed[i])) {
+          throw invalid('The manifest differs from the sealed archive.')
+        }
+      }
       const table = recordTable(record)
       if (table) counts[table] = (counts[table] ?? 0) + 1
       if (record.kind === 'end') declared = record.counts
+      if (record.kind === 'centre') centre = record.row
+      if (record.kind === 'account') accounts.push(record.row)
       if (record.kind === 'row' && record.table === 'document') documentKeys.add(record.row.storage_key)
-      if (record.kind === 'document_bytes') byteKeys.push(record.storageKey)
+      if (record.kind === 'row' && record.table === GATEWAY_ACCOUNT_TABLE) gatewayKeyRefs.push(String(record.row.key_ref))
+      if (record.kind === 'document_bytes') documents.set(record.storageKey, sha256(record.data))
       const centreId = record.kind === 'row' ? record.row.centre_id : record.kind === 'centre' ? record.row.id : null
       if (centreId !== null && centreId !== meta.centreId) throw invalid('The archive holds a row of another centre.')
     }
-    if (byteKeys.some((key) => !key.startsWith(`${meta.centreId}/`) || !documentKeys.has(key))) {
+    if (!meta) throw invalid('The archive has no authenticated metadata.')
+    const { centreId: owner } = meta
+    if ([...documents.keys()].some((key) => !key.startsWith(`${owner}/`) || !documentKeys.has(key))) {
       throw invalid("The archive holds bytes that are not one of its centre's documents.")
     }
     if (!sameCounts(counts, manifest.counts) || !declared || !sameCounts(declared, manifest.counts)) {
       throw new DataJobFailure(DataJobFailureEnum.COUNTS_MISMATCH, 'The archive does not hold the manifest counts.')
     }
-    return { meta, records }
+    if (!centre) throw invalid('The archive holds no centre row.')
+    return { meta, centre, accounts, documents, gatewayKeyRefs }
+  }
+
+  /**
+   * Pass 1b of a restore: the document bytes, one at a time, each only if it is what pass 1 verified. A new read of the
+   * file hands out unauthenticated bytes (see `readArchive`), and these go straight to the document store.
+   */
+  async *readDocuments(
+    manifest: SnapshotManifest,
+    { documents }: VerifiedArchive,
+  ): AsyncGenerator<{ storageKey: string; bytes: Buffer }> {
+    if (documents.size === 0) return
+    for await (const record of this.readRecords(manifest)) {
+      if (record.kind !== 'document_bytes') continue
+      if (documents.get(record.storageKey) !== sha256(record.data)) {
+        throw new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, 'The archive changed after it was verified.')
+      }
+      yield { storageKey: record.storageKey, bytes: Buffer.from(record.data, 'base64') }
+    }
   }
 
   /** Retention: ready snapshots past `expiresAt` lose their files and become `expired`. Runs when a job starts. */
@@ -231,47 +305,19 @@ export class SnapshotService {
     }
   }
 
-  /** Reads, seals and stores one export, then marks the row ready; on failure marks it failed and rethrows. */
+  /**
+   * Reads, seals and stores one export, then marks the row ready; on failure marks it failed and rethrows. Both ends are
+   * conditional: a row no longer `running` was marked by an api's boot sweep, and stays as the sweep left it.
+   */
   private async runExport(snapshotId: string, centreId: string): Promise<void> {
     try {
-      const exported = await this.platformDb.run((tx) => this.readCentre(tx, centreId), {
-        ...DATA_JOB_STEP,
-        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-      })
-      const { encryptionKey, encryptionKeyId, retentionDays } = this.config.snapshotStore
-      const createdAt = exported.exportedAt.toISOString()
-      const meta: ArchiveMeta = {
-        kind: 'meta',
-        snapshotId,
-        centreId,
-        schemaFingerprint: exported.schemaFingerprint,
-        createdAt,
-      }
-      const records: ArchiveRecord[] = [meta, ...exported.records]
-      for (const storageKey of exported.storageKeys) {
-        const bytes = await this.documentBytes.read(storageKey)
-        records.push({ kind: 'document_bytes', storageKey, data: bytes.toString('base64') })
-      }
-      records.push({ kind: 'end', counts: exported.counts })
-      const archive = await sealArchive(records, { key: encryptionKey, keyId: encryptionKeyId })
+      const manifest = await this.writeArchive(snapshotId, centreId)
+      await this.store.commitWrite(manifest)
+      const { retentionDays } = this.config.snapshotStore
       const finishedAt = new Date()
-      const manifest: SnapshotManifest = {
-        snapshotId,
-        formatVersion: ARCHIVE_FORMAT_VERSION,
-        keyId: encryptionKeyId,
-        centreId,
-        slug: exported.slug,
-        name: exported.name,
-        schemaFingerprint: exported.schemaFingerprint,
-        counts: exported.counts,
-        byteSize: archive.length,
-        sha256: sha256(archive),
-        createdAt,
-      }
-      await this.store.put(manifest, archive)
-      await this.platformDb.run((tx) =>
-        tx.centreSnapshot.update({
-          where: { id: snapshotId },
+      const { count } = await this.platformDb.run((tx) =>
+        tx.centreSnapshot.updateMany({
+          where: { id: snapshotId, status: SnapshotStatus.running },
           data: {
             status: SnapshotStatus.ready,
             schemaFingerprint: manifest.schemaFingerprint,
@@ -283,11 +329,15 @@ export class SnapshotService {
           },
         }),
       )
+      if (count === 0) {
+        await this.store.delete(snapshotId)
+        throw new DataJobFailure(DataJobFailureEnum.INTERRUPTED, 'The snapshot was marked as interrupted meanwhile.')
+      }
     } catch (err: unknown) {
       const failureCode = err instanceof DataJobFailure ? err.code : DataJobFailureEnum.INTERNAL
       await this.platformDb.run((tx) =>
-        tx.centreSnapshot.update({
-          where: { id: snapshotId },
+        tx.centreSnapshot.updateMany({
+          where: { id: snapshotId, status: SnapshotStatus.running },
           data: { status: SnapshotStatus.failed, failureCode, finishedAt: new Date() },
         }),
       )
@@ -296,13 +346,58 @@ export class SnapshotService {
   }
 
   /**
-   * One consistent, read-only snapshot (REPEATABLE READ) of the centre: every tenant table `WHERE centre_id`, the
-   * centre row, and the accounts its rows reference (FK columns and `updated_by`). Identifiers come from the catalog;
-   * the centre id is a bound parameter.
+   * The archive as a temporary file: the rows in one step, then the document bytes one at a time outside it, so that
+   * step is no longer than the rows need. Answers the manifest; `commitWrite` makes it visible.
    */
-  private async readCentre(tx: PlatformTx, centreId: string): Promise<CentreExport> {
+  private async writeArchive(snapshotId: string, centreId: string): Promise<SnapshotManifest> {
+    const { encryptionKey, encryptionKeyId } = this.config.snapshotStore
+    const writer = new ArchiveWriter(await this.store.openWrite(snapshotId), {
+      key: encryptionKey,
+      keyId: encryptionKeyId,
+    })
+    try {
+      const exported = await this.platformDb.run((tx) => this.writeCentre(tx, snapshotId, centreId, writer), {
+        ...this.runner.step,
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      })
+      for (const storageKey of exported.storageKeys) {
+        const bytes = await this.documentBytes.read(storageKey)
+        await writer.write({ kind: 'document_bytes', storageKey, data: bytes.toString('base64') })
+      }
+      await writer.write({ kind: 'end', counts: exported.counts })
+      const sealed = await writer.finish()
+      return {
+        snapshotId,
+        formatVersion: ARCHIVE_FORMAT_VERSION,
+        keyId: encryptionKeyId,
+        centreId,
+        slug: exported.slug,
+        name: exported.name,
+        schemaFingerprint: exported.schemaFingerprint,
+        counts: exported.counts,
+        ...sealed,
+        createdAt: exported.exportedAt.toISOString(),
+      }
+    } catch (err: unknown) {
+      await writer.abort()
+      await this.store.abortWrite(snapshotId)
+      throw err
+    }
+  }
+
+  /**
+   * One consistent, read-only snapshot (REPEATABLE READ) of the centre, written as it is read: `meta`, the centre row,
+   * every tenant table `WHERE centre_id`, then the accounts its rows reference (FK columns and `updated_by`), which are
+   * only known by then. Identifiers come from the catalog; the centre id is a bound parameter.
+   */
+  private async writeCentre(
+    tx: PlatformTx,
+    snapshotId: string,
+    centreId: string,
+    writer: ArchiveWriter,
+  ): Promise<CentreExport> {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`
-    await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${DATA_JOB_STATEMENT_TIMEOUT}'`)
+    await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${this.runner.statementTimeout}'`)
     // The first query: REPEATABLE READ takes its snapshot here, so this is the moment the export reflects.
     const [clock] = await tx.$queryRaw<{ t: Date }[]>`SELECT clock_timestamp() AS t`
     if (!clock) throw new Error('The database clock returned no row.')
@@ -315,7 +410,14 @@ export class SnapshotService {
       ),
     )
     if (!centre) throw new Error('The centre to export does not exist.')
-    const records: ArchiveRecord[] = [{ kind: 'centre', row: centre }]
+    await writer.write({
+      kind: 'meta',
+      snapshotId,
+      centreId,
+      schemaFingerprint: catalog.schemaFingerprint,
+      createdAt: clock.t.toISOString(),
+    })
+    await writer.write({ kind: 'centre', row: centre })
     const counts: Record<string, number> = { [CENTRE_TABLE]: 1 }
     const accountIds = new Set<string>()
     const noteAccount = (value: unknown) => {
@@ -325,19 +427,18 @@ export class SnapshotService {
     const storageKeys: string[] = []
     for (const table of catalog.tables) {
       const orderBy = table.sequenceKey ?? (table.columns.some((c) => c.name === 'id') ? 'id' : null)
-      const rows = parseLines(
-        await tx.$queryRawUnsafe<{ line: string }[]>(
-          `SELECT row_to_json(r)::text AS line FROM (SELECT ${exportSelectList(table.columns)}
-           FROM ${ident(table.name)} WHERE centre_id = $1::uuid${orderBy ? ` ORDER BY ${ident(orderBy)}` : ''}) r`,
-          centreId,
-        ),
-      )
-      counts[table.name] = rows.length
-      for (const row of rows) {
-        records.push({ kind: 'row', table: table.name, row })
-        for (const column of table.accountColumns) noteAccount(row[column])
-        if (table.name === 'document' && typeof row.storage_key === 'string') storageKeys.push(row.storage_key)
+      const select = `SELECT ${exportSelectList(table.columns)} FROM ${ident(table.name)}
+        WHERE centre_id = $1::uuid${orderBy ? ` ORDER BY ${ident(orderBy)}` : ''}`
+      let count = 0
+      for await (const rows of this.fetchRows(tx, select, centreId)) {
+        count += rows.length
+        for (const row of rows) {
+          await writer.write({ kind: 'row', table: table.name, row })
+          for (const column of table.accountColumns) noteAccount(row[column])
+          if (table.name === 'document' && typeof row.storage_key === 'string') storageKeys.push(row.storage_key)
+        }
       }
+      counts[table.name] = count
     }
     const accounts = parseLines(
       await tx.$queryRaw<{ line: string }[]>`
@@ -346,9 +447,8 @@ export class SnapshotService {
           WHERE id = ANY(${[...accountIds]}::uuid[]) ORDER BY id) r`,
     )
     counts[ACCOUNT_TABLE] = accounts.length
-    records.splice(1, 0, ...accounts.map((row): ArchiveRecord => ({ kind: 'account', row })))
+    for (const row of accounts) await writer.write({ kind: 'account', row })
     return {
-      records,
       counts,
       storageKeys,
       exportedAt: clock.t,
@@ -356,6 +456,24 @@ export class SnapshotService {
       name: String(centre.name),
       schemaFingerprint: catalog.schemaFingerprint,
     }
+  }
+
+  /** `select`'s rows through a server-side cursor, a page at a time. `select` is built from catalog identifiers only. */
+  private async *fetchRows(
+    tx: PlatformTx,
+    select: string,
+    centreId: string,
+  ): AsyncGenerator<Record<string, unknown>[]> {
+    await tx.$executeRawUnsafe(
+      `DECLARE ${EXPORT_CURSOR} NO SCROLL CURSOR FOR SELECT row_to_json(r)::text AS line FROM (${select}) r`,
+      centreId,
+    )
+    for (;;) {
+      const rows = await tx.$queryRawUnsafe<{ line: string }[]>(`FETCH ${String(FETCH_SIZE)} FROM ${EXPORT_CURSOR}`)
+      if (rows.length === 0) break
+      yield parseLines(rows)
+    }
+    await tx.$executeRawUnsafe(`CLOSE ${EXPORT_CURSOR}`)
   }
 }
 
@@ -372,7 +490,7 @@ function sameCounts(a: Record<string, number>, b: Record<string, number>): boole
   return [...keys].every((key) => (a[key] ?? 0) === (b[key] ?? 0))
 }
 
-const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
+const sha256 = (data: string): string => createHash('sha256').update(data).digest('hex')
 
 /** The snapshot exists but has no restorable archive (still running, failed or expired). */
 export const snapshotNotReady = () =>

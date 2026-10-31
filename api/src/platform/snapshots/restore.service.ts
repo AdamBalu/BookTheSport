@@ -1,7 +1,15 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 
-import { CentreStatus, RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
+import {
+  ActorKind,
+  CentreRestore,
+  CentreStatus,
+  ConsentSource,
+  Prisma,
+  RestoreStatus,
+  SnapshotStatus,
+} from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -13,7 +21,6 @@ import { CustomLogger } from '../../logging/logger.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
-import { ArchiveMeta, ArchiveRecord } from './archive'
 import {
   ACCOUNT_TABLE,
   Catalog,
@@ -24,16 +31,8 @@ import {
   readCatalog,
   TenantTable,
 } from './catalog'
-import {
-  DATA_JOB_STATEMENT_TIMEOUT,
-  DATA_JOB_STEP,
-  DataJobFailure,
-  DataJobRunner,
-  dataJobRunning,
-  lockCentreData,
-  scrubbedError,
-} from './data-job.runner'
-import { snapshotNotReady, SnapshotService } from './snapshot.service'
+import { DataJobFailure, DataJobRunner, dataJobRunning, lockCentreData, scrubbedError } from './data-job.runner'
+import { snapshotNotReady, SnapshotService, VerifiedArchive } from './snapshot.service'
 import { SnapshotManifest } from './snapshot-manifest'
 import { CentreRestoreDto } from './snapshots.dto'
 import { DataJobFailureEnum } from './snapshots.enum'
@@ -43,23 +42,12 @@ type Row = Record<string, unknown>
 
 /** The append-only consent log (GDPR-3): its records written after the snapshot are carried over a restore. */
 const CONSENT_TABLE = 'customer_consent'
-/** Merchant secrets stay sealed through a restore, so the keyring must still hold what sealed them (payments design §7.7). */
-const GATEWAY_ACCOUNT_TABLE = 'payment_gateway_account'
 
 /** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
 const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
 
 /** Rows per `jsonb_populate_recordset` statement: one bound JSON parameter each, far below any protocol limit. */
-const INSERT_CHUNK = 500
-
-/** The archive's content, grouped for pass 2. */
-interface ArchiveContent {
-  meta: ArchiveMeta
-  centre: Row
-  accounts: Row[]
-  rows: Map<string, Row[]>
-  documents: { storageKey: string; bytes: Buffer }[]
-}
+const INSERT_CHUNK = 1_000
 
 /** What pass 2 leaves for after the commit: files to remove and resolver keys to drop. */
 interface Pass2Result {
@@ -99,42 +87,39 @@ function failureCodeOf(err: unknown): DataJobFailureEnum {
   return DataJobFailureEnum.INTERNAL
 }
 
-/** Groups an authenticated archive's records. */
-function contentOf({ meta, records }: { meta: ArchiveMeta; records: ArchiveRecord[] }): ArchiveContent {
-  let centre: Row | null = null
-  const accounts: Row[] = []
-  const rows = new Map<string, Row[]>()
-  const documents: ArchiveContent['documents'] = []
-  for (const record of records) {
-    if (record.kind === 'centre') centre = record.row
-    else if (record.kind === 'account') accounts.push(record.row)
-    else if (record.kind === 'row') rows.set(record.table, [...(rows.get(record.table) ?? []), record.row])
-    else if (record.kind === 'document_bytes') {
-      documents.push({ storageKey: record.storageKey, bytes: Buffer.from(record.data, 'base64') })
-    }
-  }
-  if (!centre) throw new DataJobFailure(DataJobFailureEnum.ARCHIVE_INVALID, 'The archive holds no centre row.')
-  return { meta, centre, accounts, rows, documents }
-}
-
-/** A self-referencing table's rows, each after the row it references (rows referencing nothing in the set first). */
+/**
+ * A self-referencing table's rows, each after the row it references (rows referencing nothing in the set first). Linear,
+ * and iterative: a long merge chain must not end in a stack overflow in the middle of an undo.
+ */
 function orderSelfReferenced(rows: Row[], references: ForeignKey[]): Row[] {
   if (references.length === 0) return rows
   const keyOf = (row: Row, columns: string[]) => JSON.stringify(columns.map((c) => row[c] ?? null))
+  const targets = references.map((fk) => {
+    const byKey = new Map<string, Row>()
+    for (const row of rows) byKey.set(keyOf(row, fk.referencedColumns), row)
+    return { columns: fk.columns, byKey }
+  })
   const ordered: Row[] = []
-  const placed = new Set<Row>()
-  const visit = (row: Row, path: Set<Row>) => {
-    if (placed.has(row) || path.has(row)) return
-    path.add(row)
-    for (const fk of references) {
-      const target = keyOf(row, fk.columns)
-      const parent = rows.find((r) => r !== row && keyOf(r, fk.referencedColumns) === target)
-      if (parent) visit(parent, path)
+  const seen = new Set<Row>()
+  for (const root of rows) {
+    if (seen.has(root)) continue
+    seen.add(root)
+    const stack = [{ row: root, next: 0 }]
+    for (let top = stack.at(-1); top; top = stack.at(-1)) {
+      const target = targets[top.next]
+      if (!target) {
+        ordered.push(top.row)
+        stack.pop()
+        continue
+      }
+      top.next += 1
+      const parent = target.byKey.get(keyOf(top.row, target.columns))
+      if (parent && !seen.has(parent)) {
+        seen.add(parent)
+        stack.push({ row: parent, next: 0 })
+      }
     }
-    placed.add(row)
-    ordered.push(row)
   }
-  for (const row of rows) visit(row, new Set())
   return ordered
 }
 
@@ -168,12 +153,7 @@ export class RestoreService {
     const restore = await this.platformDb.run(async (tx) => {
       await this.assertRestorable(tx, manifest)
       await this.runner.claim(tx, manifest.centreId)
-      const row = await tx.centreRestore
-        .create({ data: { centreId: manifest.centreId, snapshotId, requestedByAccountId: accountId } })
-        .catch((err: unknown) => {
-          // platform_centre_restore_one_running: only reachable around claim(), but never a 500.
-          throw uniqueViolationFields(err)?.includes('centre_id') ? dataJobRunning() : err
-        })
+      const row = await this.insertRunning(tx, manifest.centreId, snapshotId, accountId)
       await this.audit.recordPlatform(
         tx,
         {
@@ -186,13 +166,59 @@ export class RestoreService {
       )
       return row
     })
-    this.runner.start(() => this.runJob(restore.id, manifest, accountId))
+    this.runner.start(async () => {
+      await this.runJob(restore.id, manifest, accountId)
+    })
     return this.mapper.mapCentreRestoreToDto(restore)
+  }
+
+  /**
+   * The undo of an import's `commit` (data migration plan P6): `create` with no request behind it, awaited rather than
+   * started. Throws `DataJobFailure` with the job's code; the row then says `failed`, as for any restore.
+   */
+  restoreForImport(snapshotId: string, accountId: string): Promise<void> {
+    return this.runner.isolated(async () => {
+      const manifest = await this.readyManifest(snapshotId)
+      const restore = await this.platformDb.run(async (tx) => {
+        await this.assertRestorable(tx, manifest)
+        await this.runner.claim(tx, manifest.centreId)
+        const row = await this.insertRunning(tx, manifest.centreId, snapshotId, accountId)
+        await this.audit.recordAs(
+          tx,
+          manifest.centreId,
+          {
+            entityType: 'CentreRestore',
+            entityId: row.id,
+            oldValues: null,
+            newValues: { centreId: row.centreId, snapshotId, status: row.status },
+          },
+          ActorKind.import,
+          accountId,
+        )
+        return row
+      })
+      const failure = await this.runJob(restore.id, manifest, accountId)
+      if (failure) throw new DataJobFailure(failure, 'The restore did not complete.')
+    })
   }
 
   async get(restoreId: string): Promise<CentreRestoreDto> {
     const restore = await this.platformDb.run((tx) => tx.centreRestore.findUniqueOrThrow({ where: { id: restoreId } }))
     return this.mapper.mapCentreRestoreToDto(restore)
+  }
+
+  private insertRunning(
+    tx: PlatformTx,
+    centreId: string,
+    snapshotId: string,
+    accountId: string,
+  ): Promise<CentreRestore> {
+    return tx.centreRestore
+      .create({ data: { centreId, snapshotId, requestedByAccountId: accountId } })
+      .catch((err: unknown) => {
+        // platform_centre_restore_one_running: only reachable around claim(), but never a 500.
+        throw uniqueViolationFields(err)?.includes('centre_id') ? dataJobRunning() : err
+      })
   }
 
   /**
@@ -229,39 +255,46 @@ export class RestoreService {
     return centre !== undefined
   }
 
-  private async runJob(restoreId: string, manifest: SnapshotManifest, accountId: string): Promise<void> {
+  /**
+   * Never throws for the job's own failure: it is in the row, and answered here (null when completed). Both ends leave a
+   * row alone that is no longer `running`: an api's boot sweep marked it, and that is the answer.
+   */
+  private async runJob(
+    restoreId: string,
+    manifest: SnapshotManifest,
+    accountId: string,
+  ): Promise<DataJobFailureEnum | null> {
+    const finish = (data: Prisma.CentreRestoreUpdateManyMutationInput) =>
+      this.platformDb.run((tx) =>
+        tx.centreRestore.updateMany({
+          where: { id: restoreId, status: RestoreStatus.running },
+          data: { ...data, finishedAt: new Date() },
+        }),
+      )
     try {
       await this.snapshots.expire()
       const counts = await this.restore(restoreId, manifest, accountId)
-      await this.platformDb.run((tx) =>
-        tx.centreRestore.update({
-          where: { id: restoreId },
-          data: { status: RestoreStatus.completed, counts, finishedAt: new Date() },
-        }),
-      )
+      const { count } = await finish({ status: RestoreStatus.completed, counts })
+      return count === 0 ? DataJobFailureEnum.INTERRUPTED : null
     } catch (err: unknown) {
       const failureCode = failureCodeOf(err)
       this.logger.errorWithCapture(
         { message: 'A centre restore failed.', code: 'CENTRE_RESTORE_FAILED', restoreId, failureCode },
         scrubbedError(err),
       )
-      await this.platformDb.run((tx) =>
-        tx.centreRestore.update({
-          where: { id: restoreId },
-          data: { status: RestoreStatus.failed, failureCode, finishedAt: new Date() },
-        }),
-      )
+      await finish({ status: RestoreStatus.failed, failureCode })
+      return failureCode
     }
   }
 
-  /** Pass 1 (verify), the pre-restore snapshot, the document bytes, pass 2 (one step), the clean-up, the erasures. */
+  /** Pass 1 (verify), the pre-restore snapshot, pass 1b (document bytes), pass 2 (one step), clean-up, the erasures. */
   private async restore(
     restoreId: string,
     manifest: SnapshotManifest,
     accountId: string,
   ): Promise<Record<string, number>> {
-    const content = contentOf(await this.snapshots.readVerified(manifest))
-    this.assertKeysHeld(content)
+    const verified = await this.snapshots.verifyArchive(manifest)
+    this.assertKeysHeld(verified)
     const existed = await this.platformDb.run((tx) => this.assertRestorable(tx, manifest))
     if (existed) {
       const preRestoreSnapshotId = await this.snapshots.exportBeforeRestore(manifest.centreId, accountId)
@@ -269,19 +302,19 @@ export class RestoreService {
         tx.centreRestore.update({ where: { id: restoreId }, data: { preRestoreSnapshotId } }),
       )
     }
-    // Atomic puts, keyed per document: a document that survives the restore gets the same immutable bytes again. Only
-    // files that did not exist before are ours to remove if pass 2 fails.
+    // Only files that did not exist before are ours to remove if a later pass fails.
     const written: string[] = []
-    for (const { storageKey, bytes } of content.documents) {
-      if (!(await this.documentBytes.exists(storageKey))) written.push(storageKey)
-      await this.documentBytes.write(storageKey, bytes)
-    }
     let result: Pass2Result
     try {
-      const erasedSubjects = await this.erasedSubjectsOf(content.accounts)
+      // Atomic puts, keyed per document: a document that survives the restore gets the same immutable bytes again.
+      for await (const { storageKey, bytes } of this.snapshots.readDocuments(manifest, verified)) {
+        if (!(await this.documentBytes.exists(storageKey))) written.push(storageKey)
+        await this.documentBytes.write(storageKey, bytes)
+      }
+      const erasedSubjects = await this.erasedSubjectsOf(verified.accounts)
       result = await this.platformDb.run(
-        (tx) => this.pass2(tx, restoreId, manifest, content, accountId, erasedSubjects),
-        DATA_JOB_STEP,
+        (tx) => this.pass2(tx, restoreId, manifest, verified, accountId, erasedSubjects),
+        this.runner.step,
       )
     } catch (err: unknown) {
       await this.deleteFiles(written)
@@ -294,10 +327,9 @@ export class RestoreService {
   }
 
   /** Before anything changes: a restored merchant whose secret nobody can open could neither take nor refund money. */
-  private assertKeysHeld(content: ArchiveContent): void {
+  private assertKeysHeld({ gatewayKeyRefs }: VerifiedArchive): void {
     const keyring = this.config.payments.secretKeys
-    const accounts = content.rows.get(GATEWAY_ACCOUNT_TABLE) ?? []
-    if (accounts.every((account) => keyring.has(String(account.key_ref)))) return
+    if (gatewayKeyRefs.every((keyRef) => keyring.has(keyRef))) return
     throw new DataJobFailure(
       DataJobFailureEnum.PAYMENT_KEY_MISSING,
       'A merchant secret is sealed under an unknown key.',
@@ -347,12 +379,12 @@ export class RestoreService {
     tx: PlatformTx,
     restoreId: string,
     manifest: SnapshotManifest,
-    content: ArchiveContent,
+    verified: VerifiedArchive,
     accountId: string,
     erasedSubjects: ReadonlySet<string>,
   ): Promise<Pass2Result> {
     const { centreId } = manifest
-    await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${DATA_JOB_STATEMENT_TIMEOUT}'`)
+    await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${this.runner.statementTimeout}'`)
     // Design §14: future guard triggers (e.g. immutable imported history) let exactly this transaction through.
     await tx.$executeRaw`SELECT set_config('app.platform_restore', 'on', true)`
     // Lock order everywhere: the centre row first (FOR UPDATE, in assertRestorable), then the data-job lock, as in
@@ -360,10 +392,10 @@ export class RestoreService {
     const catalog = await readCatalog(tx)
     const existed = await this.assertRestorable(tx, manifest, catalog)
     await lockCentreData(tx, centreId)
-    const accountMap = await this.remapAccounts(tx, content.accounts, erasedSubjects)
+    const accountMap = await this.remapAccounts(tx, verified.accounts, erasedSubjects)
     const before = await tx.centre.findUnique({ where: { id: centreId }, select: { slug: true, customDomain: true } })
     const oldStorageKeys = existed ? await this.storageKeysOf(tx, centreId) : []
-    const laterConsents = existed ? await this.consentsAfter(tx, centreId, new Date(content.meta.createdAt)) : []
+    const laterConsents = existed ? await this.consentsAfter(tx, centreId, new Date(verified.meta.createdAt)) : []
     const currentSeries = existed ? await this.seriesOf(tx, centreId) : []
 
     if (existed) {
@@ -383,20 +415,13 @@ export class RestoreService {
         await tx.$executeRawUnsafe(`DELETE FROM ${ident(table.name)} WHERE centre_id = $1::uuid`, centreId)
       }
     }
-    await this.writeCentre(tx, catalog, content.centre, existed, accountId)
+    await this.writeCentre(tx, catalog, verified.centre, existed, accountId)
 
-    for (const table of catalog.tables) {
-      // Append-only rows are kept as they are; the snapshot's are inserted only into an absent centre.
-      if (table.appendOnly && existed) continue
-      const rows = orderSelfReferenced(content.rows.get(table.name) ?? [], table.selfReferences).map((row) =>
-        this.remapRow(row, table, accountMap),
-      )
-      await this.insertRows(tx, table, rows)
-    }
+    await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)
     const carried = await this.carryConsents(tx, centreId, laterConsents)
     await this.keepSeriesHigh(tx, centreId, currentSeries)
 
-    const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: content.accounts.length }
+    const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: verified.accounts.length }
     for (const table of catalog.tables) {
       const [row] = await tx.$queryRawUnsafe<{ n: number }[]>(
         `SELECT count(*)::int AS n FROM ${ident(table.name)} WHERE centre_id = $1::uuid`,
@@ -412,17 +437,21 @@ export class RestoreService {
     // Commits with the rows: `counts` on an unfinished job is what keeps the centre from reactivation (data-job.runner).
     await tx.centreRestore.update({ where: { id: restoreId }, data: { counts } })
     const kept = new Set(await this.storageKeysOf(tx, centreId))
-    const customDomain = typeof content.centre.custom_domain === 'string' ? content.centre.custom_domain : null
-    const resolverCentres = [...(before ? [before] : []), { slug: String(content.centre.slug), customDomain }]
+    const customDomain = typeof verified.centre.custom_domain === 'string' ? verified.centre.custom_domain : null
+    const resolverCentres = [...(before ? [before] : []), { slug: String(verified.centre.slug), customDomain }]
     return { counts, orphanStorageKeys: oldStorageKeys.filter((key) => !kept.has(key)), resolverCentres }
   }
 
   /**
    * The consent records written after the snapshot was taken (by the record's own timestamp, against the archive's
-   * sealed database clock): a withdrawal must survive a restore (GDPR-3). Read before the delete.
+   * sealed database clock): a withdrawal must survive a restore (GDPR-3). Read before the delete. Consents an import
+   * wrote are its own, not the customer's act: undoing the import takes them too (data migration design §8.3).
    */
   private consentsAfter(tx: PlatformTx, centreId: string, takenAt: Date) {
-    return tx.consentRecord.findMany({ where: { centreId, createdAt: { gt: takenAt } }, orderBy: { id: 'asc' } })
+    return tx.consentRecord.findMany({
+      where: { centreId, createdAt: { gt: takenAt }, source: { not: ConsentSource.imported } },
+      orderBy: { id: 'asc' },
+    })
   }
 
   /** Re-appends the later consent records whose profile exists after the restore (new ids: the log is re-keyed). */
@@ -576,6 +605,55 @@ export class RestoreService {
        SELECT ${columnList(columns)} FROM jsonb_populate_record(NULL::${ident(CENTRE_TABLE)}, $1::jsonb)`,
       JSON.stringify({ ...row, status: CentreStatus.suspended, suspended_at: now }),
     )
+  }
+
+  /**
+   * Pass 2's rows, read from the file: the archive holds tables in catalog order, parents first. Only a table with
+   * self-references is held in memory, and only until it ends. An export whose order this database's catalog disagrees
+   * with was taken with other foreign keys. The file's own end checks it against the manifest (`readRecords`), and a
+   * throw there rolls this transaction back.
+   */
+  private async insertArchivedRows(
+    tx: PlatformTx,
+    manifest: SnapshotManifest,
+    catalog: Catalog,
+    accountMap: Map<string, string>,
+    existed: boolean,
+  ): Promise<void> {
+    const position = new Map(catalog.tables.map((table, i) => [table.name, i]))
+    let current: TenantTable | undefined
+    let batch: Row[] = []
+    const flush = async () => {
+      const table = current
+      if (!table) return
+      const rows = orderSelfReferenced(batch, table.selfReferences)
+      batch = []
+      await this.insertRows(
+        tx,
+        table,
+        rows.map((row) => this.remapRow(row, table, accountMap)),
+      )
+    }
+    for await (const record of this.snapshots.readRecords(manifest)) {
+      if (record.kind !== 'row') continue
+      if (record.table !== current?.name) {
+        const next = position.get(record.table)
+        const here = current ? position.get(current.name) : undefined
+        if (next === undefined || (here !== undefined && next < here)) {
+          throw new DataJobFailure(
+            DataJobFailureEnum.SNAPSHOT_SCHEMA_MISMATCH,
+            'The archive holds its tables in another order than this database references them.',
+          )
+        }
+        await flush()
+        current = catalog.tables[next]
+      }
+      // Append-only rows are kept as they are; the snapshot's are inserted only into an absent centre.
+      if (current?.appendOnly && existed) continue
+      batch.push(record.row)
+      if (current?.selfReferences.length === 0 && batch.length >= INSERT_CHUNK) await flush()
+    }
+    await flush()
   }
 
   /** `jsonb_populate_recordset` per chunk; a sequence-backed key is not in the column list, so it is re-keyed. */

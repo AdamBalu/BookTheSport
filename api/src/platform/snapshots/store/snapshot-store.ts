@@ -1,3 +1,5 @@
+import { Readable, Writable } from 'node:stream'
+
 import { SnapshotManifest } from '../snapshot-manifest'
 
 /** A snapshot id is a uuid: every driver asserts it before touching storage, so it never addresses another file. */
@@ -14,14 +16,20 @@ export function assertSnapshotId(snapshotId: string): void {
  * comes with hosting (open question).
  */
 export abstract class SnapshotStore {
-  /** Writes the archive, then its manifest, each atomically: a manifest is only ever beside a complete archive. */
-  abstract put(manifest: SnapshotManifest, archive: Buffer): Promise<void>
+  /** A stream to a temporary place for the archive: nothing reads it until `commitWrite`. */
+  abstract openWrite(snapshotId: string): Promise<Writable>
+
+  /** The finished stream becomes the archive, then its manifest is written: a manifest only ever sits beside a whole one. */
+  abstract commitWrite(manifest: SnapshotManifest): Promise<void>
+
+  /** Drops what `openWrite` left; nothing there is not an error. */
+  abstract abortWrite(snapshotId: string): Promise<void>
 
   /** The manifest as stored, or null when there is none (or it is unreadable). */
   abstract getManifest(snapshotId: string): Promise<SnapshotManifest | null>
 
-  /** The encrypted archive; rejects when it is missing. */
-  abstract getArchive(snapshotId: string): Promise<Buffer>
+  /** The encrypted archive as a stream; rejects when it is missing. */
+  abstract openRead(snapshotId: string): Promise<Readable>
 
   /** Removes the manifest first, then the archive; missing files are not an error. */
   abstract delete(snapshotId: string): Promise<void>
