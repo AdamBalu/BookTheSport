@@ -239,7 +239,7 @@ Run the seed during opening hours (8:00–20:00). Radek Beneš has the seeded ca
   - As `test-centre-admin`, give MultiSport Badminton too. Now the card comes first: "Karta" with "Vyberte kartu" and the minutes per card; the stepper appears after the pick.
   - A paid booking has no "Přidat kartu".
 - [ ] **A court with no card** in a two-court order keeps "Nezaplaceno … · Kurt 2" with "Přidat kartu · Kurt 2".
-- [ ] **"Karty k dořešení (1)":** one row under the arrivals, gone at 0. It opens the list (a sheet on the phone) of past bookings, oldest first, with Radek's booking from two days ago. An item opens with "Odbavit" and "Označit nedostavení" with its fee. Nothing happens by itself. After the no-show the row is gone.
+- [ ] **"Karty k dořešení (…)":** one row under the arrivals, gone at 0. The count starts at 1 and rises as today's seeded bookings end. It opens the list (a sheet on the phone) of past bookings, oldest first, with Radek's booking from two days ago. An item opens with "Odbavit" and "Označit nedostavení" with its fee. Nothing happens by itself. After the no-show the row is gone.
 - [ ] **The tablet:** scanning a booking with unconfirmed cards says "Zastavte se prosím na recepci". Only the desk confirms cards.
 
 ### Benefit cards in the calendar (`/calendar`, as `test-reception` with the app code)
