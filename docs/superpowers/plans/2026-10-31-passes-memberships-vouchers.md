@@ -359,6 +359,13 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V7: a pass's options are per booking, as DV4 draws. They read as an empty list for an anonymised profile, a benefit use or a pass already on the booking; the write refuses (409 `CUSTOMER_ANONYMISED`, `PASS_NOT_APPLICABLE`). A pass applies to a booking that takes place or has been played; uses come back only before its end, and not once completed. The activity's `paymentMethods` must include `pass` at the desk too (§2.2's usable-when).
 - V7: `adjust` up gives `delta × valuePerUse` back; down draws like a draw, including the residual at 0. Down can't go below what live payments reserve. A voided pass refuses both; an expired one refuses `draw`, not `adjust`, because a correction of a past mistake is still a correction.
 
+- V5: one plan for the price check and the confirmation (`CheckoutTendersService.plan`), so what was shown is what is compared. Both read steps 2 and 3 through the pure `tender-allocation.ts`. A confirmation recomputes under the order lock and refuses with 409 `TENDERS_CHANGED [remainderMinor]` on another remainder or another `expectedUses`.
+- V5: `withTenders(options, remainderMinor, { cards, tender, discount })` replaces `withCards`. Nothing left with cards is still `pay_later`, `benefit_card`, also when a voucher took what the cards left: cards settle at check-in and the benefit attention must stay (Review Focus 13). A pass or a voucher leaving nothing is `[none]`. A code taking the whole price adds `none` to the ordinary methods, so a prepay customer can finish and V3's pay-later path stands.
+- V5: `Booking.payLater` is false only for `remainder: none`. `syncPaid` runs when a tender applied or the method is `none`; a plain pay later is untouched, so its calendar touch and version do not change.
+- V5: `voucherAccepted` is the activity's switch and a complete company: a redemption issues a receipt, and the number series gate stands behind the company, as the gateway's does. A voucher where it is false is 409 `PAYMENT_METHOD_UNAVAILABLE`, after the gate.
+- V5 rebased onto V7 and uses its `ProductsTenders.offers`, `.apply` and `VoucherSpendService`, so the desk and the checkout draw one way. A loser of a race answers 409: `apply`'s lock re-reads the pass (`TENDERS_CHANGED` or `PASS_NOT_APPLICABLE`), and the voucher's 400 `PAYMENT_AMOUNT_MISMATCH`, the desk's answer, becomes `TENDERS_CHANGED [remainderMinor]` at checkout. Both proved on real PostgreSQL in `test/pg/pass-concurrency`. `apply`'s own `TENDERS_CHANGED` carries `[usesNeeded]` (V7), reachable only in that race; the plan's comparison before it carries `[remainderMinor]`.
+- V5 adds `ProductsTenders.passUsesOf`, a read of names and uses for many bookings, for the panels' `passUse`. `heldByBooking` stays V7's, one booking's pass id for the return.
+
 ### Deviations
 
 - M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
@@ -388,6 +395,10 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V7 widens `products-public-surface` to `holdings/holdings.dto`, `holdings/holdings.enum` and `vouchers/voucher-spend`: `ProductSaleDto` is §7's and embeds the holding DTOs.
 - V7 adds `TENDERS_CHANGED` to `ErrorCodeEnum` for a stale `expectedUses`; V5 uses the same code. The web gains copy for `PRODUCT_NOT_ON_SALE`, `PASS_NOT_APPLICABLE`, `PASS_USE_NEEDS_BOOKING`, `HOLDING_VOID`, `TENDERS_CHANGED`, and `auditLog.action.ProductSale.*`, `.Pass.*`. The screens are W4's.
 
+- V5: the checkout's `CheckoutPassDto` serves as §7's `PassCoverageDto` too. Its `courts` name `resourceId`, because a price check has no booking; V7's desk `PassOfferDto` names `bookingId`. Two schemas, for §7's "`bookingId | resourceId`".
+- V5 adds two fields §7 does not list: `CheckoutPassDto.reservedUses` and `BookingPriceDto.voucher.reservedMinor`. §13.3's "Část je právě rezervovaná v rozpracované platbě." (drawn on G-V8) has nothing to read otherwise. W3 shows it when above 0.
+- V5: `expectedRemainderMinor` is required with a discount code too, as §7 says, so V3's fixture sends it. `PayOrderDto` also omits `voucherCode`, `pass` and `expectedRemainderMinor` until V9, for V3's reason: until the reservation columns are written, a tender there would take money off and spend nothing.
+
 ### Tradeoffs
 
 - V4: §15 case 8's readers needed no change. `MyOrdersService.toDto` answers 404 for an order with no booking, `/me/bookings` and `CustomerBookingsReader` read bookings, and debt reads entries, of which an unfulfilled order has none. `fulfilment.e2e-spec` pins them. `exportBookingData` lists a product order's lines, which is correct: it is the person's data.
@@ -405,6 +416,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V7: `ReceptionBookingDto.passUse` is V5's field and isn't here, so the panel's answer after `POST` and `DELETE /pass` shows the money and the status, not the pass row, until V5 lands.
 - V7: the pass routes take no `expectedVersion`: §7 has none, the order's lock serialises them, and `syncPaid` guards the booking's version.
 
+- V5: a prepay customer can now hold whenever the activity takes vouchers, and leaves that hold if they have no code. It costs a hold's minutes, and §4.1 asks for it because a voucher cannot be known at hold time.
+
 ### Open questions
 
 - V4, for V7, V9 and W2: `PRODUCT_NOT_ON_SALE` has no cs or en copy in `web/` yet (`errors.*`), because no route answers it until V7 and V9. Whichever web task first shows a sale adds it.
@@ -418,3 +431,6 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V2, for V4: nothing stops archiving a customer group or an activity that a live product names (a restore checks, an archive does not). Proposed: the sale refuses with `PRODUCT_NOT_ON_SALE`, rather than blocking the archive.
 - V6, for the owner or the lawyer: a desk download of a voucher whose buyer was erased writes no `document_download`, because that log's rows must name a customer and the link is gone (§9.1). The same goes for any voucher with no purchaser. Everything else is logged. Proposed: accept it, or add `GiftVoucher.changed`-style audit if a printed code must always leave a trace.
 - V7, for V8: a voucher-paid booking's cancel still meets `tenderRefund`'s refusing row, until V8 gives it. The panel reads fine (asserted); a refund on it refuses.
+- V5, for W3: `web/src/utils/mustPrepay.ts` and `useCheckoutCards` read `remainderMethods.length === 0` as "cannot finish"; they must also read `checkout.passOffers` and `voucherAccepted`, or the page refuses what the api now allows. `none` is a new `RemainderMethod`. `errors.DISCOUNT_NOT_WITH_PASS` has no web copy yet.
+- V5, for V9: `VoucherSpendService.spend` and `coverage` read availability less live reservations, and the paying payment is itself live until it is marked paid. At `PAID`, exclude its own reservation or mark it first, or a voucher reserved in full reads as empty and the money goes back as `too_late`. `CheckoutTendersService.apply` takes the plan as fields, so a snapshot can feed it.
+- V5, for V8: a pass-covered or voucher-paid booking can be cancelled now, and until V8 lands its refund walk refuses (`tenderRefund`'s `voucher` row) or reads the pass's money as settled. V8 closes it; nobody can reach it in the UI before W3.

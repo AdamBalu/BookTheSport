@@ -91,7 +91,12 @@ export class BookingsMapper {
       bookings: rows.map((row) => this.mapBookingWhen(row, extra.timezone)),
       holdExpiresAt: extra.holdExpiresAt,
       serverNow: extra.serverNow,
-      price: this.availability.mapPriceToDto(quotes, { checkout: extra.checkout, benefit: null, discount: null }),
+      price: this.availability.mapPriceToDto(quotes, {
+        checkout: extra.checkout,
+        benefit: null,
+        discount: null,
+        tenders: null,
+      }),
       addOns: extra.addOns.map((addOn) => ({
         addOnId: addOn.id,
         name: addOn.name,

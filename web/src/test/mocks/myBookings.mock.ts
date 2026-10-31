@@ -43,6 +43,8 @@ export const preview = (change: Partial<Preview> & { currentMinutes?: number } =
 export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => ({
   id: SQUASH_K2_ID,
   benefit: null,
+  passUse: null,
+  voucherMinor: 0,
   orderId: ORDER_ID,
   siblings: [],
   status: 'confirmed_unpaid',
@@ -81,6 +83,7 @@ export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => (
 export const summaryOf = (booking: MyBookingDto): MyBookingSummaryDto => ({
   id: booking.id,
   benefit: booking.benefit,
+  passUse: booking.passUse,
   orderId: booking.orderId,
   siblings: booking.siblings,
   status: booking.status,

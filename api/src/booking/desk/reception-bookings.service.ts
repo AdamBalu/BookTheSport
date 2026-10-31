@@ -11,6 +11,7 @@ import { AvailabilityService } from '../../catalogue/availability/availability.s
 import { AvailabilityAudienceEnum, DayClosure, InstantRange } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { effectiveStatus, isEnded } from '../bookings/booking-status'
@@ -62,6 +63,7 @@ export class ReceptionBookingsService {
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly actors: ActorContextStore,
     private readonly centres: CentreContextStore,
+    private readonly products: ProductsTenders,
     private readonly availability: AvailabilityService,
     private readonly customerBookings: CustomerBookingsReader,
     private readonly dataAccess: PersonalDataAccessService,
@@ -98,6 +100,7 @@ export class ReceptionBookingsService {
         ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
         : null,
       use,
+      passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       owedMinor: await this.settlement.owedPastDue(tx, row.bookerProfileId, now),
       creditMinor: await this.settlement.creditBalance(tx, row.bookerProfileId),
       attention,

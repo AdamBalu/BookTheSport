@@ -6,8 +6,10 @@ import { toLocalDate } from '../../catalogue/availability/local-time'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import type { Currency, Quote } from '../../pricing/engine/pricing.types'
 import { orderFingerprint } from '../../pricing/quotes/pricing-quote.service'
+import type { PassOffer } from '../../products/tenders/products-tenders.service'
 import { linesFromQuote } from '../../sales/orders/orders.service'
 import { CheckoutOptions } from '../bookings/checkout.service'
+import type { CheckoutTenders, CheckoutVoucher } from '../bookings/checkout-tenders.service'
 import { BookingBlock, BookingBlockReasonEnum } from '../bookings/eligibility.service'
 import { NearestStart } from './alternatives'
 import {
@@ -20,6 +22,8 @@ import {
   BookingLineDto,
   BookingPriceDto,
   BookingSlotsDto,
+  BookingVoucherPriceDto,
+  CheckoutPassDto,
   DayMeDto,
   WatchDto,
 } from './booking-availability.dto'
@@ -263,6 +267,8 @@ export class BookingAvailabilityMapper {
       benefit: OrderCoverage | null
       /** A code was applied: its label; what it took off comes from the quotes' lines. */
       discount: { label: string | null } | null
+      /** Steps 2 and 3 of the tender order; null when no one asked. */
+      tenders: CheckoutTenders | null
     },
   ): BookingPriceDto {
     const [first] = courts
@@ -304,10 +310,39 @@ export class BookingAvailabilityMapper {
               remainderMethods: [...extra.checkout.remainderMethods],
               payLaterReason: extra.checkout.payLaterReason,
               benefitOffers: extra.checkout.benefitOffers.map((offer) => ({ ...offer })),
+              passOffers: extra.checkout.passOffers.map((offer) => this.mapPassOfferToDto(offer)),
+              voucherAccepted: extra.checkout.voucherAccepted,
             },
       benefit: extra.benefit === null ? null : this.mapBenefitToDto(extra.benefit),
       discount: extra.discount === null ? null : { label: extra.discount.label, amountMinor: discountedMinor },
-      remainderMinor: extra.benefit?.remainderMinor ?? totalMinor,
+      pass: extra.tenders?.pass ? this.mapPassOfferToDto(extra.tenders.pass) : null,
+      voucher: extra.tenders?.voucher ? this.mapVoucherToDto(extra.tenders.voucher) : null,
+      remainderMinor: extra.tenders?.remainderMinor ?? extra.benefit?.remainderMinor ?? totalMinor,
+    }
+  }
+
+  private mapPassOfferToDto(offer: PassOffer): CheckoutPassDto {
+    return {
+      passId: offer.passId,
+      name: offer.name,
+      validUntil: offer.validUntil,
+      usesGranted: offer.usesGranted,
+      remaining: offer.remaining,
+      reservedUses: offer.reservedUses,
+      usesNeeded: offer.usesNeeded,
+      coveredMinor: offer.coveredMinor,
+      remainderMinor: offer.remainderMinor,
+      courts: offer.courts.map(({ key, uses, coveredMinor }) => ({ resourceId: key, uses, coveredMinor })),
+    }
+  }
+
+  private mapVoucherToDto(voucher: CheckoutVoucher): BookingVoucherPriceDto {
+    return {
+      last4: voucher.last4,
+      availableMinor: voucher.availableMinor,
+      reservedMinor: voucher.reservedMinor,
+      amountMinor: voucher.amountMinor,
+      remainingAfterMinor: voucher.remainingAfterMinor,
     }
   }
 

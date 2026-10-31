@@ -157,6 +157,23 @@ export class ConfirmBenefitCardsReqDto extends BenefitCardsReqDto {
   expectedRemainderMinor: number
 }
 
+/** The pass of a confirmation; the figure the customer saw only ever refuses (XC-8). */
+export class ConfirmPassReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  passId: string
+
+  /** `BookingPriceDto.pass.usesNeeded`: a different figure now is 409 TENDERS_CHANGED. */
+  @ApiProperty({ minimum: 1, type: 'integer' })
+  @IsInt()
+  @Min(1)
+  expectedUses: number
+}
+
+/** A confirmation names what the tenders leave as soon as it has anything that changes it (passes design §7). */
+const withTenderChoices = (dto: ConfirmOrderDto): boolean =>
+  dto.discountCode !== undefined || dto.voucherCode !== undefined || dto.pass !== undefined
+
 /**
  * `POST /bookings/orders/:orderId/confirm`: how the remainder is settled (once for the order), the chosen add-ons per
  * booking, the order fingerprint of the price the customer saw (PRC-7: a different re-quote is 409 PRICE_CHANGED) and
@@ -194,6 +211,27 @@ export class ConfirmOrderDto {
   @IsString()
   @Length(1, CODE_MAX)
   discountCode?: string
+
+  /** A voucher's code; what it pays comes from the plan (passes design §4.1). */
+  @ApiProperty({ required: false, minLength: 1, maxLength: CODE_MAX })
+  @NotRequired()
+  @IsString()
+  @Length(1, CODE_MAX)
+  voucherCode?: string
+
+  /** The pass the price was shown with; refused beside a discount code or cards. */
+  @ApiProperty({ type: ConfirmPassReqDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => ConfirmPassReqDto)
+  pass?: ConfirmPassReqDto
+
+  /** `BookingPriceDto.remainderMinor`, required with a code or a pass: a different figure now is 409 TENDERS_CHANGED. */
+  @ApiProperty({ required: false, minimum: 0, type: 'integer' })
+  @ValidateIf((dto: ConfirmOrderDto, value: unknown) => withTenderChoices(dto) || value !== undefined)
+  @IsInt()
+  @Min(0)
+  expectedRemainderMinor?: number
 }
 
 /** Which of the gateway's tiles the customer chose (payments design §2.5). */
@@ -204,10 +242,26 @@ export enum PaymentChannelEnum {
 }
 
 /** `POST /bookings/orders/:orderId/pay` (payments design §4): what a confirmation sends, the method being this route. */
-export class PayOrderDto extends OmitType(ConfirmOrderDto, ['remainder', 'discountCode'] as const) {
+export class PayOrderDto extends OmitType(ConfirmOrderDto, [
+  'remainder',
+  'discountCode',
+  'voucherCode',
+  'pass',
+  'expectedRemainderMinor',
+] as const) {
   @ApiProperty({ enum: PaymentChannelEnum, enumName: 'PaymentChannel' })
   @IsEnum(PaymentChannelEnum)
   channel: PaymentChannelEnum
+}
+
+/** What a pass drew for a booking and has not given back (passes design §4.3). */
+export class BookingPassUseDto {
+  /** Raw text (XC-19): the name as sold. */
+  @ApiProperty()
+  passName: string
+
+  @ApiProperty({ type: 'integer' })
+  uses: number
 }
 
 /** A booking's cards (benefit-cards design §4.2); `coveredMinor` is the confirmed amount, else that of the declared cards. */

@@ -21,6 +21,7 @@ import { BookingsController } from './bookings/bookings.controller'
 import { BookingsMapper } from './bookings/bookings.mapper'
 import { BookingsService } from './bookings/bookings.service'
 import { BookingCheckoutService } from './bookings/checkout.service'
+import { CheckoutTendersService } from './bookings/checkout-tenders.service'
 import { BookingEligibilityService } from './bookings/eligibility.service'
 import { HoldExpiryService } from './bookings/hold-expiry.service'
 import { BookingTouch } from './calendar/booking-touch'
@@ -111,6 +112,7 @@ import { WatchesService } from './watches/watches.service'
     BookingEligibilityService,
     CustomerBookingsReader,
     BookingCheckoutService,
+    CheckoutTendersService,
     BookingAvailabilityService,
     BookingAvailabilityMapper,
     BookingsService,

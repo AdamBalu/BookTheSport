@@ -211,6 +211,8 @@ describe('Benefit cards at checkout', () => {
         remainderMethods: ['pay_later'],
         payLaterReason: 'group',
         benefitOffers: [OFFER(3)],
+        passOffers: [],
+        voucherAccepted: false,
       })
     })
 
@@ -240,6 +242,8 @@ describe('Benefit cards at checkout', () => {
         remainderMethods: [],
         payLaterReason: null,
         benefitOffers: [OFFER(2)],
+        passOffers: [],
+        voucherAccepted: false,
       })
     })
 
@@ -251,6 +255,8 @@ describe('Benefit cards at checkout', () => {
         remainderMethods: ['pay_later'],
         payLaterReason: 'benefit_card',
         benefitOffers: [OFFER(2)],
+        passOffers: [],
+        voucherAccepted: false,
       })
     })
 
@@ -369,6 +375,8 @@ describe('Benefit cards at checkout', () => {
         remainderMethods: [],
         payLaterReason: null,
         benefitOffers: [OFFER(2)],
+        passOffers: [],
+        voucherAccepted: false,
       })
       expect(order.price.benefit).toBeNull()
       expect(await usesOfOrder(order.orderId)).toEqual([])

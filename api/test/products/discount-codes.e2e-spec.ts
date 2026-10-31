@@ -44,7 +44,7 @@ describe('Discount codes at checkout', () => {
   const bookWith = async (code: string, courts: readonly number[] = [2]) => {
     const priced = await checkout.price(courts, code).expect(200)
     const held = await checkout.hold(courts)
-    const res = await checkout.confirm(held.orderId, priced.body.fingerprint, code)
+    const res = await checkout.confirm(held.orderId, priced.body.fingerprint, code, priced.body.remainderMinor)
     expect({ status: res.status, body: res.status === 200 ? null : res.body }).toEqual({ status: 200, body: null })
     return { ...held, totalMinor: priced.body.totalMinor as number }
   }
@@ -324,7 +324,7 @@ describe('Discount codes at checkout', () => {
         .set(getAuthHeader('test-centre-admin'))
         .send({ maxUses: 4 })
         .expect(200)
-      const res = await checkout.confirm(orderId, priced.body.fingerprint, code)
+      const res = await checkout.confirm(orderId, priced.body.fingerprint, code, priced.body.remainderMinor)
       expect(res.status).toBe(200)
       expect(await onJih((tx) => tx.discountCode.findUniqueOrThrow({ where: { id } }))).toMatchObject({ version: 2 })
     })

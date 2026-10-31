@@ -3,7 +3,7 @@ import { IsEnum, IsInt, Max, Min } from 'class-validator'
 
 import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { BookingLineDto } from '../availability/booking-availability.dto'
-import { BookingBenefitDto, BookingWhenDto } from '../bookings/bookings.dto'
+import { BookingBenefitDto, BookingPassUseDto, BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { CancellationBlockEnum } from '../cancellation/cancellation.enum'
 import { NoShowFeeDto } from '../rules/booking-rules.dto'
@@ -141,6 +141,14 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: BookingBenefitDto, nullable: true })
   benefit: BookingBenefitDto | null
 
+  /** What a pass drew for it and has not given back; null without one (passes design §4.3). */
+  @ApiProperty({ type: BookingPassUseDto, nullable: true })
+  passUse: BookingPassUseDto | null
+
+  /** What voucher money settled on it, net of refunds (passes design §4.3). */
+  @ApiProperty({ type: 'integer' })
+  voucherMinor: number
+
   /** The check-in code (CHK-1): only while the booking is upcoming and active; never logged, never in a URL. */
   @ApiProperty({ type: String, nullable: true })
   qrToken: string | null
@@ -183,6 +191,10 @@ export class MyOrderDto {
 export class MyBookingSummaryDto extends BookingWhenDto {
   @ApiProperty({ format: 'uuid' })
   orderId: string
+
+  /** What a pass drew for it and has not given back; null without one (passes design §4.3). */
+  @ApiProperty({ type: BookingPassUseDto, nullable: true })
+  passUse: BookingPassUseDto | null
 
   @ApiProperty({ type: [BookingSiblingDto] })
   siblings: BookingSiblingDto[]

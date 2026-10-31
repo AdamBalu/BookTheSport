@@ -282,7 +282,9 @@ describe('Code attempts', () => {
     it('block with confirm: the rows survive, and nothing else the refused confirm did', async () => {
       const priced = await checkout.price([2]).expect(200)
       const { orderId, bookingIds } = await checkout.hold([2])
-      await blocksAfterTen(() => checkout.confirm(orderId, priced.body.fingerprint, WRONG_CODE))
+      await blocksAfterTen(() =>
+        checkout.confirm(orderId, priced.body.fingerprint, WRONG_CODE, priced.body.remainderMinor),
+      )
       const row = await onJih((tx) => tx.booking.findUniqueOrThrow({ where: { id: bookingIds[0] ?? '' } }))
       expect(row.status).toBe('held')
       expect(

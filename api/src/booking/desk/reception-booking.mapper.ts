@@ -14,6 +14,7 @@ import {
 } from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf } from '../../catalogue/availability/local-time'
+import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { RefundSplit } from '../../sales/settlement/settlement.port'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
@@ -134,6 +135,8 @@ export interface ReceptionBookingExtra {
   endedOutstandingMinor: number | null
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
+  /** What a pass drew for it, if anything. */
+  passUse: HeldPassUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
   owedMinor: number
   /** `SETTLEMENT.creditBalance` of the booker. */
@@ -263,6 +266,7 @@ export class ReceptionBookingMapper {
       siblings: siblingsOf(row, extra.now),
       version: row.version,
       status: STATUSES[effectiveStatus(row, extra.now)],
+      passUse: extra.passUse,
       attention: extra.attention === null ? null : ATTENTIONS[extra.attention],
       flags: {
         closure:

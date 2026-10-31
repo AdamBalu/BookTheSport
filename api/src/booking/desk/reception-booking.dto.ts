@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 
 import { BookingLineDto } from '../availability/booking-availability.dto'
-import { BookingBenefitDto, BookingWhenDto } from '../bookings/bookings.dto'
+import { BookingBenefitDto, BookingPassUseDto, BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import {
   CalendarAttentionEnum,
@@ -345,6 +345,10 @@ export class ReceptionBookingDto extends BookingWhenDto {
 
   @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus' })
   status: BookingStatusEnum
+
+  /** What a pass drew for it and has not given back; null without one (passes design §4.3). */
+  @ApiProperty({ type: BookingPassUseDto, nullable: true })
+  passUse: BookingPassUseDto | null
 
   /** The block's one mark (design §2.2), the first that applies. */
   @ApiProperty({ enum: CalendarAttentionEnum, enumName: 'CalendarAttention', nullable: true })

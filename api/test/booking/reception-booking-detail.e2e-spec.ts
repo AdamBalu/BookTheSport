@@ -119,6 +119,7 @@ describe('ReceptionBookingsController', () => {
       expect(res.headers['cache-control']).toBe('no-store')
       expect(res.body).toEqual({
         id: bookingId,
+        passUse: null,
         activity: { id: expect.any(String), name: 'Squash' },
         resource: { id: KURT_4, name: 'Kurt 4', surface: 'wood', indoor: true },
         date: D,

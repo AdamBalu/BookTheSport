@@ -5,6 +5,7 @@ import { maxCards } from '../../benefit-cards/coverage/card-coverage'
 import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { LocalDate } from '../../catalogue/availability/local-time'
 import { CompanyService } from '../../centre/company/company.service'
+import type { PassOffer } from '../../products/tenders/products-tenders.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
@@ -27,6 +28,10 @@ export interface CheckoutOptions {
   benefitOffers: CheckoutBenefitOffer[]
   /** What the gateway takes at the least, in the centre's currency. */
   gatewayMinimumMinor: number
+  /** The caller's passes on the priced courts (passes design §2.2); none until those are known. */
+  passOffers: PassOffer[]
+  /** A code in the field can pay: the activity's switch, and a company to issue the receipt. */
+  voucherAccepted: boolean
 }
 
 /** The gateway refuses less (payments design §2.8). */
@@ -42,16 +47,28 @@ export function forAmount(options: CheckoutOptions, amountMinor: number): Checko
 }
 
 /**
- * The options once cards are chosen (benefit-cards design §2.4, ADR draft B): nothing left to pay is pay later by nature;
- * a remainder takes the customer's ordinary methods, none meaning the confirmation refuses.
+ * The options once the tenders are known (passes design §4.1), for what steps 2 and 3 leave. A remainder takes the
+ * customer's ordinary methods, none meaning the confirmation refuses. Nothing left: with cards it is pay later by nature,
+ * because they settle at check-in and the desk still has to see them (benefit-cards design §2.4, ADR draft B); with a pass
+ * or a voucher it is `none`. A code that takes the whole price adds `none` to the ordinary methods, so a customer who
+ * must prepay can finish. An order nothing applied to keeps its ordinary methods, at any amount.
  */
-export function withCards(options: CheckoutOptions, remainderMinor: number): CheckoutOptions {
-  if (remainderMinor > 0) return forAmount(options, remainderMinor)
-  return {
-    ...options,
-    remainderMethods: [RemainderMethodEnum.PAY_LATER],
-    payLaterReason: PayLaterReasonEnum.BENEFIT_CARD,
-  }
+export function withTenders(
+  options: CheckoutOptions,
+  remainderMinor: number,
+  applied: { cards: boolean; tender: boolean; discount: boolean },
+): CheckoutOptions {
+  const payable = forAmount(options, remainderMinor)
+  if (remainderMinor > 0) return payable
+  if (applied.cards)
+    return {
+      ...options,
+      remainderMethods: [RemainderMethodEnum.PAY_LATER],
+      payLaterReason: PayLaterReasonEnum.BENEFIT_CARD,
+    }
+  if (applied.tender) return { ...options, remainderMethods: [RemainderMethodEnum.NONE], payLaterReason: null }
+  if (applied.discount) return { ...payable, remainderMethods: [...payable.remainderMethods, RemainderMethodEnum.NONE] }
+  return payable
 }
 
 /**
@@ -82,6 +99,8 @@ export class BookingCheckoutService {
         ...((await this.gatewayOffered(tx, ctx)) ? [RemainderMethodEnum.GATEWAY] : []),
       ],
       gatewayMinimumMinor: GATEWAY_MINIMUM_MINOR[centre.currency],
+      passOffers: [],
+      voucherAccepted: await this.voucherAccepted(tx, ctx.activityId),
       payLaterReason: reason,
       benefitOffers: offers.map((offer) => ({
         ...offer,
@@ -105,6 +124,14 @@ export class BookingCheckoutService {
     })
     if (profile.emailNormalized === null && profile.phoneE164 === null) return false
     return this.company.isComplete(tx)
+  }
+
+  private async voucherAccepted(tx: TenantTx, activityId: string): Promise<boolean> {
+    const { paymentMethods } = await tx.activity.findUniqueOrThrow({
+      where: { id: activityId },
+      select: { paymentMethods: true },
+    })
+    return paymentMethods.includes(PaymentMethod.voucher) && this.company.isComplete(tx)
   }
 
   /**

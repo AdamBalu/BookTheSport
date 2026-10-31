@@ -180,6 +180,7 @@ describe('MyBookingsController — lists and detail', () => {
       data: [
         {
           id: idOf('api'),
+          passUse: null,
           activity: { id: CATALOGUE_IDS.activities.squash, name: 'Squash' },
           resource: { id: court(1), name: 'Kurt 1', surface: 'wood', indoor: true },
           date: D,
@@ -264,6 +265,8 @@ describe('MyBookingsController — lists and detail', () => {
         freeUntil: '2026-11-11T18:00:00.000Z',
       },
       emailQueued: true,
+      passUse: null,
+      voucherMinor: 0,
     })
   })
 

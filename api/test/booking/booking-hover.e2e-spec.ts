@@ -141,6 +141,7 @@ describe('ReceptionBookingsController', () => {
       expect(res.headers['cache-control']).toBe('no-store')
       expect(res.body).toEqual({
         bookingId,
+        passUse: null,
         customer: { id: EVA, name: 'Eva Svobodová', phoneE164: '+420605987654', hasAccount: false },
         groups: [{ name: 'Studenti', joinRule: 'desk_verified', validUntil: '2026-12-31' }],
         booking: { date: D, startMinute: 1140, endMinute: 1200, resourceName: 'Kurt 4', activityName: 'Squash' },

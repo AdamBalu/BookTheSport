@@ -7,6 +7,7 @@ import { PersonalDataAccessService } from '../../audit/personal-data-access.serv
 import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { isEnded } from '../bookings/booking-status'
@@ -39,6 +40,7 @@ export class BookingHoverService {
     private readonly dataAccess: PersonalDataAccessService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly benefitCards: BenefitCardUsesService,
+    private readonly products: ProductsTenders,
     private readonly mapper: BookingHoverMapper,
   ) {}
 
@@ -104,6 +106,7 @@ export class BookingHoverService {
       row.bookerProfile.blockedAt === null && (await this.customerBookings.limitOf(tx, profileId, now)).limited
     const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
     return this.mapper.mapBookingHoverToDto(row, {
+      passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       memberships,
       notes,
       noteCount,

@@ -17,6 +17,7 @@ import {
 } from 'class-validator'
 
 import { NotRequired } from '../../common/validation/not-required.decorator'
+import { BookingPassUseDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { CheckInModeEnum } from '../rules/booking-rules.enum'
 import {
@@ -395,6 +396,10 @@ export class CheckInViewDto {
   /** The effective status (a stale hold reads `expired`). */
   @ApiProperty({ enum: BookingStatusEnum, enumName: 'BookingStatus' })
   status: BookingStatusEnum
+
+  /** What a pass drew for it and has not given back; null without one (passes design §4.3). */
+  @ApiProperty({ type: BookingPassUseDto, nullable: true })
+  passUse: BookingPassUseDto | null
 
   /** An echo of how the view was opened. */
   @ApiProperty({ enum: CheckInViaEnum, enumName: 'CheckInVia' })

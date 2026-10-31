@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID } from 'class-validator'
 
-import { BookingBenefitDto } from '../bookings/bookings.dto'
+import { BookingBenefitDto, BookingPassUseDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { SUMMARIES_MAX } from '../config'
 import { ReceptionCustomerDto } from './reception-booking.dto'
@@ -115,6 +115,10 @@ export class BookingHoverDto {
   /** The booking's benefit cards; null without a use (benefit-cards design §4.2). */
   @ApiProperty({ type: BookingBenefitDto, nullable: true })
   benefit: BookingBenefitDto | null
+
+  /** What a pass drew for it and has not given back; null without one (passes design §4.3). */
+  @ApiProperty({ type: BookingPassUseDto, nullable: true })
+  passUse: BookingPassUseDto | null
 
   /** The booker's debt: `SETTLEMENT.owedPastDue` (BKG-13). */
   @ApiProperty({ type: 'integer' })

@@ -7,6 +7,7 @@ import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-us
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { isEnded } from '../bookings/booking-status'
 import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
@@ -60,6 +61,7 @@ export class MyBookingsService {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly callers: BookingCallerService,
+    private readonly products: ProductsTenders,
     private readonly cancellation: CancellationService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly benefitCards: BenefitCardUsesService,
@@ -102,6 +104,7 @@ export class MyBookingsService {
         settledByBooking,
         endedOutstanding,
         uses,
+        passUses: await this.products.passUsesOf(tx, ids),
         now,
       }),
       total,
@@ -214,6 +217,8 @@ export class MyBookingsService {
         ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
         : null,
       use,
+      passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
+      voucherMinor: await this.products.voucherMinorOf(tx, row.id),
       preview: await this.cancellation.preview(tx, row, settledMinor, now),
       emailQueued: emailQueued > 0,
       now,

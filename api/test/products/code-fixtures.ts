@@ -51,7 +51,8 @@ export const checkoutOf = (app: INestApplication, identity: TestUsername = 'test
       const body = res.body as { orderId: string; bookings: { id: string }[] }
       return { orderId: body.orderId, bookingIds: body.bookings.map((booking) => booking.id) }
     },
-    confirm: (orderId: string, expectedFingerprint: string, discountCode?: string) =>
+    /** With a code, `expectedRemainderMinor` is what the price answered. */
+    confirm: (orderId: string, expectedFingerprint: string, discountCode?: string, expectedRemainderMinor = 0) =>
       request(server())
         .post(jih(`/${BOOKINGS_PATH}/${ORDERS_PATH}/${orderId}/${CONFIRM_PATH}`))
         .set(auth)
@@ -60,7 +61,7 @@ export const checkoutOf = (app: INestApplication, identity: TestUsername = 'test
           addOns: [],
           expectedFingerprint,
           acceptTermsVersion: null,
-          ...(discountCode === undefined ? {} : { discountCode }),
+          ...(discountCode === undefined ? {} : { discountCode, expectedRemainderMinor }),
         }),
   }
 }

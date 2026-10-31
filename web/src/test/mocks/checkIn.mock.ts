@@ -19,6 +19,7 @@ export const checkInView = (extra: Partial<CheckInViewDto> = {}): CheckInViewDto
   bookingId: BOOKING_ID,
   version: 4,
   status: 'confirmed_paid',
+  passUse: null,
   via: 'qr',
   mode: 'when_needed',
   customer: { id: CUSTOMER_ID, name: 'Jana Nováková', hasAccount: true },

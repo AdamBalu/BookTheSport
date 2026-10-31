@@ -65,4 +65,6 @@ export enum BookingLineKindEnum {
 export enum RemainderMethodEnum {
   PAY_LATER = 'pay_later',
   GATEWAY = 'gateway',
+  /** A pass or a voucher left nothing (passes design §4.1). */
+  NONE = 'none',
 }

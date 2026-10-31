@@ -26,6 +26,14 @@ export interface PassOffer extends PassCoverage {
   validUntil: string | null
   usesGranted: number
   remaining: number
+  /** Held by a payment on its way; `remaining` is already less it. */
+  reservedUses: number
+}
+
+/** A booking's pass, as its panels show it. */
+export interface HeldPassUse {
+  passName: string
+  uses: number
 }
 
 const usableAllowance = (pass: LockedPass, activityId: string) => {
@@ -93,6 +101,7 @@ export class ProductsTenders {
           validUntil: row.validUntil === null ? null : toLocalDate(row.validUntil),
           usesGranted: allowance.usesGranted,
           remaining: usesLeft,
+          reservedUses: reserved.get(allowance.id) ?? 0,
         },
       ]
     })
@@ -184,6 +193,43 @@ export class ProductsTenders {
     for (const { delta, allowance } of rows) drawn.set(allowance.passId, (drawn.get(allowance.passId) ?? 0) - delta)
     const standing = [...drawn].find(([, uses]) => uses > 0)
     return standing ? { passId: standing[0], uses: standing[1] } : null
+  }
+
+  /** Per booking, the name as sold and the uses it stands on, for its panels; a booking with none has no key. */
+  async passUsesOf(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, HeldPassUse>> {
+    if (bookingIds.length === 0) return new Map()
+    const rows = await tx.passUse.findMany({
+      where: { bookingId: { in: [...bookingIds] } },
+      select: {
+        bookingId: true,
+        delta: true,
+        allowance: {
+          select: { pass: { select: { product: { select: { name: true } }, orderLine: { select: { label: true } } } } },
+        },
+      },
+    })
+    const held = new Map<string, HeldPassUse>()
+    for (const { bookingId, delta, allowance } of rows) {
+      if (bookingId === null) continue
+      const { pass } = allowance
+      held.set(bookingId, {
+        passName: pass.orderLine?.label ?? pass.product.name,
+        uses: (held.get(bookingId)?.uses ?? 0) - delta,
+      })
+    }
+    for (const [bookingId, { uses }] of held) if (uses <= 0) held.delete(bookingId)
+    return held
+  }
+
+  /** What voucher money settled on the booking, net of refunds. */
+  async voucherMinorOf(tx: TenantTx, bookingId: string): Promise<number> {
+    return (await this.ledger.tenderEntriesOf(tx, bookingId)).voucherMinor
+  }
+
+  /** What live payments hold of a voucher, given what it has available: the checkout says so when above 0 (§13.3). */
+  async voucherReservedMinor(tx: TenantTx, voucherId: string, availableMinor: number): Promise<number> {
+    const balances = await this.ledger.voucherBalances(tx, [voucherId])
+    return Math.max(0, (balances.get(voucherId) ?? 0) - availableMinor)
   }
 
   /**

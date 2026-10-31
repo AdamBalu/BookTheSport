@@ -125,6 +125,7 @@ describe('CheckInController', () => {
       expect(res.headers['cache-control']).toBe('no-store')
       expect(res.body).toEqual({
         bookingId,
+        passUse: null,
         version: 0,
         status: 'confirmed_unpaid',
         via: 'manual',

@@ -48,6 +48,8 @@ export const cardsQuote =
       remainderMethods: payLater ? ['pay_later'] : [],
       payLaterReason: payLater ? 'group' : null,
       benefitOffers: offers,
+      passOffers: [],
+      voucherAccepted: false,
     }
     const base = { ...quote, checkout }
     const asked = body.benefitCards
@@ -67,7 +69,13 @@ export const cardsQuote =
       remainderMinor: answer.remainderMinor,
       checkout:
         answer.remainderMinor === 0
-          ? { remainderMethods: ['pay_later'], payLaterReason: 'benefit_card', benefitOffers: offers }
+          ? {
+              remainderMethods: ['pay_later'],
+              payLaterReason: 'benefit_card',
+              benefitOffers: offers,
+              passOffers: [],
+              voucherAccepted: false,
+            }
           : base.checkout,
     }
   }

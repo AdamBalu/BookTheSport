@@ -927,6 +927,8 @@ describe('BookingAvailabilityController', () => {
         checkout: null,
         benefit: null,
         discount: null,
+        pass: null,
+        voucher: null,
         remainderMinor: 45_000,
       })
     })
@@ -984,7 +986,13 @@ describe('BookingAvailabilityController', () => {
       const res = await price(squash(), 'test-customer').expect(200)
       expect({ total: res.body.totalMinor, checkout: res.body.checkout }).toEqual({
         total: 32_000,
-        checkout: { remainderMethods: [], payLaterReason: null, benefitOffers: [] },
+        checkout: {
+          remainderMethods: [],
+          payLaterReason: null,
+          benefitOffers: [],
+          passOffers: [],
+          voucherAccepted: false,
+        },
       })
     })
 
@@ -995,21 +1003,33 @@ describe('BookingAvailabilityController', () => {
         remainderMethods: ['pay_later'],
         payLaterReason: 'group',
         benefitOffers: [],
+        passOffers: [],
+        voucherAccepted: false,
       })
       const trusted = await price(squash(), 'test-customer-trusted').expect(200)
       expect(trusted.body.checkout).toEqual({
         remainderMethods: ['pay_later'],
         payLaterReason: 'trusted',
         benefitOffers: [],
+        passOffers: [],
+        voucherAccepted: false,
       })
       const watch = await price(squash(), 'test-customer-watch').expect(200)
-      expect(watch.body.checkout).toEqual({ remainderMethods: [], payLaterReason: null, benefitOffers: [] })
+      expect(watch.body.checkout).toEqual({
+        remainderMethods: [],
+        payLaterReason: null,
+        benefitOffers: [],
+        passOffers: [],
+        voucherAccepted: false,
+      })
       await setPayLater({ activity: true })
       const everyone = await price(squash(), 'test-customer-watch').expect(200)
       expect(everyone.body.checkout).toEqual({
         remainderMethods: ['pay_later'],
         payLaterReason: 'activity',
         benefitOffers: [],
+        passOffers: [],
+        voucherAccepted: false,
       })
     })
 

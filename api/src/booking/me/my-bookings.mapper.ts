@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
+import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { currentPriceLines, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
@@ -90,6 +91,8 @@ export interface MyBookingSummaryExtra {
   endedOutstandingMinor: number | null
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
+  /** What a pass drew for it, if anything. */
+  passUse: HeldPassUse | null
   now: Date
 }
 
@@ -97,6 +100,8 @@ export interface MyBookingExtra extends MyBookingSummaryExtra {
   /** `CancellationService.preview`: null for a cancelled or expired booking. */
   preview: CancellationPreview | null
   emailQueued: boolean
+  /** What voucher money settled on it, net of refunds. */
+  voucherMinor: number
 }
 
 export const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
@@ -195,15 +200,17 @@ export class MyBookingsMapper {
       ...this.orderOf(row, extra.now),
       ...this.moneyOf(row, extra.settledMinor, extra.endedOutstandingMinor),
       benefit: this.benefitOf(row, extra),
+      passUse: extra.passUse,
     }
   }
 
   mapArrayMyBookingSummaryToDto(
     rows: readonly MyBookingSummaryRow[],
-    extra: Omit<MyBookingSummaryExtra, 'settledMinor' | 'endedOutstandingMinor' | 'use'> & {
+    extra: Omit<MyBookingSummaryExtra, 'settledMinor' | 'endedOutstandingMinor' | 'use' | 'passUse'> & {
       settledByBooking: ReadonlyMap<string, number>
       endedOutstanding: ReadonlyMap<string, number>
       uses: ReadonlyMap<string, BenefitUse>
+      passUses: ReadonlyMap<string, HeldPassUse>
     },
   ): MyBookingSummaryDto[] {
     return rows.map((row) =>
@@ -212,6 +219,7 @@ export class MyBookingsMapper {
         settledMinor: extra.settledByBooking.get(row.id) ?? 0,
         endedOutstandingMinor: extra.endedOutstanding.get(row.id) ?? null,
         use: extra.uses.get(row.id) ?? null,
+        passUse: extra.passUses.get(row.id) ?? null,
       }),
     )
   }
@@ -221,6 +229,8 @@ export class MyBookingsMapper {
     return {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
       status,
+      passUse: extra.passUse,
+      voucherMinor: extra.voucherMinor,
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),

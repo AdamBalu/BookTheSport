@@ -7,7 +7,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { RemainderMethodEnum } from '../../src/booking/availability/booking-availability.enum'
-import { forAmount, withCards } from '../../src/booking/bookings/checkout.service'
+import { forAmount, withTenders } from '../../src/booking/bookings/checkout.service'
 import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
 import {
   BOOKING_PATH,
@@ -688,11 +688,13 @@ describe('Online payment of a held order', () => {
         payLaterReason: null,
         benefitOffers: [],
         gatewayMinimumMinor: 100,
+        passOffers: [],
+        voucherAccepted: false,
       }
       expect(forAmount(options, 99).remainderMethods).toEqual([])
       expect(forAmount(options, 100).remainderMethods).toEqual([RemainderMethodEnum.GATEWAY])
       // A card remainder goes the same way.
-      expect(withCards(options, 99).remainderMethods).toEqual([])
+      expect(withTenders(options, 99, { cards: true, tender: false, discount: false }).remainderMethods).toEqual([])
       // The route still offers it at an ordinary price.
       expect(await methodsOf(4)).toContain('gateway')
     })

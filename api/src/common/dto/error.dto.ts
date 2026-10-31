@@ -208,6 +208,8 @@ export enum ErrorCodeEnum {
   // passes G-V12: a service that is not booked has no courts, either way round.
   ACTIVITY_HAS_RESOURCES = 'ACTIVITY_HAS_RESOURCES',
   ACTIVITY_NOT_BOOKABLE = 'ACTIVITY_NOT_BOOKABLE',
+  // passes design §2.5: it would use up the code and save nothing.
+  DISCOUNT_NOT_WITH_PASS = 'DISCOUNT_NOT_WITH_PASS',
   // passes design §2.6: what a right code that cannot be used says; wrong and unknown read the same.
   CODE_NOT_VALID = 'CODE_NOT_VALID',
   CODE_EXPIRED = 'CODE_EXPIRED',

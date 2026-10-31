@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { CheckInMethod, Prisma } from '../../../generated/prisma'
 import { CoverageCourt, coverageOptions, maxCards } from '../../benefit-cards/coverage/card-coverage'
 import { BenefitOffer, BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
+import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { effectiveStatus, INACTIVE_STATUSES } from '../bookings/booking-status'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
 import { BOOKING_COVERAGE_SELECT, coverageCourtOf } from '../bookings/coverage-courts'
@@ -80,6 +81,8 @@ export interface CheckInViewCards {
 
 export interface CheckInViewExtra {
   findings: CheckInFindings
+  /** What a pass drew for it, if anything: nothing to re-verify (passes design §4.3). */
+  passUse: HeldPassUse | null
   cards: CheckInViewCards | null
   mode: CheckInModeValue
   via: CheckInViaEnum
@@ -130,6 +133,7 @@ export class CheckInViewMapper {
       bookingId: row.id,
       version: row.version,
       status: STATUSES[effectiveStatus(row, now)],
+      passUse: extra.passUse,
       via,
       mode: CHECK_IN_MODES[mode],
       customer: {

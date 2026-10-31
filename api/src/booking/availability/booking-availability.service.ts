@@ -27,7 +27,8 @@ import { discountLabelOf } from '../../products/discounts/discount-inputs'
 import { HoldingsService } from '../../products/holdings/holdings.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
-import { BookingCheckoutService, forAmount, withCards } from '../bookings/checkout.service'
+import { BookingCheckoutService, withTenders } from '../bookings/checkout.service'
+import { CheckoutTendersService } from '../bookings/checkout-tenders.service'
 import { buildCoverageCourts } from '../bookings/coverage-courts'
 import { quoteDiscounted } from '../bookings/discounted-quotes'
 import { BookingEligibilityService } from '../bookings/eligibility.service'
@@ -133,6 +134,7 @@ export class BookingAvailabilityService {
     private readonly pricing: PricingQuoteService,
     private readonly eligibility: BookingEligibilityService,
     private readonly checkout: BookingCheckoutService,
+    private readonly tenders: CheckoutTendersService,
     private readonly benefitCards: BenefitCardUsesService,
     private readonly holdings: HoldingsService,
     private readonly codes: CodeGate,
@@ -231,6 +233,7 @@ export class BookingAvailabilityService {
   async getPrice(body: BookingPriceRequestDto, ip: string): Promise<BookingPriceDto> {
     const calendar = await this.calendar()
     const { profileId } = calendar
+    if (profileId === null && (body.passId !== undefined || body.voucherCode !== undefined)) throw this.noProfile()
     const gated = await this.discountOf(body, profileId, ip, calendar)
     const startsAt = new Date(body.startsAt)
     // Each court at its own time, or the top-level one (owner 2026-10-30).
@@ -273,30 +276,66 @@ export class BookingAvailabilityService {
       return { resourceId: court.resourceId, startsAt: court.startsAt, minutes: court.minutes, quote }
     })
     const discount = gated === null ? null : { label: discountLabelOf(gated.rule) }
-    if (profileId === null) return this.mapper.mapPriceToDto(quotes, { checkout: null, benefit: null, discount })
+    if (profileId === null)
+      return this.mapper.mapPriceToDto(quotes, { checkout: null, benefit: null, discount, tenders: null })
     const tx = this.txHost.tx
+    const date = localPartsOf(startsAt, calendar.tz).date
+    const passes = { profileId, activityId: body.activityId, date, now: calendar.now }
     const checkout = await this.checkout.options(tx, {
-      profileId,
-      activityId: body.activityId,
-      date: localPartsOf(startsAt, calendar.tz).date,
-      now: calendar.now,
+      ...passes,
       courtMinutes: quotes.map((court) => court.minutes),
     })
-    if (body.benefitCards === undefined) {
-      const totalMinor = quotes.reduce((total, court) => total + court.quote.totalMinor, 0)
-      return this.mapper.mapPriceToDto(quotes, { checkout: forAmount(checkout, totalMinor), benefit: null, discount })
-    }
-    const benefit = await this.benefitCards.coverageOfOrder(tx, {
-      activityId: body.activityId,
-      providerId: body.benefitCards.providerId,
-      cards: body.benefitCards.cards,
-      courts: buildCoverageCourts(quotes.map((court) => ({ ...court, bookingId: null }))),
+    const benefit =
+      body.benefitCards === undefined
+        ? null
+        : await this.benefitCards.coverageOfOrder(tx, {
+            activityId: body.activityId,
+            providerId: body.benefitCards.providerId,
+            cards: body.benefitCards.cards,
+            courts: buildCoverageCourts(quotes.map((court) => ({ ...court, bookingId: null }))),
+          })
+    const tenderQuotes = quotes.map(({ resourceId, minutes, quote }) => ({
+      key: resourceId,
+      minutes,
+      quote,
+      cardsMinor: benefit?.courts.find((court) => court.resourceId === resourceId)?.coveredMinor ?? 0,
+    }))
+    const tenders = await this.tenders.plan(tx, {
+      ...passes,
+      ip,
+      voucherAccepted: checkout.voucherAccepted,
+      courts: tenderQuotes,
+      discounted: gated !== null,
+      cards: benefit !== null,
+      passId: body.passId,
+      voucherCode: body.voucherCode,
     })
     return this.mapper.mapPriceToDto(quotes, {
-      checkout: withCards(checkout, benefit.remainderMinor),
+      checkout: await this.tenders.withOffers(
+        tx,
+        withTenders(checkout, tenders.remainderMinor, {
+          cards: benefit !== null,
+          tender: tenders.pass !== null || tenders.voucher !== null,
+          discount: gated !== null,
+        }),
+        passes,
+        tenderQuotes,
+      ),
       benefit,
       discount,
+      tenders,
     })
+  }
+
+  /** A guest cannot try a code or a pass (no one to count it against); a caller with no profile here holds none. */
+  private noProfile(): AppException {
+    if (!this.actors.find())
+      return new AppException(HttpStatus.UNAUTHORIZED, ErrorCodeEnum.UNAUTHORIZED, 'Sign in to use a code.')
+    return new AppException(
+      HttpStatus.CONFLICT,
+      ErrorCodeEnum.PROFILE_NOT_FOUND,
+      'You have no profile at this centre yet.',
+    )
   }
 
   /** The code through the gate, for a signed-in caller; a guest cannot try one (no one to count it against). */

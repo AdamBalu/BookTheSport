@@ -28,6 +28,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CodeGate, GatedDiscount } from '../../products/codes/code-gate.service'
 import { DiscountRuleFacts } from '../../products/discounts/discount-inputs'
 import { HoldingsService } from '../../products/holdings/holdings.service'
+import { BillingService } from '../../sales/billing/billing.service'
 import { DuePartDraft, linesFromQuote, LIVE_PAYMENT_STATUSES, OrdersService } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
@@ -36,12 +37,14 @@ import { effectiveLastDate } from '../availability/booking-horizon'
 import { MyOrderDto } from '../me/my-bookings.dto'
 import { orderNotFound } from '../me/my-bookings.service'
 import { BY_COURT_DISPLAY_ORDER, MyOrdersService } from '../me/my-orders.service'
+import { BookingSettlementService } from '../settlement/booking-settlement.service'
 import { rethrowBookingOverlap, slotTaken } from './booking-overlap'
 import { effectiveStatus, INACTIVE_STATUSES } from './booking-status'
 import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto, PendingPaymentDto } from './bookings.dto'
 import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.mapper'
-import { BookingCheckoutService, CheckoutOptions, forAmount, withCards } from './checkout.service'
+import { BookingCheckoutService, CheckoutOptions, forAmount, withTenders } from './checkout.service'
 import { CheckoutCourt, CheckoutSnapshot, pricedFromSnapshot } from './checkout-snapshot'
+import { CheckoutTenders, CheckoutTendersService, TenderQuote } from './checkout-tenders.service'
 import { buildCoverageCourts } from './coverage-courts'
 import { quoteDiscounted } from './discounted-quotes'
 import { BookingEligibilityService } from './eligibility.service'
@@ -104,6 +107,10 @@ interface CheckedOrder {
   coverage: OrderCoverage | null
   /** The code asked for, through the gate; a confirmation redeems it. */
   discount: GatedDiscount | null
+  /** Steps 2 and 3 of the tender order, for what a confirmation applies (passes design §4.1). */
+  tenders: CheckoutTenders
+  /** The courts as those steps read them, by booking id. */
+  tenderQuotes: TenderQuote[]
 }
 
 /** A confirmation's body without its method: what the checks need of it. */
@@ -225,6 +232,9 @@ export class BookingsService {
     private readonly mapper: BookingsMapper,
     private readonly myOrders: MyOrdersService,
     private readonly holdings: HoldingsService,
+    private readonly tenders: CheckoutTendersService,
+    private readonly bookingSettlement: BookingSettlementService,
+    private readonly billing: BillingService,
   ) {}
 
   /** `POST /bookings` (design §18.4 steps 1–10): one order of N bookings, written atomically. */
@@ -245,8 +255,15 @@ export class BookingsService {
 
     const courtMinutes = courts.map((court) => court.minutes)
     const checkout = await this.checkoutOf(caller.profile, body.activityId, first.startsAt, courtMinutes, now)
-    // A customer who must prepay can still finish with cards (benefit-cards design §2.4).
-    if (checkout.remainderMethods.length === 0 && checkout.benefitOffers.length === 0) throw prepayOnly()
+    // A customer who must prepay can still finish with cards, a pass or a voucher (benefit-cards §2.4, passes §4.1).
+    const passes = this.passContextOf(caller.profile, body.activityId, first.startsAt, now)
+    const finishes = checkout.benefitOffers.length > 0 || checkout.voucherAccepted
+    if (
+      checkout.remainderMethods.length === 0 &&
+      !finishes &&
+      !(await this.tenders.hasPassOffer(tx, passes, courtMinutes))
+    )
+      throw prepayOnly()
     await this.assertCourtsLeft(caller, courts.length, first.startsAt, now)
 
     for (const court of courts) await this.holds.expireStale(tx, court, now)
@@ -288,8 +305,19 @@ export class BookingsService {
     const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { archivedAt: null }, select: { id: true } })
     const holdExpiresAt = new Date(now.getTime() + settings.holdMinutes * MINUTE_MS)
     const totalMinor = quotes.reduce((total, { quote }) => total + quote.totalMinor, 0)
-    const payable = forAmount(checkout, totalMinor)
-    if (payable.remainderMethods.length === 0 && payable.benefitOffers.length === 0) throw prepayOnly()
+    const payable = await this.tenders.withOffers(
+      tx,
+      forAmount(checkout, totalMinor),
+      passes,
+      quotes.map(({ resourceId, minutes, quote }) => ({ key: resourceId, minutes, quote, cardsMinor: 0 })),
+    )
+    if (
+      payable.remainderMethods.length === 0 &&
+      payable.benefitOffers.length === 0 &&
+      payable.passOffers.length === 0 &&
+      !payable.voucherAccepted
+    )
+      throw prepayOnly()
     const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: holdExpiresAt }
     const updatedBy = caller.accountId
     const order = await this.orders.createDraft(tx, {
@@ -374,7 +402,12 @@ export class BookingsService {
       live === null ? await this.quoteEach(caller, rows, [], now) : pricedFromSnapshot(rows, live.checkoutSnapshot)
     return this.heldOrder(orderId, priced, {
       caller,
-      checkout: forAmount(checkout, totalOf(priced)),
+      checkout: await this.tenders.withOffers(
+        this.txHost.tx,
+        forAmount(checkout, totalOf(priced)),
+        this.passContextOf(caller.profile, first.activityId, first.startsAt, now),
+        priced.map(({ row, quote }) => ({ key: row.resource.id, minutes: minutesOf(row), quote, cardsMinor: 0 })),
+      ),
       activityId: first.activityId,
       holdExpiresAt: first.holdExpiresAt ?? now,
       pendingPayment: live === null ? null : { paymentId: live.id, redirectUrl: live.redirectUrl },
@@ -390,20 +423,20 @@ export class BookingsService {
     // Paying has its own route, because it leaves the order held (payments design §4).
     if (body.remainder === RemainderMethodEnum.GATEWAY) throw methodUnavailable()
     const caller = await this.requireCaller()
-    const { rows, priced, totalMinor, coverage, discount } = await this.checkedOrder(
+    const { rows, priced, totalMinor, coverage, discount, tenders, tenderQuotes } = await this.checkedOrder(
       caller,
       orderId,
       body,
       body.remainder,
       now,
-      body.discountCode === undefined ? null : { code: body.discountCode, ip },
+      ip,
     )
 
     const updatedBy = caller.accountId
     const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: lastEndOf(rows) }
     // The version checks make the draft replacement safe: a concurrent confirmation, release or sweep that won changed
     // a version, an update matches nothing, and the whole transaction (every court) rolls back with the reason (409).
-    await this.freeze(orderId, rows, priced, part, updatedBy, now).catch(async (err: unknown) => {
+    await this.freeze(orderId, rows, priced, part, body.remainder, updatedBy, now).catch(async (err: unknown) => {
       if (isLostRace(err)) throw await this.whyOrderNotHeld(rows, now)
       throw err
     })
@@ -428,6 +461,22 @@ export class BookingsService {
     await this.settlement.bookingConfirmed(tx, { orderId, totalMinor })
     if (discount !== null)
       await this.codes.redeem(tx, discount, { orderId, customerProfileId: caller.profile.id, updatedBy })
+    const voucherPayment = await this.tenders.apply(tx, tenders, {
+      ...this.passContextOf(caller.profile, rows[0]?.activityId ?? '', rows[0]?.startsAt ?? now, now),
+      orderId,
+      centreId: caller.profile.centreId,
+      updatedBy,
+      courts: tenderQuotes,
+    })
+    // A tender may have settled them; `none` with nothing to settle is paid as well. The receipt's number comes last (§6).
+    if (body.remainder === RemainderMethodEnum.NONE || tenders.pass !== null || voucherPayment !== null)
+      await this.bookingSettlement.syncPaid(
+        tx,
+        rows.map((row) => row.id),
+        { kind: ActorKind.customer, accountId: caller.accountId },
+        now,
+      )
+    if (voucherPayment !== null) await this.billing.issueReceipt(tx, voucherPayment)
     return this.myOrders.toDto(orderId, caller.profile.id, now)
   }
 
@@ -439,7 +488,7 @@ export class BookingsService {
    */
   async draftForPayment(orderId: string, body: OrderChoices, now: Date): Promise<PaymentDraft> {
     const caller = await this.requireCaller()
-    const checked = await this.checkedOrder(caller, orderId, body, RemainderMethodEnum.GATEWAY, now)
+    const checked = await this.checkedOrder(caller, orderId, body, RemainderMethodEnum.GATEWAY, now, null)
     const tx = this.txHost.tx
     const attempts = await tx.payment.count({ where: { heldOrderId: orderId } })
     if (attempts >= MAX_PAYMENT_ATTEMPTS)
@@ -510,7 +559,7 @@ export class BookingsService {
     body: OrderChoices,
     remainder: RemainderMethodEnum,
     now: Date,
-    asked: { code: string; ip: string } | null = null,
+    ip: string | null,
   ): Promise<CheckedOrder> {
     const tx = this.txHost.tx
     await this.assertNoPaymentInFlight(caller, orderId)
@@ -518,14 +567,19 @@ export class BookingsService {
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     await this.assertWindowsBookable(first.activityId, rows, caller.profile.id, now)
     const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
-    // With cards the method depends on what they leave to pay, known only once re-quoted below.
-    if (body.benefitCards === undefined && !checkout.remainderMethods.includes(remainder)) throw methodUnavailable()
+    // With a tender the method depends on what it leaves to pay, known only once re-quoted below.
+    const plain =
+      body.benefitCards === undefined &&
+      body.pass === undefined &&
+      body.voucherCode === undefined &&
+      body.discountCode === undefined
+    if (plain && !checkout.remainderMethods.includes(remainder)) throw methodUnavailable()
     const discount =
-      asked === null
+      ip === null || body.discountCode === undefined
         ? null
-        : await this.codes.discountFor(tx, asked.code, {
+        : await this.codes.discountFor(tx, body.discountCode, {
             activityId: first.activityId,
-            actor: { customerProfileId: caller.profile.id, ip: asked.ip },
+            actor: { customerProfileId: caller.profile.id, ip },
             now,
           })
     await this.acceptTerms(caller.profile, body.acceptTermsVersion)
@@ -540,10 +594,37 @@ export class BookingsService {
         String(totalMinor),
         fingerprint,
       ])
-    if (body.benefitCards === undefined && !forAmount(checkout, totalMinor).remainderMethods.includes(remainder))
-      throw methodUnavailable()
-    const coverage = await this.coverageConfirmed(first.activityId, priced, checkout, body, remainder)
-    return { rows, priced, totalMinor, coverage, discount }
+    const coverage = await this.coverageConfirmed(first.activityId, priced, body)
+    const tenderQuotes = priced.map(({ row, quote }): TenderQuote => ({
+      key: row.id,
+      minutes: minutesOf(row),
+      quote,
+      cardsMinor: coverage?.courts.find((court) => court.bookingId === row.id)?.coveredMinor ?? 0,
+    }))
+    const tenders = await this.tenders.plan(tx, {
+      ...this.passContextOf(caller.profile, first.activityId, first.startsAt, now),
+      ip,
+      voucherAccepted: checkout.voucherAccepted,
+      courts: tenderQuotes,
+      discounted: discount !== null,
+      cards: coverage !== null,
+      passId: body.pass?.passId,
+      voucherCode: body.voucherCode,
+    })
+    if (
+      (body.expectedRemainderMinor !== undefined && body.expectedRemainderMinor !== tenders.remainderMinor) ||
+      (body.pass !== undefined && body.pass.expectedUses !== tenders.pass?.usesNeeded)
+    )
+      throw conflict(ErrorCodeEnum.TENDERS_CHANGED, 'The amounts have changed since they were shown.', [
+        String(tenders.remainderMinor),
+      ])
+    const options = withTenders(checkout, tenders.remainderMinor, {
+      cards: coverage !== null,
+      tender: tenders.pass !== null || tenders.voucher !== null,
+      discount: discount !== null,
+    })
+    if (!options.remainderMethods.includes(remainder)) throw methodUnavailable()
+    return { rows, priced, totalMinor, coverage, discount, tenders, tenderQuotes }
   }
 
   /** The caller's own order (404 otherwise), locked, with no payment on its way (plan P5). */
@@ -555,15 +636,12 @@ export class BookingsService {
 
   /**
    * The cards of a confirmation, recomputed in its transaction at the coverage as it is now (benefit-cards design §5.3):
-   * another remainder than the customer saw is 409 BENEFIT_COVERAGE_CHANGED [remainderMinor], one the method cannot
-   * settle 409 PAYMENT_METHOD_UNAVAILABLE. null without cards.
+   * another remainder than the customer saw is 409 BENEFIT_COVERAGE_CHANGED [remainderMinor]. null without cards.
    */
   private async coverageConfirmed(
     activityId: string,
     priced: readonly PricedBooking[],
-    checkout: CheckoutOptions,
     body: OrderChoices,
-    remainder: RemainderMethodEnum,
   ): Promise<OrderCoverage | null> {
     if (body.benefitCards === undefined) return null
     const coverage = await this.benefitCards.coverageToDeclare(this.txHost.tx, {
@@ -583,7 +661,6 @@ export class BookingsService {
       throw conflict(ErrorCodeEnum.BENEFIT_COVERAGE_CHANGED, 'What the cards cover has changed since it was shown.', [
         String(coverage.remainderMinor),
       ])
-    if (!withCards(checkout, coverage.remainderMinor).remainderMethods.includes(remainder)) throw methodUnavailable()
     return coverage
   }
 
@@ -597,6 +674,7 @@ export class BookingsService {
     rows: readonly OrderBooking[],
     priced: readonly PricedBooking[],
     part: DuePartDraft,
+    remainder: RemainderMethodEnum,
     updatedBy: string,
     now: Date,
   ): Promise<void> {
@@ -613,7 +691,7 @@ export class BookingsService {
         where: { id: row.id, version, status: BookingStatus.held },
         data: {
           status: BookingStatus.confirmed_unpaid,
-          payLater: true,
+          payLater: remainder !== RemainderMethodEnum.NONE,
           holdExpiresAt: null,
           originalHoldExpiresAt: null,
           version: { increment: 1 },
@@ -922,6 +1000,10 @@ export class BookingsService {
       .map((window) => window.resourceId)
     if (unavailable.length > 0)
       throw conflict(ErrorCodeEnum.SLOT_UNAVAILABLE, 'This time cannot be booked online.', unavailable)
+  }
+
+  private passContextOf(profile: CallerProfile, activityId: string, startsAt: Date, now: Date) {
+    return { profileId: profile.id, activityId, date: localPartsOf(startsAt, this.centre().timezone).date, now }
   }
 
   private checkoutOf(

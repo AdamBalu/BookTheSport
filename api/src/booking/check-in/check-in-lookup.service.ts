@@ -8,6 +8,7 @@ import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-us
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { CheckInLookupDto, CheckInViewDto } from './check-in.dto'
@@ -34,6 +35,7 @@ export class CheckInLookupService {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly centres: CentreContextStore,
+    private readonly products: ProductsTenders,
     private readonly reasons: CheckInReasonsService,
     private readonly dataAccess: PersonalDataAccessService,
     private readonly mapper: CheckInViewMapper,
@@ -71,7 +73,8 @@ export class CheckInLookupService {
     const evaluated = active ? await this.reasons.evaluate(tx, [checkInSubjectOf(row, timezone)], now) : null
     const findings: CheckInFindings = evaluated?.get(row.id) ?? { reasons: [], confirmations: [] }
     const cards = active ? await this.cardsOf(tx, row) : null
-    return this.mapper.toDto(row, { findings, cards, mode, via, timezone, now })
+    const passUse = (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null
+    return this.mapper.toDto(row, { findings, passUse, cards, mode, via, timezone, now })
   }
 
   /** The uses and settlements of the order's courts, and what its activity offers now (benefit-cards design §4.3). */

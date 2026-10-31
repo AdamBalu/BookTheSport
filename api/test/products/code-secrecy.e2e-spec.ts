@@ -75,8 +75,8 @@ describe('Code secrecy', () => {
     const priced = await noted(checkout.price([2], code))
     expect(priced.status).toBe(200)
     const { orderId, bookingIds } = await checkout.hold([2])
-    await noted(checkout.confirm(orderId, priced.body.fingerprint, CANARY_WRONG))
-    const confirmed = await noted(checkout.confirm(orderId, priced.body.fingerprint, code))
+    await noted(checkout.confirm(orderId, priced.body.fingerprint, CANARY_WRONG, priced.body.remainderMinor))
+    const confirmed = await noted(checkout.confirm(orderId, priced.body.fingerprint, code, priced.body.remainderMinor))
     expect(confirmed.status).toBe(200)
 
     const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls))

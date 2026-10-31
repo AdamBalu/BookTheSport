@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { GroupJoinRule, Prisma } from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf, toLocalDate } from '../../catalogue/availability/local-time'
+import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
 import { effectiveStatus, payableMinorOf } from '../bookings/booking-status'
 import { coverageCourtOf } from '../bookings/coverage-courts'
@@ -59,6 +60,8 @@ export const HOVER_NOTE_SELECT = {
 type HoverNoteModel = Prisma.CustomerNoteGetPayload<{ select: typeof HOVER_NOTE_SELECT }>
 
 export interface BookingHoverExtra {
+  /** What a pass drew for it, if anything. */
+  passUse: HeldPassUse | null
   /** Valid on the booking's date, in the groups' sort order (a group may appear more than once). */
   memberships: readonly HoverMembershipModel[]
   /** The newest live notes. */
@@ -121,6 +124,7 @@ export class BookingHoverMapper {
         activityName: row.activity.name,
       },
       status: STATUSES[effectiveStatus(row, extra.now)],
+      passUse: extra.passUse,
       holdExpiresAt: row.holdExpiresAt,
       payment: {
         state,

@@ -48,12 +48,19 @@ describe('The last use of a discount code on real PostgreSQL', () => {
       buyers.map(async ({ checkout, court }) => {
         const priced = await checkout.price([court], code).expect(200)
         const held = await checkout.hold([court])
-        return { checkout, ...held, fingerprint: priced.body.fingerprint as string }
+        return {
+          checkout,
+          ...held,
+          fingerprint: priced.body.fingerprint as string,
+          remainderMinor: priced.body.remainderMinor as number,
+        }
       }),
     )
 
     const answers = await Promise.all(
-      orders.map(({ checkout, orderId, fingerprint }) => checkout.confirm(orderId, fingerprint, code)),
+      orders.map(({ checkout, orderId, fingerprint, remainderMinor }) =>
+        checkout.confirm(orderId, fingerprint, code, remainderMinor),
+      ),
     )
 
     expect(answers.map((res) => res.status).sort()).toEqual([200, 409])

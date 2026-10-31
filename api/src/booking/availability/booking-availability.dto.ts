@@ -519,6 +519,19 @@ export class BookingPriceRequestDto {
   @IsString()
   @Length(1, CODE_MAX)
   discountCode?: string
+
+  /** A voucher's code, signed in only; through the gate like the discount's. */
+  @ApiProperty({ required: false, minLength: 1, maxLength: CODE_MAX })
+  @NotRequired()
+  @IsString()
+  @Length(1, CODE_MAX)
+  voucherCode?: string
+
+  /** One of `checkout.passOffers`, signed in only. */
+  @ApiProperty({ required: false, format: 'uuid' })
+  @NotRequired()
+  @IsUUID()
+  passId?: string
 }
 
 /** A line of a booking's price: court time carries its window ("Kurt 2 · 60 min"), a surcharge or add-on its name. */
@@ -585,6 +598,75 @@ export class BookingBenefitOfferDto {
   maxCards: number
 }
 
+/** What a pass covers of one court: whole or not at all (passes design §2.2). */
+export class CheckoutPassCourtDto {
+  @ApiProperty({ format: 'uuid' })
+  resourceId: string
+
+  @ApiProperty({ type: 'integer' })
+  uses: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
+}
+
+/** A pass the caller can use on the priced courts, and what it would do (passes design §7). */
+export class CheckoutPassDto {
+  @ApiProperty({ format: 'uuid' })
+  passId: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  name: string
+
+  @ApiProperty({ type: 'string', format: 'date', nullable: true })
+  validUntil: string | null
+
+  @ApiProperty({ type: 'integer' })
+  usesGranted: number
+
+  /** What it can draw now, for the activity: less `reservedUses`. */
+  @ApiProperty({ type: 'integer' })
+  remaining: number
+
+  /** Held by a payment on its way; above 0 the checkout says so. */
+  @ApiProperty({ type: 'integer' })
+  reservedUses: number
+
+  @ApiProperty({ type: 'integer' })
+  usesNeeded: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  remainderMinor: number
+
+  /** Only the courts it covers. */
+  @ApiProperty({ type: [CheckoutPassCourtDto] })
+  courts: CheckoutPassCourtDto[]
+}
+
+/** What a voucher pays of this price (passes design §7). Never its code. */
+export class BookingVoucherPriceDto {
+  @ApiProperty({ type: 'string', nullable: true })
+  last4: string | null
+
+  /** What it can pay now: less `reservedMinor`. */
+  @ApiProperty({ type: 'integer' })
+  availableMinor: number
+
+  /** Held by a payment on its way; above 0 the checkout says so. */
+  @ApiProperty({ type: 'integer' })
+  reservedMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  remainingAfterMinor: number
+}
+
 /**
  * What the caller can finish the booking with (design §7.2): [] means prepayment, which v1 cannot take online. With
  * `benefit` on the price, the methods and the reason answer for its remainder (benefit-cards design §2.4).
@@ -598,6 +680,14 @@ export class BookingCheckoutDto {
 
   @ApiProperty({ type: [BookingBenefitOfferDto] })
   benefitOffers: BookingBenefitOfferDto[]
+
+  /** Whose `remaining` already leaves out what live payments reserve. */
+  @ApiProperty({ type: [CheckoutPassDto] })
+  passOffers: CheckoutPassDto[]
+
+  /** A voucher's code can pay this booking. */
+  @ApiProperty()
+  voucherAccepted: boolean
 }
 
 /** One court's share of the order's cards (benefit-cards design §2.3). */
@@ -706,6 +796,14 @@ export class BookingPriceDto {
   /** null without `discountCode`. */
   @ApiProperty({ type: BookingDiscountPriceDto, nullable: true })
   discount: BookingDiscountPriceDto | null
+
+  /** null without `passId`. */
+  @ApiProperty({ type: CheckoutPassDto, nullable: true })
+  pass: CheckoutPassDto | null
+
+  /** null without `voucherCode`. */
+  @ApiProperty({ type: BookingVoucherPriceDto, nullable: true })
+  voucher: BookingVoucherPriceDto | null
 
   /** What is left to settle after what this answer applied (passes design §4.1). */
   @ApiProperty({ type: 'integer' })

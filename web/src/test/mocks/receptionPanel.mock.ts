@@ -27,6 +27,7 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
   siblings: [],
   version: 3,
   status: 'confirmed_unpaid',
+  passUse: null,
   attention: 'unpaid',
   flags: { closure: null, outsideHours: false },
   activity: { id: SQUASH_ID, name: 'Squash' },

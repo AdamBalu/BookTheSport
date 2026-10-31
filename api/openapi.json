@@ -14268,6 +14268,7 @@
           "TENDERS_CHANGED",
           "ACTIVITY_HAS_RESOURCES",
           "ACTIVITY_NOT_BOOKABLE",
+          "DISCOUNT_NOT_WITH_PASS",
           "CODE_NOT_VALID",
           "CODE_EXPIRED",
           "CODE_USED_UP",
@@ -15414,6 +15415,15 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "voucherCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "passId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -15551,7 +15561,8 @@
         "type": "string",
         "enum": [
           "pay_later",
-          "gateway"
+          "gateway",
+          "none"
         ]
       },
       "PayLaterReason": {
@@ -15587,6 +15598,79 @@
           "maxCards"
         ]
       },
+      "CheckoutPassCourtDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uses": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resourceId",
+          "uses",
+          "coveredMinor"
+        ]
+      },
+      "CheckoutPassDto": {
+        "type": "object",
+        "properties": {
+          "passId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "usesGranted": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "reservedUses": {
+            "type": "integer"
+          },
+          "usesNeeded": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "remainderMinor": {
+            "type": "integer"
+          },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPassCourtDto"
+            }
+          }
+        },
+        "required": [
+          "passId",
+          "name",
+          "validUntil",
+          "usesGranted",
+          "remaining",
+          "reservedUses",
+          "usesNeeded",
+          "coveredMinor",
+          "remainderMinor",
+          "courts"
+        ]
+      },
       "BookingCheckoutDto": {
         "type": "object",
         "properties": {
@@ -15609,12 +15693,23 @@
             "items": {
               "$ref": "#/components/schemas/BookingBenefitOfferDto"
             }
+          },
+          "passOffers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPassDto"
+            }
+          },
+          "voucherAccepted": {
+            "type": "boolean"
           }
         },
         "required": [
           "remainderMethods",
           "payLaterReason",
-          "benefitOffers"
+          "benefitOffers",
+          "passOffers",
+          "voucherAccepted"
         ]
       },
       "BookingBenefitCourtDto": {
@@ -15704,6 +15799,34 @@
           "amountMinor"
         ]
       },
+      "BookingVoucherPriceDto": {
+        "type": "object",
+        "properties": {
+          "last4": {
+            "type": "string",
+            "nullable": true
+          },
+          "availableMinor": {
+            "type": "integer"
+          },
+          "reservedMinor": {
+            "type": "integer"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "remainingAfterMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last4",
+          "availableMinor",
+          "reservedMinor",
+          "amountMinor",
+          "remainingAfterMinor"
+        ]
+      },
       "BookingPriceDto": {
         "type": "object",
         "properties": {
@@ -15765,6 +15888,24 @@
               }
             ]
           },
+          "pass": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutPassDto"
+              }
+            ]
+          },
+          "voucher": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingVoucherPriceDto"
+              }
+            ]
+          },
           "remainderMinor": {
             "type": "integer"
           }
@@ -15779,6 +15920,8 @@
           "checkout",
           "benefit",
           "discount",
+          "pass",
+          "voucher",
           "remainderMinor"
         ]
       },
@@ -16143,6 +16286,23 @@
           "expectedRemainderMinor"
         ]
       },
+      "ConfirmPassReqDto": {
+        "type": "object",
+        "properties": {
+          "passId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedUses": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "passId",
+          "expectedUses"
+        ]
+      },
       "ConfirmOrderDto": {
         "type": "object",
         "properties": {
@@ -16176,6 +16336,18 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "voucherCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "pass": {
+            "$ref": "#/components/schemas/ConfirmPassReqDto"
+          },
+          "expectedRemainderMinor": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -16305,6 +16477,21 @@
           "cardsUsed",
           "coveredMinor",
           "remainderMinor"
+        ]
+      },
+      "BookingPassUseDto": {
+        "type": "object",
+        "properties": {
+          "passName": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passName",
+          "uses"
         ]
       },
       "CancellationBlock": {
@@ -16520,6 +16707,18 @@
               }
             ]
           },
+          "passUse": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPassUseDto"
+              }
+            ]
+          },
+          "voucherMinor": {
+            "type": "integer"
+          },
           "qrToken": {
             "type": "string",
             "nullable": true
@@ -16556,6 +16755,8 @@
           "payment",
           "fee",
           "benefit",
+          "passUse",
+          "voucherMinor",
           "qrToken",
           "cancellation",
           "emailQueued"
@@ -17158,6 +17359,15 @@
             "type": "string",
             "format": "uuid"
           },
+          "passUse": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPassUseDto"
+              }
+            ]
+          },
           "siblings": {
             "type": "array",
             "items": {
@@ -17207,6 +17417,7 @@
           "id",
           "resource",
           "orderId",
+          "passUse",
           "siblings",
           "status",
           "totalMinor",
@@ -18062,6 +18273,15 @@
               }
             ]
           },
+          "passUse": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPassUseDto"
+              }
+            ]
+          },
           "attention": {
             "nullable": true,
             "allOf": [
@@ -18145,6 +18365,7 @@
           "siblings",
           "version",
           "status",
+          "passUse",
           "attention",
           "flags",
           "source",
@@ -18979,6 +19200,15 @@
               }
             ]
           },
+          "passUse": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPassUseDto"
+              }
+            ]
+          },
           "debtMinor": {
             "type": "integer"
           },
@@ -19012,6 +19242,7 @@
           "holdExpiresAt",
           "payment",
           "benefit",
+          "passUse",
           "debtMinor",
           "standing",
           "notes",
@@ -19902,6 +20133,15 @@
               }
             ]
           },
+          "passUse": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPassUseDto"
+              }
+            ]
+          },
           "via": {
             "allOf": [
               {
@@ -19979,6 +20219,7 @@
           "bookingId",
           "version",
           "status",
+          "passUse",
           "via",
           "mode",
           "customer",
