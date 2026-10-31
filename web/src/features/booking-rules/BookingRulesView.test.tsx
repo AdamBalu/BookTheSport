@@ -297,6 +297,89 @@ describe('BookingRulesView', () => {
     expect(store.saved).toHaveLength(0)
   })
 
+  describe('the reminder card (G-N1)', () => {
+    const LEAD = 'Reminder, hours before the start'
+    const FIX = 'Fix the value'
+
+    it('shows the lead under the hold card with its caption', async () => {
+      renderRules()
+      await page()
+
+      expect(cell(LEAD)).toHaveValue('24 h before the start')
+      const reminder = card('Reminder')
+      expect(reminder.getByText('Send a reminder')).toBeInTheDocument()
+      expect(reminder.getByText('Anyone can turn reminders off in their profile.')).toBeInTheDocument()
+      const unpaid = screen.getByRole('region', { name: 'Unpaid booking' })
+      expect(unpaid.nextElementSibling).toBe(screen.getByRole('region', { name: 'Reminder' }))
+    })
+
+    it.each([
+      ['0', 0, '0 h before the start'],
+      ['168', 168, '168 h before the start'],
+      ['48 h', 48, '48 h before the start'],
+      ['72 h before the start', 72, '72 h before the start'],
+    ])('saves %s as the saved rules plus the lead', async (typed, hours, shown) => {
+      const { user, store } = renderRules()
+      await page()
+
+      await retype(user, cell(LEAD), typed)
+
+      await waitFor(() => {
+        expect(statusOf(cell(LEAD))).toHaveTextContent('Saved')
+      })
+      expect(cell(LEAD)).toHaveValue(shown)
+      expect(store.saved).toHaveLength(1)
+      expect(store.saved[0]).toMatchObject({ reminderLeadHours: hours, holdMinutes: jihRules([], []).holdMinutes })
+    })
+
+    it.each(['169', '12,5', '10 min'])(
+      'refuses %s with the X, unsaved, and the X returns to the field',
+      async (typed) => {
+        const { user, store } = renderRules()
+        await page()
+
+        await retype(user, cell(LEAD), typed)
+
+        const fix = await screen.findByRole('button', { name: FIX })
+        expect(statusOf(cell(LEAD))).toHaveTextContent('Enter 0 to 168 hours.')
+        expect(cell(LEAD)).toHaveAttribute('aria-invalid', 'true')
+        expect(store.saved).toHaveLength(0)
+
+        await user.click(fix)
+        expect(cell(LEAD)).toHaveFocus()
+      },
+    )
+
+    it('clears the X once the value is valid again', async () => {
+      const { user, store } = renderRules()
+      await page()
+
+      await retype(user, cell(LEAD), '169')
+      await screen.findByRole('button', { name: FIX })
+      await retype(user, cell(LEAD), '48')
+
+      await waitFor(() => {
+        expect(statusOf(cell(LEAD))).toHaveTextContent('Saved')
+      })
+      expect(store.saved).toHaveLength(1)
+    })
+
+    it('shows a failed save as an X that saves again on click', async () => {
+      const store = rulesStore(jihRules([TENIS], []))
+      store.state.failNext = { status: 0, code: 'INTERNAL' }
+      const { user } = renderRules(store)
+      await page()
+
+      await retype(user, cell(LEAD), '48')
+      await user.click(await screen.findByRole('button', { name: 'Try saving again' }))
+
+      await waitFor(() => {
+        expect(statusOf(cell(LEAD))).toHaveTextContent('Saved')
+      })
+      expect(store.saved).toHaveLength(2)
+    })
+  })
+
   it('turns the repeat-canceller rule off at 0 and keeps its values', async () => {
     const { user, store } = renderRules()
     await page()

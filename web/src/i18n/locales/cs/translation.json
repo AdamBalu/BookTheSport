@@ -82,6 +82,7 @@
       "appearanceLight": "Světlý",
       "appearanceDark": "Tmavý",
       "notifications": "Upozornění",
+      "reminder": "Připomenutí {{hours}} h před rezervací",
       "marketing": "Novinky a nabídky centra",
       "myData": "Moje data",
       "signOut": "Odhlásit se"
@@ -1031,10 +1032,10 @@
       "dayEndHint": "Do konce dne zadejte 24:00.",
       "reason": "Důvod",
       "reasonText": "Popis důvodu",
-      "affected_one": "V tomto čase je {{count}} rezervace. Zůstane platná a recepce ji uvidí k přesunutí.",
-      "affected_few": "V tomto čase jsou {{count}} rezervace. Zůstanou platné a recepce je uvidí k přesunutí.",
-      "affected_many": "V tomto čase je {{count}} rezervace. Zůstanou platné a recepce je uvidí k přesunutí.",
-      "affected_other": "V tomto čase je {{count}} rezervací. Zůstanou platné a recepce je uvidí k přesunutí.",
+      "affected_one": "V tomto čase je {{count}} rezervace. Zůstane platná a recepce ji uvidí k přesunutí. Zákazníkům s e-mailem dáme vědět.",
+      "affected_few": "V tomto čase jsou {{count}} rezervace. Zůstanou platné a recepce je uvidí k přesunutí. Zákazníkům s e-mailem dáme vědět.",
+      "affected_many": "V tomto čase je {{count}} rezervace. Zůstanou platné a recepce je uvidí k přesunutí. Zákazníkům s e-mailem dáme vědět.",
+      "affected_other": "V tomto čase je {{count}} rezervací. Zůstanou platné a recepce je uvidí k přesunutí. Zákazníkům s e-mailem dáme vědět.",
       "delete": "Odstranit uzavření",
       "created": "Kurt je uzavřený.",
       "saved": "Uzavření je uložené.",
@@ -1446,6 +1447,7 @@
     "unit": {
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
+      "hoursBefore": "{{count}} h před začátkem",
       "days_one": "{{count}} den",
       "days_few": "{{count}} dny",
       "days_many": "{{count}} dne",
@@ -1461,6 +1463,12 @@
       "label": "Držet termín během platby",
       "caption": "Pak rezervace vyprší a kurt se uvolní",
       "cellLabel": "Doba držení"
+    },
+    "reminder": {
+      "title": "Připomenutí",
+      "label": "Poslat připomínku",
+      "cellLabel": "Připomenutí, hodin před začátkem",
+      "caption": "Připomínky si každý může vypnout v profilu."
     },
     "courtLimit": {
       "title": "Více kurtů najednou",
@@ -1565,6 +1573,7 @@
     },
     "validation": {
       "hold": "Zadejte 5 až 60 minut.",
+      "reminder": "Zadejte 0 až 168 hodin.",
       "threshold": "Zadejte celé číslo od 1 do 10 000.",
       "percent": "Zadejte poplatek od 0 do 100 %.",
       "amount": "Zadejte částku, například 150.",
@@ -1603,6 +1612,7 @@
     "prepay": "Tuto rezervaci je potřeba zaplatit předem. Online platbu zatím nenabízíme, rezervujte na recepci.",
     "confirmed": {
       "title": "Rezervováno",
+      "emailQueued": "Potvrzení posíláme na {{email}}.",
       "showCode": "Na recepci ukažte tento kód",
       "payment": "Platba",
       "payAtDesk": "Na recepci · {{price}}",
@@ -1818,9 +1828,9 @@
     "watch": {
       "action": "Hlídat uvolnění",
       "signIn": "Přihlásit se a hlídat",
-      "signInNote": "Hlídat můžete po přihlášení.",
+      "signInNote": "Kdyby se něco uvolnilo, pošleme vám e-mail. Hlídat můžete po přihlášení.",
       "pick": "Vyberte, kterou část dne chcete hlídat.",
-      "note": "Termín tím nedržíme: kdo dřív rezervuje, ten hraje.",
+      "note": "Když se něco uvolní, pošleme vám e-mail. Termín tím nedržíme: kdo dřív rezervuje, ten hraje.",
       "parts": "Část dne",
       "part": {
         "all_day": "Celý den",
@@ -1916,6 +1926,7 @@
       "lastName": "Příjmení",
       "phone": "Telefon",
       "email": "E-mail (nepovinné)",
+      "emailHint": "Bez e-mailu nepřijde potvrzení ani připomínka.",
       "submit": "Vytvořit zákazníka",
       "created": "Zákazník je založený.",
       "phoneTaken": "Tento telefon už má {{name}}",

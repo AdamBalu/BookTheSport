@@ -378,7 +378,14 @@ export const mockupTokens = {
     startDialogWidth: 480,
     revokeDialogWidth: 380,
   },
-  bookingRules: { valueColumn: 96, wideValueColumn: 120, actionColumn: 44, dialogWidth: 520, courtDialogWidth: 560 },
+  bookingRules: {
+    valueColumn: 96,
+    wideValueColumn: 120,
+    reminderColumn: 180,
+    actionColumn: 44,
+    dialogWidth: 520,
+    courtDialogWidth: 560,
+  },
   // The field save status (screen-component-field-save): the slot after a control, its title-row height, the ring,
   // the 44 px target's bleed, the tooltip's width, how long the check stays and the ring's turn (× enter).
   fieldSave: {

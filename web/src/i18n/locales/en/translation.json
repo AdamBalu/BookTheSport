@@ -82,6 +82,7 @@
       "appearanceLight": "Light",
       "appearanceDark": "Dark",
       "notifications": "Notifications",
+      "reminder": "Reminder {{hours}} h before a booking",
       "marketing": "News and offers from the centre",
       "myData": "My data",
       "signOut": "Sign out"
@@ -1014,8 +1015,8 @@
       "dayEndHint": "For the end of the day, enter 24:00.",
       "reason": "Reason",
       "reasonText": "Reason description",
-      "affected_one": "There is {{count}} booking at this time. It stays valid and reception will see it to move it.",
-      "affected_other": "There are {{count}} bookings at this time. They stay valid and reception will see them to move them.",
+      "affected_one": "There is {{count}} booking at this time. It stays valid and reception will see it to move it. Customers with an e-mail will be told.",
+      "affected_other": "There are {{count}} bookings at this time. They stay valid and reception will see them to move them. Customers with an e-mail will be told.",
       "delete": "Remove closure",
       "created": "The court is closed.",
       "saved": "The closure is saved.",
@@ -1417,6 +1418,7 @@
     "unit": {
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
+      "hoursBefore": "{{count}} h before the start",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days"
     },
@@ -1430,6 +1432,12 @@
       "label": "Hold the slot during payment",
       "caption": "Then the booking expires and the court is free again",
       "cellLabel": "Hold time"
+    },
+    "reminder": {
+      "title": "Reminder",
+      "label": "Send a reminder",
+      "cellLabel": "Reminder, hours before the start",
+      "caption": "Anyone can turn reminders off in their profile."
     },
     "courtLimit": {
       "title": "Several courts at once",
@@ -1530,6 +1538,7 @@
     },
     "validation": {
       "hold": "Enter 5 to 60 minutes.",
+      "reminder": "Enter 0 to 168 hours.",
       "threshold": "Enter a whole number from 1 to 10,000.",
       "percent": "Enter a fee from 0 to 100%.",
       "amount": "Enter an amount, for example 150.",
@@ -1567,6 +1576,7 @@
     "prepay": "This booking has to be paid in advance. We do not offer online payment yet; please book at the reception.",
     "confirmed": {
       "title": "Booked",
+      "emailQueued": "We're sending the confirmation to {{email}}.",
       "showCode": "Show this code at the reception",
       "payment": "Payment",
       "payAtDesk": "At the reception · {{price}}",
@@ -1774,9 +1784,9 @@
     "watch": {
       "action": "Watch for a free time",
       "signIn": "Sign in to watch",
-      "signInNote": "You can watch after signing in.",
+      "signInNote": "If a time opens up, we'll e-mail you. You can watch after signing in.",
       "pick": "Choose which part of the day to watch.",
-      "note": "Watching does not hold a time: whoever books first plays.",
+      "note": "If a time opens up, we'll e-mail you. Watching does not hold a time: whoever books first plays.",
       "parts": "Part of the day",
       "part": {
         "all_day": "All day",
@@ -1866,6 +1876,7 @@
       "lastName": "Last name",
       "phone": "Phone",
       "email": "E-mail (optional)",
+      "emailHint": "Without an e-mail, no confirmation or reminder is sent.",
       "submit": "Create customer",
       "created": "The customer has been created.",
       "phoneTaken": "This phone already belongs to {{name}}",

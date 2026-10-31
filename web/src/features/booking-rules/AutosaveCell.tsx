@@ -1,4 +1,6 @@
-import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
+import { useTranslation } from 'react-i18next'
+
+import { type FieldSaveState, runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 
@@ -8,7 +10,7 @@ import type { Codec } from './bookingRules.format'
 import type { SavedRules } from './bookingRules.saved'
 import type { RulesForm } from './useRulesForm'
 
-type CellName = 'holdMinutes' | 'noShowFee' | 'count' | 'periodDays' | 'deposit'
+type CellName = 'holdMinutes' | 'reminderLeadHours' | 'noShowFee' | 'count' | 'periodDays' | 'deposit'
 
 type AutosaveCellProps = {
   form: RulesForm
@@ -21,11 +23,12 @@ type AutosaveCellProps = {
   write: (body: SavedRules['body'], value: number) => SavedRules['body']
   centered?: boolean
   disabled?: boolean
-  errorId: string
+  errorId?: string
 }
 
 // A rules cell that saves on its own (AS1–AS3): on blur or Enter, once valid, as the saved rules plus its value; the
-// status slot follows it in the row's grid. A value the client refuses stays inline under the row and is not saved.
+// status slot follows it in the row's grid. A value the client refuses is not saved: its message stays inline under
+// the row (`errorId`), or with no inline message it is the slot's X, which returns to the field (G-N1).
 export const AutosaveCell = ({
   form,
   name,
@@ -38,7 +41,8 @@ export const AutosaveCell = ({
   disabled,
   errorId,
 }: AutosaveCellProps) => {
-  const { control, trigger, getValues, setFocus } = form.methods
+  const { t } = useTranslation()
+  const { control, trigger, getValues, setFocus, formState } = form.methods
   const autosave = useFieldAutosave<number>({
     initial: read(form.saver.saved().body),
     save: (value) => form.saver.apply((state) => ({ ...state, body: write(state.body, value) })),
@@ -49,6 +53,10 @@ export const AutosaveCell = ({
     const value = codec.parse(getValues(name))
     if (value !== null) autosave.commit(value)
   }
+  const refused = errorId === undefined ? formState.errors[name]?.message : undefined
+  const status: FieldSaveState = refused
+    ? { state: 'error', error: { message: t(refused), action: 'fix' } }
+    : autosave.status
   return (
     <>
       <RuleCell
@@ -62,9 +70,9 @@ export const AutosaveCell = ({
         onCommit={() => void commit()}
       />
       <FieldSaveStatus
-        status={autosave.status}
+        status={status}
         onAction={() => {
-          runFieldSaveAction(autosave.status, {
+          runFieldSaveAction(status, {
             retry: autosave.retry,
             fix: () => {
               setFocus(name)

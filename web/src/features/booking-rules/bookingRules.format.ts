@@ -63,20 +63,23 @@ export const parseAmount = (text: string, locale: string, currency: string) => {
 
 export const thresholdMinutes = (beforeStart: number, unit: TimeUnit) => beforeStart * MINUTES[unit]
 
+// The units a cell is written in: the api's, and the reminder's "24 h před začátkem".
+export type CellUnit = TimeUnit | 'hoursBefore'
+
 export type Codec = { parse: (text: string) => number | null; format: (value: number) => string }
 
 type CodecSource = {
   locale: string
   currency: string
   // Every word a unit is written with, in every language and plural form ("den", "dny", "dní", "day", "days").
-  suffixes: Record<TimeUnit, readonly string[]>
-  unitText: (unit: TimeUnit, count: number) => string
+  suffixes: Record<CellUnit, readonly string[]>
+  unitText: (unit: CellUnit, count: number) => string
 }
 
 // How each rules cell reads and writes its number: a count in its unit, a percentage or an amount.
 export const rulesCodecs = ({ locale, currency, suffixes, unitText }: CodecSource) => {
-  const unit = (of: TimeUnit): Codec => ({
-    parse: (text) => parseWhole(text, suffixes[of]),
+  const unit = (of: CellUnit, also: readonly string[] = []): Codec => ({
+    parse: (text) => parseWhole(text, [...suffixes[of], ...also]),
     format: (value) => unitText(of, value),
   })
   const money: Codec = {
@@ -86,6 +89,7 @@ export const rulesCodecs = ({ locale, currency, suffixes, unitText }: CodecSourc
   const percent: Codec = { parse: parsePercent, format: (value) => formatPercent(value, locale) }
   return {
     minutes: unit('minutes'),
+    hoursBefore: unit('hoursBefore', suffixes.hours),
     days: unit('days'),
     count: { parse: (text: string) => parseWhole(text), format: String } satisfies Codec,
     money,

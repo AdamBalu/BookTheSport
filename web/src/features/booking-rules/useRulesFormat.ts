@@ -2,11 +2,9 @@ import { useTranslation } from 'react-i18next'
 
 import { useCentre } from 'src/centre/useCentre'
 
-import { rulesCodecs } from './bookingRules.format'
+import { type CellUnit, rulesCodecs } from './bookingRules.format'
 
-import type { TimeUnit } from 'src/api/model'
-
-const UNITS: readonly TimeUnit[] = ['minutes', 'hours', 'days']
+const UNITS: readonly CellUnit[] = ['minutes', 'hours', 'hoursBefore', 'days']
 const COUNT = '{{count}}'
 
 // The rules cells' codecs in the current language and the centre currency. A unit is read in any language's words
@@ -14,7 +12,7 @@ const COUNT = '{{count}}'
 export const useRulesFormat = () => {
   const { t, i18n } = useTranslation()
   const { currency } = useCentre()
-  const words = (unit: TimeUnit) =>
+  const words = (unit: CellUnit) =>
     Object.keys(i18n.store.data).flatMap((language) => {
       const forms: unknown = i18n.getFixedT(language)('bookingRules.unit', { returnObjects: true })
       if (typeof forms !== 'object' || forms === null) return []
@@ -22,7 +20,7 @@ export const useRulesFormat = () => {
         .filter(([key]) => key === unit || key.startsWith(`${unit}_`))
         .map(([, text]) => String(text).replace(COUNT, '').trim())
     })
-  const suffixes = Object.fromEntries(UNITS.map((unit) => [unit, words(unit)])) as Record<TimeUnit, string[]>
+  const suffixes = Object.fromEntries(UNITS.map((unit) => [unit, words(unit)])) as Record<CellUnit, string[]>
   return {
     locale: i18n.language,
     ...rulesCodecs({

@@ -25,8 +25,7 @@ const PARTS: WatchPart[] = ['all_day', 'afternoon', 'evening']
 type SoldOutCardProps = { activityId: string; date: string; watch: WatchDto | null }
 
 // screen-booking-full-day: the day is full; "Hlídat uvolnění" for the whole day, the afternoon or the evening (BKG-16,
-// G8). Watching is the success-tinted state with "Zrušit hlídání"; a guest signs in first. v1 sends no e-mail yet, so
-// the card promises none (orchestrator note): it only says the time is not held.
+// G8). Watching is the success-tinted state with "Zrušit hlídání"; a guest signs in first.
 export const SoldOutCard = ({ activityId, date, watch }: SoldOutCardProps) => {
   const { t } = useTranslation()
   const auth = useAuth()

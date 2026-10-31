@@ -6,6 +6,7 @@ import { Button, Typography } from '@mui/material'
 
 import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
+import { useMe } from 'src/auth/useMe'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
 import { Grid2 } from 'src/components/Grid2'
@@ -32,13 +33,14 @@ const NOT_FOUND = 404
 
 // screen-booking-confirmed (G18; several courts G41): one check-in code per court, what and when, the payment at the
 // desk, "Přidat do kalendáře" (one .ics for the order) and "Moje rezervace". The confirmation's answer seeds
-// `GET /me/orders/:orderId`. No "Potvrzení jsme poslali na …" while e-mail is not sent (orchestrator, over D8).
+// `GET /me/orders/:orderId`. "Potvrzení posíláme na …", not "poslali": the worker sends within a minute (D3).
 export const ConfirmedView = () => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { enqueueSnackbar } = useSnackbar()
   const { orderId = '' } = useParams()
   const order = useMyOrdersGet(orderId)
+  const email = useMe().data?.profile?.email
   const [downloading, setDownloading] = useState(false)
   if (order.isError) return apiErrorStatus(order.error) === NOT_FOUND ? <NotFoundView /> : <ErrorView />
   const [first] = order.data?.bookings ?? []
@@ -93,6 +95,11 @@ export const ConfirmedView = () => {
           <CheckIcon />
         </OkBadge>
         <Typography variant="h1">{t('checkout.confirmed.title')}</Typography>
+        {order.data.emailQueued && email && (
+          <Typography variant="caption" component="p">
+            {t('checkout.confirmed.emailQueued', { email })}
+          </Typography>
+        )}
         {several && (
           <>
             <Typography variant="h2" component="p">

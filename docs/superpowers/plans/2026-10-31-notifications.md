@@ -102,6 +102,8 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T3: the code's `alt` is a field of its own, because the moved caption "Kód zůstává stejný." says nothing with images off: "QR kód rezervace · Kurt 2" / "Booking QR code · Court 2".
 - T3: the student source also ends `stale` when a later membership of the same status exists, not only when this row's date changed. The sweep treats only a status's latest end as its end, so the send-time check matches it.
 - T3: "taken" for a watch's window uses `blocksTime` (`booking_no_overlap`'s predicate minus stale holds), as the code comment on that function says every insert path does: a stale hold no longer blocks the time, so it should not stop the e-mail.
+- T7: the out-of-range reminder is G-N1's X with the tooltip, not the line under the row the other rule cells use. `AutosaveCell` takes that form when it is given no `errorId`, so the hold, tier and late-cancel cells are unchanged. The cell reads "48", "48 h" and "48 h před začátkem" in either language, through the `hoursBefore` unit.
+- T7: the profile toggle saves through `PATCH /me/profile` in a mutation scope of its own, with `useImmediateSetting`, like language and marketing.
 
 ### Deviations
 
@@ -121,6 +123,11 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T3, against §8: `mail-layout-pure` as written forbids the layout importing `mail-html.ts`, which §2.5 requires. The rule now excepts that one file, which imports nothing; its comment says so.
 - T3, against §2.7: with nothing to pay on an unpaid order (total 0), the confirmation has no price line. "Cena 0 Kč · zaplatíte na recepci" would promise a payment that does not exist.
 - T3: the evidence ran on a throwaway database (`bts_nt_t3`, dropped), with Mailpit as the only SMTP target. On it, by SQL only: a court moved inside the fee window for the fee e-mails, `created_at` aged and the lead set to 168 for the sweep, a hold's expiry passed, `trusted_pay_later` for sever's customer (sever's rule needs a payment that does not exist yet), the fee debts removed so the same customers could book again, and a skript profile, group and membership (the seed has no skript customer). English at jih uses `test-customer-trusted` and `test-customer` with the profile language set by SQL.
+- T7, strict, D1: `screen-account-profile` draws a fixed "Připomenutí 24 h před rezervací"; the row shows the centre's lead.
+- T7, strict, D2: the drawn row "Konec studentského statusu a členství" stays out until those e-mails exist.
+- T7, strict, D3: the confirmed page says "posíláme", not the drawn "poslali", because the worker sends within a minute.
+- T7, strict, orchestrator decision 3: the G-N1 caption is only "Připomínky si každý může vypnout v profilu." The drawing's "0 = bez připomínky." and its "Zákazník" are gone.
+- T7: the evidence used the Playwright fallback, not `agent-browser` (dev-environment caveat), on an own api and Vite. The watch notes and the closure caption were checked by component tests only: no sold-out day or closure was made on the shared database.
 
 ### Tradeoffs
 
@@ -135,3 +142,4 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 
 - T6, against NOT-3: **a password reset ignores the page language once the account has a stored locale.** Sign-up stores `locale` from `ui_locales` on the Keycloak user, and that value beats `ui_locales` afterwards: an account signed up in cs, resetting from an en page, gets the cs e-mail, and the reverse. Signing in with `ui_locales=en` did not change a stored `cs`. An account with no stored locale follows the page. So the e-mail follows the language at sign-up, not the customer's current one. No api change here (`identity-reads-keycloak-users-only`).
 - T3: **the status e-mail always says "Studentský status".** The sweep follows the group's rules (any desk-verified document group), not a "student" flag, so a centre's other document group (a pensioner's card, say) would get student wording. Plan P1 fixed this copy. Naming the group would need the centre-written name in the subject.
+- T7: **nothing on the rules page now says that 0 turns reminders off**, because the decided G-N1 caption dropped "0 = bez připomínky." The only hint is the X's "Zadejte 0 až 168 hodin." If admins should see it at rest, the caption needs the sentence back; the mockup's G-N1 frames still carry the old caption.

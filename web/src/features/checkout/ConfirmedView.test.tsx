@@ -11,6 +11,7 @@ import {
   myOrderHandler,
   ORDER_ID,
 } from 'src/test/mocks/checkout.mock'
+import { customerMe, customerProfile, meHandler } from 'src/test/mocks/me.mock'
 import { failure } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -34,7 +35,7 @@ const renderConfirmed = (order: MyOrderDto | Response = confirmedOrder(37000)) =
 }
 
 describe('ConfirmedView', () => {
-  it('shows the check-in code, the booking and the payment at the desk, without promising an e-mail', async () => {
+  it('shows the check-in code, the booking and the payment at the desk', async () => {
     renderConfirmed()
 
     expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
@@ -44,7 +45,36 @@ describe('ConfirmedView', () => {
     expect(screen.getByText('Mon 02/11 · 18:00–19:00')).toBeInTheDocument()
     expect(screen.getByText(/^At the reception · CZK\s370$/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'My bookings' })).toHaveAttribute('href', '/bookings')
-    expect(screen.queryByText(/sent/)).not.toBeInTheDocument()
+  })
+
+  describe('the confirmation e-mail line', () => {
+    const LINE = "We're sending the confirmation to test-customer@example.com."
+    const withProfile = (email: string | null) => {
+      server.use(meHandler(() => ({ ...customerMe, profile: { ...customerProfile, email } })))
+    }
+
+    it('promises the e-mail when its row was written and the profile has an address', async () => {
+      withProfile('test-customer@example.com')
+      renderConfirmed()
+
+      expect(await screen.findByText(LINE)).toBeInTheDocument()
+    })
+
+    it('stays out when no e-mail row was written', async () => {
+      withProfile('test-customer@example.com')
+      renderConfirmed({ ...confirmedOrder(37000), emailQueued: false })
+
+      await screen.findByRole('heading', { name: 'Booked' })
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    })
+
+    it('stays out when the profile has no address', async () => {
+      withProfile(null)
+      renderConfirmed()
+
+      await screen.findByRole('heading', { name: 'Booked' })
+      expect(screen.queryByText(/sending the confirmation/)).not.toBeInTheDocument()
+    })
   })
 
   it('shows one code per court of an order of several courts', async () => {

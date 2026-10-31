@@ -262,6 +262,9 @@ describe('BookingView', () => {
     server.use(...bookingHandlers({ day: (date) => dayOf(date, { state: 'sold_out' }) }))
     renderPicker({ signedIn: false })
     expect(await screen.findByRole('button', { name: 'Sign in to watch' })).toBeInTheDocument()
+    expect(
+      screen.getByText("If a time opens up, we'll e-mail you. You can watch after signing in."),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Watch for a free time' })).not.toBeInTheDocument()
   })
 
@@ -454,6 +457,11 @@ describe('BookingView', () => {
     )
     renderPicker()
     expect(await screen.findByText(/^Watching .* evening$/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "If a time opens up, we'll e-mail you. Watching does not hold a time: whoever books first plays.",
+      ),
+    ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Stop watching' }))
     await waitFor(() => {
       expect(stopped).toEqual([watch.id])

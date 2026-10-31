@@ -9,6 +9,8 @@ import {
   bookingRulesSaveBodyLateCancelCountMax,
   bookingRulesSaveBodyLateCancelDepositMinorMax,
   bookingRulesSaveBodyLateCancelPeriodDaysMax,
+  bookingRulesSaveBodyReminderLeadHoursMax,
+  bookingRulesSaveBodyReminderLeadHoursMin,
 } from 'src/api/zod/booking-rules/booking-rules.zod'
 
 import { PERCENT_MAX, type RuleCodecs, thresholdMinutes } from './bookingRules.format'
@@ -50,6 +52,7 @@ export const bookingRulesSchema = (codecs: RuleCodecs) =>
   z
     .object({
       holdMinutes: z.string(),
+      reminderLeadHours: z.string(),
       activityIds: z.array(z.string()),
       groupIds: z.array(z.string()),
       refundTarget: CANCELLATION.refundTarget,
@@ -72,6 +75,16 @@ export const bookingRulesSchema = (codecs: RuleCodecs) =>
         inRange(hold, bookingRulesSaveBodyHoldMinutesMin, bookingRulesSaveBodyHoldMinutesMax)
           ? null
           : 'bookingRules.validation.hold',
+      )
+      problem(
+        ['reminderLeadHours'],
+        inRange(
+          codecs.hoursBefore.parse(form.reminderLeadHours),
+          bookingRulesSaveBodyReminderLeadHoursMin,
+          bookingRulesSaveBodyReminderLeadHoursMax,
+        )
+          ? null
+          : 'bookingRules.validation.reminder',
       )
       const thresholds = form.tiers.map((tier) => tierMinutes(codecs, tier))
       form.tiers.forEach((tier, index) => {
@@ -111,6 +124,7 @@ export type BookingRulesValues = z.infer<ReturnType<typeof bookingRulesSchema>>
 // The server's rules as the cells show them; the keys follow the server's order, so equal rules give equal values.
 export const toRulesValues = (rules: BookingRulesDto, codecs: RuleCodecs): BookingRulesValues => ({
   holdMinutes: codecs.minutes.format(rules.holdMinutes),
+  reminderLeadHours: codecs.hoursBefore.format(rules.reminderLeadHours),
   activityIds: rules.payLater.activityIds,
   groupIds: rules.payLater.groupIds,
   refundTarget: rules.cancellation.refundTarget,

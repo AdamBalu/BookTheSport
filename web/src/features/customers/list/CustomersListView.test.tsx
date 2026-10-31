@@ -163,6 +163,7 @@ describe('CustomersListView', () => {
     await user.click(screen.getByRole('button', { name: 'New customer' }))
 
     const dialog = await screen.findByRole('dialog', { name: 'New customer' })
+    expect(within(dialog).getByText('Without an e-mail, no confirmation or reminder is sent.')).toBeInTheDocument()
     expect(within(dialog).getByRole('textbox', { name: 'First name' })).toHaveValue('Martin')
     expect(within(dialog).getByRole('textbox', { name: 'Last name' })).toHaveValue('Šťastný')
     await user.type(within(dialog).getByRole('textbox', { name: 'Phone' }), '+420 777 000 111')

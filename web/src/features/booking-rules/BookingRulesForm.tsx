@@ -15,6 +15,7 @@ import { CourtLimitCard } from './CourtLimitCard'
 import { LateCancelCard } from './LateCancelCard'
 import { PayLaterCard } from './PayLaterCard'
 import { RefundTargetCard } from './RefundTargetCard'
+import { ReminderCard } from './ReminderCard'
 import { TierRows } from './TierRows'
 import { useRulesForm } from './useRulesForm'
 
@@ -67,6 +68,7 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
             </RuleRow>
             {holdError && <ErrorText id={holdErrorId}>{t(holdError)}</ErrorText>}
           </SectionCard>
+          <ReminderCard form={form} />
           <CourtLimitCard form={form} groupOptions={groupOptions} />
           <PayLaterCard
             form={form}

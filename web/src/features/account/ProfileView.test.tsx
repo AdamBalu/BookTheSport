@@ -293,6 +293,59 @@ describe('ProfileView', () => {
     expect(marketing).not.toBeChecked()
   })
 
+  describe('the reminder row', () => {
+    const REMINDER = 'Reminder 24 h before a booking'
+
+    it('shows the centre lead above marketing and saves the toggle', async () => {
+      const bodies: unknown[] = []
+      server.use(updateProfileHandler((body) => bodies.push(body)))
+      const { user } = renderProfile()
+      const reminder = await screen.findByRole('switch', { name: REMINDER })
+      const marketing = screen.getByRole('switch', { name: 'News and offers from the centre' })
+
+      expect(reminder.compareDocumentPosition(marketing)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(reminder).toBeChecked()
+      await user.click(reminder)
+
+      expect(reminder).not.toBeChecked()
+      await waitFor(() => {
+        expect(bodies).toEqual([{ reminderEmails: false }])
+      })
+    })
+
+    it('names the lead the centre set', async () => {
+      renderProfile({ ...customerProfile, language: 'en', reminderLeadHours: 48 })
+
+      expect(await screen.findByRole('switch', { name: 'Reminder 48 h before a booking' })).toBeInTheDocument()
+    })
+
+    it('goes back when the save fails', async () => {
+      server.use(updateProfileFailsHandler('VALIDATION_FAILED'))
+      const { user } = renderProfile()
+      const reminder = await screen.findByRole('switch', { name: REMINDER })
+
+      await user.click(reminder)
+
+      await waitFor(() => {
+        expect(reminder).toBeChecked()
+      })
+    })
+
+    it('is hidden when the centre sends no reminders', async () => {
+      renderProfile({ ...customerProfile, language: 'en', reminderLeadHours: 0 })
+
+      await screen.findByRole('switch', { name: 'News and offers from the centre' })
+      expect(screen.queryByRole('switch', { name: /^Reminder/ })).not.toBeInTheDocument()
+    })
+
+    it('has a 44 px target', async () => {
+      renderProfile()
+      const reminder = await screen.findByRole('switch', { name: REMINDER })
+
+      expect(reminder.closest('.MuiSwitch-root')).toHaveStyle({ height: '44px' })
+    })
+  })
+
   describe('edit dialog', () => {
     const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
       await user.click(await screen.findByRole('button', { name: 'Edit details' }))

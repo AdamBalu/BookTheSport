@@ -17,8 +17,10 @@ import { ProfileEditDialog } from './ProfileEditDialog'
 import { ProfileSettings } from './ProfileSettings'
 import { Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
 import { useMarketingSetting } from './useMarketingSetting'
+import { useReminderSetting } from './useReminderSetting'
 
 const MARKETING_LABEL_ID = 'profile-marketing-label'
+const REMINDER_LABEL_ID = 'profile-reminder-label'
 
 // screen-account-profile, the sections this card owns: identity, document status, language, appearance, marketing, sign-out.
 export const ProfileView = () => {
@@ -27,6 +29,7 @@ export const ProfileView = () => {
   const profile = useMe().data?.profile
   const [editOpen, setEditOpen] = useState(false)
   const marketing = useMarketingSetting(profile?.marketingConsent ?? false)
+  const reminder = useReminderSetting(profile?.reminderEmails ?? false)
 
   if (!profile) return null
   const contact = [profile.email, profile.phone && formatPhone(profile.phone)].filter(Boolean).join(' · ')
@@ -66,6 +69,20 @@ export const ProfileView = () => {
               {t('account.profile.notifications')}
             </Typography>
             <ListSurface>
+              {profile.reminderLeadHours > 0 && (
+                <ListRow>
+                  <Grow id={REMINDER_LABEL_ID}>
+                    {t('account.profile.reminder', { hours: profile.reminderLeadHours })}
+                  </Grow>
+                  <ToggleSwitch
+                    checked={reminder.value}
+                    slotProps={{ input: { 'aria-labelledby': REMINDER_LABEL_ID } }}
+                    onChange={(_, enabled) => {
+                      reminder.change(enabled)
+                    }}
+                  />
+                </ListRow>
+              )}
               <ListRow>
                 <Grow id={MARKETING_LABEL_ID}>{t('account.profile.marketing')}</Grow>
                 <ToggleSwitch

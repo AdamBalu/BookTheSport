@@ -106,6 +106,7 @@ export const NewCustomerDialog = ({ open, query, onClose, onCreated }: NewCustom
         type="email"
         inputMode="email"
         label={t('customers.new.email')}
+        hint={t('customers.new.emailHint')}
         autoComplete="off"
         onSurface
       />

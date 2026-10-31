@@ -149,7 +149,7 @@ describe('ClosureDialog', () => {
     await fill('Squash · Kurt 3', ['3 November', '7:00'], ['5 November', '22:00'])
 
     const banner = await dialog.findByText(
-      'There are 2 bookings at this time. They stay valid and reception will see them to move them.',
+      'There are 2 bookings at this time. They stay valid and reception will see them to move them. Customers with an e-mail will be told.',
     )
     expect(banner.closest('[role="status"]')).toHaveStyle({ backgroundColor: 'var(--mui-palette-warningTint)' })
   })
