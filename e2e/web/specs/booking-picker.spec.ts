@@ -626,7 +626,8 @@ test.describe('The court map in the calendar (T26, T27)', () => {
     await page.getByRole('radio', { name: 'Časy' }).click()
     await expect(map.getByRole('button', { name: /^Kurt 2/ })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('radio', { name: 'Kalendář' }).click()
-    await expect(map).toBeVisible()
+    await expect(map).toHaveCount(0)
+    await fab.click()
 
     await page.getByRole('button', { name: 'Zrušit výběr' }).click()
     await marked(page).toBe(false)
