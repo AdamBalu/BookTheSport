@@ -1,4 +1,4 @@
-"""Builds the PDF fonts under src/payments/documents/fonts from the web's curated variable fonts (payments design 2.13).
+"""Builds the PDF fonts under src/documents/fonts from the web's curated variable fonts (payments design 2.13).
 
 pdfkit embeds a static font holding every glyph a document can print, and the web's files are variable and split by
 script. So each face here is pinned at one weight, and its Latin and Latin Extended parts are merged. The names are
@@ -28,7 +28,7 @@ FACES = [
     ("source-sans-3", 400),
     ("source-sans-3", 600),
 ]
-OUT = Path("src/payments/documents/fonts")
+OUT = Path("src/documents/fonts")
 # The weight-only cuts: every other axis, where a family has one, stays at its default.
 DROPPED_TABLES = ["GSUB", "GPOS", "GDEF", "STAT", "DSIG", "fpgm", "prep", "cvt ", "gasp", "hdmx", "VDMX", "LTSH"]
 

@@ -28,6 +28,7 @@
     "migrations:show": "prisma migrate status",
     "seed": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/index.ts",
     "notifications:loop": "node scripts/notifications-loop.mjs",
+    "products-work": "ts-node -P tsconfig.test.json -r dotenv/config src/cron/products-work.ts",
     "fake:comgate": "ts-node -P tsconfig.test.json -r dotenv/config test/mocks/fake-comgate/server.ts",
     "import": "ts-node -P tsconfig.test.json -r dotenv/config src/import/cli/import.ts",
     "seed:volume": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/volume.ts",

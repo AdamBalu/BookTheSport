@@ -7470,6 +7470,57 @@
         ]
       }
     },
+    "/me/vouchers/{voucherId}/pdf": {
+      "get": {
+        "operationId": "MyHoldings_getVoucherPdf",
+        "parameters": [
+          {
+            "name": "voucherId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
     "/reception/products": {
       "get": {
         "operationId": "ReceptionHoldings_getShop",
@@ -7532,6 +7583,57 @@
             "description": "",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
+    "/reception/vouchers/{voucherId}/pdf": {
+      "get": {
+        "operationId": "ReceptionHoldings_getVoucherPdf",
+        "parameters": [
+          {
+            "name": "voucherId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/pdf": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorDto"
                 }

@@ -22,6 +22,7 @@ const TASKS = [
   { name: 'booking-reminders', everyMs: ROUND_MS },
   { name: 'booking-complete', everyMs: 5 * MINUTE_MS },
   { name: 'student-status-expiry', everyMs: 24 * 60 * MINUTE_MS },
+  { name: 'products-work', everyMs: 5 * MINUTE_MS },
   { name: 'notifications-send', everyMs: ROUND_MS },
 ]
 const LOCAL_MAIL_HOSTS = ['localhost', '127.0.0.1', '::1', 'mailpit']

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
 import { PricingModule } from '../pricing/pricing.module'
 import { SalesModule } from '../sales/sales.module'
@@ -23,13 +24,24 @@ import { HoldingsService } from './holdings/holdings.service'
 import { MyHoldingsController } from './holdings/my-holdings.controller'
 import { ReceptionHoldingsController } from './holdings/reception-holdings.controller'
 import { ProductSalesService } from './sales/product-sales.service'
+import { VoucherFilesService } from './vouchers/voucher-files.service'
+import { VoucherIssuer } from './vouchers/voucher-issuer.service'
 
 /**
  * Passes, memberships, gift vouchers and discount codes (passes design §8.1). Booking calls this module and keeps every
  * booking write; it reaches sales through the public surface, and never imports booking or payments.
  */
 @Module({
-  imports: [AuditModule, AuthModule, LoggingModule, PricingModule, SalesModule, SettlementModule, TenancyModule],
+  imports: [
+    AuditModule,
+    AuthModule,
+    DocumentsModule,
+    LoggingModule,
+    PricingModule,
+    SalesModule,
+    SettlementModule,
+    TenancyModule,
+  ],
   controllers: [
     ProductsController,
     DiscountCodesController,
@@ -49,7 +61,9 @@ import { ProductSalesService } from './sales/product-sales.service'
     CodeAttemptsService,
     CodeGate,
     CodesService,
+    VoucherFilesService,
+    VoucherIssuer,
   ],
-  exports: [HoldingsService, ProductSalesService, CodeAttemptsService, CodeGate],
+  exports: [HoldingsService, ProductSalesService, CodeAttemptsService, CodeGate, VoucherIssuer],
 })
 export class ProductsModule {}

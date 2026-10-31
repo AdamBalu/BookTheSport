@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common'
-import sharp from 'sharp'
 
 import {
   BillingDocument,
@@ -8,7 +7,7 @@ import {
   DocumentSensitivity,
   NotificationKind,
 } from '../../../generated/prisma'
-import { describeError } from '../../common/exceptions/error-description'
+import { centreLogoPng } from '../../documents/centre-logo'
 import { DocumentService } from '../../documents/document.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
@@ -117,7 +116,11 @@ export class BillingDocumentsRenderStep {
         buyer: row.buyer as unknown as InvoiceBuyer | null,
         snapshot,
       },
-      await this.logoOf(centreId, snapshot.look.logoDocumentId),
+      await centreLogoPng(
+        { tenantDb: this.tenantDb, bytes: this.bytes, logger: this.logger },
+        centreId,
+        snapshot.look.logoDocumentId,
+      ),
     )
     const hasBuyer = row.buyer !== null
     await this.documents.storePdf(
@@ -179,29 +182,5 @@ export class BillingDocumentsRenderStep {
       return { recipientProfileId: refund.order.customerProfileId, kind: NotificationKind.refund_issued }
     }
     return null
-  }
-
-  /** The logo as pdfkit reads it. One that cannot be read leaves the name as text: the document still goes out. */
-  private async logoOf(centreId: string, logoDocumentId: string | null): Promise<Buffer | null> {
-    if (logoDocumentId === null) return null
-    try {
-      const logo = await this.tenantDb.run(centreId, (tx) =>
-        tx.document.findFirst({ where: { id: logoDocumentId }, select: { storageKey: true } }),
-      )
-      return (
-        logo &&
-        (await sharp(await this.bytes.read(logo.storageKey))
-          .png()
-          .toBuffer())
-      )
-    } catch (err: unknown) {
-      this.logger.warn({
-        message: 'A centre logo could not be read for a document',
-        code: 'BILLING_DOCUMENT_LOGO_UNREADABLE',
-        centreId,
-        error: describeError(err),
-      })
-      return null
-    }
   }
 }

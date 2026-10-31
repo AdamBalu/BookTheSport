@@ -1,10 +1,9 @@
-import { join } from 'node:path'
 import PDFDocument from 'pdfkit'
 
 import { localPartsOf } from '../../catalogue/availability/local-time'
+import { pdfFacesOf, pdfFontFile } from '../../documents/pdf-fonts'
 import { mailDate, mailDay, mailMoney, mailPhone } from '../../notifications/mail/mail-format'
 import type { BillingSnapshot, InvoiceBuyer } from '../../sales/billing/billing.service'
-import { DEFAULT_FONT_PAIR, FontPairEnum } from '../../site/look/site-look.enum'
 import { BILLING_PDF_COPY } from './billing-pdf.copy'
 
 type Language = 'cs' | 'en'
@@ -21,15 +20,6 @@ export interface BillingPdfInput {
   issuedAt: Date
   buyer: InvoiceBuyer | null
   snapshot: BillingSnapshot
-}
-
-const FONT_DIR = join(__dirname, 'fonts')
-/** Heading family at 600, body family at 400 and 600 (`scripts/pdf-fonts.py`; Manrope is both of its pair). */
-const FACES: Readonly<Record<FontPairEnum, { heading: string; body: string; bold: string }>> = {
-  [FontPairEnum.MANROPE]: { heading: 'manrope-600', body: 'manrope-400', bold: 'manrope-600' },
-  [FontPairEnum.OUTFIT_INTER]: { heading: 'outfit-600', body: 'inter-400', bold: 'inter-600' },
-  [FontPairEnum.SORA_SOURCE_SANS_3]: { heading: 'sora-600', body: 'source-sans-3-400', bold: 'source-sans-3-600' },
-  [FontPairEnum.FRAUNCES_INTER]: { heading: 'fraunces-600', body: 'inter-400', bold: 'inter-600' },
 }
 
 const PAGE = { width: 595.28, height: 841.89, margin: 48 }
@@ -53,8 +43,6 @@ const DOT = ' · '
 const FEE_KINDS: readonly string[] = ['cancellation_fee', 'no_show_fee']
 
 type Line = BillingSnapshot['lines'][number]
-
-const isFontPair = (key: string | null): key is FontPairEnum => key !== null && key in FACES
 
 const clock = (minute: number): string =>
   `${String(Math.floor(minute / MINUTES_PER_HOUR))}:${String(minute % MINUTES_PER_HOUR).padStart(2, '0')}`
@@ -118,7 +106,7 @@ export function renderBillingPdf(input: BillingPdfInput, logo: Buffer | null): P
   const { snapshot, language, number, kind, testMode, issuedAt } = input
   const { timezone, look, company } = snapshot
   const copy = BILLING_PDF_COPY[language]
-  const faces = FACES[isFontPair(look.fontPairKey) ? look.fontPairKey : DEFAULT_FONT_PAIR]
+  const faces = pdfFacesOf(look.fontPairKey)
   const doc = new PDFDocument({
     size: 'A4',
     margin: PAGE.margin,
@@ -133,8 +121,7 @@ export function renderBillingPdf(input: BillingPdfInput, logo: Buffer | null): P
     })
     doc.on('error', reject)
   })
-  const fontFile = (face: string): string => join(FONT_DIR, `${face}.ttf`)
-  const body = (bold = false, size = SIZE.body) => doc.font(fontFile(bold ? faces.bold : faces.body)).fontSize(size)
+  const body = (bold = false, size = SIZE.body) => doc.font(pdfFontFile(bold ? faces.bold : faces.body)).fontSize(size)
   const money = (minor: number) => preciseMoney(minor, input.currency, language)
   const whole = (minor: number) => wholeMoney(minor, input.currency, language)
   const sign = kind === 'credit_note' ? -1 : 1
@@ -151,7 +138,7 @@ export function renderBillingPdf(input: BillingPdfInput, logo: Buffer | null): P
     const top = PAGE.margin
     if (logo === null) {
       doc
-        .font(fontFile(faces.heading))
+        .font(pdfFontFile(faces.heading))
         .fontSize(SIZE.heading)
         .fillColor(INK.text)
         .text(look.centreName, PAGE.margin, top, { width: COLUMN.half, lineBreak: false })
@@ -159,7 +146,7 @@ export function renderBillingPdf(input: BillingPdfInput, logo: Buffer | null): P
       doc.image(logo, PAGE.margin, top, { fit: LOGO_BOX })
     }
     doc
-      .font(fontFile(faces.heading))
+      .font(pdfFontFile(faces.heading))
       .fontSize(SIZE.title)
       .fillColor(INK.text)
       .text(copy.title[kind], PAGE.margin, top, { width: CONTENT_WIDTH, align: 'right' })

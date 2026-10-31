@@ -465,11 +465,11 @@ module.exports = {
     {
       name: 'products-public-surface',
       comment:
-        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The merge step, the data step and the cron task join as their tasks land.',
+        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The module and task of the worker are reachable for its entry file; the merge step and the data step join as their tasks land.',
       severity: 'error',
       from: { path: '^src/(?!products/)' },
       to: {
-        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code)\\.ts$)',
+        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|cron/products-cron\\.module|cron/products-work\\.task)\\.ts$)',
       },
     },
     {
@@ -477,7 +477,9 @@ module.exports = {
       comment:
         'passes design §11: what a pass covers and how far a customer can book are pure: no Nest, no Prisma, no generated client.',
       severity: 'error',
-      from: { path: '^src/(products/passes/pass-coverage|booking/availability/booking-horizon)\\.ts$' },
+      from: {
+        path: '^src/(products/passes/pass-coverage|products/vouchers/voucher-code|booking/availability/booking-horizon)\\.ts$',
+      },
       to: { path: '^(generated|src/prisma|node_modules/@nestjs|node_modules/@prisma)' },
     },
     {
@@ -517,9 +519,10 @@ module.exports = {
     },
     {
       name: 'pdfkit-only-in-billing-pdf',
-      comment: 'payments design §8: pdfkit stays behind the one pure renderer of a document.',
+      comment:
+        'payments design §8, passes design §11: pdfkit stays behind the two pure renderers, a billing document and a voucher.',
       severity: 'error',
-      from: { path: '^src/(?!payments/documents/billing-pdf\\.ts$)' },
+      from: { path: '^src/(?!payments/documents/billing-pdf\\.ts$|products/vouchers/voucher-pdf\\.ts$)' },
       to: { path: '^node_modules/pdfkit' },
     },
     {

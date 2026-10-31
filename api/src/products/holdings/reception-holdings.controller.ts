@@ -1,11 +1,21 @@
-import { Controller, Get, Param, ParseUUIDPipe, UseInterceptors } from '@nestjs/common'
-import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { Controller, Get, Header, Param, ParseUUIDPipe, StreamableFile, UseInterceptors } from '@nestjs/common'
+import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
-import { CUSTOMER_PARAM, HOLDINGS_TAG, RECEPTION_CUSTOMER_HOLDINGS_PATH, RECEPTION_PATH, SHOP_PATH } from '../config'
+import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import {
+  CUSTOMER_PARAM,
+  HOLDINGS_TAG,
+  RECEPTION_CUSTOMER_HOLDINGS_PATH,
+  RECEPTION_PATH,
+  SHOP_PATH,
+  VOUCHER_PARAM,
+  VOUCHER_PDF_PATH,
+} from '../config'
+import { VoucherFilesService } from '../vouchers/voucher-files.service'
 import { HoldingsDto, ShopProductDto } from './holdings.dto'
 import { HoldingsService } from './holdings.service'
 
@@ -15,7 +25,10 @@ import { HoldingsService } from './holdings.service'
 @Controller(RECEPTION_PATH)
 @UseInterceptors(NoStoreInterceptor)
 export class ReceptionHoldingsController {
-  constructor(private readonly holdingsService: HoldingsService) {}
+  constructor(
+    private readonly holdingsService: HoldingsService,
+    private readonly voucherFiles: VoucherFilesService,
+  ) {}
 
   @Get(SHOP_PATH)
   @ApiOkResponse({ type: [ShopProductDto] })
@@ -29,5 +42,16 @@ export class ReceptionHoldingsController {
   @ApiConflictResponse({ type: ErrorDto })
   getOfCustomer(@Param(CUSTOMER_PARAM, ParseUUIDPipe) customerId: string): Promise<HoldingsDto> {
     return this.holdingsService.getOfCustomer(customerId)
+  }
+
+  @ManualTenantTransaction()
+  @Get(VOUCHER_PDF_PATH)
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  getVoucherPdf(@Param(VOUCHER_PARAM, ParseUUIDPipe) voucherId: string): Promise<StreamableFile> {
+    return this.voucherFiles.downloadForStaff(voucherId)
   }
 }

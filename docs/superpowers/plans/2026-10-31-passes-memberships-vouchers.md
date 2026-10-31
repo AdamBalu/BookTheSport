@@ -343,6 +343,10 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V3: a move reads the rule through the current `discount` line: a percent is applied again, an amount keeps what the booking's line says (its share of the order, not the rule's value). A court the amount never reached has no line and stays undiscounted.
 - V3: benefit coverage reads the play net of the discount (`PLAY_LINE_KINDS`, `benefit-reason.source.ts`), and the benefit report's `TOTAL_LINES` gains `discount`: step 1 comes before step 2, and those two lists are local copies depcruise keeps apart from `TOTAL_LINE_KINDS`.
 - V3: `remainderMinor` is the total, or the cards' remainder with `benefitCards`. V5 takes it over.
+- V6: the voucher's language is its buyer's, else the centre's default; a test watermark prints when any payment of the voucher's order has `testMode` (through `heldOrderId` or a part). The file name is `poukaz-<last 4>.pdf`. A voided voucher's PDF stays downloadable, since its code no longer spends; the worker and `prepare` skip a voided voucher.
+- V6: "at most 50 per run" is per centre, as the billing render's batch, so one centre's backlog can't starve the others. A suspended centre prepares nothing and is still pruned. A voucher that fails marks its centre failed, the others go on, and the run exits non-zero. `CodeAttempt` is pruned once older than an hour; its test is in `voucher-issue.e2e-spec`.
+- V6: the fonts moved to `src/documents/fonts` with `src/documents/pdf-fonts.ts`, and the logo read to `src/documents/centre-logo.ts`, because products may not import payments. The log code is now `DOCUMENT_LOGO_UNREADABLE`. `nest-cli.json` and `scripts/pdf-fonts.py` follow.
+- V6: `products-work` joins `notifications:loop` every 5 minutes, or an online voucher would read "Připravuje se" forever in dev and on the live copy.
 
 ### Deviations
 
@@ -368,6 +372,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V3: the quote routes' `QuoteLineKindEnum` gains no `discount` and its mapper throws on one: those routes take no code. `BookingLineKindEnum` gains `DISCOUNT`.
 - V3 omits `discountCode` from `PayOrderDto`, which T5a derives from `ConfirmOrderDto`, and `/pay` is not a `@CodeRoute()` yet. Until V9 writes the plan into the snapshot and redeems on `PAID`, a code there would take money off and spend no use, so the whitelist refuses it. **V9: drop the omit, make the route `@CodeRoute()`, pass the code to `checkedOrder` (its last argument) and add the route to the inventory test.**
 - V3 leaves `expectedRemainderMinor` to V5: it guards tenders, and until they exist the fingerprint covers everything a code changes.
+- V6 departs from §2.4 step 2's "deterministic key": each attempt stores under its own `Document` id. With one key, a desk `prepare` and the worker running together let the loser overwrite the winner's file after the winner committed, so the customer would hold a PDF whose code doesn't work and the row's `sha256` would be stale. Now the loser's update matches nothing, its `Document` row rolls back and its file is removed. A crash leaves a file with a never-valid code and no row, which nothing serves or sweeps.
 
 ### Tradeoffs
 
@@ -382,6 +387,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V3: `/codes/check` answers from the voucher's balance, not `voucherAvailable`, which V5 adds with the reservations. V5 swaps it inside `CodeGate.resolve`, with the assertion Review Focus 3 asks for.
 - V3: `VOUCHER_NOT_READY` and the reason `not_ready` exist, as §7 asks, but the gate can't reach them: a voucher before `prepare` has no hash, so no code can find it, and it reads as wrong (§14). G-V8's and G-V10's frames for it won't occur at the field. Nobody needs to act unless V6 finds a state that does reach them.
 - V3: pruning `CodeAttempt` is `ProductsWorkTask`'s (§8.5), so V6 owns it and its test. Rows stay until then; the read looks back only 20 minutes.
+- V6: the PDF layout was checked by text extraction and by positions read from the content stream (pill and code centred on the page, one page, watermark), not by eye: this host has no PDF rasteriser and headless Chrome wouldn't render one. W2 or QE should look at one printed voucher.
 
 ### Open questions
 
@@ -394,3 +400,4 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - G-V9, for V10: the card's void needs to know whether a holding is refundable before showing "Vrátit a zrušit" only if we want to hide it. `HoldingPassDto` has no such flag, so it is drawn as a refusal in the dialog (HOLDING_NOT_REFUNDABLE) for an imported or empty one. The free-time pass is hidden using `fromMembership`.
 - Not in DV1–DV4: "Platby dne" and the payment drawer's new `voucher` method (`DailyPaymentsDto.byMethod`, §2.4). It reads as another row of G-P5 with the name "Poukaz", outside the drawer and "online". No plan task names the web change; W4 or the orchestrator should pick it up.
 - V2, for V4: nothing stops archiving a customer group or an activity that a live product names (a restore checks, an archive does not). Proposed: the sale refuses with `PRODUCT_NOT_ON_SALE`, rather than blocking the archive.
+- V6, for the owner or the lawyer: a desk download of a voucher whose buyer was erased writes no `document_download`, because that log's rows must name a customer and the link is gone (§9.1). The same goes for any voucher with no purchaser. Everything else is logged. Proposed: accept it, or add `GiftVoucher.changed`-style audit if a printed code must always leave a trace.
