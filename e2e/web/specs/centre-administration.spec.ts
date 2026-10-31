@@ -3,6 +3,7 @@ import { type Browser, expect, type Locator, type Page, test } from '@playwright
 import { devTotpSecret, totp, totpWith } from '../../support/totp.ts'
 import { addDays, centreClient, centreToday, dayCell, expectApiError, expectThemeColour } from '../support/catalogue.ts'
 import { ADMIN, PEOPLE, RECEPTION } from '../support/customers.ts'
+import { keycloakTurn } from '../support/keycloak-turn.ts'
 import { actionLink, waitForMail } from '../support/mailpit.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 import { platformApi, platformUrl, signInPlatform } from '../support/platform.ts'
@@ -84,6 +85,7 @@ const signInAt = async (page: Page, url: string, user: string) => {
     )
       return
     await page.waitForTimeout(SIGN_IN_LOCK_MS)
+    await keycloakTurn(user)
     await page.locator('#otp').fill(totp(devTotpSecret(user)))
   }
   await page.waitForURL(url)

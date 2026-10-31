@@ -25,7 +25,10 @@ const USER_PREFIX = 'qe-gdpr-'
 const REGULAR_TIMEOUT_MS = 180_000
 
 const assertOnThrowaway = () => {
-  const urls = readFileSync(`${API_DIR}/.env`, 'utf8').match(/^(MIGRATION_|PLATFORM_)?DATABASE_URL=.*$/gm) ?? []
+  const urls =
+    readFileSync(process.env.E2E_API_ENV_FILE ?? `${API_DIR}/.env`, 'utf8').match(
+      /^(MIGRATION_|PLATFORM_)?DATABASE_URL=.*$/gm,
+    ) ?? []
   const elsewhere = urls.filter((url) => !url.trim().endsWith(`/${String(DATABASE)}`))
   if (urls.length === 0 || elsewhere.length > 0) throw new Error(`api/.env must point at ${String(DATABASE)} only.`)
 }

@@ -15,6 +15,7 @@ import {
 import { devTotpSecret, totp } from '../../support/totp.ts'
 import { type CentreClient, centreClient, centreToday } from './catalogue.ts'
 import { psql } from './db.ts'
+import { keycloakTurn } from './keycloak-turn.ts'
 import { qrClip } from './qrVideo.ts'
 import { dayOf } from './reception.ts'
 import { centreUrl, KEYCLOAK_AUTH_URL, signInStaff } from './stack.ts'
@@ -95,9 +96,11 @@ export const test = base.extend({
   },
 })
 
-// The seed and the cron job read api/.env: they run only when that names the same throwaway database as the specs.
+// The seed and the cron job read api/.env (a stack's own: E2E_API_ENV_FILE): they run only when that names the same
+// throwaway database as the specs.
+const API_ENV_FILE = process.env.E2E_API_ENV_FILE ?? `${API_DIR}/.env`
 const assertApiOnThrowaway = () => {
-  const urls = readFileSync(`${API_DIR}/.env`, 'utf8').match(/^(MIGRATION_)?DATABASE_URL=.*$/gm) ?? []
+  const urls = readFileSync(API_ENV_FILE, 'utf8').match(/^(MIGRATION_)?DATABASE_URL=.*$/gm) ?? []
   if (!THROWAWAY || urls.length === 0 || urls.some((url) => !url.trim().endsWith(`/${String(DATABASE)}`))) {
     throw new Error(`api/.env must point at ${String(DATABASE)}, never the shared dev database.`)
   }
@@ -121,7 +124,7 @@ export const reseedCheckIn = () => {
 // The real booking-complete cron job on the same clock (design §5.4), from the api's build.
 export const runSweep = () => {
   assertApiOnThrowaway()
-  execFileSync('node', ['--env-file=.env', 'dist/cron/booking-complete.js'], {
+  execFileSync('node', [`--env-file=${API_ENV_FILE}`, 'dist/cron/booking-complete.js'], {
     cwd: API_DIR,
     stdio: 'pipe',
     timeout: SEED_TIMEOUT_MS,
@@ -239,6 +242,7 @@ export const signInDesk = async (page: Page, user: string) => {
   await expect(async () => {
     if (!(await otp.isVisible()) || !(await page.getByText('Kód nesouhlasí.').isVisible())) return
     await page.waitForTimeout(OTP_STEP_MS - (Date.now() % OTP_STEP_MS) + QUICK_LOGIN_WAIT_MS)
+    await keycloakTurn(user)
     await otp.fill(totp(devTotpSecret(user)))
   }).toPass()
   await page.waitForURL((url) => !KEYCLOAK_AUTH_URL.test(url.href) && !url.pathname.includes('login-actions'))

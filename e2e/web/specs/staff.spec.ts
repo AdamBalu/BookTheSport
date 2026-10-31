@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { devTotpSecret, totp, totpWith } from '../../support/totp.ts'
+import { keycloakTurn } from '../support/keycloak-turn.ts'
 import { actionLink, waitForMail } from '../support/mailpit.ts'
 import {
   accessToken,
@@ -72,6 +73,7 @@ test.describe('staff sign-in (AUTH-4, XC-15)', () => {
     await expect(page.locator('#otp')).toBeVisible()
     expect(new URL(page.url()).host).toBe('localhost:8180')
     await page.waitForLoadState()
+    await keycloakTurn('test-centre-admin')
     await page.locator('#otp').fill(totp(devTotpSecret('test-centre-admin')))
     await page.waitForURL(centreUrl('jih', '/admin/staff'))
 

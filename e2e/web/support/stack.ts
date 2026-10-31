@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test'
 
 import { devTotpSecret, totp, totpWith } from '../../support/totp.ts'
+import { keycloakTurn } from './keycloak-turn.ts'
 import { actionLink, waitForMail } from './mailpit.ts'
 
 // The real local stack (CLAUDE.md "QA / E2E verification doctrine"): the web dev server on E2E_WEB_PORT proxies /api
@@ -34,10 +35,12 @@ export const signInThroughKeycloak = async (
   await page.waitForURL(KEYCLOAK_AUTH_URL)
   await page.locator('#username').fill(login)
   await page.locator('#password').fill(password)
+  await keycloakTurn(login)
   await page.locator('#kc-login').click()
   if (otp) {
     await expect(page.locator('#otp')).toBeVisible()
     await page.waitForLoadState() // A code in before code-field.js attaches is never auto-submitted.
+    await keycloakTurn(login)
     // The sixth digit submits (keycloak/.../code-field.js); the button shows only for a submit that hangs.
     await page.locator('#otp').fill(otpCode(otp))
   }
@@ -86,6 +89,7 @@ export const signUpCustomer = async (
 
 // Access token of a test user from the dev realm's direct grant (`bts direct grant`: staff need `totp`).
 export const accessToken = async (request: APIRequestContext, user: string, { staff = false } = {}) => {
+  await keycloakTurn(user)
   const response = await request.post(`${REALM_URL}/protocol/openid-connect/token`, {
     form: {
       grant_type: 'password',
