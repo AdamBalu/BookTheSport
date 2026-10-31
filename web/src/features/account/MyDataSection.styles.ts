@@ -1,11 +1,14 @@
 import { styled } from '@mui/material/styles'
 
+import { layout } from 'src/app/theme'
 import { ListRowButton } from 'src/components/ListSurface.styles'
 
-// Mockup .fsave with margin:-10px 0: the status slot takes no height from its row, so nothing shifts.
+// The status at the row's end: a point on the row's padding that takes no space, the status left of it.
 export const RowStatus = styled('span')(({ theme }) => ({
-  display: 'contents',
-  '& > *': { margin: theme.spacing(-5, 0) },
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  right: theme.spacing(layout.card),
 }))
 
 // Mockup .item.tap in var(--danger): the two delete actions, as text rows.

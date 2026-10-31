@@ -6,18 +6,16 @@ import { mockupTokens } from 'src/app/tokens'
 import { CellInput } from 'src/components/CellInput'
 
 const { benefitCards, fieldSave, space } = mockupTokens
-const slot = px(fieldSave.slotWidth)
 
-// Mockup .ad-rg: a label, its cell and the cell's status slot; the name's cell is the wider one, and shares the row
-// with its label on a phone.
+// Mockup .ad-rg: a label and its cell; the name's cell is the wider one, and shares the row with its label on a phone.
 export const CellRow = styled('div', { shouldForwardProp: (prop) => prop !== 'wide' })<{ wide?: boolean }>(
   ({ theme, wide = false }) => ({
     display: 'grid',
-    gridTemplateColumns: `minmax(0, 1fr) ${px(wide ? benefitCards.nameColumn : benefitCards.valueColumn)} ${slot}`,
+    gridTemplateColumns: `minmax(0, 1fr) ${px(wide ? benefitCards.nameColumn : benefitCards.valueColumn)}`,
     alignItems: 'center',
     gap: theme.spacing(layout.gap),
     ...(wide && {
-      [theme.breakpoints.down('sm')]: { gridTemplateColumns: `minmax(0, 1fr) minmax(0, 2fr) ${slot}` },
+      [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)' },
     }),
   }),
 )
@@ -40,17 +38,20 @@ export const ProviderHead = styled('div', { shouldForwardProp: (prop) => prop !=
   }),
 )
 
-// The caption, the toggle and its save status stay together, on the right, whichever row they land on.
+// The caption and the toggle stay together, on the right, whichever row they land on; the status sits left of them.
 export const ProviderAccept = styled('div')(({ theme }) => ({
+  position: 'relative',
   display: 'flex',
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   marginLeft: 'auto',
 }))
 
-// Takes the rest of the row, and pushes "Přijímáme" to a row of its own before it breaks a word.
+// Takes the rest of the row, and pushes "Přijímáme" to a row of its own before it breaks a word; its text stops short
+// of the status left of "Přijímáme".
 export const ProviderName = styled(Typography)({
   flex: '1 1 auto',
   minWidth: 0,
+  paddingRight: fieldSave.slotWidth + fieldSave.bleed,
   overflowWrap: 'break-word',
 }) as typeof Typography

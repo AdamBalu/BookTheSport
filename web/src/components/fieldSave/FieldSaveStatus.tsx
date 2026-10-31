@@ -5,7 +5,7 @@ import { styled } from '@mui/material/styles'
 
 import { visuallyHidden } from 'src/components/visuallyHidden'
 
-import { Hit, Slot, TipHint, tooltipSlotProps } from './FieldSaveStatus.styles'
+import { type FieldSavePlace, Hit, Slot, TipHint, tooltipSlotProps } from './FieldSaveStatus.styles'
 import { moveFocusOff } from './moveFocusOff'
 
 import type { FieldSaveState } from './fieldSave'
@@ -15,14 +15,15 @@ const LiveRegion = styled('span')(visuallyHidden)
 type FieldSaveStatusProps = {
   status: FieldSaveState
   onAction?: () => void
-  inTitle?: boolean
+  place?: FieldSavePlace
 }
 
-// screen-component-field-save: the status slot after a control that saves on its own. The X of an error is a button
-// with the error and what a click does in its tooltip; the live region reads the state to screen readers. Without an
+// screen-component-field-save: the status of a control that saves on its own, placed around a positioned parent
+// (FieldSaveAnchor) without taking space. The X of an error is a button with the error and what a click does in its
+// tooltip; the live region reads the state to screen readers. Without an
 // error it is an inert, hidden button, so it never keeps focus: not when the X goes away under it (a retry), and not
 // when a Tab out of the corrected field lands on it, because that blur has already taken the error away.
-export const FieldSaveStatus = ({ status, onAction, inTitle = false }: FieldSaveStatusProps) => {
+export const FieldSaveStatus = ({ status, onAction, place = 'beside' }: FieldSaveStatusProps) => {
   const { t } = useTranslation()
   const error = status.state === 'error' ? status.error : null
   const hit = useRef<HTMLButtonElement>(null)
@@ -39,7 +40,7 @@ export const FieldSaveStatus = ({ status, onAction, inTitle = false }: FieldSave
   return (
     <Slot
       data-state={status.state}
-      inTitle={inTitle}
+      place={place}
       onFocus={
         hasError
           ? undefined

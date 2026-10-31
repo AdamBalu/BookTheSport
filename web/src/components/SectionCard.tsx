@@ -8,6 +8,7 @@ import { StackCard } from 'src/components/StackCard'
 import type { ReactNode, Ref } from 'react'
 
 const TitleRow = styled('div')(({ theme }) => ({
+  position: 'relative',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',

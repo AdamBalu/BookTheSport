@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { type FieldSaveState, runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 
 import { RuleCell } from './RuleCell'
@@ -27,8 +28,8 @@ type AutosaveCellProps = {
 }
 
 // A rules cell that saves on its own (AS1–AS3): on blur or Enter, once valid, as the saved rules plus its value; the
-// status slot follows it in the row's grid. A value the client refuses is not saved: its message stays inline under
-// the row (`errorId`), or with no inline message it is the slot's X, which returns to the field (G-N1).
+// status sits inside the cell. A value the client refuses is not saved: its message stays inline under the row
+// (`errorId`), or with no inline message it is the status's X, which returns to the field (G-N1).
 export const AutosaveCell = ({
   form,
   name,
@@ -58,7 +59,7 @@ export const AutosaveCell = ({
     ? { state: 'error', error: { message: t(refused), action: 'fix' } }
     : autosave.status
   return (
-    <>
+    <FieldSaveAnchor>
       <RuleCell
         control={control}
         name={name}
@@ -70,6 +71,7 @@ export const AutosaveCell = ({
         onCommit={() => void commit()}
       />
       <FieldSaveStatus
+        place="cell"
         status={status}
         onAction={() => {
           runFieldSaveAction(status, {
@@ -80,6 +82,6 @@ export const AutosaveCell = ({
           })
         }}
       />
-    </>
+    </FieldSaveAnchor>
   )
 }

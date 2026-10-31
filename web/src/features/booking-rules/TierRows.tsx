@@ -91,7 +91,6 @@ export const TierRows = ({ form }: { form: RulesForm }) => {
         <span>{t('bookingRules.tiers.lessThan')}</span>
         <span>{t('bookingRules.tiers.fee')}</span>
         <span />
-        <span />
       </TierHead>
       {fields.length === 0 && (
         <Typography variant="caption" component="p">

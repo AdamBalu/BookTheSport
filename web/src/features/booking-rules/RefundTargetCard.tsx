@@ -35,7 +35,7 @@ export const RefundTargetCard = ({ form, refundTargets }: RefundTargetCardProps)
       titleRef={titleRef}
       aside={
         <FieldSaveStatus
-          inTitle
+          place="title"
           status={autosave.status}
           onAction={() => {
             runFieldSaveAction(autosave.status, { retry: autosave.retry, fix: () => titleRef.current?.focus() })

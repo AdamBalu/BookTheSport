@@ -3,12 +3,14 @@ import { useRef, useState } from 'react'
 import { CellInput } from 'src/components/CellInput'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 
 import { RefusedValue } from './refusedValue'
 
 import type { KeyboardEvent } from 'react'
 import type { FieldSaveError } from 'src/components/fieldSave/fieldSave'
+import type { FieldSavePlace } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import type { ZodType } from 'zod'
 
 type ProviderCellProps<V> = {
@@ -20,10 +22,11 @@ type ProviderCellProps<V> = {
   save: (value: V) => Promise<unknown>
   describe: (error: unknown) => FieldSaveError
   cell?: typeof CellInput
+  place?: FieldSavePlace
   placeholder?: string
 }
 
-// One cell of a provider's card that saves on its own (D5): on blur or Enter, with its status after it. A value the
+// One cell of a provider's card that saves on its own (D5): on blur or Enter, with its status inside it (or beside it, for a name that fills it). A value the
 // client or the api refuses stays in the cell with the error ring; the X's tooltip has the reason and returns to it.
 export const ProviderCell = <V,>({
   label,
@@ -33,6 +36,7 @@ export const ProviderCell = <V,>({
   save,
   describe,
   cell: Cell = CellInput,
+  place = 'cell',
   placeholder,
 }: ProviderCellProps<V>) => {
   const [text, setText] = useState(initial)
@@ -54,7 +58,7 @@ export const ProviderCell = <V,>({
   const invalid = autosave.status.state === 'error' && autosave.status.error.action === 'fix'
 
   return (
-    <>
+    <FieldSaveAnchor>
       <Cell
         centered
         fullWidth
@@ -78,11 +82,12 @@ export const ProviderCell = <V,>({
         }}
       />
       <FieldSaveStatus
+        place={place}
         status={autosave.status}
         onAction={() => {
           runFieldSaveAction(autosave.status, { retry: autosave.retry, fix: () => input.current?.focus() })
         }}
       />
-    </>
+    </FieldSaveAnchor>
   )
 }

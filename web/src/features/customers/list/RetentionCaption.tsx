@@ -11,6 +11,7 @@ import {
   useRetentionSave,
 } from 'src/api/endpoints/customer-data/customer-data'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
@@ -87,10 +88,12 @@ const RetentionField = ({ retention }: { retention: RetentionDto }) => {
         }))}
         onChange={(value) => void pick(Number(value))}
       />
-      <FieldSaveStatus status={autosave.status} onAction={autosave.retry} />
-      <Typography variant="caption" className="tnum">
-        {t('customers.retention.nextRun', { count: retention.nextRunCount })}
-      </Typography>
+      <FieldSaveAnchor>
+        <Typography variant="caption" className="tnum">
+          {t('customers.retention.nextRun', { count: retention.nextRunCount })}
+        </Typography>
+        <FieldSaveStatus place="after" status={autosave.status} onAction={autosave.retry} />
+      </FieldSaveAnchor>
       <ShortenRetentionDialog
         shortening={shortening}
         pending={save.isPending}

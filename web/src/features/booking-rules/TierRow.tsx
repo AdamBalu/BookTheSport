@@ -4,6 +4,7 @@ import { IconButton, Typography } from '@mui/material'
 
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { CloseIcon } from 'src/components/icons/icons'
 
@@ -80,25 +81,28 @@ export const TierRow = ({ form, tier, index, errorId, onResort, onRemove }: Tier
         errorId={errorId}
         onCommit={onResort}
       />
-      <RuleCell
-        control={control}
-        name={`${path}.fee`}
-        label={t('bookingRules.tiers.feeLabel', row)}
-        codec={form.format.fee(tier.feeKind)}
-        placeholder={tier.feeKind === 'percent' ? t('bookingRules.tiers.percentShort') : undefined}
-        errorId={errorId}
-      />
-      <FieldSaveStatus
-        status={autosave.status}
-        onAction={() => {
-          runFieldSaveAction(autosave.status, {
-            retry: autosave.retry,
-            fix: () => {
-              setFocus(`${path}.fee`)
-            },
-          })
-        }}
-      />
+      <FieldSaveAnchor>
+        <RuleCell
+          control={control}
+          name={`${path}.fee`}
+          label={t('bookingRules.tiers.feeLabel', row)}
+          codec={form.format.fee(tier.feeKind)}
+          placeholder={tier.feeKind === 'percent' ? t('bookingRules.tiers.percentShort') : undefined}
+          errorId={errorId}
+        />
+        <FieldSaveStatus
+          place="cell"
+          status={autosave.status}
+          onAction={() => {
+            runFieldSaveAction(autosave.status, {
+              retry: autosave.retry,
+              fix: () => {
+                setFocus(`${path}.fee`)
+              },
+            })
+          }}
+        />
+      </FieldSaveAnchor>
       <IconButton
         aria-label={
           threshold === ''

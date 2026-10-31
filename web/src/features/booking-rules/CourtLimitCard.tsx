@@ -5,6 +5,7 @@ import { Button, Typography } from '@mui/material'
 import { bookingRulesSaveBodyCourtLimitCentreMax } from 'src/api/zod/booking-rules/booking-rules.zod'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { UsersIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
@@ -65,7 +66,7 @@ export const CourtLimitCard = ({ form, groupOptions }: CourtLimitCardProps) => {
             {t('bookingRules.courtLimit.caption')}
           </Typography>
         </div>
-        <div ref={stepperRef}>
+        <FieldSaveAnchor ref={stepperRef}>
           <Stepper
             value={centre}
             min={CENTRE_MIN}
@@ -80,16 +81,17 @@ export const CourtLimitCard = ({ form, groupOptions }: CourtLimitCardProps) => {
           >
             <StepValue aria-live="polite">{centre}</StepValue>
           </Stepper>
-        </div>
-        <FieldSaveStatus
-          status={centreSave.status}
-          onAction={() => {
-            runFieldSaveAction(centreSave.status, {
-              retry: centreSave.retry,
-              fix: () => stepperRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(),
-            })
-          }}
-        />
+          <FieldSaveStatus
+            place="label"
+            status={centreSave.status}
+            onAction={() => {
+              runFieldSaveAction(centreSave.status, {
+                retry: centreSave.retry,
+                fix: () => stepperRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(),
+              })
+            }}
+          />
+        </FieldSaveAnchor>
       </RuleRow>
       <ListSurface>
         <PayLaterRow>
@@ -110,24 +112,27 @@ export const CourtLimitCard = ({ form, groupOptions }: CourtLimitCardProps) => {
               </Typography>
             )}
           </GrowText>
-          <Button
-            ref={editRef}
-            variant="text"
-            size="small"
-            aria-label={t('bookingRules.courtLimit.edit')}
-            onClick={() => {
-              setOpenings(openings + 1)
-              setEditing(true)
-            }}
-          >
-            {t('bookingRules.payLater.editLabel')}
-          </Button>
-          <FieldSaveStatus
-            status={groupsSave.status}
-            onAction={() => {
-              runFieldSaveAction(groupsSave.status, { retry: groupsSave.retry, fix: () => editRef.current?.focus() })
-            }}
-          />
+          <FieldSaveAnchor>
+            <Button
+              ref={editRef}
+              variant="text"
+              size="small"
+              aria-label={t('bookingRules.courtLimit.edit')}
+              onClick={() => {
+                setOpenings(openings + 1)
+                setEditing(true)
+              }}
+            >
+              {t('bookingRules.payLater.editLabel')}
+            </Button>
+            <FieldSaveStatus
+              place="label"
+              status={groupsSave.status}
+              onAction={() => {
+                runFieldSaveAction(groupsSave.status, { retry: groupsSave.retry, fix: () => editRef.current?.focus() })
+              }}
+            />
+          </FieldSaveAnchor>
           {openings > 0 && (
             <CourtLimitDialog
               key={openings}

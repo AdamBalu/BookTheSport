@@ -1,5 +1,5 @@
 import { ButtonBase, type TooltipProps } from '@mui/material'
-import { keyframes, styled } from '@mui/material/styles'
+import { keyframes, styled, type Theme } from '@mui/material/styles'
 
 import { motion, reducedMotionQuery } from 'src/app/motion'
 import { px } from 'src/app/theme'
@@ -19,18 +19,49 @@ const pulse = keyframes`0%, 100% { opacity: 1; } 50% { opacity: 0.4; }`
 const turn = ms(motion.enter * fieldSave.turns)
 const settled = '&[data-state="saved"], &[data-state="error"]'
 
-// Mockup .fsave: a fixed slot after a control, empty at rest. Saving: a quarter arc turning (shown after the loader
-// delay). Saved: the arc closes into the ring in the success colour and the check draws, then all fades out. Error:
-// the same close in the danger colour into an X. Only opacity, colour, rotation and stroke drawing animate.
-export const Slot = styled('span', { shouldForwardProp: (prop) => prop !== 'inTitle' })<{ inTitle: boolean }>(
-  ({ theme, inTitle }) => ({
-    position: 'relative',
-    flex: '0 0 auto',
+export type FieldSavePlace = 'beside' | 'label' | 'cell' | 'after' | 'title'
+
+const beside = { right: '100%', marginRight: fieldSave.bleed }
+const labelLine = tokens.type.label.size * tokens.type.label.lineHeight
+
+// Where the status sits around its anchor. beside: left of the control, the X's 44 px target ending at the control.
+// label: the same, and in the label's line on a phone, where the row's middle is the caption's text. cell: inside the
+// cell at its start, the side a value never reaches, centred or end-aligned. after: past a sentence that flows on.
+const places = (theme: Theme) => ({
+  beside,
+  label: { ...beside, [theme.breakpoints.down('sm')]: { top: labelLine / 2 } },
+  cell: { left: 0 },
+  after: { left: '100%', marginLeft: fieldSave.bleed },
+  title: { right: 0 },
+})
+
+// What the status is measured from: its control, which it never moves, stretched over the row so that the status can
+// reach the label's line.
+export const FieldSaveAnchor = styled('div')({
+  position: 'relative',
+  alignSelf: 'stretch',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  minWidth: 0,
+})
+
+// A status takes no space (owner, 2026-10-31; the mockup's .fsave is a fixed slot): nothing moves when it shows, and
+// the control ends on the row's edge. Saving: a quarter arc turning (shown after the loader delay). Saved: the arc
+// closes into the ring in the success colour and the check draws, then all fades out. Error: the same close in the
+// danger colour into an X. Only opacity, colour, rotation and stroke drawing animate.
+export const Slot = styled('span', { shouldForwardProp: (prop) => prop !== 'place' })<{ place: FieldSavePlace }>(
+  ({ theme, place }) => ({
+    position: 'absolute',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    ...places(theme)[place],
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     width: fieldSave.slotWidth,
-    height: inTitle ? fieldSave.titleHeight : tokens.space.minTarget,
+    height: place === 'title' ? fieldSave.titleHeight : tokens.space.minTarget,
+    pointerEvents: 'none',
     color: theme.vars.palette.text.secondary,
     transition: `color ${ms(motion.state)} ${motion.ease}`,
     '&[data-state="saved"]': { color: theme.vars.palette.success.main },

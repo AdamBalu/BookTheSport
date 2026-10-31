@@ -13,7 +13,7 @@ export const ExportAction = styled(PaperButton)(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { flexBasis: '100%', minHeight: space.controlHeight },
 }))
 
-// Mockup .row.wrap: the retention sentence with its dropdown, status slot and count.
+// Mockup .row.wrap: the retention sentence with its dropdown and count.
 export const RetentionRow = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',

@@ -15,10 +15,24 @@ const renderStatus = (status: FieldSaveState, onAction = vi.fn()) => {
 }
 
 describe('FieldSaveStatus', () => {
-  it('is an empty, inert slot at rest', () => {
+  it('is empty and inert at rest', () => {
     renderStatus({ state: 'idle' })
     expect(screen.getByRole('status')).toHaveTextContent('')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('takes no space from its row, in every place', () => {
+    const places = ['beside', 'label', 'cell', 'after', 'title'] as const
+    renderWithProviders(
+      <>
+        {places.map((place) => (
+          <FieldSaveStatus key={place} status={{ state: 'saving' }} place={place} />
+        ))}
+      </>,
+    )
+    for (const status of screen.getAllByRole('status')) {
+      expect(status.parentElement).toHaveStyle({ position: 'absolute', pointerEvents: 'none' })
+    }
   })
 
   it('reads the saving state to screen readers', () => {

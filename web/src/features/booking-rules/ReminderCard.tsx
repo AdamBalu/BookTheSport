@@ -20,6 +20,7 @@ export const ReminderCard = ({ form }: { form: RulesForm }) => {
           name="reminderLeadHours"
           label={t('bookingRules.reminder.cellLabel')}
           codec={form.format.hoursBefore}
+          centered={false}
           read={(body) => body.reminderLeadHours}
           write={(body, reminderLeadHours) => ({ ...body, reminderLeadHours })}
         />

@@ -7,16 +7,14 @@ import { CaptionError } from 'src/components/CaptionError'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 
-const { bookingRules, fieldSave, space } = mockupTokens
-const slot = px(fieldSave.slotWidth)
+const { bookingRules, space } = mockupTokens
 
-// Each saving control is followed by its status slot (screen-component-field-save).
 const COLUMNS = {
-  value: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${slot}`,
-  stepper: `minmax(0, 1fr) auto ${slot}`,
-  wide: `minmax(0, 1fr) ${px(bookingRules.wideValueColumn)} ${slot}`,
-  reminder: `minmax(0, 1fr) ${px(bookingRules.reminderColumn)} ${slot}`,
-  tier: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${px(bookingRules.valueColumn)} ${slot} ${px(bookingRules.actionColumn)}`,
+  value: `minmax(0, 1fr) ${px(bookingRules.valueColumn)}`,
+  stepper: 'minmax(0, 1fr) auto',
+  wide: `minmax(0, 1fr) ${px(bookingRules.wideValueColumn)}`,
+  reminder: `minmax(0, 1fr) ${px(bookingRules.reminderColumn)}`,
+  tier: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${px(bookingRules.valueColumn)} ${px(bookingRules.actionColumn)}`,
 } as const
 
 // Mockup .ad-rg: a label and its cells on one grid; `off` dims a row whose rule is off (mockup .ad-off).
@@ -34,10 +32,7 @@ export const RuleRow = styled('div', { shouldForwardProp: (prop) => prop !== 'co
 
 // G-N1-phone: the label takes its own line above the cell, which then fills the row.
 export const ReminderRow = styled(RuleRow)(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: {
-    gridTemplateColumns: `minmax(0, 1fr) ${slot}`,
-    '& > p': { gridColumn: '1 / -1' },
-  },
+  [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }))
 
 // Mockup .ad-rg.cap: the tier table's column names.

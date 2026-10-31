@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getBookingRulesGetQueryKey } from 'src/api/endpoints/booking-rules/booking-rules'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { SectionCard } from 'src/components/SectionCard'
@@ -33,8 +34,8 @@ const applyCheckIn = (form: RulesForm, change: (mode: CheckInMode, selfCheckIn: 
 
 type CheckInCardProps = { form: RulesForm; kiosks: readonly KioskDto[]; offBlocked: boolean }
 
-// "Check-in" (CHK-0, G-K20, AS1): the mode and the toggle each save when they change, their statuses at the end of their
-// rows. The api refuses self check-in under "Vypnuto", so that mode turns it off; the tablets stay paired either way.
+// "Check-in" (CHK-0, G-K20, AS1): the mode and the toggle each save when they change, their statuses in the title and beside
+// the toggle. The api refuses self check-in under "Vypnuto", so that mode turns it off; the tablets stay paired either way.
 // Benefit cards need check-in (G-B13): "Vypnuto" is disabled, and when another session got there first the save is
 // refused, the toast says why and the card returns to what is saved.
 export const CheckInCard = ({ form, kiosks, offBlocked }: CheckInCardProps) => {
@@ -76,7 +77,7 @@ export const CheckInCard = ({ form, kiosks, offBlocked }: CheckInCardProps) => {
       titleRef={titleRef}
       aside={
         <FieldSaveStatus
-          inTitle
+          place="title"
           status={modeSave.status}
           onAction={() => {
             runFieldSaveAction(modeSave.status, { retry: modeSave.retry, fix: () => titleRef.current?.focus() })
@@ -131,27 +132,31 @@ export const CheckInCard = ({ form, kiosks, offBlocked }: CheckInCardProps) => {
             {t('bookingRules.checkIn.self.caption')}
           </Typography>
         </div>
-        <Controller
-          control={control}
-          name="selfCheckIn"
-          render={({ field }) => (
-            <ToggleSwitch
-              checked={field.value}
-              disabled={off}
-              onChange={(_, checked) => {
-                field.onChange(checked)
-                toggleSave.commit(checked)
-              }}
-              slotProps={{ input: { 'aria-label': label, ref: toggleRef } }}
-            />
-          )}
-        />
-        <FieldSaveStatus
-          status={toggleSave.status}
-          onAction={() => {
-            runFieldSaveAction(toggleSave.status, { retry: toggleSave.retry, fix: () => toggleRef.current?.focus() })
-          }}
-        />
+        <FieldSaveAnchor>
+          <Controller
+            control={control}
+            name="selfCheckIn"
+            render={({ field }) => (
+              <ToggleSwitch
+                edge="end"
+                checked={field.value}
+                disabled={off}
+                onChange={(_, checked) => {
+                  field.onChange(checked)
+                  toggleSave.commit(checked)
+                }}
+                slotProps={{ input: { 'aria-label': label, ref: toggleRef } }}
+              />
+            )}
+          />
+          <FieldSaveStatus
+            place="label"
+            status={toggleSave.status}
+            onAction={() => {
+              runFieldSaveAction(toggleSave.status, { retry: toggleSave.retry, fix: () => toggleRef.current?.focus() })
+            }}
+          />
+        </FieldSaveAnchor>
       </RuleRow>
       {off && (
         <Typography variant="caption" component="p">

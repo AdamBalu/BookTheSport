@@ -5,6 +5,7 @@ import { Button, Typography } from '@mui/material'
 
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { CourtIcon, UsersIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -23,7 +24,7 @@ const ICON = { activities: <CourtIcon />, groups: <UsersIcon /> }
 type PayLaterListRowProps = { form: RulesForm; kind: PayLaterKind; options: readonly AppSelectOption[] }
 
 // One pay-later list (G27, AS3): the chosen items as badges and "Upravit"; the dialog's "Použít" saves the list, with
-// the status after "Upravit". The X of a refused list returns to "Upravit".
+// the status beside "Upravit". The X of a refused list returns to "Upravit".
 export const PayLaterListRow = ({ form, kind, options }: PayLaterListRowProps) => {
   const { t } = useTranslation()
   const editRef = useRef<HTMLButtonElement>(null)
@@ -65,27 +66,30 @@ export const PayLaterListRow = ({ form, kind, options }: PayLaterListRowProps) =
                 </Typography>
               )}
             </GrowText>
-            <Button
-              ref={editRef}
-              variant="text"
-              size="small"
-              aria-label={t(`bookingRules.payLater.${kind}.edit`)}
-              onClick={() => {
-                setOpenings(openings + 1)
-                setEditing(true)
-              }}
-            >
-              {t('bookingRules.payLater.editLabel')}
-            </Button>
-            <FieldSaveStatus
-              status={autosave.status}
-              onAction={() => {
-                runFieldSaveAction(autosave.status, {
-                  retry: autosave.retry,
-                  fix: () => editRef.current?.focus(),
-                })
-              }}
-            />
+            <FieldSaveAnchor>
+              <Button
+                ref={editRef}
+                variant="text"
+                size="small"
+                aria-label={t(`bookingRules.payLater.${kind}.edit`)}
+                onClick={() => {
+                  setOpenings(openings + 1)
+                  setEditing(true)
+                }}
+              >
+                {t('bookingRules.payLater.editLabel')}
+              </Button>
+              <FieldSaveStatus
+                place="label"
+                status={autosave.status}
+                onAction={() => {
+                  runFieldSaveAction(autosave.status, {
+                    retry: autosave.retry,
+                    fix: () => editRef.current?.focus(),
+                  })
+                }}
+              />
+            </FieldSaveAnchor>
             {openings > 0 && (
               <PayLaterPickerDialog
                 key={openings}

@@ -58,6 +58,7 @@ export const ProviderCard = ({ provider, activities, checkInOff }: ProviderCardP
         <ProviderAccept>
           <Typography variant="caption">{t('benefitCards.provider.accept')}</Typography>
           <ToggleSwitch
+            edge="end"
             checked={enabled && !checkInOff}
             disabled={checkInOff}
             onChange={(_, checked) => {
@@ -96,6 +97,7 @@ export const ProviderCard = ({ provider, activities, checkInOff }: ProviderCardP
           save={(name) => writes.update({ name })}
           describe={writes.describe}
           cell={WideCell}
+          place="beside"
         />
       </CellRow>
       <CellRow>
