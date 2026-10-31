@@ -4,25 +4,15 @@ import { Button, Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
-import { CheckIcon } from 'src/components/icons/icons'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 
 import { DayRowsSkeleton } from './BookingSkeletons'
 import { Reserved } from './BookingView.styles'
-import { freeRowsOf } from './courtTimes.model'
-import {
-  CourtChip,
-  DayChips,
-  DayHead,
-  DayLine,
-  DayRetry,
-  DayRow,
-  DayRows,
-  DaySection,
-  DayTime,
-} from './DayColumn.styles'
+import { timeRowsOf } from './courtTimes.model'
+import { DayFull, DayHead, DayLine, DayRetry, DayRow, DayRows, DaySection, DayTime } from './DayColumn.styles'
+import { TimeRow } from './TimeRow'
 
 import type { Block } from './timeline.model'
 import type { CourtSurface } from 'src/api/model'
@@ -35,12 +25,26 @@ type DayColumnProps = {
   chosen: readonly Block[]
   limited: boolean
   step: number | null
+  openStart: number | null
+  onOpen: (day: string, start: number | null) => void
   onTap: (day: string, resourceId: string, start: number, courtLimit: number) => void
 }
 
-// One day of screen-booking-timeslots: the start times with a free court, each with those courts. It loads and fails on
-// its own; a closed or full day is one muted line. Until this day's answer it keeps what it showed, then a skeleton.
-export const DayColumn = ({ activityId, day, minutes, surface, chosen, limited, step, onTap }: DayColumnProps) => {
+// One day of screen-booking-timeslots: its start times, each a TimeRow, or "full" when no court is free. It loads and
+// fails on its own; a closed or full day is one muted line. Until this day's answer it keeps what it showed, then a
+// skeleton.
+export const DayColumn = ({
+  activityId,
+  day,
+  minutes,
+  surface,
+  chosen,
+  limited,
+  step,
+  openStart,
+  onOpen,
+  onTap,
+}: DayColumnProps) => {
   const { t, i18n } = useTranslation()
   const id = useId()
   const slots = useBookingAvailabilityGetSlots(
@@ -74,42 +78,33 @@ export const DayColumn = ({ activityId, day, minutes, surface, chosen, limited, 
         </Reserved>
       )
     if (data.state === 'closed') return line(t('booking.slots.closed'))
-    const rows = freeRowsOf(data.rows, data.resources)
-    if (rows.length === 0) return line(t('booking.slots.full'))
+    const rows = timeRowsOf(data.rows, data.resources)
+    if (rows.every(({ courts }) => courts.length === 0)) return line(t('booking.slots.full'))
     return (
       <DayRows step={step} stale={stale} inert={stale}>
-        {rows.map(({ start, end, courts }) => (
-          <DayRow key={start} role="group" aria-label={formatMinute(start)}>
-            <DayTime aria-hidden>{formatMinute(start)}</DayTime>
-            <DayChips>
-              {courts.map((court) => {
-                const inOrder = !stale && chosen.some((block) => block.resourceId === court.id)
-                const on = inOrder && chosen.some((block) => block.resourceId === court.id && block.start === start)
-                return (
-                  <CourtChip
-                    key={court.id}
-                    type="button"
-                    data-resource-id={court.id}
-                    aria-pressed={on}
-                    aria-label={t('booking.slots.courtTime', {
-                      court: court.name,
-                      time: formatMinute(start),
-                      end: formatMinute(end),
-                      day: label,
-                    })}
-                    disabled={limited && !inOrder}
-                    onClick={() => {
-                      onTap(day, court.id, start, data.courtLimit)
-                    }}
-                  >
-                    {on && <CheckIcon />}
-                    {court.name}
-                  </CourtChip>
-                )
-              })}
-            </DayChips>
-          </DayRow>
-        ))}
+        {rows.map((row) =>
+          row.courts.length === 0 ? (
+            <DayRow key={row.start} role="group" aria-label={formatMinute(row.start)} data-resource-ids="">
+              <DayTime aria-hidden>{formatMinute(row.start)}</DayTime>
+              <DayFull>{t('booking.slots.full')}</DayFull>
+            </DayRow>
+          ) : (
+            <TimeRow
+              key={row.start}
+              row={row}
+              dayLabel={label}
+              chosen={stale ? [] : chosen}
+              limited={limited}
+              open={!stale && openStart === row.start}
+              onOpen={(start) => {
+                onOpen(day, start)
+              }}
+              onTap={(resourceId, start) => {
+                onTap(day, resourceId, start, data.courtLimit)
+              }}
+            />
+          ),
+        )}
       </DayRows>
     )
   }

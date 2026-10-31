@@ -9,6 +9,7 @@ import {
   H,
   money,
   quoteOne,
+  revealCourts,
   signInCustomerAt,
   SQUASH,
   squashKurt,
@@ -44,6 +45,7 @@ test.describe('Prices per caller', () => {
 
     const url = bookUrl(SQUASH, date, 'time_slots', '&minutes=60')
     await page.goto(url)
+    await revealCourts(page, '18:00')
     await page
       .getByRole('button', { name: /^Kurt 1, 18:00/ })
       .first()
@@ -55,6 +57,7 @@ test.describe('Prices per caller', () => {
     await expect(page.getByRole('button', { name: 'Přihlásit se a pokračovat' })).toBeVisible()
 
     await signInCustomerAt(page, CUSTOMER, url)
+    await revealCourts(page, '18:00')
     await page
       .getByRole('button', { name: /^Kurt 1, 18:00/ })
       .first()
@@ -71,6 +74,8 @@ test.describe('Prices per caller', () => {
     await expect(page.getByRole('group', { name: 'Volné časy kurtů' })).toBeVisible()
     await expectNoHorizontalScroll(page)
     await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
+    await expect(page.getByRole('button', { name: /volných kurtů,/ }).first()).toBeVisible()
+    await revealCourts(page, '18:00')
     await expect(page.getByRole('button', { name: /^Kurt 6, / }).first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
     await expectNoHorizontalScroll(page)
@@ -122,6 +127,7 @@ test.describe('Day columns in the time slots', () => {
     const customer = await centreClient(request, CUSTOMER, 'jih', options)
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, first, 'time_slots', '&minutes=60'))
+    await revealCourts(column(page, date), '18:00')
     await courtAt(page, date, 2, '18:00').click()
     await courtAt(page, date, 3, '18:00').click()
     await expect(courtAt(page, date, 3, '18:00')).toHaveAttribute('aria-pressed', 'true')
@@ -150,14 +156,18 @@ test.describe('Day columns in the time slots', () => {
     const second = day(9)
     await page.setViewportSize({ width: 1440, height: 900 })
     await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, first, 'time_slots', '&minutes=60'))
+    await revealCourts(column(page, first), '14:00')
     await courtAt(page, first, 1, '14:00').click()
+    await revealCourts(column(page, first), '15:00')
     await courtAt(page, first, 2, '15:00').click()
+    await revealCourts(column(page, first), '16:00')
     await expect(courtAt(page, first, 4, '16:00')).toBeDisabled()
+    await revealCourts(column(page, second), '16:00')
     const other = courtAt(page, second, 4, '16:00')
     await expect(other).toBeEnabled()
     await other.click()
     await expect(other).toHaveAttribute('aria-pressed', 'true')
-    await expect(courtAt(page, first, 1, '14:00')).toHaveAttribute('aria-pressed', 'false')
+    await revealCourts(column(page, first), '16:00')
     await expect(courtAt(page, first, 4, '16:00')).toBeEnabled()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.locator('[data-resource-id][aria-pressed="true"]')).toHaveCount(1)
@@ -169,6 +179,8 @@ test.describe('Day columns in the time slots', () => {
     const page = await context.newPage()
     await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
+    await expectMinTarget(page.getByRole('button', { name: /volných kurtů,/ }).first())
+    await revealCourts(page, '18:00')
     await expectMinTarget(page.getByRole('button', { name: /^Kurt 1, / }).first())
     await expectNoHorizontalScroll(page)
     await context.close()
@@ -219,9 +231,12 @@ test.describe('Free blocks on several courts', () => {
     await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
     await page.setViewportSize({ width: 1600, height: 1000 })
 
+    await revealCourts(page, '17:00')
     await kurtAt(page, 2, '17:00').click()
+    await revealCourts(page, '18:00')
     await kurtAt(page, 2, '18:00').click() // the same court: moves
-    await expect(kurtAt(page, 2, '17:00')).toHaveAttribute('aria-pressed', 'false')
+    await expect(kurtAt(page, 2, '18:00')).toHaveAttribute('aria-pressed', 'true')
+    await expect(kurtAt(page, 2, '17:00')).toHaveCount(0) // nothing chosen there any more: its row closed
     await kurtAt(page, 3, '18:00').click()
     await expect(page.getByText('Kurt 2 · 18:00–19:00', { exact: true })).toBeVisible()
     await expect(page.getByText('Kurt 3 · 18:00–19:00', { exact: true })).toBeVisible()
@@ -242,9 +257,12 @@ test.describe('Free blocks on several courts', () => {
   }) => {
     await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
     await page.setViewportSize({ width: 1600, height: 1000 })
+    await revealCourts(page, '14:00')
     await kurtAt(page, 1, '14:00').click()
+    await revealCourts(page, '15:00')
     await kurtAt(page, 2, '15:00').click()
     await expect(page.getByText('Najednou můžete vybrat nejvýš 2 kurty.')).toBeVisible()
+    await revealCourts(page, '16:00')
     await expect(kurtAt(page, 4, '16:00')).toBeDisabled()
     await expect(kurtAt(page, 1, '16:00')).toBeEnabled()
   })
@@ -379,6 +397,7 @@ test.describe('Who cannot book online', () => {
     await restoringSquash(request, async (admin, provider) => {
       await setEnabled(admin, provider.id, false)
       await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
+      await revealCourts(page, '9:00')
       await page
         .getByRole('button', { name: /^Kurt 1, 9:00/ })
         .first()

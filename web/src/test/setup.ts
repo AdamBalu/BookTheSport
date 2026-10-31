@@ -37,6 +37,8 @@ class ResizeObserverStub {
   disconnect = vi.fn()
 }
 globalThis.ResizeObserver = ResizeObserverStub
+// jsdom has no Web Animations (the time rows' reveal in the booking picker).
+HTMLElement.prototype.animate = () => ({ cancel: vi.fn() }) as unknown as Animation
 // jsdom has no pointer capture (the DayRangePicker's drag captures the pointer on its first square).
 HTMLElement.prototype.setPointerCapture = () => undefined
 

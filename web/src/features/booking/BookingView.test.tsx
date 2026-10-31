@@ -53,6 +53,11 @@ const KURT1_1800 = chipOf(1, '18:00 to 19:00')
 const KURT2_1800 = chipOf(2, '18:00 to 19:00')
 const KURT3_1800 = chipOf(3, '18:00 to 19:00')
 const KURT2_1830 = chipOf(2, '18:30 to 19:30')
+const COUNT_1800 = (date = today()) => `3 free courts, 18:00 to 19:00, ${dayName(date)}`
+const COUNT_1830 = (date = today()) => `2 free courts, 18:30 to 19:30, ${dayName(date)}`
+const reveal = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name }))
+}
 
 // 18:00 on Kurt 1–3, 18:30 on Kurt 2 and 3; Kurt 4 has nothing free. `startsAt` per chip, as the api answers.
 const slotsHandlers = (courtLimit = 4) =>
@@ -153,6 +158,7 @@ describe('BookingView', () => {
     const holds: unknown[] = []
     server.use(...slotsHandlers(), holdHandler(holds))
     renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
     await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
     expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'true')
@@ -176,8 +182,10 @@ describe('BookingView', () => {
     const holds: unknown[] = []
     server.use(...slotsHandlers(), holdHandler(holds))
     renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1830())
     await userEvent.click(await screen.findByRole('button', { name: chipOf(3, '18:30 to 19:30') }))
-    await userEvent.click(screen.getByRole('button', { name: KURT2_1800 }))
+    await reveal(COUNT_1800())
+    await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     const dock = await screen.findByRole('region', { name: 'Your booking' })
     await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText('Checkout page')).toBeInTheDocument()
@@ -192,19 +200,28 @@ describe('BookingView', () => {
     ])
   })
 
-  it('lists only times with a free court and only those courts, and moves or removes a chosen time', async () => {
+  it('counts the free courts of a time, reveals only those courts, and moves or removes a chosen time', async () => {
     server.use(...slotsHandlers())
     renderPicker({ route: slotsRoute })
+    expect(await screen.findByRole('button', { name: COUNT_1800() })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: COUNT_1800() })).toHaveTextContent(/^3 free courts$/)
+    expect(screen.queryByRole('button', { name: /^Kurt \d,/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '18:00' })).toHaveAttribute(
+      'data-resource-ids',
+      `${KURT(1)} ${KURT(2)} ${KURT(3)}`,
+    )
+    await reveal(COUNT_1800())
     const kurt2 = await screen.findByRole('button', { name: KURT2_1800 })
-    expect(screen.queryByRole('button', { name: /^Kurt 1, 18:30/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: '19:00' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('group', { name: '18:30' })).getAllByRole('button')).toHaveLength(2)
+    expect(within(screen.getByRole('group', { name: '18:00' })).getAllByRole('button')).toHaveLength(3)
     expect(kurt2).toHaveTextContent(/^Kurt 2$/)
     expect(kurt2).toHaveAttribute('data-resource-id', KURT(2))
     expect(screen.queryByRole('button', { name: /^Kurt 4,/ })).not.toBeInTheDocument()
     await userEvent.click(kurt2)
+    await reveal(COUNT_1830())
     await userEvent.click(screen.getByRole('button', { name: KURT2_1830 }))
-    expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: KURT2_1830 })).toHaveAttribute('aria-pressed', 'true')
+    })
     const dock = await screen.findByRole('region', { name: 'Your booking' })
     expect(within(dock).getByText('18:30–19:30 · Kurt 2')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: KURT2_1830 }))
@@ -216,10 +233,14 @@ describe('BookingView', () => {
   it('disables the other courts at the court limit and says why in the summary (§18.2)', async () => {
     server.use(...slotsHandlers(2))
     renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
     await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     expect(screen.getByRole('button', { name: KURT1_1800 })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
-    expect(screen.getByRole('button', { name: KURT1_1800 })).toBeDisabled()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: KURT1_1800 })).toBeDisabled()
+    })
+    await reveal(COUNT_1830())
     expect(screen.getByRole('button', { name: KURT2_1830 })).toBeEnabled()
     expect(await screen.findByText('You can choose at most 2 courts at once.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
@@ -229,6 +250,7 @@ describe('BookingView', () => {
   it('moves the only selection to another court with a limit of one', async () => {
     server.use(...slotsHandlers(1))
     renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
     await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
     expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'false')
@@ -604,6 +626,7 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     server.use(...slotsHandlers())
     renderPicker({ route: slotsRoute })
     expect(await screen.findByText('Choose a free time')).toBeInTheDocument()
+    await reveal(COUNT_1800())
     await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Minimise' })).toBeInTheDocument()
@@ -619,7 +642,7 @@ describe('BookingView calendar layouts (55af0ab)', () => {
   })
 })
 
-describe('BookingView day columns (screen-booking-timeslots T1–T10)', () => {
+describe('BookingView day columns (screen-booking-timeslots T1–T20)', () => {
   // The viewport the picker's media queries answer for, with a fine pointer.
   const viewport = (width: number) => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -671,6 +694,7 @@ describe('BookingView day columns (screen-booking-timeslots T1–T10)', () => {
     server.use(holdHandler(holds))
     renderPicker({ route: slotsRoute })
     await column(tomorrow())
+    await reveal(COUNT_1800(tomorrow()))
     await userEvent.click(await screen.findByRole('button', { name: chipOf(2, '18:00 to 19:00', tomorrow()) }))
     await userEvent.click(screen.getByRole('button', { name: chipOf(3, '18:00 to 19:00', tomorrow()) }))
     expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(dayName(today()))
@@ -692,19 +716,114 @@ describe('BookingView day columns (screen-booking-timeslots T1–T10)', () => {
     server.use(...slotsHandlers(2))
     renderPicker({ route: slotsRoute })
     await column(tomorrow())
+    await reveal(COUNT_1800())
     await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     await userEvent.click(screen.getByRole('button', { name: KURT3_1800 }))
-    expect(screen.getByRole('button', { name: KURT1_1800 })).toBeDisabled()
-    const other = screen.getByRole('button', { name: chipOf(1, '18:00 to 19:00', tomorrow()) })
+    expect(await screen.findByRole('button', { name: KURT1_1800 })).toBeDisabled()
+    await reveal(COUNT_1800(tomorrow()))
+    const other = await screen.findByRole('button', { name: chipOf(1, '18:00 to 19:00', tomorrow()) })
     expect(other).toBeEnabled()
     await userEvent.click(other)
-    expect(other).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: KURT2_1800 })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: KURT3_1800 })).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: chipOf(1, '18:00 to 19:00', tomorrow()) })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+    expect(screen.queryByRole('button', { name: KURT2_1800 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: KURT3_1800 })).not.toBeInTheDocument()
     const summary = await screen.findByRole('region', { name: 'Your booking' })
     expect(await within(summary).findByText(/Kurt 1/)).toBeInTheDocument()
     expect(within(summary).queryByText(/Kurt 2/)).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps one row open, except a row holding a chosen court, which stays open', async () => {
+    viewport(1280)
+    renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
+    expect(await screen.findByRole('button', { name: KURT1_1800 })).toBeInTheDocument()
+    await reveal(COUNT_1830())
+    expect(await screen.findByRole('button', { name: KURT2_1830 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: KURT1_1800 })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: COUNT_1800() }))
+    await userEvent.click(await screen.findByRole('button', { name: KURT1_1800 }))
+    await reveal(COUNT_1830())
+    expect(await screen.findByRole('button', { name: KURT2_1830 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toHaveAttribute('aria-pressed', 'true')
+    await reveal(COUNT_1830(tomorrow()))
+    expect(screen.queryByRole('button', { name: KURT2_1830 })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('moves focus to the first court on reveal, and Escape closes the row and returns it', async () => {
+    renderPicker({ route: slotsRoute })
+    const count = await screen.findByRole('button', { name: COUNT_1800() })
+    count.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: KURT1_1800 })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: COUNT_1800() })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: KURT1_1800 })).not.toBeInTheDocument()
+  })
+
+  it('leaves a row holding a chosen court open on Escape', async () => {
+    renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
+    await userEvent.click(await screen.findByRole('button', { name: KURT1_1800 }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows one free court without a count and a full time as muted text', async () => {
+    server.use(
+      ...bookingHandlers({
+        slots: (date, minutes) =>
+          slotsOf(date, minutes, [
+            { resourceIds: [KURT(2)], startsAt: `${date}T18:00:00.000+01:00` },
+            { state: 'taken', startsAt: `${date}T18:30:00.000+01:00` },
+          ]),
+      }),
+    )
+    renderPicker({ route: slotsRoute })
+    const chip = await screen.findByRole('button', { name: KURT2_1800 })
+    expect(chip).toHaveTextContent(/^Kurt 2$/)
+    expect(screen.queryByRole('button', { name: /free court/ })).not.toBeInTheDocument()
+    const full = screen.getAllByRole('group', { name: '18:30' })[0]
+    if (!full) throw new Error('the full row is missing')
+    expect(within(full).getByText('Full')).toBeInTheDocument()
+    expect(within(full).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('disables the count of a time whose every court the limit disables', async () => {
+    server.use(
+      ...bookingHandlers({
+        slots: (date, minutes) => {
+          const slots = slotsOf(
+            date,
+            minutes,
+            [
+              { resourceIds: [KURT(1), KURT(2)], startsAt: `${date}T18:00:00.000+01:00` },
+              { resourceIds: [KURT(1), KURT(3)], startsAt: `${date}T18:30:00.000+01:00` },
+              { resourceIds: [KURT(3), KURT(4)], startsAt: `${date}T19:00:00.000+01:00` },
+            ],
+            2,
+          )
+          return {
+            ...slots,
+            resources: [...slots.resources, { id: KURT(4), name: 'Kurt 4', surface: 'wood', indoor: true }],
+          }
+        },
+      }),
+    )
+    renderPicker({ route: slotsRoute })
+    await reveal(`2 free courts, 18:00 to 19:00, ${dayName(today())}`)
+    await userEvent.click(await screen.findByRole('button', { name: KURT1_1800 }))
+    await userEvent.click(screen.getByRole('button', { name: KURT2_1800 }))
+    expect(
+      await screen.findByRole('button', { name: `2 free courts, 19:00 to 20:00, ${dayName(today())}` }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: COUNT_1830() })).toBeEnabled()
   })
 
   it('keeps a closed and a sold-out day to one muted line while the other columns stay usable', async () => {
@@ -801,7 +920,7 @@ describe('BookingView day switching without a blink', () => {
   })
 
   it.each([
-    ['time slots', slotsRoute, () => screen.findByRole('button', { name: KURT2_1800 })],
+    ['time slots', slotsRoute, () => screen.findByRole('button', { name: COUNT_1800() })],
     ['the calendar', pickerPath(SQUASH_ID), () => screen.findByRole('button', { name: FREE_1830 })],
   ])('never shows a skeleton for a fast answer in %s', async (_, route, loaded) => {
     const seen: boolean[] = []

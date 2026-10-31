@@ -24,6 +24,7 @@ import { Announcement } from './Timeline.styles'
 import { UnbookableDay } from './UnbookableDay'
 import { useCalendarLayout } from './useCalendarLayout'
 import { useDayColumnCount } from './useDayColumnCount'
+import { useOpenRow } from './useOpenRow'
 
 import type { PanelProps } from './panelProps'
 import type { ReactNode } from 'react'
@@ -32,8 +33,8 @@ import type { CourtSurface } from 'src/api/model'
 const ALL_SURFACES = 'all'
 
 // Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then
-// day columns from the chosen date, as many as fit, each listing the times with a free court. One order is one day, so
-// a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
+// day columns from the chosen date, as many as fit, each listing its times. One row is open at a time, and rows holding a
+// chosen court stay open. One order is one day, so a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
 // nothing in the whole range can be booked, the first day's sold-out or closed card stands instead.
 export const TimeSlotsPanel = ({
   activity,
@@ -56,6 +57,7 @@ export const TimeSlotsPanel = ({
       ? params.minutes
       : activity.defaultMinutes
   const surface = params.surface !== null && activity.surfaces.includes(params.surface) ? params.surface : undefined
+  const { openStartOf, openRow } = useOpenRow(`${activity.id} ${String(minutes)} ${surface ?? ''}`)
   const lastDay = addDays(today, activity.horizonDays)
   const days = columnDays(date, count, lastDay)
   const slotsOf = (day: string) =>
@@ -157,6 +159,7 @@ export const TimeSlotsPanel = ({
     const current = untilCommitted.current ?? { day: selectionDay, blocks }
     const next = tapDayChip(current, day, resourceId, start, minutes, dayLimit)
     untilCommitted.current = next
+    openRow(day, start)
     update({ blocks: next.blocks, blocksDate: blocksDateOf(day, next.blocks.length) })
   }
 
@@ -174,6 +177,8 @@ export const TimeSlotsPanel = ({
             chosen={day === selectionDay ? blocks : []}
             limited={limited && day === selectionDay}
             step={settled ? null : index}
+            openStart={openStartOf(day)}
+            onOpen={openRow}
             onTap={tap}
           />
         ))}

@@ -49,14 +49,15 @@ export const tapTime = (
   return others.length >= courtLimit ? [...blocks] : [...others, block]
 }
 
-export type FreeRow = { start: number; end: number; courts: SlotResourceDto[] }
+export type TimeWithCourts = { start: number; end: number; courts: SlotResourceDto[] }
 
-// A day's start times with at least one free court, in time order, each with those courts in display order. Taken times
-// and courts are simply absent.
-export const freeRowsOf = (rows: readonly SlotRowDto[], resources: readonly SlotResourceDto[]): FreeRow[] =>
+// A day's start times in time order, each with its free courts in display order; a full time has none. Past times and
+// times outside the opening hours are absent.
+export const timeRowsOf = (rows: readonly SlotRowDto[], resources: readonly SlotResourceDto[]): TimeWithCourts[] =>
   rows
     .flatMap((row) => row.chips)
     .flatMap(({ state, startsAt, startMinute, endMinute, resourceIds }) => {
+      if (state === 'taken') return [{ start: startMinute, end: endMinute, courts: [] }]
       const courts = resources.filter(({ id }) => resourceIds.includes(id))
       return state === 'free' && startsAt !== null && courts.length > 0
         ? [{ start: startMinute, end: endMinute, courts }]

@@ -1,7 +1,7 @@
 import { addDays, type CentreClient, centreInstant, centreToday, SEED } from './catalogue.ts'
 import { centreUrl, signInThroughKeycloak } from './stack.ts'
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 // Customer booking (docs/superpowers/specs/2026-10-30-customer-booking-design.md, §18 multi-court) on the real stack.
 // Seed: api `npm run seed` (design §10). The seed fills D+1 and D+2 and test-customer's own D+3, D+4 and D+6 bookings;
@@ -32,6 +32,14 @@ export const signInCustomerAt = async (page: Page, user: string, url: string) =>
   await signInThroughKeycloak(page, user)
   await page.waitForURL(/\/bookings$/)
   await page.goto(url)
+}
+
+// Časy: a time's courts are behind its count button, unless one court is free. Opens the row when it is closed.
+export const revealCourts = async (scope: Page | Locator, time: string) => {
+  const row = scope.getByRole('group', { name: time, exact: true }).first()
+  await row.getByRole('button').first().waitFor()
+  const count = row.getByRole('button', { expanded: false })
+  if ((await count.count()) > 0) await count.click()
 }
 
 // The calendar cell of a free half hour on a court ("Volno 18:00, Kurt 1").

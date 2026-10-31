@@ -1953,7 +1953,11 @@
       "surfaceAll": "Všechny povrchy",
       "full": "Plno",
       "closed": "Zavřeno",
-      "courtTime": "{{court}}, {{time}} až {{end}}, {{day}}"
+      "courtTime": "{{court}}, {{time}} až {{end}}, {{day}}",
+      "courtsAt": "{{courts}}, {{time}} až {{end}}, {{day}}",
+      "freeCourts_one": "{{count}} volný kurt",
+      "freeCourts_few": "{{count}} volné kurty",
+      "freeCourts_other": "{{count}} volných kurtů"
     },
     "summary": {
       "title": "Vaše rezervace",

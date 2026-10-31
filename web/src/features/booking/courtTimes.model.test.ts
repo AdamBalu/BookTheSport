@@ -1,4 +1,4 @@
-import { atCourtLimit, courtTimesOf, freeRowsOf, pickedTimes, tapDayChip, tapTime } from './courtTimes.model'
+import { atCourtLimit, courtTimesOf, pickedTimes, tapDayChip, tapTime, timeRowsOf } from './courtTimes.model'
 import { columnDays, columnsFrom, firstColumn, neighbourDays, prefetchDays } from './dayColumns.model'
 
 import type { SlotChipDto, SlotResourceDto, SlotRowDto } from 'src/api/model'
@@ -28,9 +28,9 @@ describe('courtTimesOf', () => {
   })
 })
 
-describe('freeRowsOf', () => {
-  it('keeps only free times with a known court, with those courts in display order', () => {
-    const rowsOut = freeRowsOf(
+describe('timeRowsOf', () => {
+  it('keeps free times with a known court, those courts in display order, and a full time with none', () => {
+    const rowsOut = timeRowsOf(
       [
         { chips: [chip(1110, ['b', 'a']), chip(1080, ['b']), chip(1140, [], 'taken'), chip(1170, ['x'])] },
       ] as SlotRowDto[],
@@ -39,6 +39,7 @@ describe('freeRowsOf', () => {
     expect(rowsOut.map(({ start, courts }) => [start, courts.map(({ id }) => id)])).toEqual([
       [1080, ['b']],
       [1110, ['a', 'b']],
+      [1140, []],
     ])
   })
 })

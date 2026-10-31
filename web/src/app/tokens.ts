@@ -286,7 +286,6 @@ export const mockupTokens = {
     dayChipHeight: 30,
     dayChipRadius: 8,
     dayChipGap: 4,
-    dayChipSkeleton: 56,
     // What stays on screen while the next day loads: untouched for a quick answer, a faint dim after this long.
     staleOpacity: 0.6,
     staleDimAfter: 120,

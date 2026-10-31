@@ -1,5 +1,5 @@
 import { Typography } from '@mui/material'
-import { type CSSObject, styled } from '@mui/material/styles'
+import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
 import { motion, ms, pressable, staggeredEnter, trackHover } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
@@ -10,6 +10,7 @@ import { COURT_LIT } from './courtHighlight'
 const { booking, space, type } = mockupTokens
 
 const FINE = '@media (pointer: fine)'
+const HOVER = '@media (hover: hover)'
 
 // What stays on screen until the next day's answer is dimmed only when it takes a moment, so a quick one shows no change
 // of tone at all.
@@ -63,7 +64,7 @@ export const DayRows = styled('div', { shouldForwardProp: (prop) => prop !== 'st
   stale: boolean
 }>(({ step, stale }) => ({ ...dimmed(stale), ...(step !== null && staggeredEnter(step)) }))
 
-// Mockup .dc-row: the time, then its free courts, wrapping inside the row.
+// Mockup .dc-row: the time, then its count button or its free courts, wrapping inside the row.
 export const DayRow = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: `${px(booking.dayTimeColumn)} minmax(0, 1fr)`,
@@ -80,6 +81,9 @@ export const DayTime = styled('span')(({ theme }) => ({
   [FINE]: { lineHeight: px(booking.dayChipHeight) },
 }))
 
+// What a time shows beside it; useRowReveal eases its height when the content swaps.
+export const RowSlot = styled('div')({ minWidth: 0 })
+
 export const DayChips = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
@@ -88,14 +92,12 @@ export const DayChips = styled('div')(({ theme }) => ({
   [FINE]: { gap: theme.spacing(booking.dayChipGap / 2) },
 }))
 
-// Mockup .dc-chip: 44 px on touch, smaller under a fine pointer, as the calendar's cells; the accent and check when
-// chosen, faded at the court limit. A plain button: a wide screen draws hundreds of these on every tap.
-export const CourtChip = styled('button')(({ theme }) => ({
-  display: 'inline-flex',
+// What a chip and the count button share: 44 px on touch, smaller under a fine pointer, as the calendar's cells; faded at
+// the court limit. A plain button: a wide screen draws hundreds of these.
+const rowButton = (theme: Theme): CSSObject => ({
   alignItems: 'center',
-  gap: theme.spacing(1),
   minWidth: 0,
-  height: tokens.space.minTarget,
+  minHeight: tokens.space.minTarget,
   padding: theme.spacing(0, 6),
   border: 'none',
   borderRadius: booking.timeRadius,
@@ -104,26 +106,53 @@ export const CourtChip = styled('button')(({ theme }) => ({
   fontSize: theme.typography.caption.fontSize,
   fontWeight: type.segment.weight,
   color: theme.vars.palette.text.primary,
-  overflowWrap: 'anywhere',
   cursor: 'pointer',
   outline: `${px(space.focusRing)} solid var(${COURT_LIT}, transparent)`,
   outlineOffset: px(space.hairline),
   ...pressable(),
   ...trackHover('box-shadow'),
-  '&:hover': { boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.primary.main}` },
+  [HOVER]: { '&:hover': { boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.primary.main}` } },
   '& svg': { flex: 'none', fontSize: booking.timeCheck },
+  '&:disabled': { opacity: space.disabledOpacity, cursor: 'default', boxShadow: 'none' },
+  [FINE]: {
+    minHeight: booking.dayChipHeight,
+    padding: theme.spacing(0, 4),
+    borderRadius: booking.dayChipRadius,
+  },
+  ...focusRing(theme),
+})
+
+// Mockup .dc-count: as wide as the row, a time's free courts behind one tap.
+export const CountButton = styled('button')(({ theme }) => ({
+  ...rowButton(theme),
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: theme.spacing(2),
+  width: '100%',
+  whiteSpace: 'nowrap',
+  '& svg': { flex: 'none', fontSize: booking.timeCheck, color: theme.vars.palette.text.secondary },
+}))
+
+// Mockup .dc-chip: the accent and check when chosen. A long name wraps inside it.
+export const CourtChip = styled('button')(({ theme }) => ({
+  ...rowButton(theme),
+  display: 'inline-flex',
+  gap: theme.spacing(1),
+  overflowWrap: 'anywhere',
   '&[aria-pressed="true"], &[aria-pressed="true"]:hover': {
     backgroundColor: theme.vars.palette.primary.main,
     color: theme.vars.palette.primary.contrastText,
     boxShadow: 'none',
   },
-  '&:disabled': { opacity: space.disabledOpacity, cursor: 'default', boxShadow: 'none' },
-  [FINE]: {
-    height: booking.dayChipHeight,
-    padding: theme.spacing(0, 4),
-    borderRadius: booking.dayChipRadius,
-  },
-  ...focusRing(theme),
+}))
+
+// Mockup .dc-full: lined up with the count buttons' text, muted, nothing to tap.
+export const DayFull = styled('span')(({ theme }) => ({
+  paddingLeft: theme.spacing(6),
+  fontSize: theme.typography.caption.fontSize,
+  lineHeight: px(tokens.space.minTarget),
+  color: theme.vars.palette.text.secondary,
+  [FINE]: { paddingLeft: theme.spacing(4), lineHeight: px(booking.dayChipHeight) },
 }))
 
 // Mockup .dc-line: a closed or sold-out day.

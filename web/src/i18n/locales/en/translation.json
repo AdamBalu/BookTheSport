@@ -1905,7 +1905,10 @@
       "surfaceAll": "All surfaces",
       "full": "Full",
       "closed": "Closed",
-      "courtTime": "{{court}}, {{time}} to {{end}}, {{day}}"
+      "courtTime": "{{court}}, {{time}} to {{end}}, {{day}}",
+      "courtsAt": "{{courts}}, {{time}} to {{end}}, {{day}}",
+      "freeCourts_one": "{{count}} free court",
+      "freeCourts_other": "{{count}} free courts"
     },
     "summary": {
       "title": "Your booking",
