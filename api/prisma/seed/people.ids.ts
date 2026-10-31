@@ -65,3 +65,25 @@ export const RECEPTION_IDS = {
   karelMonday: 'bec00000-0000-4000-8000-000000010001',
   liveHold: 'bec00000-0000-4000-8000-000000010002',
 } as const
+
+/**
+ * Fixed ids of the check-in seed (check-in design §9 and plan P1, written by `check-in.seed.ts`): its desk profiles, the
+ * jih scenarios K1–K6 (K4 is one order of two courts), the sever scenarios S1–S3 and jih's seeded kiosk.
+ */
+export const CHECK_IN_IDS = {
+  vojtechBenes: 'c2000000-0000-4000-8000-000000000501',
+  filipNovotny: 'c2000000-0000-4000-8000-000000000502',
+  lenkaMarkova: 'c2000000-0000-4000-8000-000000000503',
+  annaHorvathova: 'c2000000-0000-4000-8000-000000000504',
+  k1: 'bec10000-0000-4000-8000-000000000001',
+  k2: 'bec10000-0000-4000-8000-000000000002',
+  k3: 'bec10000-0000-4000-8000-000000000003',
+  k4Kurt3: 'bec10000-0000-4000-8000-000000000004',
+  k4Kurt4: 'bec10000-0000-4000-8000-000000000005',
+  k5: 'bec10000-0000-4000-8000-000000000006',
+  k6: 'bec10000-0000-4000-8000-000000000007',
+  s1: 'bec10000-0000-4000-8000-000000000101',
+  s2: 'bec10000-0000-4000-8000-000000000102',
+  s3: 'bec10000-0000-4000-8000-000000000103',
+  kiosk: 'ce000000-0000-4000-8000-000000000001',
+} as const

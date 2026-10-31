@@ -8,6 +8,7 @@ import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prism
 import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
+import { seedCheckIn } from './check-in.seed'
 import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
 import { seedPricing } from './pricing.seed'
@@ -64,6 +65,7 @@ async function seed(): Promise<void> {
     await seedBookings(client)
     await seedCustomers(client)
     await seedReception(client)
+    await seedCheckIn(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -137,6 +139,8 @@ async function seed(): Promise<void> {
       ),
       booking_event: await countPerCentre(client, (tx, centreId) => tx.bookingEvent.count({ where: { centreId } })),
       booking_watch: await countPerCentre(client, (tx, centreId) => tx.bookingWatch.count({ where: { centreId } })),
+      checkin_attendance: await countPerCentre(client, (tx, centreId) => tx.attendance.count({ where: { centreId } })),
+      checkin_kiosk: await countPerCentre(client, (tx, centreId) => tx.checkInKiosk.count({ where: { centreId } })),
       notification_outbox: await countPerCentre(client, (tx, centreId) =>
         tx.notificationOutbox.count({ where: { centreId } }),
       ),

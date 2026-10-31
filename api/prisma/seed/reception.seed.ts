@@ -132,17 +132,20 @@ const WEEK: readonly [day: number, from: number][] = [
   [6, H(10)],
 ]
 /** Tenis Kurt 1 (outdoor clay) has no seeded list from October to April: 400 Kč an hour, as the winter list's day rate. */
-const TENIS_UNLISTED_HOURLY_MINOR = 40_000
+export const TENIS_UNLISTED_HOURLY_MINOR = 40_000
 /** The live hold is one hour; with no free Squash slot left today it is tomorrow 8:00 on Kurt 6. */
 const HOLD_MINUTES = 60
 const SLOT_MINUTES = 30
 const HOLD_FALLBACK = { court: 6, from: H(8) }
 
+/** The morning bookings, which the check-in seed gives attendance once they are stored `checked_in`. */
+export const MORNING_BOOKING_IDS: readonly string[] = MORNING.map((_, n) => id(6, n))
+
 const ownedIds = (): string[] => [
   R.karelMonday,
   R.liveHold,
   ...AFTERNOON.map((_, n) => id(5, n)),
-  ...MORNING.map((_, n) => id(6, n)),
+  ...MORNING_BOOKING_IDS,
   ...WEEK.map((_, n) => id(7, n)),
 ]
 
@@ -306,6 +309,22 @@ async function holdSeed(tx: Tx, ctx: Context, day: readonly BookingSeed[]): Prom
   }
 }
 
+/** Restores what a QE merge, block, lift or trust change touched on a seed's desk profiles. */
+export async function resetDeskProfiles(tx: Tx, profileIds: readonly string[]): Promise<void> {
+  await tx.customerProfile.updateMany({
+    where: { id: { in: [...profileIds] } },
+    data: {
+      mergedIntoId: null,
+      mergedAt: null,
+      blockedAt: null,
+      blockReason: null,
+      blockedByStaffId: null,
+      trustedPayLater: false,
+      bookingLimitLiftedAt: null,
+    },
+  })
+}
+
 /** CAL-2: Eva Svobodová's second note by test-reception, newer than the customers seed's "Preferuje kurt 6". */
 async function seedCashNote(tx: Tx, centreId: string, authorStaffId: string, now: Date): Promise<void> {
   const values = {
@@ -342,18 +361,10 @@ export async function seedReception(client: ExtendedPrismaClient): Promise<void>
     centreId,
     async (tx) => {
       for (const profile of DESK_PROFILES) await seedDeskProfile(tx, centreId, profile)
-      await tx.customerProfile.updateMany({
-        where: { id: { in: DESK_PROFILES.map((p) => p.id) } },
-        data: {
-          mergedIntoId: null,
-          mergedAt: null,
-          blockedAt: null,
-          blockReason: null,
-          blockedByStaffId: null,
-          trustedPayLater: false,
-          bookingLimitLiftedAt: null,
-        },
-      })
+      await resetDeskProfiles(
+        tx,
+        DESK_PROFILES.map((p) => p.id),
+      )
       const court = await courtLookup(tx)
       const ctx: Context = {
         today: todayIn(centre.timezone, now),

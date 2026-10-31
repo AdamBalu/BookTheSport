@@ -38,7 +38,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { linesFromQuote, OrderLineDraft } from '../../src/sales/orders/order-lines'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { TEST_IDENTITIES } from './identities.seed'
+import { TEST_IDENTITIES, TestUsername } from './identities.seed'
 import { PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -235,11 +235,20 @@ function subtract(range: { from: number; to: number }, holes: readonly { from: n
   return parts.sort((a, b) => a.from - b.from)
 }
 
-/** The jih-wide hours of a local date: a public holiday's own hours (null: closed), else the schedule in force. */
-export async function openRange(tx: Tx, date: LocalDate): Promise<{ from: number; to: number } | null> {
+/**
+ * The centre-wide hours of a local date: a public holiday's own hours (null: closed), else the schedule in force. Pass
+ * `centreId` where it matters: the dev seed's owner is a superuser, which row level security does not filter.
+ */
+export async function openRange(
+  tx: Tx,
+  date: LocalDate,
+  centreId?: string,
+): Promise<{ from: number; to: number } | null> {
   const day = fromLocalDate(date)
+  const centre = centreId === undefined ? {} : { centreId }
   const holiday = await tx.openingException.findFirst({
     where: {
+      ...centre,
       resourceId: null,
       kind: OpeningExceptionKind.public_holiday,
       dateFrom: { lte: day },
@@ -253,7 +262,7 @@ export async function openRange(tx: Tx, date: LocalDate): Promise<{ from: number
       : { from: holiday.opensMinute, to: holiday.closesMinute }
   }
   const schedule = await tx.openingSchedule.findFirst({
-    where: { resourceId: null, validFrom: { lte: day } },
+    where: { ...centre, resourceId: null, validFrom: { lte: day } },
     orderBy: { validFrom: 'desc' },
     select: { hours: { where: { weekday: weekdayOf(date) }, select: { opensMinute: true, closesMinute: true } } },
   })
@@ -261,10 +270,11 @@ export async function openRange(tx: Tx, date: LocalDate): Promise<{ from: number
   return hours ? { from: hours.opensMinute, to: hours.closesMinute } : null
 }
 
-async function isHoliday(tx: Tx, date: LocalDate): Promise<boolean> {
+async function isHoliday(tx: Tx, date: LocalDate, centreId?: string): Promise<boolean> {
   const day = fromLocalDate(date)
   const count = await tx.openingException.count({
     where: {
+      ...(centreId === undefined ? {} : { centreId }),
       resourceId: null,
       kind: OpeningExceptionKind.public_holiday,
       dateFrom: { lte: day },
@@ -550,7 +560,7 @@ async function pricingConfig(
   const day = fromLocalDate(seed.date)
   const activity = await tx.activity.findUniqueOrThrow({
     where: { id: seed.activityId },
-    select: { slotMinutes: true },
+    select: { slotMinutes: true, centreId: true },
   })
   const resource = await tx.resource.findUniqueOrThrow({
     where: { id: seed.resourceId },
@@ -611,6 +621,7 @@ async function pricingConfig(
     })),
   }))
   const groups = await tx.customerGroup.findMany({
+    where: { centreId: activity.centreId },
     select: { id: true, sortOrder: true, joinRule: true },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   })
@@ -631,7 +642,7 @@ async function pricingConfig(
       currency: lookups.currency,
       activity: { id: seed.activityId, slotMinutes: activity.slotMinutes },
       resource,
-      publicHolidays: new Set((await isHoliday(tx, seed.date)) ? [seed.date] : []),
+      publicHolidays: new Set((await isHoliday(tx, seed.date, activity.centreId)) ? [seed.date] : []),
       priceLists,
       groups: groups.map((g) => ({
         id: g.id,
@@ -1023,14 +1034,18 @@ export async function courtLookup(tx: Tx): Promise<Lookups['courts']> {
   }
 }
 
-/** test-reception and the seeds' profiles with their accounts and self persons. */
-export async function loadActors(tx: Tx, seeds: readonly BookingSeed[]): Promise<Actors> {
+/** The centre's reception (test-reception at jih) and the seeds' profiles with their accounts and self persons. */
+export async function loadActors(
+  tx: Tx,
+  seeds: readonly BookingSeed[],
+  receptionist: TestUsername = 'test-reception',
+): Promise<Actors> {
   const profiles = await tx.customerProfile.findMany({
     where: { id: { in: [...new Set(seeds.map((s) => s.profileId))] } },
     select: { id: true, userAccountId: true, people: { where: { relation: 'self' }, select: { id: true } } },
   })
   const reception = await tx.staffMember.findFirstOrThrow({
-    where: { userAccount: { keycloakSubject: TEST_IDENTITIES['test-reception'].subject } },
+    where: { userAccount: { keycloakSubject: TEST_IDENTITIES[receptionist].subject } },
     select: { id: true, userAccountId: true },
   })
   return {
@@ -1048,8 +1063,8 @@ export async function loadActors(tx: Tx, seeds: readonly BookingSeed[]): Promise
 /**
  * Writes a seed's bookings by fixed id (`owned`; `orderIdOf` names each booking's order): every owned booking first
  * leaves the overlap constraint, so rows that moved with the clock never collide; an active booking the seed did not
- * write that overlaps one is cancelled (`cancelOverlapping`); the owned events, participants, lines and due parts are
- * replaced, so a move, a cancellation or a no-show is undone (revision 0 only); owned bookings this run does not write
+ * write that overlaps one is cancelled (`cancelOverlapping`); the owned attendance, events, participants, lines and due parts are
+ * replaced, so a move, a check-in, a cancellation or a no-show is undone (revision 0 only); owned bookings this run does not write
  * (another weekday, other hours) are removed with their orders.
  */
 export async function writeBookings(
@@ -1068,6 +1083,8 @@ export async function writeBookings(
 `)
 
   const ownedOrderIds = owned.map(orderIdOf)
+  // Live and undone alike: a soft-deleted row still holds its booking, and a live one would refuse the next check-in.
+  await tx.attendance.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.bookingEvent.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.bookingParticipant.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.orderLine.deleteMany({

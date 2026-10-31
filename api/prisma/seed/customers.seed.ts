@@ -506,6 +506,7 @@ async function seedCustomerBookings(tx: Tx, ctx: Context): Promise<void> {
       process.stderr.write(`Seed: cancelled booking ${clash.id}, which overlapped a seeded customer booking.\n`)
     }
   }
+  await tx.attendance.deleteMany({ where: { bookingId: { in: [...BOOKING_IDS] } } })
   await tx.bookingEvent.deleteMany({ where: { bookingId: { in: [...BOOKING_IDS] } } })
   await tx.bookingParticipant.deleteMany({ where: { bookingId: { in: [...BOOKING_IDS] } } })
   await tx.orderLine.deleteMany({ where: { orderId: { in: [...ORDER_IDS] } } })
