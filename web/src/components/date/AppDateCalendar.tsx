@@ -6,6 +6,7 @@ import { DateCalendar } from '@mui/x-date-pickers/DateCalendar'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 
 import { trackHover } from 'src/app/motion'
+import { px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { centreToday, DAY_MONTH_YEAR } from 'src/utils/localTime'
 
@@ -29,6 +30,14 @@ const Calendar = styled(DateCalendar)(({ theme }) => ({
     margin: 0,
   },
   '& .MuiDayCalendar-monthContainer': { display: 'flex', flexDirection: 'column', gap: space.dayGap },
+  '& .MuiDayCalendar-weekContainer': { borderRadius: space.dayRadius, ...trackHover('background-color') },
+  '& .MuiDayCalendar-weekContainer:has([data-week-band="preview"])': {
+    backgroundColor: theme.vars.palette.accentTint,
+  },
+  '& .MuiDayCalendar-weekContainer:has([data-week-band="chosen"])': {
+    backgroundColor: theme.vars.palette.accentTint,
+    boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.accentInk}`,
+  },
   '& .MuiDayCalendar-weekDayLabel': {
     ...theme.typography.weekday,
     width: 'auto',
@@ -72,6 +81,7 @@ type AppDateCalendarProps = {
   referenceDate?: Dayjs
   onMonthChange?: (month: Dayjs) => void
   yearless?: boolean
+  showOutsideDays?: boolean
 }
 
 // The days are zone-free wall-clock dates; only today (and so the past) is the centre's.
@@ -96,6 +106,7 @@ export const AppDateCalendar = ({
   referenceDate,
   onMonthChange,
   yearless = false,
+  showOutsideDays,
 }: AppDateCalendarProps) => {
   const { i18n } = useTranslation()
   // The calendar moves to its value's month whenever the value's identity changes: a new object on every render would
@@ -119,6 +130,7 @@ export const AppDateCalendar = ({
           openTo="day"
           monthsPerRow={MONTHS_PER_ROW}
           reduceAnimations
+          showDaysOutsideCurrentMonth={showOutsideDays}
           slots={{ calendarHeader: CalendarHeader, day: CalendarDay }}
           dayOfWeekFormatter={(day) => formatWeekday(day, i18n.language)}
           onChange={(day, selection) => {

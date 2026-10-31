@@ -108,7 +108,7 @@ export const WeekView = ({
   return (
     <>
       <CalendarDateRow
-        title={<DayTitlePicker title={title} date={date} onChange={go} />}
+        title={<DayTitlePicker week title={title} date={date} onChange={go} />}
         labels={{
           prev: t('receptionCalendar.prevWeek'),
           next: t('receptionCalendar.nextWeek'),

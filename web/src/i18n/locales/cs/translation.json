@@ -3126,6 +3126,7 @@
     "today": "Dnes",
     "thisWeek": "Tento týden",
     "pickDay": "Vybrat den: {{date}}",
+    "pickWeek": "Vybrat týden: {{date}}",
     "weekTitle": "{{from}} – {{to}}",
     "activity": "Sport",
     "resource": "Kurt",

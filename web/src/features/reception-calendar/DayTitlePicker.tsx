@@ -7,17 +7,18 @@ import { AppDateCalendar } from 'src/components/date/AppDateCalendar'
 import { PopoverCalendar } from 'src/components/date/AvailabilityDatePicker.styles'
 import { isoDate } from 'src/components/date/dateFormat'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
+import { WeekDateCalendar } from 'src/components/date/WeekDateCalendar'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { SurfaceTrigger } from 'src/components/surface/SurfaceTrigger'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
-type DayTitlePickerProps = { title: string; date: string; onChange: (date: string) => void }
+type DayTitlePickerProps = { title: string; date: string; onChange: (date: string) => void; week?: boolean }
 
 const noDecoration = () => ({})
 
 // G-R7: the date title opens the staff date picker: no booking horizon, past days are ordinary days (reception looks
 // back), today ringed; a pick, Esc or a click outside closes it.
-export const DayTitlePicker = ({ title, date, onChange }: DayTitlePickerProps) => {
+export const DayTitlePicker = ({ title, date, onChange, week = false }: DayTitlePickerProps) => {
   const { t } = useTranslation()
   const { timezone } = useCentre()
   const sheet = useSheetLayout()
@@ -34,19 +35,17 @@ export const DayTitlePicker = ({ title, date, onChange }: DayTitlePickerProps) =
     onChange(isoDate(day))
     close()
   }
-  const calendar = (
-    <AppDateCalendar
-      value={sheet ? pending : dayjs(date)}
-      onChange={pick}
-      decorate={noDecoration}
-      timezone={timezone}
-    />
+  const value = sheet ? pending : dayjs(date)
+  const calendar = week ? (
+    <WeekDateCalendar value={value} onChange={pick} timezone={timezone} />
+  ) : (
+    <AppDateCalendar value={value} onChange={pick} decorate={noDecoration} timezone={timezone} />
   )
   return (
     <>
       <SurfaceTrigger
         aria-haspopup="dialog"
-        aria-label={t('receptionCalendar.pickDay', { date: title })}
+        aria-label={t(week ? 'receptionCalendar.pickWeek' : 'receptionCalendar.pickDay', { date: title })}
         expanded={anchorEl !== null}
         text={
           <Typography variant="h2" component="span">

@@ -63,27 +63,41 @@ const Day = styled(PickerDay)(({ theme }) => ({
   },
   '&[data-range="start"]': { borderRadius: `${px(space.dayRadius)} 0 0 ${px(space.dayRadius)}` },
   '&[data-range="end"]': { borderRadius: `0 ${px(space.dayRadius)} ${px(space.dayRadius)} 0` },
+  '&.MuiPickerDay-dayOutsideMonth': { color: theme.vars.palette.text.secondary },
+  // The band itself is the week's row (AppDateCalendar), so it runs unbroken across the gaps and any faded day.
+  '&[data-week-band], &[data-week-band].Mui-selected': {
+    backgroundColor: 'transparent',
+    color: theme.vars.palette.accentStrong,
+    '&:hover, &:focus': { backgroundColor: 'transparent' },
+    '&[aria-current="date"]': { boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.text.primary}` },
+    '&.Mui-disabled': { color: theme.vars.palette.text.secondary, opacity: space.pastOpacity },
+  },
 }))
 
 export const CalendarDay = (props: PickerDayProps) => {
   const { t, i18n } = useTranslation()
   const decorate = use(DayDecorationContext)
   const { day } = props
-  const { range, today = props.today, ...decoration } = decorate(day)
+  const { range, today = props.today, week, weekBand, ...decoration } = decorate(day)
+  const selected = weekBand === 'chosen' || props.selected
   const availability = props.disabled ? undefined : decoration.availability
   const label = formatDayLabel(day, i18n.language)
   const ariaLabel = availability
     ? t(availability === 'free' ? 'components.date.dayFree' : 'components.date.daySoldOut', { day: label })
     : label
-  if (props.outsideCurrentMonth) return <Day {...props} />
+  if (props.outsideCurrentMonth && !props.showDaysOutsideCurrentMonth) return <Day {...props} />
   return (
     <Day
       {...props}
+      selected={selected}
+      aria-selected={selected}
       today={today}
       aria-current={today ? 'date' : undefined}
       aria-label={ariaLabel}
       data-availability={availability}
       data-range={range}
+      data-week={week}
+      data-week-band={weekBand}
     >
       {day.date()}
       {'availability' in decoration && <span className="dot" />}

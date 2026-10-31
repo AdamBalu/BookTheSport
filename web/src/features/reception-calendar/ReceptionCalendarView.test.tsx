@@ -585,6 +585,26 @@ describe('the week', () => {
     expect(within(grid).getAllByText('Closed')).toHaveLength(2)
   })
 
+  it('picks a whole week in the week view: the week across the month is whole, and the picker closes', async () => {
+    mockViewport('desktop')
+    useStaff()
+    server.use(...calendarHandlers({ week: () => weekOf([]) }))
+    const user = userEvent.setup()
+    renderCalendar(route)
+
+    await screen.findByRole('group', { name: 'Week schedule: Kurt 1' })
+    await user.click(screen.getByRole('button', { name: /^Pick a week/ }))
+    await user.hover(await screen.findByRole('gridcell', { name: '20 October' }))
+    expect(screen.getByRole('gridcell', { name: '1 November' })).toHaveAttribute('data-week-band', 'chosen')
+    expect(screen.getByRole('gridcell', { name: '25 October' })).toHaveAttribute('data-week-band', 'preview')
+    await user.click(screen.getByRole('gridcell', { name: '20 October' }))
+
+    expect(screen.getByTestId('search')).toHaveTextContent('date=2026-10-20')
+    await waitFor(() => {
+      expect(screen.queryByRole('gridcell', { name: '20 October' })).not.toBeInTheDocument()
+    })
+  })
+
   it('switches between Den and Týden, keeping the day', async () => {
     useStaff()
     server.use(...calendarHandlers())

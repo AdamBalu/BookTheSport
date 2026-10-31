@@ -3033,6 +3033,7 @@
     "today": "Today",
     "thisWeek": "This week",
     "pickDay": "Pick a day: {{date}}",
+    "pickWeek": "Pick a week: {{date}}",
     "weekTitle": "{{from}} – {{to}}",
     "activity": "Sport",
     "resource": "Court",
