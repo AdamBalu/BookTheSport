@@ -1,8 +1,10 @@
 import { getI18n } from 'react-i18next'
+import { type InitialEntry, Link, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { AuditAction } from 'src/api/model'
+import { ADMIN_AUDIT_LOG_ROUTE } from 'src/app/routes'
 import cs from 'src/i18n/locales/cs/translation.json'
 import en from 'src/i18n/locales/en/translation.json'
 import { freezeDate } from 'src/test/clock'
@@ -307,6 +309,197 @@ describe('AuditLogView', () => {
 
     expect(await screen.findByRole('status', {}, { timeout: 2000 })).toHaveTextContent('Loading records')
     expect(screen.getByRole('columnheader', { name: 'Action' })).toBeInTheDocument()
+  })
+
+  describe('coming back from a row', () => {
+    const pagedAnswer = (params: URLSearchParams): AuditAnswer => {
+      if (params.get('category') === 'money') return { rows: [waiverRow], total: 1 }
+      const pageRows = [priceRow, roleRow, settingsRow]
+      return { rows: [pageRows[Number(params.get('pageNumber'))] ?? priceRow], total: 130 }
+    }
+
+    const Elsewhere = () => {
+      const navigate = useNavigate()
+      return (
+        <button
+          onClick={() => {
+            void navigate(-1)
+          }}
+        >
+          Go back
+        </button>
+      )
+    }
+
+    const Url = () => {
+      const { pathname, search, hash } = useLocation()
+      return <output aria-label="url">{`${pathname}${search}${hash}`}</output>
+    }
+
+    const renderInRoutes = (
+      route: InitialEntry = ADMIN_AUDIT_LOG_ROUTE,
+      answer: (params: URLSearchParams) => AuditAnswer = pagedAnswer,
+    ) => {
+      const requests: URLSearchParams[] = []
+      server.use(
+        auditActorsHandler(),
+        auditLogHandler(answer, (params) => requests.push(params)),
+        searchHandler(() => ({ total: 1, items: [hit('317', { firstName: 'Jana', lastName: 'Nováková' })] })),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(
+        <>
+          <Link to={ADMIN_AUDIT_LOG_ROUTE}>Nav to the log</Link>
+          <Url />
+          <Routes>
+            <Route path={ADMIN_AUDIT_LOG_ROUTE} element={<AuditLogView />} />
+            <Route path="*" element={<Elsewhere />} />
+          </Routes>
+        </>,
+        { route },
+      )
+      return { user, requests }
+    }
+
+    const pickCustomer = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(screen.getByPlaceholderText('Search for a customer'), 'nova')
+      await user.click(await screen.findByRole('option', { name: /Nováková/ }))
+      await screen.findByRole('textbox', { name: 'Customer' })
+    }
+
+    const place = (fields: Record<string, unknown>) => ({
+      pathname: ADMIN_AUDIT_LOG_ROUTE,
+      state: {
+        visit: 'earlier',
+        range: { from: '2026-10-02', to: '2026-10-31' },
+        applied: { from: '2026-10-02', to: '2026-10-31' },
+        category: null,
+        actorAccountId: null,
+        customer: null,
+        pages: 1,
+        ...fields,
+      },
+    })
+
+    it('returns with Back to the filters and the pages it left', async () => {
+      const { user, requests } = renderInRoutes()
+      await screen.findByText('1 of 130 records')
+      await pickCustomer(user)
+      await screen.findByText('1 of 130 records')
+      await user.click(screen.getByRole('button', { name: 'Load more' }))
+      await screen.findByText('2 of 130 records')
+
+      await user.click(screen.getByRole('link', { name: 'Squash · Zima 2026/27' }))
+      await user.click(await screen.findByRole('button', { name: 'Go back' }))
+
+      expect(await screen.findByText('2 of 130 records')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Customer' })).toHaveValue('Jana Nováková')
+      expect(screen.getByRole('button', { name: 'Clear filters (1)' })).toBeInTheDocument()
+      expect(requests.at(-1)?.get('customerId')).toBe('c0000000-0000-4000-8000-000000000317')
+    })
+
+    it('loads every page again when the cache no longer holds them, once each', async () => {
+      const { requests } = renderInRoutes(place({ pages: 3, category: 'settings' }))
+
+      expect(await screen.findByText('3 of 130 records')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'true')
+      expect(requests.map((params) => params.get('pageNumber'))).toEqual(['0', '1', '2'])
+      expect(requests.every((params) => params.get('category') === 'settings')).toBe(true)
+    })
+
+    it('ignores a held answer of the restored list once a filter changes', async () => {
+      let release: () => void = () => undefined
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const answer = (params: URLSearchParams): AuditAnswer =>
+        params.get('category') === 'money' ? { rows: [waiverRow] } : { rows: [roleRow], total: 130, held }
+      const { user } = renderInRoutes(place({ pages: 2, category: 'settings' }), answer)
+
+      await user.click(await screen.findByRole('button', { name: 'Money' }))
+      expect(await screen.findByText('Fee waived')).toBeInTheDocument()
+
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      expect(screen.getByText('Fee waived')).toBeInTheDocument()
+      expect(screen.queryByText('Staff member change')).not.toBeInTheDocument()
+    })
+
+    it('starts with the defaults on a fresh visit from the nav, cached pages or not', async () => {
+      const { user, requests } = renderInRoutes()
+      await screen.findByText('1 of 130 records')
+      await user.click(screen.getByRole('button', { name: 'Load more' }))
+      await screen.findByText('2 of 130 records')
+      await pickCustomer(user)
+      await user.click(screen.getByRole('link', { name: 'Squash · Zima 2026/27' }))
+      await screen.findByRole('button', { name: 'Go back' })
+
+      await user.click(screen.getByRole('link', { name: 'Nav to the log' }))
+
+      expect(await screen.findByText('1 of 130 records')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Search for a customer')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Clear filters/ })).not.toBeInTheDocument()
+      expect(requests.at(-1)?.get('customerId')).toBeNull()
+    })
+
+    it('starts with the defaults when the nav is clicked on the log itself', async () => {
+      const { user } = renderInRoutes()
+      await screen.findByText('1 of 130 records')
+      await user.click(screen.getByRole('button', { name: 'Load more' }))
+      await screen.findByText('2 of 130 records')
+      await user.click(screen.getByRole('button', { name: 'Settings' }))
+      await screen.findByText('1 of 130 records')
+
+      await user.click(screen.getByRole('link', { name: 'Nav to the log' }))
+
+      expect(await screen.findByText('1 of 130 records')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('button', { name: /Clear filters/ })).not.toBeInTheDocument()
+    })
+
+    it('ignores a history entry it cannot read', async () => {
+      const { requests } = renderInRoutes(place({ pages: 'many', category: 'nonsense' }))
+
+      expect(await screen.findByText('1 of 130 records')).toBeInTheDocument()
+      expect(requests).toHaveLength(1)
+      expect(requests[0]?.get('category')).toBeNull()
+    })
+
+    it('never puts the filters in the URL', async () => {
+      const { user, requests } = renderInRoutes()
+      await screen.findByText('1 of 130 records')
+
+      await pickCustomer(user)
+      await waitFor(() => {
+        expect(requests.at(-1)?.get('customerId')).toBe('c0000000-0000-4000-8000-000000000317')
+      })
+      await user.click(await screen.findByRole('button', { name: 'Load more' }))
+      await screen.findByText('2 of 130 records')
+
+      expect(requests.filter((params) => params.has('customerId')).map((params) => params.get('pageNumber'))).toEqual([
+        '0',
+        '1',
+      ])
+      expect(screen.getByRole('status', { name: 'url' })).toHaveTextContent(new RegExp(`^${ADMIN_AUDIT_LOG_ROUTE}$`))
+    })
+
+    it('puts the page back where it stood', async () => {
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+      const { user } = renderInRoutes('/elsewhere')
+      await user.click(screen.getByRole('link', { name: 'Nav to the log' }))
+      await screen.findByText('1 of 130 records')
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(640)
+
+      await user.click(screen.getByRole('link', { name: 'Squash · Zima 2026/27' }))
+      expect(scrollTo).not.toHaveBeenCalled()
+      await user.click(await screen.findByRole('button', { name: 'Go back' }))
+
+      await screen.findByText('1 of 130 records')
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 640)
+      vi.restoreAllMocks()
+    })
   })
 
   describe('download', () => {

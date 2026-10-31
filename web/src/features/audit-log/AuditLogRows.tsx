@@ -18,11 +18,12 @@ type AuditLogRowsProps = {
   rows: ReturnType<typeof useAuditRows>
   filtered: boolean
   onClearFilters: () => void
+  onMorePages: (pages: number) => void
 }
 
 // The log's result area (G-A1): the skeleton after 300 ms, the failed load, the empty result with its one action, the
 // rows with "7 z 248 záznamů" and "Načíst další".
-export const AuditLogRows = ({ rows, filtered, onClearFilters }: AuditLogRowsProps) => {
+export const AuditLogRows = ({ rows, filtered, onClearFilters, onMorePages }: AuditLogRowsProps) => {
   const { t } = useTranslation()
   const sheet = useSheetLayout()
   const { showLoader } = useLoaderVisibility(rows.isPending)
@@ -47,6 +48,7 @@ export const AuditLogRows = ({ rows, filtered, onClearFilters }: AuditLogRowsPro
     )
   if (!rows.data) return showLoader ? <AuditLogSkeleton /> : null
 
+  const loadedPages = rows.data.pages.length
   const items = distinctRows(rows.data.pages)
   const total = rows.data.pages[0]?.total ?? 0
   if (items.length === 0)
@@ -76,6 +78,7 @@ export const AuditLogRows = ({ rows, filtered, onClearFilters }: AuditLogRowsPro
             size="small"
             loading={rows.isFetchingNextPage}
             onClick={() => {
+              onMorePages(loadedPages + 1)
               void rows.fetchNextPage()
             }}
           >

@@ -13,6 +13,7 @@ import { AuditLogRows } from './AuditLogRows'
 import { DownloadButton } from './AuditLogView.styles'
 import { useAuditDownload } from './useAuditDownload'
 import { useAuditFilters } from './useAuditFilters'
+import { useReturnScroll } from './useReturnScroll'
 
 // screen-admin-audit-log (ADM-5, G-A1): who did what at the centre, read-only, narrowed by day, person, customer and
 // category. Every value comes from the server; the client computes no category. No KPI tiles: the total is the pager's.
@@ -20,7 +21,11 @@ export const AuditLogView = () => {
   const { t } = useTranslation()
   const { timezone } = useCentre()
   const filters = useAuditFilters(timezone)
-  const rows = useAuditRows(filters.filter)
+  const rows = useAuditRows(filters.filter, filters)
+  useReturnScroll(
+    filters.visit,
+    rows.data !== undefined && (!rows.hasNextPage || rows.data.pages.length >= filters.pages),
+  )
   const { download, downloading, done } = useAuditDownload(filters.filter)
   return (
     <PageStack>
@@ -36,7 +41,12 @@ export const AuditLogView = () => {
         </DownloadButton>
       </PageHeader>
       <AuditLogFilters filters={filters} />
-      <AuditLogRows rows={rows} filtered={filters.activeCount > 0} onClearFilters={filters.clear} />
+      <AuditLogRows
+        rows={rows}
+        filtered={filters.activeCount > 0}
+        onClearFilters={filters.clear}
+        onMorePages={filters.setPages}
+      />
     </PageStack>
   )
 }
