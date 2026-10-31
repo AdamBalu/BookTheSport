@@ -6,12 +6,14 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 
 const { receptionCalendar: cal, space } = mockupTokens
 
-// Mockup .main > .row: the customer search and "Nová rezervace" at the far end.
+// Mockup .main > .row: the customer search and "Nová rezervace" at the far end. On a phone the search takes its own row:
+// beside the button it would leave no room to read a name.
 export const HeaderRow = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   '& > button': { marginLeft: 'auto', flex: '0 0 auto' },
+  [theme.breakpoints.down('sm')]: { flexWrap: 'wrap' },
 }))
 
 // Mockup .row.wrap: ‹ the day ›, "Dnes" and the stale line on the left; the sport, the court and Den / Týden right.

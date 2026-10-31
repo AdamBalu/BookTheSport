@@ -1,5 +1,5 @@
 import { Route, Routes, useLocation } from 'react-router'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
@@ -62,6 +62,70 @@ describe('CustomerSearchField', () => {
     const css = declarationsFor(await screen.findByRole('listbox', { name: 'Search results' }))
     expect(css).toContain('background-color:var(--mui-palette-raised)')
     expect(css).toContain('box-shadow:var(--mui-palette-shadow-raised)')
+  })
+
+  it('caps the panel to the viewport and scrolls the hits inside it', async () => {
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'nová')
+
+    const css = declarationsFor(await screen.findByRole('listbox', { name: 'Search results' }))
+    expect(css).toContain('max-height:max(240px, calc(var(--customer-search-viewport-height, 100dvh) - 96px))')
+    expect(css).toContain('max-height:max(240px, calc(var(--customer-search-viewport-height, 100dvh) - 160px))')
+    const list = option(0).parentElement?.parentElement
+    if (!list) throw new Error('no scroll area')
+    expect(declarationsFor(list)).toContain('overflow-x:hidden')
+  })
+
+  it('follows the visible height, which is what an on-screen keyboard shrinks', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 844 })
+    vi.stubGlobal('visualViewport', viewport)
+    server.use(searchHandler())
+    const { field } = renderSearch()
+    const anchor = field.closest('[style]')
+    expect(anchor).toHaveStyle({ '--customer-search-viewport-height': '844px' })
+
+    viewport.height = 500
+    act(() => {
+      viewport.dispatchEvent(new Event('resize'))
+    })
+
+    expect(anchor).toHaveStyle({ '--customer-search-viewport-height': '500px' })
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the field focused when the list is pressed, so its scrollbar does not close the panel', async () => {
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+    await user.type(field, 'nová')
+    await screen.findByRole('listbox', { name: 'Search results' })
+
+    const list = option(0).parentElement?.parentElement
+    if (!list) throw new Error('no scroll area')
+    expect(fireEvent.mouseDown(list)).toBe(false)
+  })
+
+  it('scrolls the active row into view with the arrows, and back to the first row on typing', async () => {
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    await user.type(field, 'nová')
+    await screen.findByRole('listbox', { name: 'Search results' })
+    await waitFor(() => {
+      expect(field).toHaveAttribute('aria-activedescendant')
+    })
+    await screen.findAllByRole('option')
+
+    await user.keyboard('{ArrowDown}')
+    await waitFor(() => {
+      expect(option(1)).toHaveAttribute('aria-selected', 'true')
+    })
+    expect(scrolled.mock.contexts.at(-1)).toBe(option(1))
+
+    await user.type(field, 'k')
+    expect(scrolled.mock.contexts.at(-1)).toBe(option(0))
   })
 
   it('shows the ranked hits with the matched part, the contact line and the badges in priority', async () => {

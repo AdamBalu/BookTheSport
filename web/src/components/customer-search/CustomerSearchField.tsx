@@ -1,17 +1,19 @@
-import { type KeyboardEvent, useEffect, useEffectEvent, useId, useState } from 'react'
+import { type CSSProperties, type KeyboardEvent, useEffect, useEffectEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, useNavigate } from 'react-router'
 import { ClickAwayListener } from '@mui/material'
 
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { px } from 'src/app/theme'
 import { useMe } from 'src/auth/useMe'
 import { SearchIcon } from 'src/components/icons/icons'
 
-import { Anchor, Kbd, SearchInput } from './CustomerSearchField.styles'
+import { Anchor, Kbd, SearchInput, VIEWPORT_HEIGHT_VAR } from './CustomerSearchField.styles'
 import { CUSTOMER_SEARCH_ATTRIBUTE } from './customerSearchShortcut'
 import { NewCustomerDialog } from './NewCustomerDialog'
 import { SearchPanel } from './SearchPanel'
 import { isSearchable, type PickedCustomer, searchQueryOf, useCustomerSearch } from './useCustomerSearch'
+import { useVisualViewportHeight } from './useVisualViewportHeight'
 
 type CustomerSearchFieldProps = {
   // navigate: the search box opens the card; pick: the booking picker gets the profile back.
@@ -53,6 +55,7 @@ export const CustomerSearchField = ({
   const [creating, setCreating] = useState<string | null>(null)
   const [enterPending, setEnterPending] = useState(false)
   const { query, enabled, search, settling, answered } = useCustomerSearch(text, limit)
+  const viewportHeight = useVisualViewportHeight()
   // Platform support reads the desk without staff: no new customer from the search (G-S3).
   const staff = useMe().data?.staff ?? null
   const canCreate = allowNew && staff !== null
@@ -120,14 +123,19 @@ export const CustomerSearchField = ({
   return (
     <>
       <ClickAwayListener onClickAway={close}>
-        <Anchor block={mode === 'pick'}>
+        <Anchor
+          block={mode === 'pick'}
+          style={
+            viewportHeight === undefined ? undefined : ({ [VIEWPORT_HEIGHT_VAR]: px(viewportHeight) } as CSSProperties)
+          }
+        >
           <SearchInput
             onSurface={mode === 'pick' && !onPage}
             inputRef={focusOnMount ? focusNode : undefined}
             value={text}
             onChange={(event) => {
               setText(event.target.value)
-              setActive(0)
+              move(0)
               setOpen(true)
               setEnterPending(false)
             }}

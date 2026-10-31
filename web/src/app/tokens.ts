@@ -416,6 +416,13 @@ export const mockupTokens = {
   customerSearch: {
     fieldMaxWidth: 640,
     panelOffset: 8,
+    // What the panel's cap leaves of the viewport: all that sits above it plus a gutter below (the narrow shell's app bar,
+    // two lines tall on a small tablet, pushes the field lower). A keyboard never takes it under the minimum, so a row
+    // stays there to tap.
+    panelViewportReserve: 96,
+    panelViewportReserveTablet: 224,
+    panelViewportReservePhone: 160,
+    panelMinHeight: 240,
     kbdRadius: 6,
     rowRadius: 12,
     highlightRadius: 4,

@@ -18,6 +18,7 @@ import {
   Row,
   Rows,
   RowText,
+  ScrollArea,
   SkeletonText,
 } from './CustomerSearchField.styles'
 
@@ -122,43 +123,46 @@ export const SearchPanel = ({
   return (
     <Panel id={listboxId} role="listbox" aria-label={t('customers.search.results')} aria-busy={refreshing}>
       {refreshing && <BusyLine aria-hidden />}
-      <Rows role="presentation" stagger={!settled}>
-        {items.map((hit, index) => (
-          <CustomerHitRow
-            key={hit.id}
-            id={optionId(index)}
-            hit={hit}
-            query={query}
-            active={index === activeIndex}
-            onChoose={() => {
-              onChoose(index)
-            }}
-            onHover={() => {
-              onHover(index)
-            }}
-          />
-        ))}
-      </Rows>
-      {items.length === 0 && <Message role="presentation">{t('customers.search.none', { query })}</Message>}
-      {items.length > 0 && (
-        <Footer role="presentation">
-          {more ? (
-            <>
-              <span>{t('customers.search.more', { shown: items.length, total: result.total })}</span>
-              {showFullList && (
-                <Button variant="text" size="small" onMouseDown={keepFocus} onClick={onFullList}>
-                  {t('customers.search.fullList')}
-                </Button>
-              )}
-            </>
-          ) : (
-            <>
-              <span>{t('customers.search.count', { count: result.total })}</span>
-              <KeyHints />
-            </>
-          )}
-        </Footer>
-      )}
+      {/* keepFocus: pressing the scrollbar must not blur the field, which would close the panel. */}
+      <ScrollArea role="presentation" settled={settled} onMouseDown={keepFocus}>
+        <Rows role="presentation" stagger={!settled}>
+          {items.map((hit, index) => (
+            <CustomerHitRow
+              key={hit.id}
+              id={optionId(index)}
+              hit={hit}
+              query={query}
+              active={index === activeIndex}
+              onChoose={() => {
+                onChoose(index)
+              }}
+              onHover={() => {
+                onHover(index)
+              }}
+            />
+          ))}
+        </Rows>
+        {items.length === 0 && <Message role="presentation">{t('customers.search.none', { query })}</Message>}
+        {items.length > 0 && (
+          <Footer role="presentation">
+            {more ? (
+              <>
+                <span>{t('customers.search.more', { shown: items.length, total: result.total })}</span>
+                {showFullList && (
+                  <Button variant="text" size="small" onMouseDown={keepFocus} onClick={onFullList}>
+                    {t('customers.search.fullList')}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <span>{t('customers.search.count', { count: result.total })}</span>
+                <KeyHints />
+              </>
+            )}
+          </Footer>
+        )}
+      </ScrollArea>
       {showNewCustomer && <Divider role="presentation" />}
       {showNewCustomer && (
         <NewRow

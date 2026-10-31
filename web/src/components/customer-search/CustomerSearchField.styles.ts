@@ -41,18 +41,29 @@ export const Kbd = styled('kbd')(({ theme }) => ({
   padding: theme.spacing(1, 3.5),
 }))
 
-// Mockup .pop.search-pop: floats over the page, never pushes it.
+// The anchor sets it to the visible height when the browser reports one.
+export const VIEWPORT_HEIGHT_VAR = '--customer-search-viewport-height'
+
+const panelMaxHeight = (reserve: number) =>
+  `max(${px(cs.panelMinHeight)}, calc(var(${VIEWPORT_HEIGHT_VAR}, 100dvh) - ${px(reserve)}))`
+
+// Mockup .pop.search-pop: floats over the page, never pushes it. The hits scroll inside; "Nový zákazník" stays in view.
 export const Panel = styled('div')(({ theme }) => ({
   position: 'absolute',
   top: `calc(100% + ${px(cs.panelOffset)})`,
   left: 0,
   right: 0,
   zIndex: theme.zIndex.modal - 1,
+  display: 'flex',
+  flexDirection: 'column',
+  maxHeight: panelMaxHeight(cs.panelViewportReserve),
   padding: theme.spacing(3),
   backgroundColor: theme.vars.palette.raised,
   borderRadius: tokens.space.radius,
   boxShadow: theme.vars.palette.shadow.raised,
   overflow: 'hidden',
+  [theme.breakpoints.down('md')]: { maxHeight: panelMaxHeight(cs.panelViewportReserveTablet) },
+  [theme.breakpoints.down('sm')]: { maxHeight: panelMaxHeight(cs.panelViewportReservePhone) },
 }))
 
 const busy = keyframes`from { transform: translateX(-100%); } to { transform: translateX(250%); }`
@@ -77,6 +88,17 @@ export const BusyLine = styled('span')(({ theme }) => ({
   },
   [`@media ${reducedMotionQuery}`]: { '&::after': { animation: 'none', width: '100%', opacity: 0.5 } },
 }))
+
+// While the rows rise into place they overhang the area, which must not flash a scrollbar.
+export const ScrollArea = styled('div', { shouldForwardProp: (prop) => prop !== 'settled' })<{ settled: boolean }>(
+  ({ settled }) => ({
+    flex: '1 1 auto',
+    minHeight: 0,
+    overflowX: 'hidden',
+    overflowY: settled ? 'auto' : 'hidden',
+    overscrollBehavior: 'contain',
+  }),
+)
 
 export const Rows = styled('div', { shouldForwardProp: (prop) => prop !== 'stagger' })<{ stagger: boolean }>(
   ({ theme, stagger }) => ({
@@ -120,6 +142,7 @@ export const RowLine = styled('p')(({ theme }) => ({
   ...theme.typography.caption,
   color: theme.vars.palette.text.secondary,
   fontVariantNumeric: 'tabular-nums',
+  overflowWrap: 'anywhere',
 }))
 
 // Mockup .rc-hl: the part of the name the query matched.
