@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { styled } from '@mui/material/styles'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
@@ -97,6 +98,10 @@ export const AppDateCalendar = ({
   yearless = false,
 }: AppDateCalendarProps) => {
   const { i18n } = useTranslation()
+  // The calendar moves to its value's month whenever the value's identity changes: a new object on every render would
+  // send it back from any month the arrows reached as soon as the parent re-rendered.
+  const chosenDay = value ? isoDate(value) : null
+  const selected = useMemo(() => (chosenDay === null ? null : dayjs(chosenDay)), [chosenDay])
   const today = timezone === undefined ? undefined : dayjs(centreToday(timezone))
   const earliest = yearless ? yearStart : disablePast && today && !minDate?.isAfter(today, 'day') ? today : minDate
   const decorateDay = today ? (day: Dayjs) => ({ ...decorate(day), today: day.isSame(today, 'day') }) : decorate
@@ -105,7 +110,7 @@ export const AppDateCalendar = ({
     <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={dateLocale(i18n.language)}>
       <DayDecorationContext value={decorateDay}>
         <Calendar
-          value={value && calendarDay(value)}
+          value={selected}
           minDate={earliest && calendarDay(earliest)}
           maxDate={yearless ? yearEnd : maxDate && calendarDay(maxDate)}
           referenceDate={reference && calendarDay(reference)}

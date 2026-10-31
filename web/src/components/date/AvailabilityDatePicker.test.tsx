@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -6,8 +7,7 @@ import { mockViewport } from 'src/test/viewport'
 
 import { AvailabilityDatePicker } from './AvailabilityDatePicker'
 import { isoDate } from './dateFormat'
-
-import type { Dayjs } from './dayjs'
+import { type Dayjs, dayjs } from './dayjs'
 
 const availability = { '2026-10-20': 'free', '2026-10-30': 'free', '2026-10-31': 'soldOut' } as const
 
@@ -31,6 +31,27 @@ const renderPicker = (props: { onChange?: DayHandler; onMonthChange?: DayHandler
       timezone="Europe/Prague"
     />,
   )
+
+// As the date chips do it: a chosen day, and every shown month is state, so the arrow re-renders the parent.
+const ChosenDayPicker = ({ maxDate }: { maxDate: string }) => {
+  const [, setMonth] = useState<string | null>(null)
+  return (
+    <AvailabilityDatePicker
+      name="Date"
+      label="Other date"
+      sheetTitle="Choose a day"
+      value={dayjs('2026-10-30')}
+      onChange={vi.fn()}
+      onMonthChange={(month) => {
+        setMonth(isoDate(month))
+      }}
+      availability={availability}
+      timezone="Europe/Prague"
+      maxDate={dayjs(maxDate)}
+      note="Booking is open 14 days ahead"
+    />
+  )
+}
 
 const openPicker = async () => {
   const user = userEvent.setup()
@@ -84,6 +105,27 @@ describe('AvailabilityDatePicker', () => {
 
       expect(screen.getByText('November 2026')).toBeInTheDocument()
       expect(pickedDay(onMonthChange)).toBe('2026-11-01')
+    })
+
+    it('stays on the month it went to when a chosen day re-renders the parent', async () => {
+      renderWithProviders(<ChosenDayPicker maxDate="2026-11-12" />)
+      const user = await openPicker()
+
+      await user.click(screen.getByRole('button', { name: 'Next month' }))
+
+      expect(screen.getByText('November 2026')).toBeInTheDocument()
+      expect(screen.getByRole('gridcell', { name: '12 November' })).toBeEnabled()
+      expect(screen.getByRole('gridcell', { name: '13 November' })).toBeDisabled()
+    })
+
+    it('stops at the last bookable month and says why', async () => {
+      renderWithProviders(<ChosenDayPicker maxDate="2026-11-12" />)
+      const user = await openPicker()
+
+      await user.click(screen.getByRole('button', { name: 'Next month' }))
+
+      expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
+      expect(screen.getByText('Booking is open 14 days ahead')).toBeInTheDocument()
     })
 
     it('uses European conventions in English: Monday-first weeks', async () => {
