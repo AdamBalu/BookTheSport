@@ -197,6 +197,34 @@ test.describe('Free blocks on several courts', () => {
   })
 })
 
+test.describe('The calendar with a real mouse', () => {
+  const centre = async (page: Page, time: string, court: string) => {
+    const box = await freeCell(page, time, court).boundingBox()
+    return { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 }
+  }
+
+  test('a plain left click selects on the first press after a drag and a right-click (owner 2026-10-31)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, day(9), 'calendar'))
+    const from = await centre(page, '14:00', 'Kurt 1')
+    const to = await centre(page, '15:00', 'Kurt 1')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 5 })
+    await page.mouse.up()
+    await expect(freeCell(page, '15:00', 'Kurt 1')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(/blocks=/)
+
+    await freeCell(page, '14:30', 'Kurt 1').click({ button: 'right' })
+    await expect(freeCell(page, '14:30', 'Kurt 1')).toHaveAttribute('aria-pressed', 'false')
+
+    await freeCell(page, '10:00', 'Kurt 3').click()
+    await expect(freeCell(page, '10:00', 'Kurt 3')).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
 test.describe('Who cannot book online', () => {
   const blocked = async (request: Parameters<typeof centreClient>[0], user: string, status: number, code: string) => {
     const client = await centreClient(request, user, 'jih', options)

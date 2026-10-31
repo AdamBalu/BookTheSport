@@ -634,7 +634,7 @@ describe('BookingView mouse gestures (owner 2026-10-30)', () => {
     Object.defineProperty(document, 'elementFromPoint', { value: under, configurable: true })
     fireEvent.pointerDown(late, { pointerType: 'mouse', button: 0, pointerId: 1 })
     under.mockReturnValue(early)
-    fireEvent.pointerMove(early, { pointerType: 'mouse', pointerId: 1 })
+    fireEvent.pointerMove(early, { pointerType: 'mouse', pointerId: 1, buttons: 1 })
     expect(early).toHaveAttribute('aria-pressed', 'true')
     fireEvent.pointerUp(early, { pointerType: 'mouse', pointerId: 1 })
     // The dragged range stays chosen through the release: no frame falls back to the blocks from before the drag.
