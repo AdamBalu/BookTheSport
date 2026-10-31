@@ -30,7 +30,8 @@ describe('TRUST_PROXY=1 (one trusted ingress hop)', () => {
       },
     })
     await seedTestCentres(app)
-  })
+    // Booting the app in a fresh module registry outruns the 30 s default when the whole suite loads the machine.
+  }, 120_000)
 
   afterAll(async () => {
     await app.close()

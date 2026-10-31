@@ -59,8 +59,8 @@ describe('OrdersService (reception-calendar T1)', () => {
 
   describe('kind lists and pure helpers', () => {
     it('PRICE_LINE_KINDS are a booking price; TOTAL_LINE_KINDS add the reversal; fees are in neither', () => {
-      expect(PRICE_LINE_KINDS).toEqual(['court_time', 'surcharge', 'add_on', 'imported'])
-      expect(TOTAL_LINE_KINDS).toEqual(['court_time', 'surcharge', 'add_on', 'imported', 'reversal'])
+      expect(PRICE_LINE_KINDS).toEqual(['court_time', 'surcharge', 'add_on', 'discount', 'imported'])
+      expect(TOTAL_LINE_KINDS).toEqual(['court_time', 'surcharge', 'add_on', 'discount', 'imported', 'reversal'])
     })
 
     it('reversalOf negates the amounts and keeps the label, quantity, VAT and references', () => {

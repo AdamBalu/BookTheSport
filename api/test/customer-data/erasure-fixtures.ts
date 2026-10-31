@@ -30,6 +30,7 @@ import { centreUrl, inCentre } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { court, JIH } from '../utils/my-bookings.utils'
 import { moneyRows } from './money-fixtures'
+import { productRows } from './product-fixtures'
 
 export { JIH }
 export const SEVER = CENTRE_IDS.sever
@@ -55,6 +56,7 @@ export const CANARY = {
   deletedNote: 'Kanárkova smazaná poznámka',
   blockReason: 'Kanárka nezaplatila a křičela',
   refundNote: 'Kanárkova poznámka k vrácení',
+  attemptIpHash: 'kanarkova-adresa-otisk',
   duplicate: {
     firstName: 'Stehlíka',
     lastName: 'Pěnkavová',
@@ -80,6 +82,7 @@ export const needlesOf = (accountId: string): string[] => [
   CANARY.deletedNote,
   CANARY.blockReason,
   CANARY.refundNote,
+  CANARY.attemptIpHash,
   CANARY.duplicate.firstName,
   CANARY.duplicate.lastName,
   CANARY.duplicate.email,
@@ -169,6 +172,8 @@ export interface RichProfile {
   feeOrderId: string
   retainedStorageKey: string
   deletedStorageKey: string
+  /** Bought by the survivor and by its duplicate. */
+  voucherIds: string[]
 }
 
 const expectStatus = (res: request.Response, status: number): request.Response => {
@@ -285,7 +290,7 @@ async function ownerRows(
   app: INestApplication,
   db: ExtendedPrismaClient,
   { accountId, duplicateId, benefitBookingId, providerId, fee }: OwnerRowsInput,
-): Promise<{ retainedStorageKey: string; deletedStorageKey: string }> {
+): Promise<{ retainedStorageKey: string; deletedStorageKey: string; voucherIds: string[] }> {
   const staffId = await jihStaffId(db, 'test-reception')
   const store = app.get(DocumentStore, { strict: false })
   const documentIds = { retained: randomUUID(), deleted: randomUUID() }
@@ -295,7 +300,7 @@ async function ownerRows(
   }
   await store.put(keys.retainedStorageKey, Buffer.from('retained'))
   await store.put(keys.deletedStorageKey, Buffer.from('deleted'))
-  await inCentre(db, JIH, async (tx) => {
+  const { voucherIds } = await inCentre(db, JIH, async (tx) => {
     const [self] = await tx.person.findMany({ where: { customerProfileId: SURVIVOR, relation: 'self' } })
     if (!self) throw new Error('The customer has no self person.')
     const kiosk = await tx.checkInKiosk.create({
@@ -365,8 +370,15 @@ async function ownerRows(
     })
     await tx.document.create({ data: { ...document, id: documentIds.deleted, storageKey: keys.deletedStorageKey } })
     await moneyRows(tx, { ...fee, profileId: SURVIVOR, staffId, updatedBy: accountId, note: CANARY.refundNote })
+    return productRows(tx, {
+      profileId: SURVIVOR,
+      duplicateId,
+      orderId: fee.orderId,
+      staffId,
+      attemptIpHash: CANARY.attemptIpHash,
+    })
   })
-  return keys
+  return { ...keys, voucherIds }
 }
 
 /** Sever's own profile of the same login, with history carrying the account: an erasure at jih must not touch a byte. */

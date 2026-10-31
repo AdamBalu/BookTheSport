@@ -103,9 +103,35 @@ describe('Erasure canary scan', () => {
         dismissals: await tx.customerDuplicateDismissal.count({ where: { profileAId: SURVIVOR } }),
         consents: (await tx.consentRecord.count({ where })) > 0,
         documents: await tx.document.count({ where: { subjectProfileId: { in: profileIds } } }),
+        // Passes design §9.1: holdings stay on the anonymised profile, a voucher stays valid and loses its purchaser.
+        passes: await tx.pass.count({ where: { holderProfileId: SURVIVOR } }),
+        allowances: await tx.passAllowance.count({ where: { pass: { holderProfileId: SURVIVOR } } }),
+        passUses: await tx.passUse.count({ where: { allowance: { pass: { holderProfileId: SURVIVOR } } } }),
+        productMemberships: await tx.membership.count({ where: { customerProfileId: SURVIVOR } }),
+        redemptions: await tx.discountCodeRedemption.count({ where: { customerProfileId: SURVIVOR } }),
+        vouchers: await tx.giftVoucher.findMany({
+          where: { id: { in: rich.voucherIds } },
+          select: { purchaserProfileId: true, voidedAt: true, deletedAt: true },
+        }),
+        codeAttempts: await tx.codeAttempt.count({ where }),
       }
     })
-    expect(counts).toEqual({ notes: 0, watches: 0, memberships: 0, dismissals: 0, consents: true, documents: 1 })
+    const validWithoutPurchaser = { purchaserProfileId: null, voidedAt: null, deletedAt: null }
+    expect(counts).toEqual({
+      notes: 0,
+      watches: 0,
+      memberships: 0,
+      dismissals: 0,
+      consents: true,
+      documents: 1,
+      passes: 1,
+      allowances: 1,
+      passUses: 1,
+      productMemberships: 1,
+      redemptions: 1,
+      vouchers: [validWithoutPurchaser, validWithoutPurchaser],
+      codeAttempts: 0,
+    })
   })
 
   it('anonymises the survivor and the duplicate in place, under the fixed label of the centre', async () => {
@@ -162,6 +188,8 @@ describe('Erasure canary scan', () => {
             watches: 2,
             bookingEvents: expect.any(Number) as number,
             refundNotes: 1,
+            vouchers: 2,
+            codeAttempts: 2,
             notes: 3,
             memberships: expect.any(Number) as number,
             dismissals: 1,
