@@ -1110,6 +1110,61 @@ h1.bk-sport{display:flex;min-width:0}
 .input.gd-err,.input.gd-err:focus{box-shadow:inset 0 0 0 1.5px var(--danger)}
 [data-gap^="G-D"] .seg button{height:44px}
 </style>
+<!-- pay:css -->
+<style>
+/* payments gap frames (G-P): the raised surface as the design language has it, documents, results */
+:root,[data-theme="light"]{--raised:#FFFFFF;--raised-edge:#DCE2E8;--shadow-raised:0 18px 40px -18px rgba(20,32,43,.45)}
+[data-theme="dark"]{--raised:#1F2A36;--raised-edge:rgba(255,255,255,.12);--shadow-raised:0 18px 40px -14px rgba(0,0,0,.65)}
+[data-gap^="G-P"][data-theme]{color:var(--text)}
+.pop.py-raised{background:var(--raised);box-shadow:var(--shadow-raised),inset 0 0 0 1px var(--raised-edge)}
+.py-col{width:595px;flex:none}
+.pd-page{position:relative;width:595px;min-height:842px;background:var(--paper);color:var(--text);border-radius:4px;box-shadow:0 0 0 1px var(--divider),0 20px 50px -30px rgba(20,32,43,.35);padding:44px 44px 36px;display:flex;flex-direction:column;gap:22px;font-family:var(--pd-font,var(--font));font-size:11.5px;line-height:1.45;overflow:hidden}
+.pd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding-bottom:18px;border-bottom:2px solid var(--primary)}
+.pd-head .em-logo{width:40px;height:40px;margin-bottom:8px}
+.pd-brand{font-size:15px;font-weight:700;line-height:1.3}
+.pd-title{text-align:right}
+.pd-title h4{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.pd-no{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+.pd-parties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.pd-h{font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--text-secondary);margin-bottom:3px}
+.pd-b{font-weight:700}
+.pd-t{width:100%;border-collapse:collapse;font-size:11.5px}
+.pd-t th{text-align:left;font-size:10px;font-weight:700;color:var(--text-secondary);padding:0 0 6px;border-bottom:1px solid var(--divider)}
+.pd-t td{padding:7px 0;border-bottom:1px solid var(--divider);vertical-align:top}
+.pd-t .n,.pd-t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:14px}
+.pd-sums{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.pd-sum{display:grid;grid-template-columns:150px 90px;text-align:right;font-variant-numeric:tabular-nums}
+.pd-sum span:first-child{color:var(--text-secondary)}
+.pd-total{display:grid;grid-template-columns:150px 90px;text-align:right;align-items:baseline;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.pd-total span:first-child{font-size:12px;font-weight:600}
+.pd-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--divider);color:var(--text-secondary);font-size:10px;display:flex;justify-content:space-between;gap:16px}
+.pd-wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-32deg);white-space:nowrap;font-size:64px;font-weight:700;letter-spacing:.02em;color:var(--danger);opacity:.12;pointer-events:none}
+.py-result{display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--gap)}
+.py-ic{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.py-ic .ti{width:32px;height:32px}
+.py-ic.ok{background:var(--success-tint);color:var(--primary-strong)}
+.py-ic.wait{background:var(--primary-tint);color:var(--primary-strong)}
+.py-ic.warn{background:var(--warning-tint);color:var(--warning)}
+.py-ic.err{background:var(--danger-tint);color:var(--danger)}
+.py-spin{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;animation:fsSpin calc(var(--enter)*2) linear infinite}
+@media (prefers-reduced-motion:reduce){.py-spin{animation:fsPulse calc(var(--enter)*2) linear infinite}}
+.py-dl{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--primary);font-size:15px;font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums;border-radius:10px}
+.py-dl:hover{text-decoration:underline;text-underline-offset:4px}
+.py-dl .ti{width:18px;height:18px}
+.py-anchor{position:relative;display:flex;align-items:center;justify-content:flex-end;min-width:0;align-self:stretch}
+.py-anchor>.fsave{position:absolute;right:100%;top:50%;transform:translateY(-50%)}
+.py-lab{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:18px}
+.py-lab>.fsave{height:24px;margin:-3px 0}
+.py-lab>.fsave .fs-hit{height:24px}
+.field.py-open{position:relative;z-index:5}
+.field.py-open>.pop{position:absolute;left:0;right:0;top:calc(100% + 6px);min-width:0}
+.field.py-open.up>.pop{top:auto;bottom:calc(100% + 6px)}
+.py-tablewrap{min-width:0}
+.py-ro{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:var(--gap)}
+.py-ro+.py-ro{box-shadow:0 -1px 0 var(--divider)}
+.py-mono{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+</style>
+<!-- /pay:css -->
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -17861,6 +17916,152 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
         </div></div>
     </div>
   </section>
+<!-- pay:G-P9 -->
+  <section class="screen" id="screen-email-payments">
+    <header class="screen-h">
+      <span class="refs">NOT-2, PAY-3, PAY-4, TEN-5, G-P9</span>
+      <h3>Payment e-mails</h3>
+      <p>The notice layout for a receipt and a refund. No customer name, no reason and no note: only the amount and the document, in the words the system can stand behind. "Vráceno" appears only where the money has been handed over (credit, cash, terminal); a gateway refund is "zadali". The mail is sent after the PDF is rendered, so its attachment always exists; a refund's attachment is its credit note.</p>
+    </header>
+    <div class="stage" data-gap-block="payments">
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · payment_receipt · 390 px · the PDF always comes along: the mail waits for it</p><div class="em-frame" data-gap="G-P9-receipt" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Doklad o platbě JIH-2026-000123</dd><dt>Attached</dt><dd>JIH-2026-000123.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Platba přijata</h1>
+              <p>Dobrý den,</p>
+              <p>Platbu 370 Kč jsme přijali. Doklad je v příloze.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-P9 · payment_receipt · 600 px</p><div class="em-frame" data-gap="G-P9-receipt-600" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Doklad o platbě JIH-2026-000123</dd><dt>Attached</dt><dd>JIH-2026-000123.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Platba přijata</h1>
+              <p>Dobrý den,</p>
+              <p>Platbu 370 Kč jsme přijali. Doklad je v příloze.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · payment_receipt · test mode: the number shows it, the PDF has the watermark</p><div class="em-frame" data-gap="G-P9-receipt-test" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Doklad o platbě TEST-1a2b3c4d</dd><dt>Attached</dt><dd>TEST-1a2b3c4d.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Platba přijata</h1>
+              <p>Dobrý den,</p>
+              <p>Platbu 400 Kč jsme přijali. Doklad je v příloze.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · refund_issued · to the gateway: "zadali", never "vráceno", never a date</p><div class="em-frame" data-gap="G-P9-refund-gateway" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Vrácení 370 Kč</dd><dt>Attached</dt><dd>O2026-0008.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Vrácení platby</h1>
+              <p>Dobrý den,</p>
+              <p>Vrácení 370 Kč jsme zadali platební bráně. Na účet dorazí podle lhůt vaší banky.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · refund_issued · to credit</p><div class="em-frame" data-gap="G-P9-refund-credit" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Vrácení 400 Kč</dd><dt>Attached</dt><dd>O2026-0007.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Vrácení platby</h1>
+              <p>Dobrý den,</p>
+              <p>400 Kč jsme vrátili na váš kredit v Sportcentrum Jih.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · refund_issued · cash</p><div class="em-frame" data-gap="G-P9-refund-cash" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Vrácení 120 Kč</dd><dt>Attached</dt><dd>O2026-0009.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Vrácení platby</h1>
+              <p>Dobrý den,</p>
+              <p>120 Kč vám bylo vráceno hotově na recepci.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · refund_issued · card terminal</p><div class="em-frame" data-gap="G-P9-refund-terminal" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Vrácení 80 Kč</dd><dt>Attached</dt><dd>O2026-0010.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Vrácení platby</h1>
+              <p>Dobrý den,</p>
+              <p>80 Kč vám bylo vráceno na kartu přes terminál na recepci.</p>
+              <a class="btn block" href="#screen-account-payments">Moje platby</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-P9 · refund_issued · late money: the whole payment goes back, the court is not held</p><div class="em-frame" data-gap="G-P9-refund-late" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Platba dorazila po vypršení rezervace</dd><dt>Attached</dt><dd>TEST-5e6f7a8b.pdf, TEST-9c0d1e2f.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Vracíme vaši platbu</h1>
+              <p>Dobrý den,</p>
+              <p>Platba 400 Kč dorazila po vypršení rezervace. Celou ji vracíme platební bráně; termín už není držený.</p>
+              <a class="btn block" href="#screen-account-payments">Rezervovat znovu</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-P9 · The same layout at 600 px in English: sever, no logo, dark text on the yellow button, EUR</p><div class="em-frame" data-gap="G-P9-receipt-en" data-theme="light" style="--primary:#F5D547;--on-primary:#201B08;--primary-tint:#FEFCF2;--primary-strong:#887300;--em-font:Outfit,system-ui,sans-serif">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Sever &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-sever.sk</dd><dt>Subject</dt><dd class="em-subject">Receipt for payment SEV-2026-000047</dd><dt>Attached</dt><dd>SEV-2026-000047.pdf</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><p class="t-card">Sportcentrum Sever</p></div>
+            <div class="em-card">
+              <h1 class="t-page">Payment received</h1>
+              <p>Hello,</p>
+              <p>We have received your payment of €18.50. The receipt is attached.</p>
+              <a class="btn block" href="#screen-account-payments">My payments</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Sever<br>Severná 8, 811 01 Bratislava<br>+421 220 900 100</p>
+          </div>
+        </div></div>
+    </div>
+  </section>
+<!-- /pay:G-P9 -->
+<!-- pay:G-P8 -->
+  <section class="screen" id="screen-billing-documents">
+    <header class="screen-h">
+      <span class="refs">PAY-4, TEN-5, G-P8</span>
+      <h3>Payment documents (PDF)</h3>
+      <p>One A4 layout for the receipt, the invoice and the credit note, rendered once from the document's snapshot, so a later change of company details never alters it. It carries the centre's look: logo or name, the accent on the rule under the header, the centre's font. Printed on paper white in both page themes; a PDF has no phone layout. A receipt names no customer. What the law requires on each document is unverified until the accountant answers (payments design §17); the layout has a template version, so a correction is a new version.</p>
+    </header>
+    <div class="stage" data-gap-block="payments">
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Receipt: VAT payer, cash with change. No customer name on a receipt</p><div class="pd-page" data-gap="G-P8-receipt" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Doklad o platbě</h4><p class="pd-no">JIH-2026-000123</p></div></div><div class="pd-parties"><div><p class="pd-h">Prodávající</p><p class="pd-b">Sportcentrum Jih s.r.o.</p><p>Jižní 1234/5<br>639 00 Brno</p><p class="tnum">IČO 87654321 · DIČ CZ87654321</p></div><div><p class="pd-h">Údaje o dokladu</p><p>Vystaveno: <span class="tnum">12. 11. 2026, 17:42</span></p><p>Zaplaceno: <span class="tnum">hotově</span></p><p>Místo: <span class="tnum">recepce</span></p></div></div><table class="pd-t"><thead><tr><th>Položka</th><th class="n">DPH</th><th class="n">Cena</th></tr></thead><tbody><tr><td>Squash · Kurt 2 · čt 12. 11. 2026, 18:00–19:00</td><td class="n">12 %</td><td class="n">370,00 Kč</td></tr><tr><td>Půjčení rakety</td><td class="n">21 %</td><td class="n">50,00 Kč</td></tr></tbody></table><table class="pd-t"><thead><tr><th>Sazba DPH</th><th class="n">Základ</th><th class="n">DPH</th><th class="n">Celkem</th></tr></thead><tbody><tr><td class="tnum">12 %</td><td class="n">330,36 Kč</td><td class="n">39,64 Kč</td><td class="n">370,00 Kč</td></tr><tr><td class="tnum">21 %</td><td class="n">41,32 Kč</td><td class="n">8,68 Kč</td><td class="n">50,00 Kč</td></tr></tbody></table><div class="pd-sums"><div class="pd-total"><span>Celkem</span><span>420 Kč</span></div><div class="pd-sum"><span>Přijato hotově</span><span>500 Kč</span></div><div class="pd-sum"><span>Vráceno</span><span>80 Kč</span></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span><span>Strana 1 z 1</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Receipt: cash rounded to the crown, the order settled to the haléř</p><div class="pd-page" data-gap="G-P8-receipt-rounded" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Doklad o platbě</h4><p class="pd-no">JIH-2026-000131</p></div></div><div class="pd-parties"><div><p class="pd-h">Prodávající</p><p class="pd-b">Sportcentrum Jih s.r.o.</p><p>Jižní 1234/5<br>639 00 Brno</p><p class="tnum">IČO 87654321 · DIČ CZ87654321</p></div><div><p class="pd-h">Údaje o dokladu</p><p>Vystaveno: <span class="tnum">14. 11. 2026, 10:05</span></p><p>Zaplaceno: <span class="tnum">hotově</span></p><p>Místo: <span class="tnum">recepce</span></p></div></div><table class="pd-t"><thead><tr><th>Položka</th><th class="n">DPH</th><th class="n">Cena</th></tr></thead><tbody><tr><td>Storno poplatek 25 % · Squash · Kurt 4 · so 7. 11. 2026, 9:00</td><td class="n">12 %</td><td class="n">46,25 Kč</td></tr></tbody></table><table class="pd-t"><thead><tr><th>Sazba DPH</th><th class="n">Základ</th><th class="n">DPH</th><th class="n">Celkem</th></tr></thead><tbody><tr><td class="tnum">12 %</td><td class="n">41,29 Kč</td><td class="n">4,96 Kč</td><td class="n">46,25 Kč</td></tr></tbody></table><div class="pd-sums"><div class="pd-sum"><span>Součet</span><span>46,25 Kč</span></div><div class="pd-sum"><span>Zaokrouhlení</span><span>−0,25 Kč</span></div><div class="pd-total"><span>Celkem</span><span>46 Kč</span></div><div class="pd-sum"><span>Přijato hotově</span><span>50 Kč</span></div><div class="pd-sum"><span>Vráceno</span><span>4 Kč</span></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span><span>Strana 1 z 1</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Test mode: an online payment on a test account. TEST number, no series number, the watermark</p><div class="pd-page" data-gap="G-P8-test" data-theme="light"><div class="pd-wm" aria-hidden="true">TESTOVACÍ DOKLAD</div><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Doklad o platbě</h4><p class="pd-no">TEST-1a2b3c4d</p></div></div><div class="pd-parties"><div><p class="pd-h">Prodávající</p><p class="pd-b">Sportcentrum Jih s.r.o.</p><p>Jižní 1234/5<br>639 00 Brno</p><p class="tnum">IČO 87654321 · DIČ CZ87654321</p></div><div><p class="pd-h">Údaje o dokladu</p><p>Vystaveno: <span class="tnum">12. 11. 2026, 15:20</span></p><p>Zaplaceno: <span class="tnum">online přes Comgate</span></p><p>Režim: <span class="tnum">testovací</span></p></div></div><table class="pd-t"><thead><tr><th>Položka</th><th class="n">DPH</th><th class="n">Cena</th></tr></thead><tbody><tr><td>Squash · Kurt 2 · čt 12. 11. 2026, 18:00–19:00</td><td class="n">12 %</td><td class="n">400,00 Kč</td></tr></tbody></table><table class="pd-t"><thead><tr><th>Sazba DPH</th><th class="n">Základ</th><th class="n">DPH</th><th class="n">Celkem</th></tr></thead><tbody><tr><td class="tnum">12 %</td><td class="n">357,14 Kč</td><td class="n">42,86 Kč</td><td class="n">400,00 Kč</td></tr></tbody></table><div class="pd-sums"><div class="pd-total"><span>Celkem</span><span>400 Kč</span></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span><span>Strana 1 z 1</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Invoice: on request, one per payment, the buyer as typed</p><div class="pd-page" data-gap="G-P8-invoice" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Faktura</h4><p class="pd-no">F2026-0033</p></div></div><div class="pd-parties"><div><p class="pd-h">Prodávající</p><p class="pd-b">Sportcentrum Jih s.r.o.</p><p>Jižní 1234/5<br>639 00 Brno</p><p class="tnum">IČO 87654321 · DIČ CZ87654321</p></div><div><p class="pd-h">Odběratel</p><p class="pd-b">Firma s.r.o.</p><p>Dlouhá 12<br>110 00 Praha 1</p><p class="tnum">IČO 12345678 · DIČ CZ12345678</p></div></div><p>Vystaveno <span class="tnum">13. 11. 2026</span> · uhrazeno <span class="tnum">12. 11. 2026</span> online přes Comgate · k dokladu <span class="tnum">JIH-2026-000123</span></p><table class="pd-t"><thead><tr><th>Položka</th><th class="n">DPH</th><th class="n">Cena</th></tr></thead><tbody><tr><td>Squash · Kurt 2 · čt 12. 11. 2026, 18:00–19:00</td><td class="n">12 %</td><td class="n">370,00 Kč</td></tr><tr><td>Půjčení rakety</td><td class="n">21 %</td><td class="n">50,00 Kč</td></tr></tbody></table><table class="pd-t"><thead><tr><th>Sazba DPH</th><th class="n">Základ</th><th class="n">DPH</th><th class="n">Celkem</th></tr></thead><tbody><tr><td class="tnum">12 %</td><td class="n">330,36 Kč</td><td class="n">39,64 Kč</td><td class="n">370,00 Kč</td></tr><tr><td class="tnum">21 %</td><td class="n">41,32 Kč</td><td class="n">8,68 Kč</td><td class="n">50,00 Kč</td></tr></tbody></table><div class="pd-sums"><div class="pd-total"><span>Celkem</span><span>420 Kč</span></div><div class="pd-sum"><span>Uhrazeno</span><span>420 Kč</span></div><div class="pd-sum"><span>Zbývá uhradit</span><span>0 Kč</span></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span><span>Strana 1 z 1</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Credit note: for every accepted refund, referencing the original document. To credit here</p><div class="pd-page" data-gap="G-P8-credit-note" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Opravný doklad</h4><p class="pd-no">O2026-0007</p></div></div><div class="pd-parties"><div><p class="pd-h">Prodávající</p><p class="pd-b">Sportcentrum Jih s.r.o.</p><p>Jižní 1234/5<br>639 00 Brno</p><p class="tnum">IČO 87654321 · DIČ CZ87654321</p></div><div><p class="pd-h">Údaje o dokladu</p><p>Vystaveno: <span class="tnum">12. 11. 2026, 18:10</span></p><p>K dokladu: <span class="tnum">JIH-2026-000123</span></p><p>Vráceno: <span class="tnum">na kredit</span></p><p>Důvod: <span class="tnum">uzavírka</span></p></div></div><table class="pd-t"><thead><tr><th>Položka</th><th class="n">DPH</th><th class="n">Cena</th></tr></thead><tbody><tr><td>Squash · Kurt 2 · čt 12. 11. 2026, 18:00–19:00</td><td class="n">12 %</td><td class="n">−400,00 Kč</td></tr></tbody></table><table class="pd-t"><thead><tr><th>Sazba DPH</th><th class="n">Základ</th><th class="n">DPH</th><th class="n">Celkem</th></tr></thead><tbody><tr><td class="tnum">12 %</td><td class="n">−357,14 Kč</td><td class="n">−42,86 Kč</td><td class="n">−400,00 Kč</td></tr></tbody></table><div class="pd-sums"><div class="pd-total"><span>Celkem</span><span>−400 Kč</span></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span><span>Strana 1 z 1</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Credit note where the payment has an invoice: it copies the buyer, partial amount, sent to the gateway</p><div class="pd-page" data-gap="G-P8-credit-note-buyer" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Opravný doklad</h4><p class="pd-no">O2026-0008</p></div></div><div class="pd-parties"><div><p class="pd-h">Prodávající</p><p class="pd-b">Sportcentrum Jih s.r.o.</p><p>Jižní 1234/5<br>639 00 Brno</p><p class="tnum">IČO 87654321 · DIČ CZ87654321</p></div><div><p class="pd-h">Odběratel</p><p class="pd-b">Firma s.r.o.</p><p>Dlouhá 12<br>110 00 Praha 1</p><p class="tnum">IČO 12345678 · DIČ CZ12345678</p></div></div><p>Vystaveno <span class="tnum">15. 11. 2026</span> · k dokladu <span class="tnum">F2026-0033</span> · platební brána přijala žádost o vrácení · důvod: problém se službou</p><table class="pd-t"><thead><tr><th>Položka</th><th class="n">DPH</th><th class="n">Cena</th></tr></thead><tbody><tr><td>Squash · Kurt 2 · čt 12. 11. 2026, 18:00–19:00</td><td class="n">12 %</td><td class="n">−120,00 Kč</td></tr></tbody></table><table class="pd-t"><thead><tr><th>Sazba DPH</th><th class="n">Základ</th><th class="n">DPH</th><th class="n">Celkem</th></tr></thead><tbody><tr><td class="tnum">12 %</td><td class="n">−107,14 Kč</td><td class="n">−12,86 Kč</td><td class="n">−120,00 Kč</td></tr></tbody></table><div class="pd-sums"><div class="pd-total"><span>Celkem</span><span>−120 Kč</span></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span><span>Strana 1 z 1</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-P8 · Non-VAT payer, in another centre's look and the customer's language: no VAT column, no VAT table, EUR, no rounding. Sever has no logo, so the name is set as text</p><div class="pd-page" data-gap="G-P8-non-vat" data-theme="light" style="--primary:#F5D547;--on-primary:#201B08;--primary-tint:#FEFCF2;--primary-strong:#887300;--pd-font:Outfit,system-ui,sans-serif"><div class="pd-head"><div><p class="pd-brand">Sportcentrum Sever</p></div><div class="pd-title"><h4>Payment receipt</h4><p class="pd-no">SEV-2026-000047</p></div></div><div class="pd-parties"><div><p class="pd-h">Seller</p><p class="pd-b">Sportcentrum Sever s.r.o.</p><p>Severná 8<br>811 01 Bratislava</p><p class="tnum">Company ID 44556677</p><p>Not a VAT payer</p></div><div><p class="pd-h">Document</p><p>Issued: <span class="tnum">12 Nov 2026, 17:42</span></p><p>Paid: by card terminal</p><p>Place: reception</p></div></div><table class="pd-t"><thead><tr><th>Item</th><th class="n">Price</th></tr></thead><tbody><tr><td>Tennis · Court 1 · Thu 12 Nov 2026, 18:00–19:00</td><td class="n">€16.00</td></tr><tr><td>Racket hire</td><td class="n">€2.50</td></tr></tbody></table><div class="pd-sums"><div class="pd-total"><span>Total</span><span>€18.50</span></div></div><div class="pd-foot"><span>Sportcentrum Sever · +421 220 900 100</span><span>Page 1 of 1</span></div></div></div>
+    </div>
+  </section>
+<!-- /pay:G-P8 -->
 </section>
 
 <section class="group" id="group-components">
