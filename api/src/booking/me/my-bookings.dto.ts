@@ -3,7 +3,7 @@ import { IsEnum, IsInt, Max, Min } from 'class-validator'
 
 import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { BookingLineDto } from '../availability/booking-availability.dto'
-import { BookingWhenDto } from '../bookings/bookings.dto'
+import { BookingBenefitDto, BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { CancellationBlockEnum } from '../cancellation/cancellation.enum'
 import { NoShowFeeDto } from '../rules/booking-rules.dto'
@@ -137,6 +137,10 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: BookingFeeDto, nullable: true })
   fee: BookingFeeDto | null
 
+  /** This booking's cards; null without a use (benefit-cards design §4.2). */
+  @ApiProperty({ type: BookingBenefitDto, nullable: true })
+  benefit: BookingBenefitDto | null
+
   /** The check-in code (CHK-1): only while the booking is upcoming and active; never logged, never in a URL. */
   @ApiProperty({ type: String, nullable: true })
   qrToken: string | null
@@ -166,6 +170,10 @@ export class MyOrderDto {
   @ApiProperty({ type: BookingPaymentDto })
   payment: BookingPaymentDto
 
+  /** The cards over the bookings that still take place; `remainderMinor` = `totalMinor` − covered. null without a use. */
+  @ApiProperty({ type: BookingBenefitDto, nullable: true })
+  benefit: BookingBenefitDto | null
+
   /** The order's one `booking_confirmed` e-mail row was written. */
   @ApiProperty()
   emailQueued: boolean
@@ -190,6 +198,10 @@ export class MyBookingSummaryDto extends BookingWhenDto {
 
   @ApiProperty({ type: BookingFeeDto, nullable: true })
   fee: BookingFeeDto | null
+
+  /** This booking's cards; null without a use (benefit-cards design §4.2). */
+  @ApiProperty({ type: BookingBenefitDto, nullable: true })
+  benefit: BookingBenefitDto | null
 }
 
 export class MyBookingsQuery extends PaginatedQuery {

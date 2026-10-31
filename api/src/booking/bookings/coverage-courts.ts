@@ -1,0 +1,51 @@
+import { OrderLineKind } from '../../../generated/prisma'
+import { CoverageCourt } from '../../benefit-cards/coverage/card-coverage'
+import type { Quote } from '../../pricing/engine/pricing.types'
+import { currentPriceLines, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
+
+const MINUTE_MS = 60_000
+/** What cards cover: the play. Add-ons are extras the customer chose (benefit-cards design §2.3). */
+const PLAY_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.court_time, OrderLineKind.surcharge]
+
+const sum = (lines: readonly { amountMinor: number }[]): number =>
+  lines.reduce((total, line) => total + line.amountMinor, 0)
+
+/** One priced court of a checkout: no booking while only priced, its booking at confirmation. */
+interface PricedCourt {
+  bookingId: string | null
+  resourceId: string
+  minutes: number
+  quote: Pick<Quote, 'lines' | 'totalMinor'>
+}
+
+/** The checkout's courts as coverage sees them, in the given (display) order; nothing is settled before a booking. */
+export function buildCoverageCourts(priced: readonly PricedCourt[]): CoverageCourt[] {
+  return priced.map(({ bookingId, resourceId, minutes, quote }) => ({
+    bookingId,
+    resourceId,
+    minutes,
+    playMinor: sum(quote.lines.filter((line) => PLAY_LINE_KINDS.includes(line.kind))),
+    totalMinor: quote.totalMinor,
+    settledByOthersMinor: 0,
+  }))
+}
+
+interface BookingCoverageRow {
+  id: string
+  startsAt: Date
+  endsAt: Date
+  resource: { id: string }
+  orderLines: readonly { kind: OrderLineKind; revision: number; amountMinor: number }[]
+}
+
+/** A booking as coverage sees it (design §5.2): its current revision's play, its whole price, the others' settlements. */
+export function coverageCourtOf(row: BookingCoverageRow, settledByOthersMinor: number): CoverageCourt {
+  return {
+    bookingId: row.id,
+    resourceId: row.resource.id,
+    minutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS),
+    playMinor: sum(currentPriceLines(row.orderLines).filter((line) => PLAY_LINE_KINDS.includes(line.kind))),
+    totalMinor: sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind))),
+    settledByOthersMinor,
+  }
+}

@@ -284,7 +284,8 @@ describe('BookingsController', () => {
               lines: [line],
             },
           ],
-          checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group' },
+          checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group', benefitOffers: [] },
+          benefit: null,
         },
         addOns: [
           { addOnId: RAKETA, name: 'Zapůjčení rakety', unit: 'per_booking', priceMinor: 5000 },
@@ -694,6 +695,7 @@ describe('BookingsController', () => {
             totalMinor: 37000,
             payment,
             fee: null,
+            benefit: null,
             qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
             // T5: jih's default policy here (no tiers, no-show 0 %): cancelling is free.
             cancellation: {
@@ -712,6 +714,7 @@ describe('BookingsController', () => {
         ],
         totalMinor: 37000,
         payment,
+        benefit: null,
         emailQueued: true,
       })
       const accountId = await accountIdOf(db, 'test-customer')
@@ -1132,7 +1135,8 @@ describe('BookingsController', () => {
           { resourceId: court(2), totalMinor: 32000, fingerprint: expect.stringMatching(HEX_64), lines: [one(2)] },
           { resourceId: court(3), totalMinor: 32000, fingerprint: expect.stringMatching(HEX_64), lines: [one(3)] },
         ],
-        checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group' },
+        checkout: { remainderMethods: ['pay_later'], payLaterReason: 'group', benefitOffers: [] },
+        benefit: null,
       })
       // The order fingerprint is the price check's for the same courts (design §18.3).
       const priced = await request(server())

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { BenefitCardsModule } from '../benefit-cards/benefit-cards.module'
 import { CatalogueModule } from '../catalogue/catalogue.module'
 import { CustomerModule } from '../customer/customer.module'
 import { PricingModule } from '../pricing/pricing.module'
@@ -11,6 +12,7 @@ import { TenancyModule } from '../tenancy/tenancy.module'
 import { BookingAvailabilityController } from './availability/booking-availability.controller'
 import { BookingAvailabilityMapper } from './availability/booking-availability.mapper'
 import { BookingAvailabilityService } from './availability/booking-availability.service'
+import { BenefitUseMapper } from './bookings/benefit-use.mapper'
 import { BookingsController } from './bookings/bookings.controller'
 import { BookingsMapper } from './bookings/bookings.mapper'
 import { BookingsService } from './bookings/bookings.service'
@@ -71,6 +73,7 @@ import { WatchesService } from './watches/watches.service'
   imports: [
     AuditModule,
     AuthModule,
+    BenefitCardsModule,
     CatalogueModule,
     CheckInReasonsModule,
     CustomerModule,
@@ -101,6 +104,7 @@ import { WatchesService } from './watches/watches.service'
     BookingAvailabilityMapper,
     BookingsService,
     BookingsMapper,
+    BenefitUseMapper,
     MyBookingsMapper,
     MyOrdersService,
     HoldExpiryService,

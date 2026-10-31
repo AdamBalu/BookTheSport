@@ -10440,6 +10440,24 @@
           "addOns"
         ]
       },
+      "BenefitCardsReqDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cards": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          }
+        },
+        "required": [
+          "providerId",
+          "cards"
+        ]
+      },
       "BookingPriceRequestDto": {
         "type": "object",
         "properties": {
@@ -10474,6 +10492,9 @@
             "items": {
               "$ref": "#/components/schemas/BookingCourtReqDto"
             }
+          },
+          "benefitCards": {
+            "$ref": "#/components/schemas/BenefitCardsReqDto"
           }
         },
         "required": [
@@ -10616,7 +10637,32 @@
         "enum": [
           "activity",
           "group",
-          "trusted"
+          "trusted",
+          "benefit_card"
+        ]
+      },
+      "BookingBenefitOfferDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "minutesPerCard": {
+            "type": "integer"
+          },
+          "maxCards": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "providerId",
+          "providerName",
+          "minutesPerCard",
+          "maxCards"
         ]
       },
       "BookingCheckoutDto": {
@@ -10635,11 +10681,89 @@
                 "$ref": "#/components/schemas/PayLaterReason"
               }
             ]
+          },
+          "benefitOffers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingBenefitOfferDto"
+            }
           }
         },
         "required": [
           "remainderMethods",
-          "payLaterReason"
+          "payLaterReason",
+          "benefitOffers"
+        ]
+      },
+      "BookingBenefitCourtDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cards": {
+            "type": "integer"
+          },
+          "coveredMinutes": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "remainderMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resourceId",
+          "cards",
+          "coveredMinutes",
+          "coveredMinor",
+          "remainderMinor"
+        ]
+      },
+      "BookingBenefitPriceDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "minutesPerCard": {
+            "type": "integer"
+          },
+          "maxCards": {
+            "type": "integer"
+          },
+          "cards": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "remainderMinor": {
+            "type": "integer"
+          },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingBenefitCourtDto"
+            }
+          }
+        },
+        "required": [
+          "providerId",
+          "providerName",
+          "minutesPerCard",
+          "maxCards",
+          "cards",
+          "coveredMinor",
+          "remainderMinor",
+          "courts"
         ]
       },
       "BookingPriceDto": {
@@ -10684,6 +10808,15 @@
                 "$ref": "#/components/schemas/BookingCheckoutDto"
               }
             ]
+          },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitPriceDto"
+              }
+            ]
           }
         },
         "required": [
@@ -10693,7 +10826,8 @@
           "vat",
           "fingerprint",
           "courts",
-          "checkout"
+          "checkout",
+          "benefit"
         ]
       },
       "HoldItemDto": {
@@ -11007,6 +11141,29 @@
           "bookingId"
         ]
       },
+      "ConfirmBenefitCardsReqDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cards": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "expectedRemainderMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "providerId",
+          "cards",
+          "expectedRemainderMinor"
+        ]
+      },
       "ConfirmOrderDto": {
         "type": "object",
         "properties": {
@@ -11032,6 +11189,9 @@
             "type": "integer",
             "nullable": true,
             "minimum": 1
+          },
+          "benefitCards": {
+            "$ref": "#/components/schemas/ConfirmBenefitCardsReqDto"
           }
         },
         "required": [
@@ -11133,6 +11293,34 @@
         "required": [
           "amountMinor",
           "outstandingMinor"
+        ]
+      },
+      "BookingBenefitDto": {
+        "type": "object",
+        "properties": {
+          "providerName": {
+            "type": "string"
+          },
+          "cardsDeclared": {
+            "type": "integer"
+          },
+          "cardsUsed": {
+            "type": "integer",
+            "nullable": true
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "remainderMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "providerName",
+          "cardsDeclared",
+          "cardsUsed",
+          "coveredMinor",
+          "remainderMinor"
         ]
       },
       "CancellationBlock": {
@@ -11339,6 +11527,15 @@
               }
             ]
           },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitDto"
+              }
+            ]
+          },
           "qrToken": {
             "type": "string",
             "nullable": true
@@ -11374,6 +11571,7 @@
           "totalMinor",
           "payment",
           "fee",
+          "benefit",
           "qrToken",
           "cancellation",
           "emailQueued"
@@ -11398,6 +11596,15 @@
           "payment": {
             "$ref": "#/components/schemas/BookingPaymentDto"
           },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitDto"
+              }
+            ]
+          },
           "emailQueued": {
             "type": "boolean"
           }
@@ -11407,6 +11614,7 @@
           "bookings",
           "totalMinor",
           "payment",
+          "benefit",
           "emailQueued"
         ]
       },
@@ -11993,6 +12201,15 @@
                 "$ref": "#/components/schemas/BookingFeeDto"
               }
             ]
+          },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -12010,7 +12227,8 @@
           "status",
           "totalMinor",
           "payment",
-          "fee"
+          "fee",
+          "benefit"
         ]
       },
       "MyBookingSummaryPage": {

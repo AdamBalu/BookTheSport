@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { BookingPickMode, BookingWatch, CourtSurface, WatchPart } from '../../../generated/prisma'
+import { OrderCoverage } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { toLocalDate } from '../../catalogue/availability/local-time'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import type { Currency, Quote } from '../../pricing/engine/pricing.types'
@@ -12,6 +13,7 @@ import { NearestStart } from './alternatives'
 import {
   AlternativesDto,
   BookingActivityDto,
+  BookingBenefitPriceDto,
   BookingBlockDto,
   BookingDayDto,
   BookingDaysDto,
@@ -250,7 +252,10 @@ export class BookingAvailabilityMapper {
    * the order's total, lines, VAT per rate and fingerprint (`order-fingerprint.ts`). `checkout` null for a caller
    * without a profile here.
    */
-  mapPriceToDto(courts: readonly CourtQuote[], extra: { checkout: CheckoutOptions | null }): BookingPriceDto {
+  mapPriceToDto(
+    courts: readonly CourtQuote[],
+    extra: { checkout: CheckoutOptions | null; benefit: OrderCoverage | null },
+  ): BookingPriceDto {
     const [first] = courts
     if (!first) throw new Error('A price has at least one court.')
     const perCourt = courts.map(({ resourceId, quote }) => ({
@@ -282,7 +287,12 @@ export class BookingAvailabilityMapper {
       checkout:
         extra.checkout === null
           ? null
-          : { remainderMethods: [...extra.checkout.remainderMethods], payLaterReason: extra.checkout.payLaterReason },
+          : {
+              remainderMethods: [...extra.checkout.remainderMethods],
+              payLaterReason: extra.checkout.payLaterReason,
+              benefitOffers: extra.checkout.benefitOffers.map((offer) => ({ ...offer })),
+            },
+      benefit: extra.benefit === null ? null : this.mapBenefitToDto(extra.benefit),
     }
   }
 
@@ -300,6 +310,25 @@ export class BookingAvailabilityMapper {
       startsAt: line.kind === 'court_time' ? line.startsAt : null,
       endsAt: line.kind === 'court_time' ? line.endsAt : null,
     }))
+  }
+
+  private mapBenefitToDto(benefit: OrderCoverage): BookingBenefitPriceDto {
+    return {
+      providerId: benefit.providerId,
+      providerName: benefit.providerName,
+      minutesPerCard: benefit.minutesPerCard,
+      maxCards: benefit.maxCards,
+      cards: benefit.cards,
+      coveredMinor: benefit.coveredMinor,
+      remainderMinor: benefit.remainderMinor,
+      courts: benefit.courts.map(({ resourceId, cards, coveredMinutes, coveredMinor, remainderMinor }) => ({
+        resourceId,
+        cards,
+        coveredMinutes,
+        coveredMinor,
+        remainderMinor,
+      })),
+    }
   }
 
   private mapAlternativesToDto(

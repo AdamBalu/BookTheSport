@@ -4,6 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { BookingOrigin, BookingWatch, Prisma } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { AvailabilityService } from '../../catalogue/availability/availability.service'
 import { AvailabilityAudienceEnum } from '../../catalogue/availability/availability.types'
 import {
@@ -22,7 +23,8 @@ import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
-import { BookingCheckoutService } from '../bookings/checkout.service'
+import { BookingCheckoutService, withCards } from '../bookings/checkout.service'
+import { buildCoverageCourts } from '../bookings/coverage-courts'
 import { BookingEligibilityService } from '../bookings/eligibility.service'
 import { nearestStartsOf, spaceOf } from './alternatives'
 import {
@@ -121,6 +123,7 @@ export class BookingAvailabilityService {
     private readonly pricing: PricingQuoteService,
     private readonly eligibility: BookingEligibilityService,
     private readonly checkout: BookingCheckoutService,
+    private readonly benefitCards: BenefitCardUsesService,
     private readonly mapper: BookingAvailabilityMapper,
   ) {}
 
@@ -208,8 +211,8 @@ export class BookingAvailabilityService {
 
   /**
    * `POST /booking/price`: one quote per court for the caller's groups with online add-ons only (pricing's errors pass
-   * through; availability is not checked), the courts in display order, and what the caller can finish it with
-   * (BKG-5, design §7.2, §18.3).
+   * through; availability is not checked), the courts in display order, what the caller can finish it with (BKG-5,
+   * design §7.2, §18.3) and what the asked cards would cover (benefit-cards design §2.4; a guest gets none).
    */
   async getPrice(body: BookingPriceRequestDto): Promise<BookingPriceDto> {
     const calendar = this.calendar()
@@ -249,16 +252,23 @@ export class BookingAvailabilityService {
       )
       quotes.push({ resourceId: court.resourceId, startsAt: court.startsAt, minutes: court.minutes, quote })
     }
-    const checkout =
-      profileId === null
-        ? null
-        : await this.checkout.options(this.txHost.tx, {
-            profileId,
-            activityId: body.activityId,
-            date: localPartsOf(startsAt, calendar.tz).date,
-            now: calendar.now,
-          })
-    return this.mapper.mapPriceToDto(quotes, { checkout })
+    if (profileId === null) return this.mapper.mapPriceToDto(quotes, { checkout: null, benefit: null })
+    const tx = this.txHost.tx
+    const checkout = await this.checkout.options(tx, {
+      profileId,
+      activityId: body.activityId,
+      date: localPartsOf(startsAt, calendar.tz).date,
+      now: calendar.now,
+      courtMinutes: quotes.map((court) => court.minutes),
+    })
+    if (body.benefitCards === undefined) return this.mapper.mapPriceToDto(quotes, { checkout, benefit: null })
+    const benefit = await this.benefitCards.coverageOfOrder(tx, {
+      activityId: body.activityId,
+      providerId: body.benefitCards.providerId,
+      cards: body.benefitCards.cards,
+      courts: buildCoverageCourts(quotes.map((court) => ({ ...court, bookingId: null }))),
+    })
+    return this.mapper.mapPriceToDto(quotes, { checkout: withCards(checkout, benefit.remainderMinor), benefit })
   }
 
   private courtLimit(profileId: string | null, date: LocalDate, calendar: Calendar): Promise<number> {

@@ -3,6 +3,7 @@ import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { BookingEventKind, BookingOrigin, BookingStatus, NotificationKind, Prisma } from '../../../generated/prisma'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
@@ -56,6 +57,7 @@ export class MyBookingsService {
     private readonly callers: BookingCallerService,
     private readonly cancellation: CancellationService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly benefitCards: BenefitCardUsesService,
     private readonly mapper: MyBookingsMapper,
   ) {}
 
@@ -81,12 +83,11 @@ export class MyBookingsService {
       skip: query.pageNumber * query.pageSize,
     })
     const total = await tx.booking.count({ where })
-    const settledByBooking = await this.settlement.settledByBooking(
-      tx,
-      rows.map((row) => row.id),
-    )
+    const ids = rows.map((row) => row.id)
+    const settledByBooking = await this.settlement.settledByBooking(tx, ids)
+    const uses = await this.benefitCards.usesOf(tx, ids)
     const timezone = this.callers.centre().timezone
-    return { data: this.mapper.mapArrayMyBookingSummaryToDto(rows, { timezone, settledByBooking, now }), total }
+    return { data: this.mapper.mapArrayMyBookingSummaryToDto(rows, { timezone, settledByBooking, uses, now }), total }
   }
 
   /** `GET /me/bookings/:bookingId`: the detail with its effective status and cancellation preview. */
@@ -181,6 +182,7 @@ export class MyBookingsService {
     const tx = this.txHost.tx
     const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: MY_BOOKING_SELECT })
     const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
+    const use = (await this.benefitCards.usesOf(tx, [row.id])).get(row.id) ?? null
     const emailQueued = await tx.notificationOutbox.count({
       // One `booking_confirmed` row per order (design §18.4).
       where: { dedupeKey: `${NotificationKind.booking_confirmed}:${row.orderId}` },
@@ -188,6 +190,7 @@ export class MyBookingsService {
     return this.mapper.mapMyBookingToDto(row, {
       timezone: this.callers.centre().timezone,
       settledMinor,
+      use,
       preview: await this.cancellation.preview(tx, row, settledMinor, now),
       emailQueued: emailQueued > 0,
       now,

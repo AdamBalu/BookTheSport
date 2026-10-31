@@ -18,7 +18,8 @@ import {
 } from 'class-validator'
 
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
-import { BookingAddOnReqDto, BookingPriceDto } from '../availability/booking-availability.dto'
+import { NotRequired } from '../../common/validation/not-required.decorator'
+import { BenefitCardsReqDto, BookingAddOnReqDto, BookingPriceDto } from '../availability/booking-availability.dto'
 import { BookingSurfaceEnum, RemainderMethodEnum } from '../availability/booking-availability.enum'
 import { BookingChargeUnitEnum, BookingStatusEnum } from './bookings.enum'
 import { COURT_LIMIT_MAX } from './court-limit'
@@ -144,6 +145,15 @@ export class CreateHoldDto {
   items?: HoldItemDto[]
 }
 
+/** The cards declared at confirmation; the figure the customer saw only ever refuses (XC-8, benefit-cards design §2.4). */
+export class ConfirmBenefitCardsReqDto extends BenefitCardsReqDto {
+  /** `BookingPriceDto.benefit.remainderMinor`: a different figure now is 409 BENEFIT_COVERAGE_CHANGED. */
+  @ApiProperty({ minimum: 0, type: 'integer' })
+  @IsInt()
+  @Min(0)
+  expectedRemainderMinor: number
+}
+
 /**
  * `POST /bookings/orders/:orderId/confirm`: how the remainder is settled (once for the order), the chosen add-ons per
  * booking, the order fingerprint of the price the customer saw (PRC-7: a different re-quote is 409 PRICE_CHANGED) and
@@ -167,6 +177,33 @@ export class ConfirmOrderDto {
   @IsInt()
   @Min(1)
   acceptTermsVersion: number | null
+
+  /** One number of cards for the order, allocated once in court display order (benefit-cards design §2.3). */
+  @ApiProperty({ type: ConfirmBenefitCardsReqDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => ConfirmBenefitCardsReqDto)
+  benefitCards?: ConfirmBenefitCardsReqDto
+}
+
+/** A booking's cards (benefit-cards design §4.2); `coveredMinor` is the confirmed amount, else that of the declared cards. */
+export class BookingBenefitDto {
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  providerName: string
+
+  @ApiProperty({ type: 'integer' })
+  cardsDeclared: number
+
+  /** null until check-in. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  cardsUsed: number | null
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  remainderMinor: number
 }
 
 export class BookingActivityRefDto {

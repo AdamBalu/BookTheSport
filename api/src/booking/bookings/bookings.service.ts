@@ -17,6 +17,7 @@ import {
   Prisma,
 } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { BenefitCardUsesService, OrderCoverage } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { AvailabilityService } from '../../catalogue/availability/availability.service'
 import { AvailabilityAudienceEnum } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
@@ -37,7 +38,8 @@ import { rethrowBookingOverlap, slotTaken } from './booking-overlap'
 import { effectiveStatus, INACTIVE_STATUSES } from './booking-status'
 import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto } from './bookings.dto'
 import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.mapper'
-import { BookingCheckoutService, CheckoutOptions } from './checkout.service'
+import { BookingCheckoutService, CheckoutOptions, withCards } from './checkout.service'
+import { buildCoverageCourts } from './coverage-courts'
 import { BookingEligibilityService } from './eligibility.service'
 import { HoldEnd, HoldExpiryService } from './hold-expiry.service'
 
@@ -88,6 +90,8 @@ const invalidLength = (message: string) =>
 const archived = (message: string) => conflict(ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, message)
 
 const profileNotFound = () => conflict(ErrorCodeEnum.PROFILE_NOT_FOUND, 'You have no profile at this centre yet.')
+const methodUnavailable = () =>
+  conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This payment method is not available for this booking.')
 const holdExpired = () =>
   conflict(ErrorCodeEnum.HOLD_EXPIRED, 'The time held for this booking ran out; choose the time again.')
 
@@ -164,6 +168,7 @@ export class BookingsService {
     private readonly orders: OrdersService,
     private readonly eligibility: BookingEligibilityService,
     private readonly checkout: BookingCheckoutService,
+    private readonly benefitCards: BenefitCardUsesService,
     private readonly holds: HoldExpiryService,
     private readonly consents: ConsentService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
@@ -187,8 +192,10 @@ export class BookingsService {
     const [first] = courts
     if (!first) throw new Error('A hold has at least one court (validated by CreateHoldDto).')
 
-    const checkout = await this.checkoutOf(caller.profile, body.activityId, first.startsAt, now)
-    if (checkout.remainderMethods.length === 0)
+    const courtMinutes = courts.map((court) => court.minutes)
+    const checkout = await this.checkoutOf(caller.profile, body.activityId, first.startsAt, courtMinutes, now)
+    // A customer who must prepay can still finish with cards (benefit-cards design §2.4).
+    if (checkout.remainderMethods.length === 0 && checkout.benefitOffers.length === 0)
       throw conflict(
         ErrorCodeEnum.ONLINE_PAYMENT_UNAVAILABLE,
         'This booking must be paid in advance, and online payment is not available yet; book at the reception.',
@@ -296,7 +303,7 @@ export class BookingsService {
     const now = new Date()
     const caller = await this.requireCaller()
     const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
-    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, now)
+    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
     const priced = await this.quoteEach(caller, rows, [], now)
     return this.heldOrder(orderId, priced, {
       caller,
@@ -316,9 +323,10 @@ export class BookingsService {
     const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     await this.assertWindowsBookable(first.activityId, rows, now)
-    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, now)
-    if (!checkout.remainderMethods.includes(body.remainder))
-      throw conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This payment method is not available for this booking.')
+    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
+    // With cards the method depends on what they leave to pay, known only once re-quoted below.
+    if (body.benefitCards === undefined && !checkout.remainderMethods.includes(body.remainder))
+      throw methodUnavailable()
     await this.acceptTerms(caller.profile, body.acceptTermsVersion)
     const ids = new Set(rows.map((row) => row.id))
     if (body.addOns.some((addOn) => !ids.has(addOn.bookingId.toLowerCase()))) throw bookingNotFound()
@@ -331,6 +339,7 @@ export class BookingsService {
         String(totalMinor),
         fingerprint,
       ])
+    const coverage = await this.coverageConfirmed(first.activityId, priced, checkout, body)
 
     const updatedBy = caller.accountId
     const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: lastEndOf(rows) }
@@ -340,7 +349,10 @@ export class BookingsService {
       if (isLostRace(err)) throw await this.whyOrderNotHeld(rows, now)
       throw err
     })
-    for (const row of rows)
+    if (coverage !== null)
+      await this.benefitCards.declare(tx, { order: coverage, centreId: caller.profile.centreId, updatedBy })
+    for (const row of rows) {
+      const cards = coverage?.courts.find((court) => court.bookingId === row.id)?.cards ?? 0
       await tx.bookingEvent.create({
         data: {
           centreId: caller.profile.centreId,
@@ -350,14 +362,52 @@ export class BookingsService {
           toStatus: BookingStatus.confirmed_unpaid,
           actorKind: ActorKind.customer,
           actorAccountId: caller.accountId,
+          ...(coverage !== null && cards > 0
+            ? { details: { benefit: { providerId: coverage.providerId, cards } } }
+            : {}),
         },
       })
+    }
     await tx.notificationOutbox.createMany({
       data: [this.confirmedRow(caller.profile, orderId, now)],
       skipDuplicates: true,
     })
     await this.settlement.bookingConfirmed(tx, { orderId, totalMinor })
     return this.myOrders.toDto(orderId, caller.profile.id, now)
+  }
+
+  /**
+   * The cards of a confirmation, recomputed in its transaction at the coverage as it is now (benefit-cards design §5.3):
+   * another remainder than the customer saw is 409 BENEFIT_COVERAGE_CHANGED [remainderMinor], one the method cannot
+   * settle 409 PAYMENT_METHOD_UNAVAILABLE. null without cards.
+   */
+  private async coverageConfirmed(
+    activityId: string,
+    priced: readonly PricedBooking[],
+    checkout: CheckoutOptions,
+    body: ConfirmOrderDto,
+  ): Promise<OrderCoverage | null> {
+    if (body.benefitCards === undefined) return null
+    const coverage = await this.benefitCards.coverageToDeclare(this.txHost.tx, {
+      activityId,
+      providerId: body.benefitCards.providerId,
+      cards: body.benefitCards.cards,
+      courts: buildCoverageCourts(
+        priced.map(({ row, quote }) => ({
+          bookingId: row.id,
+          resourceId: row.resource.id,
+          minutes: minutesOf(row),
+          quote,
+        })),
+      ),
+    })
+    if (coverage.remainderMinor !== body.benefitCards.expectedRemainderMinor)
+      throw conflict(ErrorCodeEnum.BENEFIT_COVERAGE_CHANGED, 'What the cards cover has changed since it was shown.', [
+        String(coverage.remainderMinor),
+      ])
+    if (!withCards(checkout, coverage.remainderMinor).remainderMethods.includes(body.remainder))
+      throw methodUnavailable()
+    return coverage
   }
 
   /**
@@ -610,9 +660,15 @@ export class BookingsService {
       throw conflict(ErrorCodeEnum.SLOT_UNAVAILABLE, 'This time cannot be booked online.', unavailable)
   }
 
-  private checkoutOf(profile: CallerProfile, activityId: string, startsAt: Date, now: Date): Promise<CheckoutOptions> {
+  private checkoutOf(
+    profile: CallerProfile,
+    activityId: string,
+    startsAt: Date,
+    courtMinutes: readonly number[],
+    now: Date,
+  ): Promise<CheckoutOptions> {
     const date = localPartsOf(startsAt, this.centre().timezone).date
-    return this.checkout.options(this.txHost.tx, { profileId: profile.id, activityId, date, now })
+    return this.checkout.options(this.txHost.tx, { profileId: profile.id, activityId, date, now, courtMinutes })
   }
 
   /** The centre's terms version when the caller's latest terms consent is older; null when none is needed. */

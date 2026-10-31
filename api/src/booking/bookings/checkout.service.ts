@@ -1,15 +1,41 @@
 import { Injectable } from '@nestjs/common'
 
+import { maxCards } from '../../benefit-cards/coverage/card-coverage'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { LocalDate } from '../../catalogue/availability/local-time'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
 import { effectiveCourtLimit } from './court-limit'
 import { payLaterReason, PayLaterReasonEnum, validMembershipsOn } from './pay-later'
 
+/** A scheme the caller can use on the priced courts (benefit-cards design §2.4). */
+interface CheckoutBenefitOffer {
+  providerId: string
+  providerName: string
+  minutesPerCard: number
+  /** Σ `maxCards` of the priced courts. */
+  maxCards: number
+}
+
 /** What the caller can finish a booking with: the price check's `checkout`, the hold's and the confirmation's rule. */
 export interface CheckoutOptions {
   remainderMethods: RemainderMethodEnum[]
   payLaterReason: PayLaterReasonEnum | null
+  benefitOffers: CheckoutBenefitOffer[]
+}
+
+/**
+ * The options once cards are chosen (benefit-cards design §2.4, ADR draft B): nothing left to pay is pay later by nature;
+ * a remainder takes the customer's ordinary methods, none meaning the confirmation refuses. Payments adds `gateway` to
+ * the ordinary methods, and the prepay case then opens with no change here.
+ */
+export function withCards(options: CheckoutOptions, remainderMinor: number): CheckoutOptions {
+  if (remainderMinor > 0) return options
+  return {
+    ...options,
+    remainderMethods: [RemainderMethodEnum.PAY_LATER],
+    payLaterReason: PayLaterReasonEnum.BENEFIT_CARD,
+  }
 }
 
 /**
@@ -20,12 +46,22 @@ export interface CheckoutOptions {
  */
 @Injectable()
 export class BookingCheckoutService {
+  constructor(private readonly benefitCards: BenefitCardUsesService) {}
+
   async options(
     tx: TenantTx,
-    ctx: { profileId: string; activityId: string; date: LocalDate; now: Date },
+    ctx: { profileId: string; activityId: string; date: LocalDate; now: Date; courtMinutes: readonly number[] },
   ): Promise<CheckoutOptions> {
     const reason = await payLaterReason(tx, ctx)
-    return { remainderMethods: reason === null ? [] : [RemainderMethodEnum.PAY_LATER], payLaterReason: reason }
+    const offers = await this.benefitCards.offers(tx, ctx.activityId)
+    return {
+      remainderMethods: reason === null ? [] : [RemainderMethodEnum.PAY_LATER],
+      payLaterReason: reason,
+      benefitOffers: offers.map((offer) => ({
+        ...offer,
+        maxCards: ctx.courtMinutes.reduce((total, minutes) => total + maxCards(minutes, offer.minutesPerCard), 0),
+      })),
+    }
   }
 
   /**

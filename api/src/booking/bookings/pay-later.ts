@@ -8,11 +8,12 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 /** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
-/** Why a customer may pay later (BKG-5); benefit cards add `benefit_card` (additive). */
+/** Why a customer may pay later (BKG-5); `benefit_card`: cards cover it all, pay later by nature (benefit-cards §2.4). */
 export enum PayLaterReasonEnum {
   ACTIVITY = 'activity',
   GROUP = 'group',
   TRUSTED = 'trusted',
+  BENEFIT_CARD = 'benefit_card',
 }
 
 /**

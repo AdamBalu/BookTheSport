@@ -393,6 +393,8 @@ export class BookingSlotsDto {
 const ADD_ONS_MAX = 30
 const QUANTITY_MAX = 20
 const MINUTES_MAX = 480
+/** Benefit-cards design §4.2: the bound of one count of cards. */
+const CARDS_MAX = 480
 
 export class BookingAddOnReqDto {
   @ApiProperty({ format: 'uuid' })
@@ -446,6 +448,19 @@ export class BookingCourtReqDto extends CourtAddOnsReqDto {
   minutes?: number
 }
 
+/** The cards the customer would bring: one number for the order (benefit-cards design §2.3). */
+export class BenefitCardsReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  providerId: string
+
+  @ApiProperty({ minimum: 1, maximum: CARDS_MAX, type: 'integer' })
+  @IsInt()
+  @Min(1)
+  @Max(CARDS_MAX)
+  cards: number
+}
+
 /**
  * `POST /booking/price`: what a selection costs the caller, on one court (`resourceId` + optional `addOns`) or on
  * several (`courts`, design §18.3). The server prices it (XC-8); availability is not checked.
@@ -487,6 +502,13 @@ export class BookingPriceRequestDto {
   @ValidateNested({ each: true })
   @Type(() => BookingCourtReqDto)
   courts?: BookingCourtReqDto[]
+
+  /** What these cards would cover; answered in `benefit` for a caller with a profile here. */
+  @ApiProperty({ type: BenefitCardsReqDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => BenefitCardsReqDto)
+  benefitCards?: BenefitCardsReqDto
 }
 
 /** A line of a booking's price: court time carries its window ("Kurt 2 · 60 min"), a surcharge or add-on its name. */
@@ -536,13 +558,82 @@ export class BookingVatDto {
   vatMinor: number
 }
 
-/** What the caller can finish the booking with (design §7.2): [] means prepayment, which v1 cannot take online. */
+/** A scheme the caller can use on the priced courts (benefit-cards design §4.2). */
+export class BookingBenefitOfferDto {
+  @ApiProperty({ format: 'uuid' })
+  providerId: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  providerName: string
+
+  @ApiProperty({ type: 'integer' })
+  minutesPerCard: number
+
+  /** How many cards the priced courts can use. */
+  @ApiProperty({ type: 'integer' })
+  maxCards: number
+}
+
+/**
+ * What the caller can finish the booking with (design §7.2): [] means prepayment, which v1 cannot take online. With
+ * `benefit` on the price, the methods and the reason answer for its remainder (benefit-cards design §2.4).
+ */
 export class BookingCheckoutDto {
   @ApiProperty({ enum: RemainderMethodEnum, enumName: 'RemainderMethod', isArray: true })
   remainderMethods: RemainderMethodEnum[]
 
   @ApiProperty({ enum: PayLaterReasonEnum, enumName: 'PayLaterReason', nullable: true })
   payLaterReason: PayLaterReasonEnum | null
+
+  @ApiProperty({ type: [BookingBenefitOfferDto] })
+  benefitOffers: BookingBenefitOfferDto[]
+}
+
+/** One court's share of the order's cards (benefit-cards design §2.3). */
+export class BookingBenefitCourtDto {
+  @ApiProperty({ format: 'uuid' })
+  resourceId: string
+
+  @ApiProperty({ type: 'integer' })
+  cards: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinutes: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  remainderMinor: number
+}
+
+/** What the asked cards cover of this price (XC-8: every figure from the server). */
+export class BookingBenefitPriceDto {
+  @ApiProperty({ format: 'uuid' })
+  providerId: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  providerName: string
+
+  @ApiProperty({ type: 'integer' })
+  minutesPerCard: number
+
+  @ApiProperty({ type: 'integer' })
+  maxCards: number
+
+  @ApiProperty({ type: 'integer' })
+  cards: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  remainderMinor: number
+
+  @ApiProperty({ type: [BookingBenefitCourtDto] })
+  courts: BookingBenefitCourtDto[]
 }
 
 /** One court's own quote within an order (design §18.3). */
@@ -587,4 +678,8 @@ export class BookingPriceDto {
   /** null for guests and callers without a profile here. */
   @ApiProperty({ type: BookingCheckoutDto, nullable: true })
   checkout: BookingCheckoutDto | null
+
+  /** null without `benefitCards` and for guests and callers without a profile here. */
+  @ApiProperty({ type: BookingBenefitPriceDto, nullable: true })
+  benefit: BookingBenefitPriceDto | null
 }

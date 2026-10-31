@@ -1,13 +1,17 @@
 import { Injectable } from '@nestjs/common'
 
 import { FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
+import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
 import { currentPriceLines, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
+import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
 import { BookingStatusValue, effectiveStatus } from '../bookings/booking-status'
+import { BookingBenefitDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
+import { coverageCourtOf } from '../bookings/coverage-courts'
 import { CancellationBlockEnum } from '../cancellation/cancellation.enum'
 import { CANCELLATION_SELECT, CancellationBlock, CancellationPreview } from '../cancellation/cancellation.service'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
@@ -81,6 +85,8 @@ export interface MyBookingSummaryExtra {
   timezone: string
   /** `SETTLEMENT.settled` of the booking's order. */
   settledMinor: number
+  /** The booking's benefit card use, if any. */
+  use: BenefitUse | null
   now: Date
 }
 
@@ -167,7 +173,10 @@ export const paymentOf = (totalMinor: number, settled: number, payLater: boolean
 
 @Injectable()
 export class MyBookingsMapper {
-  constructor(private readonly bookings: BookingsMapper) {}
+  constructor(
+    private readonly bookings: BookingsMapper,
+    private readonly benefitUses: BenefitUseMapper,
+  ) {}
 
   mapMyBookingSummaryToDto(row: MyBookingSummaryRow, extra: MyBookingSummaryExtra): MyBookingSummaryDto {
     return {
@@ -175,15 +184,23 @@ export class MyBookingsMapper {
       status: STATUSES[effectiveStatus(row, extra.now)],
       ...this.orderOf(row, extra.now),
       ...this.moneyOf(row, extra.settledMinor),
+      benefit: this.benefitOf(row, extra),
     }
   }
 
   mapArrayMyBookingSummaryToDto(
     rows: readonly MyBookingSummaryRow[],
-    extra: Omit<MyBookingSummaryExtra, 'settledMinor'> & { settledByBooking: ReadonlyMap<string, number> },
+    extra: Omit<MyBookingSummaryExtra, 'settledMinor' | 'use'> & {
+      settledByBooking: ReadonlyMap<string, number>
+      uses: ReadonlyMap<string, BenefitUse>
+    },
   ): MyBookingSummaryDto[] {
     return rows.map((row) =>
-      this.mapMyBookingSummaryToDto(row, { ...extra, settledMinor: extra.settledByBooking.get(row.id) ?? 0 }),
+      this.mapMyBookingSummaryToDto(row, {
+        ...extra,
+        settledMinor: extra.settledByBooking.get(row.id) ?? 0,
+        use: extra.uses.get(row.id) ?? null,
+      }),
     )
   }
 
@@ -196,10 +213,18 @@ export class MyBookingsMapper {
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),
       ...this.moneyOf(row, extra.settledMinor),
+      benefit: this.benefitOf(row, extra),
       qrToken: QR_STATUSES.includes(status) && row.endsAt > extra.now ? row.qrToken : null,
       cancellation: extra.preview === null ? null : this.mapPreviewToDto(extra.preview),
       emailQueued: extra.emailQueued,
     }
+  }
+
+  /** The settlement holds a confirmed use's own amount too: only the rest is the others' (benefit-cards design §5.2). */
+  private benefitOf(row: MyBookingSummaryRow, extra: MyBookingSummaryExtra): BookingBenefitDto | null {
+    if (extra.use === null) return null
+    const settledByOthers = Math.max(0, extra.settledMinor - (extra.use.coveredMinor ?? 0))
+    return this.benefitUses.toSummary(extra.use, { court: coverageCourtOf(row, settledByOthers) })
   }
 
   /**
@@ -235,7 +260,24 @@ export class MyBookingsMapper {
       bookings,
       totalMinor,
       payment: paymentOf(totalMinor, settled, payLater),
+      benefit: this.orderBenefitOf(counted, totalMinor),
       emailQueued: extra.emailQueued,
+    }
+  }
+
+  /** A court without a use still owes its price, so the remainder is the order's total less what the cards cover. */
+  private orderBenefitOf(counted: readonly MyBookingDto[], totalMinor: number): BookingBenefitDto | null {
+    const uses = counted.flatMap((booking) => (booking.benefit === null ? [] : [booking.benefit]))
+    const [first] = uses
+    if (!first) return null
+    const coveredMinor = uses.reduce((total, use) => total + use.coveredMinor, 0)
+    const confirmed = uses.flatMap((use) => (use.cardsUsed === null ? [] : [use.cardsUsed]))
+    return {
+      providerName: first.providerName,
+      cardsDeclared: uses.reduce((total, use) => total + use.cardsDeclared, 0),
+      cardsUsed: confirmed.length < uses.length ? null : confirmed.reduce((total, cards) => total + cards, 0),
+      coveredMinor,
+      remainderMinor: totalMinor - coveredMinor,
     }
   }
 
