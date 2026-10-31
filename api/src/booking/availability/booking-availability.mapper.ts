@@ -144,7 +144,10 @@ export type SlotsExtra = Omit<DayExtra, 'nowMinute' | 'prices'> & { minutes: num
 /** Customer-booking design §4: the picker's answers. Never touches the database. */
 @Injectable()
 export class BookingAvailabilityMapper {
-  mapActivityToDto(activity: BookingActivity, extra: { defaultMinutes: number; today: DayCount }): BookingActivityDto {
+  mapActivityToDto(
+    activity: BookingActivity,
+    extra: { defaultMinutes: number; horizonDays: number; today: DayCount },
+  ): BookingActivityDto {
     const surfaces = [...new Set(activity.resources.flatMap((r) => (r.surface === null ? [] : [r.surface])))]
     return {
       id: activity.id,
@@ -155,7 +158,7 @@ export class BookingAvailabilityMapper {
       defaultPickMode: PICK_MODES[activity.defaultPickMode],
       calendarModeEnabled: activity.calendarModeEnabled,
       timeSlotsModeEnabled: activity.timeSlotsModeEnabled,
-      horizonDays: activity.horizonDays,
+      horizonDays: extra.horizonDays,
       resourceCount: activity.resources.length,
       surfaces: surfaces.map((surface) => SURFACES[surface]),
       today: { state: DAY_STATES[extra.today.state], freeCount: extra.today.freeCount },

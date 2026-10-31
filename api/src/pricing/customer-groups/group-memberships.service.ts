@@ -60,6 +60,17 @@ export interface GrantedMembership {
   renewed: boolean
 }
 
+/** A row of a sold membership (passes design §2.3): its dates are the sale's, never the group's rule. */
+export interface SaleMembershipInput {
+  centreId: string
+  profileId: string
+  groupId: string
+  membershipId: string
+  validFrom: LocalDate
+  validUntil: LocalDate
+  updatedBy: string | null
+}
+
 /** The audited columns of a membership (customers design §6.3): ids, the source and dates, never personal values. */
 const audited = (row: CustomerGroupMembership) => ({
   groupId: row.groupId,
@@ -160,6 +171,49 @@ export class GroupMembershipsService {
       await this.record(tx, current, before, audited(renewed))
       return { membershipId: current.id, renewed: true }
     })
+  }
+
+  /**
+   * A sold membership's row (MEM-1): only a sale writes into a `membership` group, and no audit entry follows, since an
+   * online sale has no staff actor (passes design §10). No archived-group or join-rule check: what was paid for is
+   * delivered (§8.2). The dates come from `latestEndOf`, so renewing leaves no overlap; a row with no end is refused
+   * before the sale, by `hasOpenEnded`.
+   */
+  async grantBySale(tx: TenantTx, input: SaleMembershipInput): Promise<void> {
+    await this.config.lockSharedOn(tx, input.centreId)
+    await this.withOverlapRule(() =>
+      tx.customerGroupMembership.create({
+        data: {
+          centreId: input.centreId,
+          groupId: input.groupId,
+          customerProfileId: input.profileId,
+          source: GroupMembershipSource.membership,
+          membershipId: input.membershipId,
+          validFrom: fromLocalDate(input.validFrom),
+          validUntil: fromLocalDate(input.validUntil),
+          updatedBy: input.updatedBy,
+        },
+      }),
+    )
+  }
+
+  /** The last day of the customer's live rows of the group, or null: where a renewal starts from. */
+  async latestEndOf(tx: TenantTx, profileId: string, groupId: string): Promise<LocalDate | null> {
+    const latest = await tx.customerGroupMembership.findFirst({
+      where: { customerProfileId: profileId, groupId, revokedAt: null, validUntil: { not: null } },
+      orderBy: { validUntil: 'desc' },
+      select: { validUntil: true },
+    })
+    return latest?.validUntil ? toLocalDate(latest.validUntil) : null
+  }
+
+  /** A live row of the group with no end, such as an import's: a sold period could only overlap it. */
+  async hasOpenEnded(tx: TenantTx, profileId: string, groupId: string): Promise<boolean> {
+    const open = await tx.customerGroupMembership.findFirst({
+      where: { customerProfileId: profileId, groupId, revokedAt: null, validUntil: null },
+      select: { id: true },
+    })
+    return open !== null
   }
 
   /** Sets `revokedAt` (idempotent); a price the customer already confirmed stays (PRC-7). Returns the membership id. */

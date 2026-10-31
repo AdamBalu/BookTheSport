@@ -324,8 +324,19 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V2: a code's rule is its own, one to one. `PATCH` moves `validTo` on both; archive sets `archivedAt` on both; both bump the code's `version`, so a confirmation that read an old limit loses. A `maxUses` below the uses so far is 400 `VALIDATION_FAILED` (the refused state of G-V3). So are a percent above 100 % and an end before the start, since §7 names no code for them.
 - V2: the random part is Crockford base32 (no I, L, O, U), as the voucher code in §2.4, drawn with `randomBytes` under the configuration lock and re-drawn on a clash.
 - V2: `soldCount` leaves out a membership's free-time passes (`membershipId` set), which are not sales.
+- V4: `fulfil` takes the order's row lock first, so a second caller waits, reads the first one's holding and answers `already`. It never reaches the unique line, whose violation would abort the money's transaction. `lineId` in §8.2 is the line's `uid`.
+- V4: `fulfil` copies a holding's terms from the product as it stands then, and the value from the order's line: a price or name edited between the order and the money changes neither the charge nor the value per use, and the name as sold shows from the line's `label`. Items and period have no copy on the line, so an edit in that window (minutes, at a gateway) reaches the holding. No column added for it.
+- V4: `endsOn` reads §2.3's formula as "less a day, then clamped": 31 January + 1 month ends on February's last day, not the day before it, since a clamp that left 27 February would not be a month's end. The next period starts on 1 March, so nothing overlaps or gaps. A pass's and a voucher's `validityMonths` use the same function.
+- V4: `startsOn` follows the last `validUntil` of the customer's live rows in the group, whatever their source, so a renewal after an imported row starts the day after it. A live row with no end could only overlap, so `createOrder` refuses with `GROUP_MEMBERSHIP_OVERLAP` before any money rather than `fulfil` failing inside it.
+- V4: `grantBySale` takes the shared configuration lock on the caller's transaction and centre (`ConfigScope.lockSharedOn`), since a notification has no request to resolve them from. It writes no audit entry: online sales aren't audited (§10), and V7's `ProductSale.created` covers the desk.
+- V4: `isOnSale` (`products/sales/sold-product.ts`) is the one predicate: active, not past `validUntilDate`, naming no archived group or activity. `createOrder` refuses with 409 `PRODUCT_NOT_ON_SALE`, which this task adds to `ErrorCodeEnum`. The channel (`soldOnline`, `soldAtDesk`) is the caller's check, V7 and V9.
+- V4: `GET /reception/products` names no customer, so a membership's `startsOnIfBought` reads as today and `renewsMembershipId` is null. The desk's sale dialog learns the true dates from the sale's answer.
+- V4: `membershipHorizons` counts a later period too (not voided, not over), since renewals are contiguous. A voided middle period leaves a gap in which a date can be held at the horizon but at the non-member price; the price is the engine's, so nothing is wrong in money.
+- V4: `/me/*` reads the caller's profile and those merged into it; `HoldingPassDto.remaining` is posted uses only, and V5 subtracts live reservations where a choice depends on it. `BookingActivityDto.horizonDays` is now the caller's, because the picker computes its last day from it; no contract shape changes.
 
 ### Deviations
+
+- M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
 
 - DV1 (G-V14) departs from §13.3: subject "{name} končí {date}" and body "{name} platí do {date}. Prodloužit ho můžete v účtu nebo na recepci.", without the leading "Členství". The seed names the product "Členství roční", so the binding text would read "Členství Členství roční končí". V11 follows the drawing, or the owner reverses this and the seed names change.
 - D2 drawn (G-V4): "Uložit permanentku" is gone; per-field autosave and "Nová permanentka" as a dialog.
@@ -343,12 +354,17 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Tradeoffs
 
+- V4: §15 case 8's readers needed no change. `MyOrdersService.toDto` answers 404 for an order with no booking, `/me/bookings` and `CustomerBookingsReader` read bookings, and debt reads entries, of which an unfulfilled order has none. `fulfilment.e2e-spec` pins them. `exportBookingData` lists a product order's lines, which is correct: it is the person's data.
+- V4: `/booking/*` reads one more query per call for a signed-in customer (`membershipHorizons`, plus `mergedProfileIds`). A guest pays nothing.
+
 - V0 widens the `GroupJoinRule` enum in the four DTO enums that share its schema name, because their exhaustive maps do not compile otherwise, and re-dumps `openapi.json` (`membership`, `voucher` on `Tender`). `web` compiles unchanged. `CREATABLE_JOIN_RULES` is untouched, so no route can create such a group yet. The label `customerGroups.joinRule.membership` is V2's and W1's.
 - V0: `tenderPosting` throws on `voucher`, as it does on `credit`, until V5 gives it its posting.
 - V1: `product-postings` joins the pg suite, so its races and past-zero checks run for real; on PGlite those three race tests skip, through `onPg`, as `number-series` does.
 - V2: `GET /products` and `GET /discount-codes` have no cap or paging, as §7 specifies. A centre's catalogue is small and each row is made by hand.
 
 ### Open questions
+
+- V4, for V7, V9 and W2: `PRODUCT_NOT_ON_SALE` has no cs or en copy in `web/` yet (`errors.*`), because no route answers it until V7 and V9. Whichever web task first shows a sale adds it.
 
 - G-V14, for V11: "Prodloužit ho můžete v účtu nebo na recepci" is untrue when the product has been archived, or is no longer sold in that place (§2.3: an archived product's membership runs out). The copy is binding, so it is drawn as written. Proposed: the second sentence is left out when the product is off sale, and names only the place it is sold in otherwise.
 - G-V12, for V2 and W1: §2.1 says a non-bookable activity has no resources, but no error is named for turning "Rezervuje se" off while the activity has courts. Not drawn, to avoid inventing behaviour. Proposed: 409 with the field's X tooltip, "Nejdřív odeberte kurty."

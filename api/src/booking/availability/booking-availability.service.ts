@@ -10,6 +10,7 @@ import { AvailabilityAudienceEnum } from '../../catalogue/availability/availabil
 import {
   addDays,
   datesBetween,
+  daysBetween,
   fromLocalDate,
   instantAt,
   LocalDate,
@@ -21,6 +22,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { ownProfileId } from '../../customer/own-profile'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { HoldingsService } from '../../products/holdings/holdings.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
 import { BookingCheckoutService, forAmount, withCards } from '../bookings/checkout.service'
@@ -46,6 +48,7 @@ import {
   DayMe,
   ResolvedAlternatives,
 } from './booking-availability.mapper'
+import { effectiveLastDate, MembershipHorizon } from './booking-horizon'
 import { DayState, dayStateOf, freeStartsOf, FreeTimeDay, freeTimeOf } from './free-time'
 import { slotGridOf } from './slot-grid'
 
@@ -104,6 +107,10 @@ interface Calendar {
   now: Date
   tz: string
   today: LocalDate
+  /** The caller's profile here, or null: a guest, or signed in without one. */
+  profileId: string | null
+  /** What the caller's memberships add to every activity's horizon (passes design §2.3); none for a guest. */
+  memberships: MembershipHorizon[]
 }
 
 /**
@@ -124,12 +131,13 @@ export class BookingAvailabilityService {
     private readonly eligibility: BookingEligibilityService,
     private readonly checkout: BookingCheckoutService,
     private readonly benefitCards: BenefitCardUsesService,
+    private readonly holdings: HoldingsService,
     private readonly mapper: BookingAvailabilityMapper,
   ) {}
 
   /** `GET /booking/activities`: live activities with a live court, by sort order, each with today's free count. */
   async getActivities(): Promise<BookingActivityDto[]> {
-    const calendar = this.calendar()
+    const calendar = await this.calendar()
     const activities = await this.liveActivities(this.txHost.tx)
     const answers: BookingActivityDto[] = []
     for (const activity of activities) {
@@ -137,6 +145,7 @@ export class BookingAvailabilityService {
       answers.push(
         this.mapper.mapActivityToDto(activity, {
           defaultMinutes: defaultOf(activity),
+          horizonDays: daysBetween(calendar.today, this.lastDateOf(activity, calendar)),
           today: this.countOf(day, activity, calendar),
         }),
       )
@@ -146,7 +155,7 @@ export class BookingAvailabilityService {
 
   /** `GET /booking/days`: the state and free count of each date `from`…`to` (≤ 31 days). */
   async getDays(query: BookingDaysQuery): Promise<BookingDaysDto> {
-    const calendar = this.calendar()
+    const calendar = await this.calendar()
     const activity = await this.activity(query.activityId)
     const days = await this.freeTime(activity, query.from, query.to, calendar)
     return this.mapper.mapDaysToDto(activity.id, {
@@ -157,11 +166,11 @@ export class BookingAvailabilityService {
 
   /** `GET /booking/day`: the calendar timeline with one-slot prices, the alternatives on a sold-out day, the caller. */
   async getDay(query: BookingDayQuery): Promise<BookingDayDto> {
-    const calendar = this.calendar()
+    const calendar = await this.calendar()
     const activity = this.withSurface(await this.activity(query.activityId), query.surface)
     const day = await this.oneDay(activity, query.date, calendar)
     const { state } = this.countOf(day, activity, calendar)
-    const profileId = await this.callerProfileId()
+    const { profileId } = calendar
     const prices = await this.pricing.priceSlots(
       {
         activityId: activity.id,
@@ -187,7 +196,7 @@ export class BookingAvailabilityService {
 
   /** `GET /booking/slots`: the chip grid for one offered length. */
   async getSlots(query: BookingSlotsQuery): Promise<BookingSlotsDto> {
-    const calendar = this.calendar()
+    const calendar = await this.calendar()
     const activity = this.withSurface(await this.activity(query.activityId), query.surface)
     if (!activity.offeredMinutes.includes(query.minutes))
       throw new AppException(
@@ -197,7 +206,7 @@ export class BookingAvailabilityService {
       )
     const day = await this.oneDay(activity, query.date, calendar)
     const { state } = this.countOf(day, activity, calendar)
-    const profileId = await this.callerProfileId()
+    const { profileId } = calendar
     return this.mapper.mapSlotsToDto(day, {
       activity,
       state,
@@ -215,8 +224,8 @@ export class BookingAvailabilityService {
    * design §7.2, §18.3) and what the asked cards would cover (benefit-cards design §2.4; a guest gets none).
    */
   async getPrice(body: BookingPriceRequestDto): Promise<BookingPriceDto> {
-    const calendar = this.calendar()
-    const profileId = await this.callerProfileId()
+    const calendar = await this.calendar()
+    const { profileId } = calendar
     const startsAt = new Date(body.startsAt)
     // Each court at its own time, or the top-level one (owner 2026-10-30).
     const requested = (
@@ -278,11 +287,20 @@ export class BookingAvailabilityService {
     return this.checkout.courtLimit(this.txHost.tx, { profileId, date, now: calendar.now })
   }
 
-  private calendar(): Calendar {
+  private async calendar(): Promise<Calendar> {
     const centre = this.centres.get()
     if (!centre) throw new Error('Booking reads need a resolved centre (CentreScope required).')
     const now = new Date()
-    return { now, tz: centre.timezone, today: todayIn(centre.timezone, now) }
+    const today = todayIn(centre.timezone, now)
+    const profileId = await this.callerProfileId()
+    const memberships =
+      profileId === null ? [] : await this.holdings.membershipHorizons(this.txHost.tx, profileId, today)
+    return { now, tz: centre.timezone, today, profileId, memberships }
+  }
+
+  /** The last date this caller can book the activity (RES-4, MEM-1). */
+  private lastDateOf(activity: BookingActivity, calendar: Calendar): LocalDate {
+    return effectiveLastDate(calendar.today, activity.horizonDays, calendar.memberships)
   }
 
   /**
@@ -329,6 +347,7 @@ export class BookingAvailabilityService {
       from,
       to,
       now: calendar.now,
+      lastDate: this.lastDateOf(activity, calendar),
     })
     const courts = new Set(activity.resources.map((resource) => resource.id))
     const availability = rows.filter((row) => courts.has(row.resourceId))
@@ -358,7 +377,7 @@ export class BookingAvailabilityService {
     const freeCount = freeStartsOf(day, shortestOf(activity)).length
     const state = dayStateOf(day, freeCount, {
       today: calendar.today,
-      lastDate: addDays(calendar.today, activity.horizonDays),
+      lastDate: this.lastDateOf(activity, calendar),
       now: calendar.now,
     })
     return { state, freeCount: state === 'free' ? freeCount : 0 }
@@ -379,7 +398,7 @@ export class BookingAvailabilityService {
     if (state !== 'sold_out') return null
     const minutes = defaultOf(activity)
     // The resolver's 31-day bound, centred on the chosen date and clamped to [today, the horizon end] (L1).
-    const horizonEnd = addDays(calendar.today, activity.horizonDays)
+    const horizonEnd = this.lastDateOf(activity, calendar)
     const earliest = addDays(day.date, -HALF_WINDOW)
     const from = earliest > calendar.today ? earliest : calendar.today
     const latest = addDays(from, WINDOW_DAYS - 1)

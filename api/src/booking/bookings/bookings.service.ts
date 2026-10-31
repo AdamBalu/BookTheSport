@@ -18,17 +18,19 @@ import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { BenefitCardUsesService, OrderCoverage } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { AvailabilityService } from '../../catalogue/availability/availability.service'
 import { AvailabilityAudienceEnum } from '../../catalogue/availability/availability.types'
-import { localPartsOf } from '../../catalogue/availability/local-time'
+import { localPartsOf, todayIn } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ConsentService } from '../../customer/consent.service'
 import type { Quote } from '../../pricing/engine/pricing.types'
 import { orderFingerprint, PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { HoldingsService } from '../../products/holdings/holdings.service'
 import { DuePartDraft, linesFromQuote, LIVE_PAYMENT_STATUSES, OrdersService } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
+import { effectiveLastDate } from '../availability/booking-horizon'
 import { MyOrderDto } from '../me/my-bookings.dto'
 import { orderNotFound } from '../me/my-bookings.service'
 import { BY_COURT_DISPLAY_ORDER, MyOrdersService } from '../me/my-orders.service'
@@ -216,6 +218,7 @@ export class BookingsService {
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly mapper: BookingsMapper,
     private readonly myOrders: MyOrdersService,
+    private readonly holdings: HoldingsService,
   ) {}
 
   /** `POST /bookings` (design §18.4 steps 1–10): one order of N bookings, written atomically. */
@@ -230,7 +233,7 @@ export class BookingsService {
     await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profile.id}::uuid FOR UPDATE`
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
     const requested = windowsOf(body)
-    const courts = await this.assertBookable(body.activityId, requested, now)
+    const courts = await this.assertBookable(body.activityId, requested, caller.profile.id, now)
     const [first] = courts
     if (!first) throw new Error('A hold has at least one court (validated by CreateHoldDto).')
 
@@ -497,7 +500,7 @@ export class BookingsService {
     await this.assertNoPaymentInFlight(caller, orderId)
     const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
     await this.eligibility.assertCanBook(tx, caller.profile.id, now)
-    await this.assertWindowsBookable(first.activityId, rows, now)
+    await this.assertWindowsBookable(first.activityId, rows, caller.profile.id, now)
     const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
     // With cards the method depends on what they leave to pay, known only once re-quoted below.
     if (body.benefitCards === undefined && !checkout.remainderMethods.includes(remainder)) throw methodUnavailable()
@@ -796,7 +799,12 @@ export class BookingsService {
    * else 400 VALIDATION_FAILED); every window inside its court's customer-bookable time (one `resolve`), else 409
    * SLOT_UNAVAILABLE naming those courts. Returns the windows in court display order (sort order, then id).
    */
-  private async assertBookable(activityId: string, requested: readonly HoldWindow[], now: Date): Promise<HoldWindow[]> {
+  private async assertBookable(
+    activityId: string,
+    requested: readonly HoldWindow[],
+    profileId: string,
+    now: Date,
+  ): Promise<HoldWindow[]> {
     const tx = this.txHost.tx
     const activity = await tx.activity.findUniqueOrThrow({
       where: { id: activityId },
@@ -837,7 +845,7 @@ export class BookingsService {
         ErrorCodeEnum.VALIDATION_FAILED,
         'Every court of one order is booked on the same day.',
       )
-    await this.assertWindowsBookable(activity.id, requested, now)
+    await this.assertWindowsBookable(activity.id, requested, profileId, now)
     return courts.sort(byDisplayOrder).map(({ resourceId, startsAt, endsAt, minutes }) => ({
       resourceId,
       startsAt,
@@ -850,21 +858,31 @@ export class BookingsService {
    * Every court's window inside its customer-bookable time on its local date (one `resolve` over the windows' dates),
    * else 409 SLOT_UNAVAILABLE naming those courts in the given order: the hold checks it, and the confirmation again (a
    * closure or new hours may have landed on a held court meanwhile; the hold reserves the time, not its bookability).
+   * The resolve cuts at this customer's last date: the activity's horizon, or later with a membership (MEM-1).
    */
   private async assertWindowsBookable(
     activityId: string,
     windows: readonly { resourceId: string; startsAt: Date; endsAt: Date }[],
+    profileId: string,
     now: Date,
   ): Promise<void> {
+    const tx = this.txHost.tx
     const timezone = this.centre().timezone
+    const today = todayIn(timezone, now)
+    const { horizonDays } = await tx.activity.findUniqueOrThrow({
+      where: { id: activityId },
+      select: { horizonDays: true },
+    })
+    const memberships = await this.holdings.membershipHorizons(tx, profileId, today)
     const dates = windows.map((window) => localPartsOf(window.startsAt, timezone).date).sort()
-    const days = await this.availability.resolve(this.txHost.tx, {
+    const days = await this.availability.resolve(tx, {
       from: dates[0] ?? '',
       to: dates[dates.length - 1] ?? '',
       activityId,
       resourceIds: [...new Set(windows.map((window) => window.resourceId))],
       audience: AvailabilityAudienceEnum.CUSTOMER,
       now,
+      lastDate: effectiveLastDate(today, horizonDays, memberships),
     })
     const unavailable = windows
       .filter((window) => {

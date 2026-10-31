@@ -473,6 +473,14 @@ module.exports = {
       },
     },
     {
+      name: 'product-rules-pure',
+      comment:
+        'passes design §11: what a pass covers and how far a customer can book are pure: no Nest, no Prisma, no generated client.',
+      severity: 'error',
+      from: { path: '^src/(products/passes/pass-coverage|booking/availability/booking-horizon)\\.ts$' },
+      to: { path: '^(generated|src/prisma|node_modules/@nestjs|node_modules/@prisma)' },
+    },
+    {
       name: 'products-not-to-domain',
       comment:
         'passes design §8.1, §11: the module never reaches booking, payments or the benefit cards: they call it. Of the customer desk and customer data it sees only the merge and data step ports.',

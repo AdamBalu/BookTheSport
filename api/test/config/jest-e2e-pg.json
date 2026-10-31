@@ -18,7 +18,7 @@
     "/customer-desk/customer-constraints\\.e2e-spec\\.ts$",
     "/sales/(ledger|ledger-guards|number-series)\\.e2e-spec\\.ts$",
     "/payments/(refunds|manual-refund)\\.e2e-spec\\.ts$",
-    "/products/(product-guards|product-postings)\\.e2e-spec\\.ts$",
+    "/products/(product-guards|product-postings|fulfilment)\\.e2e-spec\\.ts$",
     "/notifications/notifications-send\\.e2e-spec\\.ts$"
   ],
   "testTimeout": 30000,

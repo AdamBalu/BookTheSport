@@ -1,0 +1,174 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { DuePartPurpose, OrderLineKind, Product, ProductKind } from '../../../generated/prisma'
+import { fromLocalDate, todayIn } from '../../catalogue/availability/local-time'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { LedgerService } from '../../sales/ledger/ledger.service'
+import { saleEntries } from '../../sales/ledger/product-postings'
+import { OrdersService } from '../../sales/orders/orders.service'
+import { issueMembership } from '../memberships/membership-issue'
+import { issuePass } from '../passes/pass-issue'
+import { issueVoucher } from '../vouchers/voucher-issue'
+import { isOnSale, notOnSale, SOLD_PRODUCT, SoldProduct, validUntilOf } from './sold-product'
+
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+type Posting = Parameters<LedgerService['post']>[1]
+type SoldHolding = Parameters<typeof saleEntries>[0]['holding']
+
+/**
+ * A sale's order and its fulfilment (passes design §8.2). `createOrder` posts nothing, so an order that never gets paid
+ * owes nothing and shows nowhere. `fulfil` runs inside the money's transaction, before the money (PV4), and is
+ * exactly-once through the holding's unique order line. Takes the caller's transaction and reads the centre from the
+ * order: a payment's notification has no request to resolve one from.
+ */
+@Injectable()
+export class ProductSalesService {
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly ledger: LedgerService,
+    private readonly groups: GroupMembershipsService,
+  ) {}
+
+  /**
+   * The order, one `product` line named and priced as sold, one `charge` part due now. Refused with 409
+   * `PRODUCT_NOT_ON_SALE` when it can't be sold today. Which channel sells it is the caller's check.
+   */
+  async createOrder(
+    tx: TenantTx,
+    input: { profileId: string; product: Product; staffId: string | null; updatedBy: string | null; now: Date },
+  ): Promise<{ orderId: string; lineId: string; duePartId: string; amountMinor: number }> {
+    const { profileId, now } = input
+    const product = await tx.product.findUniqueOrThrow({ where: { id: input.product.id }, include: SOLD_PRODUCT })
+    const centre = await tx.centre.findUniqueOrThrow({
+      where: { id: product.centreId },
+      select: { currency: true, timezone: true },
+    })
+    if (!isOnSale(product, todayIn(centre.timezone, now))) throw notOnSale()
+    if (product.grantsGroupId !== null && (await this.groups.hasOpenEnded(tx, profileId, product.grantsGroupId)))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.GROUP_MEMBERSHIP_OVERLAP,
+        'This customer already holds the group for part of that time.',
+      )
+    const order = await this.orders.createProductOrder(tx, {
+      centreId: product.centreId,
+      payerProfileId: profileId,
+      currency: centre.currency,
+      createdByStaffId: input.staffId,
+      productId: product.id,
+      label: product.name,
+      amountMinor: product.priceMinor,
+      vatRateBp: product.vatRateBp,
+      dueAt: now,
+      updatedBy: input.updatedBy,
+    })
+    return { ...order, amountMinor: product.priceMinor }
+  }
+
+  /**
+   * The holding, then the charge (design §3). Delivered even if the product has been archived meanwhile: the customer
+   * paid for what they were shown. The order's lock makes a second caller wait, so it reads the first one's holding and
+   * answers `already` rather than failing on the unique line and rolling back the money.
+   */
+  async fulfil(
+    tx: TenantTx,
+    input: { orderId: string; lineId: string; actor: Posting['actor']; now: Date },
+  ): Promise<'fulfilled' | 'already'> {
+    const { orderId, lineId, actor, now } = input
+    await this.orders.lockOrders(tx, [orderId])
+    const line = await tx.orderLine.findFirstOrThrow({
+      where: { uid: lineId, orderId, kind: OrderLineKind.product },
+      select: {
+        uid: true,
+        amountMinor: true,
+        passes: { select: { id: true } },
+        memberships: { select: { id: true } },
+        giftVouchers: { select: { id: true } },
+        product: { include: SOLD_PRODUCT },
+        order: {
+          select: {
+            currency: true,
+            customerProfileId: true,
+            updatedBy: true,
+            centre: { select: { timezone: true } },
+            dueParts: { where: { purpose: DuePartPurpose.charge }, select: { id: true } },
+          },
+        },
+      },
+    })
+    if (line.passes.length + line.memberships.length + line.giftVouchers.length > 0) return 'already'
+    const [part] = line.order.dueParts
+    if (!line.product || !part) throw new Error('A product line has its product, and its order a charge part.')
+    const holding = await this.issue(tx, line.product, {
+      lineId: line.uid,
+      amountMinor: line.amountMinor,
+      profileId: line.order.customerProfileId,
+      currency: line.order.currency,
+      today: todayIn(line.order.centre.timezone, now),
+      updatedBy: line.order.updatedBy,
+    })
+    const sale = saleEntries({ orderId, orderDuePartId: part.id, holding, amountMinor: line.amountMinor })
+    await this.ledger.post(tx, { ...sale, actor, occurredAt: now })
+    return 'fulfilled'
+  }
+
+  private async issue(
+    tx: TenantTx,
+    product: SoldProduct,
+    sold: {
+      lineId: string
+      amountMinor: number
+      profileId: string
+      currency: Parameters<typeof issueVoucher>[1]['currency']
+      today: string
+      updatedBy: string | null
+    },
+  ): Promise<SoldHolding> {
+    const { centreId } = product
+    const { lineId, amountMinor, profileId, today } = sold
+    switch (product.kind) {
+      case ProductKind.pass:
+        return {
+          kind: 'pass',
+          passId: await issuePass(tx, {
+            centreId,
+            productId: product.id,
+            holderProfileId: profileId,
+            orderLineId: lineId,
+            membershipId: null,
+            validFrom: fromLocalDate(today),
+            validUntil: validUntilOf(product, today),
+            priceMinor: amountMinor,
+            allowances: product.items,
+          }),
+        }
+      case ProductKind.gift_voucher:
+        return {
+          kind: 'gift_voucher',
+          voucherId: await issueVoucher(tx, {
+            centreId,
+            productId: product.id,
+            orderLineId: lineId,
+            purchaserProfileId: profileId,
+            faceValueMinor: amountMinor,
+            currency: sold.currency,
+            validUntil: validUntilOf(product, today),
+          }),
+        }
+      case ProductKind.membership:
+        await issueMembership(tx, this.groups, {
+          product,
+          profileId,
+          orderLineId: lineId,
+          today,
+          updatedBy: sold.updatedBy,
+        })
+        return { kind: 'membership' }
+    }
+  }
+}

@@ -1,0 +1,192 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { Prisma, ProductKind, ProductStatus } from '../../../generated/prisma'
+import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { fromLocalDate, LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { mergedProfileIds } from '../../customer/merged-profiles'
+import { ownProfileId } from '../../customer/own-profile'
+import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { LedgerService } from '../../sales/ledger/ledger.service'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { membershipDates } from '../memberships/membership-dates'
+import { isOnSale, SOLD_PRODUCT, SoldProduct } from '../sales/sold-product'
+import { HoldingsDto, ShopProductDto } from './holdings.dto'
+import { HELD_MEMBERSHIP, HELD_PASS, HELD_VOUCHER, HoldingsMapper } from './holdings.mapper'
+
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+/** Where a product is sold, which is where the caller stands. */
+type SaleChannel = Extract<keyof Prisma.ProductWhereInput, 'soldOnline' | 'soldAtDesk'>
+
+const CATALOGUE_ORDER: Prisma.ProductOrderByWithRelationInput[] = [{ createdAt: 'asc' }, { id: 'asc' }]
+
+/**
+ * What a customer holds and what they can buy (PAS-3, passes design §7). Reads only, in the request's tenant transaction.
+ * "Is this mine?" (XC-3): `/me/*` is always the caller's own profile and the ones merged into it.
+ */
+@Injectable()
+export class HoldingsService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly actors: ActorContextStore,
+    private readonly centres: CentreContextStore,
+    private readonly ledger: LedgerService,
+    private readonly groups: GroupMembershipsService,
+    private readonly mapper: HoldingsMapper,
+  ) {}
+
+  /** `GET /me/holdings`. */
+  async getMine(): Promise<HoldingsDto> {
+    return this.holdingsOf(await this.requireOwnProfile(), 'soldOnline')
+  }
+
+  /** `GET /reception/customers/:customerId/holdings`: part of the card's logged view, so it logs nothing of its own. */
+  async getOfCustomer(customerId: string): Promise<HoldingsDto> {
+    const profile = await this.txHost.tx.customerProfile.findUniqueOrThrow({
+      where: { id: customerId },
+      select: { mergedIntoId: true },
+    })
+    if (profile.mergedIntoId !== null)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CUSTOMER_MERGED,
+        'This customer was merged into another profile.',
+        [profile.mergedIntoId],
+      )
+    return this.holdingsOf(customerId, 'soldAtDesk')
+  }
+
+  /** `GET /me/products`: what the caller can buy online, with a membership's dates if bought today. */
+  async getShop(): Promise<ShopProductDto[]> {
+    const tx = this.txHost.tx
+    const profileId = await this.requireOwnProfile()
+    const today = this.today()
+    const profileIds = [profileId, ...(await mergedProfileIds(tx, profileId))]
+    const memberships = await tx.membership.findMany({
+      where: { customerProfileId: { in: profileIds }, voidedAt: null, endsOn: { gte: fromLocalDate(today) } },
+      orderBy: { endsOn: 'desc' },
+      select: { id: true, product: { select: { grantsGroupId: true } } },
+    })
+    const answers: ShopProductDto[] = []
+    for (const product of await this.onSale('soldOnline', today)) {
+      const groupId = product.grantsGroupId
+      answers.push(
+        this.mapper.mapShopProductToDto(product, {
+          renewsMembershipId:
+            groupId === null ? null : (memberships.find((row) => row.product.grantsGroupId === groupId)?.id ?? null),
+          dates: await this.datesIfBought(tx, product, profileId, today),
+        }),
+      )
+    }
+    return answers
+  }
+
+  /** `GET /reception/products`: what the desk sells. It names no customer yet, so a membership reads as from today. */
+  async getDeskShop(): Promise<ShopProductDto[]> {
+    const today = this.today()
+    const products = await this.onSale('soldAtDesk', today)
+    const dates = (product: SoldProduct) =>
+      product.periodMonths === null ? null : membershipDates(today, null, product.periodMonths)
+    return products.map((product) =>
+      this.mapper.mapShopProductToDto(product, { renewsMembershipId: null, dates: dates(product) }),
+    )
+  }
+
+  /**
+   * What the customer's memberships add to the horizon (MEM-1): those not voided and not over, with a horizon of their
+   * own. A later period counts, since a renewal follows without a gap; `effectiveLastDate` takes it from here.
+   */
+  async membershipHorizons(
+    tx: TenantTx,
+    profileId: string,
+    today: LocalDate,
+  ): Promise<{ horizonDays: number; endsOn: LocalDate }[]> {
+    const rows = await tx.membership.findMany({
+      where: {
+        customerProfileId: { in: [profileId, ...(await mergedProfileIds(tx, profileId))] },
+        voidedAt: null,
+        endsOn: { gte: fromLocalDate(today) },
+        horizonDays: { not: null },
+      },
+      select: { horizonDays: true, endsOn: true },
+    })
+    return rows.flatMap(({ horizonDays, endsOn }) =>
+      horizonDays === null ? [] : [{ horizonDays, endsOn: toLocalDate(endsOn) }],
+    )
+  }
+
+  private async holdingsOf(profileId: string, channel: SaleChannel): Promise<HoldingsDto> {
+    const tx = this.txHost.tx
+    const profileIds = [profileId, ...(await mergedProfileIds(tx, profileId))]
+    const [passes, memberships, vouchers] = [
+      await tx.pass.findMany({ where: { holderProfileId: { in: profileIds } }, include: HELD_PASS }),
+      await tx.membership.findMany({ where: { customerProfileId: { in: profileIds } }, include: HELD_MEMBERSHIP }),
+      await tx.giftVoucher.findMany({ where: { purchaserProfileId: { in: profileIds } }, include: HELD_VOUCHER }),
+    ]
+    const today = this.today()
+    const onSale = new Set((await this.onSale(channel, today)).map((product) => product.id))
+    return this.mapper.mapHoldingsToDto(
+      { passes, memberships, vouchers },
+      {
+        today,
+        tz: this.timezone(),
+        balances: await this.ledger.voucherBalances(
+          tx,
+          vouchers.map((voucher) => voucher.id),
+        ),
+        renewable: (productId) => onSale.has(productId),
+      },
+    )
+  }
+
+  /** The products a channel sells today, in catalogue order. */
+  private async onSale(channel: SaleChannel, today: LocalDate): Promise<SoldProduct[]> {
+    const products = await this.txHost.tx.product.findMany({
+      where: { status: ProductStatus.active, [channel]: true },
+      orderBy: CATALOGUE_ORDER,
+      include: SOLD_PRODUCT,
+    })
+    return products.filter((product) => isOnSale(product, today))
+  }
+
+  private async datesIfBought(
+    tx: TenantTx,
+    product: SoldProduct,
+    profileId: string,
+    today: LocalDate,
+  ): Promise<{ startsOn: LocalDate; endsOn: LocalDate } | null> {
+    if (product.kind !== ProductKind.membership || product.grantsGroupId === null || product.periodMonths === null)
+      return null
+    const latestEnd = await this.groups.latestEndOf(tx, profileId, product.grantsGroupId)
+    return membershipDates(today, latestEnd, product.periodMonths)
+  }
+
+  /** The caller's profile here; none → 409 PROFILE_NOT_FOUND, which the web answers with onboarding. */
+  private async requireOwnProfile(): Promise<string> {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A holdings read needs a resolved centre (CentreScope required).')
+    const profileId = await ownProfileId(this.txHost.tx, { subject: this.actors.get().subject, centreId: centre.id })
+    if (profileId === null)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PROFILE_NOT_FOUND,
+        'You have no profile at this centre yet.',
+      )
+    return profileId
+  }
+
+  private today(): LocalDate {
+    return todayIn(this.timezone())
+  }
+
+  private timezone(): string {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A holdings read needs a resolved centre (CentreScope required).')
+    return centre.timezone
+  }
+}

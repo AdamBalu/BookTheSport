@@ -7,6 +7,8 @@ import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore } from './centre-context.store'
 
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
 /**
  * The resolved centre, the acting staff member and the one configuration write lock of a centre (pricing design §2.5,
  * ADR-0047). Catalogue and pricing writes share the lock, so a price list never sees an activity, a resource or
@@ -53,6 +55,14 @@ export class ConfigScope {
    */
   async lockShared(): Promise<void> {
     await this.txHost.tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${this.lockKey()}, 0))`
+  }
+
+  /**
+   * `lockShared` on the caller's transaction and centre, for a write with no request of its own to resolve them from: a
+   * sale fulfilled from a payment's notification (passes design §8.2).
+   */
+  async lockSharedOn(tx: TenantTx, centreId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`config:${centreId}`}, 0))`
   }
 
   private lockKey(): string {

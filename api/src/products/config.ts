@@ -6,3 +6,12 @@ export const DISCOUNT_CODE_PARAM = 'discountCodeId'
 export const ITEMS_PATH = 'items'
 export const ARCHIVE_PATH = 'archive'
 export const RESTORE_PATH = 'restore'
+
+// What a customer holds and can buy (passes design §7).
+export const HOLDINGS_TAG = 'holdings'
+export const ME_PATH = 'me'
+export const RECEPTION_PATH = 'reception'
+export const SHOP_PATH = 'products'
+export const HOLDINGS_PATH = 'holdings'
+export const CUSTOMER_PARAM = 'customerId'
+export const RECEPTION_CUSTOMER_HOLDINGS_PATH = `customers/:${CUSTOMER_PARAM}/${HOLDINGS_PATH}`

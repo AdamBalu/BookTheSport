@@ -82,8 +82,13 @@ export function addDays(date: LocalDate, n: number): LocalDate {
  * 29 February).
  */
 export function subtractMonths(date: LocalDate, n: number): LocalDate {
+  return addMonths(date, 0 - n)
+}
+
+/** `date` plus `n` calendar months, clamped the same way (31 January + 1 month = 28 or 29 February). */
+export function addMonths(date: LocalDate, n: number): LocalDate {
   const day = new Date(wallMidnight(date))
-  const [year, month] = [day.getUTCFullYear(), day.getUTCMonth() - n]
+  const [year, month] = [day.getUTCFullYear(), day.getUTCMonth() + n]
   const lastOfTarget = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   return formatWallDate(Date.UTC(year, month, Math.min(day.getUTCDate(), lastOfTarget)))
 }

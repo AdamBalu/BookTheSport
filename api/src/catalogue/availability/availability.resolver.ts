@@ -138,9 +138,13 @@ function eligibleResources(input: AvailabilityInput, query: AvailabilityQuery): 
   )
 }
 
-/** The last date a customer may book: today + the activity's horizon (RES-4). Staff are never limited. */
+/**
+ * The last date a customer may book: today + the activity's horizon (RES-4), or the caller's own when a membership
+ * widens it (passes design §2.3). Staff are never limited.
+ */
 function customerLastDate(input: AvailabilityInput, query: AvailabilityQuery, tz: string): LocalDate | null {
   if (query.audience !== AvailabilityAudienceEnum.CUSTOMER) return null
+  if (query.lastDate !== undefined) return query.lastDate
   const activity = input.activities.find((a) => a.id === query.activityId)
   // Without the activity no resource is eligible anyway (the service answers 404 for an unknown one).
   return addDays(todayIn(tz, query.now), activity?.horizonDays ?? 0)

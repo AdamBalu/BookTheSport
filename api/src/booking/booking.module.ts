@@ -7,6 +7,7 @@ import { CatalogueModule } from '../catalogue/catalogue.module'
 import { CompanyModule } from '../centre/company/company.module'
 import { CustomerModule } from '../customer/customer.module'
 import { PricingModule } from '../pricing/pricing.module'
+import { ProductsModule } from '../products/products.module'
 import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
@@ -83,6 +84,7 @@ import { WatchesService } from './watches/watches.service'
     CompanyModule,
     CustomerModule,
     PricingModule,
+    ProductsModule,
     SalesModule,
     TenancyModule,
   ],

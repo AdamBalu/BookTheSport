@@ -123,6 +123,60 @@ export class OrdersService {
   }
 
   /**
+   * A new `open` order with one `product` line and one `charge` part due now (passes design §8.2). No booking, and it
+   * posts nothing: until it is fulfilled the order owes nothing and shows nowhere. `lineId` is the line's `uid`, what a
+   * holding references.
+   */
+  async createProductOrder(
+    tx: TenantTx,
+    input: {
+      centreId: string
+      payerProfileId: string
+      currency: Currency
+      createdByStaffId: string | null
+      productId: string
+      label: string
+      amountMinor: number
+      vatRateBp: number
+      dueAt: Date
+      updatedBy: UpdatedBy
+    },
+  ): Promise<{ orderId: string; lineId: string; duePartId: string }> {
+    const { centreId, updatedBy, amountMinor } = input
+    const order = await tx.order.create({
+      data: {
+        centreId,
+        customerProfileId: input.payerProfileId,
+        createdByStaffId: input.createdByStaffId,
+        currency: input.currency,
+        updatedBy,
+        lines: {
+          create: [
+            {
+              kind: OrderLineKind.product,
+              productId: input.productId,
+              label: input.label,
+              quantity: 1,
+              unitPriceMinor: amountMinor,
+              amountMinor,
+              vatRateBp: input.vatRateBp,
+              updatedBy,
+            },
+          ],
+        },
+        dueParts: {
+          create: [{ seq: 1, purpose: DuePartPurpose.charge, amountMinor, dueAt: input.dueAt, updatedBy }],
+        },
+      },
+      select: { id: true, lines: { select: { uid: true } }, dueParts: { select: { id: true } } },
+    })
+    const [line] = order.lines
+    const [part] = order.dueParts
+    if (!line || !part) throw new Error('A product order is created with its line and its due part.')
+    return { orderId: order.id, lineId: line.uid, duePartId: part.id }
+  }
+
+  /**
    * Replaces the lines and the due parts of an order whose bookings are all live holds: stored `held` and
    * `holdExpiresAt > now` (409 `BOOKING_NOT_HELD` otherwise, also for an order without a booking). The draft becomes
    * the quote that is shown or confirmed. The guard is a read: it only holds when the caller changes the booking in
