@@ -2,6 +2,14 @@
 export enum DeskTenderEnum {
   CASH = 'cash',
   CARD_TERMINAL = 'card_terminal',
+  /** The customer's own credit (credit design §2.4): never rounds and takes nothing tendered. */
+  CREDIT = 'credit',
+}
+
+/** What a desk top-up can be paid with (credit design §4): outside money, so never credit. */
+export enum DeskTopUpTenderEnum {
+  CASH = 'cash',
+  CARD_TERMINAL = 'card_terminal',
 }
 
 export enum DueKindEnum {

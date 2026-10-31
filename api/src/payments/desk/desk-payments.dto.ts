@@ -22,10 +22,10 @@ import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { RefundDto } from '../refunds/refunds.dto'
-import { DeskTenderEnum, DueKindEnum, WriteOffReasonEnum } from './desk-payments.enum'
+import { DeskTenderEnum, DeskTopUpTenderEnum, DueKindEnum, WriteOffReasonEnum } from './desk-payments.enum'
 
 const ITEMS_MAX = 50
-const TENDERS_MAX = 2
+const TENDERS_MAX = 3
 /** Beyond any desk sum, and well inside the columns' int4. */
 const AMOUNT_MAX = 100_000_000
 const WRITE_OFF_NOTE_MAX = 200
@@ -242,6 +242,10 @@ export class DeskDueDto {
 
   @ApiProperty()
   currency: string
+
+  /** What the payer can draw now, less any live reservation (credit design §2.4); null for an anonymised person. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  creditAvailableMinor: number | null
 }
 
 export class OpenItemDto extends DeskDueItemDto {
@@ -318,6 +322,32 @@ export class DeskPaymentDto {
 
   @ApiProperty({ type: [BillingDocumentDto] })
   documents: BillingDocumentDto[]
+}
+
+/** `POST /reception/customers/:customerId/credit/top-ups` (credit design §2.3): one tender, a whole unit of the currency. */
+export class DeskTopUpReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  clientRequestId: string
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @Max(AMOUNT_MAX)
+  amountMinor: number
+
+  @ApiProperty({ enum: DeskTopUpTenderEnum, enumName: 'DeskTopUpTender' })
+  @IsEnum(DeskTopUpTenderEnum)
+  tender: DeskTopUpTenderEnum
+}
+
+export class DeskTopUpDto {
+  @ApiProperty({ type: DeskPaymentDto })
+  payment: DeskPaymentDto
+
+  /** The balance after it, for the card. */
+  @ApiProperty({ type: 'integer' })
+  balanceMinor: number
 }
 
 /** Digits and shape only, no register lookup (payments design §2.13). */

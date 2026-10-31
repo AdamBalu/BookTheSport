@@ -378,7 +378,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-rules))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules))\\.ts$)',
       },
     },
     {

@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, DuePartPurpose, PaymentStatus, Prisma, Tender } from '../../../generated/prisma'
+import { ActorKind, DuePartPurpose, Prisma, Tender } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -12,8 +12,13 @@ import { addDays, instantAt, todayIn } from '../../catalogue/availability/local-
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { CustomerProfileLock } from '../../customer/profile-lock'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { BillingService } from '../../sales/billing/billing.service'
+import { CreditService } from '../../sales/credit/credit.service'
+import { validTopUpAmount } from '../../sales/credit/credit-rules'
+import { CreditSpendService } from '../../sales/credit/credit-spend.service'
+import { CreditTopUpsService } from '../../sales/credit/credit-top-ups.service'
 import { roundCash } from '../../sales/ledger/cash-rounding'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { OrdersService } from '../../sales/orders/orders.service'
@@ -28,6 +33,8 @@ import {
   DeskPaymentDto,
   DeskPaymentPreviewDto,
   DeskPaymentPreviewReqDto,
+  DeskTopUpDto,
+  DeskTopUpReqDto,
   InvoiceRequestDto,
   OpenItemDto,
   OpenItemsQuery,
@@ -35,7 +42,7 @@ import {
   RecordPaymentsDto,
   RecordPaymentTenderDto,
 } from './desk-payments.dto'
-import { DeskTenderEnum } from './desk-payments.enum'
+import { DeskTenderEnum, DeskTopUpTenderEnum } from './desk-payments.enum'
 import {
   DESK_CUSTOMER_SELECT,
   DESK_PAYMENT_SELECT,
@@ -60,6 +67,12 @@ const SHARE_BOOKING_SELECT = {
   activity: { select: { name: true } },
   resource: { select: { name: true } },
 } satisfies Prisma.BookingSelect
+
+const DESK_TENDERS: Record<DeskTenderEnum, Tender> = {
+  [DeskTenderEnum.CASH]: Tender.cash,
+  [DeskTenderEnum.CARD_TERMINAL]: Tender.card_terminal,
+  [DeskTenderEnum.CREDIT]: Tender.credit,
+}
 
 const sumOf = (rows: readonly { amountMinor: number }[]): number => rows.reduce((sum, row) => sum + row.amountMinor, 0)
 
@@ -91,6 +104,10 @@ export class DeskPaymentsService {
     private readonly billing: BillingService,
     private readonly settlement: BookingSettlementService,
     private readonly audit: AuditService,
+    private readonly profiles: CustomerProfileLock,
+    private readonly credit: CreditService,
+    private readonly creditSpend: CreditSpendService,
+    private readonly topUps: CreditTopUpsService,
     private readonly mapper: DeskPaymentsMapper,
   ) {}
 
@@ -116,6 +133,7 @@ export class DeskPaymentsService {
       customer: this.mapper.mapCustomerToDto(payer),
       items: due.map((share) => this.mapper.mapShareToDto(share)),
       currency: centre.currency,
+      creditAvailableMinor: payer.anonymisedAt === null ? await this.credit.available(tx, payer.id, new Date()) : null,
     }
   }
 
@@ -180,13 +198,9 @@ export class DeskPaymentsService {
     await this.orders.lockOrders(tx, orderIds)
     const replay = await this.replayOf(tx, body.clientRequestId)
     if (replay) return replay
-    if (!(await this.company.isComplete(tx)))
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.COMPANY_INCOMPLETE,
-        'Fill in the company details and the number series first.',
-      )
+    await this.assertCompanyComplete(tx)
     const payerId = await this.onePayer(tx, orderIds)
+    if (tenders.some((tender) => tender.tender === Tender.credit)) await this.assertCreditUsable(tx, payerId)
     const allocated = allocateItems(body.items, await this.sharesInDisplayOrder(tx, orderIds))
     if (!allocated) throw nothingDue()
     const now = new Date()
@@ -195,43 +209,29 @@ export class DeskPaymentsService {
       tenders.map((tender) => tender.dueMinor),
     )
     const payments = []
-    for (const tender of tenders)
-      payments.push(
-        await tx.payment.create({
-          data: {
-            centreId: this.centre().id,
-            customerProfileId: payerId,
-            recordedByStaffId: staff.staffMemberId,
-            tender: tender.tender,
-            status: PaymentStatus.paid,
-            amountMinor: tender.amountMinor,
-            roundingMinor: tender.roundingMinor,
-            tenderedMinor: tender.tenderedMinor,
-            currency: this.centre().currency,
-            testMode: false,
-            clientRequestId: body.clientRequestId,
-            paidAt: now,
-            updatedBy: staff.userAccountId,
-          },
-        }),
-      )
-    for (const [index, payment] of payments.entries()) {
+    for (const [index, tender] of tenders.entries()) {
       const paymentParts = slices[index] ?? []
-      await this.writeParts(tx, payment.id, paymentParts)
-      await this.posting.settle(tx, payment, paymentParts, { kind: ActorKind.staff, staffId: staff.staffMemberId }, now)
-      await this.audit.record(tx, {
-        entityType: 'Payment',
-        entityId: payment.id,
-        oldValues: null,
-        newValues: {
-          tender: payment.tender,
-          amountMinor: payment.amountMinor,
-          roundingMinor: payment.roundingMinor,
-          orderIds: [...new Set(paymentParts.map((part) => part.orderId))],
-          bookingIds: [...new Set(paymentParts.flatMap((part) => (part.bookingId ? [part.bookingId] : [])))],
-        },
-        anchors: { customerProfileId: payerId },
-      })
+      const taken = {
+        profileId: payerId,
+        parts: paymentParts,
+        amountMinor: tender.amountMinor,
+        actor: { kind: ActorKind.staff, staffId: staff.staffMemberId },
+        updatedBy: staff.userAccountId,
+        clientRequestId: body.clientRequestId,
+        testMode: false,
+        paidAt: now,
+      }
+      const payment =
+        tender.tender === Tender.credit
+          ? await this.creditSpend.spend(tx, taken)
+          : await this.posting.recordPaid(tx, {
+              ...taken,
+              tender: tender.tender,
+              roundingMinor: tender.roundingMinor,
+              tenderedMinor: tender.tenderedMinor,
+            })
+      await this.auditCreated(tx, payment, paymentParts)
+      payments.push(payment)
     }
     await this.settlement.syncPaid(
       tx,
@@ -244,6 +244,56 @@ export class DeskPaymentsService {
       answered.push(this.mapper.mapRecordedToDto(payment, await this.billing.issueReceipt(tx, payment)))
     // In id order, as a replay reads them: a double tap gets the same answer.
     return { payments: answered.sort((x, y) => x.id.localeCompare(y.id)) }
+  }
+
+  /**
+   * `POST /reception/customers/:customerId/credit/top-ups` (credit design §2.3): a write about a person, so the live
+   * profile rule applies, unlike taking money for an order. The request's id is locked first, because a new order leaves a
+   * double tap nothing else to wait on. Charge, then the money, in one transaction: order T ends at 0. A whole unit never
+   * rounds in cash, so no rounding is reachable from here.
+   */
+  @Transactional()
+  async topUp(customerId: string, body: DeskTopUpReqDto): Promise<DeskTopUpDto> {
+    const tx = this.txHost.tx
+    const staff = this.staff()
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`desk-top-up:${body.clientRequestId}`}, 0))`
+    const replay = await tx.payment.findFirst({
+      where: { clientRequestId: body.clientRequestId, customerProfileId: customerId },
+      select: { id: true },
+    })
+    if (replay) return this.topUpAnswer(replay.id, customerId)
+    await this.profiles.share(tx, customerId)
+    this.assertTopUpAllowed(validTopUpAmount(await this.credit.rules(tx), body.amountMinor, this.centre().currency))
+    await this.assertCompanyComplete(tx)
+    const now = new Date()
+    const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
+    const order = await this.topUps.create(tx, {
+      profileId: customerId,
+      amountMinor: body.amountMinor,
+      createdByStaffId: staff.staffMemberId,
+      updatedBy: staff.userAccountId,
+      now,
+    })
+    await this.topUps.charge(tx, { ...order, profileId: customerId, amountMinor: body.amountMinor }, actor, now)
+    const parts = [
+      { orderId: order.orderId, orderDuePartId: order.duePartId, bookingId: null, amountMinor: body.amountMinor },
+    ]
+    const payment = await this.posting.recordPaid(tx, {
+      tender: body.tender === DeskTopUpTenderEnum.CASH ? Tender.cash : Tender.card_terminal,
+      profileId: customerId,
+      parts,
+      amountMinor: body.amountMinor,
+      roundingMinor: 0,
+      tenderedMinor: null,
+      actor,
+      updatedBy: staff.userAccountId,
+      clientRequestId: body.clientRequestId,
+      testMode: false,
+      paidAt: now,
+    })
+    await this.auditCreated(tx, payment, parts)
+    await this.billing.issueReceipt(tx, payment)
+    return this.topUpAnswer(payment.id, customerId)
   }
 
   async get(paymentId: string): Promise<DeskPaymentDto> {
@@ -286,6 +336,64 @@ export class DeskPaymentsService {
     return centre
   }
 
+  private async topUpAnswer(paymentId: string, customerId: string): Promise<DeskTopUpDto> {
+    return { payment: await this.get(paymentId), balanceMinor: await this.credit.balance(this.txHost.tx, customerId) }
+  }
+
+  private assertTopUpAllowed(verdict: ReturnType<typeof validTopUpAmount>): void {
+    if (verdict === 'off')
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CREDIT_TOP_UP_OFF, 'This centre offers no top-ups.')
+    if (verdict === 'invalid')
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.CREDIT_TOP_UP_AMOUNT_INVALID,
+        'This amount cannot be topped up.',
+      )
+  }
+
+  private async assertCompanyComplete(tx: TenantTx): Promise<void> {
+    if (!(await this.company.isComplete(tx)))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.COMPANY_INCOMPLETE,
+        'Fill in the company details and the number series first.',
+      )
+  }
+
+  /** An anonymised person's balance stands apart from the desk (credit design §4, §8.3). */
+  private async assertCreditUsable(tx: TenantTx, payerId: string): Promise<void> {
+    const { anonymisedAt } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: payerId },
+      select: { anonymisedAt: true },
+    })
+    if (anonymisedAt !== null)
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.CREDIT_UNAVAILABLE,
+        'This customer was anonymised, so their credit cannot be used.',
+      )
+  }
+
+  private async auditCreated(
+    tx: TenantTx,
+    payment: { id: string; tender: Tender; amountMinor: number; roundingMinor: number; customerProfileId: string },
+    parts: readonly AllocatedPart[],
+  ): Promise<void> {
+    await this.audit.record(tx, {
+      entityType: 'Payment',
+      entityId: payment.id,
+      oldValues: null,
+      newValues: {
+        tender: payment.tender,
+        amountMinor: payment.amountMinor,
+        roundingMinor: payment.roundingMinor,
+        orderIds: [...new Set(parts.map((part) => part.orderId))],
+        bookingIds: [...new Set(parts.flatMap((part) => (part.bookingId ? [part.bookingId] : [])))],
+      },
+      anchors: { customerProfileId: payment.customerProfileId },
+    })
+  }
+
   /** Each tender as the drawer takes it: only cash rounds. A second tender of a kind would be the same `Payment`. */
   private roundedTenders(body: DeskPaymentPreviewReqDto): RoundedTender[] {
     if (new Set(body.tenders.map((tender) => tender.tender)).size !== body.tenders.length)
@@ -308,7 +416,7 @@ export class DeskPaymentsService {
     if (figures.amountMinor === 0) throw amountMismatch('This sum rounds to nothing in cash.')
     return {
       deskTender: tender.tender,
-      tender: cash ? Tender.cash : Tender.card_terminal,
+      tender: DESK_TENDERS[tender.tender],
       dueMinor: tender.amountMinor,
       ...figures,
       tenderedMinor: tender.tenderedMinor ?? null,
@@ -386,20 +494,6 @@ export class DeskPaymentsService {
     })
     const time = (share: DueShare): number => share.booking?.startsAt.getTime() ?? 0
     return shares.sort((a, b) => time(a) - time(b) || (a.bookingId ?? '').localeCompare(b.bookingId ?? ''))
-  }
-
-  private async writeParts(tx: TenantTx, paymentId: string, parts: readonly AllocatedPart[]): Promise<void> {
-    const centreId = this.centre().id
-    await tx.paymentPart.createMany({
-      data: parts.map((part) => ({
-        centreId,
-        paymentId,
-        orderId: part.orderId,
-        orderDuePartId: part.orderDuePartId,
-        bookingId: part.bookingId,
-        amountMinor: part.amountMinor,
-      })),
-    })
   }
 
   private async focusOf(

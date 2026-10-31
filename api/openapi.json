@@ -7103,6 +7103,76 @@
         ]
       }
     },
+    "/reception/customers/{customerId}/credit/top-ups": {
+      "post": {
+        "operationId": "DeskCredit_topUp",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskTopUpReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskTopUpDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
     "/reception/payments/due": {
       "get": {
         "operationId": "DeskPayments_getDue",
@@ -12569,7 +12639,11 @@
           "PRODUCT_INVALID",
           "ACTIVITY_HAS_RESOURCES",
           "ACTIVITY_NOT_BOOKABLE",
-          "DOCUMENT_NOT_READY"
+          "DOCUMENT_NOT_READY",
+          "CREDIT_TOP_UP_AMOUNT_INVALID",
+          "CREDIT_TOP_UP_OFF",
+          "CREDIT_INSUFFICIENT",
+          "CREDIT_UNAVAILABLE"
         ]
       },
       "ErrorDto": {
@@ -22254,6 +22328,48 @@
           "total"
         ]
       },
+      "DeskTopUpTender": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "card_terminal"
+        ]
+      },
+      "DeskTopUpReqDto": {
+        "type": "object",
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskTopUpTender"
+              }
+            ]
+          }
+        },
+        "required": [
+          "clientRequestId",
+          "amountMinor",
+          "tender"
+        ]
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": [
+          "created",
+          "pending",
+          "paid",
+          "cancelled",
+          "failed"
+        ]
+      },
       "DeskCustomerDto": {
         "type": "object",
         "properties": {
@@ -22272,6 +22388,236 @@
           "id",
           "name",
           "anonymised"
+        ]
+      },
+      "DeskPaymentPartDto": {
+        "type": "object",
+        "properties": {
+          "duePartId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duePartId",
+          "bookingId",
+          "orderId",
+          "amountMinor"
+        ]
+      },
+      "RefundStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "sending",
+          "accepted",
+          "needs_check",
+          "failed"
+        ]
+      },
+      "RefundReason": {
+        "type": "string",
+        "enum": [
+          "closure",
+          "customer_request",
+          "service_problem",
+          "price_change",
+          "recording_error",
+          "other",
+          "customer_cancelled",
+          "payment_too_late",
+          "surplus",
+          "credit_payout"
+        ]
+      },
+      "DeskRefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStatus"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
+          },
+          "hasNote": {
+            "type": "boolean"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "amountMinor",
+          "target",
+          "tender",
+          "status",
+          "reason",
+          "hasNote",
+          "at",
+          "staffName",
+          "note"
+        ]
+      },
+      "DeskPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentStatus"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "roundingMinor": {
+            "type": "integer"
+          },
+          "tenderedMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "testMode": {
+            "type": "boolean"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/DeskCustomerDto"
+          },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskPaymentPartDto"
+            }
+          },
+          "refundableMinor": {
+            "type": "integer"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskRefundDto"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "tender",
+          "status",
+          "amountMinor",
+          "roundingMinor",
+          "tenderedMinor",
+          "currency",
+          "paidAt",
+          "testMode",
+          "customer",
+          "recordedByName",
+          "parts",
+          "refundableMinor",
+          "refunds",
+          "documents"
+        ]
+      },
+      "DeskTopUpDto": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/DeskPaymentDto"
+          },
+          "balanceMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment",
+          "balanceMinor"
         ]
       },
       "DueKind": {
@@ -22346,12 +22692,17 @@
           },
           "currency": {
             "type": "string"
+          },
+          "creditAvailableMinor": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
           "customer",
           "items",
-          "currency"
+          "currency",
+          "creditAvailableMinor"
         ]
       },
       "RecordPaymentItemDto": {
@@ -22381,7 +22732,8 @@
         "type": "string",
         "enum": [
           "cash",
-          "card_terminal"
+          "card_terminal",
+          "credit"
         ]
       },
       "RecordPaymentTenderDto": {
@@ -22649,231 +23001,6 @@
         },
         "required": [
           "payments"
-        ]
-      },
-      "PaymentStatus": {
-        "type": "string",
-        "enum": [
-          "created",
-          "pending",
-          "paid",
-          "cancelled",
-          "failed"
-        ]
-      },
-      "DeskPaymentPartDto": {
-        "type": "object",
-        "properties": {
-          "duePartId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "bookingId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "orderId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "amountMinor": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "duePartId",
-          "bookingId",
-          "orderId",
-          "amountMinor"
-        ]
-      },
-      "RefundStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "sending",
-          "accepted",
-          "needs_check",
-          "failed"
-        ]
-      },
-      "RefundReason": {
-        "type": "string",
-        "enum": [
-          "closure",
-          "customer_request",
-          "service_problem",
-          "price_change",
-          "recording_error",
-          "other",
-          "customer_cancelled",
-          "payment_too_late",
-          "surplus",
-          "credit_payout"
-        ]
-      },
-      "DeskRefundDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "paymentId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "amountMinor": {
-            "type": "integer"
-          },
-          "target": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundTarget"
-              }
-            ]
-          },
-          "tender": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Tender"
-              }
-            ]
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundStatus"
-              }
-            ]
-          },
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundReason"
-              }
-            ]
-          },
-          "hasNote": {
-            "type": "boolean"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "staffName": {
-            "type": "string",
-            "nullable": true
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "paymentId",
-          "amountMinor",
-          "target",
-          "tender",
-          "status",
-          "reason",
-          "hasNote",
-          "at",
-          "staffName",
-          "note"
-        ]
-      },
-      "DeskPaymentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tender": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Tender"
-              }
-            ]
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentStatus"
-              }
-            ]
-          },
-          "amountMinor": {
-            "type": "integer"
-          },
-          "roundingMinor": {
-            "type": "integer"
-          },
-          "tenderedMinor": {
-            "type": "integer",
-            "nullable": true
-          },
-          "currency": {
-            "type": "string"
-          },
-          "paidAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "testMode": {
-            "type": "boolean"
-          },
-          "customer": {
-            "$ref": "#/components/schemas/DeskCustomerDto"
-          },
-          "recordedByName": {
-            "type": "string",
-            "nullable": true
-          },
-          "parts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DeskPaymentPartDto"
-            }
-          },
-          "refundableMinor": {
-            "type": "integer"
-          },
-          "refunds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DeskRefundDto"
-            }
-          },
-          "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillingDocumentDto"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "tender",
-          "status",
-          "amountMinor",
-          "roundingMinor",
-          "tenderedMinor",
-          "currency",
-          "paidAt",
-          "testMode",
-          "customer",
-          "recordedByName",
-          "parts",
-          "refundableMinor",
-          "refunds",
-          "documents"
         ]
       },
       "InvoiceRequestDto": {

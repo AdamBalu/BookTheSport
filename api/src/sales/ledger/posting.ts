@@ -117,8 +117,14 @@ export function benefitEntries(
   ]
 }
 
-/** Which account a tender debits and which kind of transaction it writes. Exhaustive: a new tender does not compile. */
-export function tenderPosting(tender: Tender): { account: SystemAccountKind; kind: LedgerTransactionKind } {
+/**
+ * Which account a tender debits and which kind of transaction it writes. Exhaustive: a new tender does not compile.
+ * Credit is the one that debits the payer's own account (credit design §2.1), not one of the centre's.
+ */
+export function tenderPosting(tender: Tender): {
+  account: SystemAccountKind | typeof LedgerAccountKind.customer_credit
+  kind: LedgerTransactionKind
+} {
   switch (tender) {
     case Tender.gateway:
       return { account: LedgerAccountKind.gateway_clearing, kind: LedgerTransactionKind.payment }
@@ -127,10 +133,17 @@ export function tenderPosting(tender: Tender): { account: SystemAccountKind; kin
     case Tender.card_terminal:
       return { account: LedgerAccountKind.card_terminal, kind: LedgerTransactionKind.payment }
     case Tender.credit:
-      throw new Error('Credit is not posted as a payment yet: the credit card adds it here.')
+      return { account: LedgerAccountKind.customer_credit, kind: LedgerTransactionKind.credit_spend }
     case Tender.voucher:
       throw new Error('A voucher is not posted as a payment yet: the passes card adds it here.')
   }
+}
+
+/** The centre's account behind a tender. Credit has none: credit money is posted to its payer, never to a tender. */
+function outsideAccount(tender: Tender): SystemAccountKind {
+  const { account } = tenderPosting(tender)
+  if (account === LedgerAccountKind.customer_credit) throw new Error('Credit is posted to its payer, not to a tender.')
+  return account
 }
 
 /**
@@ -142,7 +155,7 @@ export function paymentEntries(
   parts: readonly { orderId: string; orderDuePartId: string; bookingId: string | null; amountMinor: number }[],
 ): EntryDraft[] {
   return [
-    { account: { kind: 'system', system: tenderPosting(payment.tender).account }, amountMinor: payment.amountMinor },
+    { account: { kind: 'system', system: outsideAccount(payment.tender) }, amountMinor: payment.amountMinor },
     { account: { kind: 'system', system: LedgerAccountKind.cash_rounding }, amountMinor: 0 - payment.roundingMinor },
     ...parts.map((part): EntryDraft => ({
       account: { kind: 'order', orderId: part.orderId },
@@ -239,7 +252,7 @@ export function refundEntries(
 ): EntryDraft[] {
   const account: AccountRef =
     'tender' in to
-      ? { kind: 'system', system: tenderPosting(to.tender).account }
+      ? { kind: 'system', system: outsideAccount(to.tender) }
       : { kind: 'customer_credit', profileId: to.creditProfileId }
   return [
     ...refund.shares.map((share): EntryDraft => ({
@@ -368,7 +381,7 @@ function assertBalanced(entries: readonly EntryDraft[]): void {
 }
 
 /** The transaction's centre, as RLS sees it: a posting never names a tenant of its own. */
-async function currentCentre(tx: TenantTx): Promise<{ id: string; currency: Currency }> {
+export async function currentCentre(tx: TenantTx): Promise<{ id: string; currency: Currency }> {
   const [centre] = await tx.$queryRaw<{ id: string; currency: Currency }[]>`
     SELECT id, currency FROM centre WHERE id = app_current_centre_id()`
   if (centre === undefined) throw new Error('A ledger posting runs with a centre set.')

@@ -1,23 +1,74 @@
 import { Injectable } from '@nestjs/common'
 
-import { PaymentStatus, Tender } from '../../../generated/prisma'
+import { Payment, PaymentStatus, Tender } from '../../../generated/prisma'
 import { LedgerService } from '../ledger/ledger.service'
-import { LedgerActor, paymentEntries, tenderPosting } from '../ledger/posting'
+import { creditSpendEntries, currentCentre, LedgerActor, paymentEntries, tenderPosting } from '../ledger/posting'
 import { TenantTx } from '../settlement/settlement.port'
 import { AllocatedPart } from './allocation'
+
+/** A sum taken and paid at once, at the desk or from credit. */
+export interface PaidPayment {
+  tender: Tender
+  profileId: string
+  parts: readonly AllocatedPart[]
+  amountMinor: number
+  roundingMinor: number
+  tenderedMinor: number | null
+  actor: LedgerActor
+  /** The actor's `UserAccount` id for the audit column; null when no staff member stands behind it. */
+  updatedBy: string | null
+  clientRequestId: string | null
+  testMode: boolean
+  paidAt: Date
+}
 
 /**
  * A payment becomes money on the ledger (payments design §2.3, §2.4): its parts, allocated at posting, credit the orders;
  * the tender is debited; a cash rounding goes to `cash_rounding`, so the order settles to the haléř and the drawer to the
- * crown. In the transaction of the cause (XC-10). The caller locked the orders and wrote the `PaymentPart` rows.
+ * crown. In the transaction of the cause (XC-10). The caller locked the orders; `settle`'s caller also wrote the
+ * `PaymentPart` rows.
  */
 @Injectable()
 export class PaymentPostingService {
   constructor(private readonly ledger: LedgerService) {}
 
+  /** The `Payment`, its parts and its posting, for money that is here already. The caller issues the receipt, last (§6). */
+  async recordPaid(tx: TenantTx, input: PaidPayment): Promise<Payment> {
+    const { id: centreId, currency } = await currentCentre(tx)
+    const payment = await tx.payment.create({
+      data: {
+        centreId,
+        customerProfileId: input.profileId,
+        recordedByStaffId: input.actor.staffId,
+        tender: input.tender,
+        status: PaymentStatus.paid,
+        amountMinor: input.amountMinor,
+        roundingMinor: input.roundingMinor,
+        tenderedMinor: input.tenderedMinor,
+        currency,
+        testMode: input.testMode,
+        clientRequestId: input.clientRequestId,
+        paidAt: input.paidAt,
+        updatedBy: input.updatedBy,
+      },
+    })
+    await tx.paymentPart.createMany({
+      data: input.parts.map((part) => ({
+        centreId,
+        paymentId: payment.id,
+        orderId: part.orderId,
+        orderDuePartId: part.orderDuePartId,
+        bookingId: part.bookingId,
+        amountMinor: part.amountMinor,
+      })),
+    })
+    await this.settle(tx, payment, input.parts, input.actor, input.paidAt)
+    return payment
+  }
+
   async settle(
     tx: TenantTx,
-    payment: { id: string; tender: Tender; amountMinor: number; roundingMinor: number },
+    payment: { id: string; tender: Tender; customerProfileId: string; amountMinor: number; roundingMinor: number },
     parts: readonly AllocatedPart[],
     actor: LedgerActor,
     paidAt: Date,
@@ -26,7 +77,10 @@ export class PaymentPostingService {
       kind: tenderPosting(payment.tender).kind,
       actor,
       occurredAt: paidAt,
-      entries: paymentEntries(payment, parts),
+      entries:
+        payment.tender === Tender.credit
+          ? creditSpendEntries(payment.customerProfileId, parts)
+          : paymentEntries(payment, parts),
     })
     if (posted === null) throw new Error('A paid payment posts an amount.')
     await tx.payment.update({

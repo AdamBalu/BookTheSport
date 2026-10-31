@@ -7,12 +7,14 @@ import { AuthModule } from '../auth/auth.module'
 import { BookingModule } from '../booking/booking.module'
 import { CompanyModule } from '../centre/company/company.module'
 import { AppConfigModule } from '../config/app-config.module'
+import { CustomerModule } from '../customer/customer.module'
 import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
 import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { CreditMapper } from './credit/credit.mapper'
+import { DeskCreditController } from './credit/desk-credit.controller'
 import { CustomerCreditController, WalletController } from './credit/wallet.controller'
 import { WalletService } from './credit/wallet.service'
 import { DeskPaymentsController, DuePartsController } from './desk/desk-payments.controller'
@@ -42,6 +44,7 @@ import { RefundsController } from './refunds/refunds.controller'
     BookingModule,
     ComgateModule,
     CompanyModule,
+    CustomerModule,
     DocumentsModule,
     GatewayCredentialsModule,
     LoggingModule,
@@ -50,6 +53,7 @@ import { RefundsController } from './refunds/refunds.controller'
   ],
   controllers: [
     CustomerCreditController,
+    DeskCreditController,
     DeskPaymentsController,
     DuePartsController,
     MyBillingDocumentsController,
