@@ -290,13 +290,25 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 - DV1 (G-V13): the voucher is one A4 page in G-P8's frame (`pd-head`, `pd-foot`): value, then the code on the accent tint, then the date and the how-to line. The centre's phone and e-mail in the footer, as on every document. The test watermark reads "TESTOVACÍ POUKAZ", after G-P8's "TESTOVACÍ DOKLAD". New section `screen-voucher-pdf`.
 - DV1 (G-V14): the mail follows the notice layout, with a "Moje permanentky" button to the account. Frames match the mail siblings: 390 px, 600 px, and sever in English at 600 px, light only. New section `screen-email-membership`.
+- DV2 (G-V1–G-V4): the phone frames are the siblings' 390 px, not the plan's 375 px, because `.phone` and every sibling are 390. W1's evidence still runs at the plan's widths.
+- DV2: on the phone the five product tabs are one row that scrolls sideways, without icons and bleeding to the screen edge, since five labels do not fit in 390 px. The active tab scrolls into view.
+- DV2: on the phone the list and the editor are two views, with a back button to the tab. The desktop keeps `ad-split`.
+- DV2: `CreateProductDto` asks for `soldOnline` and `soldAtDesk`, so the creation dialogs have both switches, on by default. Horizon and free hours stay out of "Nové členství": they are optional and are set in the editor.
+- DV2: an editor ends with one caption, "Změny platí jen pro další prodeje." (XC-26), and "Archivovat". Archiving asks once, with a dialog. Restoring does not. A product with both sale switches off reads "Neprodává se · 41 prodaných".
+- DV2 (G-V3): a code is read-only apart from what `PATCH /discount-codes/:id` allows, `validTo` and `maxUses`, so its editor shows the rest as plain rows. Empty limits mean no limit. The code has its copy button in the editor and in the dialog that shows it once created.
+- DV2 (G-V12): with "Rezervuje se" off, the activity editor shows only that switch; courts, lengths, payment switches and add-ons go. In the group dialog "Členstvím" is a third choice card and validity fields go, because the membership sets it.
 
 ### Deviations
 
 - DV1 (G-V14) departs from §13.3: subject "{name} končí {date}" and body "{name} platí do {date}. Prodloužit ho můžete v účtu nebo na recepci.", without the leading "Členství". The seed names the product "Členství roční", so the binding text would read "Členství Členství roční končí". V11 follows the drawing, or the owner reverses this and the seed names change.
+- D2 drawn (G-V4): "Uložit permanentku" is gone; per-field autosave and "Nová permanentka" as a dialog.
+- D1 drawn (G-V2): one "Hodnota" field per voucher product, no range. D3 drawn (G-V3): no example placeholder for a code, and the prefix field is the only typed part. D5 drawn (G-V4): validity without "vlastní".
+- DV2 adds "DPH" (`vatRateBp`, §2.1) to the pass editor, which the first mock frame lacks; nothing preselected in the dialog (ADR-0046).
+- DV2 adds a new icon, `i-copy`, to the sprite for the copy button: the set has none.
 
 ### Tradeoffs
 
 ### Open questions
 
 - G-V14, for V11: "Prodloužit ho můžete v účtu nebo na recepci" is untrue when the product has been archived, or is no longer sold in that place (§2.3: an archived product's membership runs out). The copy is binding, so it is drawn as written. Proposed: the second sentence is left out when the product is off sale, and names only the place it is sold in otherwise.
+- G-V12, for V2 and W1: §2.1 says a non-bookable activity has no resources, but no error is named for turning "Rezervuje se" off while the activity has courts. Not drawn, to avoid inventing behaviour. Proposed: 409 with the field's X tooltip, "Nejdřív odeberte kurty."
