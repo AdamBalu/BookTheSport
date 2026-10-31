@@ -1,4 +1,5 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common'
+import { Reflector } from '@nestjs/core'
 import { Request } from 'express'
 import { randomUUID } from 'node:crypto'
 import { Observable, tap } from 'rxjs'
@@ -8,6 +9,7 @@ import { AppConfigService } from '../config/app-config.service'
 import { HEALTH_PATH } from '../health/health.controller'
 import { CentreContextStore } from '../tenancy/centre-context.store'
 import { CustomLogger } from './logger.service'
+import { isNoBodyLog } from './no-body-log.decorator'
 
 // NFR-11: secrets, and personal data a header can carry (client IPs; a referer with its query string).
 const SENSITIVE_HEADERS = new Set([
@@ -35,6 +37,7 @@ export class LoggingInterceptor implements NestInterceptor {
     private readonly logger: CustomLogger,
     private readonly appConfigService: AppConfigService,
     private readonly centreStore: CentreContextStore,
+    private readonly reflector: Reflector,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -58,7 +61,9 @@ export class LoggingInterceptor implements NestInterceptor {
       code: 'REQUEST_START',
       ...record,
       headers: scrubHeaders(request.headers),
-      ...(this.appConfigService.log.bodyEnabled ? { body: request.body as unknown } : {}),
+      ...(this.appConfigService.log.bodyEnabled && !isNoBodyLog(this.reflector, context)
+        ? { body: request.body as unknown }
+        : {}),
     })
 
     return next.handle().pipe(

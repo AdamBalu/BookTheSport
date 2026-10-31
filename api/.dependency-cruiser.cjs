@@ -430,6 +430,20 @@ module.exports = {
       to: { path: '^src/payments/' },
     },
     {
+      name: 'gateway-cipher-private',
+      comment: 'payments design §8: a merchant secret is sealed and opened only inside gateway-account.',
+      severity: 'error',
+      from: { path: '^src/(?!payments/gateway-account/)' },
+      to: { path: '^src/payments/gateway-account/gateway-secret\\.cipher\\.ts$' },
+    },
+    {
+      name: 'gateway-credentials-in-payments',
+      comment: 'payments design §8: decrypted credentials never leave the payments module.',
+      severity: 'error',
+      from: { path: '^src/(?!payments/)' },
+      to: { path: '^src/payments/gateway-account/gateway-credentials\\.service\\.ts$' },
+    },
+    {
       name: 'fake-comgate-test-only',
       comment:
         'payments plan P6: the simulator is never deployed and src/ holds no fake-aware branch. COMGATE_API_URL is the only switch.',

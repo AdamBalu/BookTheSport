@@ -181,6 +181,11 @@ export enum ErrorCodeEnum {
   // payments design §2.10.
   NUMBER_SERIES_INVALID = 'NUMBER_SERIES_INVALID',
   NUMBER_GOES_DOWN = 'NUMBER_GOES_DOWN',
+  COMPANY_INCOMPLETE = 'COMPANY_INCOMPLETE',
+  GATEWAY_CREDENTIALS_REJECTED = 'GATEWAY_CREDENTIALS_REJECTED',
+  // 502: the gateway could not be asked, which says nothing about the credentials.
+  GATEWAY_UNAVAILABLE = 'GATEWAY_UNAVAILABLE',
+  LIVE_PAYMENTS_DISABLED = 'LIVE_PAYMENTS_DISABLED',
 }
 
 export class ErrorDto {

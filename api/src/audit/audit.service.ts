@@ -47,9 +47,11 @@ export type AuditedEntity =
   | 'CustomerExport'
   // the audit log's own copy (design §2.2): the filter and the row count, no names.
   | 'AuditLogExport'
-  // payments (design §6): the centre's own company details and its document numbers.
+  // payments (design §6): the centre's own company details, its document numbers and its gateway account (mask and
+  // mode only, never the secret).
   | 'CentreCompany'
   | 'NumberSeries'
+  | 'PaymentGatewayAccount'
 
 type AuditValues = Record<string, unknown>
 

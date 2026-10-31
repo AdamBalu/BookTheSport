@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common'
 import { ConfigService as NestConfigService } from '@nestjs/config'
 
+import { paymentKeyEntries } from '../utils/key-list.utils'
+
 type JwtStrategyType = 'PUBLIC_KEY' | 'JWKS'
 
 export interface SystemConfigData {
@@ -72,6 +74,16 @@ export interface ComgateConfigData {
   apiUrl: string
   /** A CIDR list, comma separated. */
   notifyIps: string
+}
+
+export interface PaymentsConfigData {
+  /** The keyring of gateway secrets: keyRef to its AES-256-GCM key, 32 bytes. */
+  secretKeys: ReadonlyMap<string, Buffer>
+  /** The keyRef new secrets are sealed with. */
+  secretKeyId: string
+  /** What a centre whitelists in the gateway's portal. */
+  egressIps: string[]
+  liveAllowed: boolean
 }
 
 export interface MapTilesConfigData {
@@ -214,6 +226,20 @@ export class AppConfigService {
     return {
       apiUrl: this.configService.getOrThrow<string>('COMGATE_API_URL'),
       notifyIps: this.configService.getOrThrow<string>('COMGATE_NOTIFY_IPS'),
+    }
+  }
+
+  get payments(): PaymentsConfigData {
+    return {
+      secretKeys: new Map(
+        paymentKeyEntries(this.configService.getOrThrow<string>('PAYMENT_SECRET_KEYS')).map(([keyRef, key]) => [
+          keyRef,
+          Buffer.from(key, 'base64'),
+        ]),
+      ),
+      secretKeyId: this.configService.getOrThrow<string>('PAYMENT_SECRET_KEY_ID'),
+      egressIps: this.configService.getOrThrow<string>('PAYMENT_EGRESS_IPS').split(','),
+      liveAllowed: this.configService.getOrThrow<boolean>('PAYMENTS_LIVE_ALLOWED'),
     }
   }
 

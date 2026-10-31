@@ -331,6 +331,10 @@
     "RESOURCE_NAME_TAKEN": "Kurt s tímto názvem už u některého z vybraných sportů je.",
     "NUMBER_SERIES_INVALID": "Šablona čísla potřebuje jedno {N…}, nejvýš jedno {YYYY} a nejvýš 32 znaků: písmena, číslice a - _ . / . Dvě řady nemůžou mít stejnou šablonu.",
     "NUMBER_GOES_DOWN": "Další číslo nejde snížit, jinak by se vytištěné číslo vydalo podruhé.",
+    "COMPANY_INCOMPLETE": "Doplňte firemní údaje a číselné řady. Bez nich nejde přijímat platby ani vystavovat doklady.",
+    "GATEWAY_CREDENTIALS_REJECTED": "Comgate klíče odmítl. Zkontrolujte je a v portálu i IP adresu našeho serveru.",
+    "GATEWAY_UNAVAILABLE": "Platební brána teď neodpovídá. Zkuste to za chvíli.",
+    "LIVE_PAYMENTS_DISABLED": "Ostrý provoz zatím není povolen.",
     "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
     "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
@@ -2620,6 +2624,11 @@
         "created": "Číselná řada vytvořena",
         "changed": "Změna číselné řady",
         "deleted": "Smazání číselné řady"
+      },
+      "PaymentGatewayAccount": {
+        "created": "Připojení platební brány",
+        "changed": "Změna platební brány",
+        "deleted": "Odpojení platební brány"
       },
       "CentreRestore": {
         "created": "Obnovení ze zálohy",

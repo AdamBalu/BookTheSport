@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
 import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
@@ -18,6 +19,7 @@ import {
   SUMMARY_PATH,
   UNDO_PATH,
 } from '../../src/booking/config'
+import { COMPANY_PATH } from '../../src/centre/company/config'
 import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { AppConfigService } from '../../src/config/app-config.service'
 import { CUSTOMERS_TAG, ME_TAG } from '../../src/customer/config'
@@ -28,12 +30,15 @@ import {
   ME_DATA_EXPORT_PATH,
 } from '../../src/customer-data/config'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
+import { PAYMENT_GATEWAY_PATH } from '../../src/payments/config'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { participate } from '../booking/check-in-fixtures'
 import { createTestApp } from '../create-app'
 import { cardBooking, deskProfile } from '../customer-desk/card-fixtures'
+import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
+import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt } from '../utils/booking.utils'
 import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
@@ -110,6 +115,67 @@ describe('LoggingInterceptor (NFR-11)', () => {
     const logged = JSON.stringify(records)
     expect(logged).not.toContain(customerId)
     expect(logged).not.toContain('Svobodov')
+  })
+
+  describe('PUT /payment-gateway with LOG_BODY_ENABLED=true (payments design §5.2, §13.7)', () => {
+    const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
+    const WRONG_SECRET = 'fake-canary-wrong-secret'
+    const url = centreUrl('jih', `/${PAYMENT_GATEWAY_PATH}`)
+    const spies = () => {
+      const logger = app.get(CustomLogger)
+      return [jest.spyOn(logger, 'log'), jest.spyOn(logger, 'warn'), jest.spyOn(logger, 'error')]
+    }
+    const loggedBy = (logSpies: jest.SpyInstance[]) => JSON.stringify(logSpies.flatMap((spy) => spy.mock.calls))
+
+    beforeAll(async () => {
+      await seedDefaultNumberSeries(db)
+    })
+
+    beforeEach(() => {
+      comgateFake.reset()
+    })
+
+    it('still writes the body of another route, so the flag is really on', async () => {
+      expect(app.get(AppConfigService).log.bodyEnabled).toBe(true)
+      const log = jest.spyOn(app.get(CustomLogger), 'log')
+      await request(app.getHttpServer())
+        .patch(centreUrl('jih', `/${COMPANY_PATH}`))
+        .set(getAuthHeader('test-centre-admin'))
+        .send({ legalName: 'Sportcentrum Jih s.r.o.', ico: '87654321', addressLines: ['Hlavní 1'] })
+        .expect(200)
+      const start = log.mock.calls.map(([record]) => record as LogRecord).find((r) => r.code === 'REQUEST_START')
+      expect(start).toMatchObject({ body: { legalName: 'Sportcentrum Jih s.r.o.' } })
+    })
+
+    it('writes no secret, on success and on every refusal', async () => {
+      const logSpies = spies()
+      const server = app.getHttpServer()
+      const admin = getAuthHeader('test-centre-admin')
+      const secrets = [ACCOUNT.secret, WRONG_SECRET]
+
+      await request(server)
+        .put(url)
+        .set(admin)
+        .send({ merchantId: ACCOUNT.merchant, secret: ACCOUNT.secret })
+        .expect(200)
+      await request(server).put(url).set(admin).send({ merchantId: ACCOUNT.merchant, secret: WRONG_SECRET }).expect(400)
+      await request(server).put(url).set(admin).send({ merchantId: 'a:b', secret: WRONG_SECRET }).expect(400)
+      jest.spyOn(comgateFake, 'handle').mockReturnValue({ status: 500, body: { code: 1500 } })
+      await request(server).put(url).set(admin).send({ merchantId: ACCOUNT.merchant, secret: WRONG_SECRET }).expect(502)
+
+      const logged = loggedBy(logSpies)
+      expect(logged).toContain('GATEWAY_VERIFY_FAILED')
+      expect(logged).toContain('RESPONSE_ERROR')
+      for (const secret of secrets)
+        expect({ secret, logged: logged.includes(secret) }).toEqual({ secret, logged: false })
+      expect(logged).not.toContain(ACCOUNT.merchant)
+      const authorization = Buffer.from(`${ACCOUNT.merchant}:${ACCOUNT.secret}`).toString('base64')
+      expect(logged).not.toContain(authorization)
+      const start = logSpies[0]?.mock.calls
+        .map(([record]) => record as LogRecord)
+        .find((r) => r.code === 'REQUEST_START')
+      expect(start).not.toHaveProperty('body')
+    })
   })
 
   it('logs no name or phone of a walk-in booked at the desk, its panel or its hover card (body logging off)', async () => {

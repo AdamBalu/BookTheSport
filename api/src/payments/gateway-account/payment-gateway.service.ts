@@ -1,0 +1,202 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { PaymentProvider } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
+import { CompanyService } from '../../centre/company/company.service'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { AppConfigService } from '../../config/app-config.service'
+import { BROWSER_API_PREFIX } from '../../files/config'
+import { CustomLogger } from '../../logging/logger.service'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { ConfigScope } from '../../tenancy/config-scope'
+import { TenantDb } from '../../tenancy/tenant-db.service'
+import { webOriginOf } from '../../utils/web-origin.utils'
+import { COMGATE_NOTIFY_PATH } from '../config'
+import { GatewayCredentials, gatewayOf, PAYMENT_GATEWAYS, PaymentGateways } from '../gateway/payment-gateway.port'
+import { GatewayCredentialsService } from './gateway-credentials.service'
+import { GatewaySecretCipher } from './gateway-secret.cipher'
+import {
+  PatchPaymentGatewayModeDto,
+  PaymentGatewayDto,
+  PaymentGatewayTestDto,
+  PutPaymentGatewayDto,
+} from './payment-gateway.dto'
+import { GatewayAccountFields, PaymentGatewayMapper } from './payment-gateway.mapper'
+
+/** The one provider a centre can connect in v1 (payments design §1). */
+const PROVIDER = PaymentProvider.comgate
+
+const ACCOUNT_SELECT = { id: true, provider: true, merchantId: true, testMode: true, createdAt: true } as const
+
+const noAccount = () =>
+  new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The centre has no payment gateway connected.')
+
+/** ADM-4 (payments design §2.10): the centre's merchant account, write-only for its secret. */
+@Injectable()
+export class PaymentGatewayService {
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly tenantDb: TenantDb,
+    private readonly scope: ConfigScope,
+    private readonly centres: CentreContextStore,
+    private readonly config: AppConfigService,
+    private readonly company: CompanyService,
+    private readonly cipher: GatewaySecretCipher,
+    private readonly credentials: GatewayCredentialsService,
+    private readonly audit: AuditService,
+    private readonly mapper: PaymentGatewayMapper,
+    private readonly logger: CustomLogger,
+    @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
+  ) {}
+
+  async get(): Promise<PaymentGatewayDto> {
+    return this.toDto(await this.findActive())
+  }
+
+  /** `@ManualTenantTransaction()`: the gateway is asked with no transaction open; a refusal leaves the old row as it is. */
+  async put(dto: PutPaymentGatewayDto): Promise<PaymentGatewayDto> {
+    const centreId = this.scope.centreId()
+    if (!(await this.tenantDb.run(centreId, (tx) => this.company.isComplete(tx)))) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.COMPANY_INCOMPLETE,
+        'Fill in the company details and the number series first.',
+      )
+    }
+    const { ok } = await this.verify({ merchantId: dto.merchantId, secret: dto.secret, testMode: true })
+    if (!ok) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.GATEWAY_CREDENTIALS_REJECTED,
+        'The payment gateway refused these credentials.',
+      )
+    }
+    return this.tenantDb.run(centreId, () => this.replaceAccount(dto))
+  }
+
+  async patchMode(dto: PatchPaymentGatewayModeDto): Promise<PaymentGatewayDto> {
+    if (!dto.testMode && !this.config.payments.liveAllowed) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.LIVE_PAYMENTS_DISABLED,
+        'Live payments are not allowed yet.',
+      )
+    }
+    await this.scope.lock()
+    const current = await this.findActive()
+    if (!current) throw noAccount()
+    if (current.testMode === dto.testMode) return this.toDto(current)
+    const saved = await this.txHost.tx.paymentGatewayAccount.update({
+      where: { id: current.id },
+      data: { testMode: dto.testMode, updatedBy: this.scope.updatedBy() },
+      select: ACCOUNT_SELECT,
+    })
+    await this.audit.record(this.txHost.tx, {
+      entityType: 'PaymentGatewayAccount',
+      entityId: saved.id,
+      oldValues: this.mapper.auditedFields(current),
+      newValues: this.mapper.auditedFields(saved),
+    })
+    return this.toDto(saved)
+  }
+
+  /** Archives: not offered from then on, while in-flight payments and refunds keep reading the row. */
+  async delete(): Promise<void> {
+    await this.scope.lock()
+    const current = await this.findActive()
+    if (!current) throw noAccount()
+    await this.txHost.tx.paymentGatewayAccount.update({
+      where: { id: current.id },
+      data: { archivedAt: new Date(), updatedBy: this.scope.updatedBy() },
+    })
+    await this.audit.record(this.txHost.tx, {
+      entityType: 'PaymentGatewayAccount',
+      entityId: current.id,
+      oldValues: this.mapper.auditedFields(current),
+      newValues: null,
+    })
+  }
+
+  /** `@ManualTenantTransaction()`: asks the gateway about the stored credentials and changes nothing. */
+  async test(): Promise<PaymentGatewayTestDto> {
+    const active = await this.tenantDb.run(this.scope.centreId(), (tx) => this.credentials.active(tx, PROVIDER))
+    if (!active) throw noAccount()
+    const { ok, methods } = await this.verify(active)
+    return { ok, methods: [...methods] }
+  }
+
+  private async replaceAccount(dto: PutPaymentGatewayDto): Promise<PaymentGatewayDto> {
+    await this.scope.lock()
+    const centreId = this.scope.centreId()
+    const updatedBy = this.scope.updatedBy()
+    const current = await this.findActive()
+    if (current) {
+      await this.txHost.tx.paymentGatewayAccount.update({
+        where: { id: current.id },
+        data: { archivedAt: new Date(), updatedBy },
+      })
+    }
+    const merchantId = dto.merchantId
+    const { ciphertext, keyRef } = this.cipher.encrypt({ centreId, provider: PROVIDER, merchantId }, dto.secret)
+    // A rotation must not silently stop a live centre; another merchant always starts in test mode (XC-23).
+    const staysLive = current?.merchantId === merchantId && !current.testMode && this.config.payments.liveAllowed
+    const saved = await this.txHost.tx.paymentGatewayAccount.create({
+      data: {
+        centreId,
+        provider: PROVIDER,
+        merchantId,
+        secretCiphertext: ciphertext,
+        keyRef,
+        testMode: !staysLive,
+        updatedBy,
+      },
+      select: ACCOUNT_SELECT,
+    })
+    await this.audit.record(this.txHost.tx, {
+      entityType: 'PaymentGatewayAccount',
+      entityId: saved.id,
+      oldValues: current && this.mapper.auditedFields(current),
+      newValues: this.mapper.auditedFields(saved),
+    })
+    return this.toDto(saved)
+  }
+
+  /** `ok: false` is the gateway's refusal. Not being able to ask says nothing about the credentials (§2.8): 502. */
+  private async verify(credentials: GatewayCredentials): Promise<{ ok: boolean; methods: readonly string[] }> {
+    try {
+      return await gatewayOf(this.gateways, PROVIDER).verify(credentials)
+    } catch (err: unknown) {
+      this.logger.warn({
+        message: err instanceof Error ? err.message : String(err),
+        code: 'GATEWAY_VERIFY_FAILED',
+      })
+      throw new AppException(
+        HttpStatus.BAD_GATEWAY,
+        ErrorCodeEnum.GATEWAY_UNAVAILABLE,
+        'The payment gateway is not answering.',
+      )
+    }
+  }
+
+  private findActive() {
+    return this.txHost.tx.paymentGatewayAccount.findFirst({
+      where: { centreId: this.scope.centreId(), provider: PROVIDER, archivedAt: null },
+      select: ACCOUNT_SELECT,
+    })
+  }
+
+  private toDto(account: GatewayAccountFields | null): PaymentGatewayDto {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A configuration route needs a resolved centre (CentreScope required).')
+    const origin = webOriginOf(this.config.publicWeb, centre.webHost)
+    return this.mapper.mapGatewayToDto(account, {
+      notifyUrl: `${origin}${BROWSER_API_PREFIX}/${COMGATE_NOTIFY_PATH}`,
+      serverIps: this.config.payments.egressIps,
+      liveAllowed: this.config.payments.liveAllowed,
+    })
+  }
+}

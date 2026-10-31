@@ -329,6 +329,10 @@
     "RESOURCE_NAME_TAKEN": "One of the chosen sports already has a court with this name.",
     "NUMBER_SERIES_INVALID": "A number pattern needs one {N…}, at most one {YYYY} and at most 32 characters: letters, digits and - _ . / . Two series cannot share a pattern.",
     "NUMBER_GOES_DOWN": "The next number cannot go down, or a printed number would be issued twice.",
+    "COMPANY_INCOMPLETE": "Fill in the company details and the number series. Without them, payments and documents are not possible.",
+    "GATEWAY_CREDENTIALS_REJECTED": "Comgate refused the keys. Check them, and our server’s IP address in the portal too.",
+    "GATEWAY_UNAVAILABLE": "The payment gateway is not answering right now. Try again in a moment.",
+    "LIVE_PAYMENTS_DISABLED": "Live payments are not allowed yet.",
     "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
     "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
@@ -2536,6 +2540,11 @@
         "created": "Number series created",
         "changed": "Number series change",
         "deleted": "Number series deletion"
+      },
+      "PaymentGatewayAccount": {
+        "created": "Payment gateway connection",
+        "changed": "Payment gateway change",
+        "deleted": "Payment gateway disconnection"
       },
       "CentreRestore": {
         "created": "Restore from a backup",

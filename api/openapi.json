@@ -6922,6 +6922,210 @@
         ]
       }
     },
+    "/payment-gateway": {
+      "get": {
+        "operationId": "PaymentGateway_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentGatewayDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payment-gateway"
+        ]
+      },
+      "put": {
+        "operationId": "PaymentGateway_put",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutPaymentGatewayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentGatewayDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payment-gateway"
+        ]
+      },
+      "delete": {
+        "operationId": "PaymentGateway_delete",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payment-gateway"
+        ]
+      }
+    },
+    "/payment-gateway/mode": {
+      "patch": {
+        "operationId": "PaymentGateway_patchMode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchPaymentGatewayModeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentGatewayDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payment-gateway"
+        ]
+      }
+    },
+    "/payment-gateway/test": {
+      "post": {
+        "operationId": "PaymentGateway_test",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentGatewayTestDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payment-gateway"
+        ]
+      }
+    },
     "/me/data-export": {
       "post": {
         "operationId": "MeData_export",
@@ -10572,6 +10776,9 @@
           "NumberSeries.created",
           "NumberSeries.changed",
           "NumberSeries.deleted",
+          "PaymentGatewayAccount.created",
+          "PaymentGatewayAccount.changed",
+          "PaymentGatewayAccount.deleted",
           "OpeningException.created",
           "OpeningException.changed",
           "OpeningException.deleted",
@@ -10964,7 +11171,11 @@
           "ACCOUNT_ERASURE_PENDING",
           "ERASURE_REAPPLY_FAILED",
           "NUMBER_SERIES_INVALID",
-          "NUMBER_GOES_DOWN"
+          "NUMBER_GOES_DOWN",
+          "COMPANY_INCOMPLETE",
+          "GATEWAY_CREDENTIALS_REJECTED",
+          "GATEWAY_UNAVAILABLE",
+          "LIVE_PAYMENTS_DISABLED"
         ]
       },
       "ErrorDto": {
@@ -20099,6 +20310,121 @@
             "maximum": 2000000000
           }
         }
+      },
+      "PaymentProvider": {
+        "type": "string",
+        "enum": [
+          "comgate",
+          "stripe"
+        ]
+      },
+      "PaymentGatewayAccountDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentProvider"
+              }
+            ]
+          },
+          "merchantIdMasked": {
+            "type": "string"
+          },
+          "testMode": {
+            "type": "boolean"
+          },
+          "secretChangedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "merchantIdMasked",
+          "testMode",
+          "secretChangedAt"
+        ]
+      },
+      "PaymentGatewayDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentGatewayAccountDto"
+              }
+            ]
+          },
+          "notifyUrl": {
+            "type": "string"
+          },
+          "serverIps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "liveAllowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "notifyUrl",
+          "serverIps",
+          "liveAllowed"
+        ]
+      },
+      "PutPaymentGatewayDto": {
+        "type": "object",
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$"
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "merchantId",
+          "secret"
+        ]
+      },
+      "PatchPaymentGatewayModeDto": {
+        "type": "object",
+        "properties": {
+          "testMode": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "testMode"
+        ]
+      },
+      "PaymentGatewayTestDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "methods"
+        ]
       },
       "ErasureBlocker": {
         "type": "string",

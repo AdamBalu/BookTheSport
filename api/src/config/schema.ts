@@ -1,6 +1,8 @@
 import Joi from 'joi'
+import { isIPv4 } from 'node:net'
 
 import { cidrListHasLoopback, isCidrList } from '../utils/cidr.utils'
+import { paymentKeyEntries } from '../utils/key-list.utils'
 
 const DOMAIN_LABEL = '[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
 const DOMAIN_NAME = String.raw`${DOMAIN_LABEL}(\.${DOMAIN_LABEL})*`
@@ -46,6 +48,28 @@ const OFFICIAL_COMGATE_API_URL = 'https://payments.comgate.cz/v2.0'
 const COMGATE_API_URL = /^https?:\/\/[^\s/]+\/v2\.0$/
 /** payments.comgate.cz/ips-v4, read 2026-10-31. The daily check logs when it changes (payments design §5.2). */
 const PUBLISHED_COMGATE_NOTIFY_IPS = '89.185.236.55/32,93.185.101.155/32'
+
+/** .example.env's placeholder keyring entry (base64 of `DEV-ONLY-PAYMENT-KEY-NOT-SECRET!`): never in stage or production. */
+const DEV_PAYMENT_SECRET_KEY = 'REVWLU9OTFktUEFZTUVOVC1LRVktTk9ULVNFQ1JFVCE='
+const DEV_PAYMENT_SECRET_KEY_ID = 'dev-placeholder'
+/** test/config/.env.test's throwaway keys (base64 of `test-only-payment-key-throwaway!`, `test-old-payment-key-throwaway!!`). */
+const TEST_PAYMENT_SECRET_KEYS = [
+  'dGVzdC1vbmx5LXBheW1lbnQta2V5LXRocm93YXdheSE=',
+  'dGVzdC1vbGQtcGF5bWVudC1rZXktdGhyb3dhd2F5ISE=',
+]
+const DEV_PAYMENT_EGRESS_IPS = '127.0.0.1'
+
+/** `keyRef:base64`, comma separated, each key 32 bytes, each keyRef once. */
+const isPaymentKeyList = (list: string): boolean => {
+  const entries = paymentKeyEntries(list)
+  return (
+    new Set(entries.map(([keyRef]) => keyRef)).size === entries.length &&
+    entries.every(([keyRef, key]) => KEY_ID.test(keyRef) && BASE64_KEY_32_BYTES.test(key))
+  )
+}
+
+const holdsPlaceholderPaymentKey = (list: string): boolean =>
+  paymentKeyEntries(list).some(([, key]) => [DEV_PAYMENT_SECRET_KEY, ...TEST_PAYMENT_SECRET_KEYS].includes(key))
 
 /** Dev and test fall back to the local mail catcher; stage and production must name theirs. */
 const requiredWhenDeployed = (schema: Joi.Schema, devDefault: string | number) =>
@@ -214,4 +238,26 @@ export const ConfigSchema = Joi.object({
         cidrListHasLoopback(value) ? helpers.error('any.invalid') : value,
       ),
     }),
+
+  // Payments design §2.10: the keyring of the merchants' secrets (`keyRef:base64` list, from the secret store) and the
+  // keyRef new secrets are sealed with. An old entry stays until nothing names it. Dev values never leave dev.
+  PAYMENT_SECRET_KEYS: Joi.string()
+    .custom((value: string, helpers) => (isPaymentKeyList(value) ? value : helpers.error('any.invalid')))
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.string()
+        .required()
+        .custom((value: string, helpers) => (holdsPlaceholderPaymentKey(value) ? helpers.error('any.invalid') : value)),
+      otherwise: Joi.optional().default(`${DEV_PAYMENT_SECRET_KEY_ID}:${DEV_PAYMENT_SECRET_KEY}`),
+    }),
+  PAYMENT_SECRET_KEY_ID: requiredWhenDeployed(Joi.string().pattern(KEY_ID, 'key id'), DEV_PAYMENT_SECRET_KEY_ID),
+  // Our servers' fixed IPv4 egress, shown read-only for the merchant's whitelist; Comgate has no IPv6 (§13.6).
+  PAYMENT_EGRESS_IPS: requiredWhenDeployed(
+    Joi.string().custom((value: string, helpers) =>
+      value.split(',').every((ip) => isIPv4(ip)) ? value : helpers.error('any.invalid'),
+    ),
+    DEV_PAYMENT_EGRESS_IPS,
+  ),
+  // XC-23: turned on as the deployment step after the security review, so real money cannot start by accident.
+  PAYMENTS_LIVE_ALLOWED: Joi.boolean().default(false),
 })

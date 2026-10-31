@@ -18,6 +18,7 @@ import { DocumentsModule } from './documents/documents.module'
 import { FilesModule } from './files/files.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
+import { PaymentsModule } from './payments/payments.module'
 import { PlatformModule } from './platform/platform.module'
 import { PricingModule } from './pricing/pricing.module'
 import { clsRootModule } from './prisma/cls-root'
@@ -43,6 +44,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     CatalogueModule,
     CentreModule,
     CompanyModule,
+    PaymentsModule,
     CustomerModule,
     CustomerDataModule,
     CustomerDeskModule,

@@ -1,6 +1,6 @@
 import { Currency, Language, PaymentProvider } from '../../../generated/prisma'
 
-export const PAYMENT_GATEWAYS = Symbol('PAYMENT_GATEWAYS') // Record<PaymentProvider, PaymentGateway>
+export const PAYMENT_GATEWAYS = Symbol('PAYMENT_GATEWAYS')
 
 export interface GatewayCredentials {
   merchantId: string
@@ -61,4 +61,13 @@ export interface PaymentGateway {
   acceptsSource(ip: string): boolean
   /** Reads only what it needs; null when the body is not a notification. Never throws on extra fields. */
   parseNotification(body: unknown): GatewayNotification | null
+}
+
+/** Only the providers bound in `payments.module.ts`: `stripe` is an enum value with no adapter yet. */
+export type PaymentGateways = Partial<Record<PaymentProvider, PaymentGateway>>
+
+export const gatewayOf = (gateways: PaymentGateways, provider: PaymentProvider): PaymentGateway => {
+  const gateway = gateways[provider]
+  if (!gateway) throw new Error(`No payment gateway is bound for ${provider}.`)
+  return gateway
 }
