@@ -275,14 +275,12 @@ const buildCheckout = ({ preview }) =>
         ],
         join(WEB, 'dist', 'index.html'),
         () => {
-          runTool('vite build', WEB, [
-            join('node_modules', 'vite', 'bin', 'vite.js'),
-            'build',
-            '--configLoader',
-            'runner',
-            '--logLevel',
-            'warn',
-          ])
+          runTool(
+            'vite build',
+            WEB,
+            [join('node_modules', 'vite', 'bin', 'vite.js'), 'build', '--configLoader', 'runner', '--logLevel', 'warn'],
+            { VITE_TEST_GUIDE: 'true' },
+          )
         },
       )
     }

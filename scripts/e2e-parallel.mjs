@@ -2,11 +2,11 @@
 //
 // The Playwright suite in parallel: each shard has its own stack (scripts/test-stack.mjs) and one worker.
 //
-//   node scripts/e2e-parallel.mjs [--shards 4] [--first-n 41] [--specs a.spec.ts,b.spec.ts] [--dev] [--report-dir <dir>]
+//   node scripts/e2e-parallel.mjs [--shards 4] [--first-n 41] [--specs a.spec.ts,b.spec.ts] [--preview] [--report-dir <dir>]
 //                                 [--record-durations] [--force]
 //
 // Specs go to shards by the durations in e2e/spec-durations.json, longest first; specs that must not run at the same time
-// stay together ("sameShard" in e2e/spec-map.json). Stacks serve the production build unless --dev is given. Each run
+// stay together ("sameShard" in e2e/spec-map.json). Stacks run Vite dev like the single-worker runs; --preview serves the production build. Each run
 // leaves <report-dir>/summary.txt, merged.json, shard-<i>.log and shard-<i>.json. Exit code 0 only if every test passed.
 
 import { spawn, spawnSync } from 'node:child_process'
@@ -254,7 +254,7 @@ const main = async () => {
   const args = process.argv.slice(2)
   const shardCount = Number(flagValue(args, '--shards', 4))
   const firstN = Number(flagValue(args, '--first-n', 41))
-  const preview = !args.includes('--dev')
+  const preview = args.includes('--preview')
   const only = flagValue(args, '--specs', null)?.split(',')
   const reportDir = flagValue(
     args,

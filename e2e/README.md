@@ -9,7 +9,7 @@ node scripts/test-stack.mjs template                  # the seeded template data
 node scripts/test-stack.mjs up 7 [--preview]          # database + api + Vite for number 7; prints what to source
 node scripts/test-stack.mjs down 7                    # stops what `up 7` started and drops its database
 node scripts/e2e-affected.mjs [--base origin/main] [--run]   # the specs this change affects
-node scripts/e2e-parallel.mjs --shards 4              # the whole suite, one stack per shard
+node scripts/e2e-parallel.mjs --shards 4              # the whole suite, one stack per shard; dev servers, or --preview for the production build
 ```
 
 Also: `test-stack.mjs status` lists stacks and templates, and `test-stack.mjs unlink` removes a worktree's `node_modules` links. Run it before `git worktree remove`.
@@ -80,3 +80,5 @@ The sameShard groups are in `spec-map.json`. To keep balance current, run `--rec
 ## Reports
 
 `e2e-parallel` writes `summary.txt`, `merged.json`, `shard-<i>.log`, `shard-<i>.json` and `shard-<i>-results/` (traces) to `~/.bts-test-stack/runs/<time>/`, or `--report-dir`. It exits 0 only if every test passed. It refuses to start when less than 1.5 GB of memory per shard is available, unless `--force` is passed. Stacks come down on failure and on Ctrl+C; after a hard kill, their time to live stops them.
+
+`--preview` is faster but not equal to dev: it builds with `VITE_TEST_GUIDE=true` like the live copy, and `customer-search.spec.ts:71` measures the page before it settles and fails there. Single-worker baselines and the default run use dev.
