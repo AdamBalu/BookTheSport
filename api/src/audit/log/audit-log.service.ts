@@ -50,12 +50,19 @@ const STAFF_NAME_SELECT = {
   userAccount: { select: { firstName: true, lastName: true } },
 } satisfies Prisma.StaffMemberSelect
 
+type StaffNameRow = Prisma.StaffMemberGetPayload<{ select: typeof STAFF_NAME_SELECT }>
+
 /** First name and last initial, null until activated or once anchored, as the desk names staff (ADR-0023, design §2.2). */
-function shortStaffName(staff: Prisma.StaffMemberGetPayload<{ select: typeof STAFF_NAME_SELECT }>): string | null {
+function shortStaffName(staff: StaffNameRow): string | null {
   if (!staff.activatedAt) return null
   const { firstName, lastName } = staff.userAccount
   const name = [firstName, lastName ? `${lastName.charAt(0)}.` : null].filter((part) => part).join(' ')
   return name === '' ? null : name
+}
+
+/** The whole name, for the one place two short names must be told apart. */
+function fullStaffName({ userAccount: { firstName, lastName } }: StaffNameRow): string {
+  return [firstName, lastName].filter((part) => part).join(' ')
 }
 
 const SELF_PERSON = {
@@ -151,6 +158,7 @@ export class AuditLogService {
   /**
    * `GET /audit-log/actors`: everyone who can have acted here, deactivated and anchored too (design §14.1 call 6), sorted
    * by name with the nameless last. A member who never activated has done nothing and has no name to show (ADR-0023).
+   * Two members with one short name read in full, so the dropdown can tell them apart; everyone else stays short.
    */
   @Transactional()
   async getActors(): Promise<AuditLogActorDto[]> {
@@ -158,12 +166,17 @@ export class AuditLogService {
       where: { activatedAt: { not: null } },
       select: { userAccountId: true, deactivatedAt: true, ...STAFF_NAME_SELECT },
     })
+    const shortNames = members.map(shortStaffName)
+    const collides = (name: string | null) => shortNames.filter((other) => other === name).length > 1
     return members
-      .map((member) => ({
-        accountId: member.userAccountId,
-        name: shortStaffName(member),
-        deactivated: member.deactivatedAt !== null,
-      }))
+      .map((member) => {
+        const short = shortStaffName(member)
+        return {
+          accountId: member.userAccountId,
+          name: short !== null && collides(short) ? fullStaffName(member) : short,
+          deactivated: member.deactivatedAt !== null,
+        }
+      })
       .sort(
         (a, b) =>
           Number(a.name === null) - Number(b.name === null) ||

@@ -688,6 +688,7 @@ describe('AuditLogController', () => {
 
   describe('[GET] /audit-log/actors', () => {
     it('lists the memberships by name, deactivated too, and never someone who never activated', async () => {
+      const refund = await accountIdOf(db, 'test-reception-refund')
       await inCentre(db, JIH, (tx) =>
         tx.staffMember.update({
           where: { centreId_userAccountId: { centreId: JIH, userAccountId: reception } },
@@ -700,9 +701,11 @@ describe('AuditLogController', () => {
         expect(actors).toEqual(
           expect.arrayContaining([
             { accountId: admin, name: 'Test C.', deactivated: false },
-            { accountId: reception, name: 'Test R.', deactivated: true },
+            { accountId: reception, name: 'Test Reception', deactivated: true },
+            { accountId: refund, name: 'Test ReceptionRefund', deactivated: false },
           ]),
         )
+        // "Test R." twice reads in full, so the two can be told apart; "Test C." alone stays short.
         expect(actors.map((actor) => actor.accountId)).not.toContain(await accountIdOf(db, 'test-invited-reception'))
         expect(actors.map((actor) => actor.accountId)).not.toContain(await accountIdOf(db, 'test-sever-admin'))
         const names = actors.map((actor) => actor.name ?? '')
