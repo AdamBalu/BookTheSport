@@ -926,7 +926,8 @@ test.describe('The privacy guarantee (GDPR-1, GDPR-4, design §2.1)', () => {
     expect(panel).not.toMatch(new RegExp(`${ERIKA.firstName}|${ERIKA.lastName}|${ERIKA.email}|604 200`))
 
     const qr = psqlOwner(`SELECT qr_token FROM booking WHERE id = '${upcoming}'`)
-    const lookup = await desk.send('POST', '/check-ins/lookup', { qr })
+    const lookup = await desk.send('POST', '/reception/check-ins/lookup', { qr })
+    expect(lookup.status()).toBe(200)
     expect(await lookup.text()).not.toMatch(new RegExp(`${ERIKA.firstName}|${ERIKA.lastName}|${ERIKA.email}|604 200`))
 
     // Audit and access entries: the id and an enum, never a name (ADR-0063), and on the log's own answer too.
