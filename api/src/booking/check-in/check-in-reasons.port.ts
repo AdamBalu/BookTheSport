@@ -8,7 +8,7 @@ import { TenantTx } from '../../sales/settlement/settlement.port'
 export const CHECK_IN_REASON_SOURCES = Symbol('CHECK_IN_REASON_SOURCES')
 
 /** The booking facts every source needs, batched over the bookings evaluated. */
-interface CheckInSubject {
+export interface CheckInSubject {
   bookingId: string
   orderId: string
   bookerProfileId: string
@@ -16,10 +16,12 @@ interface CheckInSubject {
   date: LocalDate
   startsAt: Date
   endsAt: Date
+  /** The payment source echoes it on `unpaid` (`CheckInReasonDto.payLater`), without another read. */
+  payLater: boolean
 }
 
 /** A reason the booking needs the desk (§2.2). Flat, as `CheckInReasonDto` is; a kind fills only its own fields. */
-interface CheckInReason {
+export interface CheckInReason {
   kind: 'unpaid' | 'debt' | 'document_expired' | 'document_unverified' | 'verify_benefit'
   amountMinor: number | null
   payLater: boolean | null
@@ -29,14 +31,14 @@ interface CheckInReason {
 }
 
 /** Shown on the result, needs nothing (STU-1 "no card needed"). */
-interface CheckInConfirmation {
+export interface CheckInConfirmation {
   kind: 'document_valid'
   groupId: string
   groupName: string
   validUntil: LocalDate | null
 }
 
-interface CheckInFindings {
+export interface CheckInFindings {
   reasons: CheckInReason[]
   confirmations: CheckInConfirmation[]
 }

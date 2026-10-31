@@ -2574,6 +2574,148 @@
         ]
       }
     },
+    "/reception/check-ins/lookup": {
+      "post": {
+        "operationId": "CheckIn_lookup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInLookupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
+    "/reception/check-ins/arrivals": {
+      "get": {
+        "operationId": "CheckIn_getArrivals",
+        "parameters": [
+          {
+            "name": "customerProfileId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrivalsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -12865,6 +13007,535 @@
         "required": [
           "kiosk",
           "token"
+        ]
+      },
+      "CheckInLookupDto": {
+        "type": "object",
+        "properties": {
+          "qr": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CheckInVia": {
+        "type": "string",
+        "enum": [
+          "qr",
+          "manual"
+        ]
+      },
+      "CheckInCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hasAccount": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hasAccount"
+        ]
+      },
+      "CheckInBookingDto": {
+        "type": "object",
+        "properties": {
+          "activityName": {
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activityName",
+          "resourceName",
+          "date",
+          "startMinute",
+          "endMinute",
+          "minutes",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "CheckInParticipantDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName"
+        ]
+      },
+      "CheckInRefusal": {
+        "type": "string",
+        "enum": [
+          "off",
+          "too_early",
+          "already_checked_in",
+          "completed",
+          "not_active"
+        ]
+      },
+      "CheckInStateDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInRefusal"
+              }
+            ]
+          },
+          "opensAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "allowed",
+          "reason",
+          "opensAt"
+        ]
+      },
+      "CheckInReasonKind": {
+        "type": "string",
+        "enum": [
+          "unpaid",
+          "debt",
+          "document_expired",
+          "document_unverified",
+          "verify_benefit"
+        ]
+      },
+      "CheckInReasonDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInReasonKind"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "payLater": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "amountMinor",
+          "payLater",
+          "groupId",
+          "groupName",
+          "date"
+        ]
+      },
+      "CheckInConfirmationKind": {
+        "type": "string",
+        "enum": [
+          "document_valid"
+        ]
+      },
+      "CheckInConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInConfirmationKind"
+              }
+            ]
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "groupId",
+          "groupName",
+          "validUntil"
+        ]
+      },
+      "CheckInMethod": {
+        "type": "string",
+        "enum": [
+          "desk_scan",
+          "desk_manual",
+          "self_service"
+        ]
+      },
+      "CheckedInDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMethod"
+              }
+            ]
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "at",
+          "method",
+          "byName"
+        ]
+      },
+      "CheckInUndoRefusal": {
+        "type": "string",
+        "enum": [
+          "not_checked_in",
+          "day_over"
+        ]
+      },
+      "CheckInUndoDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInUndoRefusal"
+              }
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "reason"
+        ]
+      },
+      "CheckInSiblingDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bookingId",
+          "version",
+          "resourceName",
+          "status",
+          "allowed"
+        ]
+      },
+      "CheckInViewDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "via": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInVia"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMode"
+              }
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/CheckInCustomerDto"
+          },
+          "booking": {
+            "$ref": "#/components/schemas/CheckInBookingDto"
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInParticipantDto"
+            }
+          },
+          "needsCheckIn": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckInStateDto"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInReasonDto"
+            }
+          },
+          "confirmations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInConfirmationDto"
+            }
+          },
+          "checkedIn": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckedInDto"
+              }
+            ]
+          },
+          "undo": {
+            "$ref": "#/components/schemas/CheckInUndoDto"
+          },
+          "siblings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInSiblingDto"
+            }
+          },
+          "serverNow": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookingId",
+          "version",
+          "status",
+          "via",
+          "mode",
+          "customer",
+          "booking",
+          "participants",
+          "needsCheckIn",
+          "state",
+          "reasons",
+          "confirmations",
+          "checkedIn",
+          "undo",
+          "siblings",
+          "serverNow"
+        ]
+      },
+      "ArrivalPaymentDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              }
+            ]
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "outstandingMinor"
+        ]
+      },
+      "ArrivalDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "activityName": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          },
+          "payment": {
+            "$ref": "#/components/schemas/ArrivalPaymentDto"
+          },
+          "needsCheckIn": {
+            "type": "boolean"
+          },
+          "checkedIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bookingId",
+          "orderId",
+          "date",
+          "startMinute",
+          "endMinute",
+          "startsAt",
+          "resourceName",
+          "activityName",
+          "customerName",
+          "status",
+          "payment",
+          "needsCheckIn",
+          "checkedIn"
+        ]
+      },
+      "ArrivalsDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMode"
+              }
+            ]
+          },
+          "serverNow": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArrivalDto"
+            }
+          }
+        },
+        "required": [
+          "mode",
+          "serverNow",
+          "items"
         ]
       },
       "SeasonDto": {

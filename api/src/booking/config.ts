@@ -49,7 +49,11 @@ export const NO_SHOW_PATH = 'no-show'
 export const MOVE_PREVIEW_PATH = 'move-preview'
 export const MOVE_PATH = 'move'
 
-// Check-in (check-in design §4): pairing and revoking entrance tablets (T3).
+// Check-in (check-in design §4): pairing and revoking entrance tablets (T3), the literal routes under
+// `/reception/check-ins` (T2).
 export const CHECK_IN_TAG = 'check-in'
 export const KIOSKS_PATH = 'check-in/kiosks'
 export const KIOSK_PARAM = 'kioskId'
+export const CHECK_INS_PATH = 'check-ins'
+export const LOOKUP_PATH = 'lookup'
+export const ARRIVALS_PATH = 'arrivals'

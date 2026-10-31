@@ -1,0 +1,58 @@
+import { Inject, Injectable } from '@nestjs/common'
+
+import { Prisma } from '../../../generated/prisma'
+import { localPartsOf } from '../../catalogue/availability/local-time'
+import { TenantTx } from '../../sales/settlement/settlement.port'
+import { CHECK_IN_REASON_SOURCES, CheckInFindings, CheckInReasonSource, CheckInSubject } from './check-in-reasons.port'
+
+/** What a reason source needs of a booking; every reader of the evaluation selects at least this. */
+export const CHECK_IN_SUBJECT_SELECT = {
+  id: true,
+  orderId: true,
+  bookerProfileId: true,
+  activityId: true,
+  startsAt: true,
+  endsAt: true,
+  payLater: true,
+} satisfies Prisma.BookingSelect
+
+type CheckInSubjectRow = Prisma.BookingGetPayload<{ select: typeof CHECK_IN_SUBJECT_SELECT }>
+
+/** A booking as the sources read it: `date` is the centre-local date of its start. */
+export const checkInSubjectOf = (row: CheckInSubjectRow, timezone: string): CheckInSubject => ({
+  bookingId: row.id,
+  orderId: row.orderId,
+  bookerProfileId: row.bookerProfileId,
+  activityId: row.activityId,
+  date: localPartsOf(row.startsAt, timezone).date,
+  startsAt: row.startsAt,
+  endsAt: row.endsAt,
+  payLater: row.payLater,
+})
+
+/**
+ * One evaluation of what needs the desk (check-in design §2.2) for the scanner, the arrivals list, the kiosk and the
+ * completion sweep, so they never disagree. Every subject is a key of the answer; findings follow the source order of
+ * `CHECK_IN_REASON_SOURCES`.
+ */
+@Injectable()
+export class CheckInReasonsService {
+  constructor(@Inject(CHECK_IN_REASON_SOURCES) private readonly sources: readonly CheckInReasonSource[]) {}
+
+  async evaluate(tx: TenantTx, subjects: readonly CheckInSubject[], now: Date): Promise<Map<string, CheckInFindings>> {
+    const merged = new Map<string, CheckInFindings>(
+      subjects.map((subject) => [subject.bookingId, { reasons: [], confirmations: [] }]),
+    )
+    if (subjects.length === 0) return merged
+    for (const source of this.sources) {
+      const found = await source.evaluate(tx, subjects, now)
+      for (const [bookingId, findings] of found) {
+        const into = merged.get(bookingId)
+        if (!into) continue
+        into.reasons.push(...findings.reasons)
+        into.confirmations.push(...findings.confirmations)
+      }
+    }
+    return merged
+  }
+}
