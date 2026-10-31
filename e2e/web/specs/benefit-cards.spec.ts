@@ -556,13 +556,13 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     const orderId = await openCheckout(page, CUSTOMER, day(11), [[squashKurt(1), H(9), 60]])
     try {
       await page.getByText('Benefitní karta', { exact: true }).click()
-      await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
-      await page.getByRole('button', { name: /^Karta:/ }).click()
-      await page.getByRole('option', { name: /Firemní benefit/ }).click()
       await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
       await expect(more(page)).toBeDisabled()
       await expect(page.getByText('Firemní benefit pokryje')).toBeVisible()
       await expect(toPay(page)).toContainText(money(0))
+      await page.getByRole('button', { name: /^Karta:/ }).click()
+      await page.getByRole('option', { name: /MultiSport/ }).click()
+      await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
     } finally {
       await releaseHold(request, CUSTOMER, orderId)
       await setCoverage(admin, BENEFIT.company, SEED.squash, null)
