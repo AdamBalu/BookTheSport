@@ -122,7 +122,10 @@ export const RowLabel = styled(ButtonBase)(({ theme }) => ({
   alignItems: 'flex-start',
   justifyContent: 'center',
   minHeight: tokens.space.minTarget,
-  width: '100%',
+  // The hover fill reaches past the text, which stays in line with the column's header.
+  width: `calc(100% + ${theme.spacing(4)})`,
+  marginLeft: theme.spacing(-4),
+  paddingInline: theme.spacing(4),
   textAlign: 'left',
   borderRadius: mockupTokens.space.optionRadius,
   ...trackHover('background-color'),
