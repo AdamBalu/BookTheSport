@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
@@ -9,8 +10,11 @@ import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { CANCEL_PATH, MOVE_PATH, MOVE_PREVIEW_PATH } from '../../src/booking/config'
 import { DeskBookingsService } from '../../src/booking/desk/desk-bookings.service'
 import { fromLocalDate } from '../../src/catalogue/availability/local-time'
+import { RECEPTION_PAYMENTS_PATH } from '../../src/payments/config'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { creditBalance } from '../../src/sales/ledger/balances'
+import { postLedger } from '../../src/sales/ledger/posting'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import {
   cardBooking,
@@ -576,6 +580,70 @@ describe('ReceptionBookingsController', () => {
         status: 'confirmed_paid',
         refunds: [{ amountMinor: 10_000, target: 'credit', tender: null, status: 'accepted', reason: 'price_change' }],
         document: 1,
+      })
+    })
+
+    it('moves down what credit paid: the difference returns to credit, even asked for the original method', async () => {
+      const paid = await booking(jihAt(D, '19:00'), { priceMinor: 40_000 })
+      const part = await onJih(async (tx) => {
+        await postLedger(tx, {
+          kind: 'opening_balance',
+          actor: { kind: 'import', staffId: null },
+          occurredAt: new Date(),
+          entries: [
+            { account: { kind: 'system', system: 'migration_equity' }, amountMinor: 40_000 },
+            { account: { kind: 'customer_credit', profileId: paid.profileId }, amountMinor: -40_000 },
+          ],
+        })
+        const { order } = await tx.booking.findUniqueOrThrow({
+          where: { id: paid.bookingId },
+          select: { order: { select: { dueParts: { select: { id: true } } } } },
+        })
+        return order.dueParts[0]?.id ?? ''
+      })
+      await request(app.getHttpServer())
+        .post(jihUrl(`/${RECEPTION_PAYMENTS_PATH}`))
+        .set(getAuthHeader('test-reception'))
+        .send({
+          clientRequestId: randomUUID(),
+          items: [{ duePartId: part, bookingId: paid.bookingId, amountMinor: 40_000 }],
+          tenders: [{ tender: 'credit', amountMinor: 40_000 }],
+        })
+        .expect(201)
+      const { version } = await stored(paid.bookingId)
+      const target = { resourceId: KURT_4, startsAt: jihAt(D, '10:00') }
+      const preview = await post(paid.bookingId, MOVE_PREVIEW_PATH, target).expect(200)
+      expect({ refund: preview.body.refundMinor, split: preview.body.refundSplit }).toEqual({
+        refund: 10_000,
+        split: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 },
+      })
+
+      const moved = await post(
+        paid.bookingId,
+        MOVE_PATH,
+        {
+          ...target,
+          expectedFingerprint: preview.body.fingerprint,
+          expectedVersion: version,
+          refund: { target: 'original_method', reason: 'price_change' },
+        },
+        'test-reception-refund',
+      )
+
+      expect({ status: moved.status, payment: moved.body.payment }).toEqual({
+        status: 200,
+        payment: { state: 'paid', settledMinor: 30_000, outstandingMinor: 0 },
+      })
+      const after = await onJih(async (tx) => ({
+        balance: await creditBalance(tx, paid.profileId),
+        refunds: await tx.refund.findMany({
+          where: { bookingId: paid.bookingId },
+          select: { amountMinor: true, target: true, tender: true, status: true },
+        }),
+      }))
+      expect(after).toEqual({
+        balance: 10_000,
+        refunds: [{ amountMinor: 10_000, target: 'credit', tender: null, status: 'accepted' }],
       })
     })
 

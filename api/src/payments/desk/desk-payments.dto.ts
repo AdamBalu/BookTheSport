@@ -341,6 +341,25 @@ export class DeskTopUpReqDto {
   tender: DeskTopUpTenderEnum
 }
 
+/**
+ * `POST /reception/customers/:customerId/credit/payouts` (credit design §2.7): all that is available, never part of it.
+ * `expectedMinor` is the figure the dialog shows; 409 `CREDIT_CHANGED [availableMinor]` when it no longer holds.
+ */
+export class DeskPayoutReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  clientRequestId: string
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  @IsInt()
+  @Min(1)
+  expectedMinor: number
+
+  @ApiProperty({ enum: DeskTopUpTenderEnum, enumName: 'DeskTopUpTender' })
+  @IsEnum(DeskTopUpTenderEnum)
+  tender: DeskTopUpTenderEnum
+}
+
 export class DeskTopUpDto {
   @ApiProperty({ type: DeskPaymentDto })
   payment: DeskPaymentDto

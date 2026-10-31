@@ -81,12 +81,19 @@ describe('Refunds', () => {
   })
 
   describe('the pure rows (credit design §8.1)', () => {
-    it('names each tender: credit money refuses until C4, and a customer cannot get cash or a terminal refund', () => {
-      expect(tenderRefund('credit').initiators).toEqual([])
+    it('names each tender: credit money goes to credit only, and a customer cannot get cash or a terminal refund', () => {
+      expect(tenderRefund('credit')).toMatchObject({
+        initiators: ['staff', 'customer'],
+        onlyToCredit: true,
+        bucket: null,
+      })
       expect(mayServe(['voucher'], 'credit', 'staff')).toBe(false)
       expect(mayServe(['voucher'], 'original_method', 'staff')).toBe(false)
-      expect(mayServe(['credit'], 'credit', 'staff')).toBe(false)
-      expect(mayServe(['credit'], 'original_method', 'staff')).toBe(false)
+      expect(mayServe(['credit'], 'credit', 'staff')).toBe(true)
+      expect(mayServe(['credit'], 'original_method', 'staff')).toBe(true)
+      expect(mayServe(['credit'], 'original_method', 'customer')).toBe(true)
+      expect(mayServe(['credit', 'cash'], 'original_method', 'customer')).toBe(false)
+      expect(mayServe(['imported'], 'original_method', 'customer')).toBe(true)
       expect(mayServe(['cash'], 'original_method', 'customer')).toBe(false)
       expect(mayServe(['card_terminal'], 'original_method', 'customer')).toBe(false)
       expect(mayServe(['gateway'], 'original_method', 'customer')).toBe(true)
@@ -418,17 +425,17 @@ describe('Refunds', () => {
       expect(await f.orderBalance(first.orderId)).toBe(0)
     })
 
-    it('money no payment backs is refused, whatever its kind: imported (I14) and a benefit card', async () => {
-      for (const kind of ['imported_settlement', 'benefit_settlement'] as const) {
+    it("a benefit card's money, which no payment backs and the centre never held, is refused", async () => {
+      {
         const fixture = await f.booking(25000)
         await f.onJih(async (tx) => {
           const provider = await tx.benefitProvider.findFirst({ where: { centreId: JIH } })
           const counter =
-            kind === 'benefit_settlement' && provider !== null
+            provider !== null
               ? { kind: 'benefit_provider' as const, providerId: provider.id }
               : { kind: 'system' as const, system: 'migration_equity' as const }
           await postLedger(tx, {
-            kind,
+            kind: 'benefit_settlement',
             actor: { kind: 'system', staffId: null },
             occurredAt: new Date(),
             entries: [

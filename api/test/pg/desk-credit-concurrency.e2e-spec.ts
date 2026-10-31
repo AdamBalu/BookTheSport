@@ -111,6 +111,24 @@ describe('Desk credit concurrency on real PostgreSQL', () => {
     }
   })
 
+  it('a payout beside a spend of the same balance: one 201, one 409 with the figure, never a 500', async () => {
+    await inCentre(db, JIH, (tx) =>
+      tx.centreSettings.update({ where: { centreId: JIH }, data: { creditPayoutAllowed: true } }),
+    )
+    for (let round = 0; round < 5; round += 1) {
+      const profileId = await withCredit(30_000)
+      const share = await bookingOf(profileId, 30_000)
+      const payout = request(app.getHttpServer())
+        .post(topUpsUrl(profileId).replace('/top-ups', '/payouts'))
+        .set(getAuthHeader('test-reception-refund'))
+        .send({ clientRequestId: randomUUID(), expectedMinor: 30_000, tender: Tender.cash })
+      const answers = await Promise.all([payout, spend(share, 30_000)])
+      expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
+      expect(answers.find((answer) => answer.status === 409)?.body).toMatchObject({ details: ['0'] })
+      expect(await balanceOf(profileId)).toBe(0)
+    }
+  })
+
   it('two parallel spends that fit both pass, whichever goes first', async () => {
     const profileId = await withCredit(60_000)
     const [first, second] = await Promise.all([bookingOf(profileId, 30_000), bookingOf(profileId, 30_000)])

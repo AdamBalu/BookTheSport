@@ -37,6 +37,7 @@ interface BillingPdfCopy {
   page: (page: number, pages: number) => string
   fallbackLine: string
   fee: Readonly<Record<string, string>>
+  creditPayoutLine: string
   /** How a payment was made ("Zaplaceno: hotově"). */
   tender: Readonly<Record<string, string>>
   /** Where a refund went ("Vráceno: na kredit"). */
@@ -82,6 +83,7 @@ export const BILLING_PDF_COPY: Readonly<Record<LanguageKey, BillingPdfCopy>> = {
     watermark: 'TESTOVACÍ DOKLAD',
     page: (page, pages) => `Strana ${String(page)} z ${String(pages)}`,
     fallbackLine: 'Položka',
+    creditPayoutLine: 'Výplata kreditu',
     fee: { cancellation_fee: 'Storno poplatek', no_show_fee: 'Poplatek za nedostavení' },
     tender: {
       cash: 'hotově',
@@ -144,6 +146,7 @@ export const BILLING_PDF_COPY: Readonly<Record<LanguageKey, BillingPdfCopy>> = {
     watermark: 'TEST DOCUMENT',
     page: (page, pages) => `Page ${String(page)} of ${String(pages)}`,
     fallbackLine: 'Item',
+    creditPayoutLine: 'Credit payout',
     fee: { cancellation_fee: 'Cancellation fee', no_show_fee: 'No-show fee' },
     tender: {
       cash: 'in cash',

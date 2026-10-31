@@ -15,6 +15,7 @@ import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { CreditMapper } from './credit/credit.mapper'
 import { CreditRestoreController, DeskCreditController } from './credit/desk-credit.controller'
+import { DeskPayoutsService } from './credit/desk-payouts.service'
 import { CustomerCreditController, WalletController } from './credit/wallet.controller'
 import { WalletService } from './credit/wallet.service'
 import { DailyPaymentsController } from './daily/daily-payments.controller'
@@ -87,6 +88,7 @@ import { RefundsController } from './refunds/refunds.controller'
     DailyPaymentsService,
     DeskPaymentsMapper,
     DeskPaymentsService,
+    DeskPayoutsService,
     ManualRefundsService,
     PaymentConfirmer,
     PaymentGatewayMapper,

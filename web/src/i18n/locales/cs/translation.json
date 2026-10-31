@@ -352,6 +352,8 @@
     "CREDIT_TOP_UP_OFF": "Dobíjení kreditu je teď vypnuté. Nic jsme nezapsali.",
     "CREDIT_INSUFFICIENT": "Na kreditu je k dispozici jen {{amount}}.",
     "CREDIT_UNAVAILABLE": "Kredit anonymizovaného profilu nejde použít.",
+    "CREDIT_PAYOUT_OFF": "Výplata kreditu je v tomto centru vypnutá. Nic jsme nezapsali.",
+    "CREDIT_CHANGED": "Kredit se mezitím změnil. Zkontrolujte částku a zkuste to znovu.",
     "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
     "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",

@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
@@ -15,14 +16,17 @@ import { NoStoreInterceptor } from '../../common/interceptors/no-store.intercept
 import { CUSTOMERS_TAG } from '../../customer/config'
 import {
   CREDIT_CUSTOMER_PARAM,
+  CREDIT_PAYOUTS_PATH,
   CREDIT_TAG,
   CREDIT_TOP_UPS_PATH,
   CUSTOMER_CREDIT_RESTORE_PATH,
   RECEPTION_CUSTOMERS_PATH,
 } from '../config'
-import { DeskTopUpDto, DeskTopUpReqDto } from '../desk/desk-payments.dto'
+import { DeskPayoutReqDto, DeskTopUpDto, DeskTopUpReqDto } from '../desk/desk-payments.dto'
 import { DeskPaymentsService } from '../desk/desk-payments.service'
+import { RefundDto } from '../refunds/refunds.dto'
 import { CustomerCreditDto, RestoreExpiredReqDto } from './credit.dto'
+import { DeskPayoutsService } from './desk-payouts.service'
 import { WalletService } from './wallet.service'
 
 /** Credit design §4: credit money the reception moves. Support sees no money route in v1. */
@@ -31,7 +35,10 @@ import { WalletService } from './wallet.service'
 @UseInterceptors(NoStoreInterceptor)
 @Controller(RECEPTION_CUSTOMERS_PATH)
 export class DeskCreditController {
-  constructor(private readonly deskPayments: DeskPaymentsService) {}
+  constructor(
+    private readonly deskPayments: DeskPaymentsService,
+    private readonly payouts: DeskPayoutsService,
+  ) {}
 
   @Post(CREDIT_TOP_UPS_PATH)
   @ApiCreatedResponse({ type: DeskTopUpDto })
@@ -44,6 +51,20 @@ export class DeskCreditController {
     @Body() body: DeskTopUpReqDto,
   ): Promise<DeskTopUpDto> {
     return this.deskPayments.topUp(customerId, body)
+  }
+
+  @Post(CREDIT_PAYOUTS_PATH)
+  @ApiCreatedResponse({ type: RefundDto })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiForbiddenResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @HttpCode(201)
+  payout(
+    @Param(CREDIT_CUSTOMER_PARAM, ParseUUIDPipe) customerId: string,
+    @Body() body: DeskPayoutReqDto,
+  ): Promise<RefundDto> {
+    return this.payouts.payout(customerId, body)
   }
 }
 

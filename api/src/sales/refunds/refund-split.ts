@@ -1,10 +1,16 @@
 import { BookingStatus, DuePartPurpose, RefundStatus, RefundTarget, Tender } from '../../../generated/prisma'
 import type { RefundInitiator, RefundSplit } from '../settlement/settlement.port'
 
-/** Money a payment still has on one due part and booking: the walk's input, newest payment first. */
+/** Settled money no `Payment` backs because the old system took it (data-migration design §7.4). */
+export const IMPORTED_MONEY = 'imported'
+
+/** What the money behind a refund was. */
+export type RefundMoney = Tender | typeof IMPORTED_MONEY
+
+/** Money still on one due part and booking: the walk's input, newest first, imported money last. */
 export interface RemainingPart {
-  paymentId: string
-  tender: Tender
+  paymentId: string | null
+  tender: RefundMoney
   orderId: string
   orderDuePartId: string
   bookingId: string | null
@@ -18,8 +24,8 @@ type RefundShare = Pick<RemainingPart, 'orderDuePartId' | 'purpose'> & { amountM
 
 /** One `Refund`: of one payment, on one order and booking (payments design §2.7). */
 export interface RefundSlice {
-  paymentId: string
-  tender: Tender
+  paymentId: string | null
+  tender: RefundMoney
   orderId: string
   bookingId: string | null
   bookingStatus: BookingStatus | null
@@ -27,7 +33,7 @@ export interface RefundSlice {
   shares: RefundShare[]
 }
 
-/** What the walk found. `unbackedMinor` has no `Payment` behind it: imported money (migration I14) or a provider's. */
+/** What the walk found. `unbackedMinor` is money the centre never held: a benefit provider's. */
 export interface RefundWalk {
   slices: RefundSlice[]
   unbackedMinor: number
@@ -43,12 +49,23 @@ interface TenderRefund {
   initiators: readonly RefundInitiator[]
   /** Whether it may go to the customer's credit instead. */
   toCredit: boolean
+  /** It goes to credit whatever was asked: credit money never reaches a tender (credit design §2.4). */
+  onlyToCredit: boolean
   /** Where a preview lists it. */
   bucket: keyof RefundSplit | null
 }
 
+const BACK_TO_CREDIT: TenderRefund = {
+  status: RefundStatus.accepted,
+  rounds: false,
+  initiators: ['staff', 'customer'],
+  toCredit: true,
+  onlyToCredit: true,
+  bucket: null,
+}
+
 /** Exhaustive: a new tender does not compile until it says what its refund does (credit design §8.1). */
-export function tenderRefund(tender: Tender): TenderRefund {
+export function tenderRefund(tender: RefundMoney): TenderRefund {
   switch (tender) {
     case Tender.gateway:
       return {
@@ -56,29 +73,45 @@ export function tenderRefund(tender: Tender): TenderRefund {
         rounds: false,
         initiators: ['staff', 'customer', 'system'],
         toCredit: true,
+        onlyToCredit: false,
         bucket: 'gatewayMinor',
       }
     case Tender.cash:
-      return { status: RefundStatus.accepted, rounds: true, initiators: ['staff'], toCredit: true, bucket: 'cashMinor' }
+      return {
+        status: RefundStatus.accepted,
+        rounds: true,
+        initiators: ['staff'],
+        toCredit: true,
+        onlyToCredit: false,
+        bucket: 'cashMinor',
+      }
     case Tender.card_terminal:
       return {
         status: RefundStatus.accepted,
         rounds: false,
         initiators: ['staff'],
         toCredit: true,
+        onlyToCredit: false,
         bucket: 'terminalMinor',
       }
     case Tender.credit:
-      // Refused until the credit card fills in this row (credit C4): nobody may, whatever the target.
-      return { status: RefundStatus.accepted, rounds: false, initiators: [], toCredit: false, bucket: null }
+    case IMPORTED_MONEY:
+      return BACK_TO_CREDIT
     case Tender.voucher:
       // Refused until the passes card says what a voucher's money does (V5).
-      return { status: RefundStatus.accepted, rounds: false, initiators: [], toCredit: false, bucket: null }
+      return {
+        status: RefundStatus.accepted,
+        rounds: false,
+        initiators: [],
+        toCredit: false,
+        onlyToCredit: false,
+        bucket: null,
+      }
   }
 }
 
 /** Whether this initiator may send this money to this target (`canRefund`, payments design §2.7). */
-export function mayServe(tenders: readonly Tender[], target: RefundTarget, initiator: RefundInitiator): boolean {
+export function mayServe(tenders: readonly RefundMoney[], target: RefundTarget, initiator: RefundInitiator): boolean {
   return tenders.every((tender) => {
     const row = tenderRefund(tender)
     return target === RefundTarget.credit ? row.toCredit && initiator !== 'system' : row.initiators.includes(initiator)
@@ -97,7 +130,7 @@ export function walkParts(parts: readonly RemainingPart[], amountMinor: number):
     const take = Math.min(left, part.remainingMinor)
     if (take <= 0) continue
     left -= take
-    const key = [part.paymentId, part.orderId, part.bookingId ?? ''].join('|')
+    const key = [part.paymentId ?? '', part.orderId, part.bookingId ?? ''].join('|')
     const slice = slices.get(key) ?? {
       paymentId: part.paymentId,
       tender: part.tender,

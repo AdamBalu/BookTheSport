@@ -96,6 +96,19 @@ export class CreditService {
       FOR UPDATE`
   }
 
+  /** The lock, then 409 `CREDIT_INSUFFICIENT [availableMinor]` when `amountMinor` is more than what is available. */
+  async lockAtLeast(tx: TenantTx, profileId: string, amountMinor: number, now: Date): Promise<void> {
+    await this.lock(tx, profileId)
+    const availableMinor = await this.available(tx, profileId, now)
+    if (amountMinor > availableMinor)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CREDIT_INSUFFICIENT,
+        'This is more than the credit available.',
+        [String(availableMinor)],
+      )
+  }
+
   balance(tx: TenantTx, profileId: string): Promise<number> {
     return creditBalance(tx, profileId)
   }

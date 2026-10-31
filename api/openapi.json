@@ -7906,6 +7906,86 @@
         ]
       }
     },
+    "/reception/customers/{customerId}/credit/payouts": {
+      "post": {
+        "operationId": "DeskCredit_payout",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskPayoutReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
     "/reception/payments/daily": {
       "get": {
         "operationId": "DailyPayments_get",
@@ -13271,7 +13351,9 @@
           "CREDIT_TOP_UP_OFF",
           "CREDIT_INSUFFICIENT",
           "CREDIT_NOTHING_EXPIRED",
-          "CREDIT_UNAVAILABLE"
+          "CREDIT_UNAVAILABLE",
+          "CREDIT_PAYOUT_OFF",
+          "CREDIT_CHANGED"
         ]
       },
       "ErrorDto": {
@@ -24080,6 +24162,100 @@
           "balanceMinor"
         ]
       },
+      "DeskPayoutReqDto": {
+        "type": "object",
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskTopUpTender"
+              }
+            ]
+          }
+        },
+        "required": [
+          "clientRequestId",
+          "expectedMinor",
+          "tender"
+        ]
+      },
+      "RefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStatus"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
+          },
+          "hasNote": {
+            "type": "boolean"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "amountMinor",
+          "target",
+          "tender",
+          "status",
+          "reason",
+          "hasNote",
+          "at",
+          "staffName"
+        ]
+      },
       "DailyRowKind": {
         "type": "string",
         "enum": [
@@ -25199,75 +25375,6 @@
           "reason",
           "clientRequestId",
           "amountMinor"
-        ]
-      },
-      "RefundDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "paymentId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "amountMinor": {
-            "type": "integer"
-          },
-          "target": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundTarget"
-              }
-            ]
-          },
-          "tender": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Tender"
-              }
-            ]
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundStatus"
-              }
-            ]
-          },
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundReason"
-              }
-            ]
-          },
-          "hasNote": {
-            "type": "boolean"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "staffName": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "paymentId",
-          "amountMinor",
-          "target",
-          "tender",
-          "status",
-          "reason",
-          "hasNote",
-          "at",
-          "staffName"
         ]
       },
       "WalletTopUpDto": {

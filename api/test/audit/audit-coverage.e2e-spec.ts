@@ -92,6 +92,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /reception/bookings/:bookingId/no-show': 'booking_event',
   'POST /due-parts/:duePartId/write-off': 'audit',
   'POST /payments/:paymentId/refunds': 'audit',
+  'POST /reception/customers/:customerId/credit/payouts': 'audit',
   'POST /reception/customers/:customerId/credit/top-ups': 'audit',
   'POST /reception/payments': 'audit',
   'POST /reception/payments/:paymentId/invoice': 'audit',

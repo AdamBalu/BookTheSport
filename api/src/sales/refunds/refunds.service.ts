@@ -3,9 +3,10 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import {
   ActorKind,
   BookingStatus,
-  Currency,
   DuePartPurpose,
+  LedgerAccountKind,
   LedgerTransactionKind,
+  OrderLineKind,
   PaymentStatus,
   Prisma,
   Refund,
@@ -13,16 +14,17 @@ import {
   RefundStatus,
   RefundTarget,
 } from '../../../generated/prisma'
-import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { BillingService } from '../billing/billing.service'
-import { roundCash } from '../ledger/cash-rounding'
+import { CreditTopUpsService } from '../credit/credit-top-ups.service'
 import { LedgerService } from '../ledger/ledger.service'
-import { adjustmentEntries, LedgerActor, refundEntries } from '../ledger/posting'
-import { RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
+import { adjustmentEntries, LedgerActor } from '../ledger/posting'
+import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
+  IMPORTED_MONEY,
   mayServe,
+  RefundMoney,
   RefundSlice,
   RefundWalk,
   RemainingPart,
@@ -30,6 +32,7 @@ import {
   tenderRefund,
   walkParts,
 } from './refund-split'
+import { RefundContext, RefundHolder, RefundWriter } from './refund-writer.service'
 
 /** A booking still taking place: a refund on it reopens what is owed, rather than writing the charge down (§2.7). */
 const ACTIVE: readonly BookingStatus[] = [
@@ -41,24 +44,35 @@ const ACTIVE: readonly BookingStatus[] = [
 const refundKey = (paymentId: string | null, orderDuePartId: string | null, bookingId: string | null): string =>
   [paymentId ?? '', orderDuePartId ?? '', bookingId ?? ''].join('|')
 
-/** Who the money goes to and in what currency: read once per order. */
-interface RefundDestination {
-  centreId: string
-  currency: Currency
-  customerProfileId: string
-  /** The survivor of a merge; null for an anonymised profile, so a balance nobody could use is never made. */
-  creditProfileId: string | null
+/** A refund's entries on due parts: what the walk subtracts. */
+const REFUND_TAKES = {
+  paymentId: true,
+  ledgerTransaction: {
+    select: {
+      entries: {
+        where: { orderDuePartId: { not: null } },
+        select: { orderDuePartId: true, bookingId: true, amountMinor: true },
+      },
+    },
+  },
+} satisfies Prisma.RefundSelect
+
+/** What the refunds' own entries took from each due part and booking. */
+const takenByRefunds = (
+  refunds: readonly Prisma.RefundGetPayload<{ select: typeof REFUND_TAKES }>[],
+): Map<string, number> => {
+  const taken = new Map<string, number>()
+  for (const { paymentId, ledgerTransaction } of refunds)
+    for (const entry of ledgerTransaction.entries) {
+      const key = refundKey(paymentId, entry.orderDuePartId, entry.bookingId)
+      taken.set(key, (taken.get(key) ?? 0) + Number(entry.amountMinor))
+    }
+  return taken
 }
 
-/** What every `Refund` of one request says. */
-interface RefundContext {
-  target: RefundTarget
-  reason: RefundReason
-  note: string | null
-  staffId: string | null
-  updatedBy: string | null
-  actor: LedgerActor
-  now: Date
+/** Who the money goes to, read once per order, and whether the order is a top-up (credit design §2.7). */
+interface RefundDestination extends RefundHolder {
+  topUp: boolean
 }
 
 /** The manual route's request (payments design §2.7), on behalf of a staff member. */
@@ -81,16 +95,18 @@ export class RefundsService {
   constructor(
     private readonly ledger: LedgerService,
     private readonly billing: BillingService,
-    private readonly audit: AuditService,
+    private readonly topUps: CreditTopUpsService,
+    private readonly writer: RefundWriter,
   ) {}
 
   /**
-   * The walk over one booking's money. It never assumes every settled crown has a `Payment`: what has none is
-   * `unbackedMinor`, refused until the migration's refund rule (I14) adds its step here. A benefit card's settlement is
-   * the provider's money, so it lands there too and is never refunded.
+   * The walk over one booking's money, newest first, and imported money last, as the oldest (data-migration design §7.4).
+   * It never assumes every settled crown has a `Payment`: a benefit card's settlement is the provider's money, so it is
+   * `unbackedMinor` and never refunded.
    */
   async split(tx: TenantTx, req: { bookingId: string; amountMinor: number }): Promise<RefundWalk> {
-    return walkParts(await this.remainingOf(tx, { bookingId: req.bookingId }), req.amountMinor)
+    const remaining = await this.remainingOf(tx, { bookingId: req.bookingId })
+    return walkParts([...remaining, ...(await this.importedOf(tx, req.bookingId))], req.amountMinor)
   }
 
   async splitByTender(tx: TenantTx, req: { bookingId: string; amountMinor: number }): Promise<RefundSplit> {
@@ -108,7 +124,7 @@ export class RefundsService {
     const plan = await this.plan(tx, req)
     if (plan === null) return 'unsupported'
     const context = { ...req, actor, now: new Date() }
-    for (const slice of plan.walk.slices) await this.write(tx, slice, plan.destination, context, null)
+    for (const slice of plan.walk.slices) await this.writer.write(tx, slice, plan.destination, context, null)
     return 'done'
   }
 
@@ -141,13 +157,14 @@ export class RefundsService {
       if (destination === undefined) throw new Error('Every slice has its destination.')
       // One request, several rows, one unique key: the first row holds the id, a replay reads them all by its prefix.
       const clientRequestId = index === 0 ? req.clientRequestId : `${req.clientRequestId}:${String(index)}`
-      refunds.push(await this.write(tx, slice, destination, req, clientRequestId))
+      refunds.push(await this.writer.write(tx, slice, destination, req, clientRequestId))
       const active = slice.bookingStatus !== null && ACTIVE.includes(slice.bookingStatus)
       await this.writeDownForRefund(
         tx,
         { id: slice.orderId, bookingId: slice.bookingId },
         slice.shares.filter((share) => !active || share.purpose === DuePartPurpose.fee),
         req,
+        destination,
       )
       if (active && slice.bookingId !== null) reopenedBookingIds.add(slice.bookingId)
     }
@@ -177,7 +194,7 @@ export class RefundsService {
     for (const slice of slices) {
       const destination = await this.destinationOf(tx, slice.orderId, context.target)
       if (destination === null) throw new Error('A payment was taken, so its centre has a company to refund from.')
-      await this.write(tx, slice, destination, context, null)
+      await this.writer.write(tx, slice, destination, context, null)
     }
   }
 
@@ -201,16 +218,29 @@ export class RefundsService {
 
   /**
    * A refund never creates a debt on money that is over (§2.7): what the refund left outstanding on an ended booking or
-   * a fee is written down, and never more, so a refund of a mere overpayment, like late money, writes nothing down. One
-   * function, because a top-up order takes another branch here (credit design §8.1).
+   * a fee is written down, and never more, so a refund of a mere overpayment, like late money, writes nothing down. A
+   * top-up order owes nothing to write down: its charge is undone instead, which takes the credit back (credit design §2.7).
    */
   private async writeDownForRefund(
     tx: TenantTx,
     order: { id: string; bookingId: string | null },
     shares: readonly { orderDuePartId: string; amountMinor: number }[],
     posting: { actor: LedgerActor; now: Date },
+    destination: RefundDestination,
   ): Promise<void> {
     if (shares.length === 0) return
+    if (destination.topUp) {
+      const profileId = destination.creditProfileId
+      if (profileId === null) throw new Error('A top-up of an anonymised profile is refused before this.')
+      for (const share of shares)
+        await this.topUps.reverse(
+          tx,
+          { orderId: order.id, duePartId: share.orderDuePartId, profileId, amountMinor: share.amountMinor },
+          posting.actor,
+          posting.now,
+        )
+      return
+    }
     const rows = await this.ledger.outstandingRows(tx, { orderIds: [order.id] })
     const entries = shares.flatMap((share) => {
       const row = rows.find((r) => r.duePartId === share.orderDuePartId && r.bookingId === order.bookingId)
@@ -238,7 +268,18 @@ export class RefundsService {
     const walk = await this.split(tx, req)
     if (walk.unbackedMinor > 0) return null
     const tenders = walk.slices.map((slice) => slice.tender)
-    return mayServe(tenders, req.target, req.initiator) ? { walk, destination } : null
+    return this.serves(destination, tenders, req.target, req.initiator) ? { walk, destination } : null
+  }
+
+  /** `canRefund`: and credit money needs a balance to go back to, which an anonymised profile cannot hold. */
+  private serves(
+    destination: RefundDestination,
+    tenders: readonly RefundMoney[],
+    target: RefundTarget,
+    initiator: RefundInitiator,
+  ): boolean {
+    const onlyToCredit = tenders.some((tender) => tenderRefund(tender).onlyToCredit)
+    return mayServe(tenders, target, initiator) && (!onlyToCredit || destination.creditProfileId !== null)
   }
 
   private async servableDestination(
@@ -248,8 +289,19 @@ export class RefundsService {
     target: RefundTarget,
   ): Promise<RefundDestination> {
     const destination = await this.destinationOf(tx, orderId, target)
+    // A top-up's money goes back the way it came: to credit, it would be no refund at all (credit design §2.7).
+    if (destination?.topUp && target === RefundTarget.credit)
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.REFUND_UNAVAILABLE,
+        'A credit top-up cannot be refunded to credit.',
+      )
     const tenders = slices.map((slice) => slice.tender)
-    if (destination === null || !mayServe(tenders, target, 'staff'))
+    if (
+      destination === null ||
+      !this.serves(destination, tenders, target, 'staff') ||
+      (destination.topUp && destination.creditProfileId === null)
+    )
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.REFUND_UNAVAILABLE,
@@ -272,6 +324,7 @@ export class RefundsService {
         customerProfile: {
           select: { id: true, anonymisedAt: true, mergedInto: { select: { id: true, anonymisedAt: true } } },
         },
+        lines: { where: { kind: OrderLineKind.credit_top_up }, select: { id: true }, take: 1 },
       },
     })
     const company = await tx.centreCompany.findUnique({
@@ -287,76 +340,8 @@ export class RefundsService {
       currency: order.currency,
       customerProfileId: order.customerProfile.id,
       creditProfileId,
+      topUp: order.lines.length > 0,
     }
-  }
-
-  /** One `Refund` and its balanced transaction: cash rounded as the drawer hands it back (plan P13). */
-  private async write(
-    tx: TenantTx,
-    slice: RefundSlice,
-    destination: RefundDestination,
-    context: RefundContext,
-    clientRequestId: string | null,
-  ): Promise<Refund> {
-    const toCredit = context.target === RefundTarget.credit
-    const route = tenderRefund(slice.tender)
-    const tender = toCredit ? null : slice.tender
-    const roundingMinor =
-      !toCredit && route.rounds ? roundCash(slice.amountMinor, destination.currency).roundingMinor : 0
-    const posted = await this.ledger.post(tx, {
-      kind: LedgerTransactionKind.refund,
-      actor: context.actor,
-      occurredAt: context.now,
-      entries: refundEntries(
-        slice,
-        tender === null ? { creditProfileId: destination.creditProfileId ?? '' } : { tender },
-        roundingMinor,
-      ),
-    })
-    if (posted === null) throw new Error('A refund posts an amount.')
-    const status = toCredit ? RefundStatus.accepted : route.status
-    const refund = await tx.refund.create({
-      data: {
-        centreId: destination.centreId,
-        orderId: slice.orderId,
-        paymentId: slice.paymentId,
-        bookingId: slice.bookingId,
-        ledgerTransactionId: posted.transactionId,
-        staffId: context.staffId,
-        actorKind: context.actor.kind,
-        target: context.target,
-        tender,
-        status,
-        reason: context.reason,
-        note: context.note,
-        amountMinor: slice.amountMinor,
-        roundingMinor,
-        acceptedAt: status === RefundStatus.accepted ? context.now : null,
-        clientRequestId,
-        updatedBy: context.updatedBy,
-      },
-    })
-    // ADM-5 is staff actions: a customer's own cancellation or the system's refund has no staff actor (design §6).
-    if (context.actor.kind === ActorKind.staff)
-      await this.audit.record(tx, {
-        entityType: 'Refund',
-        entityId: refund.id,
-        oldValues: null,
-        newValues: {
-          amountMinor: refund.amountMinor,
-          roundingMinor,
-          target: refund.target,
-          tender: refund.tender,
-          status,
-          reason: refund.reason,
-          hasNote: refund.note !== null,
-          paymentId: refund.paymentId,
-          orderId: refund.orderId,
-          bookingId: refund.bookingId,
-        },
-        anchors: { customerProfileId: destination.customerProfileId },
-      })
-    return refund
   }
 
   /**
@@ -386,24 +371,9 @@ export class RefundsService {
         paymentId: { in: [...new Set(parts.map((part) => part.paymentId))] },
         status: { not: RefundStatus.failed },
       },
-      select: {
-        paymentId: true,
-        ledgerTransaction: {
-          select: {
-            entries: {
-              where: { orderDuePartId: { not: null } },
-              select: { orderDuePartId: true, bookingId: true, amountMinor: true },
-            },
-          },
-        },
-      },
+      select: REFUND_TAKES,
     })
-    const taken = new Map<string, number>()
-    for (const { paymentId, ledgerTransaction } of refunds)
-      for (const entry of ledgerTransaction.entries) {
-        const key = refundKey(paymentId, entry.orderDuePartId, entry.bookingId)
-        taken.set(key, (taken.get(key) ?? 0) + Number(entry.amountMinor))
-      }
+    const taken = takenByRefunds(refunds)
     return parts.flatMap((part): RemainingPart[] => {
       const key = refundKey(part.paymentId, part.orderDuePartId, part.bookingId)
       const already = Math.min(part.amountMinor, taken.get(key) ?? 0)
@@ -422,5 +392,51 @@ export class RefundsService {
         },
       ]
     })
+  }
+
+  /**
+   * What the booking still has of money settled in the old system (data-migration design §7.4): no `Payment` backs it, so
+   * its `Refund` has `paymentId` null. Read from the entries, as what a refund took is, so a delta of the import counts.
+   */
+  private async importedOf(tx: TenantTx, bookingId: string): Promise<RemainingPart[]> {
+    const entries = await tx.ledgerEntry.findMany({
+      where: {
+        bookingId,
+        orderDuePartId: { not: null },
+        transaction: { kind: LedgerTransactionKind.imported_settlement },
+        account: { kind: LedgerAccountKind.order },
+      },
+      select: {
+        orderDuePartId: true,
+        amountMinor: true,
+        account: { select: { orderId: true } },
+        orderDuePart: { select: { purpose: true } },
+        booking: { select: { status: true } },
+      },
+    })
+    if (entries.length === 0) return []
+    const taken = takenByRefunds(
+      await tx.refund.findMany({
+        where: { bookingId, paymentId: null, status: { not: RefundStatus.failed } },
+        select: REFUND_TAKES,
+      }),
+    )
+    const parts = new Map<string, RemainingPart>()
+    for (const { orderDuePartId, amountMinor, account, orderDuePart, booking } of entries) {
+      if (orderDuePartId === null || orderDuePart === null || account.orderId === null) continue
+      const part = parts.get(orderDuePartId) ?? {
+        paymentId: null,
+        tender: IMPORTED_MONEY,
+        orderId: account.orderId,
+        orderDuePartId,
+        bookingId,
+        purpose: orderDuePart.purpose,
+        bookingStatus: booking?.status ?? null,
+        remainingMinor: 0 - (taken.get(refundKey(null, orderDuePartId, bookingId)) ?? 0),
+      }
+      part.remainingMinor -= Number(amountMinor)
+      parts.set(orderDuePartId, part)
+    }
+    return [...parts.values()].filter((part) => part.remainingMinor > 0)
   }
 }

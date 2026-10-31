@@ -1,8 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 
 import { Payment, Tender } from '../../../generated/prisma'
-import { ErrorCodeEnum } from '../../common/dto/error.dto'
-import { AppException } from '../../common/exceptions/app.exception'
 import { PaidPayment, PaymentPostingService } from '../payments/payment-posting.service'
 import type { TenantTx } from '../settlement/settlement.port'
 import { CreditService } from './credit.service'
@@ -23,15 +21,7 @@ export class CreditSpendService {
   ) {}
 
   async spend(tx: TenantTx, input: CreditSpend): Promise<Payment> {
-    await this.credit.lock(tx, input.profileId)
-    const availableMinor = await this.credit.available(tx, input.profileId, input.paidAt)
-    if (input.amountMinor > availableMinor)
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.CREDIT_INSUFFICIENT,
-        'This is more than the credit available.',
-        [String(availableMinor)],
-      )
+    await this.credit.lockAtLeast(tx, input.profileId, input.amountMinor, input.paidAt)
     return this.posting.recordPaid(tx, { ...input, tender: Tender.credit, roundingMinor: 0, tenderedMinor: null })
   }
 }

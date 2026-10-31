@@ -97,7 +97,7 @@ export async function refundFixtures() {
   /** Records desk money through the route, the way reception takes it. */
   const pay = async (
     fixture: RefundFixture,
-    tender: 'cash' | 'card_terminal',
+    tender: 'cash' | 'card_terminal' | 'credit',
     amountMinor: number,
     tenderedMinor?: number,
   ): Promise<string> => {

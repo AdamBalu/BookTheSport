@@ -210,6 +210,9 @@ export enum ErrorCodeEnum {
   CREDIT_INSUFFICIENT = 'CREDIT_INSUFFICIENT',
   CREDIT_NOTHING_EXPIRED = 'CREDIT_NOTHING_EXPIRED',
   CREDIT_UNAVAILABLE = 'CREDIT_UNAVAILABLE',
+  CREDIT_PAYOUT_OFF = 'CREDIT_PAYOUT_OFF',
+  // details = the figure that holds now: [availableMinor] on a payout, [drawMinor] on a draw.
+  CREDIT_CHANGED = 'CREDIT_CHANGED',
 }
 
 export class ErrorDto {
