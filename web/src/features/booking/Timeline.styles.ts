@@ -10,6 +10,7 @@ import { COURT_LIT_FILL } from './courtHighlight'
 
 const { booking, calendar, space } = mockupTokens
 const inner = booking.runRadius - space.ring
+const outer = booking.runRadius
 
 // Mockup .tline-wrap: the box the calendar scrolls in. With more courts than fit at 44 px the vertical grid becomes its
 // own scroll box between the app bar and the dock, its right edge fading while more courts lie that way (C5).
@@ -217,6 +218,12 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
     '&.first::after': { left: booking.runInset + space.ring, borderRadius: `${px(inner)} 0 0 ${px(inner)}` },
     '&.last::after': { right: booking.runInset + space.ring, borderRadius: `0 ${px(inner)} ${px(inner)} 0` },
     '&.first.last::after': { borderRadius: inner },
+    // A chosen block fills the band to its outer edge, the ring's own colour: inset by the 1.5 px ring, its two edges
+    // round the same way on a whole-pixel screen and it lands a pixel off the band.
+    '&[aria-pressed="true"]::after': { top: 0, bottom: 0 },
+    '&.first[aria-pressed="true"]::after': { left: booking.runInset, borderRadius: `${px(outer)} 0 0 ${px(outer)}` },
+    '&.last[aria-pressed="true"]::after': { right: booking.runInset, borderRadius: `0 ${px(outer)} ${px(outer)} 0` },
+    '&.first.last[aria-pressed="true"]::after': { borderRadius: outer },
     '&:not(.first)::before': {
       left: 0,
       top: calendar.halfTickInset,
@@ -289,6 +296,10 @@ const vertical = (theme: Theme): CSSObject => ({
     '&.first::after': { top: booking.runInset + space.ring, borderRadius: `${px(inner)} ${px(inner)} 0 0` },
     '&.last::after': { bottom: booking.runInset + space.ring, borderRadius: `0 0 ${px(inner)} ${px(inner)}` },
     '&.first.last::after': { borderRadius: inner },
+    '&[aria-pressed="true"]::after': { left: booking.runInset + 1, right: booking.runInset + 1 },
+    '&.first[aria-pressed="true"]::after': { top: booking.runInset, borderRadius: `${px(outer)} ${px(outer)} 0 0` },
+    '&.last[aria-pressed="true"]::after': { bottom: booking.runInset, borderRadius: `0 0 ${px(outer)} ${px(outer)}` },
+    '&.first.last[aria-pressed="true"]::after': { borderRadius: outer },
     '&:not(.first)::before': {
       top: 0,
       left: calendar.halfTickInset,
