@@ -42,6 +42,9 @@ Realm `bookthesport`; clients `bookthesport-web` and `bookthesport-mobile` (publ
 | test-invited-reception | staff | jih reception, invitation pending (no password, no OTP) |
 | test-platform-admin | platform_admin (composite of staff) | none |
 | test-customer-trusted, test-customer-limited, test-customer-debt, test-customer-watch | — | jih booking customers (profiles 103–106: pay-later trusted, at the limit, in debt, with a watch) |
+| test-customer-blocked | — | Petr Dvořák, blocked at jih, profile at sever not blocked (subject …107) |
+| test-customer-dup | — | Tomas Cerny, the account side of the Černý duplicate pair (subject …108) |
+| test-sever-reception | staff | sever reception (subject …206) |
 
 The booking seed's filler bookings belong to the desk profile Martin Krátký (jih, no account). Adding realm users without downtime: Keycloak admin API `partialImport` with users only and `ifResourceExists: SKIP`. The Keycloak container bind-mounts `keycloak/realm-export.json` and the theme from the main checkout; never recreate it from a worktree. A realm re-import drops runtime-added centre hosts; `web-hosts-ensure` restores them.
 
@@ -126,3 +129,11 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - The seed (`api/prisma/seed/pricing.seed.ts`, design §8) publishes jih's Squash, Tenis (winter indoor, summer antuka with the Osvětlení surcharge, Hřiště) and Nohejbal lists and sever's Tennis in EUR; each centre's default group is found by `joinRule = automatic`, never by id.
 - Rows a QE spec creates carry the "QE " prefix (`QE_PREFIX`); price-list specs write only on Badminton, which has no seeded list, so the Badminton lifecycle spec collides with any non-QE Badminton list covering today.
+
+## Customers and reception in dev
+
+- Search runs as the role `bts_customer_search` (NOLOGIN BYPASSRLS), provisioned outside migrations (ADR-0010, ADR-0059). On a cluster older than the card, create it once as the cluster owner: `CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS; GRANT bts_customer_search TO bookthesport;`.
+- `npm run seed` after 12:00 gives the reception day's morning check-ins and no-show; before that those bookings show as paid or unpaid. The seeded live hold lasts 14 minutes, so reseed before checking it.
+- QE walk-ins are merged into the sink profile "QE Odložený" (`sweepWalkIns` in `e2e/web/support/customers.ts`), so nothing is hard-deleted and later runs reuse it.
+- **Leftovers:** `e2e/web/specs/accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles sharing `+420 777 123 456` and `+420 603 111 222`. They inflate phone search and make the duplicates banner read about 259. Deleting them is waiting on the owner's decision; don't assert on those counts.
+- The main checkout's `api/.env` lacks keys that `api/.example.env` has (`SNAPSHOT_*`, `DOCUMENT_STORE_DIR`, `KEYCLOAK_PUBLIC_ORIGIN`, `MAP_TILE_*`, `RATE_LIMIT_PLATFORM_PER_MINUTE`), so the api won't boot from it. Copy them across, or copy them into a worktree's `.env`.

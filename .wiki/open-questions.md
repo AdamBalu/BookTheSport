@@ -182,3 +182,29 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Search logs `q` when `LOG_BODY_ENABLED=true`** (dev/test): PII in logs; prod must keep it off, and a logging-PII case for `/customers/search` is missing. Owner: customers api.
 - **Search p95 ~195 ms** against a 300 ms budget, flaky under CPU load. Owner: customers QE.
 - **Dev DB leftovers:** about 259 "possible duplicates" come from agent-created test profiles; cleanup needs the owner's OK. Owner: owner.
+
+## Customers follow-ups (2026-10-31)
+
+Resolved by the customers card:
+- Resolved: **`PaginatedQuery` accepts `pageSize` 0 and 1.5** (`@IsInt()` and `@Min(1)` on the base class; the override below remains).
+- Resolved for customer entities: **Audit values and personal data** (ADR-0063). Other entities stay open.
+- Resolved: the accounts-sign-in note on `emailNormalized` (unique among unmerged profiles; GDPR adds its own condition) and platform-administration's XC-20 note (ADR-0062).
+
+Open:
+- **Online sale paths must call `OnlineStandingService.onlineBlocked`** (credit top-up, passes, vouchers, payments). Owner: credit, passes-memberships-vouchers, payments.
+- **Merge steps for later data** (credit `profile_merge` ledger transaction, passes, membership products, benefit-card uses, attendance, `ExternalRef`). Owner: each card.
+- **GDPR over merges:** export and anonymisation over merged profiles; `anonymisedAt` in the live predicate, the search function and the e-mail unique. Owner: customer-data-gdpr.
+- **Production provisioning** of `bts_customer_search` (BYPASSRLS) and `pg_trgm`, `unaccent`, `btree_gin` before the customers migration deploys. Owner: hosting.
+- **`SETTLEMENT.owedPastDueOf`** must be implemented by the ledger binding (ADR-0005). Owner: credit/payments.
+- **The personal-data log has no reader yet.** Owner: centre-administration.
+- **Support requests notify nobody;** the centre admin learns of one only on the screen or by phone. Owner: notifications.
+- **`SupportGrantDto` lacks `approvedAt`, `endedAt`, `endedByName`,** so G-S1's captions aren't complete. Owner: customers api.
+- **Support has no group filter:** `GET /customer-groups` isn't a support read; adding it to the support routes (it holds no personal data) would bring G-S3's filter back. Owner: customers api. Related low finding: a support viewer's Studenti badge has no student icon, because `grantableGroups` is empty for support.
+- **`PlatformSupportRequestDto` has no centre time zone,** so console times show on the operator's clock. Owner: customers api.
+- **Student card type, card number and expiry e-mail** on "Ověřit studenta". Owner: student-status.
+- **Benefit card numbers as a search identifier,** if centres want it. Owner: benefit-cards.
+- **Czech collation in the list order** ("ch" after "h") isn't applied to the folded names. Owner: design, if a centre notices.
+- **`StaffQueryDto` and `CentreSnapshotQueryDto` override `pageSize` with `@IsNumber()`,** so those two lists still accept 1.5. Owner: staff, platform-administration.
+- **The request `reason` of a support request is logged with `LOG_BODY_ENABLED=true`** (test env only; support may paste a name into it). Owner: logging.
+- **QE not run:** the `seed:volume` typing run for NFR-1 on the real stack (the performance spec ran on its own volume), and the merge dialog's revoked-membership and carried-block rows. Real QR scanner hardware is untested; a burst of keys is. Owner: QE.
+- **Low QE findings:** the sidebar role truncates ("Podpora Boo…") where G-S3 and G-M1 show it in full; the "?" button covers a note's ⋯ menu at the viewport edge until scrolled; jih's "Otevřít centrum" goes to its custom domain, which doesn't resolve in dev. Owner: web.

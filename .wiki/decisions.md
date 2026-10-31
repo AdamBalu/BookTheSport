@@ -2,69 +2,7 @@
 
 Architecture decision records for BookTheSport. **Append-only**: an existing ADR is never edited — it is superseded by a new ADR that references the old one by ID. Entries land only via `/wiki-sync`.
 
-ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits; `HOST`, error envelope, the `e2e/` workspace, declarative access, staff 2FA and invitations, identity rows through a SECURITY DEFINER function, two-step sign-up, the sign-in dev stack, manual tenant transactions, per-resource page names, invitations across centres) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
-
-## ADR-0024 — The centre palette is derived on the api
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** The api is the only implementation of colour contrast. A written accent or secondary colour must carry text at 4.5:1 with white or the hue ink (no darkening to black), else 400 `BRAND_COLOUR_UNREADABLE` with the nearest readable lightness suggested. Every mark and accent-coloured text uses a derived `accentInk` (≥ 4.5:1 on canvas and surface in both schemes); `accentStrong` and the dark steps are capped below white. The palette is computed on every read, served in centre-context, and the web only applies it. A stored colour that fails is read as its suggestion.
-- **Extends:** ADR-0011.
-- **Why:** one algorithm cannot drift; WCAG 1.4.11 marks and readable text hold for any centre colour.
-
-## ADR-0025 — Documents and image uploads
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** Files sit behind a `DocumentStore` port (filesystem driver in v1, `DOCUMENT_STORE_DIR`, absolute in stage/production; object storage decided with hosting). Uploads are re-encoded on the server: raster metadata stripped, SVG logos parsed with an allowlist (no text, filters, embedded images or external references → 400 `SVG_NOT_SUPPORTED` with a reason) and rasterised in a child process killed after 5 s. Public files are served at `/api/files/:id`, immutable, with `nosniff` and a sandbox CSP. `document` and `audit_log_entry` cannot be updated by either runtime role.
-- **Why:** an uploaded file must never run code, leak location data, or exhaust memory or CPU shared by every centre.
-
-## ADR-0026 — Curated font pairs
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** Four SIL OFL pairs, self-hosted via `@fontsource-variable` (Manrope; Outfit/Inter; Sora/Source Sans 3; Fraunces/Inter), all with Czech and Slovak diacritics (tested from the woff2 cmaps). The key list is an api enum; the first render waits up to 1.2 s for the pair and never fails.
-- **Why:** a centre's own feel without a second design system or third-party font hosts.
-
-## ADR-0027 — The centre look on the Keycloak pages
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** A static theme script takes the centre origin from `redirect_uri` on validated login pages only (never on `error`), fetches the centre-context JSON, validates every value, and applies it only as CSS variables, a font-pair attribute and `textContent`; the page stays hidden for at most 1.5 s and never animates from the base design. `GET /centre-context` allows CORS for the Keycloak origin only.
-- **Supersedes:** the "no centre branding" clause of ADR-0019. A scoped exception to ADR-0009's "no CORS".
-- **Why:** one shared login realm that still looks like each centre, with no centre script on the auth domain.
-
-## ADR-0028 — Audit log
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** `AuditService.record` writes one `AuditLogEntry` in the same transaction as each configuration change, holding only the changed fields and the actor's account; nothing for a no-op. The table is append-only for both runtime roles; the actor becomes null when an account is deleted.
-- **Implements:** ADR-0006.
-- **Why:** XC-26 needs who changed what, and a log that can be edited proves nothing.
-
-## ADR-0029 — Maps without third-party embeds
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** When a centre's map point changes, the api renders a static image from OSM tiles (config-only tile URL, identifying User-Agent, https in production, size and time limits, raster formats only) and stores it as a public Document with attribution; a failed render saves the details without a map. "Navigovat" links to Mapy.com.
-- **Why:** visitors' browsers never contact a map provider, and no consent banner is needed for the public page.
-
-## ADR-0030 — Platform console and access
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** The platform console lives on its own host, `PLATFORM_HOST`. Platform routes are `@CentreScope('none')` + `Access.platformAdmin()` and are pinned to that host (compared case-insensitively). A wrong host or a caller without `platform_admin` gets the unknown-route 404; a platform admin without `otp` gets 403 `TWO_FACTOR_REQUIRED`. The route inventory requires every `/platform` route to be `platformAdmin` and the reverse. A centre can never take a reserved slug (`src/platform/centres/reserved-slugs.ts`), nor a custom domain equal to or under a base domain, the platform host or the Keycloak hosts.
-- **Relies on:** the ingress overwriting `X-Forwarded-Host`, and no global CORS in the api.
-- **Extends:** ADR-0016.
-- **Why:** a platform admin's token used on a centre origin must never reach platform APIs.
-
-## ADR-0031 — Platform database client and steps
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** `PLATFORM_DATABASE_URL` (login `bts_platform`, BYPASSRLS) backs a second Prisma client used only under `src/platform` (depcruise `platform-db-private`). `PlatformDb.run(fn, { isolationLevel?, maxWait?, timeout? })` and `TenantDb.run` refuse to nest in either direction; a platform request is a sequence of steps with Keycloak calls between them. Cron tasks boot `PlatformCronModule`, never `AppModule`, so lifecycle hooks of the api (e.g. the data-job sweep) never run in a cron process. Writes that must be serialised across replicas outside any transaction take a session-level advisory lock on their own connection (`src/prisma/session-lock.ts`).
-- **Implements:** ADR-0010's "platform module only".
-- **Why:** BYPASSRLS stays confined to one module, and no transaction is ever held across an external call.
+ADR-0024–ADR-0031 (centre palette, documents, font pairs, Keycloak look, audit log, maps, platform console, platform database client) moved to the archive on 2026-10-31. ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits; `HOST`, error envelope, the `e2e/` workspace, declarative access, staff 2FA and invitations, identity rows through a SECURITY DEFINER function, two-step sign-up, the sign-in dev stack, manual tenant transactions, per-resource page names, invitations across centres) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
 
 ## ADR-0032 — Keycloak writes for centre hosts
 
@@ -278,3 +216,59 @@ ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolat
 - **Decision:** `test-customer-trusted`, `test-customer-limited`, `test-customer-debt`, `test-customer-watch` (password = username, fixed subjects …103–…106) with seeded jih profiles; `.wiki/dev-environment.md` lists them.
 - **Extends:** ADR-0020.
 - **Why:** each blocking rule (pay later, late-cancel limit, debt, watch) needs a real identity for real-runtime checks.
+
+## ADR-0059 — Customer search through a tenant-scoped definer function
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** names, phones and e-mails are matched in tenant-scoped GIN trigram indexes. Forced RLS keeps non-leakproof `LIKE` out of index conditions, so the match and ranking run in `app_customer_search`, `SECURITY DEFINER`, owned by the NOLOGIN BYPASSRLS `bts_customer_search` with column-level SELECT only. It filters by the transaction's `app.centre_id` (none → nothing) and returns ids, which the api re-reads under RLS. Search and list are POST, so no query reaches a URL. Ranking: exact identifier, booking today, visit in 90 days, name. Folded names are stored and kept by a trigger.
+- **Extends:** ADR-0010, ADR-0018.
+- **Why:** CUS-1, CUS-6, NFR-1 (p95 < 300 ms at 50 000 profiles), proven by `api/test/pg/customer-search-performance.e2e-spec.ts`. Production must provision the role and extensions before the migration deploys.
+
+## ADR-0060 — Profile merge: ownership moves, evidence stays
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** a merge points the duplicate at a live survivor (chains flattened), never merges an account profile away, fills the survivor's missing contacts, carries a block, and resolves overlapping memberships by the longer validity. Ownership moves through `PROFILE_MERGE_STEPS` (`api/src/customer-desk/merge/profile-merge.module.ts`, one fixed list later cards extend). Append-only rows stay on the duplicate and are reached through `mergedIntoId`. E-mail is unique among unmerged profiles. Merges take exclusive per-profile advisory locks; every desk write takes the shared lock (`CustomerProfileLock`) and re-reads the profile (409 `CUSTOMER_MERGED`).
+- **Implements:** CUS-4, ADR-0008's desk-confirmed claim.
+- **Why:** a merge must not rewrite history, and a desk write must not land on a profile merged away underneath it.
+
+## ADR-0061 — Personal-data views
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `PersonalDataAccess` is append-only for the runtime role. A staff card open writes one `card_view` per actor and profile per 5 minutes; every support read writes one `support_view` with its grant; staff search and lists are not logged (owner's decision); the web never prefetches a card.
+- **Implements:** XC-16, CUS-5.
+- **Why:** the log must say who opened whose data without drowning in reloads.
+
+## ADR-0062 — Support access
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** a platform admin requests access to one centre from the platform console (own account, a reason, lapses after 24 h); the centre admin approves for 24, 48 or 72 h, declines or revokes. `Access.staff(minRole, { support: true })` admits a `platform_admin` with 2FA and an active grant at the resolved centre on four pinned read routes only; the route inventory enforces the list, and everything else answers the unknown-route 404.
+- **Extends:** ADR-0016, ADR-0030. **Implements:** XC-20.
+- **Why:** support sees customer data only with the centre's consent, read-only and logged.
+
+## ADR-0063 — Customer audit entries hold no personal values
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** audit entries about customers (contact edits, blocks, notes, memberships, merges) carry ids, dates, enums, booleans and changed field names, never names, contacts, note text or block reasons.
+- **Clarifies:** ADR-0028, for customer entities only.
+- **Why:** GDPR anonymisation cannot update the append-only log, so it must hold nothing to anonymise.
+
+## ADR-0064 — The staff block is checked once, for every online path
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `OnlineStandingService.onlineBlocked` (`api/src/customer/online-standing.ts`) is the one check. Booking eligibility calls it first (409 `BOOKING_BLOCKED`), every later online sale path must call it, and no desk path does. Per centre.
+- **Implements:** CUS-7.
+- **Why:** a block stops online self-service, not the desk, and one check can't drift between sale paths.
+
+## ADR-0065 — Dev realm: customer block and duplicate test users
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `test-customer-blocked` (Petr Dvořák, subject …107, profiles at jih and sever) and `test-customer-dup` (Tomas Cerny, subject …108), password = username; `.wiki/dev-environment.md` lists them and the `bts_customer_search` role.
+- **Extends:** ADR-0020.
+- **Why:** the block and merge flows need real identities for real-runtime checks.
