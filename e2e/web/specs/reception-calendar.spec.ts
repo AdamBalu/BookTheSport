@@ -85,8 +85,6 @@ test('today shows every booking of the day, colour only where reception acts (CA
   const held = day.bookings.filter((b) => b.status === 'held')
   await expect(grid.locator('button.bk.held')).toHaveCount(held.length)
   await expect(grid.locator('button.bk .sub')).toHaveCount(held.length)
-  expect(held.length, 'the seed holds one online checkout').toBeGreaterThan(0)
-  await expect(grid.locator('button.bk.held .sub').first()).toHaveText('Rezervuje online')
 
   // The legend, without the MultiSport entry until benefit-cards (D3).
   const legend = page.getByRole('list', { name: 'Legenda' })
@@ -101,6 +99,10 @@ test('today shows every booking of the day, colour only where reception acts (CA
   ])
     await expect(legend.getByText(entry, { exact: false }).first()).toBeVisible()
   await expect(legend.getByText('MultiSport')).toHaveCount(0)
+
+  // The seed's online checkout: today while a slot is free, else tomorrow morning (reception.seed.ts, holdSeed).
+  if (held.length === 0) await page.getByRole('button', { name: 'Další den' }).click()
+  await expect(grid.locator('button.bk.held .sub').first()).toHaveText('Rezervuje online')
 })
 
 test('the now line and the faded past follow the server clock at any hour of the run (§2.2, simulated clock)', async ({
@@ -146,10 +148,14 @@ test('morning states carry their marks and theme tokens, light and dark (CAL-7, 
     await expectThemeColour(grid.locator('button.bk.noshow'), 'backgroundColor', 'palette-dangerTint')
     await expectThemeColour(grid.locator('button.bk.noshow .mk.ns'), 'backgroundColor', 'palette-error-main')
     await expectThemeColour(grid.locator('button.bk .mk.ok').first(), 'color', 'palette-success-main')
-    await expectThemeColour(grid.locator('button.bk.held'), 'backgroundColor', 'palette-background-paper')
-    await expect(grid.locator('button.bk.held')).toHaveCSS('border-top-style', 'dashed')
     await expectThemeColour(grid.locator('.tl').first(), 'color', 'palette-text-secondary')
     await expectThemeColour(grid.locator('.ch .name').first(), 'color', 'palette-text-primary')
+    // The seed's online checkout: today while a slot is free, else tomorrow morning (reception.seed.ts, holdSeed).
+    const today = (await grid.locator('button.bk.held').count()) > 0
+    if (!today) await page.getByRole('button', { name: 'Další den' }).click()
+    await expectThemeColour(grid.locator('button.bk.held'), 'backgroundColor', 'palette-background-paper')
+    await expect(grid.locator('button.bk.held')).toHaveCSS('border-top-style', 'dashed')
+    if (!today) await page.getByRole('button', { name: 'Dnes' }).click()
   }
   await check()
   // Typography per the mockup: 13 px semi-bold names, 12 px tabular times.
