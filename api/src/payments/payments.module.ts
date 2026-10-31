@@ -35,6 +35,8 @@ import { GatewayCredentialsModule } from './gateway-account/gateway-credentials.
 import { PaymentGatewayController } from './gateway-account/payment-gateway.controller'
 import { PaymentGatewayMapper } from './gateway-account/payment-gateway.mapper'
 import { PaymentGatewayService } from './gateway-account/payment-gateway.service'
+import { ComgateNotifyController } from './notifications/comgate-notify.controller'
+import { ComgateNotifyService } from './notifications/comgate-notify.service'
 import { PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
 import { MyPaymentsController, OrderPaymentsController } from './payments.controller'
@@ -60,6 +62,7 @@ import { RefundsController } from './refunds/refunds.controller'
     TenancyModule,
   ],
   controllers: [
+    ComgateNotifyController,
     CustomerCreditController,
     CreditRestoreController,
     DeskCreditController,
@@ -82,6 +85,7 @@ import { RefundsController } from './refunds/refunds.controller'
       inject: [ComgateGateway],
     },
     BillingDocumentsService,
+    ComgateNotifyService,
     ConfigScope,
     CreditMapper,
     DailyPaymentsMapper,

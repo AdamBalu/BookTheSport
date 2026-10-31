@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common'
+import { createHash, timingSafeEqual } from 'node:crypto'
 
 import { PaymentGatewayAccount, PaymentProvider } from '../../../generated/prisma'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { GatewayCredentials } from '../gateway/payment-gateway.port'
 import { GatewaySecretCipher } from './gateway-secret.cipher'
+
+/** `timingSafeEqual` wants equal lengths; digests also keep a secret's length out of the comparison. */
+const digestOf = (secret: string): Buffer => createHash('sha256').update(secret, 'utf8').digest()
 
 /** The active account's credentials, with the row a new payment pins itself to. */
 export interface ActiveGatewayCredentials extends GatewayCredentials {
@@ -38,11 +42,29 @@ export class GatewayCredentialsService {
    */
   async forAccount(tx: TenantTx, accountId: string): Promise<GatewayCredentials> {
     const account = await tx.paymentGatewayAccount.findUniqueOrThrow({ where: { id: accountId } })
-    const newest = await tx.paymentGatewayAccount.findFirstOrThrow({
-      where: { provider: account.provider, merchantId: account.merchantId },
+    const newest = await this.newestOf(tx, account.provider, account.merchantId)
+    return { merchantId: account.merchantId, secret: this.secretOf(newest ?? account), testMode: account.testMode }
+  }
+
+  /**
+   * A notification's credentials (§5.2): archived rows answer too, because a payment may outlive its account, and plan
+   * P12's newest row holds the merchant's one live secret. False for a merchant this centre has never had.
+   */
+  async merchantSecretMatches(
+    tx: TenantTx,
+    provider: PaymentProvider,
+    merchantId: string,
+    secret: string,
+  ): Promise<boolean> {
+    const newest = await this.newestOf(tx, provider, merchantId)
+    return newest !== null && timingSafeEqual(digestOf(this.secretOf(newest)), digestOf(secret))
+  }
+
+  private newestOf(tx: TenantTx, provider: PaymentProvider, merchantId: string): Promise<PaymentGatewayAccount | null> {
+    return tx.paymentGatewayAccount.findFirst({
+      where: { provider, merchantId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     })
-    return { merchantId: account.merchantId, secret: this.secretOf(newest), testMode: account.testMode }
   }
 
   private secretOf(account: PaymentGatewayAccount): string {

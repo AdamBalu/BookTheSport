@@ -25,7 +25,12 @@ export interface RouteEntry {
     | 'pinned support route without support'
     | 'kiosk route not pinned'
     | 'pinned kiosk route without kiosk access'
+    | 'public money route not pinned'
 }
+
+/** Payments design §11.1: the only `@Public()` route that touches money; its own secret and source stand in for a token. */
+const PUBLIC_MONEY_ROUTES: readonly string[] = ['POST /payments/comgate/notify']
+const MONEY_PATH = /payment|refund|billing|wallet|credit/i
 
 type ControllerClass = new (...args: never[]) => object
 
@@ -83,6 +88,13 @@ function kioskProblem(route: string, access: RouteEntry['access']): RouteEntry['
   return undefined
 }
 
+/** Anything public under a money path must be named here, so a second one can't arrive by a stray `@Public()`. */
+function moneyProblem(route: string, access: RouteEntry['access']): RouteEntry['problem'] {
+  return access === 'public' && MONEY_PATH.test(route) && !PUBLIC_MONEY_ROUTES.includes(route)
+    ? 'public money route not pinned'
+    : undefined
+}
+
 /** Every route of the app with what it declares, resolved exactly as JwtAuthGuard and AccessGuard resolve it. */
 export function inventory(app: INestApplication): RouteEntry[] {
   const reflector = app.get(Reflector)
@@ -110,7 +122,8 @@ export function inventory(app: INestApplication): RouteEntry[] {
           scopeProblem(access.kind, getCentreScopeOf(reflector, targets)) ??
           pathProblem(access.kind, url) ??
           supportProblem(route, support) ??
-          kioskProblem(route, access.kind)
+          kioskProblem(route, access.kind) ??
+          moneyProblem(route, access.kind)
         routes.push({
           route,
           access: access.kind,

@@ -173,6 +173,7 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
         expect.arrayContaining([
           { route: 'GET /health', access: 'public' },
           { route: 'GET /centre-context', access: 'public' },
+          { route: 'POST /payments/comgate/notify', access: 'public' },
           { route: 'GET /platform/me', access: 'platformAdmin' },
           { route: 'GET /platform/centres', access: 'platformAdmin' },
           { route: 'POST /platform/centres/:centreId/admin-invitation', access: 'platformAdmin' },
@@ -277,12 +278,13 @@ function availableWhenSuspended(app: INestApplication): string[] {
 }
 
 describe('Suspension allowlist (ADR-0033 draft)', () => {
-  it('pins the routes that answer on a suspended centre: the centre context (JSON and .js) and public files', async () => {
+  it('pins the routes that answer on a suspended centre: the centre context (JSON and .js), public files, the push', async () => {
     const app = await createTestApp()
     try {
       expect(availableWhenSuspended(app)).toEqual([
         'CentreContextController.get',
         'CentreContextController.getScript',
+        'ComgateNotifyController.receive',
         'FilesController.get',
       ])
     } finally {

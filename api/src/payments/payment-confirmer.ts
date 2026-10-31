@@ -70,8 +70,16 @@ export class PaymentConfirmer {
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
 
-  /** Rejects when the gateway could not be asked; the caller decides what that means. */
-  async sync(centreId: string, paymentId: string, source: SyncSource): Promise<GatewayEventOutcome> {
+  /**
+   * Rejects when the gateway could not be asked; the caller decides what that means. `onDecided` runs in the applying
+   * transaction once the gateway has a final answer; a `pending` one decides nothing, so it never runs for that.
+   */
+  async sync(
+    centreId: string,
+    paymentId: string,
+    source: SyncSource,
+    onDecided?: (tx: TenantTx, outcome: GatewayEventOutcome) => Promise<void>,
+  ): Promise<GatewayEventOutcome> {
     const found = await this.tenantDb.run(centreId, async (tx) => {
       const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: PAYMENT_SELECT })
       if (!payment?.provider || !payment.gatewayAccountId || !payment.providerTransactionId) return null
@@ -87,7 +95,11 @@ export class PaymentConfirmer {
     if (found === null) return GatewayEventOutcome.ignored_unknown
     const gateway = gatewayOf(this.gateways, found.provider)
     const state = await gateway.status(found.credentials, found.transactionId)
-    return this.tenantDb.run(centreId, (tx) => this.applyState(tx, found.payment, state, source))
+    return this.tenantDb.run(centreId, async (tx) => {
+      const outcome = await this.applyState(tx, found.payment, state, source)
+      if (state.status !== 'pending') await onDecided?.(tx, outcome)
+      return outcome
+    })
   }
 
   /**

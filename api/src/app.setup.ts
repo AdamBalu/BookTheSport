@@ -1,8 +1,9 @@
 import { ValidationPipe } from '@nestjs/common'
 import { NestExpressApplication } from '@nestjs/platform-express'
-import { json, NextFunction, Request, Response } from 'express'
+import { json, NextFunction, Request, Response, urlencoded } from 'express'
 
 import { AppConfigService } from './config/app-config.service'
+import { COMGATE_NOTIFY_PATH } from './payments/config'
 import { DETAILS_PATH, SITE_TAG } from './site/config'
 import { centrePathPrefixMiddleware } from './tenancy/centre-path-prefix.middleware'
 
@@ -12,6 +13,10 @@ import { centrePathPrefixMiddleware } from './tenancy/centre-path-prefix.middlew
  */
 const SITE_DETAILS_ROUTE = `/${SITE_TAG}/${DETAILS_PATH}`
 const SITE_DETAILS_BODY_LIMIT = '1mb'
+
+/** Comgate's push (payments design §5.2): JSON under REST v2.0, a form under the old API. */
+const COMGATE_NOTIFY_ROUTE = `/${COMGATE_NOTIFY_PATH}`
+const COMGATE_NOTIFY_BODY_LIMIT = '64kb'
 
 /** The HTTP setup shared by `main.ts` and the e2e `createTestApp()`; call it before `listen()` / `init()`. */
 export function configureApp(app: NestExpressApplication): void {
@@ -25,6 +30,22 @@ export function configureApp(app: NestExpressApplication): void {
   const siteDetailsJson = json({ limit: SITE_DETAILS_BODY_LIMIT })
   app.use(SITE_DETAILS_ROUTE, (req: Request, res: Response, next: NextFunction) => {
     siteDetailsJson(req, res, next)
+  })
+  // Wrapped as above. A body that can't be read is answered 400, empty, as the route answers every refusal.
+  const notifyJson = json({ limit: COMGATE_NOTIFY_BODY_LIMIT })
+  const notifyForm = urlencoded({ limit: COMGATE_NOTIFY_BODY_LIMIT, extended: false })
+  app.use(COMGATE_NOTIFY_ROUTE, (req: Request, res: Response, next: NextFunction) => {
+    const orRefuse = (then: () => void) => (err?: unknown) => {
+      if (err) res.status(400).end()
+      else then()
+    }
+    notifyJson(
+      req,
+      res,
+      orRefuse(() => {
+        notifyForm(req, res, orRefuse(next))
+      }),
+    )
   })
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
 }
