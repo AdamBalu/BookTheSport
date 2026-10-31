@@ -250,7 +250,7 @@ async function seedSever(tx: Tx, now: Date): Promise<void> {
     date: addDays(todayIn(timezone, now), 1),
     from: H(18),
     to: H(19),
-    story: 'unpaid',
+    story: 'paid',
     desk: true,
   }
   const actors = await loadActors(tx, [seed], 'test-sever-reception')

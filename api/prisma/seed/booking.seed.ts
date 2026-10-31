@@ -60,7 +60,7 @@ const BOOKING_IDS = {
   customerSquashPaid: id(1, 4),
   customerTenisUpcoming: id(1, 5),
   customerPlayedPaid: id(1, 6),
-  customerPlayedUnpaid: id(1, 7),
+  customerPlayedPaidEarlier: id(1, 7),
   customerCancelledFree: id(1, 8),
   customerNoShowPaid: id(1, 9),
   customerTimedOut: id(1, 10),
@@ -333,7 +333,8 @@ async function namedBookings(
       story: 'unpaid',
       ...online,
     },
-    // test-customer: 3 upcoming, 5 past (BKG-10, BKG-11).
+    // test-customer: 3 upcoming, 5 past (BKG-10, BKG-11), and no debt however late the run. Only the Tennis, six days out,
+    // is left to pay (payments design §9): a charge counts as debt once its booking has ended, so a nearer one would block.
     {
       id: B.customerBadmintonUpcoming,
       ...badminton('Kurt 1'),
@@ -341,7 +342,7 @@ async function namedBookings(
       date: D(3),
       from: H(10),
       to: H(11),
-      story: 'unpaid',
+      story: 'paid',
       ...online,
     },
     {
@@ -376,13 +377,13 @@ async function namedBookings(
       ...online,
     },
     {
-      id: B.customerPlayedUnpaid,
+      id: B.customerPlayedPaidEarlier,
       ...squash('Kurt 2'),
       profileId: P.jihCustomer,
       date: D(-3),
       from: H(18),
       to: H(19),
-      story: 'played_unpaid',
+      story: 'played_paid',
       ...online,
     },
     {
