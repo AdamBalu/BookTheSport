@@ -975,6 +975,32 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 #screen-admin-benefit-cards .toggle::before,[data-gap-block="benefit-cards"] .seg button::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
 [data-gap-block="benefit-cards"] .seg button{position:relative}
 </style>
+<style>
+/* e-mail frames (screen-email-confirmation, screen-email-notice) */
+.em-col{width:390px;flex:none}
+.em-col.w600{width:600px}
+.em-lab{white-space:normal}
+.em-frame{--em-font:var(--font);font-family:var(--em-font);background:var(--bg);color:var(--text);color-scheme:light;font-size:16px;line-height:1.5;border:1px solid var(--divider);border-radius:20px;overflow:hidden}
+.em-meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px var(--gap);margin:0;padding:12px var(--pad);background:var(--paper);border-bottom:1px solid var(--divider);font-family:var(--font);font-size:13px;line-height:1.4}
+.em-meta dt{color:var(--text-secondary)}
+.em-meta dd{margin:0;overflow-wrap:anywhere}
+.em-subject{font-weight:600}
+.em-canvas{padding:var(--section) var(--pad);display:flex;flex-direction:column;gap:var(--section)}
+.em-head{min-height:44px;display:flex;align-items:center}
+.em-logo{display:block;width:44px;height:44px}
+.em-card{background:var(--paper);border-radius:var(--radius);box-shadow:0 0 0 1px var(--divider),var(--shadow-card);padding:var(--pad);display:flex;flex-direction:column;gap:var(--section)}
+.em-card p{overflow-wrap:anywhere}
+.em-court{display:flex;flex-direction:column}
+.em-court+.em-court{margin-top:calc(var(--gap) - var(--section))}
+.em-codes{font-size:0;text-align:center;margin:0 calc(var(--pad) * -1 + 8px) calc(var(--section) * -1)}
+.em-code{display:inline-block;width:240px;max-width:100%;vertical-align:top;font-size:16px;padding:0 8px var(--section)}
+.em-code .qr{margin:0 auto var(--gap)}
+.em-frame .btn{text-decoration:none;transition:none}
+.em-frame .btn:hover{background:var(--primary)}
+.em-frame .btn:active{transform:none}
+.em-foot{padding:0 var(--pad)}
+[data-gap^="G-N"][data-theme]{color:var(--text)}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -4663,7 +4689,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
       </div>
     
       <div class="variants" data-gap-block="customer-booking">
-        <p class="cap">Customer booking gap state (customer booking design §9.2). The line "Potvrzení jsme poslali na …" is left out until notifications sends e-mail (D8 shows it only when the e-mail row exists):</p>
+        <p class="cap">Customer booking gap state (customer booking design §9.2). The line "Potvrzení posíláme na {e-mail}." (notifications design §10.1, D3) sits under the title when the e-mail row exists and the profile has an e-mail; these frames show the case without one:</p>
         <div class="row wrap" style="align-items:flex-start;gap:28px">
           <div class="stack"><p class="lbl">G18 · Confirmed, pay at the desk</p><div class="phone" data-gap="G18">
         <div class="bar-status"><span>9:41</span><span>●●●</span></div>
@@ -7308,6 +7334,35 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
           </div>
         </div>
       </div></div>
+      </div>
+      <div class="variants" data-gap-block="notifications">
+        <p class="cap">Notifications design §10.3. The new-customer dialog of G-Q4 gains one caption under the e-mail field, always shown, because a desk profile without an address gets no e-mail.</p>
+        <div class="row wrap" style="align-items:flex-start;gap:28px">
+          <div class="stack"><p class="lbl">G-N2 · Fresh snow</p><div class="desktop cs-crop" data-gap="G-N2" data-theme="light" style="width:568px">
+            <div class="dialog" role="dialog" aria-label="Nový zákazník">
+              <div class="row"><p class="t-card grow">Nový zákazník</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+              <div class="grid2">
+                <div class="field"><label for="ntf-first-l">Jméno</label><input id="ntf-first-l" class="input" value="Martin"></div>
+                <div class="field"><label for="ntf-last-l">Příjmení</label><input id="ntf-last-l" class="input" value="Šťastný"></div>
+              </div>
+              <div class="field"><label for="ntf-phone-l">Telefon</label><input id="ntf-phone-l" class="input tnum" placeholder="+420 …"></div>
+              <div class="field"><label for="ntf-mail-l">E-mail (nepovinné)</label><input id="ntf-mail-l" class="input focus" aria-describedby="ntf-mail-cap-l"><p class="cap" id="ntf-mail-cap-l">Bez e-mailu nepřijde potvrzení ani připomínka.</p></div>
+              <div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn">Vytvořit zákazníka</button></div>
+            </div>
+          </div></div>
+          <div class="stack"><p class="lbl">G-N2 · Winter night</p><div class="desktop cs-crop" data-gap="G-N2-dark" data-theme="dark" style="width:568px">
+            <div class="dialog" role="dialog" aria-label="Nový zákazník">
+              <div class="row"><p class="t-card grow">Nový zákazník</p><button class="icon-btn" aria-label="Zavřít"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+              <div class="grid2">
+                <div class="field"><label for="ntf-first-d">Jméno</label><input id="ntf-first-d" class="input" value="Martin"></div>
+                <div class="field"><label for="ntf-last-d">Příjmení</label><input id="ntf-last-d" class="input" value="Šťastný"></div>
+              </div>
+              <div class="field"><label for="ntf-phone-d">Telefon</label><input id="ntf-phone-d" class="input tnum" placeholder="+420 …"></div>
+              <div class="field"><label for="ntf-mail-d">E-mail (nepovinné)</label><input id="ntf-mail-d" class="input focus" aria-describedby="ntf-mail-cap-d"><p class="cap" id="ntf-mail-cap-d">Bez e-mailu nepřijde potvrzení ani připomínka.</p></div>
+              <div class="row"><span class="grow"></span><button class="btn text">Zrušit</button><button class="btn">Vytvořit zákazníka</button></div>
+            </div>
+          </div></div>
+        </div>
       </div>
     </div>
   </section>
@@ -13318,6 +13373,150 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 <div class="stack"><p class="lbl" style="white-space:normal">G-B13 · Winter night</p><div class="desktop cs-crop" data-gap="G-B13-rules-dark" data-theme="dark" style="width:1000px"><div class="card stack" style="width:520px"><p class="t-card">Check-in</p><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable sel"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student, karty k ověření</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat ad-off selectable" aria-disabled="true"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><p class="cap">Benefitní karty potřebují check-in</p><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div></div></div></div>
       </div>
 <!--/ben:rules-->
+      <div class="variants" data-gap-block="notifications">
+        <p class="cap">Reminder lead (notifications design §2.6, §10.3). The "Připomenutí" card sits under the hold card on the v1 page of AS1–AS3 and saves per field through the status slot of screen-component-field-save. Whole hours, 0–168, default 24.</p>
+        <div class="stack"><p class="lbl">G-N1 · The v1 page with the "Připomenutí" card, at rest</p><div class="desktop" data-gap="G-N1">
+        <aside class="sidebar">
+          <div class="logo"><i>SJ</i>Sportcentrum Jih</div>
+          <a href="#screen-reception-calendar"><span class="ti"><svg><use href="#i-calendar"/></svg></span>Kalendář</a>
+          <a href="#screen-admin-customers"><span class="ti"><svg><use href="#i-users"/></svg></span>Zákazníci</a>
+          <a href="#screen-reception-check-in"><span class="ti"><svg><use href="#i-scan"/></svg></span>Check-in</a>
+          <a href="#screen-reception-daily-payments"><span class="ti"><svg><use href="#i-cash"/></svg></span>Platby dne</a>
+          <div class="sep"></div>
+          <p class="ad-navcap">Nastavení</p>
+          <a href="#screen-admin-resources"><span class="ti"><svg><use href="#i-court"/></svg></span>Sporty a kurty</a>
+          <a href="#screen-admin-opening-hours"><span class="ti"><svg><use href="#i-clock"/></svg></span>Otevírací doba</a>
+          <a href="#screen-admin-price-lists"><span class="ti"><svg><use href="#i-tag"/></svg></span>Ceníky</a>
+          <a href="#screen-admin-customer-groups"><span class="ti"><svg><use href="#i-student"/></svg></span>Skupiny zákazníků</a>
+          <a class="on" href="#screen-admin-booking-rules"><span class="ti"><svg><use href="#i-list"/></svg></span>Pravidla rezervací</a>
+          <a href="#screen-admin-products"><span class="ti"><svg><use href="#i-ticket"/></svg></span>Produkty</a>
+          <a href="#screen-admin-benefit-cards"><span class="ti"><svg><use href="#i-card"/></svg></span>Benefitní karty</a>
+          <a href="#screen-admin-look"><span class="ti"><svg><use href="#i-palette"/></svg></span>Vzhled</a>
+          <a href="#screen-admin-company-payments"><span class="ti"><svg><use href="#i-building"/></svg></span>Firma a platby</a>
+          <a href="#screen-admin-staff"><span class="ti"><svg><use href="#i-user"/></svg></span>Personál</a>
+          <a href="#screen-admin-support-access"><span class="ti"><svg><use href="#i-shield"/></svg></span>Přístup podpory</a>
+          <a href="#screen-admin-audit-log"><span class="ti"><svg><use href="#i-history"/></svg></span>Audit log</a>
+          <div class="who"><span class="avatar">MS</span><div><p class="lbl" style="font-size:14px">Martin S.</p><p class="cap">Správce centra</p></div></div>
+        </aside>
+        <div class="main">
+          <div class="row">
+            <div class="grow"><h1 class="t-page">Pravidla rezervací</h1><p class="cap">Platí pro všechny sporty, pokud u sportu není jinak</p></div>
+          </div>
+          <div class="grid2" style="align-items:start">
+            <div class="stack-s">
+              <div class="card stack">
+                <p class="t-card">Nezaplacená rezervace</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><div><p class="lbl">Držet termín během platby</p><p class="cap">Pak rezervace vyprší a kurt se uvolní</p></div><input class="ad-cell c" value="15 min" aria-label="Doba držení"><span class="fsave" data-fs="hold"></span></div>
+              </div>
+
+              <div class="card stack" data-gap="G-N1-card">
+                <p class="t-card">Připomenutí</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 180px 28px"><p class="lbl">Poslat připomínku</p><input class="ad-cell c" value="24 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-fs="reminder"></span></div>
+                <p class="cap">0 = bez připomínky. Zákazník si připomínky může vypnout v profilu.</p>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Více kurtů najednou</p>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) auto 28px"><div><p class="lbl">Kurtů najednou</p><p class="cap">Kolik kurtů si zákazník může vybrat a mít rozpracovaných najednou.</p></div><div class="row" style="gap:12px" role="group" aria-label="Kurtů najednou"><button class="btn secondary sm" aria-label="Méně · Kurtů najednou" style="width:44px;padding:0">−</button><p class="t-card tnum" style="min-width:44px;text-align:center">2</p><button class="btn secondary sm" aria-label="Více · Kurtů najednou" style="width:44px;padding:0">+</button></div><span class="fsave" data-fs="courts"></span></div>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové 4</span><span class="badge b-paid">Studenti 3</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="mc-group"></span></div>
+                </div>
+              </div>
+
+              <div class="card stack">
+                <p class="t-card">Platba později</p>
+                <p class="cap">Ve výchozím stavu se platí předem. Platbu na místě povolíte jen tam, kde chcete.</p>
+                <div class="list">
+                  <div class="item"><span class="ti"><svg><use href="#i-court"/></svg></span><div class="grow"><p class="lbl">Podle sportu</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Tenis</span><span class="badge b-paid">Beach volejbal</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-sport"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-users"/></svg></span><div class="grow"><p class="lbl">Podle skupiny</p><div class="row wrap" style="gap:6px;margin-top:6px"><span class="badge b-paid">Členové</span><span class="badge b-paid">VŠ liga</span></div></div><button class="btn text sm">Upravit</button><span class="fsave" data-fs="pl-group"></span></div>
+                  <div class="item"><span class="ti"><svg><use href="#i-shield"/></svg></span><div class="grow"><p class="lbl">Důvěryhodní zákazníci</p><p class="cap">Příznak na kartě zákazníka · 23 zákazníků</p></div></div>
+                </div>
+              </div>
+
+              <div class="card stack"><div class="row between"><p class="t-card">Check-in</p><span class="fsave in-title" data-fs="checkin"></span></div><p class="cap">Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.</p><div class="stack" data-select-group="single"><div class="card flat tap selectable sel"><div><p class="lbl">Jen když je co řešit <span class="badge b-neutral" style="margin-left:6px">doporučeno</span></p><p class="cap">Nezaplaceno nebo dluh, neověřený nebo propadlý student</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Vypnuto</p><p class="cap">Nic se nepotvrzuje, nedostavení se značí ručně</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div><div class="card flat tap selectable"><div><p class="lbl">Všichni</p><p class="cap">Docházka každé rezervace</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div></div><div class="row between"><div><p class="lbl">Samoobslužný check-in</p><p class="cap">Tablet u vstupu, zákazník naskenuje svůj QR kód</p></div><div class="row"><span class="toggle on" role="switch" aria-checked="true" aria-label="Samoobslužný check-in"></span><span class="fsave" data-fs="self"></span></div></div><div class="stack"><p class="lbl">Spárované tablety</p><div class="list"><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 30. 10. 2026</p><p class="cap">Petra K. · naposledy dnes 18:02</p></div><button class="btn text sm">Odpojit</button></div><div class="item"><span class="ti"><svg><use href="#i-scan"/></svg></span><div class="grow"><p class="lbl tnum">Spárováno 12. 10. 2026</p><p class="cap">Martin S. · zatím nepoužitý</p></div><button class="btn text sm">Odpojit</button></div></div></div></div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Kam vracet peníze po stornu</p><span class="fsave in-title" data-fs="refund"></span></div>
+                <div class="stack" data-select-group="single">
+                  <div class="card flat tap selectable sel"><div><p class="lbl">Na kredit</p><p class="cap">Výchozí · peníze zůstanou u vás</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                  <div class="card flat selectable ad-off" aria-disabled="true"><div><p class="lbl">Původní platební metodou</p><p class="cap">Dostupné po zapnutí online plateb</p></div><span class="check"><span class="ti"><svg><use href="#i-check"/></svg></span></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-s">
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Storno poplatky</p><button class="btn text sm"><span class="ti"><svg><use href="#i-plus"/></svg></span>Přidat stupeň</button></div>
+                <div class="ad-rg cap" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span>Storno</span><span>Méně než</span><span>Poplatek</span><span></span><span></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="24 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="25 %" aria-label="Poplatek"><span class="fsave" data-fs="t1"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="12 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="50 %" aria-label="Poplatek"><span class="fsave" data-fs="t2"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Pozdní storno</span><input class="ad-cell c" value="6 h" aria-label="Hodin před začátkem"><input class="ad-cell c" value="75 %" aria-label="Poplatek"><span class="fsave" data-fs="t3"></span><button class="icon-btn" aria-label="Odebrat stupeň"><span class="ti"><svg><use href="#i-x"/></svg></span></button></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 96px 28px 44px"><span class="lbl">Nedostavil se</span><span class="muted" style="text-align:center">—</span><input class="ad-cell c" value="100 %" aria-label="Poplatek za nedostavení"><span class="fsave" data-fs="t-ns"></span><span></span></div>
+                <p class="cap">Zaplacená rezervace se vrátí bez poplatku. Poplatek z nezaplacené rezervace se zapíše jako dluh na kartu zákazníka; dokud ho nezaplatí, online nerezervuje.</p>
+                <p class="cap">Změny poplatků platí pro nové rezervace. Už vytvořené si ponechají své podmínky.</p>
+              </div>
+
+              <div class="card stack">
+                <div class="row between"><p class="t-card">Opakovaná pozdní storna</p></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><div><p class="lbl">Počet storen nebo nedostavení</p></div><input class="ad-cell c" value="2" aria-label="Počet"><span class="fsave" data-fs="count"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 96px 28px"><span class="lbl">Za období</span><input class="ad-cell c" value="90 dní" aria-label="Období"><span class="fsave" data-fs="period"></span></div>
+                <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 120px 28px"><span class="lbl">Pak rezervuje jen se zálohou</span><input class="ad-cell" value="1 000 Kč" aria-label="Záloha"><span class="fsave" data-fs="deposit"></span></div>
+                <p class="cap">Záloha = nejnižší zůstatek kreditu.</p>
+              </div>
+            </div>
+          </div>
+        </div></div></div>
+        <div class="stack"><p class="lbl">G-N1 · Autosave states of the cell · Fresh snow</p><div class="card stack" data-gap="G-N1-states" data-theme="light" style="width:100%;max-width:1060px">
+          <p class="t-card">Připomenutí</p>
+          <div class="grid3" style="padding-top:56px;row-gap:64px">
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="24 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="idle"></span></div><p class="cap">Klid · nic</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="saving"></span></div><p class="cap">Ukládá se · načítání</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="saved" data-hold></span></div><p class="cap">Uloženo · fajfka, za 1,5 s zmizí</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="error" data-tip-open data-action="retry" data-msg="Uložení se nezdařilo. Zkuste to znovu."></span></div><p class="cap">Síť nebo server · kliknutí uloží znovu</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c err" value="169 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="error" data-tip-open data-action="fix" data-msg="Zadejte 0 až 168 hodin."></span></div><p class="cap">Mimo rozsah · kliknutí vrátí do pole</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="0 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="idle"></span></div><p class="cap">0 · připomínky se neposílají</p></div>
+          </div>
+          <p class="cap">0 = bez připomínky. Zákazník si připomínky může vypnout v profilu.</p>
+        </div></div>
+        <div class="stack"><p class="lbl">G-N1 · Autosave states of the cell · Winter night</p><div class="card stack" data-gap="G-N1-states-dark" data-theme="dark" style="width:100%;max-width:1060px">
+          <p class="t-card">Připomenutí</p>
+          <div class="grid3" style="padding-top:56px;row-gap:64px">
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="24 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="idle"></span></div><p class="cap">Klid · nic</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="saving"></span></div><p class="cap">Ukládá se · načítání</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="saved" data-hold></span></div><p class="cap">Uloženo · fajfka, za 1,5 s zmizí</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="error" data-tip-open data-action="retry" data-msg="Uložení se nezdařilo. Zkuste to znovu."></span></div><p class="cap">Síť nebo server · kliknutí uloží znovu</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c err" value="169 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="error" data-tip-open data-action="fix" data-msg="Zadejte 0 až 168 hodin."></span></div><p class="cap">Mimo rozsah · kliknutí vrátí do pole</p></div>
+            <div class="stack"><div class="fs-stage-cell" style="grid-template-columns:180px 28px"><input class="ad-cell c" value="0 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="idle"></span></div><p class="cap">0 · připomínky se neposílají</p></div>
+          </div>
+          <p class="cap">0 = bez připomínky. Zákazník si připomínky může vypnout v profilu.</p>
+        </div></div>
+        <div class="row wrap" style="align-items:flex-start;gap:28px">
+          <div class="stack"><p class="lbl">G-N1 · 390 px · Fresh snow · at rest</p><div class="phone" data-gap="G-N1-phone" data-theme="light" style="min-height:0">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div><h1 class="t-page">Pravidla rezervací</h1><p class="cap">Platí pro všechny sporty, pokud u sportu není jinak</p></div>
+          <div class="card stack">
+            <p class="t-card">Připomenutí</p>
+            <p class="lbl">Poslat připomínku</p>
+            <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 28px"><input class="ad-cell c" value="24 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave"></span></div>
+            <p class="cap">0 = bez připomínky. Zákazník si připomínky může vypnout v profilu.</p>
+          </div>
+        </div>
+      </div></div>
+          <div class="stack"><p class="lbl">G-N1 · 390 px · Winter night · saved</p><div class="phone" data-gap="G-N1-phone-dark" data-theme="dark" style="min-height:0">
+        <div class="bar-status"><span>9:41</span><span>●●●</span></div>
+        <div class="content">
+          <div><h1 class="t-page">Pravidla rezervací</h1><p class="cap">Platí pro všechny sporty, pokud u sportu není jinak</p></div>
+          <div class="card stack">
+            <p class="t-card">Připomenutí</p>
+            <p class="lbl">Poslat připomínku</p>
+            <div class="ad-rg" style="grid-template-columns:minmax(0,1fr) 28px"><input class="ad-cell c" value="48 h před začátkem" aria-label="Připomenutí, hodin před začátkem"><span class="fsave" data-state="saved" data-hold></span></div>
+            <p class="cap">0 = bez připomínky. Zákazník si připomínky může vypnout v profilu.</p>
+          </div>
+        </div>
+      </div></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -14921,6 +15120,238 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
 
 </section>
 
+
+<section class="group" id="group-emails">
+  <h2>E-mails — what the customer receives</h2>
+  <p class="cap">One layout in the centre's look, in the customer's language. E-mails have a single light look in both page themes (color-scheme: light, table layout, inline styles, no hover, no animation), so these frames do not follow the theme switch. The strip above each message is the mail client's, not part of the message.</p>
+
+  <section class="screen" id="screen-email-confirmation">
+    <header class="screen-h">
+      <span class="refs">NOT-1, NOT-3, CHK-1, TEN-5</span>
+      <h3>Confirmation e-mail</h3>
+      <p>Sent within about a minute of a confirmed booking. The accent falls on the button only; the button's text follows rule R1 (white or the hue ink, whichever contrasts more). The logo is a PNG with the centre's name as alt text; with no logo the name is set as text. The font is the centre's first family plus system-ui, with no web font loaded, so most mail apps show system-ui. The QR is an inline PNG, one per court, in cells that sit side by side at 600 px and wrap on a phone with no media query. The price line reads "Zaplaceno" / "Paid" when every court is paid, and is absent when a court of the order is no longer live. No customer name anywhere.</p>
+    </header>
+    <div class="stage" data-gap-block="notifications">
+      <div class="stack em-col"><p class="lbl em-lab">G-N3 · 390 px · jih, one court</p><div class="em-frame" data-gap="G-N3" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace potvrzena: Squash, čt 12. 11. 2026, 18:00</dd><dt>Attached</dt><dd>booking.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace je potvrzená</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Cena 320 Kč · zaplatíte na recepci</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">Moje rezervace</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-N3 · 600 px · jih, one court</p><div class="em-frame" data-gap="G-N3-600" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace potvrzena: Squash, čt 12. 11. 2026, 18:00</dd><dt>Attached</dt><dd>booking.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace je potvrzená</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Cena 320 Kč · zaplatíte na recepci</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">Moje rezervace</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N4 · 390 px · jih, two courts, two codes, stacked</p><div class="em-frame" data-gap="G-N4" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace potvrzena: čt 12. 11. 2026, 18:00</dd><dt>Attached</dt><dd>order.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace je potvrzená</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <div class="em-court"><p class="t-card">Squash · Kurt 3</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Cena 640 Kč · zaplatíte na recepci</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace · Kurt 2</p></div><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K3-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace · Kurt 3</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">Moje rezervace</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-N4 · 600 px · jih, two courts, the codes side by side</p><div class="em-frame" data-gap="G-N4-600" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace potvrzena: čt 12. 11. 2026, 18:00</dd><dt>Attached</dt><dd>order.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace je potvrzená</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <div class="em-court"><p class="t-card">Squash · Kurt 3</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Cena 640 Kč · zaplatíte na recepci</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace · Kurt 2</p></div><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K3-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace · Kurt 3</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">Moje rezervace</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N4 · 390 px · sever, no logo: the name as text, dark text on the yellow button, en, EUR</p><div class="em-frame" data-gap="G-N4-sever" data-theme="light" style="--primary:#F5D547;--on-primary:#201B08;--primary-tint:#FEFCF2;--primary-strong:#887300;--em-font:Outfit,system-ui,sans-serif">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Sever &lt;no-reply@bookthesport.test&gt;</dd><dt>Subject</dt><dd class="em-subject">Booking confirmed: Thu 12 Nov 2026, 18:00</dd><dt>Attached</dt><dd>order.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><p class="t-card">Sportcentrum Sever</p></div>
+            <div class="em-card">
+              <h1 class="t-page">Your booking is confirmed</h1>
+              <p>Hello,</p>
+              <div class="em-court"><p class="t-card">Tennis · Court 1</p><p class="tnum">Thu 12 Nov 2026, 18:00–19:00</p></div>
+              <div class="em-court"><p class="t-card">Tennis · Court 2</p><p class="tnum">Thu 12 Nov 2026, 18:00–19:00</p></div>
+              <p>Price €32 · pay at reception</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SS-2026-11-12-C1-1800-EM" style="box-shadow:none"></div><p class="cap">Booking code · Court 1</p></div><div class="em-code"><div class="qr" data-qr="SS-2026-11-12-C2-1800-EM" style="box-shadow:none"></div><p class="cap">Booking code · Court 2</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">My bookings</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Sever<br>Severná 8, 811 01 Bratislava<br>+421 220 900 100</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-N4 · 600 px · sever, one court</p><div class="em-frame" data-gap="G-N4-sever-600" data-theme="light" style="--primary:#F5D547;--on-primary:#201B08;--primary-tint:#FEFCF2;--primary-strong:#887300;--em-font:Outfit,system-ui,sans-serif">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Sever &lt;no-reply@bookthesport.test&gt;</dd><dt>Subject</dt><dd class="em-subject">Booking confirmed: Tennis, Thu 12 Nov 2026, 18:00</dd><dt>Attached</dt><dd>booking.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><p class="t-card">Sportcentrum Sever</p></div>
+            <div class="em-card">
+              <h1 class="t-page">Your booking is confirmed</h1>
+              <p>Hello,</p>
+              <div class="em-court"><p class="t-card">Tennis · Court 1</p><p class="tnum">Thu 12 Nov 2026, 18:00–19:00</p></div>
+              <p>Price €16 · pay at reception</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SS-2026-11-12-C1-1800-EM" style="box-shadow:none"></div><p class="cap">Booking code</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">My bookings</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Sever<br>Severná 8, 811 01 Bratislava<br>+421 220 900 100</p>
+          </div>
+        </div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-email-notice">
+    <header class="screen-h">
+      <span class="refs">NOT-1, NOT-3, RES-7, BKG-16, TEN-5</span>
+      <h3>Notice e-mails</h3>
+      <p>The confirmation's layout for every other event: reminder, cancellation, move, expiry, closure, watch, and the end of student status. Phone width, jih, Czech; the last frame shows the same layout at 600 px in English, where a whole amount in another currency reads as the language formats it. A moved booking keeps its code and its calendar event. A cancellation says nothing about refunds, and a closure does not show the reason staff wrote for the calendar.</p>
+    </header>
+    <div class="stage" data-gap-block="notifications">
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · Reminder</p><div class="em-frame" data-gap="G-N5-reminder" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Připomínka: Squash, čt 12. 11. 2026, 18:00</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Připomínáme vaši rezervaci</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">Kód rezervace</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">Moje rezervace</a>
+              <p class="cap">Připomínky můžete vypnout v profilu.</p>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · Cancelled with a fee</p><div class="em-frame" data-gap="G-N5-cancelled" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace zrušena: Squash, čt 12. 11. 2026, 18:00</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace je zrušená</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Storno poplatek: 80 Kč</p>
+              <a class="btn block" href="#screen-booking-calendar">Rezervovat znovu</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · Moved, with a price change</p><div class="em-frame" data-gap="G-N5-moved" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace přesunuta: Squash, čt 12. 11. 2026, 19:00</dd><dt>Attached</dt><dd>booking.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace je přesunutá</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="cap">Nově</p><p class="t-card">Squash · Kurt 3</p><p class="tnum">čt 12. 11. 2026, 19:00–20:00</p></div>
+              <div class="em-court"><p class="cap">Původně</p><p class="lbl">Squash · Kurt 2</p><p class="tnum muted">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Nová cena: 400 Kč</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">Kód zůstává stejný.</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">Moje rezervace</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · Expired unpaid</p><div class="em-frame" data-gap="G-N5-expired" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Rezervace vypršela: Squash, čt 12. 11. 2026, 18:00</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Rezervace vypršela</h1>
+              <p>Dobrý den,</p>
+              <p>Rezervaci se nepodařilo včas dokončit, proto jsme čas uvolnili. Pokud je stále volný, můžete ho rezervovat znovu.</p>
+              <a class="btn block" href="#screen-booking-calendar">Rezervovat</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · Court closure</p><div class="em-frame" data-gap="G-N5-closure" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Kurt bude zavřený: Squash, čt 12. 11. 2026, 18:00</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Kurt bude v čase vaší rezervace zavřený</h1>
+              <p>Dobrý den,</p>
+              <div class="em-court"><p class="t-card">Squash · Kurt 2</p><p class="tnum">čt 12. 11. 2026, 18:00–19:00</p></div>
+              <p>Rezervace zůstává platná. Recepce ji přesune, nebo zruší bez poplatku.</p>
+              <p>Recepce: +420 500 100 200, recepce@sportcentrum-jih.cz</p>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · A watched time opened up</p><div class="em-frame" data-gap="G-N5-watch" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Uvolnil se čas: Squash, čt 12. 11. 2026</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">V hlídaném čase se něco uvolnilo</h1>
+              <p>Dobrý den,</p>
+              <p>Squash, čt 12. 11. 2026 večer.</p>
+              <p>Termín tím nedržíme: kdo dřív rezervuje, ten hraje.</p>
+              <a class="btn block" href="#screen-booking-calendar">Rezervovat</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col"><p class="lbl em-lab">G-N5 · Student status ends (plan P1, with its source)</p><div class="em-frame" data-gap="G-N5-student" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Studentský status končí 30. 9. 2027</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Studentský status končí 30. 9. 2027</h1>
+              <p>Dobrý den,</p>
+              <p>Prodloužíte ho na recepci.</p>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-N5 · 600 px · The same layout in English</p><div class="em-frame" data-gap="G-N5-moved-en" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Booking moved: Squash, Thu 12 Nov 2026, 19:00</dd><dt>Attached</dt><dd>booking.ics</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Your booking has moved</h1>
+              <p>Hello,</p>
+              <div class="em-court"><p class="cap">Now</p><p class="t-card">Squash · Kurt 3</p><p class="tnum">Thu 12 Nov 2026, 19:00–20:00</p></div>
+              <div class="em-court"><p class="cap">Was</p><p class="lbl">Squash · Kurt 2</p><p class="tnum muted">Thu 12 Nov 2026, 18:00–19:00</p></div>
+              <p>New price: CZK 400</p>
+              <div class="em-codes"><div class="em-code"><div class="qr" data-qr="SJ-2026-11-12-K2-1800-EM" style="box-shadow:none"></div><p class="cap">The code stays the same.</p></div></div>
+              <a class="btn block" href="#screen-account-bookings">My bookings</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+    </div>
+  </section>
+</section>
 
 <section class="group" id="group-components">
   <h2>Shared components — open states</h2>
