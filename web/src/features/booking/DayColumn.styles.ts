@@ -94,7 +94,11 @@ export const DayChips = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   gap: theme.spacing(booking.dayTouchChipGap / 2),
   minWidth: 0,
-  [DENSE]: { gap: theme.spacing(booking.dayChipGap / 2) },
+  [DENSE]: {
+    gap: theme.spacing(booking.dayChipGap / 2),
+    // Five or more share even lines of three; a wider column would leave four and two.
+    '&:has(> :nth-of-type(5))': { maxWidth: booking.dayChipsEvenWidth },
+  },
 }))
 
 // What a chip and the count button share: a thumb's size on touch, smaller under a fine pointer, as the calendar's cells;

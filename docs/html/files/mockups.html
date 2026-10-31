@@ -1000,6 +1000,7 @@ h1.bk-sport{display:flex;min-width:0}
 .dc-row+.dc-row{box-shadow:0 -1px 0 var(--divider)}
 .dc-time{font-size:15px;font-weight:600;line-height:40px;font-variant-numeric:tabular-nums}
 .dc-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.dc-chips:has(>:nth-of-type(5)){max-width:228px}
 .dc-chip{height:40px;min-width:0;display:inline-flex;align-items:center;gap:2px;padding:0 10px;border:none;border-radius:10px;background:var(--primary-tint);font:inherit;font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;cursor:pointer}
 .dc-chip .ti{width:16px;height:16px;flex:none}
 .dc-chip.sel{background:var(--primary);color:var(--on-primary)}
@@ -1016,7 +1017,7 @@ h1.bk-sport{display:flex;min-width:0}
 .dc-touch .dc-time{font-size:15px;line-height:52px}
 .dc-touch .dc-chip{position:relative;flex:1 1 30%;justify-content:center;height:auto;min-height:52px;padding:0 8px;border-radius:12px;font-size:16px;white-space:normal}
 .dc-touch .dc-chip .ti{position:absolute;top:4px;right:4px;width:14px;height:14px}
-.dc-touch .dc-chips{gap:8px}
+.dc-touch .dc-chips{gap:8px;max-width:none}
 .dc-touch .dc-count{height:52px;padding:0 12px;border-radius:12px;font-size:16px}
 .dc-touch .dc-count .ti{width:18px;height:18px}
 .dc-touch .dc-full{padding-left:12px;font-size:16px;line-height:52px}

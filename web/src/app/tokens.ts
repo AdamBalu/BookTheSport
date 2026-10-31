@@ -294,6 +294,8 @@ export const mockupTokens = {
     dayChipGap: 6,
     dayChipPadding: 10,
     dayChipIcon: 16,
+    // Three chips side by side, a chosen one's check included.
+    dayChipsEvenWidth: 228,
     // Time slots on a touch screen or in one column: a thumb's size, about three chips across a phone's row.
     dayTouchHeight: 52,
     dayTouchRowPadding: 8,
