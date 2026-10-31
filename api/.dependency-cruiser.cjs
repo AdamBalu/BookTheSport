@@ -475,6 +475,14 @@ module.exports = {
       from: { path: '^src/audit/log/(audit-changes|audit-categories|audit-log-csv)\\.ts$' },
       to: { path: '^(generated|node_modules/@nestjs|node_modules/@prisma)' },
     },
+    {
+      name: 'import-coverage-pure',
+      comment:
+        'data migration design §14: IMPORT_COVERAGE is plain data the coverage spec reads; it imports nothing of the app, the client or any package.',
+      severity: 'error',
+      from: { path: '^src/import/coverage\\.ts$' },
+      to: { path: '^(src/|generated|node_modules/)' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules', '^generated/'] },

@@ -505,3 +505,7 @@ Not scheduled here. That card's plan cites §7.7 and carries `products`, `discou
 15. **The session lock on the wrong side of the snapshot (I10).** Taken before `exportPreImport`, its `claim` meets the CLI's own lock and refuses every commit on real PostgreSQL, while PGlite's single session passes.
 
 ## Implementation notes (running)
+
+- **I0 (decision):** `ImportCoverageRow.file` holds one name, so a table several files feed (`sales_order`: `bookings`, `debts`; `ledger_*`: `credit_balances`, `debts`, `gift_vouchers`, `bookings`) names the first of §14. Names are §14's, without `.csv`. I2 reconciles them with `FormatFile.file` if it keeps the extension.
+- **I0 (decision):** the spec's fifth test is slightly stricter than listed: an importable row also has no `reason`, and a derived or excluded row has no `file`.
+- **I0 (downstream):** I1 removes `until` from `import_source`, `import_batch`, `import_external_ref`, `imported_payment`, `import_tombstone` in the commit that creates them, or `a row with until names a table that does not exist yet` fails. The last two names come from P4; I1's `@@map` must match them. `import_staging.row` has no row because the catalog reads only `public`.
