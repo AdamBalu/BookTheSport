@@ -5,6 +5,7 @@ import { useCheckInCheckIn } from 'src/api/endpoints/check-in/check-in'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
+import { leavesCardRemainder } from './leavesCardRemainder'
 import { useCheckInRefresh } from './useCheckInRefresh'
 import { useOncePerVersion } from './useOncePerVersion'
 
@@ -55,7 +56,7 @@ export const useCheckIn = (lookup: CheckInLookup, onDone?: () => void) => {
             if (!lookup.isCurrent(mine)) return
             lookup.show({ view: fresh, acted: true })
             beat.play(() => {
-              onDone?.()
+              if (!leavesCardRemainder(fresh)) onDone?.()
             })
           },
           onError: (error) => {

@@ -11,6 +11,7 @@ import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { CheckInPanel } from 'src/components/check-in/CheckInPanel'
 import { PanelCard } from 'src/components/check-in/CheckInPanel.styles'
+import { leavesCardRemainder } from 'src/components/check-in/leavesCardRemainder'
 import { useCheckInLookup } from 'src/components/check-in/useCheckInLookup'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { CloseIcon, ListIcon, ScanIcon } from 'src/components/icons/icons'
@@ -90,7 +91,9 @@ export const CheckInView = () => {
 
   const { result } = lookup
   const sheetOpen = !wide && result.kind !== 'idle'
-  const scannerPaused = sheetOpen && result.kind !== 'unknown'
+  // A remainder keeps the sheet open after "Odbavit" (G-B9): the queue goes on, the next code takes its place.
+  const awaitsNextCode = result.kind === 'view' && result.acted && leavesCardRemainder(result.view)
+  const scannerPaused = sheetOpen && result.kind !== 'unknown' && !awaitsNextCode
   // A desk scan's characters landed in the search: a fresh field drops them and keeps the focus.
   const [searchResets, setSearchResets] = useState(0)
   useDeskScanner({
@@ -167,7 +170,7 @@ export const CheckInView = () => {
           </PanelCard>
         </ResultColumn>
       ) : (
-        <CheckInSheet open={sheetOpen} onClose={lookup.clear}>
+        <CheckInSheet open={sheetOpen} onClose={lookup.clear} scanThrough={awaitsNextCode}>
           <CheckInPanel lookup={lookup} onDone={panelDone} />
         </CheckInSheet>
       )}

@@ -202,7 +202,7 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
   - Lenka Marková: "Odbavit i Kurt 4" is ticked, and one tap checks in both courts.
   - Eva Svobodová: "Dluh 150 Kč · starší poplatky" on its own row.
 - [ ] **After "Odbavit":** the button says "Odbaveno", then "Odbaveno 18:02 · …" and "Vrátit check-in". The list shows a tick. Undoing asks first and says "Check-in vrácen".
-- [ ] **On the phone:** the result opens as a sheet over the page. It closes after "Odbavit", by dragging it down, or by tapping beside it.
+- [ ] **On the phone:** the result opens as a sheet over the page. It closes after "Odbavit", by dragging it down, or by tapping beside it. With a card remainder ("… k doplacení …") it stays after "Odbavit" until you dismiss it or scan the next code.
 - [ ] **From the calendar:** the hover card and the side panel have "Check-in", which opens the same result in a dialog. A checked-in booking offers "Vrátit check-in" and says the no-show has to wait for it. The history shows who checked in and how.
 - [ ] **From the customer card:** "Check-in 18:00" for one booking today. With several, "Check-in" lists today's bookings to pick from.
 - [ ] **Moje rezervace** (as a customer whose booking was checked in): "Odbaveno" sits before the payment badge while the booking runs, and stands alone once it has ended. A booking that closed by itself says "Proběhlo".

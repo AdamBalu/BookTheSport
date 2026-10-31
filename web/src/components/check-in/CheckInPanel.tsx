@@ -16,7 +16,7 @@ const { checkIn: ck } = mockupTokens
 
 type CheckInPanelProps = {
   lookup: CheckInLookup
-  // The confirm beat of "Odbavit" has played (the bottom sheet closes).
+  // The confirm beat of "Odbavit" has played and no card remainder is left to read (the bottom sheet closes).
   onDone?: () => void
 }
 

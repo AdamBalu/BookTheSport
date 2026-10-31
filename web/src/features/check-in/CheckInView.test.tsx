@@ -20,6 +20,7 @@ import {
   SIBLING_ID,
   undoHandler,
 } from 'src/test/mocks/checkIn.mock'
+import { cardsEntry } from 'src/test/mocks/checkInCards.mock'
 import { searchHandler } from 'src/test/mocks/customers.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { failure } from 'src/test/mocks/respond'
@@ -896,6 +897,53 @@ describe('the check-in screen', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Check in' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Check-in' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('a card remainder after the check-in at phone width (G-B9)', () => {
+    const REMAINDER = /left to pay/i
+    const pending = () => checkInView({ benefitCards: [cardsEntry()] })
+    const used = () => checkedInView({ benefitCards: [cardsEntry({ cardsUsed: 1, outstandingMinor: 22500 })] })
+
+    const checkedIn = async (lookups: LookupBody[]) => {
+      vi.restoreAllMocks()
+      mockViewport('phone')
+      server.use(
+        noArrivals,
+        lookupHandler(() => pending(), lookups),
+        checkInHandler(() => used()),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.keyboard(`${QR}{Enter}`)
+      await user.click(await checkInButton())
+      const sheet = await screen.findByRole('dialog', { name: 'Check-in' })
+      expect(await within(sheet).findByRole('button', { name: 'Undo check-in' })).toBeVisible()
+      return { user, sheet }
+    }
+
+    it('stays on screen after the confirm beat, until the desk dismisses it', async () => {
+      const { user, sheet } = await checkedIn([])
+      expect(within(sheet).getByText(REMAINDER)).toBeVisible()
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 600)
+        })
+      })
+      expect(within(sheet).getByText(REMAINDER)).toBeVisible()
+      await user.keyboard('{Escape}')
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Check-in' })).not.toBeInTheDocument()
+      })
+    })
+
+    it('gives way to the next code', async () => {
+      const lookups: LookupBody[] = []
+      const { user } = await checkedIn(lookups)
+      await user.keyboard(`${OTHER_QR}{Enter}`)
+      await waitFor(() => {
+        expect(lookups).toEqual([{ qr: QR }, { qr: OTHER_QR }])
+      })
     })
   })
 })

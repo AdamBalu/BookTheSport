@@ -21,9 +21,12 @@ const onUsLayout = ({ code, shiftKey }: KeyboardEvent) => {
   return digit && !shiftKey ? digit : ' '
 }
 
+export const SCAN_THROUGH_ATTRIBUTE = 'data-scan-through'
+
 // Every dialog, sheet, menu and date popup is a modal in a portal of its own, whatever has the focus. The search's name
-// list is not one: a scan over it still counts.
-const underModal = () => document.querySelector(`.${modalClasses.root}:not(.${modalClasses.hidden})`) !== null
+// list is not one: a scan over it still counts, and neither is a sheet that waits for the next code.
+const underModal = () =>
+  document.querySelector(`.${modalClasses.root}:not(.${modalClasses.hidden}):not([${SCAN_THROUGH_ATTRIBUTE}])`) !== null
 
 type DeskScannerOptions = {
   // As the camera's: a code read while paused does nothing.

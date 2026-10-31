@@ -1389,7 +1389,32 @@ test.describe('The history and the provider card', () => {
   })
 })
 
-test('on a phone the sheet closes after "Odbavit", and the row brings back what is left and the undo', async ({
+test('on a phone the next code takes the place of a remainder', async ({ page, request }) => {
+  const desk = await centreClient(request, RECEPTION)
+  await openDesk(page)
+  await applyLook(page, LOOKS[0])
+  await openC3(page)
+  await deskFewer(page).click()
+  await page.getByRole('button', { name: 'Odbavit', exact: true }).click()
+  try {
+    const row = page.getByText('Použito 1 z 2 karet · k doplacení 225 Kč')
+    await expect(page.getByRole('button', { name: 'Vrátit check-in' })).toBeVisible()
+    await expect(row).toBeVisible()
+    await page.keyboard.type(qrTokenOf(BENEFIT.c4Kurt1), { delay: 5 })
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog').getByText('Kód načten')).toBeVisible()
+    await expect(row).toBeHidden()
+  } finally {
+    const panel = await panelOf(desk, BENEFIT.c3)
+    if (panel.status === 'checked_in') {
+      await desk.json('POST', `/reception/bookings/${BENEFIT.c3}/check-in/undo`, 200, {
+        expectedVersion: panel.version,
+      })
+    }
+  }
+})
+
+test('on a phone a remainder stays after "Odbavit" until it is dismissed; the row brings it back', async ({
   page,
   request,
 }) => {
@@ -1401,11 +1426,18 @@ test('on a phone the sheet closes after "Odbavit", and the row brings back what 
   await page.getByRole('button', { name: 'Odbavit', exact: true }).click()
   try {
     const row = page.getByText('Použito 1 z 2 karet · k doplacení 225 Kč')
+    const undo = page.getByRole('button', { name: 'Vrátit check-in' })
+    await expect(undo).toBeVisible()
+    await page.waitForTimeout(1500)
     await expect(row).toBeVisible()
+
+    await page.keyboard.press('Escape')
     await expect(row).toBeHidden()
     await openBooking(page, 'Radek Beneš', /Kurt 1 · zbývá doplatit/)
     await expect(row).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Vrátit check-in' })).toBeVisible()
+    await expect(undo).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeHidden()
   } finally {
     const panel = await panelOf(desk, BENEFIT.c3)
     if (panel.status === 'checked_in') {
