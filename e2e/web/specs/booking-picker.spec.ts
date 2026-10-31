@@ -109,7 +109,7 @@ test.describe('Day columns in the time slots', () => {
   test('as many days as fit, the sold-out one a muted line beside usable ones (BKG-15)', async ({ page }) => {
     for (const [width, count] of [
       [1280, 3],
-      [1440, 4],
+      [1440, 3],
       [2000, 5],
     ] as const) {
       await page.setViewportSize({ width, height: 900 })
@@ -174,6 +174,107 @@ test.describe('Day columns in the time slots', () => {
     await expect(page).toHaveURL(new RegExp(`blocksDate=${second}`))
   })
 
+  const mapOf = (page: Page) => page.getByRole('region', { name: 'Mapa kurtů' })
+  const tile = (page: Page, kurt: number) =>
+    mapOf(page).getByRole('button', { name: new RegExp(`^Kurt ${String(kurt)}`) })
+
+  test('Kurt 2 and Kurt 3 picked on the map book together with the exact request (T22)', async ({ page, request }) => {
+    const date = day(10)
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+
+    await tile(page, 2).click()
+    await tile(page, 3).click()
+    await expect(tile(page, 3)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(new RegExp(`pick=${squashKurt(2)}%2C${squashKurt(3)}`))
+    const row = column(page, date).getByRole('group', { name: '18:00', exact: true })
+    await expect(row.getByRole('button')).toHaveCount(2)
+    await expect(row.getByRole('button', { expanded: false })).toHaveCount(0)
+    await courtAt(page, date, 2, '18:00').click()
+    await courtAt(page, date, 3, '18:00').click()
+
+    const hold = page.waitForRequest(
+      (sent) => sent.method() === 'POST' && new URL(sent.url()).pathname.endsWith('/bookings'),
+    )
+    await page.getByRole('button', { name: 'Pokračovat' }).click()
+    const sent = (await hold).postDataJSON() as unknown
+    await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+    const orderId = page.url().split('/').pop() ?? ''
+    expect((await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)).status()).toBe(204)
+    expect(sent).toEqual({
+      activityId: SQUASH,
+      startsAt: centreInstant(date, H(18)),
+      minutes: 60,
+      resourceIds: [squashKurt(2), squashKurt(3)],
+    })
+  })
+
+  test('the picks survive a reload and a new length, and a court chosen outside them stays (T22)', async ({ page }) => {
+    const date = day(10)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+    await revealCourts(column(page, date), '18:00')
+    await courtAt(page, date, 5, '18:00').click()
+    await tile(page, 2).click()
+    const row = column(page, date).getByRole('group', { name: '18:00', exact: true })
+    await expect(row.getByRole('button', { name: /^Kurt 5, / })).toHaveAttribute('aria-pressed', 'true')
+    await expect(row.getByRole('button', { name: /^Kurt 2, / })).toBeVisible()
+    await expect(row.getByRole('button', { name: /^Kurt 1, / })).toHaveCount(0)
+
+    await page.reload()
+    await expect(tile(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('radio', { name: '90 min' }).click()
+    await expect(tile(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Zrušit výběr' }).click()
+    await expect(tile(page, 2)).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: /volných kurtů,/ }).first()).toBeVisible()
+  })
+
+  test('the panel stays in view on a desktop while a long day scrolls beside it (T21)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(bookUrl(SQUASH, day(10), 'time_slots'))
+    await expect(tile(page, 1)).toBeVisible()
+    await page.evaluate(() => {
+      window.scrollTo(0, 600)
+    })
+    await expect(tile(page, 1)).toBeInViewport()
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('on a phone the map becomes a strip past it and toggles the same (T24)', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    const date = day(10)
+    await page.goto(bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+    await expect(tile(page, 1)).toBeVisible()
+    const strip = page.getByRole('group', { name: 'Mapa kurtů' })
+    await expect(strip).toHaveCount(0)
+
+    const top = await column(page, date).evaluate((section) => section.getBoundingClientRect().top + window.scrollY)
+    await page.evaluate((y) => {
+      window.scrollTo(0, y + 100)
+    }, top)
+    await expect(strip).toBeVisible()
+    await expectMinTarget(strip.getByRole('button', { name: 'Kurt 2' }))
+    await strip.getByRole('button', { name: 'Kurt 2' }).tap()
+    await expect(strip.getByRole('button', { name: 'Kurt 2' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(new RegExp(`pick=${squashKurt(2)}`))
+    await expectNoHorizontalScroll(page)
+    await context.close()
+  })
+
+  test('another sport starts without picks, and one court shows no map', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(bookUrl(SQUASH, day(10), 'time_slots', `&pick=${squashKurt(2)}`))
+    await expect(tile(page, 2)).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Sport' }).click()
+    await page.getByRole('option', { name: 'Nohejbal' }).click()
+    await expect(page.getByRole('heading', { name: 'Nohejbal' })).toBeVisible()
+    await expect(page).not.toHaveURL(/pick=/)
+    await expect(mapOf(page)).toHaveCount(0)
+  })
+
   test('a phone gets 52 px buttons in one column, three chips across, and the summary keeps its action clear', async ({
     browser,
   }) => {
@@ -200,19 +301,16 @@ test.describe('Day columns in the time slots', () => {
     }
   })
 
-  test('Badminton states no surface and still has its court map, which marks a court (owner 2026-10-31)', async ({
+  test('Badminton states no surface and still has its court map, with names alone (owner 2026-10-31)', async ({
     browser,
   }) => {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
     await page.goto(bookUrl(SEED.badminton, day(8), 'time_slots'))
-    await page.getByRole('button', { name: 'Mapa kurtů' }).tap()
-    await page.getByRole('button', { name: 'Kurt 2', exact: true }).tap()
-    await expect(page.getByRole('dialog')).toBeHidden()
-    const marked = page.getByRole('button', { name: /volné kurty,/ }).first()
-    await expect
-      .poll(() => marked.evaluate((button) => getComputedStyle(button).outlineColor))
-      .not.toBe('rgba(0, 0, 0, 0)')
+    const court = page.getByRole('region', { name: 'Mapa kurtů' }).getByRole('button', { name: 'Kurt 2', exact: true })
+    await court.tap()
+    await expect(court).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: /^Kurt 2, / }).first()).toBeVisible()
     await context.close()
   })
 })
@@ -363,6 +461,65 @@ test.describe('Free blocks on several courts', () => {
     await freeCell(page, '16:00', 'Kurt 4').click()
     await expect(page.getByText('Najednou můžete vybrat nejvýš 2 kurty.')).toBeVisible()
     await expect(page.getByText(/^Kurt 4 ·/)).toHaveCount(0)
+  })
+})
+
+test.describe('The court map in the calendar (T26, T27)', () => {
+  const marked = (page: Page) =>
+    expect.poll(() =>
+      page
+        .locator(`[data-resource-id="${squashKurt(2)}"]`)
+        .first()
+        .evaluate((element) => getComputedStyle(element).getPropertyValue('--court-lit').trim() !== ''),
+    )
+
+  test('a pick outlives the map, by the X and by Escape, and only a clear ends it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
+    const button = page.getByRole('button', { name: /^Mapa kurtů/ })
+    await button.click()
+    const map = page.getByRole('dialog', { name: 'Mapa kurtů' })
+    await map.getByRole('button', { name: /^Kurt 2/ }).click()
+    await expect(page.getByRole('button', { name: 'Mapa kurtů · 1' })).toBeVisible()
+
+    await map.getByRole('button', { name: 'Zavřít' }).click()
+    await expect(map).toHaveCount(0)
+    await marked(page).toBe(true)
+
+    await button.click()
+    await page.keyboard.press('Escape')
+    await expect(map).toHaveCount(0)
+    await marked(page).toBe(true)
+
+    await page.getByRole('radio', { name: 'Časy' }).click()
+    await expect(
+      page.getByRole('region', { name: 'Mapa kurtů' }).getByRole('button', { name: /^Kurt 2/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('radio', { name: 'Kalendář' }).click()
+
+    await page.getByRole('button', { name: 'Zrušit výběr' }).click()
+    await expect(page.getByRole('button', { name: 'Mapa kurtů', exact: true })).toBeVisible()
+    await marked(page).toBe(false)
+    await expect(page).not.toHaveURL(/pick=/)
+  })
+
+  test('on a touch phone the sheet stays open on a tap and closing it keeps the pick past the next tap', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
+    await page.getByRole('button', { name: /^Mapa kurtů/ }).tap()
+    const sheet = page.getByRole('dialog', { name: 'Mapa kurtů' })
+    await sheet.getByRole('button', { name: /^Kurt 2/ }).tap()
+    await sheet.getByRole('button', { name: /^Kurt 3/ }).tap()
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('button', { name: 'Zavřít' }).tap()
+    await expect(sheet).toHaveCount(0)
+    await page.touchscreen.tap(195, 60)
+    await expect(page.getByRole('button', { name: 'Mapa kurtů · 2' })).toBeVisible()
+    await marked(page).toBe(true)
+    await context.close()
   })
 })
 

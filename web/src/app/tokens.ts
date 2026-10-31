@@ -461,6 +461,8 @@ export const mockupTokens = {
     sideColumns: 2,
     stripHeight: 50,
     stripLayer: 3,
+    stripCheck: 12,
+    stripCheckInset: 3,
     checkSize: 20,
     checkInset: 10,
     panelWidth: 400,

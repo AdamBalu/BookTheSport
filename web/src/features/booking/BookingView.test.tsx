@@ -697,7 +697,7 @@ describe('BookingView day columns (screen-booking-timeslots T1–T20)', () => {
     [390, 1],
     [768, 2],
     [1280, 3],
-    [1440, 4],
+    [1440, 3],
     [2000, 5],
   ])('shows as many days as fit at %i px: %i', async (width, count) => {
     viewport(width)

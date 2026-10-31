@@ -1,4 +1,4 @@
-import { styled } from '@mui/material/styles'
+import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
 import { motion, ms, reducedMotionQuery } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
@@ -6,11 +6,9 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { DAY_HEAD_TOP } from './courtHighlight'
 import { TILE_COLUMNS } from './CourtMap.styles'
-import { CourtChip } from './DayColumn.styles'
+import { CourtChip, DENSE } from './DayColumn.styles'
 
 const { booking, calendar, courtMap } = mockupTokens
-
-const FINE = '@media (pointer: fine)'
 
 // Mockup .cm-layout: the rows under the map; from 1280 px the map's panel beside them.
 export const PickerLayout = styled('div')(({ theme }) => ({
@@ -116,15 +114,26 @@ export const StripList = styled('div')(({ theme }) => ({
   scrollbarWidth: 'none',
 }))
 
-// A chip's look, at a touch target's height under any pointer.
-export const StripToggle = styled(CourtChip)(({ theme }) => ({
+// A chip's look, at a touch target's height under any pointer, in the strip's own height; the check takes no room, so a tap
+// moves nothing in the list.
+const stripToggle = (theme: Theme): CSSObject => ({
   flex: 'none',
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(0, 8),
+  borderRadius: booking.timeRadius,
+  fontSize: theme.typography.caption.fontSize,
   whiteSpace: 'nowrap',
-  [FINE]: {
-    minHeight: tokens.space.minTarget,
-    padding: theme.spacing(0, 6),
-    borderRadius: booking.timeRadius,
+  '& svg': {
+    position: 'absolute',
+    top: courtMap.stripCheckInset,
+    right: courtMap.stripCheckInset,
+    fontSize: courtMap.stripCheck,
   },
+})
+
+export const StripToggle = styled(CourtChip)(({ theme }) => ({
+  ...stripToggle(theme),
+  [DENSE]: stripToggle(theme),
 }))
 
 export const StripClear = styled('div')({ flex: 'none' })
