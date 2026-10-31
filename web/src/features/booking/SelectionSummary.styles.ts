@@ -6,6 +6,8 @@ import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { TOAST_FLOOR } from 'src/components/toastFloor'
 
+import { DENSE } from './DayColumn.styles'
+
 const { booking, calendar, space, type } = mockupTokens
 
 // Mockup .dock: the running selection under the picker; a column when it carries a note and a full-width action
@@ -46,14 +48,19 @@ export const Hint = styled('p')(({ theme }) => ({
 }))
 
 const RemoveCourt = styled(ButtonBase)(({ theme }) => ({
-  width: tokens.space.minTarget,
-  height: tokens.space.minTarget,
+  width: booking.removeTarget,
+  height: booking.removeTarget,
   borderRadius: tokens.space.radius,
   color: theme.vars.palette.text.secondary,
   ...pressable(),
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  '& svg': { fontSize: booking.tickIcon },
+  '& svg': { fontSize: booking.removeIcon },
   ...focusRing(theme),
+  [DENSE]: {
+    width: tokens.space.minTarget,
+    height: tokens.space.minTarget,
+    '& svg': { fontSize: booking.tickIcon },
+  },
 }))
 
 // A chosen block as a row (owner 2026-10-30): "Kurt 2 · 18:00–19:00", its price, ×; a hairline between rows.

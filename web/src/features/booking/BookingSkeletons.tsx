@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { mockupTokens } from 'src/app/tokens'
 
 import { PanelCard } from './BookingView.styles'
-import { DayRow } from './DayColumn.styles'
+import { DayRow, DENSE } from './DayColumn.styles'
 
 const { booking } = mockupTokens
 const COURT_ROWS = 6
@@ -41,9 +41,9 @@ export const TimelineSkeleton = () => {
 }
 
 const ChipBone = styled(Skeleton)({
-  height: tokens.space.minTarget,
+  height: booking.dayTouchHeight,
   borderRadius: booking.dayChipRadius,
-  '@media (pointer: fine)': { height: booking.dayChipHeight },
+  [DENSE]: { height: booking.dayChipHeight },
 })
 
 // G9: a day column's shape while it loads: a time and its count per row.

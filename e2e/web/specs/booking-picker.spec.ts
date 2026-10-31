@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { restoringSquash, setEnabled } from '../support/benefit.ts'
 import {
@@ -14,7 +14,7 @@ import {
   SQUASH,
   squashKurt,
 } from '../support/booking.ts'
-import { centreClient, centreInstant, expectApiError } from '../support/catalogue.ts'
+import { centreClient, centreInstant, expectApiError, SEED } from '../support/catalogue.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 
 // The booking picker (spec §4.5 BKG-1, BKG-5, BKG-7, BKG-13–BKG-15; design §9, §18.7 and the owner's calendar
@@ -174,15 +174,45 @@ test.describe('Day columns in the time slots', () => {
     await expect(page).toHaveURL(new RegExp(`blocksDate=${second}`))
   })
 
-  test('a phone gets 44 px chips in one column', async ({ browser }) => {
+  test('a phone gets 52 px buttons in one column, three chips across, and the summary keeps its action clear', async ({
+    browser,
+  }) => {
+    for (const width of [360, 390]) {
+      const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width, height: 844 } })
+      const page = await context.newPage()
+      await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
+      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
+      const height = (button: Locator) => button.evaluate((element) => (element as HTMLElement).offsetHeight)
+      expect(await height(page.getByRole('button', { name: /volných kurtů,/ }).first())).toBe(52)
+      await revealCourts(page, '18:00')
+      const kurt = (n: number) => page.getByRole('button', { name: new RegExp(`^Kurt ${String(n)}, `) }).first()
+      const [first, third, fourth] = await Promise.all([kurt(1), kurt(3), kurt(4)].map((chip) => chip.boundingBox()))
+      expect(await height(kurt(1))).toBe(52)
+      expect(third?.y).toBe(first?.y)
+      expect(fourth?.y).toBeGreaterThan(first?.y ?? 0)
+      await expectNoHorizontalScroll(page)
+
+      await kurt(2).tap()
+      const action = await page.getByRole('button', { name: 'Pokračovat' }).boundingBox()
+      const guide = await page.getByRole('button', { name: 'Jak testovat' }).boundingBox()
+      expect((guide?.y ?? 0) + (guide?.height ?? 0)).toBeLessThan(action?.y ?? 0)
+      await context.close()
+    }
+  })
+
+  test('Badminton states no surface and still has its court map, which marks a court (owner 2026-10-31)', async ({
+    browser,
+  }) => {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
-    await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
-    await expectMinTarget(page.getByRole('button', { name: /volných kurtů,/ }).first())
-    await revealCourts(page, '18:00')
-    await expectMinTarget(page.getByRole('button', { name: /^Kurt 1, / }).first())
-    await expectNoHorizontalScroll(page)
+    await page.goto(bookUrl(SEED.badminton, day(8), 'time_slots'))
+    await page.getByRole('button', { name: 'Mapa kurtů' }).tap()
+    await page.getByRole('button', { name: 'Kurt 2', exact: true }).tap()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    const marked = page.getByRole('button', { name: /volné kurty,/ }).first()
+    await expect
+      .poll(() => marked.evaluate((button) => getComputedStyle(button).outlineColor))
+      .not.toBe('rgba(0, 0, 0, 0)')
     await context.close()
   })
 })

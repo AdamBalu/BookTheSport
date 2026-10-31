@@ -6,10 +6,12 @@ import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { COURT_LIT } from './courtHighlight'
+import { columnsFrom } from './dayColumns.model'
 
 const { booking, space, type } = mockupTokens
 
-const FINE = '@media (pointer: fine)'
+// A mouse with room for several columns. Everything else, a touch screen or one column, gets the thumb's sizes.
+export const DENSE = `@media (pointer: fine) and (min-width: ${px(columnsFrom(2))})`
 const HOVER = '@media (hover: hover)'
 
 // What stays on screen until the next day's answer is dimmed only when it takes a moment, so a quick one shows no change
@@ -69,16 +71,17 @@ export const DayRow = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: `${px(booking.dayTimeColumn)} minmax(0, 1fr)`,
   gap: theme.spacing(layout.gap),
-  padding: theme.spacing(booking.dayRowPadding / 2, 0),
+  padding: theme.spacing(booking.dayTouchRowPadding / 2, 0),
   '& + &': { boxShadow: `0 -${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
+  [DENSE]: { padding: theme.spacing(booking.dayRowPadding / 2, 0) },
 }))
 
 export const DayTime = styled('span')(({ theme }) => ({
-  fontSize: theme.typography.caption.fontSize,
+  fontSize: theme.typography.subtitle1.fontSize,
   fontWeight: type.segment.weight,
-  lineHeight: px(tokens.space.minTarget),
+  lineHeight: px(booking.dayTouchHeight),
   fontVariantNumeric: 'tabular-nums',
-  [FINE]: { lineHeight: px(booking.dayChipHeight) },
+  [DENSE]: { fontSize: theme.typography.caption.fontSize, lineHeight: px(booking.dayChipHeight) },
 }))
 
 // What a time shows beside it; useRowReveal eases its height when the content swaps.
@@ -87,23 +90,23 @@ export const RowSlot = styled('div')({ minWidth: 0 })
 export const DayChips = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
-  gap: theme.spacing(booking.timeGap / 2),
+  gap: theme.spacing(booking.dayTouchChipGap / 2),
   minWidth: 0,
-  [FINE]: { gap: theme.spacing(booking.dayChipGap / 2) },
+  [DENSE]: { gap: theme.spacing(booking.dayChipGap / 2) },
 }))
 
-// What a chip and the count button share: 44 px on touch, smaller under a fine pointer, as the calendar's cells; faded at
-// the court limit. A plain button: a wide screen draws hundreds of these.
+// What a chip and the count button share: a thumb's size on touch, smaller under a fine pointer, as the calendar's cells;
+// faded at the court limit. A plain button: a wide screen draws hundreds of these.
 const rowButton = (theme: Theme): CSSObject => ({
   alignItems: 'center',
   minWidth: 0,
-  minHeight: tokens.space.minTarget,
+  minHeight: booking.dayTouchHeight,
   padding: theme.spacing(0, 6),
   border: 'none',
   borderRadius: booking.timeRadius,
   backgroundColor: theme.vars.palette.accentTint,
   fontFamily: 'inherit',
-  fontSize: theme.typography.caption.fontSize,
+  fontSize: theme.typography.body1.fontSize,
   fontWeight: type.segment.weight,
   color: theme.vars.palette.text.primary,
   cursor: 'pointer',
@@ -114,12 +117,14 @@ const rowButton = (theme: Theme): CSSObject => ({
   [HOVER]: { '&:hover': { boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.primary.main}` } },
   '& svg': { flex: 'none', fontSize: booking.timeCheck },
   '&:disabled': { opacity: space.disabledOpacity, cursor: 'default', boxShadow: 'none' },
-  [FINE]: {
-    minHeight: booking.dayChipHeight,
-    padding: theme.spacing(0, 4),
-    borderRadius: booking.dayChipRadius,
-  },
   ...focusRing(theme),
+})
+
+const denseButton = (theme: Theme): CSSObject => ({
+  minHeight: booking.dayChipHeight,
+  padding: theme.spacing(0, 4),
+  borderRadius: booking.dayChipRadius,
+  fontSize: theme.typography.caption.fontSize,
 })
 
 // Mockup .dc-count: as wide as the row, a time's free courts behind one tap.
@@ -130,15 +135,31 @@ export const CountButton = styled('button')(({ theme }) => ({
   gap: theme.spacing(2),
   width: '100%',
   whiteSpace: 'nowrap',
-  '& svg': { flex: 'none', fontSize: booking.timeCheck, color: theme.vars.palette.text.secondary },
+  '& svg': { flex: 'none', fontSize: booking.dayTouchChevron, color: theme.vars.palette.text.secondary },
+  [DENSE]: { ...denseButton(theme), '& svg': { fontSize: booking.timeCheck } },
 }))
 
-// Mockup .dc-chip: the accent and check when chosen. A long name wraps inside it.
+// Mockup .dc-chip: the accent and check when chosen. A long name wraps inside it. On touch the chips share the row evenly,
+// a name too long for its share taking more, and the check sits in the corner, so a tap changes no chip's size.
 export const CourtChip = styled('button')(({ theme }) => ({
   ...rowButton(theme),
+  position: 'relative',
   display: 'inline-flex',
+  justifyContent: 'center',
+  flex: `1 1 ${booking.dayTouchChipBasis}`,
+  minWidth: 'min-content',
+  maxWidth: '100%',
   gap: theme.spacing(1),
-  overflowWrap: 'anywhere',
+  padding: theme.spacing(0, booking.dayTouchChipPadding / 2),
+  overflowWrap: 'break-word',
+  '& svg': { position: 'absolute', top: booking.dayTouchCheckInset, right: booking.dayTouchCheckInset },
+  [DENSE]: {
+    ...denseButton(theme),
+    flex: '0 1 auto',
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+    '& svg': { position: 'static' },
+  },
   '&[aria-pressed="true"], &[aria-pressed="true"]:hover': {
     backgroundColor: theme.vars.palette.primary.main,
     color: theme.vars.palette.primary.contrastText,
@@ -149,10 +170,14 @@ export const CourtChip = styled('button')(({ theme }) => ({
 // Mockup .dc-full: lined up with the count buttons' text, muted, nothing to tap.
 export const DayFull = styled('span')(({ theme }) => ({
   paddingLeft: theme.spacing(6),
-  fontSize: theme.typography.caption.fontSize,
-  lineHeight: px(tokens.space.minTarget),
+  fontSize: theme.typography.body1.fontSize,
+  lineHeight: px(booking.dayTouchHeight),
   color: theme.vars.palette.text.secondary,
-  [FINE]: { paddingLeft: theme.spacing(4), lineHeight: px(booking.dayChipHeight) },
+  [DENSE]: {
+    paddingLeft: theme.spacing(4),
+    fontSize: theme.typography.caption.fontSize,
+    lineHeight: px(booking.dayChipHeight),
+  },
 }))
 
 // Mockup .dc-line: a closed or sold-out day.

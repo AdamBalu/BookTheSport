@@ -286,6 +286,16 @@ export const mockupTokens = {
     dayChipHeight: 30,
     dayChipRadius: 8,
     dayChipGap: 4,
+    // Time slots on a touch screen or in one column: a thumb's size, about three chips across a phone's row.
+    dayTouchHeight: 52,
+    dayTouchRowPadding: 8,
+    dayTouchChipGap: 8,
+    dayTouchChipBasis: '30%',
+    dayTouchChipPadding: 8,
+    dayTouchChevron: 18,
+    dayTouchCheckInset: 4,
+    removeTarget: 48,
+    removeIcon: 20,
     // What stays on screen while the next day loads: untouched for a quick answer, a faint dim after this long.
     staleOpacity: 0.6,
     staleDimAfter: 120,
