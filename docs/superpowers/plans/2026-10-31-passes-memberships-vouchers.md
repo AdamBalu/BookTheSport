@@ -288,8 +288,15 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Design decisions
 
+- DV1 (G-V13): the voucher is one A4 page in G-P8's frame (`pd-head`, `pd-foot`): value, then the code on the accent tint, then the date and the how-to line. The centre's phone and e-mail in the footer, as on every document. The test watermark reads "TESTOVACÍ POUKAZ", after G-P8's "TESTOVACÍ DOKLAD". New section `screen-voucher-pdf`.
+- DV1 (G-V14): the mail follows the notice layout, with a "Moje permanentky" button to the account. Frames match the mail siblings: 390 px, 600 px, and sever in English at 600 px, light only. New section `screen-email-membership`.
+
 ### Deviations
+
+- DV1 (G-V14) departs from §13.3: subject "{name} končí {date}" and body "{name} platí do {date}. Prodloužit ho můžete v účtu nebo na recepci.", without the leading "Členství". The seed names the product "Členství roční", so the binding text would read "Členství Členství roční končí". V11 follows the drawing, or the owner reverses this and the seed names change.
 
 ### Tradeoffs
 
 ### Open questions
+
+- G-V14, for V11: "Prodloužit ho můžete v účtu nebo na recepci" is untrue when the product has been archived, or is no longer sold in that place (§2.3: an archived product's membership runs out). The copy is binding, so it is drawn as written. Proposed: the second sentence is left out when the product is off sale, and names only the place it is sold in otherwise.

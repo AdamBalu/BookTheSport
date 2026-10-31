@@ -1231,6 +1231,16 @@ h1.bk-sport{display:flex;min-width:0}
 .phone .py-rg>:first-child{grid-column:1 / -1}
 </style>
 <!-- /pay:css-d3 -->
+<!-- pas:css-pdf -->
+<style>
+/* voucher PDF (G-V13) */
+.pv-v{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:28px;padding-top:64px}
+.pv-v-val{font-size:48px;font-weight:700;line-height:1.1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pv-v-code{display:inline-block;padding:14px 22px;border-radius:12px;background:var(--primary-tint);color:var(--text);font-size:24px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pv-v .pd-h{margin-bottom:6px}
+.pv-v-terms{display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.5}
+</style>
+<!-- /pas:css-pdf -->
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -18298,6 +18308,56 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
     </div>
   </section>
 <!-- /pay:G-P9 -->
+<!-- pas:G-V14 -->
+  <section class="screen" id="screen-email-membership">
+    <header class="screen-h">
+      <span class="refs">MEM-2, NOT-2, TEN-5, G-V14</span>
+      <h3>Membership reminder e-mail</h3>
+      <p>The notice layout. One mail 7 days before a membership ends, none if a later membership of the same group already exists. Renewal is buying the product again, so the mail only says where.</p>
+    </header>
+    <div class="stage" data-gap-block="passes">
+      <div class="stack em-col"><p class="lbl em-lab">G-V14 · membership_expiry · 390 px · 7 days before the end</p><div class="em-frame" data-gap="G-V14-expiry" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Členství roční končí 19. 11. 2026</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Členství roční končí 19. 11. 2026</h1>
+              <p>Dobrý den,</p>
+              <p>Členství roční platí do 19. 11. 2026. Prodloužit ho můžete v účtu nebo na recepci.</p>
+              <a class="btn block" href="#screen-account-passes">Moje permanentky</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-V14 · membership_expiry · 600 px</p><div class="em-frame" data-gap="G-V14-expiry-600" data-theme="light">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Jih &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-jih.cz</dd><dt>Subject</dt><dd class="em-subject">Členství roční končí 19. 11. 2026</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg></div>
+            <div class="em-card">
+              <h1 class="t-page">Členství roční končí 19. 11. 2026</h1>
+              <p>Dobrý den,</p>
+              <p>Členství roční platí do 19. 11. 2026. Prodloužit ho můžete v účtu nebo na recepci.</p>
+              <a class="btn block" href="#screen-account-passes">Moje permanentky</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Jih<br>Jižní 1234/5, 639 00 Brno<br>+420 500 100 200 · recepce@sportcentrum-jih.cz</p>
+          </div>
+        </div></div>
+      <div class="stack em-col w600"><p class="lbl em-lab">G-V14 · The same layout at 600 px in English: sever, no logo, dark text on the yellow button</p><div class="em-frame" data-gap="G-V14-expiry-en" data-theme="light" style="--primary:#F5D547;--on-primary:#201B08;--primary-tint:#FEFCF2;--primary-strong:#887300;--em-font:Outfit,system-ui,sans-serif">
+          <dl class="em-meta"><dt>From</dt><dd>Sportcentrum Sever &lt;no-reply@bookthesport.test&gt;</dd><dt>Reply-To</dt><dd>recepce@sportcentrum-sever.sk</dd><dt>Subject</dt><dd class="em-subject">Annual membership ends 19 Nov 2026</dd></dl>
+          <div class="em-canvas">
+            <div class="em-head"><p class="t-card">Sportcentrum Sever</p></div>
+            <div class="em-card">
+              <h1 class="t-page">Annual membership ends 19 Nov 2026</h1>
+              <p>Hello,</p>
+              <p>Annual membership is valid until 19 Nov 2026. You can renew it in your account or at the desk.</p>
+              <a class="btn block" href="#screen-account-passes">My passes</a>
+            </div>
+            <p class="cap em-foot">Sportcentrum Sever<br>Severná 8, 811 01 Bratislava<br>+421 220 900 100</p>
+          </div>
+        </div></div>
+    </div>
+  </section>
+<!-- /pas:G-V14 -->
 <!-- pay:G-P8 -->
   <section class="screen" id="screen-billing-documents">
     <header class="screen-h">
@@ -18316,6 +18376,21 @@ Zrušení více než 24 hodin předem je zdarma. Později účtujeme storno popl
     </div>
   </section>
 <!-- /pay:G-P8 -->
+<!-- pas:G-V13 -->
+  <section class="screen" id="screen-voucher-pdf">
+    <header class="screen-h">
+      <span class="refs">VOU-1, VOU-3, TEN-5, G-V13</span>
+      <h3>Gift voucher (PDF)</h3>
+      <p>One A4 page, rendered once when the voucher is prepared. The code exists only here: the system keeps its hash and last four characters. It carries the centre's look: logo or name, the accent on the rule under the header and behind the code, the centre's font. Printed on paper white in both page themes; a PDF has no phone layout. The code prints in groups of four. No "non-refundable" and no promise about what happens at expiry until the lawyer answers (passes design §19 L2); the layout has a template version, so a correction is a new version.</p>
+    </header>
+    <div class="stage" data-gap-block="passes">
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-V13 · With an expiry date. No buyer or recipient name, ever: whoever has the code can spend it</p><div class="pd-page" data-gap="G-V13-voucher" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Dárkový poukaz</h4></div></div><div class="pv-v"><div><p class="pd-h">Hodnota</p><p class="pv-v-val">1 000 Kč</p></div><div><p class="pd-h">Kód poukazu</p><p class="pv-v-code">7KQ4 M2XP 9T3H W8RD</p></div><div class="pv-v-terms"><p class="pd-b tnum">Platí do 31. 10. 2027</p><p>Uplatníte při platbě rezervace online nebo na recepci.</p></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-V13 · No limit: the date line is left out, nothing says what happens at expiry</p><div class="pd-page" data-gap="G-V13-no-date" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Dárkový poukaz</h4></div></div><div class="pv-v"><div><p class="pd-h">Hodnota</p><p class="pv-v-val">500 Kč</p></div><div><p class="pd-h">Kód poukazu</p><p class="pv-v-code">R4ZD 8NF2 K6VA 1TQB</p></div><div class="pv-v-terms"><p>Uplatníte při platbě rezervace online nebo na recepci.</p></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span></div></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-V13 · Test mode: sold on a test account, the watermark across the page</p><div class="pd-page" data-gap="G-V13-test" data-theme="light"><div class="pd-head"><div><svg class="em-logo" viewBox="0 0 512 512" role="img" aria-label="Sportcentrum Jih"><rect width="512" height="512" rx="112" fill="#0F7C6E"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="28"/><path d="M146 154 C 222 214, 222 298, 146 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><path d="M366 154 C 290 214, 290 298, 366 358" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/><circle cx="256" cy="256" r="26" fill="#F2C14E"/></svg><p class="pd-brand">Sportcentrum Jih</p></div><div class="pd-title"><h4>Dárkový poukaz</h4></div></div><div class="pv-v"><div><p class="pd-h">Hodnota</p><p class="pv-v-val">1 000 Kč</p></div><div><p class="pd-h">Kód poukazu</p><p class="pv-v-code">H9WC 3MX7 PE5J 2GYS</p></div><div class="pv-v-terms"><p class="pd-b tnum">Platí do 31. 10. 2027</p><p>Uplatníte při platbě rezervace online nebo na recepci.</p></div></div><div class="pd-foot"><span>Sportcentrum Jih · +420 500 100 200 · recepce@sportcentrum-jih.cz</span></div><span class="pd-wm" aria-hidden="true">TESTOVACÍ POUKAZ</span></div></div>
+      <div class="stack py-col"><p class="lbl" style="white-space:normal">G-V13 · Another centre's look and the customer's language: sever, no logo so the name is set as text, EUR</p><div class="pd-page" data-gap="G-V13-sever-en" data-theme="light" style="--primary:#F5D547;--on-primary:#201B08;--primary-tint:#FEFCF2;--primary-strong:#887300;--pd-font:Outfit,system-ui,sans-serif"><div class="pd-head"><div><p class="pd-brand">Sportcentrum Sever</p></div><div class="pd-title"><h4>Gift voucher</h4></div></div><div class="pv-v"><div><p class="pd-h">Value</p><p class="pv-v-val">€40</p></div><div><p class="pd-h">Voucher code</p><p class="pv-v-code">B7TK 2QHN 9XMD 4CVF</p></div><div class="pv-v-terms"><p class="pd-b tnum">Valid until 31 Oct 2027</p><p>Redeem it when paying for a booking online or at the desk.</p></div></div><div class="pd-foot"><span>Sportcentrum Sever · +421 220 900 100</span></div></div></div>
+    </div>
+  </section>
+<!-- /pas:G-V13 -->
 </section>
 
 <section class="group" id="group-components">
