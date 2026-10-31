@@ -214,6 +214,8 @@
     }
   },
   "errors": {
+    "BENEFIT_CARDS_UNCONFIRMED": "This booking's cards are not confirmed yet. Showing the current state.",
+    "BENEFIT_NOT_APPLICABLE": "Something on this booking is already paid, so a card cannot be added.",
     "BENEFIT_PROVIDER_NAME_TAKEN": "You already use this name at this centre.",
     "BENEFIT_PROVIDER_LIMIT_REACHED": "A centre can have at most 20 providers.",
     "BENEFIT_NEEDS_CHECK_IN": "Benefit cards need check-in. Turn them off first, or settle the cards waiting to be verified.",
@@ -2415,6 +2417,16 @@
       "line": "Pick a free time · {{name}}"
     },
     "panel": {
+      "benefit": {
+        "pending_one": "{{provider}} · {{count}} card to verify",
+        "pending_other": "{{provider}} · {{count}} cards to verify",
+        "used_one": "{{provider}} · used {{used}} of {{count}} card",
+        "used_other": "{{provider}} · used {{used}} of {{count}} cards",
+        "usedOnly": "{{provider}} · cards used: {{used}}",
+        "noShow_one": "{{provider}} · {{count}} card not verified",
+        "noShow_other": "{{provider}} · {{count}} cards not verified",
+        "minus": "−{{amount}}"
+      },
       "title": "Booking",
       "close": "Close the panel",
       "loadError": "The booking could not be loaded.",
@@ -2440,6 +2452,7 @@
       "refundLocked": "returning {{amount}} is not possible yet",
       "feeChanged": "The fee has changed to {{amount}} in the meantime. Check it and confirm again.",
       "badge": {
+        "benefit": "Cards to verify",
         "paid": "Paid",
         "partlyPaid": "Part left to pay",
         "unpaid": "Unpaid",
@@ -2516,6 +2529,16 @@
       "refundLocked": "The difference of {{amount}} would have to go back. The app cannot return money yet, so this move is not possible now."
     },
     "history": {
+      "benefit": {
+        "confirmed": "Confirmed · {{cards}}× {{provider}}",
+        "used_one": "Used {{used}} of {{count}} {{provider}} card",
+        "used_other": "Used {{used}} of {{count}} {{provider}} cards",
+        "usedOnly": "{{provider}} cards used: {{used}}",
+        "added": "Card added at the desk · used {{used}} {{provider}}",
+        "undone": "Check-in undone · the cards will be verified again",
+        "moved": "Moved to {{minutes}} min · {{to}} cards instead of {{from}}",
+        "noShow": "No-show · {{cards}}× {{provider}} not verified"
+      },
       "title": "History",
       "who": "{{actor}} · {{when}}",
       "fee": "fee {{amount}}",
@@ -2592,6 +2615,7 @@
     "slot": "Free {{time}}, {{place}}",
     "closed": "Closed",
     "legend": {
+      "benefit": "Cards to verify",
       "label": "Legend",
       "paid": "Paid",
       "unpaid": "Unpaid",
@@ -2603,6 +2627,7 @@
       "closed": "Closed"
     },
     "mark": {
+      "benefit": "MS",
       "noShow": "✕",
       "checkedIn": "✓"
     },
@@ -2621,6 +2646,14 @@
       }
     },
     "hover": {
+      "benefit": {
+        "pending_one": "{{count}} card to verify",
+        "pending_other": "{{count}} cards to verify",
+        "noShow_one": "{{count}} card not verified",
+        "noShow_other": "{{count}} cards not verified",
+        "used": "used {{used}} of {{declared}} · {{amount}}",
+        "usedOnly": "used {{used}} · {{amount}}"
+      },
       "label": "Booking details",
       "noPhone": "No phone",
       "noAccount": " · no account",
@@ -2664,6 +2697,35 @@
     "weekDay": "{{weekday}} {{day}}"
   },
   "checkIn": {
+    "unresolved": {
+      "title_one": "Cards to resolve ({{count}})",
+      "title_other": "Cards to resolve ({{count}})",
+      "caption": "Past bookings with unverified cards, oldest first"
+    },
+    "benefit": {
+      "verify": "Verify {{cards}}× {{provider}}",
+      "verifyAdded": "Verify {{provider}}",
+      "documents": "Cards and identity documents",
+      "used": "Cards used: {{used}} of {{declared}}",
+      "usedOnly": "Cards used: {{used}}",
+      "declared_one": "The booking has {{count}} card",
+      "declared_other": "The booking has {{count}} cards",
+      "none": "Without a card, the full price applies",
+      "remainder": "Left to pay",
+      "group": "Cards used, {{resource}}",
+      "fewer": "Fewer cards",
+      "more": "More cards",
+      "add": "Add a card",
+      "addCourt": "Add a card · {{resource}}",
+      "unpaidCourt": "Unpaid {{amount}} · {{resource}}",
+      "card": "Card",
+      "provider": "Card provider",
+      "pick": "Choose a card",
+      "mark": "{{cards}}× {{provider}}",
+      "result_one": "Used {{used}} of {{count}} card · left to pay {{amount}}",
+      "result_other": "Used {{used}} of {{count}} cards · left to pay {{amount}}",
+      "resultOnly": "Cards used: {{used}} · left to pay {{amount}}"
+    },
     "title": "Check-in",
     "shell": {
       "account": "Account: {{name}}"

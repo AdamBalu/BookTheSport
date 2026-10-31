@@ -7,6 +7,8 @@ import { formatLocalDate, formatMinute, wallClock } from 'src/utils/localTime'
 import { formatPercent } from 'src/utils/percent'
 import { shortStaffName } from 'src/utils/shortName'
 
+import { leftToPay } from './benefitState'
+
 import type { ReceptionBookingDto, StaffCancelPreviewDto } from 'src/api/model'
 
 type Preview = { refundMinor: number; refundAllowed: boolean }
@@ -119,8 +121,9 @@ export const usePanelCopy = () => {
       const hasFee = booking.lines.some((line) => line.kind === 'no_show_fee' || line.kind === 'cancellation_fee')
       if (hasFee) return booking.payment.outstandingMinor > 0 ? t('receptionBooking.panel.feeIsDebt') : null
       if (booking.status === 'cancelled') return null
+      const outstanding = leftToPay(booking.status, booking.benefit, booking.payment.outstandingMinor)
       const way =
-        booking.payment.outstandingMinor > 0
+        outstanding > 0
           ? t(booking.payLater ? 'receptionBooking.panel.payLater' : 'receptionBooking.panel.payAtDesk')
           : null
       const debt =

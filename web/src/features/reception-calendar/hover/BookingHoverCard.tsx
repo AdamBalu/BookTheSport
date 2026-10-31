@@ -8,6 +8,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Avatar } from 'src/components/Avatar'
+import { leftToPay } from 'src/components/booking-fees/benefitState'
 import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatWindow } from 'src/utils/bookingFormat'
@@ -124,6 +125,12 @@ const SummaryBody = ({ summary, flag }: { summary: BookingHoverDto; flag: string
             })}
           </dd>
         </Row>
+        {hoverRows(summary, t, money).map((row) => (
+          <Row key={row.key}>
+            <dt>{row.label}</dt>
+            <dd>{row.value}</dd>
+          </Row>
+        ))}
         {held ? (
           <>
             <Row>
@@ -139,7 +146,7 @@ const SummaryBody = ({ summary, flag }: { summary: BookingHoverDto; flag: string
           </>
         ) : (
           <>
-            {summary.status === 'checked_in' ? (
+            {summary.status === 'checked_in' && summary.benefit === null ? (
               <Row>
                 <dt>{t('receptionCalendar.hover.status')}</dt>
                 <dd>{t('checkIn.panel.done')}</dd>
@@ -147,21 +154,15 @@ const SummaryBody = ({ summary, flag }: { summary: BookingHoverDto; flag: string
             ) : (
               <Row>
                 <dt>{t('receptionCalendar.hover.paid')}</dt>
-                <dd>{money(payment.settledMinor)}</dd>
+                <dd>{money(payment.paidMinor)}</dd>
               </Row>
             )}
             <Row>
               <dt>{t('receptionCalendar.hover.outstanding')}</dt>
-              <dd>{money(payment.outstandingMinor)}</dd>
+              <dd>{money(leftToPay(summary.status, summary.benefit, payment.outstandingMinor))}</dd>
             </Row>
           </>
         )}
-        {hoverRows.map((row) => (
-          <Row key={row.key}>
-            <dt>{row.label(t)}</dt>
-            <dd>{row.value(summary)}</dd>
-          </Row>
-        ))}
         {summary.notes.length > 0 && (
           <Row>
             <dt>{t('receptionCalendar.hover.notes')}</dt>

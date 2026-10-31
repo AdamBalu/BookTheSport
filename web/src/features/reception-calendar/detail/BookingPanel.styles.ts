@@ -131,13 +131,6 @@ export const Block = styled('div')(({ theme }) => ({
 // A list action's label over its caption.
 export const ActionText = styled('span')({ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 })
 
-// Mockup .stack gap 6.
-export const Tight = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(3),
-}))
-
 export const IconLine = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
@@ -162,22 +155,6 @@ export const SiblingLine = styled('div')(({ theme }) => ({
   },
 }))
 
-export const MoneyLine = styled('div')(({ theme }) => ({
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'baseline',
-  gap: theme.spacing(layout.gap),
-  '& > .muted': { color: theme.vars.palette.text.secondary },
-  '& .tnum': { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
-}))
-
-export const Rule = styled('hr')(({ theme }) => ({
-  width: '100%',
-  margin: 0,
-  border: 0,
-  borderTop: `${px(space.hairline)} solid ${theme.vars.palette.divider}`,
-}))
-
 // Mockup .row of a history entry: the icon at the top, the text and who with when.
 export const HistoryRow = styled('li')(({ theme }) => ({
   display: 'flex',
@@ -194,17 +171,6 @@ export const HistoryList = styled('ul')(({ theme }) => ({
   margin: 0,
   padding: 0,
   listStyle: 'none',
-}))
-
-// The strike box of the fee dialogs (mockup .card.flat.stack gap 2).
-export const StrikeCard = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(1),
-  padding: theme.spacing(layout.card),
-  borderRadius: tokens.space.radius,
-  backgroundColor: theme.vars.palette.background.default,
-  '& p': { margin: 0 },
 }))
 
 export const WaiveRow = styled('div')(({ theme }) => ({

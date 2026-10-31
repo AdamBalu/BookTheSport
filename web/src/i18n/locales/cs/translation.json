@@ -216,6 +216,8 @@
     }
   },
   "errors": {
+    "BENEFIT_CARDS_UNCONFIRMED": "Karty téhle rezervace ještě nejsou potvrzené. Načetli jsme aktuální stav.",
+    "BENEFIT_NOT_APPLICABLE": "Na rezervaci je už něco zaplaceno, takže kartu přidat nejde.",
     "BENEFIT_PROVIDER_NAME_TAKEN": "Tento název už v centru používáte.",
     "BENEFIT_PROVIDER_LIMIT_REACHED": "Centrum může mít nejvýš 20 poskytovatelů.",
     "BENEFIT_NEEDS_CHECK_IN": "Benefitní karty potřebují check-in. Nejdřív je vypněte, nebo dořešte karty k ověření.",
@@ -2486,6 +2488,22 @@
       "line": "Vyberte volný termín · {{name}}"
     },
     "panel": {
+      "benefit": {
+        "pending_one": "{{provider}} · {{count}} karta k ověření",
+        "pending_few": "{{provider}} · {{count}} karty k ověření",
+        "pending_many": "{{provider}} · {{count}} karet k ověření",
+        "pending_other": "{{provider}} · {{count}} karet k ověření",
+        "used_one": "{{provider}} · použito {{used}} z {{count}} karty",
+        "used_few": "{{provider}} · použito {{used}} z {{count}} karet",
+        "used_many": "{{provider}} · použito {{used}} z {{count}} karet",
+        "used_other": "{{provider}} · použito {{used}} z {{count}} karet",
+        "usedOnly": "{{provider}} · použito karet: {{used}}",
+        "noShow_one": "{{provider}} · {{count}} karta neověřena",
+        "noShow_few": "{{provider}} · {{count}} karty neověřeny",
+        "noShow_many": "{{provider}} · {{count}} karet neověřeno",
+        "noShow_other": "{{provider}} · {{count}} karet neověřeno",
+        "minus": "−{{amount}}"
+      },
       "title": "Rezervace",
       "close": "Zavřít panel",
       "loadError": "Rezervaci se nepodařilo načíst.",
@@ -2511,6 +2529,7 @@
       "refundLocked": "vrácení {{amount}} zatím nelze",
       "feeChanged": "Poplatek se mezitím změnil na {{amount}}. Zkontrolujte ho a potvrďte znovu.",
       "badge": {
+        "benefit": "Karty k ověření",
         "paid": "Zaplaceno",
         "partlyPaid": "Zbývá doplatit",
         "unpaid": "Nezaplaceno",
@@ -2587,6 +2606,18 @@
       "refundLocked": "Rozdíl {{amount}} by se musel vrátit. Vracet peníze aplikace zatím neumí, proto tento přesun teď nejde."
     },
     "history": {
+      "benefit": {
+        "confirmed": "Potvrzeno · {{cards}}× {{provider}}",
+        "used_one": "Použito {{used}} z {{count}} karty {{provider}}",
+        "used_few": "Použito {{used}} z {{count}} karet {{provider}}",
+        "used_many": "Použito {{used}} z {{count}} karet {{provider}}",
+        "used_other": "Použito {{used}} z {{count}} karet {{provider}}",
+        "usedOnly": "Použito karet {{provider}}: {{used}}",
+        "added": "Karta přidána na recepci · použito {{used}} {{provider}}",
+        "undone": "Check-in vrácen · karty se ověří znovu",
+        "moved": "Přesunuto na {{minutes}} min · karet {{to}} místo {{from}}",
+        "noShow": "Nedostavení · {{cards}}× {{provider}} neověřeno"
+      },
       "title": "Historie",
       "who": "{{actor}} · {{when}}",
       "fee": "poplatek {{amount}}",
@@ -2663,6 +2694,7 @@
     "slot": "Volno {{time}}, {{place}}",
     "closed": "Zavřeno",
     "legend": {
+      "benefit": "Karty k ověření",
       "label": "Legenda",
       "paid": "Zaplaceno",
       "unpaid": "Nezaplaceno",
@@ -2674,6 +2706,7 @@
       "closed": "Zavřeno"
     },
     "mark": {
+      "benefit": "MS",
       "noShow": "✕",
       "checkedIn": "✓"
     },
@@ -2692,6 +2725,18 @@
       }
     },
     "hover": {
+      "benefit": {
+        "pending_one": "{{count}} karta k ověření",
+        "pending_few": "{{count}} karty k ověření",
+        "pending_many": "{{count}} karet k ověření",
+        "pending_other": "{{count}} karet k ověření",
+        "noShow_one": "{{count}} karta neověřena",
+        "noShow_few": "{{count}} karty neověřeny",
+        "noShow_many": "{{count}} karet neověřeno",
+        "noShow_other": "{{count}} karet neověřeno",
+        "used": "použito {{used}} z {{declared}} · {{amount}}",
+        "usedOnly": "použito {{used}} · {{amount}}"
+      },
       "label": "Podrobnosti rezervace",
       "noPhone": "Bez telefonu",
       "noAccount": " · bez účtu",
@@ -2737,6 +2782,41 @@
     "weekDay": "{{weekday}} {{day}}."
   },
   "checkIn": {
+    "unresolved": {
+      "title_one": "Karty k dořešení ({{count}})",
+      "title_few": "Karty k dořešení ({{count}})",
+      "title_many": "Karty k dořešení ({{count}})",
+      "title_other": "Karty k dořešení ({{count}})",
+      "caption": "Proběhlé rezervace s neověřenými kartami, nejstarší první"
+    },
+    "benefit": {
+      "verify": "Ověřte {{cards}}× {{provider}}",
+      "verifyAdded": "Ověřte {{provider}}",
+      "documents": "Karty a doklady totožnosti",
+      "used": "Použito karet: {{used}} z {{declared}}",
+      "usedOnly": "Použito karet: {{used}}",
+      "declared_one": "V rezervaci je {{count}} karta",
+      "declared_few": "V rezervaci jsou {{count}} karty",
+      "declared_many": "V rezervaci je {{count}} karet",
+      "declared_other": "V rezervaci je {{count}} karet",
+      "none": "Bez karty se platí celá cena",
+      "remainder": "K doplacení",
+      "group": "Použité karty, {{resource}}",
+      "fewer": "Méně karet",
+      "more": "Více karet",
+      "add": "Přidat kartu",
+      "addCourt": "Přidat kartu · {{resource}}",
+      "unpaidCourt": "Nezaplaceno {{amount}} · {{resource}}",
+      "card": "Karta",
+      "provider": "Poskytovatel karty",
+      "pick": "Vyberte kartu",
+      "mark": "{{cards}}× {{provider}}",
+      "result_one": "Použito {{used}} z {{count}} karty · k doplacení {{amount}}",
+      "result_few": "Použito {{used}} z {{count}} karet · k doplacení {{amount}}",
+      "result_many": "Použito {{used}} z {{count}} karet · k doplacení {{amount}}",
+      "result_other": "Použito {{used}} z {{count}} karet · k doplacení {{amount}}",
+      "resultOnly": "Použito karet: {{used}} · k doplacení {{amount}}"
+    },
     "title": "Check-in",
     "shell": {
       "account": "Účet: {{name}}"

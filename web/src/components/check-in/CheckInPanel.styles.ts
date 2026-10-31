@@ -1,4 +1,4 @@
-import { Button, Card } from '@mui/material'
+import { Button, Card, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -121,6 +121,20 @@ export const CheckInButton = styled(Button)(({ theme }) => ({
 }))
 
 export const UndoButton = styled(Button)({ alignSelf: 'flex-start' })
+
+export const StepperValue = styled(Typography)({ flex: 1, textAlign: 'center' })
+
+// Mockup .card.flat .btn.secondary: on the canvas fill a stepper's buttons take the paper and the card shadow.
+export const StepperOnFlat = styled('div')(({ theme }) => ({
+  '& button, & button.Mui-disabled': {
+    backgroundColor: theme.vars.palette.background.paper,
+    boxShadow: theme.vars.palette.shadow.card,
+  },
+  '& button:hover': { backgroundColor: theme.vars.palette.accentTint },
+}))
+
+// A list action's label over its caption.
+export const ActionText = styled('span')({ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 })
 
 // Mockup label.row.tap: a court offered with this check-in.
 export const SiblingLabel = styled('label')(({ theme }) => ({

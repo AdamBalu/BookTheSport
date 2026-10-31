@@ -6,11 +6,13 @@ import { useReceptionBookingsGet } from 'src/api/endpoints/reception-bookings/re
 import { motion, reducedMotionQuery } from 'src/app/motion'
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+import { benefitPending } from 'src/components/booking-fees/benefitState'
+import { Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { CloseIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { useElementSize } from 'src/components/useElementSize'
 
-import { PanelBadgeFade, PanelCard, PanelDrawer, PanelMorph, PanelSlot, PanelTitle, Tight } from './BookingPanel.styles'
+import { PanelBadgeFade, PanelCard, PanelDrawer, PanelMorph, PanelSlot, PanelTitle } from './BookingPanel.styles'
 import { BookingPanelBody } from './BookingPanelBody'
 import { PanelFade } from './PanelFade'
 import { PanelSwap } from './PanelSwap'
@@ -38,16 +40,17 @@ type BookingPanelProps = {
   onAct: () => void
 }
 
-type Badge = { tone: 'done' | 'pending' | 'neutral' | 'danger' | 'accent'; key: string }
+type Badge = { tone: 'done' | 'pending' | 'neutral' | 'danger' | 'accent' | 'benefit'; key: string }
 
 // The state badge (G-R19): an active booking reads its payment, any other its state.
-const badgeOf = ({ status, origin, payment }: ReceptionBookingDto): Badge => {
+const badgeOf = ({ status, origin, payment, benefit }: ReceptionBookingDto): Badge => {
   if (origin === 'imported_history' || status === 'completed') return { tone: 'neutral', key: 'completed' }
   if (status === 'held') return { tone: 'neutral', key: 'held' }
   if (status === 'cancelled') return { tone: 'neutral', key: 'cancelled' }
   if (status === 'expired') return { tone: 'neutral', key: 'expired' }
   if (status === 'no_show') return { tone: 'danger', key: 'noShow' }
   if (status === 'checked_in') return { tone: 'done', key: 'checkedIn' }
+  if (benefitPending(status, benefit)) return { tone: 'benefit', key: 'benefit' }
   if (payment.state === 'paid') return { tone: 'accent', key: 'paid' }
   return payment.state === 'partly_paid' ? { tone: 'pending', key: 'partlyPaid' } : { tone: 'pending', key: 'unpaid' }
 }

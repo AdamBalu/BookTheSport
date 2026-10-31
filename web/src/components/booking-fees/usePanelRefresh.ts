@@ -5,7 +5,7 @@ import {
   getReceptionBookingsSummaryQueryKey,
 } from 'src/api/endpoints/reception-bookings/reception-bookings'
 
-import { useDeskBookingRefresh } from '../new/useDeskBookingRefresh'
+import { useDeskBookingRefresh } from './useDeskBookingRefresh'
 
 import type { ReceptionBookingDto } from 'src/api/model'
 

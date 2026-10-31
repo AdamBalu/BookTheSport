@@ -19,15 +19,17 @@ type NoShowDialogProps = {
   reading: boolean
   onChanged: () => void
   onClose: () => void
+  // The no-show was written (the check-in screen's result reads the booking again).
+  onWritten?: () => void
 }
 
 // G-R21: the fee before acting, what becomes of it, and the strike (it counts even at no fee, BKG-9).
-export const NoShowDialog = ({ open, booking, reading, onChanged, onClose }: NoShowDialogProps) => {
+export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWritten }: NoShowDialogProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const copy = usePanelCopy()
   const mutation = useReceptionBookingsNoShow()
-  const write = useFeeWrite({ bookingId: booking.id, onChanged, onClose })
+  const write = useFeeWrite({ bookingId: booking.id, onChanged, onClose, onWritten })
   const { noShow } = booking.actions
   const free = noShow.feeMinor === 0
   const settled = booking.payment.settledMinor

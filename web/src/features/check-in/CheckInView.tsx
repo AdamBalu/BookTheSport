@@ -20,6 +20,7 @@ import { StateIcon } from 'src/components/StateIcon'
 import { apiErrorCode } from 'src/utils/apiError'
 
 import { ArrivalsList } from './arrivals/ArrivalsList'
+import { UnresolvedCards } from './arrivals/UnresolvedCards'
 import { CheckInSheet } from './CheckInSheet'
 import { Columns, ListColumn, OffArea, OffBody, ResultColumn, ScanColumn } from './CheckInView.styles'
 import { useDeskScanner } from './useDeskScanner'
@@ -150,6 +151,12 @@ export const CheckInView = () => {
           openBookingId={openBookingId}
           onOpen={(arrival) => {
             lookup.open({ bookingId: arrival.bookingId })
+          }}
+        />
+        <UnresolvedCards
+          wide={wide}
+          onOpen={(bookingId) => {
+            lookup.open({ bookingId })
           }}
         />
       </ListColumn>

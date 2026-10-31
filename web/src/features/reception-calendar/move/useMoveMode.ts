@@ -4,10 +4,9 @@ import { useSnackbar } from 'notistack'
 
 import { useReceptionBookingsMovePreview } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { motion } from 'src/app/motion'
+import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { formatMinute } from 'src/utils/localTime'
-
-import { usePanelRefresh } from '../detail/usePanelRefresh'
 
 import type { GridMove, MoveBounce, MoveTarget, MovingBooking } from './moveMode.types'
 import type { MovePreviewDto } from 'src/api/model'

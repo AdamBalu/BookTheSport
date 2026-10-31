@@ -7,6 +7,7 @@ import { useReceptionBookingsMove } from 'src/api/endpoints/reception-bookings/r
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
+import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { AlertIcon, ArrowRightIcon, ClockIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { Notice } from 'src/components/Notice'
@@ -16,7 +17,6 @@ import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiErr
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
-import { usePanelRefresh } from '../detail/usePanelRefresh'
 import { MoneyRow, MoneyRows, NewPrice, RouteCard, RouteLine } from './MoveConfirmDialog.styles'
 import { movingMinutes } from './moveMode.types'
 

@@ -28,11 +28,15 @@ const held = (booking: CalendarBookingDto) => booking.status === 'held'
 const flagged = (booking: CalendarBookingDto) =>
   booking.attention === 'closure' || booking.attention === 'outside_hours'
 
+const faded = (booking: CalendarBookingDto, past: boolean) =>
+  booking.origin === 'imported_history' || (past && booking.benefitMark === null)
+
 // The class of a block: what reception must act on gets the colour (CAL-7); held and flagged blocks their ring.
 const toneOf = (booking: CalendarBookingDto) => {
   if (held(booking)) return 'held'
   if (booking.attention === 'no_show') return 'noshow'
   if (flagged(booking)) return 'flag'
+  if (booking.attention === 'verify_benefit') return 'benefit'
   if (booking.attention === 'unpaid') return 'unpaid'
   return 'paid'
 }
@@ -45,7 +49,8 @@ const stateKey = (booking: CalendarBookingDto) => {
   return booking.payment.state === 'paid' ? 'paid' : 'unpaid'
 }
 
-// Mockup .bk: the customer's name and the mark reception acts on (the currency's sign, ✕, the warning); a check for who came; held
+// Mockup .bk: the customer's name and the mark reception acts on (the currency's sign, the provider's mark, ✕, the
+// warning); a check for who came. Cards still waiting keep a past block unfaded: it still needs the desk (G-B13). Held
 // online blocks dashed with "Rezervuje online" (G-R3), another activity's block with its name (G-R5). Time and money
 // are in the hover card (D9: the drawn grid shows names only).
 export const BookingBlock = ({
@@ -71,7 +76,7 @@ export const BookingBlock = ({
   return (
     <button
       type="button"
-      className={`bk ${toneOf(booking)}${past || booking.origin === 'imported_history' ? ' past' : ''} ${className}`}
+      className={`bk ${toneOf(booking)}${faded(booking, past) ? ' past' : ''} ${className}`}
       style={style}
       tabIndex={tabIndex}
       data-nav={navKey}
@@ -92,6 +97,7 @@ export const BookingBlock = ({
       <span className="nm" aria-hidden>
         <span>{booking.customerName}</span>
         {booking.attention === 'unpaid' && !held(booking) && <span className="mk kc">{currencySign}</span>}
+        {booking.benefitMark !== null && <span className="mk ms">{booking.benefitMark}</span>}
         {booking.attention === 'no_show' && <span className="mk ns">{t('receptionCalendar.mark.noShow')}</span>}
         {flagged(booking) && (
           <span className="mk fl">

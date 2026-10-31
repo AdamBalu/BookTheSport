@@ -12,6 +12,7 @@ import { getSiteMock } from 'src/api/endpoints/site/site.msw'
 import { noActivities } from './mocks/booking.mock'
 import { rulesWithCheckInOn } from './mocks/bookingRules.mock'
 import { noArrivals } from './mocks/checkIn.mock'
+import { noUnresolved } from './mocks/checkInCards.mock'
 import { noOpeningHours } from './mocks/publicOpeningHours.mock'
 
 // Scenario handlers first: MSW answers with the first matching handler, so the generated ones are the fallback.
@@ -22,6 +23,7 @@ export const server = setupServer(
   noActivities,
   rulesWithCheckInOn,
   noArrivals,
+  noUnresolved,
   ...getOpeningHoursMock(),
   ...getPlatformMock(),
   ...getSiteMock(),

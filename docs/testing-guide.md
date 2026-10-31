@@ -189,6 +189,42 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 - [ ] "Vypnuto" dims the "Samoobslužný check-in" toggle, turns it off and says why; the tablets stay listed. "Check-in" leaves the staff menu. Reload: the choice is still there. Choose another mode and turn the toggle back on yourself.
 - [ ] "Spárované tablety" lists each tablet with its date, who paired it and when it was last used. "Odpojit" asks first.
 
+### Benefit cards at the centre (`/admin/benefit-cards`, as `test-centre-admin` with the app code)
+
+- [ ] "Benefitní karty" sits in the staff menu after "Pravidla rezervací". MultiSport covers Squash 30 min and Padel 15 min; Studentská potvrzení covers Badminton 30 min. An empty cell reads "nepokryto".
+- [ ] Name, mark, "Přijímáme" and each minutes cell save on their own: a loader, then a check; a refused value gets an X with its reason. There is no save button.
+- [ ] "Přidat poskytovatele" asks for a name and a mark. A taken name says so at its field. A new provider starts turned off.
+- [ ] **The report:** last month opens first, with MultiSport's visits, cards and "K doplacení", and a row per sport under each provider. "Neuzavřených návštěv" counts the cards never resolved. A month with nothing says "V tomto měsíci žádné návštěvy". "Stáhnout CSV" is off without a visit.
+- [ ] **Check-in rules:** while a provider is on or a booking waits for its cards, "Vypnuto" in Pravidla rezervací is disabled with "Benefitní karty potřebují check-in".
+
+### Benefit cards at the desk (`http://jih.localhost:4173/check-in`, as `test-reception` with the app code)
+
+Run the seed during opening hours (8:00–20:00). Radek Beneš has the seeded cases, on Padel at 15 minutes per card.
+
+- [ ] **In the list:** Radek's bookings read "Kurt 1 · 2× MultiSport" instead of a payment word.
+- [ ] **The stepper:** open his booking that has started. "Ověřte 2× MultiSport" and "Použito karet: 2 z 2", with "K doplacení" beside it.
+  - − to 1: "Použito karet: 1 z 2", and "K doplacení" rises with no wait.
+  - + past 2: "Použito karet: 3" and "V rezervaci jsou 2 karty". + stops when the cards cover the whole time.
+  - − to 0: "Bez karty se platí celá cena", the whole price is left, and − stops.
+- [ ] **"Odbavit" with fewer cards:** "Použito 1 z 2 karet · k doplacení …" on the warning tint, with no "Zkontrolujte" above it. With everything covered the row is calm and says 0 Kč.
+- [ ] **"Vrátit check-in":** asks first, says "Check-in vrácen", and the stepper is back at 2 z 2.
+- [ ] **Two courts:** his next booking is two courts with 4 cards each. "Ověřte 8× MultiSport" has a stepper per court, each with its own "K doplacení". Untick "Odbavit i Kurt 2": its stepper leaves and the title reads 4×. Tick it again; one tap checks in both with the cards shown.
+- [ ] **"Přidat kartu":** on Filip Novotný's Badminton booking, unpaid and with no cards.
+  - The button sits under "Nezaplaceno …". One provider covers Badminton: "Ověřte Studentská potvrzení", "Použito karet: 1", and the unpaid row is gone.
+  - − back to 0 takes the card away and brings the row back.
+  - As `test-centre-admin`, give MultiSport Badminton too. Now the card comes first: "Karta" with "Vyberte kartu" and the minutes per card; the stepper appears after the pick.
+  - A paid booking has no "Přidat kartu".
+- [ ] **A court with no card** in a two-court order keeps "Nezaplaceno … · Kurt 2" with "Přidat kartu · Kurt 2".
+- [ ] **"Karty k dořešení (1)":** one row under the arrivals, gone at 0. It opens the list (a sheet on the phone) of past bookings, oldest first, with Radek's booking from two days ago. An item opens with "Odbavit" and "Označit nedostavení" with its fee. Nothing happens by itself. After the no-show the row is gone.
+- [ ] **The tablet:** scanning a booking with unconfirmed cards says "Zastavte se prosím na recepci". Only the desk confirms cards.
+
+### Benefit cards in the calendar (`/calendar`, as `test-reception` with the app code)
+
+- [ ] **The block:** a booking whose cards wait has the accent outline and the provider's mark, `MS`. A past one stays unfaded: open two days ago in Squash. The legend has "Karty k ověření". After check-in with something left it turns "Nezaplaceno" like any other.
+- [ ] **The hover card:** "MultiSport" with "2 karty k ověření", "Zaplaceno 0 Kč" and "Zbývá zaplatit" at the declared cards. After check-in "použito 1 z 2 · 150 Kč", and "Zaplaceno" still holds only money.
+- [ ] **The panel:** the badge "Karty k ověření"; the court at full price, then "MultiSport · 1 karta k ověření −150 Kč", then "Zbývá zaplatit". After check-in "MultiSport · použito 1 z 2 karet". After a no-show (yesterday's Squash) only "MultiSport · 2 karty neověřeny", with the fee on the full price.
+- [ ] **The history:** "Potvrzeno · 2× MultiSport", "Použito 1 z 2 karet MultiSport" above "Check-in · …", "Check-in vrácen · karty se ověří znovu", "Karta přidána na recepci · použito 1 MultiSport", "Nedostavení · 2× MultiSport neověřeno", and after a move that lowered the cards "Přesunuto na 60 min · karet 2 místo 3".
+
 ### Self check-in on a tablet (`http://jih.localhost:4173/self-check-in`, no sign-in once paired)
 
 A real tablet needs https for its camera, and the live copy runs on http. On this computer `jih.localhost` counts as secure, so use a webcam and a QR code on your phone.
@@ -232,7 +268,7 @@ Not automatic on this copy yet: "Rezervace vypršela" and the student status rem
 
 ## 3. Coming next (not testable yet)
 
-- **Benefit cards** at the desk and on the tablet.
+Nothing is waiting at the moment.
 
 ## 4. If something looks wrong
 

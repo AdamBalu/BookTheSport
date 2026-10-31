@@ -9,15 +9,15 @@ import { GrabberArea } from './CheckInView.styles'
 
 import type { ReactNode } from 'react'
 
-type CheckInSheetProps = { open: boolean; onClose: () => void; children: ReactNode }
+type CheckInSheetProps = { open: boolean; onClose: () => void; label?: string; children: ReactNode }
 
 // G-K10: the result as a bottom sheet over the page at phone width; it closes on a drag down, a tap beside it or Esc.
-export const CheckInSheet = ({ open, onClose, children }: CheckInSheetProps) => {
+export const CheckInSheet = ({ open, onClose, label, children }: CheckInSheetProps) => {
   const { t } = useTranslation()
   const dragFrom = useRef<number | null>(null)
   return (
     <Modal open={open} onClose={onClose}>
-      <Sheet role="dialog" aria-modal="true" aria-label={t('checkIn.title')} elevation={0}>
+      <Sheet role="dialog" aria-modal="true" aria-label={label ?? t('checkIn.title')} elevation={0}>
         <GrabberArea
           aria-hidden
           onPointerDown={(event) => {

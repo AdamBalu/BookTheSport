@@ -9,11 +9,11 @@ import {
   getDeskBookingsPayLaterQueryKey,
   useDeskBookingsCreate,
 } from 'src/api/endpoints/reception-bookings/reception-bookings'
+import { useDeskBookingRefresh } from 'src/components/booking-fees/useDeskBookingRefresh'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 
 import { pickedFromCard } from './newBooking.model'
-import { useDeskBookingRefresh } from './useDeskBookingRefresh'
 
 import type { NewBookingValues } from './newBooking.schema'
 import type { UseFormSetError, UseFormSetValue } from 'react-hook-form'

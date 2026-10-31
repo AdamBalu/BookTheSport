@@ -47,7 +47,9 @@ const useCaption = () => {
   return (arrival: ArrivalDto, mode: ArrivalsDto['mode']) =>
     [
       arrival.resourceName,
-      t(`checkIn.arrivals.payment.${arrival.payment.state}`),
+      arrival.benefit
+        ? t('checkIn.benefit.mark', { cards: arrival.benefit.cards, provider: arrival.benefit.providerName })
+        : t(`checkIn.arrivals.payment.${arrival.payment.state}`),
       ...(mode === 'everyone' && arrival.needsCheckIn && !arrival.checkedIn ? [t('checkIn.arrivals.waiting')] : []),
     ].join(' · ')
 }

@@ -73,6 +73,8 @@ export const Legend = styled('ul')(({ theme }) => ({
   '& b': { fontSize: px(cal.markSize), fontWeight: tokens.type.button.weight },
   '& .unpaid i': { backgroundColor: theme.vars.palette.warningTint, boxShadow: 'none' },
   '& .unpaid b, & .flagged svg': { color: theme.vars.palette.warning.main },
+  '& .benefit i': { boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}` },
+  '& .benefit b': { color: theme.vars.palette.primary.main },
   '& .checkedIn b': { color: theme.vars.palette.success.main },
   '& .noShow i': { backgroundColor: theme.vars.palette.dangerTint, boxShadow: 'none' },
   '& .held i': { boxShadow: 'none', border: `${px(space.ring)} dashed ${theme.vars.palette.text.secondary}` },

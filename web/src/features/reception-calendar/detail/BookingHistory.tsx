@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -70,8 +71,41 @@ export const BookingHistory = ({ booking }: { booking: ReceptionBookingDto }) =>
     })
   }
 
+  // The confirmation at the desk is a row of its own above the check-in it came with (G-B13).
+  const cardsUsed = ({ details: { benefit }, toStatus }: BookingHistoryDto) => {
+    if (toStatus !== 'checked_in' || benefit?.cardsUsed === undefined || benefit.cardsUsed === null) return null
+    const { providerName: provider, cardsUsed: used, cardsDeclared: declared = 0 } = benefit
+    if (declared === 0) return t('receptionBooking.history.benefit.added', { used, provider })
+    return used > declared
+      ? t('receptionBooking.history.benefit.usedOnly', { used, provider })
+      : t('receptionBooking.history.benefit.used', { used, count: declared, provider })
+  }
+
+  const benefitText = ({ details: { benefit, reason }, kind, toStatus }: BookingHistoryDto) => {
+    if (reason === 'check_in_undone' && benefit) return t('receptionBooking.history.benefit.undone')
+    if (kind === 'moved' && benefit?.fromCards !== undefined && benefit.toCards !== undefined)
+      return t('receptionBooking.history.benefit.moved', {
+        minutes: benefit.minutes ?? booking.minutes,
+        to: benefit.toCards,
+        from: benefit.fromCards,
+      })
+    if (toStatus === 'no_show' && booking.benefit)
+      return t('receptionBooking.history.benefit.noShow', {
+        cards: booking.benefit.cardsDeclared,
+        provider: booking.benefit.providerName,
+      })
+    if (kind === 'created' && benefit?.cardsDeclared !== undefined && toStatus !== 'held')
+      return t('receptionBooking.history.benefit.confirmed', {
+        cards: benefit.cardsDeclared,
+        provider: benefit.providerName,
+      })
+    return null
+  }
+
   const text = (entry: BookingHistoryDto) => {
     if (entry.actorKind === 'import') return t('receptionBooking.history.imported')
+    const cards = benefitText(entry)
+    if (cards !== null) return cards
     if (entry.kind === 'moved') return moved(entry)
     if (entry.kind === 'hold_released') return t('receptionBooking.history.released')
     if (entry.kind === 'limit_lifted') return t('receptionBooking.history.limitLifted')
@@ -104,15 +138,23 @@ export const BookingHistory = ({ booking }: { booking: ReceptionBookingDto }) =>
       <Typography variant="subtitle1">{t('receptionBooking.history.title')}</Typography>
       <HistoryList>
         {booking.history.map((entry) => (
-          <HistoryRow key={`${entry.at}|${entry.kind}|${entry.toStatus ?? ''}`}>
-            <HistoryIcon />
-            <div>
-              <Typography variant="body1">{text(entry)}</Typography>
-              <Typography variant="caption" component="p">
-                {t('receptionBooking.history.who', { actor: actor(entry), when: when(entry) })}
-              </Typography>
-            </div>
-          </HistoryRow>
+          <Fragment key={`${entry.at}|${entry.kind}|${entry.toStatus ?? ''}`}>
+            {[cardsUsed(entry), text(entry)].flatMap((line) =>
+              line === null
+                ? []
+                : [
+                    <HistoryRow key={line}>
+                      <HistoryIcon />
+                      <div>
+                        <Typography variant="body1">{line}</Typography>
+                        <Typography variant="caption" component="p">
+                          {t('receptionBooking.history.who', { actor: actor(entry), when: when(entry) })}
+                        </Typography>
+                      </div>
+                    </HistoryRow>,
+                  ],
+            )}
+          </Fragment>
         ))}
       </HistoryList>
     </Block>

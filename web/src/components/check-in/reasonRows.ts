@@ -31,7 +31,7 @@ const documentRow = (reason: CheckInReasonDto, title: string, copy: ReasonCopy) 
 })
 
 // §7.4: how each desk reason reads and what it offers, in the order they are listed. A later card adds its action here:
-// payments "Přijmout" on unpaid and debt, benefit-cards the verify_benefit row.
+// payments "Přijmout" on unpaid and debt. verify_benefit is BenefitCardsBlock, drawn from the view's cards, so no row.
 const renderers: Partial<Record<CheckInReasonKind, (reason: CheckInReasonDto, copy: ReasonCopy) => ReasonRowView>> = {
   unpaid: (reason, { t, money }) => ({
     key: reason.kind,

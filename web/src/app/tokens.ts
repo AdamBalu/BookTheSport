@@ -497,6 +497,7 @@ export const mockupTokens = {
     refusalPaddingY: 40,
     dialogWidth: 440,
     undoDialogWidth: 380,
+    unresolvedWhen: 72,
     accountMenuWidth: 330,
     cardMenuWidth: 340,
     dragToClose: 60,

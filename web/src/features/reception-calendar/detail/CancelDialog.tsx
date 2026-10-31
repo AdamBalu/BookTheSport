@@ -6,12 +6,12 @@ import { useReceptionBookingsCancel } from 'src/api/endpoints/reception-bookings
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
+import { BookingLine, FeeRows, StrikeBox, WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { useFeeWrite } from 'src/components/booking-fees/useFeeWrite'
+import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 
 import { WaiveRow } from './BookingPanel.styles'
-import { BookingLine, FeeRows, StrikeBox, WarnNote } from './FeeDialogParts'
-import { useFeeWrite } from './useFeeWrite'
-import { usePanelCopy } from './usePanelCopy'
 
 import type { ReceptionBookingDto } from 'src/api/model'
 

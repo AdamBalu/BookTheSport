@@ -14,12 +14,13 @@ type FeeWriteOptions = {
   // Someone else changed the booking: the dialog closes and the panel says so (G-R23).
   onChanged: () => void
   onClose: () => void
+  onWritten?: () => void
 }
 
 // What a no-show and a staff cancel share: the confirm beat, then the answered panel; FEE_CHANGED keeps the dialog with
 // the new fee to confirm again (G-R23), BOOKING_CHANGED closes it over a refreshed panel, a refund the api refused
 // locks the dialog (G-R22).
-export const useFeeWrite = ({ bookingId, onChanged, onClose }: FeeWriteOptions) => {
+export const useFeeWrite = ({ bookingId, onChanged, onClose, onWritten }: FeeWriteOptions) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const { written, reload } = usePanelRefresh()
@@ -43,6 +44,7 @@ export const useFeeWrite = ({ bookingId, onChanged, onClose }: FeeWriteOptions) 
     onSuccess: (booking: ReceptionBookingDto) => {
       beat.play(() => {
         written(booking)
+        onWritten?.()
         reset()
         onClose()
       })

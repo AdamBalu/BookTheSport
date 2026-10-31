@@ -1,6 +1,5 @@
+import { refundLocked, type usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 import { ArrowRightIcon, CheckIcon } from 'src/components/icons/icons'
-
-import { refundLocked, type usePanelCopy } from './usePanelCopy'
 
 import type { TFunction } from 'i18next'
 import type { ReceptionBookingDto } from 'src/api/model'

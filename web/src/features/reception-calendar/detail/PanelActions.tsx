@@ -2,12 +2,12 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 import { ChevronRightIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 
 import { type ActionHandlers, type BookingAction, bookingActions } from './bookingActions'
 import { ActionText, Block } from './BookingPanel.styles'
-import { usePanelCopy } from './usePanelCopy'
 
 import type { ReceptionBookingDto } from 'src/api/model'
 

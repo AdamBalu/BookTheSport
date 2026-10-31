@@ -4,8 +4,9 @@ import { generatePath } from 'react-router'
 import { Typography } from '@mui/material'
 
 import { CUSTOMER_ROUTE } from 'src/app/routes'
-import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
+import { Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
+import { NoShowDialog } from 'src/components/booking-fees/NoShowDialog'
 import { UndoCheckInDialog } from 'src/components/check-in/UndoCheckInDialog'
 import { AlertIcon, ChevronRightIcon, ClockIcon, CourtIcon, InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
@@ -17,15 +18,14 @@ import { formatPhone } from 'src/utils/phone'
 import { MoveNote } from '../move/MoveNote'
 import { actionable } from './bookingActions'
 import { BookingHistory } from './BookingHistory'
-import { CustomerLink, IconLine, MoneyLine, Rule, Tight } from './BookingPanel.styles'
+import { CustomerLink, IconLine } from './BookingPanel.styles'
 import { CancelDialog } from './CancelDialog'
 import { useCheckInDialogStore } from './checkInDialog.store'
-import { NoShowDialog } from './NoShowDialog'
 import { PanelActions } from './PanelActions'
+import { PanelMoney } from './PanelMoney'
 import { SiblingCourts } from './SiblingCourts'
-import { usePanelCopy } from './usePanelCopy'
 
-import type { BookingLineDto, ReceptionBookingDto } from 'src/api/model'
+import type { ReceptionBookingDto } from 'src/api/model'
 
 export type PanelBodyProps = {
   booking: ReceptionBookingDto
@@ -38,14 +38,6 @@ export type PanelBodyProps = {
   onCancelMove: () => void
   onChanged: () => void
   onAct: () => void
-}
-
-const FEE_KINDS = new Set<BookingLineDto['kind']>(['cancellation_fee', 'no_show_fee'])
-
-// What the money block lists: an ended booking only its fee (G-R19), any other its current lines.
-const shownLines = (booking: ReceptionBookingDto) => {
-  const fees = booking.lines.filter((line) => FEE_KINDS.has(line.kind))
-  return booking.status === 'cancelled' || booking.status === 'no_show' ? fees : booking.lines
 }
 
 const usePlaceNote = () => {
@@ -70,29 +62,17 @@ export const BookingPanelBody = ({
   onAct,
 }: PanelBodyProps) => {
   const { t, i18n } = useTranslation()
-  const money = useMoney()
-  const copy = usePanelCopy()
   const placeNote = usePlaceNote()
   const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | null>(null)
   const openCheckIn = useCheckInDialogStore((state) => state.open)
   const closeDialog = () => {
     setDialog(null)
   }
-  const { customer, flags, payment } = booking
-  const lines = shownLines(booking)
-  const imported = booking.origin === 'imported_history'
+  const { customer, flags } = booking
   // The closure and hours banners ask for an action, so only a booking that still has one shows them.
   const live = actionable(booking)
   const ended = booking.actions.move.reason === 'ended' || booking.status === 'completed'
-  const caption = copy.moneyCaption(booking)
   const note = placeNote(booking)
-  const lineLabel = (line: BookingLineDto) => {
-    if (imported) return t('receptionBooking.panel.line.imported')
-    if (line.kind === 'court_time') return t('receptionBooking.panel.line.court', { count: line.quantity })
-    if (line.kind === 'cancellation_fee') return t('receptionBooking.panel.line.cancellationFee')
-    if (line.kind === 'no_show_fee') return t('receptionBooking.panel.line.noShowFee')
-    return line.label ?? ''
-  }
   return (
     <>
       {changed && (
@@ -148,38 +128,7 @@ export const BookingPanelBody = ({
         <MoveNote onCancel={onCancelMove} />
       ) : (
         <>
-          {lines.length > 0 && (
-            <Tight>
-              {lines.map((line) => (
-                <MoneyLine key={`${line.kind}|${line.addOnId ?? ''}|${line.startsAt ?? ''}|${line.label ?? ''}`}>
-                  <span className="muted">{lineLabel(line)}</span>
-                  <span className="tnum">{money(line.amountMinor)}</span>
-                </MoneyLine>
-              ))}
-              {!imported && (
-                <>
-                  <MoneyLine>
-                    <span className="muted">{t('receptionBooking.panel.paid')}</span>
-                    <span className="tnum">{money(payment.settledMinor)}</span>
-                  </MoneyLine>
-                  <Rule />
-                  <MoneyLine>
-                    <Typography variant="subtitle1" component="span">
-                      {t('receptionBooking.panel.outstanding')}
-                    </Typography>
-                    <Typography variant="subtitle1" component="span" className="tnum">
-                      {money(payment.outstandingMinor)}
-                    </Typography>
-                  </MoneyLine>
-                </>
-              )}
-              {caption && (
-                <Typography variant="caption" component="p">
-                  {caption}
-                </Typography>
-              )}
-            </Tight>
-          )}
+          <PanelMoney booking={booking} />
           {note && (
             <Typography variant="caption" component="p">
               {note}

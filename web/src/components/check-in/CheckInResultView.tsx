@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 
 import { ConfirmLabel } from 'src/components/ConfirmLabel'
 import { VerifyDocumentDialog } from 'src/components/group-membership/VerifyDocumentDialog'
-import { CheckIcon, ClockIcon, InfoIcon, QrIcon, StudentIcon } from 'src/components/icons/icons'
+import { CheckIcon, ClockIcon, InfoIcon, QrIcon } from 'src/components/icons/icons'
 import { Enter } from 'src/components/motion/Enter'
 import { Notice } from 'src/components/Notice'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -12,16 +12,18 @@ import { HiddenText } from 'src/components/visuallyHidden'
 import { initials } from 'src/utils/initials'
 
 import { CheckedInLine } from './CheckedInLine'
-import { CheckInButton, FlatRow, PanelBody, PersonAvatar, Stack, Who } from './CheckInPanel.styles'
+import { CheckInChecks } from './CheckInChecks'
+import { CheckInButton, PanelBody, PersonAvatar, Stack, Who } from './CheckInPanel.styles'
 import { CheckInSiblings } from './CheckInSiblings'
-import { ReasonRow } from './ReasonRow'
-import { reasonRows, type ReasonRowView } from './reasonRows'
+import { NoShowAction } from './NoShowAction'
 import { RefusalRow } from './RefusalRow'
 import { RevokeDocumentDialog } from './RevokeDocumentDialog'
+import { useBenefitCards } from './useBenefitCards'
 import { useCheckIn } from './useCheckIn'
 import { useCheckInCopy } from './useCheckInCopy'
 import { useCheckInRefresh } from './useCheckInRefresh'
 
+import type { ReasonRowView } from './reasonRows'
 import type { CheckInLookup, ShownCheckIn } from './useCheckInLookup'
 import type { CheckInReasonDto } from 'src/api/model'
 
@@ -63,12 +65,19 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
   }, [state.reason, state.opensAt, view.serverNow])
 
   const offered = state.allowed ? view.siblings.filter((sibling) => sibling.allowed) : []
+  const ticked = offered.filter((sibling) => !unticked.has(sibling.bookingId))
+  const cards = useBenefitCards(
+    view,
+    new Set(state.allowed ? [view.bookingId, ...ticked.map((sibling) => sibling.bookingId)] : []),
+  )
+  const unresolved =
+    state.allowed &&
+    Date.parse(booking.endsAt) <= Date.parse(view.serverNow) &&
+    view.benefitCards.some((entry) => entry.bookingId === view.bookingId && entry.provider && entry.cardsUsed === null)
   const checkedIn = view.status === 'checked_in'
   // A code scanned again finds the booking checked in: only that, no list to go through (G-K8).
   const scannedAgain = checkedIn && via === 'qr' && !acted
   const showsReasons = state.allowed || (checkedIn && !scannedAgain)
-  const rows = showsReasons ? reasonRows(view.reasons, copy) : []
-  const needsLook = rows.length > 0
   const courts = view.siblings.length + 1
   const subject = `${view.customer.name} · ${copy.place(view)}`
 
@@ -115,49 +124,7 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
             </Typography>
           </div>
         </Who>
-        {showsReasons && (
-          <Stack>
-            <Typography variant="subtitle1">
-              {t(needsLook ? 'checkIn.panel.check' : 'checkIn.panel.nothing')}
-            </Typography>
-            {rows.map(({ reason, row }) => (
-              <ReasonRow
-                key={row.key}
-                row={row}
-                onAction={(action) => {
-                  onAction(reason, action)
-                }}
-              />
-            ))}
-            {view.confirmations.map((confirmation) => (
-              <FlatRow key={confirmation.groupId}>
-                <StudentIcon />
-                <div className="grow">
-                  <Typography variant="subtitle1" className="tnum">
-                    {confirmation.validUntil
-                      ? t('checkIn.confirmation.until', {
-                          group: confirmation.groupName,
-                          date: copy.date(confirmation.validUntil),
-                        })
-                      : t('checkIn.confirmation.valid', { group: confirmation.groupName })}
-                  </Typography>
-                  <Typography variant="caption" component="p">
-                    {t('checkIn.confirmation.caption')}
-                  </Typography>
-                </div>
-                <StatusBadge tone="done" aria-label={t('checkIn.panel.done')}>
-                  <CheckIcon />
-                </StatusBadge>
-              </FlatRow>
-            ))}
-            {renewed && (
-              <Notice tone="accent">
-                <InfoIcon />
-                <span>{t('checkIn.panel.samePrice')}</span>
-              </Notice>
-            )}
-          </Stack>
-        )}
+        {showsReasons && <CheckInChecks view={view} cards={cards} renewed={renewed} onAction={onAction} />}
         {state.reason === 'too_early' && state.opensAt && (
           <Notice tone="accent">
             <ClockIcon />
@@ -176,48 +143,50 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
             })
           }}
         />
-        {state.allowed || state.reason === 'too_early' || write.done ? (
-          <CheckInButton
-            data-done={write.done}
-            aria-live="polite"
-            loading={write.pending}
-            disabled={!state.allowed && !write.done}
-            onClick={() => {
-              if (write.done) return
-              write.checkIn(
-                shown,
-                offered
-                  .filter((sibling) => !unticked.has(sibling.bookingId))
-                  .map((sibling) => ({ bookingId: sibling.bookingId, expectedVersion: sibling.version })),
-              )
-            }}
-          >
-            <ConfirmLabel
-              label={
-                <>
-                  <CheckIcon />
-                  {t('checkIn.panel.action')}
-                </>
-              }
-              doneLabel={t('checkIn.panel.done')}
-              done={write.done}
+        <Stack>
+          {state.allowed || state.reason === 'too_early' || write.done ? (
+            <CheckInButton
+              data-done={write.done}
+              aria-live="polite"
+              loading={write.pending}
+              disabled={!state.allowed && !write.done}
+              onClick={() => {
+                if (write.done) return
+                write.checkIn(
+                  shown,
+                  ticked.map((sibling) => ({ bookingId: sibling.bookingId, expectedVersion: sibling.version })),
+                  cards.payload,
+                )
+              }}
+            >
+              <ConfirmLabel
+                label={
+                  <>
+                    <CheckIcon />
+                    {t('checkIn.panel.action')}
+                  </>
+                }
+                doneLabel={t('checkIn.panel.done')}
+                done={write.done}
+              />
+            </CheckInButton>
+          ) : checkedIn ? (
+            <CheckedInLine
+              view={view}
+              subject={subject}
+              again={scannedAgain}
+              onUndone={(fresh) => {
+                lookup.replace({ view: fresh, note: 'undone', acted: false })
+              }}
+              onChanged={() => {
+                lookup.reload({ bookingId: view.bookingId }, { note: 'changed' })
+              }}
             />
-          </CheckInButton>
-        ) : checkedIn ? (
-          <CheckedInLine
-            view={view}
-            subject={subject}
-            again={scannedAgain}
-            onUndone={(fresh) => {
-              lookup.replace({ view: fresh, note: 'undone', acted: false })
-            }}
-            onChanged={() => {
-              lookup.reload({ bookingId: view.bookingId }, { note: 'changed' })
-            }}
-          />
-        ) : (
-          <RefusalRow view={view} />
-        )}
+          ) : (
+            <RefusalRow view={view} />
+          )}
+          {unresolved && !write.done && <NoShowAction view={view} lookup={lookup} />}
+        </Stack>
       </PanelBody>
       <VerifyDocumentDialog
         customer={view.customer}

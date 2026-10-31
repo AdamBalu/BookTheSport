@@ -5,7 +5,7 @@ import { AlertIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 
-import { MoneyLine, StrikeCard, Tight } from './BookingPanel.styles'
+import { MoneyLine, StrikeCard, Tight } from './FeeDialogParts.styles'
 
 import type { ReactNode } from 'react'
 import type { ReceptionBookingDto, StrikePreviewDto } from 'src/api/model'
