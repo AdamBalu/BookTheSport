@@ -95,6 +95,7 @@ export const WeekView = ({
         week={{ ...shown, span: shown.span }}
         readAt={week.dataUpdatedAt}
         openId={openId}
+        panelMounted={Boolean(panel)}
         settled={settled}
         move={move}
         onOpen={onOpen}

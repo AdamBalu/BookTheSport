@@ -2,22 +2,46 @@ import { Link } from 'react-router'
 import { Drawer } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { pressable } from 'src/app/motion'
+import { fadeEnter, motion, ms, pressable, reducedMotionQuery, sizeMorph, staggerChildren } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 const { receptionCalendar: cal, space } = mockupTokens
 
-// Mockup .cols: the grid and, on a wide screen, the 360 px panel beside it; without a panel the grid fills the row.
-export const GridAndPanel = styled('div')(({ theme }) => ({
+// Mockup .cols: the grid and, on a wide screen, the 360 px panel beside it; without a panel the grid fills the row. The
+// panel's column grows from nothing and the grid gives way, so the panel comes out from behind the grid.
+export const GridAndPanel = styled('div')({
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: theme.spacing(layout.section),
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
   alignItems: 'start',
-  [`@media (min-width: ${px(cal.panelWide)})`]: {
-    '&:has(> aside)': { gridTemplateColumns: `minmax(0, 1fr) ${px(cal.panelWidth)}` },
-  },
-}))
+  isolation: 'isolate',
+})
+
+const panelFade = `opacity ${ms(motion.state)} ${motion.ease}, transform ${ms(motion.state)} ${motion.ease}`
+const reducedFade = ms(motion.state / 2)
+
+// The panel keeps its width and stays at the column's far end while the column changes size, so nothing inside it
+// reflows. With reduced motion the column takes its size at once: on closing, once the panel has faded.
+export const PanelSlot = styled('div', { shouldForwardProp: (prop) => prop !== 'expanded' })<{ expanded: boolean }>(
+  ({ theme, expanded }) => ({
+    gridColumn: 2,
+    zIndex: -1,
+    display: 'flex',
+    justifyContent: 'flex-end',
+    width: expanded ? `calc(${px(cal.panelWidth)} + ${theme.spacing(layout.section)})` : 0,
+    transition: `width ${ms(motion.state)} ${motion.ease}`,
+    '& > aside': {
+      flex: `0 0 ${px(cal.panelWidth)}`,
+      opacity: expanded ? 1 : 0,
+      transform: expanded ? 'none' : `translateX(${px(motion.surfaceRise)})`,
+      transition: panelFade,
+    },
+    [`@media ${reducedMotionQuery}`]: {
+      transition: expanded ? 'none' : `width 0s linear ${reducedFade}`,
+      '& > aside': { transform: 'none', transition: `opacity ${reducedFade} linear` },
+    },
+  }),
+)
 
 // Mockup .card.stack-s of G-R19.
 export const PanelCard = styled('aside')(({ theme }) => ({
@@ -39,6 +63,36 @@ export const PanelDrawer = styled(Drawer)(({ theme }) => ({
     padding: theme.spacing(layout.card),
     backgroundColor: theme.vars.palette.background.default,
   },
+}))
+
+// The content's box follows its height, so a booking with more lines opens the card instead of jumping; what it clips
+// stops at the card's edge, so focus rings stay whole.
+export const PanelMorph = styled('div')(({ theme }) => ({
+  ...sizeMorph(),
+  overflow: 'clip',
+  overflowClipMargin: theme.spacing(layout.card),
+}))
+
+const swapFade = {
+  transition: `opacity ${ms(motion.exit)} linear`,
+  '&.leaving': { opacity: 0 },
+}
+
+export const PanelBadgeFade = styled('span')({ display: 'inline-flex', ...fadeEnter(), ...swapFade })
+
+const contentEntrance = { fade: fadeEnter(), rise: staggerChildren(), none: {} }
+
+export type PanelEntrance = keyof typeof contentEntrance
+
+// One booking's content; another booking's fades in where this one faded out.
+export const PanelContent = styled('div', { shouldForwardProp: (prop) => prop !== 'entrance' })<{
+  entrance: PanelEntrance
+}>(({ theme, entrance }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.card),
+  ...swapFade,
+  ...contentEntrance[entrance],
 }))
 
 export const PanelTitle = styled('div')(({ theme }) => ({

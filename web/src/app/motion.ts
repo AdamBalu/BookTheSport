@@ -4,7 +4,7 @@ import { mockupTokens, tokens } from './tokens'
 
 const { motion: m } = tokens
 
-const ms = (value: number) => `${value.toString()}ms`
+export const ms = (value: number) => `${value.toString()}ms`
 
 export const motion = {
   ease: m.ease,
@@ -46,6 +46,12 @@ export const staggerChildren = (): CSSObject => {
     [`& > :nth-of-type(n + ${(motion.staggerCap + 1).toString()})`, staggeredEnter(motion.staggerCap)],
   ]) as CSSObject
 }
+
+// A surface's content arriving in place: no movement, only its opacity.
+export const fadeEnter = (): CSSObject => ({
+  animation: `${fade} ${ms(motion.state)} ${motion.ease} backwards`,
+  [reducedMotion]: { animation: `${fade} ${ms(motion.state / 2)} linear backwards` },
+})
 
 // A box that follows its measured size; with reduced motion it simply takes it.
 export const sizeMorph = (): CSSObject => ({

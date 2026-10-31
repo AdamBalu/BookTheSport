@@ -82,6 +82,7 @@ export const DayView = ({
         activityName={activity.name}
         readAt={day.dataUpdatedAt}
         openId={openId}
+        panelMounted={Boolean(panel)}
         settled={settled}
         move={move}
         onOpen={onOpen}

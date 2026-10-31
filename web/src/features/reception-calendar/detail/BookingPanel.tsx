@@ -1,22 +1,33 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton, Skeleton, Typography, useMediaQuery } from '@mui/material'
+import { Button, IconButton, Skeleton, Slide, Typography, useMediaQuery } from '@mui/material'
 
 import { useReceptionBookingsGet } from 'src/api/endpoints/reception-bookings/reception-bookings'
+import { motion, reducedMotionQuery } from 'src/app/motion'
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { CloseIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
+import { useElementSize } from 'src/components/useElementSize'
 
-import { PanelCard, PanelDrawer, PanelTitle, Tight } from './BookingPanel.styles'
+import { PanelBadgeFade, PanelCard, PanelDrawer, PanelMorph, PanelSlot, PanelTitle, Tight } from './BookingPanel.styles'
 import { BookingPanelBody } from './BookingPanelBody'
+import { PanelFade } from './PanelFade'
+import { PanelSwap } from './PanelSwap'
+import { useBookingSwap } from './useBookingSwap'
 
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, RefObject } from 'react'
 import type { ReceptionBookingDto } from 'src/api/model'
 
 const { receptionCalendar: cal, space } = mockupTokens
 
 type BookingPanelProps = {
   bookingId: string
+  // Asked to be open; a closing panel stays until its exit has finished.
+  open: boolean
+  // Its column has its full width.
+  expanded: boolean
+  slotRef: RefObject<HTMLDivElement | null>
   changed: boolean
   moving: boolean
   onClose: () => void
@@ -41,6 +52,8 @@ const badgeOf = ({ status, origin, payment }: ReceptionBookingDto): Badge => {
   return payment.state === 'partly_paid' ? { tone: 'pending', key: 'partlyPaid' } : { tone: 'pending', key: 'unpaid' }
 }
 
+const DRAWER_EASING = { enter: motion.ease, exit: motion.ease }
+
 const PanelSkeleton = () => (
   <>
     <Skeleton variant="rounded" height={space.listItemHeight} />
@@ -54,9 +67,13 @@ const PanelSkeleton = () => (
 
 // screen-reception-booking-detail: the side panel beside the grid, below 1100 px a right drawer over it (G-R9). Reading
 // it is a logged view (booking_view), so it is asked for only when it opens (§2.8); a stale one is refused by the api
-// and read again rather than polled.
+// and read again rather than polled. Another booking stays in the same panel: only the content changes, the old one
+// fading out first, so the panel holds one booking's words at any moment.
 export const BookingPanel = ({
   bookingId,
+  open,
+  expanded,
+  slotRef,
   changed,
   moving,
   onClose,
@@ -67,16 +84,23 @@ export const BookingPanel = ({
 }: BookingPanelProps) => {
   const { t } = useTranslation()
   const wide = useMediaQuery(`(min-width: ${px(cal.panelWide)})`, { noSsr: true })
+  const reduced = useMediaQuery(reducedMotionQuery, { noSsr: true })
+  // Sections rise one by one only for the booking the panel itself just opened with.
+  const [opening] = useState(!expanded)
+  const { height, ref: contentRef } = useElementSize()
+  const { shownId, leaving, swapped } = useBookingSwap(bookingId)
   const query = useReceptionBookingsGet(bookingId, { query: { refetchOnWindowFocus: false } })
-  const booking = query.data
+  const shown = useReceptionBookingsGet(shownId, { query: { enabled: false } })
+  const booking = shown.data
   const body = () => {
     if (booking)
       return (
         <BookingPanelBody
+          key={shownId}
           booking={booking}
           reading={query.isFetching}
-          changed={changed}
-          moving={moving}
+          changed={changed && !leaving}
+          moving={moving && !leaving}
           onMove={() => {
             onMove(booking)
           }}
@@ -85,7 +109,7 @@ export const BookingPanel = ({
           onAct={onAct}
         />
       )
-    if (query.isError)
+    if (query.isError && !leaving)
       return (
         <>
           <Typography variant="body1">{t('receptionBooking.panel.loadError')}</Typography>
@@ -106,6 +130,8 @@ export const BookingPanel = ({
   const card = (
     <PanelCard
       aria-label={t('receptionBooking.panel.title')}
+      aria-hidden={open ? undefined : true}
+      inert={!open}
       onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         if (event.key === 'Escape' && !moving) onClose()
       }}
@@ -114,17 +140,39 @@ export const BookingPanel = ({
         <Typography variant="h2" component="h2">
           {t('receptionBooking.panel.title')}
         </Typography>
-        {badge && <StatusBadge tone={badge.tone}>{t(`receptionBooking.panel.badge.${badge.key}`)}</StatusBadge>}
+        {badge && (
+          <PanelBadgeFade key={shownId} className={leaving ? 'leaving' : undefined}>
+            <StatusBadge tone={badge.tone}>{t(`receptionBooking.panel.badge.${badge.key}`)}</StatusBadge>
+          </PanelBadgeFade>
+        )}
         <IconButton aria-label={t('receptionBooking.panel.close')} onClick={onClose}>
           <CloseIcon />
         </IconButton>
       </PanelTitle>
-      {body()}
+      <PanelMorph style={height > 0 ? { height } : undefined}>
+        <div ref={contentRef}>
+          <PanelSwap key={`${shownId}:${booking ? 'body' : 'wait'}`} rising={opening && !swapped} leaving={leaving}>
+            {body()}
+          </PanelSwap>
+        </div>
+      </PanelMorph>
     </PanelCard>
   )
-  if (wide) return card
+  if (wide)
+    return (
+      <PanelSlot ref={slotRef} expanded={expanded}>
+        {card}
+      </PanelSlot>
+    )
   return (
-    <PanelDrawer anchor="right" open={!moving} onClose={onClose}>
+    <PanelDrawer
+      anchor="right"
+      open={open && !moving}
+      onClose={onClose}
+      transitionDuration={motion.state}
+      slots={{ transition: reduced ? PanelFade : Slide }}
+      slotProps={{ transition: { appear: true, easing: DRAWER_EASING } }}
+    >
       {card}
     </PanelDrawer>
   )

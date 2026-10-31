@@ -15,6 +15,7 @@ import { HiddenText } from 'src/components/visuallyHidden'
 import { CalendarError, NoActivity } from './CalendarStates'
 import { DayView } from './day/DayView'
 import { BookingPanel } from './detail/BookingPanel'
+import { usePanelPresence } from './detail/usePanelPresence'
 import { usePanelRefresh } from './detail/usePanelRefresh'
 import { GridSkeleton } from './grid/GridSkeleton'
 import { MoveConfirmDialog } from './move/MoveConfirmDialog'
@@ -48,6 +49,7 @@ export const ReceptionCalendarView = () => {
   // The panel of the booking someone else just changed says so (G-R23).
   const [changedId, setChangedId] = useState<string | null>(null)
   const { bookingId } = params
+  const presence = usePanelPresence(bookingId)
   const moving = move.grid.moving !== null && move.grid.moving.id === bookingId
   const openNew = (next: NewBookingTarget) => {
     setTarget(pick.picked ? { ...next, customer: pick.picked } : next)
@@ -89,11 +91,13 @@ export const ReceptionCalendarView = () => {
           </>
         }
         panel={
-          bookingId && (
+          presence.id && (
             <BookingPanel
-              key={bookingId}
-              bookingId={bookingId}
-              changed={changedId === bookingId}
+              bookingId={presence.id}
+              open={bookingId !== null}
+              expanded={presence.expanded}
+              slotRef={presence.slot}
+              changed={changedId === presence.id}
               moving={moving}
               onClose={closePanel}
               onMove={(booking) => {

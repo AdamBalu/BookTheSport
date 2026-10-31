@@ -16,6 +16,7 @@ type WeekGridProps = {
   week: ReceptionWeekDto & { span: NonNullable<ReceptionWeekDto['span']> }
   readAt: number
   openId: string | null
+  panelMounted: boolean
   settled: boolean
   move: GridMove
   onOpen: (bookingId: string) => void
@@ -25,7 +26,17 @@ type WeekGridProps = {
 
 // screen-reception-week (CAL-5): one court's seven days as columns, today tinted with the now line, a closed day one
 // striped block (G-R10); every slot's "+" spans the activity's slot on the half-hour rows.
-export const WeekGrid = ({ week, readAt, openId, settled, move, onOpen, onClose, onNew }: WeekGridProps) => {
+export const WeekGrid = ({
+  week,
+  readAt,
+  openId,
+  panelMounted,
+  settled,
+  move,
+  onOpen,
+  onClose,
+  onNew,
+}: WeekGridProps) => {
   const { t, i18n } = useTranslation()
   const flagOf = useFlagText()
   const now = useCentreNow(week.serverNow, readAt)
@@ -72,6 +83,7 @@ export const WeekGrid = ({ week, readAt, openId, settled, move, onOpen, onClose,
       arrived={arrived}
       settled={settled}
       openId={openId}
+      panelMounted={panelMounted}
       slotMinutes={week.slotMinutes}
       move={move}
       flagOf={(column, booking) => flagOf(column.source, booking)}

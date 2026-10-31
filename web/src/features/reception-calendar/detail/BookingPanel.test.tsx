@@ -17,6 +17,7 @@ import { ReceptionCalendarView } from '../ReceptionCalendarView'
 import type { ReceptionBookingDto } from 'src/api/model'
 
 const NOW = '2026-10-30T14:40:00.000Z'
+const API_URL = 'http://localhost/api'
 const tomas = block('Tomáš Dvořák', 1, 960, 1020)
 const ID = tomas.id
 
@@ -138,6 +139,46 @@ describe('the booking panel', () => {
 
     expect(screen.getByTestId('search')).not.toHaveTextContent('booking=')
     expect(screen.queryByRole('complementary', { name: 'Booking' })).not.toBeInTheDocument()
+  })
+
+  it('stays until its exit has finished, already out of reach while it leaves', async () => {
+    open(() => panelBooking(ID))
+    const user = userEvent.setup()
+    const inPanel = await panel()
+    await user.click(await inPanel.findByRole('button', { name: 'Close the panel' }))
+
+    const leaving = screen.getByLabelText('Booking')
+    expect(leaving).toHaveAttribute('inert')
+    await waitFor(() => {
+      expect(leaving).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows another booking in the same panel, and only after the shown one has left', async () => {
+    const other = block('Eva Malá', 2, 960, 1020)
+    server.use(
+      meHandler(() => staffMe('reception')),
+      ...calendarHandlers({ day: () => dayOf({ bookings: [tomas, other] }) }),
+      http.get(`${API_URL}/reception/bookings/:bookingId`, ({ params }) =>
+        HttpResponse.json(
+          params.bookingId === other.id
+            ? panelBooking(other.id, { customer: { ...panelBooking(ID).customer, name: 'Eva Malá' } })
+            : panelBooking(ID),
+        ),
+      ),
+    )
+    renderWithProviders(<ReceptionCalendarView />, { route: `/calendar?booking=${ID}` })
+    const user = userEvent.setup()
+    const inPanel = await panel()
+    await inPanel.findByText('Tomáš Dvořák')
+    const shell = screen.getByRole('complementary', { name: 'Booking' })
+
+    await user.click(screen.getByRole('button', { name: /^Eva Malá,/ }))
+
+    expect(inPanel.getByText('Tomáš Dvořák')).toBeInTheDocument()
+    expect(await inPanel.findByRole('link', { name: /Eva Malá/ })).toBeInTheDocument()
+    expect(inPanel.queryByText('Tomáš Dvořák')).not.toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Booking' })).toBe(shell)
   })
 
   it('offers nothing on a booking that is over, and shows its fee as debt', async () => {

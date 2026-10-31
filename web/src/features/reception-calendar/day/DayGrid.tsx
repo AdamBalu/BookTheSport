@@ -18,6 +18,7 @@ type DayGridProps = {
   activityName: string
   readAt: number
   openId: string | null
+  panelMounted: boolean
   settled: boolean
   move: GridMove
   onOpen: (bookingId: string) => void
@@ -27,7 +28,18 @@ type DayGridProps = {
 
 // screen-reception-calendar: the day of one activity, its courts as columns over the opening day (CAL-1, BKG-17), the
 // courts' attribute icons in the header (RES-8, G-R5).
-export const DayGrid = ({ day, activityName, readAt, openId, settled, move, onOpen, onClose, onNew }: DayGridProps) => {
+export const DayGrid = ({
+  day,
+  activityName,
+  readAt,
+  openId,
+  panelMounted,
+  settled,
+  move,
+  onOpen,
+  onClose,
+  onNew,
+}: DayGridProps) => {
   const { t } = useTranslation()
   const attributesOf = useCourtAttributes()
   const flagOf = useFlagText()
@@ -79,6 +91,7 @@ export const DayGrid = ({ day, activityName, readAt, openId, settled, move, onOp
       arrived={arrived}
       settled={settled}
       openId={openId}
+      panelMounted={panelMounted}
       slotMinutes={day.slotMinutes}
       move={move}
       flagOf={(column, booking) => flagOf(column.source, booking)}

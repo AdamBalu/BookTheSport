@@ -1,9 +1,7 @@
 import { type CSSProperties, type ReactNode, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMediaQuery } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
-import { useElementSize } from 'src/components/useElementSize'
 import { formatMinute } from 'src/utils/localTime'
 
 import { BookingHoverCard } from '../hover/BookingHoverCard'
@@ -15,6 +13,7 @@ import { BookingBlock } from './BookingBlock'
 import { Grid, Scroll } from './CalendarGrid.styles'
 import { area } from './gridArea'
 import { type GridColumn, type GridItem, type GridRow, type GridSlot, isPast, rowsOfMinutes } from './gridLayout'
+import { useBoxedGrid } from './useBoxedGrid'
 import { bookingNavKey, slotNavKey, useGridKeyboard } from './useGridKeyboard'
 
 import type { GridMove } from '../move/moveMode.types'
@@ -38,6 +37,7 @@ type CalendarGridProps = {
   arrived: ReadonlySet<string>
   settled: boolean
   openId: string | null
+  panelMounted: boolean
   slotMinutes: number
   move: GridMove
   flagOf: (column: GridColumn, booking: CalendarBookingDto) => string | null
@@ -66,6 +66,7 @@ export const CalendarGrid = ({
   arrived,
   settled,
   openId,
+  panelMounted,
   slotMinutes,
   move,
   flagOf,
@@ -75,8 +76,7 @@ export const CalendarGrid = ({
 }: CalendarGridProps) => {
   const { t } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
-  const coarse = useMediaQuery('(pointer: coarse)')
-  const { width, ref } = useElementSize()
+  const { boxed, ref } = useBoxedGrid(cal.timeColumn + columns.length * cal.columnMin, panelMounted)
   const hover = useHoverIntent()
   const keyboard = useGridKeyboard(columns, root, () => {
     hover.close()
@@ -94,7 +94,6 @@ export const CalendarGrid = ({
     },
     onLand: onOpen,
   })
-  const boxed = coarse || (width > 0 && cal.timeColumn + columns.length * cal.columnMin > width)
   const hovered = columns
     .flatMap((column) => column.items.map((item) => ({ column, item })))
     .find(({ item }) => item.kind === 'booking' && item.booking.id === hover.shown?.id)
