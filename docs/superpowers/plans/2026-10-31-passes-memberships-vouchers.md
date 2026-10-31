@@ -300,6 +300,11 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V0: two migrations, `*_products` and `*_products_checks`, because PostgreSQL refuses a new enum value in the transaction that adds it and the payment CHECKs name `voucher`.
 - V0: beyond §6.2, CHECKs on `vat_rate_bp >= 0`, a membership's free activity and minutes set together, `uses_granted >= 0`, the allowance's `minutes_per_use > 0` and `value_per_use_minor >= 0`, `reason` only on an adjustment (loose, so V10's void may leave it null), every date window, and two partial indexes for the live reservations, as credit has.
 - V0: `citext` is a new extension: the migration creates it (trusted), and `test/pglite-db.ts` loads it. A code looked up in any case is found through Prisma on PGlite and on real PostgreSQL; `product-guards` asserts both and joins the pg suite.
+- DV3 (G-V5): held items keep the first frames' cards; "Moje poukazy" is a plain list, and whatever has ended goes into one "Skončené" tail, so an expired pass reads "Platnost skončila … · zbývalo 2 z 5" and says nothing about what expiry means. Voucher names follow D1: "Poukaz 1 000 Kč". A free-hours pass of a membership reads like any other pass.
+- DV3 (G-V6): a new section, `screen-product-checkout`. The base account frames linked "Koupit" to the booking checkout; G-V5 and W2 link here. With one line only the summary shows just "Celkem", since the product card above already names the item. The consent appears only when terms changed, as G16 (`acceptTermsVersion`, §8.3 "terms accepted"). A blocked purchase reuses BOOKING_BLOCKED's sense: "Máte nezaplacený dluh. Online nakoupit můžete až po jeho zaplacení." Nothing to buy means no "Koupit" block, as G-KC1's top-ups off.
+- DV3 (G-V7): beyond the plan's two frames, also waiting, part credit and part card, and cancelled, because W2 needs the way back from each. No QR and no calendar: nothing here is a booking. A voucher's return page says the PDF comes when ready and offers no link.
+- DV3 (G-V8): a fully covered order loses the method tiles and the code field: nothing is left for a voucher and a discount is refused with a pass. Applied rows have no icon, so the binding text fits one line at 390 px. A second code of a kind already applied is refused in the field ("Jeden slevový kód už je použitý. Nejdřív ho odeberte."), never silently replaced, and the field goes once both kinds are applied. All refusals share one frame, phone only, in the order of the label. §13.3's "Část je právě rezervovaná…" is drawn on the applied voucher row.
+- DV3 (G-V8, sever): with no gateway and no pay later the page has no "Platba" block; a note says a voucher is the only way online, and the button sleeps until nothing is left. New copy, for W3: "Online tu zaplatíte jen poukazem. Jinak rezervujte přímo na recepci.", "Zbytek {amount} tu online zaplatit nejde. Rezervujte přímo na recepci.", TENDERS_CHANGED "Částky se změnily. Zkontrolujte je a potvrďte znovu."
 
 ### Deviations
 
@@ -312,6 +317,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V0 departs from §6.2: the default and the backfill are `{gateway,credit,pass,voucher}`, because credit landed its value first.
 - V0 departs from §6.2: `bts_app` keeps `UPDATE (customer_profile_id, updated_at)` on `product_discount_code_redemption`, because §9.3 moves a redemption on a merge. Nothing else on the row can change.
 - V0: ERD Choices landed as 103–111, after credit's 98–102.
+- D1 and D3 drawn for the customer (G-V5, G-V8): fixed voucher rows, no example in the code field. DV3 leaves out the base frame's "Kredit" tile order: pass tiles first, then credit, then the gateway, per the fixed tender order.
 
 ### Tradeoffs
 
@@ -322,3 +328,4 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 - G-V14, for V11: "Prodloužit ho můžete v účtu nebo na recepci" is untrue when the product has been archived, or is no longer sold in that place (§2.3: an archived product's membership runs out). The copy is binding, so it is drawn as written. Proposed: the second sentence is left out when the product is off sale, and names only the place it is sold in otherwise.
 - G-V12, for V2 and W1: §2.1 says a non-bookable activity has no resources, but no error is named for turning "Rezervuje se" off while the activity has courts. Not drawn, to avoid inventing behaviour. Proposed: 409 with the field's X tooltip, "Nejdřív odeberte kurty."
+- G-V8, for V3 and W3: `CodeCheckDto` tells the kind, so W3 can refuse a second code of the same kind client-side. If V3's `/booking/price` sees two of a kind it never arrives, since the body has one field per kind. Nothing needed unless V3 reads it otherwise.
