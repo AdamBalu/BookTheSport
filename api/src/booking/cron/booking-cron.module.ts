@@ -6,15 +6,26 @@ import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
+import { CheckInReasonsModule } from '../check-in/check-in-reasons.module'
+import { BookingCompletionService } from '../completion/booking-completion.service'
+import { BookingCompleteTask } from './booking-complete.task'
 import { BookingHoldsExpireTask } from './booking-holds-expire.task'
 
 /**
  * The root module of the booking cron tasks (ADR draft F): booted by `runTask` instead of `AppModule`, like
- * `PlatformCronModule`, with only what the sweep needs. `HoldExpiryService` takes the tenant `tx` as an argument and
- * injects nothing, so it is provided here and in `BookingModule` alike.
+ * `PlatformCronModule`, with only what the sweeps need. `HoldExpiryService` and `BookingCompletionService` take the
+ * tenant `tx` as an argument, so they are provided here and in `BookingModule` alike; the reasons module brings the
+ * settlement port.
  */
 @Module({
-  imports: [clsRootModule({ mountMiddleware: false }), PrismaModule, AppConfigModule, LoggingModule, TenancyModule],
-  providers: [HoldExpiryService, BookingHoldsExpireTask],
+  imports: [
+    clsRootModule({ mountMiddleware: false }),
+    PrismaModule,
+    AppConfigModule,
+    LoggingModule,
+    TenancyModule,
+    CheckInReasonsModule,
+  ],
+  providers: [HoldExpiryService, BookingHoldsExpireTask, BookingCompletionService, BookingCompleteTask],
 })
 export class BookingCronModule {}

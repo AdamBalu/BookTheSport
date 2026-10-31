@@ -29,6 +29,7 @@ import { CheckInController } from './check-in/check-in.controller'
 import { CheckInLookupService } from './check-in/check-in-lookup.service'
 import { CheckInReasonsModule } from './check-in/check-in-reasons.module'
 import { CheckInViewMapper } from './check-in/check-in-view.mapper'
+import { BookingCompletionService } from './completion/booking-completion.service'
 import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
 import { BookingFeesService } from './desk/booking-fees.service'
 import { BookingHoverMapper } from './desk/booking-hover.mapper'
@@ -87,6 +88,7 @@ import { WatchesService } from './watches/watches.service'
     CheckInController,
   ],
   providers: [
+    BookingCompletionService,
     BookingEligibilityService,
     CustomerBookingsReader,
     BookingCheckoutService,
@@ -125,6 +127,6 @@ import { WatchesService } from './watches/watches.service'
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).
-  exports: [CustomerBookingsReader, BookingTouch],
+  exports: [CustomerBookingsReader, BookingTouch, BookingCompletionService],
 })
 export class BookingModule {}
