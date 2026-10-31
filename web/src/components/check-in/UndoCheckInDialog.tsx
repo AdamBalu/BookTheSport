@@ -8,6 +8,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { useCheckInRefresh } from './useCheckInRefresh'
+import { useOncePerVersion } from './useOncePerVersion'
 
 import type { CheckInViewDto } from 'src/api/model'
 
@@ -36,6 +37,7 @@ export const UndoCheckInDialog = ({
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useCheckInRefresh()
+  const once = useOncePerVersion()
   const undo = useCheckInUndo({
     mutation: {
       onSettled: (view) => {
@@ -50,6 +52,7 @@ export const UndoCheckInDialog = ({
       title={t('checkIn.undo.title')}
       onSubmit={(event) => {
         event.preventDefault()
+        if (!once.claim(bookingId, expectedVersion)) return
         undo.mutate(
           { bookingId, data: { expectedVersion } },
           {
@@ -58,6 +61,7 @@ export const UndoCheckInDialog = ({
               onUndone(view)
             },
             onError: (error) => {
+              once.release()
               if (apiErrorCode(error) !== 'BOOKING_CHANGED')
                 enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
               onClose()

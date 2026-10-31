@@ -6,6 +6,7 @@ import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { useCheckInRefresh } from './useCheckInRefresh'
+import { useOncePerVersion } from './useOncePerVersion'
 
 import type { CheckInLookup, ShownCheckIn } from './useCheckInLookup'
 import type { CheckInBenefitCardDto } from 'src/api/model'
@@ -18,6 +19,7 @@ export const useCheckIn = (lookup: CheckInLookup, onDone?: () => void) => {
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useCheckInRefresh()
   const beat = useConfirmBeat()
+  const once = useOncePerVersion()
   const mutation = useCheckInCheckIn({
     mutation: {
       onSettled: (view, _error, { bookingId, data }) => {
@@ -36,6 +38,7 @@ export const useCheckIn = (lookup: CheckInLookup, onDone?: () => void) => {
       benefitCards: readonly CheckInBenefitCardDto[] = [],
     ) => {
       const { view, via } = shown
+      if (!once.claim(view.bookingId, view.version)) return
       const mine = lookup.beginWrite()
       mutation.mutate(
         {
@@ -56,6 +59,7 @@ export const useCheckIn = (lookup: CheckInLookup, onDone?: () => void) => {
             })
           },
           onError: (error) => {
+            once.release()
             if (!lookup.isCurrent(mine)) return
             const code = apiErrorCode(error)
             if (code === 'CHECK_IN_OFF') {

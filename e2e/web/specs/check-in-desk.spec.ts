@@ -303,12 +303,7 @@ test('a slow answer never brings back a booking the desk has moved on from (T8)'
   await expect(page.getByRole('button', { name: /Vojtěch Beneš/ })).toHaveAttribute('aria-current', 'true')
 })
 
-// BUG (medium, web): `CheckInResultView` guards the click with `write.done` only and the button's `loading` arrives with
-// the next render, so a double tap sends two requests. The first checks in; the second answers 409 BOOKING_CHANGED and
-// useCheckIn reloads with "Rezervace se mezitím změnila", in place of "Odbaveno", though nobody else changed anything.
-// Remove test.fail once one request goes out.
 test('a double tap on "Odbavit" checks in once and says "Odbaveno"', async ({ page, request }) => {
-  test.fail()
   const client = await receptionClient(request)
   await arrange(client, [K.k3])
   await openCheckIn(page)

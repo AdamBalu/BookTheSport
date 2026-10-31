@@ -162,6 +162,29 @@ describe('the check-in screen', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('sends one write for a double tap, whatever the render timing, and gives the version back when it fails', async () => {
+    const writes: CheckInDto[] = []
+    server.use(
+      noArrivals,
+      lookupHandler(() => checkInView()),
+      checkInHandler(() => (writes.length === 1 ? failure(500, 'INTERNAL') : checkedInView()), writes),
+    )
+    const user = userEvent.setup()
+    renderScreen()
+    await scan(QR)
+    const button = await checkInButton()
+    act(() => {
+      button.click()
+      button.click()
+    })
+    await waitFor(() => {
+      expect(writes).toHaveLength(1)
+    })
+    await user.click(await checkInButton())
+    expect(await screen.findByText(/^Checked in 18:02 · Petra/)).toBeVisible()
+    expect(writes).toHaveLength(2)
+  })
+
   it('finds a booking checked in by someone else as already checked in, with nothing to act on', async () => {
     server.use(
       noArrivals,
@@ -359,6 +382,29 @@ describe('the check-in screen', () => {
     expect(await screen.findByText('Check-in undone')).toBeVisible()
     expect(screen.getByText('No code')).toBeVisible()
     expect(await checkInButton()).toBeEnabled()
+  })
+
+  it('sends one undo for a double tap', async () => {
+    let undos = 0
+    server.use(
+      noArrivals,
+      lookupHandler(() => checkedInView({ via: 'manual' })),
+      undoHandler(() => {
+        undos += 1
+        return undos === 1 ? checkInView({ version: 6 }) : failure(409, 'BOOKING_CHANGED', ['6'])
+      }),
+    )
+    const user = userEvent.setup()
+    renderScreen(`/check-in?booking=${BOOKING_ID}`)
+    await user.click(await screen.findByRole('button', { name: 'Undo check-in' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Undo check-in?' })
+    const submit = within(dialog).getByRole('button', { name: 'Undo check-in' })
+    act(() => {
+      submit.click()
+      submit.click()
+    })
+    expect(await screen.findByText('Check-in undone')).toBeVisible()
+    expect(undos).toBe(1)
   })
 
   it('no longer offers the undo the next day', async () => {
