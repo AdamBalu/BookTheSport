@@ -13,16 +13,25 @@ const row = (key: string, all: string, students: string): RowValues => ({
   endMinute: 900,
   cells: { [ALL]: all, [STUDENTS]: students },
 })
-const fill = (rows: RowValues[], percent: number) =>
-  fillColumn(rows, { sourceId: ALL, groupId: STUDENTS, percent, locale: 'cs' }).map((entry) => entry.cells[STUDENTS])
+const fill = (rows: RowValues[], percent: number, currency = 'CZK') =>
+  fillColumn(rows, { sourceId: ALL, groupId: STUDENTS, percent, currency, locale: 'cs' }).map(
+    (entry) => entry.cells[STUDENTS],
+  )
 
 describe('price column fill', () => {
-  it('rounds to the whole unit', () => {
-    expect(discountedPrice(30000, 27)).toBe(21900)
-    expect(discountedPrice(24500, 90)).toBe(2500)
-    expect(discountedPrice(33300, 15)).toBe(28300)
-    expect(discountedPrice(25000, 1)).toBe(24800)
-    expect(discountedPrice(30000, 100)).toBe(0)
+  it('rounds a CZK price to whole koruna', () => {
+    expect(discountedPrice(30000, 27, 'CZK')).toBe(21900)
+    expect(discountedPrice(24500, 90, 'CZK')).toBe(2500)
+    expect(discountedPrice(33300, 15, 'CZK')).toBe(28300)
+    expect(discountedPrice(25000, 1, 'CZK')).toBe(24800)
+    expect(discountedPrice(30000, 100, 'CZK')).toBe(0)
+  })
+
+  it('rounds a EUR price to cents', () => {
+    expect(discountedPrice(350, 20, 'EUR')).toBe(280)
+    expect(discountedPrice(333, 15, 'EUR')).toBe(283)
+    expect(discountedPrice(30000, 100, 'EUR')).toBe(0)
+    expect(fill([row('a', '3,50', ''), row('b', '10', '')], 20, 'EUR')).toEqual(['2,80', '8'])
   })
 
   it('takes every row from the default price of that row and writes it as the field shows it', () => {

@@ -16,6 +16,9 @@ export const currencySymbol = (currency: string, locale: string) =>
     .formatToParts(0)
     .find((part) => part.type === 'currency')?.value ?? currency
 
+// What a computed price rounds to, in minor units: prices in CZK are whole koruna, in EUR whole cents.
+export const priceRoundingStep = (currency: string) => (currency === 'CZK' ? MINOR_PER_MAJOR : 1)
+
 // An amount typed as "50", "12,50" or "12.5" in minor units; null when it is not a non-negative amount.
 export const parseMoney = (text: string) => {
   const match = AMOUNT_PATTERN.exec(text.trim().replace(/\s/g, ''))

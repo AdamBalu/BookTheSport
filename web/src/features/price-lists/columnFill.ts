@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { MINOR_PER_MAJOR, moneyInput, parseMoney } from 'src/utils/money'
+import { moneyInput, parseMoney, priceRoundingStep } from 'src/utils/money'
 
 import type { RowValues } from './priceList.schema'
 
@@ -14,9 +14,11 @@ export const columnFillSchema = z.object({
 })
 export type ColumnFillValues = z.infer<typeof columnFillSchema>
 
-// A price less the percentage, rounded to the currency's whole unit (300 at −27 % is 219).
-export const discountedPrice = (minor: number, percent: number) =>
-  Math.round((minor * (WHOLE_PERCENT - percent)) / (WHOLE_PERCENT * MINOR_PER_MAJOR)) * MINOR_PER_MAJOR
+// A price less the percentage, rounded by the currency (CZK 300 at −27 % is 219, EUR 3,50 at −20 % is 2,80).
+export const discountedPrice = (minor: number, percent: number, currency: string) => {
+  const step = priceRoundingStep(currency)
+  return Math.round((minor * (WHOLE_PERCENT - percent)) / (WHOLE_PERCENT * step)) * step
+}
 
 const sourcePrice = (row: RowValues, sourceId: string) => parseMoney(row.cells[sourceId] ?? '')
 
@@ -32,11 +34,11 @@ export const columnFillReach = (rows: readonly RowValues[], sourceId: string, gr
 // The column's cells as ordinary typed prices; a row without a source price stays as it is.
 export const fillColumn = (
   rows: readonly RowValues[],
-  fill: { sourceId: string; groupId: string; percent: number; locale: string },
+  fill: { sourceId: string; groupId: string; percent: number; currency: string; locale: string },
 ): RowValues[] =>
   rows.map((row) => {
     const source = sourcePrice(row, fill.sourceId)
     if (source === null) return row
-    const price = moneyInput(discountedPrice(source, fill.percent), fill.locale)
+    const price = moneyInput(discountedPrice(source, fill.percent, fill.currency), fill.locale)
     return { ...row, cells: { ...row.cells, [fill.groupId]: price } }
   })

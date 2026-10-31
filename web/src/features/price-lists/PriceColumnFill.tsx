@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, Typography } from '@mui/material'
 
+import { useCentre } from 'src/centre/useCentre'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { ChevronDownIcon } from 'src/components/icons/icons'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
@@ -28,6 +29,7 @@ type PriceColumnFillProps = {
 // popover says how many before the admin confirms.
 export const PriceColumnFill = ({ control, setValue, rows, group, defaultGroup, disabled }: PriceColumnFillProps) => {
   const { t, i18n } = useTranslation()
+  const { currency } = useCentre()
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const { isSubmitted } = useFormState({ control })
   const form = useForm<ColumnFillValues>({
@@ -44,6 +46,7 @@ export const PriceColumnFill = ({ control, setValue, rows, group, defaultGroup, 
       sourceId: defaultGroup.id,
       groupId: group.id,
       percent: Number(percent),
+      currency,
       locale: i18n.language,
     })
     setValue('rows', filled, { shouldDirty: true, shouldValidate: isSubmitted })
