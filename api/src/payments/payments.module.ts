@@ -23,6 +23,9 @@ import { GatewayCredentialsModule } from './gateway-account/gateway-credentials.
 import { PaymentGatewayController } from './gateway-account/payment-gateway.controller'
 import { PaymentGatewayMapper } from './gateway-account/payment-gateway.mapper'
 import { PaymentGatewayService } from './gateway-account/payment-gateway.service'
+import { ManualRefundsService } from './refunds/manual-refunds.service'
+import { RefundMapper } from './refunds/refund.mapper'
+import { RefundsController } from './refunds/refunds.controller'
 
 /** The money routes (payments design §7). Domain modules never import it; it calls them. */
 @Module({
@@ -43,6 +46,7 @@ import { PaymentGatewayService } from './gateway-account/payment-gateway.service
     DeskPaymentsController,
     DuePartsController,
     PaymentGatewayController,
+    RefundsController,
     WalletController,
   ],
   providers: [
@@ -55,8 +59,10 @@ import { PaymentGatewayService } from './gateway-account/payment-gateway.service
     CreditMapper,
     DeskPaymentsMapper,
     DeskPaymentsService,
+    ManualRefundsService,
     PaymentGatewayMapper,
     PaymentGatewayService,
+    RefundMapper,
     WalletService,
     WriteOffService,
   ],

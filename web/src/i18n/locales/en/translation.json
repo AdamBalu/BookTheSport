@@ -390,6 +390,8 @@
     "CANCELLATION_NOT_ALLOWED": "This booking can no longer be cancelled online.",
     "FEE_CHANGED": "The cancellation fee has changed in the meantime.",
     "REFUND_UNAVAILABLE": "A paid booking can only be cancelled at the reception for now.",
+    "REFUND_REASON_REQUIRED": "Choose where the money goes and why.",
+    "REFUND_TOO_LARGE": "That is more than can still be refunded of this payment.",
     "WATCH_NOT_NEEDED": "This part of the day still has free times; book one directly.",
     "WATCH_LIMIT_REACHED": "You can watch at most 10 days at once. Add another once one of them has passed.",
     "INVALID_COURT_LIMIT": "A group's court count must be higher than the centre's default.",
@@ -2548,6 +2550,11 @@
         "created": "Payment recorded",
         "changed": "Payment change",
         "deleted": "Payment removal"
+      },
+      "Refund": {
+        "created": "Refund",
+        "changed": "Refund change",
+        "deleted": "Refund removal"
       },
       "BillingDocument": {
         "created": "Invoice issued",

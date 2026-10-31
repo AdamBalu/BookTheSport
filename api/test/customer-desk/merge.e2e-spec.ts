@@ -367,7 +367,7 @@ describe('MergeController', () => {
 
       const shown = await preview(fx.survivor, fx.duplicate).expect(200)
       expect(shown.headers['cache-control']).toBe('no-store')
-      const moves = { memberships: 2, notes: 1, bookings: 3, orders: 2, watches: 1, attendance: 0 }
+      const moves = { memberships: 2, notes: 1, bookings: 3, orders: 2, watches: 1, attendance: 0, creditMinor: 0 }
       expect(shown.body).toEqual({
         survivor: {
           id: fx.survivor,

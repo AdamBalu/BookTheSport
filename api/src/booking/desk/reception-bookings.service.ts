@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, DataAccessKind } from '../../../generated/prisma'
+import { ActorKind, DataAccessKind, RefundTarget } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
@@ -140,6 +140,8 @@ export class ReceptionBookingsService {
       tiers: row.cancellationPolicy.tiers,
       settledMinor,
     }
+    const noShow = noShowPreview(fees, strikes, viewer, now)
+    const cancel = staffCancelPreview(fees, free, strikes, viewer, now)
     return {
       viewer,
       settledMinor,
@@ -149,10 +151,29 @@ export class ReceptionBookingsService {
       outsideHours,
       previews: {
         move: moveBlockOf(fees, now),
-        noShow: noShowPreview(fees, strikes, viewer, now),
-        cancel: staffCancelPreview(fees, free, strikes, viewer, now),
+        noShow,
+        cancel,
+        refunds: {
+          noShow: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: noShow.refundMinor }),
+          cancel: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: cancel.refundMinor }),
+          creditAllowed: await this.creditAllowed(tx, row, Math.max(noShow.refundMinor, cancel.refundMinor)),
+        },
       },
     }
+  }
+
+  /**
+   * Whether a refund of the booking may go to credit (the dialogs' choice): only an anonymised customer's may not, so a
+   * panel with nothing to refund reads no further.
+   */
+  creditAllowed(tx: TenantTx, row: Pick<ReceptionBookingRow, 'id' | 'orderId'>, refundMinor: number): Promise<boolean> {
+    return this.settlement.canRefund(tx, {
+      orderId: row.orderId,
+      bookingId: row.id,
+      amountMinor: refundMinor,
+      target: RefundTarget.credit,
+      initiator: 'staff',
+    })
   }
 
   /** The court's open hours and closures on the booking's local date (staff audience: no horizon, nothing hidden). */

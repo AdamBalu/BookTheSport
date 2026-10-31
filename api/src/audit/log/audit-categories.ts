@@ -40,6 +40,7 @@ export const AUDIT_CATEGORIES: Record<AuditedEntity, AuditCategoryEnum> = {
   PaymentGatewayAccount: SETTINGS,
   CreditSettings: SETTINGS,
   Payment: MONEY,
+  Refund: MONEY,
   BillingDocument: MONEY,
   DuePartWriteOff: MONEY,
   CreditExpiryRestore: MONEY,

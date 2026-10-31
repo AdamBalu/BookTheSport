@@ -1,10 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsInt, IsUUID, Matches, Max, Min } from 'class-validator'
+import { Type } from 'class-transformer'
+import { IsInt, IsUUID, Matches, Max, Min, ValidateNested } from 'class-validator'
 
+import { RefundChoiceDto } from '../../common/dto/refund-choice.dto'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { BookingLineDto } from '../availability/booking-availability.dto'
+import { RefundTargetEnum } from '../rules/booking-rules.enum'
 import { BookingMoveBlockEnum } from './reception-booking.enum'
+import { RefundSplitDto } from './refund-split.dto'
 
 /** The longest window the api accepts at all (as the desk create); the activity's `maxMinutes` bounds it. */
 const MOVE_MINUTES_MAX = 480
@@ -47,6 +51,13 @@ export class MoveBookingDto extends MoveTargetDto {
   @IsInt()
   @Min(0)
   expectedVersion: number
+
+  /** Required when the preview's `refundMinor` is above 0 (400 `REFUND_REASON_REQUIRED`). */
+  @ApiProperty({ type: RefundChoiceDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => RefundChoiceDto)
+  refund?: RefundChoiceDto
 }
 
 /** Where the booking would go, in the centre's calendar (minutes of the local date; 1440 = the next midnight). */
@@ -105,9 +116,21 @@ export class MovePreviewDto {
   @ApiProperty({ type: 'integer' })
   outstandingAfterMinor: number
 
-  /** What was settled above the new price: a refund (v1: 409 `REFUND_UNAVAILABLE`). */
+  /** What was settled above the new price: a refund. */
   @ApiProperty({ type: 'integer' })
   refundMinor: number
+
+  /** `refundMinor` by the tender of the money behind it. */
+  @ApiProperty({ type: RefundSplitDto })
+  refundSplit: RefundSplitDto
+
+  /** The policy's target, the dialog's default. */
+  @ApiProperty({ enum: RefundTargetEnum, enumName: 'RefundTarget' })
+  refundTarget: RefundTargetEnum
+
+  /** The refund may go to credit: false for an anonymised customer, a balance nobody could use. */
+  @ApiProperty()
+  refundCreditAllowed: boolean
 
   /** The viewer may refund (centre admin or the Refund permission), whatever the amount. */
   @ApiProperty()

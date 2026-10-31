@@ -1,11 +1,13 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKINGS_PATH, CANCEL_PATH, MY_BOOKINGS_PATH } from '../../src/booking/config'
 import { fromLocalDate } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
@@ -340,7 +342,7 @@ describe('MyBookingsController — cancellation', () => {
     }
   })
 
-  it('refuses a paid booking whose cancellation would refund (409 REFUND_UNAVAILABLE), previewing it (BKG-6)', async () => {
+  it('refunds a paid booking to credit, and refuses with the centre holding no company to document it (BKG-6)', async () => {
     freezeDate(before(10))
     // The seeded case (design §10): paid 400 Kč, 10 h before → fee 200 Kč (50 %), refund 200 Kč to credit.
     const { bookingId } = await onJih(async (tx) => {
@@ -398,6 +400,30 @@ describe('MyBookingsController — cancellation', () => {
       message: 'This booking was paid, and refunds are not available online yet; cancel it at the reception.',
     })
     expect((await stored(bookingId)).status).toBe('confirmed_paid')
+
+    // The same booking once the company exists: the fee stays, the rest is credit, the order owes nothing.
+    await seedDefaultNumberSeries(db)
+    const company = {
+      legalName: 'Sportcentrum s.r.o.',
+      ico: '87654321',
+      addressLines: ['Hlavní 1'],
+      country: 'CZ' as const,
+    }
+    await onJih((tx) => tx.centreCompany.create({ data: { centreId: JIH, ...company } }))
+    try {
+      const open = await detail('test-customer', bookingId).expect(200)
+      expect(open.body.cancellation).toEqual(
+        expect.objectContaining({ allowed: true, reason: null, refundMinor: 20000 }),
+      )
+      const before = await onJih((tx) => creditBalance(tx as never, PEOPLE_IDS.jihCustomer))
+      await cancel('test-customer', bookingId, { expectedFeeMinor: 20000 }).expect(200)
+      expect((await stored(bookingId)).status).toBe('cancelled')
+      expect((await onJih((tx) => creditBalance(tx as never, PEOPLE_IDS.jihCustomer))) - before).toBe(20000)
+      const after = await detail('test-customer', bookingId).expect(200)
+      expect(after.body.payment).toEqual(expect.objectContaining({ settledMinor: 20000, outstandingMinor: 0 }))
+    } finally {
+      await onJih((tx) => tx.centreCompany.delete({ where: { centreId: JIH } }))
+    }
   })
 
   it('refuses a hold, a started and a cancelled booking (409 CANCELLATION_NOT_ALLOWED)', async () => {

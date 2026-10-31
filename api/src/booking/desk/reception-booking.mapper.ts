@@ -15,6 +15,7 @@ import {
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
+import { RefundSplit } from '../../sales/settlement/settlement.port'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
 import { effectiveStatus } from '../bookings/booking-status'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
@@ -121,6 +122,8 @@ export interface ReceptionPreviews {
   move: MoveBlock | null
   noShow: NoShowPreview
   cancel: StaffCancelPreview
+  /** What each refund is made of, read from the settlement (payments design §4). */
+  refunds: { noShow: RefundSplit; cancel: RefundSplit; creditAllowed: boolean }
 }
 
 export interface ReceptionBookingExtra {
@@ -292,8 +295,8 @@ export class ReceptionBookingMapper {
       customerDebtMinor: extra.owedMinor,
       actions: {
         move: { allowed: previews.move === null, reason: previews.move === null ? null : MOVE_BLOCKS[previews.move] },
-        noShow: this.mapNoShowToDto(previews.noShow),
-        cancel: this.mapStaffCancelToDto(previews.cancel, row.cancellationPolicy.refundTarget),
+        noShow: this.mapNoShowToDto(previews, row.cancellationPolicy.refundTarget),
+        cancel: this.mapStaffCancelToDto(previews, row.cancellationPolicy.refundTarget),
         checkIn: { allowed: checkIn.allowed, reason: checkIn.reason && CHECK_IN_REFUSALS[checkIn.reason] },
         undoCheckIn: { allowed: undoState(row, extra.timezone, extra.now).allowed },
       },
@@ -301,20 +304,30 @@ export class ReceptionBookingMapper {
     }
   }
 
-  private mapNoShowToDto(preview: NoShowPreview): NoShowPreviewDto {
-    const { reason, feeKind, strike, ...amounts } = preview
+  /** The policy's target as the DTO spells it, for the move preview too. */
+  mapRefundTarget(target: RefundTarget): RefundTargetEnum {
+    return REFUND_TARGETS[target]
+  }
+
+  private mapNoShowToDto(previews: ReceptionPreviews, refundTarget: RefundTarget): NoShowPreviewDto {
+    const { reason, feeKind, strike, ...amounts } = previews.noShow
     return {
       ...amounts,
       reason: reason === null ? null : NO_SHOW_BLOCKS[reason],
       feeKind: FEE_KINDS[feeKind],
+      refundSplit: previews.refunds.noShow,
+      refundTarget: REFUND_TARGETS[refundTarget],
+      refundCreditAllowed: previews.refunds.creditAllowed,
       strike: { ...strike },
     }
   }
 
-  private mapStaffCancelToDto(preview: StaffCancelPreview, refundTarget: RefundTarget): StaffCancelPreviewDto {
-    const { reason, free, strike, ...amounts } = preview
+  private mapStaffCancelToDto(previews: ReceptionPreviews, refundTarget: RefundTarget): StaffCancelPreviewDto {
+    const { reason, free, strike, ...amounts } = previews.cancel
     return {
       ...amounts,
+      refundSplit: previews.refunds.cancel,
+      refundCreditAllowed: previews.refunds.creditAllowed,
       reason: reason === null ? null : CANCEL_BLOCKS[reason],
       free: free === null ? null : FREE_REASONS[free],
       refundTarget: REFUND_TARGETS[refundTarget],

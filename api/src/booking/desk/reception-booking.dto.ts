@@ -20,6 +20,7 @@ import {
   StaffCancelBlockEnum,
   StaffCancelFreeEnum,
 } from './reception-booking.enum'
+import { RefundSplitDto } from './refund-split.dto'
 
 /** The booker as reception sees them (design §4.2): the self person's name, the phone, whether they have an account. */
 export class ReceptionCustomerDto {
@@ -133,6 +134,18 @@ export class NoShowPreviewDto {
   @ApiProperty({ type: 'integer' })
   refundMinor: number
 
+  /** `refundMinor` by the tender of the money behind it. */
+  @ApiProperty({ type: RefundSplitDto })
+  refundSplit: RefundSplitDto
+
+  /** The policy's target, the dialog's default. */
+  @ApiProperty({ enum: RefundTargetEnum, enumName: 'RefundTarget' })
+  refundTarget: RefundTargetEnum
+
+  /** The refund may go to credit: false for an anonymised customer, a balance nobody could use. */
+  @ApiProperty()
+  refundCreditAllowed: boolean
+
   /** The viewer may refund (centre admin or the Refund permission). */
   @ApiProperty()
   refundAllowed: boolean
@@ -170,8 +183,16 @@ export class StaffCancelPreviewDto {
   @ApiProperty({ type: 'integer' })
   refundMinor: number
 
+  /** `refundMinor` by the tender of the money behind it. */
+  @ApiProperty({ type: RefundSplitDto })
+  refundSplit: RefundSplitDto
+
   @ApiProperty({ enum: RefundTargetEnum, enumName: 'RefundTarget' })
   refundTarget: RefundTargetEnum
+
+  /** The refund may go to credit: false for an anonymised customer, a balance nobody could use. */
+  @ApiProperty()
+  refundCreditAllowed: boolean
 
   /** The viewer may refund (centre admin or the Refund permission). */
   @ApiProperty()

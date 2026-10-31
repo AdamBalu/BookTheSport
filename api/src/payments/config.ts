@@ -23,3 +23,7 @@ export const WALLET_ENTRIES_PATH = 'entries'
 export const CREDIT_CUSTOMER_PARAM = 'customerId'
 export const CUSTOMER_CREDIT_PATH = `:${CREDIT_CUSTOMER_PARAM}/credit`
 export const CUSTOMER_CREDIT_ENTRIES_PATH = `${CUSTOMER_CREDIT_PATH}/entries`
+
+// Refunds (payments design §4).
+export const PAYMENTS_PATH = 'payments'
+export const PAYMENT_REFUNDS_PATH = 'refunds'

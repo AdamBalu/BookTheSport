@@ -10,13 +10,14 @@ import {
   NotificationKind,
   OrderLineKind,
   Prisma,
+  RefundReason,
   RefundTarget,
 } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { outboxRow } from '../../notifications/outbox'
 import { OrdersService, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
-import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
+import { RefundChoice, RefundRequest, SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { effectiveStatus } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { BookingCaller } from '../me/booking-caller.service'
@@ -82,7 +83,8 @@ type EndedRow = Pick<
 export interface CancelCoreInput {
   feeMinor: number
   refundMinor: number
-  refundTarget: RefundTarget
+  /** Where the refund goes and why; null when nothing goes back. */
+  refund: RefundChoice | null
   /** `SETTLEMENT.settledByBooking` of the booking: what covers the fee before it becomes debt. */
   settledMinor: number
   /** BKG-7: whether the cancellation counts towards the late-cancel limit. */
@@ -92,7 +94,7 @@ export interface CancelCoreInput {
   reason: 'closure' | 'outside_hours' | null
   /** The fee the centre admin waived (a `fee_waived` event when above 0). */
   waivedFeeMinor: number
-  actor: { kind: typeof ActorKind.customer | typeof ActorKind.staff; accountId: string }
+  actor: { kind: typeof ActorKind.customer | typeof ActorKind.staff; accountId: string; staffId: string | null }
   /** The booker, told by the `booking_cancelled` row. */
   recipient: { profileId: string; language: Language }
   timezone: string
@@ -114,7 +116,7 @@ export const feeChanged = (feeMinor: number) =>
     [String(feeMinor)],
   )
 
-/** A refund the settlement cannot make (v1): online the customer is sent to the desk. */
+/** A refund the settlement cannot make: online the customer is sent to the desk, where cash can change hands. */
 const refundRefusal = (actor: CancelCoreInput['actor']['kind']): string =>
   actor === ActorKind.customer
     ? 'This booking was paid, and refunds are not available online yet; cancel it at the reception.'
@@ -122,8 +124,8 @@ const refundRefusal = (actor: CancelCoreInput['actor']['kind']): string =>
 
 /**
  * A customer's own cancellation (design §5.3, BKG-6, BKG-7, BKG-13, ADR draft D). The fee comes from the booking's own
- * policy version at `now` and must equal the fee the customer was shown (409 `FEE_CHANGED`); a refund needs the
- * settlement port (v1: 409 `REFUND_UNAVAILABLE`). A fee above 0 is a fee line, a `fee` due part for what was not
+ * policy version at `now` and must equal the fee the customer was shown (409 `FEE_CHANGED`); a refund goes through the
+ * settlement port (409 `REFUND_UNAVAILABLE` for money a web page cannot hand back). A fee above 0 is a fee line, a `fee` due part for what was not
  * settled (debt that blocks online booking) and a strike on the event. A plain injectable over the caller's `tx`.
  */
 @Injectable()
@@ -157,6 +159,7 @@ export class CancellationService {
         bookingId: row.id,
         amountMinor: refundMinor,
         target: policy.refundTarget,
+        initiator: 'customer',
       }))
     )
       reason = 'refund_unavailable'
@@ -198,13 +201,13 @@ export class CancellationService {
     await this.cancelCore(tx, row, {
       feeMinor,
       refundMinor,
-      refundTarget: preview.refundTarget,
+      refund: { target: preview.refundTarget, reason: RefundReason.customer_cancelled, note: null },
       settledMinor: settled,
       strike: feeMinor > 0,
       tierBeforeStartMinutes: preview.tierBeforeStartMinutes,
       reason: null,
       waivedFeeMinor: 0,
-      actor: { kind: ActorKind.customer, accountId: caller.accountId },
+      actor: { kind: ActorKind.customer, accountId: caller.accountId, staffId: null },
       recipient: { profileId: caller.profileId, language: caller.language },
       timezone: input.timezone,
       now,
@@ -226,7 +229,13 @@ export class CancellationService {
     await this.refund(
       tx,
       row,
-      { amountMinor: refundMinor, target: input.refundTarget },
+      refundMinor,
+      input.refund,
+      {
+        initiator: input.actor.kind === ActorKind.customer ? 'customer' : 'staff',
+        staffId: input.actor.staffId,
+        updatedBy,
+      },
       refundRefusal(input.actor.kind),
     )
     const feeDuePartId =
@@ -282,6 +291,7 @@ export class CancellationService {
       refundMinor,
       feeDuePartId,
     })
+    await this.refundDocuments(tx, row, refundMinor)
   }
 
   /**
@@ -312,19 +322,33 @@ export class CancellationService {
   }
 
   /**
-   * Only after the guarded update won: a refund is never asked for an end that loses (refused → rollback). v1's
-   * settlement refunds nothing (409 `REFUND_UNAVAILABLE` with `message`).
+   * Only after the guarded update won: a refund is never asked for an end that loses (refused → rollback). What the
+   * settlement cannot serve is 409 `REFUND_UNAVAILABLE` with `message`.
    */
   async refund(
     tx: TenantTx,
     row: Pick<EndedRow, 'id' | 'orderId'>,
-    req: { amountMinor: number; target: RefundTarget },
+    amountMinor: number,
+    choice: RefundChoice | null,
+    who: Pick<RefundRequest, 'initiator' | 'staffId' | 'updatedBy'>,
     message: string,
   ): Promise<void> {
-    if (req.amountMinor <= 0) return
-    const refunded = await this.settlement.refund(tx, { orderId: row.orderId, bookingId: row.id, ...req })
+    if (amountMinor <= 0) return
+    if (choice === null) throw new Error('A refund above 0 says where it goes.')
+    const refunded = await this.settlement.refund(tx, {
+      orderId: row.orderId,
+      bookingId: row.id,
+      amountMinor,
+      ...choice,
+      ...who,
+    })
     if (refunded === 'unsupported')
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.REFUND_UNAVAILABLE, message)
+  }
+
+  /** Call last: a credit note takes its number, whose row stays locked until commit (payments design §6). */
+  async refundDocuments(tx: TenantTx, row: Pick<EndedRow, 'id' | 'orderId'>, refundMinor: number): Promise<void> {
+    if (refundMinor > 0) await this.settlement.issueRefundDocuments(tx, { orderId: row.orderId, bookingId: row.id })
   }
 
   /**

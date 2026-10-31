@@ -7694,6 +7694,89 @@
         ]
       }
     },
+    "/payments/{paymentId}/refunds": {
+      "post": {
+        "operationId": "Refunds_create",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefundDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/me/wallet": {
       "get": {
         "operationId": "Wallet_getWallet",
@@ -11434,6 +11517,9 @@
           "Payment.created",
           "Payment.changed",
           "Payment.deleted",
+          "Refund.created",
+          "Refund.changed",
+          "Refund.deleted",
           "BillingDocument.created",
           "BillingDocument.changed",
           "BillingDocument.deleted",
@@ -11796,6 +11882,8 @@
           "CANCELLATION_NOT_ALLOWED",
           "FEE_CHANGED",
           "REFUND_UNAVAILABLE",
+          "REFUND_REASON_REQUIRED",
+          "REFUND_TOO_LARGE",
           "REFUND_TARGET_UNAVAILABLE",
           "INVALID_CANCELLATION_TIERS",
           "INVALID_COURT_LIMIT",
@@ -15080,6 +15168,25 @@
           "not_active"
         ]
       },
+      "RefundSplitDto": {
+        "type": "object",
+        "properties": {
+          "gatewayMinor": {
+            "type": "integer"
+          },
+          "cashMinor": {
+            "type": "integer"
+          },
+          "terminalMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gatewayMinor",
+          "cashMinor",
+          "terminalMinor"
+        ]
+      },
       "StrikePreviewDto": {
         "type": "object",
         "properties": {
@@ -15140,6 +15247,19 @@
           "refundMinor": {
             "type": "integer"
           },
+          "refundSplit": {
+            "$ref": "#/components/schemas/RefundSplitDto"
+          },
+          "refundTarget": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "refundCreditAllowed": {
+            "type": "boolean"
+          },
           "refundAllowed": {
             "type": "boolean"
           },
@@ -15155,6 +15275,9 @@
           "feeMinor",
           "debtMinor",
           "refundMinor",
+          "refundSplit",
+          "refundTarget",
+          "refundCreditAllowed",
           "refundAllowed",
           "strike"
         ]
@@ -15211,12 +15334,18 @@
           "refundMinor": {
             "type": "integer"
           },
+          "refundSplit": {
+            "$ref": "#/components/schemas/RefundSplitDto"
+          },
           "refundTarget": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/RefundTarget"
               }
             ]
+          },
+          "refundCreditAllowed": {
+            "type": "boolean"
           },
           "refundAllowed": {
             "type": "boolean"
@@ -15234,7 +15363,9 @@
           "waivable",
           "debtMinor",
           "refundMinor",
+          "refundSplit",
           "refundTarget",
+          "refundCreditAllowed",
           "refundAllowed",
           "strike"
         ]
@@ -16576,6 +16707,19 @@
           "refundMinor": {
             "type": "integer"
           },
+          "refundSplit": {
+            "$ref": "#/components/schemas/RefundSplitDto"
+          },
+          "refundTarget": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "refundCreditAllowed": {
+            "type": "boolean"
+          },
           "refundAllowed": {
             "type": "boolean"
           },
@@ -16602,10 +16746,51 @@
           "settledMinor",
           "outstandingAfterMinor",
           "refundMinor",
+          "refundSplit",
+          "refundTarget",
+          "refundCreditAllowed",
           "refundAllowed",
           "lines",
           "fingerprint",
           "slotFree"
+        ]
+      },
+      "StaffRefundReason": {
+        "type": "string",
+        "enum": [
+          "closure",
+          "customer_request",
+          "service_problem",
+          "price_change",
+          "recording_error",
+          "other"
+        ]
+      },
+      "RefundChoiceDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRefundReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "target",
+          "reason"
         ]
       },
       "MoveBookingDto": {
@@ -16631,6 +16816,9 @@
           "expectedVersion": {
             "type": "integer",
             "minimum": 0
+          },
+          "refund": {
+            "$ref": "#/components/schemas/RefundChoiceDto"
           }
         },
         "required": [
@@ -16651,6 +16839,9 @@
           "expectedVersion": {
             "type": "integer",
             "minimum": 0
+          },
+          "refund": {
+            "$ref": "#/components/schemas/RefundChoiceDto"
           }
         },
         "required": [
@@ -16669,6 +16860,9 @@
           "expectedVersion": {
             "type": "integer",
             "minimum": 0
+          },
+          "refund": {
+            "$ref": "#/components/schemas/RefundChoiceDto"
           },
           "waiveFee": {
             "type": "boolean",
@@ -21898,15 +22092,15 @@
           "hasNote": {
             "type": "boolean"
           },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
           "at": {
             "format": "date-time",
             "type": "string"
           },
           "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
             "type": "string",
             "nullable": true
           }
@@ -21920,9 +22114,9 @@
           "status",
           "reason",
           "hasNote",
-          "note",
           "at",
-          "staffName"
+          "staffName",
+          "note"
         ]
       },
       "DeskPaymentDto": {
@@ -22185,6 +22379,112 @@
         "required": [
           "ok",
           "methods"
+        ]
+      },
+      "CreateRefundDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRefundReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "target",
+          "reason",
+          "clientRequestId",
+          "amountMinor"
+        ]
+      },
+      "RefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStatus"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
+          },
+          "hasNote": {
+            "type": "boolean"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "amountMinor",
+          "target",
+          "tender",
+          "status",
+          "reason",
+          "hasNote",
+          "at",
+          "staffName"
         ]
       },
       "WalletTopUpDto": {

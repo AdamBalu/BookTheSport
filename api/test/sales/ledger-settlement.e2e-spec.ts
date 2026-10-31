@@ -625,13 +625,14 @@ describe('LedgerSettlement (payments T1)', () => {
   })
 
   describe('credit and refunds', () => {
-    it('reads no credit without an account; a refund above 0 stays unsupported until refunds land, for credit too', async () => {
+    it('reads no credit without an account; money no payment backs stays unsupported, for credit too (I14)', async () => {
       const { orderId, bookingId } = await f.confirmedBooking(21, 9, courtTime)
       await f.inJih(async (tx) => {
         expect(await settlement.creditBalance(tx, PEOPLE_IDS.jihCustomer)).toBe(0)
-        const ask = { orderId, bookingId, target: 'credit' as const }
-        expect(await settlement.refund(tx, { ...ask, amountMinor: 1 })).toBe('unsupported')
-        expect(await settlement.refund(tx, { ...ask, amountMinor: 0 })).toBe('done')
+        const ask = { orderId, bookingId, target: 'credit' as const, initiator: 'staff' as const }
+        const req = { ...ask, reason: 'closure' as const, note: null, staffId: null, updatedBy: null }
+        expect(await settlement.refund(tx, { ...req, amountMinor: 1 })).toBe('unsupported')
+        expect(await settlement.refund(tx, { ...req, amountMinor: 0 })).toBe('done')
         expect([
           await settlement.canRefund(tx, { ...ask, amountMinor: 1 }),
           await settlement.canRefund(tx, { ...ask, amountMinor: 0 }),

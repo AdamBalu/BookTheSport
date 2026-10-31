@@ -17,10 +17,11 @@ import {
   ValidateNested,
 } from 'class-validator'
 
-import { PaymentStatus, RefundReason, RefundStatus, RefundTarget, Tender } from '../../../generated/prisma'
+import { PaymentStatus, Tender } from '../../../generated/prisma'
 import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
+import { RefundDto } from '../refunds/refunds.dto'
 import { DeskTenderEnum, DueKindEnum, WriteOffReasonEnum } from './desk-payments.enum'
 
 const ITEMS_MAX = 50
@@ -251,40 +252,10 @@ export class OpenItemDto extends DeskDueItemDto {
   dueAt: Date
 }
 
-export class DeskRefundDto {
-  @ApiProperty({ format: 'uuid' })
-  id: string
-
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  paymentId: string | null
-
-  @ApiProperty({ type: 'integer' })
-  amountMinor: number
-
-  @ApiProperty({ enum: RefundTarget, enumName: 'RefundTarget' })
-  target: RefundTarget
-
-  @ApiProperty({ enum: Tender, enumName: 'Tender', nullable: true })
-  tender: Tender | null
-
-  @ApiProperty({ enum: RefundStatus, enumName: 'RefundStatus' })
-  status: RefundStatus
-
-  @ApiProperty({ enum: RefundReason, enumName: 'RefundReason' })
-  reason: RefundReason
-
-  @ApiProperty()
-  hasNote: boolean
-
+export class DeskRefundDto extends RefundDto {
   /** Only to staff who may refund (payments design §4). */
   @ApiProperty({ type: String, nullable: true })
   note: string | null
-
-  @ApiProperty()
-  at: Date
-
-  @ApiProperty({ type: String, nullable: true })
-  staffName: string | null
 }
 
 export class DeskPaymentPartDto {

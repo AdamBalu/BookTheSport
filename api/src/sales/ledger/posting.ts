@@ -222,6 +222,45 @@ export function writeOffEntries(
   ])
 }
 
+/**
+ * A refund (payments design §2.3, plan P13): Dr the order where it was settled, Cr where it goes. `roundingMinor` is the
+ * sum handed back minus the order money, so a cash refund rounded up is Dr `cash_rounding`, and refunding a rounded
+ * payment whole nets that account to zero.
+ */
+export function refundEntries(
+  refund: {
+    orderId: string
+    bookingId: string | null
+    amountMinor: number
+    shares: readonly { orderDuePartId: string; amountMinor: number }[]
+  },
+  to: { tender: Tender } | { creditProfileId: string },
+  roundingMinor: number,
+): EntryDraft[] {
+  const account: AccountRef =
+    'tender' in to
+      ? { kind: 'system', system: tenderPosting(to.tender).account }
+      : { kind: 'customer_credit', profileId: to.creditProfileId }
+  return [
+    ...refund.shares.map((share): EntryDraft => ({
+      account: { kind: 'order', orderId: refund.orderId },
+      amountMinor: share.amountMinor,
+      orderDuePartId: share.orderDuePartId,
+      ...(refund.bookingId === null ? {} : { bookingId: refund.bookingId }),
+    })),
+    { account, amountMinor: 0 - refund.amountMinor - roundingMinor },
+    { account: { kind: 'system', system: LedgerAccountKind.cash_rounding }, amountMinor: roundingMinor },
+  ]
+}
+
+/** A merge moves a duplicate's credit to the survivor (payments design §7.5): Dr the one, Cr the other. */
+export function creditMoveEntries(fromProfileId: string, toProfileId: string, amountMinor: number): EntryDraft[] {
+  return [
+    { account: { kind: 'customer_credit', profileId: fromProfileId }, amountMinor },
+    { account: { kind: 'customer_credit', profileId: toProfileId }, amountMinor: 0 - amountMinor },
+  ]
+}
+
 /** Versioned accounts (payments design §2.1, ERD Choice 89): only what one customer or order owns. */
 const VERSIONED: readonly LedgerAccountKind[] = [
   LedgerAccountKind.order,

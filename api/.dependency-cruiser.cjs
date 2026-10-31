@@ -338,6 +338,14 @@ module.exports = {
       to: { path: '^src/booking/merge/booking-profile-merge\\.ts$' },
     },
     {
+      name: 'ledger-merge-step-binding',
+      comment:
+        'payments design §7.5, plan P6: the ledger merge step is listed in the one fixed PROFILE_MERGE_STEPS array of profile-merge.module.ts, which imports its class file and no other file of the ledger.',
+      severity: 'error',
+      from: { path: '^src/customer-desk/(?!merge/profile-merge\\.module\\.ts$)' },
+      to: { path: '^src/sales/ledger/ledger-profile-merge\\.ts$' },
+    },
+    {
       name: 'customer-desk-public-surface',
       comment:
         'customers design §9: outside src/customer-desk/ only the module (AppModule) and the merge step port (the steps later cards add) are reachable.',
@@ -358,19 +366,19 @@ module.exports = {
       comment:
         'customers design §7.3: a merge step injects nothing (the transaction is an argument) and imports only the port, the booking status helpers and the client type, so no module cycle forms.',
       severity: 'error',
-      from: { path: '^src/booking/merge/booking-profile-merge\\.ts$' },
+      from: { path: '^src/(booking/merge/booking-profile-merge|sales/ledger/ledger-profile-merge)\\.ts$' },
       to: {
-        path: '^(node_modules/@nestjs/|src/(?!(customer-desk/merge/profile-merge\\.port|booking/bookings/booking-status|prisma/prisma\\.client)\\.ts$))',
+        path: '^(node_modules/@nestjs/|src/(?!(customer-desk/merge/profile-merge\\.port|booking/bookings/booking-status|prisma/prisma\\.client|sales/ledger/(posting|balances))\\.ts$))',
       },
     },
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the credit service and rules, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the refunds, the credit service and rules, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3), but the merge module lists the ledger merge step (ledger-merge-step-binding).',
       severity: 'error',
-      from: { path: '^src/(?!sales/)' },
+      from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-rules))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-rules))\\.ts$)',
       },
     },
     {
@@ -386,7 +394,7 @@ module.exports = {
       comment:
         'payments design §8, plan P6: outside src/sales/ the ledger is its service, the pure cash rounding and the pure product postings (passes design §11); balances and the posting stay inside.',
       severity: 'error',
-      from: { path: '^src/(?!sales/)' },
+      from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding|product-postings)\\.ts$)' },
     },
     {

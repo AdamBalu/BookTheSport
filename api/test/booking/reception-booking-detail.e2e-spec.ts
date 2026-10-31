@@ -37,6 +37,9 @@ const NOT_STARTED = {
   feeMinor: 0,
   debtMinor: 0,
   refundMinor: 0,
+  refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 },
+  refundTarget: 'credit',
+  refundCreditAllowed: true,
   refundAllowed: false,
   strike: NO_STRIKE,
 }
@@ -49,7 +52,9 @@ const CANCEL_FREE = {
   waivable: false,
   debtMinor: 0,
   refundMinor: 0,
+  refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 },
   refundTarget: 'credit',
+  refundCreditAllowed: true,
   refundAllowed: false,
   strike: NO_STRIKE,
 }
@@ -221,6 +226,9 @@ describe('ReceptionBookingsController', () => {
           reason: null,
           feeValue: 0,
           refundMinor: 30_000,
+          // This suite's centre has no company, so a refund cannot be documented and credit is not offered.
+          refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 30_000 },
+          refundCreditAllowed: false,
           strike: ADDS_STRIKE,
         })
         await onJih((tx) =>
@@ -237,6 +245,8 @@ describe('ReceptionBookingsController', () => {
           feeKind: 'fixed',
           feeMinor: 10_000,
           refundMinor: 20_000,
+          refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 20_000 },
+          refundCreditAllowed: false,
           strike: ADDS_STRIKE,
         }
         expect((await panel(bookingId)).actions.noShow).toEqual(fixed)

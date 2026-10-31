@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ActorKind, BookingEventKind, BookingStatus, OrderLineKind, Prisma } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
+import { assertMayRefund } from '../../auth/authorization/staff-permissions'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
@@ -16,6 +17,7 @@ import { bookingChangedNow, readLockedBooking } from './booking-version'
 import { ReceptionBookingDto } from './reception-booking.dto'
 import { RECEPTION_BOOKING_SELECT } from './reception-booking.mapper'
 import { BookingPreviews, ReceptionBookingsService } from './reception-bookings.service'
+import { refundChoiceOf } from './refund-choice'
 
 /** The panel's read of the booking plus what the cancellation core writes (`EndedRow`). */
 const FEES_SELECT = { ...RECEPTION_BOOKING_SELECT, centreId: true, resourceId: true } satisfies Prisma.BookingSelect
@@ -31,7 +33,6 @@ interface FeeAction extends BookingPreviews {
 }
 
 const forbidden = (message: string) => new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, message)
-const mayNotRefund = () => forbidden('A refund needs the Refund permission.')
 
 /**
  * No-show and staff cancellation at the desk (reception-calendar design §2.5, §8.5; BKG-9, BKG-6, BKG-13, BKG-7,
@@ -54,7 +55,7 @@ export class BookingFeesService {
   /**
    * `POST /reception/bookings/:bookingId/no-show`: a confirmed or completed booking once it has started, no upper bound.
    * The no-show tier's fee (a fee line and a `fee` part for what the settlement does not cover), a refund of the rest of
-   * the settled amount (Refund permission; v1 409 `REFUND_UNAVAILABLE`) and always a strike, even at 0 % (BKG-9). No
+   * the settled amount (Refund permission, `body.refund`) and always a strike, even at 0 % (BKG-9). No
    * e-mail and no watch rows: the time has already been played or lost.
    */
   @Transactional()
@@ -72,13 +73,16 @@ export class BookingFeesService {
       )
     const { feeMinor, refundMinor } = preview
     if (feeMinor !== body.expectedFeeMinor) throw feeChanged(feeMinor)
-    if (refundMinor > 0 && !preview.refundAllowed) throw mayNotRefund()
+    if (refundMinor > 0) assertMayRefund(this.staff())
+    const refund = refundChoiceOf(refundMinor, body.refund)
 
     await this.cancellation.end(tx, row, BookingStatus.no_show, updatedBy, () => bookingChangedNow(tx, bookingId))
     await this.cancellation.refund(
       tx,
       row,
-      { amountMinor: refundMinor, target: row.cancellationPolicy.refundTarget },
+      refundMinor,
+      refund,
+      { initiator: 'staff', staffId: this.staff().staffMemberId, updatedBy },
       'This booking was paid, and refunds are not available yet.',
     )
     const feeDuePartId =
@@ -112,6 +116,7 @@ export class BookingFeesService {
       refundMinor,
       feeDuePartId,
     })
+    await this.cancellation.refundDocuments(tx, row, refundMinor)
     return this.panels.panel(tx, bookingId, now)
   }
 
@@ -138,7 +143,8 @@ export class BookingFeesService {
     const waivedFeeMinor = waive ? preview.feeMinor : 0
     const feeMinor = preview.feeMinor - waivedFeeMinor
     const refundMinor = Math.max(0, settledMinor - feeMinor)
-    if (refundMinor > 0 && !preview.refundAllowed) throw mayNotRefund()
+    if (refundMinor > 0) assertMayRefund(this.staff())
+    const refund = refundChoiceOf(refundMinor, body.refund)
 
     const booker = await tx.customerProfile.findUniqueOrThrow({
       where: { id: row.bookerProfileId },
@@ -147,13 +153,13 @@ export class BookingFeesService {
     await this.cancellation.cancelCore(tx, row, {
       feeMinor,
       refundMinor,
-      refundTarget: row.cancellationPolicy.refundTarget,
+      refund,
       settledMinor,
       strike: feeMinor > 0,
       tierBeforeStartMinutes: preview.tierBeforeStartMinutes,
       reason: preview.free,
       waivedFeeMinor,
-      actor: { kind: ActorKind.staff, accountId: updatedBy },
+      actor: { kind: ActorKind.staff, accountId: updatedBy, staffId: this.staff().staffMemberId },
       recipient: { profileId: booker.id, language: booker.language },
       timezone: this.timezone(),
       now,

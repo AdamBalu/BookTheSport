@@ -146,6 +146,11 @@ export class BookingRulesService {
     })
   }
 
+  /** Money goes back the way it came only where a gateway can carry it (payments design §4). */
+  private async hasGatewayAccount(): Promise<boolean> {
+    return (await this.txHost.tx.paymentGatewayAccount.count({ where: { archivedAt: null } })) > 0
+  }
+
   /**
    * The whole form. Validated before anything is written: the tiers (400), the court limits (400), the refund target
    * (409), the pay-later ids and the court-limit groups (404 unknown or foreign, 409 archived or the default group),
@@ -161,7 +166,7 @@ export class BookingRulesService {
       content.noShow,
     )
     if (dto.courtLimit) assertValidCourtLimit(dto.courtLimit)
-    if (content.refundTarget !== RefundTarget.credit) {
+    if (content.refundTarget !== RefundTarget.credit && !(await this.hasGatewayAccount())) {
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.REFUND_TARGET_UNAVAILABLE,

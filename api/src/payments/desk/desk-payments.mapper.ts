@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { BillingDocument, DuePartPurpose, Prisma, Tender } from '../../../generated/prisma'
+import { STAFF_NAME_SELECT, staffNameOf } from '../refunds/refund.mapper'
 import {
   BillingDocumentDto,
   DeskCustomerDto,
@@ -35,11 +36,6 @@ export interface DueShare {
   booking: { startsAt: Date; activityName: string; resourceName: string } | null
 }
 
-const STAFF_SELECT = {
-  activatedAt: true,
-  userAccount: { select: { firstName: true, lastName: true } },
-} satisfies Prisma.StaffMemberSelect
-
 export const DESK_PAYMENT_SELECT = {
   id: true,
   tender: true,
@@ -51,7 +47,7 @@ export const DESK_PAYMENT_SELECT = {
   paidAt: true,
   testMode: true,
   customerProfile: { select: DESK_CUSTOMER_SELECT },
-  recordedByStaff: { select: STAFF_SELECT },
+  recordedByStaff: { select: STAFF_NAME_SELECT },
   parts: {
     select: { orderDuePartId: true, bookingId: true, orderId: true, amountMinor: true },
     orderBy: { id: 'asc' },
@@ -68,7 +64,7 @@ export const DESK_PAYMENT_SELECT = {
       note: true,
       createdAt: true,
       acceptedAt: true,
-      staff: { select: STAFF_SELECT },
+      staff: { select: STAFF_NAME_SELECT },
     },
     orderBy: { createdAt: 'asc' },
   },
@@ -76,13 +72,6 @@ export const DESK_PAYMENT_SELECT = {
 } satisfies Prisma.PaymentSelect
 
 type DeskPaymentRow = Prisma.PaymentGetPayload<{ select: typeof DESK_PAYMENT_SELECT }>
-
-const staffNameOf = (staff: Prisma.StaffMemberGetPayload<{ select: typeof STAFF_SELECT }> | null): string | null => {
-  if (!staff?.activatedAt) return null
-  const { firstName, lastName } = staff.userAccount
-  const name = [firstName, lastName ? `${lastName.charAt(0)}.` : null].filter((part) => part).join(' ')
-  return name === '' ? null : name
-}
 
 @Injectable()
 export class DeskPaymentsMapper {

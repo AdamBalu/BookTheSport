@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsBoolean, IsInt, Min } from 'class-validator'
+import { Type } from 'class-transformer'
+import { IsBoolean, IsInt, Min, ValidateNested } from 'class-validator'
 
+import { RefundChoiceDto } from '../../common/dto/refund-choice.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { CancelBookingDto } from '../me/my-bookings.dto'
 
@@ -14,6 +16,13 @@ export class NoShowBookingDto extends CancelBookingDto {
   @IsInt()
   @Min(0)
   expectedVersion: number
+
+  /** Required when the preview's `refundMinor` is above 0 (400 `REFUND_REASON_REQUIRED`). */
+  @ApiProperty({ type: RefundChoiceDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => RefundChoiceDto)
+  refund?: RefundChoiceDto
 }
 
 /** `POST /reception/bookings/:bookingId/cancel`: as the no-show, and the centre admin may waive the fee (spec §2.2). */

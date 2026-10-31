@@ -23,7 +23,8 @@ import {
   writeDownOf,
 } from '../ledger/posting'
 import { TOTAL_LINE_KINDS } from '../orders/order-lines'
-import { OutstandingDuePart, Settlement, TenantTx } from './settlement.port'
+import { RefundsService } from '../refunds/refunds.service'
+import { OutstandingDuePart, RefundRequest, RefundSplit, Settlement, TenantTx } from './settlement.port'
 
 /** A booking ended: what `bookingCancelled` and `bookingNoShow` both post (payments design §2.3). */
 interface BookingEnded {
@@ -45,13 +46,14 @@ interface BenefitUseEvent {
 /**
  * The `SETTLEMENT` binding (ADR-0005, payments design §2.2, §2.3): every figure is a query over the ledger's entries and
  * every hook a posting, in the booking's transaction. It reads the booking tables through Prisma only, never
- * `src/booking` (depcruise `sales-not-to-booking`). A refund above 0 stays `unsupported` until the refund service lands.
+ * `src/booking` (depcruise `sales-not-to-booking`). Refunds are `RefundsService`'s.
  */
 @Injectable()
 export class LedgerSettlement implements Settlement {
   constructor(
     private readonly ledger: LedgerService,
     private readonly actors: ActorContextStore,
+    private readonly refunds: RefundsService,
   ) {}
 
   settled(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>> {
@@ -125,12 +127,23 @@ export class LedgerSettlement implements Settlement {
     return [...parts.values()]
   }
 
-  refund(_tx: TenantTx, req: { amountMinor: number }): Promise<'done' | 'unsupported'> {
-    return Promise.resolve(req.amountMinor > 0 ? 'unsupported' : 'done')
+  refund(tx: TenantTx, req: RefundRequest): Promise<'done' | 'unsupported'> {
+    return this.refunds.request(tx, req, this.actor())
   }
 
-  canRefund(_tx: TenantTx, req: { amountMinor: number }): Promise<boolean> {
-    return Promise.resolve(req.amountMinor === 0)
+  canRefund(
+    tx: TenantTx,
+    req: Pick<RefundRequest, 'orderId' | 'bookingId' | 'amountMinor' | 'target' | 'initiator'>,
+  ): Promise<boolean> {
+    return this.refunds.canRequest(tx, req)
+  }
+
+  refundSplit(tx: TenantTx, req: { bookingId: string; amountMinor: number }): Promise<RefundSplit> {
+    return this.refunds.splitByTender(tx, req)
+  }
+
+  issueRefundDocuments(tx: TenantTx, e: { orderId: string; bookingId: string }): Promise<void> {
+    return this.refunds.issueDocuments(tx, e)
   }
 
   async bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void> {

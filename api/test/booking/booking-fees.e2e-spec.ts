@@ -53,6 +53,9 @@ const REFUND_UNAVAILABLE = {
   message: 'This booking was paid, and refunds are not available yet.',
 }
 
+/** RES-7's reason (payments design §5.6); these suites run with no company, so the refund itself stays refused. */
+const CREDIT = { target: 'credit', reason: 'closure' }
+
 describe('ReceptionBookingsController', () => {
   let app: INestApplication
   let db: ExtendedPrismaClient
@@ -342,7 +345,12 @@ describe('ReceptionBookingsController', () => {
           status: 403,
           body: forbidden('A refund needs the Refund permission.'),
         })
-        const refund = await act(partly.bookingId, NO_SHOW_PATH, body, 'test-reception-refund')
+        const unsaid = await act(partly.bookingId, NO_SHOW_PATH, body, 'test-reception-refund')
+        expect({ status: unsaid.status, code: unsaid.body.code }).toEqual({
+          status: 400,
+          code: 'REFUND_REASON_REQUIRED',
+        })
+        const refund = await act(partly.bookingId, NO_SHOW_PATH, { ...body, refund: CREDIT }, 'test-reception-refund')
         expect({ status: refund.status, body: refund.body }).toEqual({ status: 409, body: REFUND_UNAVAILABLE })
       } finally {
         await setNoShowTier({ feeKind: 'percent', feeValue: 10_000 })
@@ -525,12 +533,14 @@ describe('ReceptionBookingsController', () => {
           `booking_cancelled:${bookingId}`,
           `watch_slot_free:${watch.id}:${bookingId}:0`,
         ])
-        // Free, but a paid booking's whole price is a refund: the permission first, then v1's refusal.
+        // Free, but a paid booking's whole price is a refund: the permission first, then this centre has no company.
         const body = { expectedFeeMinor: 0, expectedVersion: 0 }
         expect((await act(paid.bookingId, CANCEL_PATH, body)).body).toEqual(
           forbidden('A refund needs the Refund permission.'),
         )
-        expect((await act(paid.bookingId, CANCEL_PATH, body, 'test-reception-refund')).body).toEqual(REFUND_UNAVAILABLE)
+        expect(
+          (await act(paid.bookingId, CANCEL_PATH, { ...body, refund: CREDIT }, 'test-reception-refund')).body,
+        ).toEqual(REFUND_UNAVAILABLE)
       } finally {
         await onJih((tx) => tx.resourceClosure.softDelete({ id: closure.id }))
         await onJih((tx) => tx.bookingWatch.delete({ where: { id: watch.id } }))

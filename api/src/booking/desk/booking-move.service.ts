@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ActorKind, BookingEventKind, NotificationKind, OrderLineKind, Prisma } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
+import { assertMayRefund } from '../../auth/authorization/staff-permissions'
 import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { InstantRange } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
@@ -30,14 +31,16 @@ import { effectiveStatus, ENDED_STATUSES } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { CancellationService } from '../cancellation/cancellation.service'
 import { MyBookingsMapper } from '../me/my-bookings.mapper'
+import { BookingSettlementService } from '../settlement/booking-settlement.service'
 import { MoveBookingDto, MovePreviewDto, MoveTargetDto } from './booking-move.dto'
 import { bookingChangedNow, readLockedBooking } from './booking-version'
 import { DeskBookingsService } from './desk-bookings.service'
 import { MoveBlock, moveBlockOf } from './desk-rules'
 import { ReceptionBookingDto } from './reception-booking.dto'
 import { BookingMoveBlockEnum } from './reception-booking.enum'
-import { bookingTotalOf, RECEPTION_BOOKING_SELECT } from './reception-booking.mapper'
+import { bookingTotalOf, RECEPTION_BOOKING_SELECT, ReceptionBookingMapper } from './reception-booking.mapper'
 import { BookingPreviews, ReceptionBookingsService } from './reception-bookings.service'
+import { refundChoiceOf } from './refund-choice'
 
 const MINUTE_MS = 60_000
 const DAY_MINUTES = 1440
@@ -127,6 +130,8 @@ export class BookingMoveService {
     private readonly myBookings: MyBookingsMapper,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly benefitCards: BenefitCardUsesService,
+    private readonly bookingSettlement: BookingSettlementService,
+    private readonly panelMapper: ReceptionBookingMapper,
   ) {}
 
   /** `POST /reception/bookings/:bookingId/move-preview`: one consistent snapshot, nothing written. */
@@ -158,6 +163,9 @@ export class BookingMoveService {
       settledMinor,
       outstandingAfterMinor: Math.max(0, quote.totalMinor - settledMinor),
       refundMinor,
+      refundSplit: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: refundMinor }),
+      refundTarget: this.panelMapper.mapRefundTarget(row.cancellationPolicy.refundTarget),
+      refundCreditAllowed: await this.panels.creditAllowed(tx, row, refundMinor),
       refundAllowed: plan.viewer.mayRefund,
       lines: this.myBookings.mapLines({
         startsAt: window.startsAt,
@@ -174,9 +182,9 @@ export class BookingMoveService {
   /**
    * `POST /reception/bookings/:bookingId/move` (design §8.4). Every check runs before any write: 404, then (order
    * locked, booking read again) `BOOKING_CHANGED [version]`, `BOOKING_NOT_MOVABLE [reason]`, the target's rules,
-   * `SLOT_TAKEN`, `PRICE_CHANGED`, and a refund without the Refund permission (403). The version-guarded update then
+   * `SLOT_TAKEN`, `PRICE_CHANGED`, a refund without the Refund permission (403) or its reason (400). The version-guarded update then
    * wins (or loses with `BOOKING_CHANGED`, or with `SLOT_TAKEN` on the XC-7 exclusion), the revision and the charge are
-   * written, and only then is `SETTLEMENT.refund` asked (v1: 409 `REFUND_UNAVAILABLE`, rolled back).
+   * written, and only then is `SETTLEMENT.refund` asked (409 `REFUND_UNAVAILABLE`, rolled back, if it cannot serve it).
    */
   @Transactional()
   async move(bookingId: string, body: MoveBookingDto): Promise<ReceptionBookingDto> {
@@ -197,8 +205,8 @@ export class BookingMoveService {
         String(quote.totalMinor),
         quote.fingerprint,
       ])
-    if (refundMinor > 0 && !plan.viewer.mayRefund)
-      throw new AppException(HttpStatus.FORBIDDEN, ErrorCodeEnum.FORBIDDEN, 'A refund needs the Refund permission.')
+    if (refundMinor > 0) assertMayRefund(this.staff())
+    const refund = refundChoiceOf(refundMinor, body.refund)
 
     const { count } = await tx.booking
       .updateMany({
@@ -224,7 +232,9 @@ export class BookingMoveService {
     await this.cancellation.refund(
       tx,
       row,
-      { amountMinor: refundMinor, target: row.cancellationPolicy.refundTarget },
+      refundMinor,
+      refund,
+      { initiator: 'staff', staffId: this.staff().staffMemberId, updatedBy },
       'This booking was paid, and refunds are not available yet.',
     )
     const cards = await this.benefitCards.bookingMoved(tx, { bookingId: row.id, minutes: plan.minutes, updatedBy })
@@ -277,6 +287,8 @@ export class BookingMoveService {
       toTotalMinor: quote.totalMinor,
       chargeDuePartId: duePartId,
     })
+    await this.bookingSettlement.syncPaid(tx, [row.id], { kind: ActorKind.staff, accountId: updatedBy }, now)
+    await this.cancellation.refundDocuments(tx, row, refundMinor)
     return this.panels.panel(tx, row.id, now)
   }
 

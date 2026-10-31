@@ -58,6 +58,7 @@ export type AuditedEntity =
   // payments (design §6): money, as ids, amounts and codes: a desk payment's tender and sum, an invoice's number with no
   // buyer, a written-off debt's reason with no note.
   | 'Payment'
+  | 'Refund'
   | 'BillingDocument'
   | 'DuePartWriteOff'
 

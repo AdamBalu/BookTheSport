@@ -9,6 +9,8 @@ const API = 'http://localhost/api/reception/bookings'
 
 export const CUSTOMER_ID = 'c0000000-0000-4000-8000-0000000000e1'
 
+const noRefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 }
+
 const noStrike: StrikePreviewDto = { ruleOn: true, adds: false, strikesAfter: 0, limitCount: 2, reachesLimit: false }
 export const strike: StrikePreviewDto = {
   ruleOn: true,
@@ -70,6 +72,9 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
       feeMinor: 0,
       debtMinor: 0,
       refundMinor: 0,
+      refundSplit: noRefundSplit,
+      refundTarget: 'credit' as const,
+      refundCreditAllowed: true,
       refundAllowed: false,
       strike: noStrike,
     },
@@ -82,7 +87,9 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
       waivable: false,
       debtMinor: 18500,
       refundMinor: 0,
-      refundTarget: 'credit',
+      refundSplit: noRefundSplit,
+      refundTarget: 'credit' as const,
+      refundCreditAllowed: true,
       refundAllowed: false,
       strike,
     },
@@ -109,6 +116,9 @@ export const startedNoShow = (extra: Partial<ReceptionBookingDto['actions']['noS
   feeMinor: 37000,
   debtMinor: 37000,
   refundMinor: 0,
+  refundSplit: noRefundSplit,
+  refundTarget: 'credit' as const,
+  refundCreditAllowed: true,
   refundAllowed: false,
   strike,
   ...extra,
@@ -131,6 +141,9 @@ export const movePreview = (extra: Partial<MovePreviewDto> = {}): MovePreviewDto
   settledMinor: 30000,
   outstandingAfterMinor: 10000,
   refundMinor: 0,
+  refundSplit: noRefundSplit,
+  refundTarget: 'credit' as const,
+  refundCreditAllowed: true,
   refundAllowed: false,
   lines: [],
   fingerprint: 'b'.repeat(64),

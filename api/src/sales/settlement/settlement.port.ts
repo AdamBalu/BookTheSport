@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { RefundTarget } from '../../../generated/prisma'
+import { RefundReason, RefundTarget } from '../../../generated/prisma'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 
 /** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
@@ -27,6 +27,33 @@ export interface OutstandingRow {
   duePartId: string
   bookingId: string | null
   outstandingMinor: number
+}
+
+/** Who asks for a refund (payments design §2.7): staff present can hand cash back, a web page cannot. */
+export type RefundInitiator = 'customer' | 'staff' | 'system'
+
+/** Where a refund goes and why, as its initiator chose. */
+export interface RefundChoice {
+  target: RefundTarget
+  reason: RefundReason
+  note: string | null
+}
+
+/** `SETTLEMENT.refund`'s request (payments design §2.7). `staffId` and `updatedBy` name who asked, null for the system. */
+export interface RefundRequest extends RefundChoice {
+  orderId: string
+  bookingId: string
+  amountMinor: number
+  initiator: RefundInitiator
+  staffId: string | null
+  updatedBy: string | null
+}
+
+/** A refund by the tender of the money behind it, as the previews show it (payments design §4). */
+export interface RefundSplit {
+  gatewayMinor: number
+  cashMinor: number
+  terminalMinor: number
 }
 
 export interface Settlement {
@@ -72,16 +99,20 @@ export interface Settlement {
    * unpaid items without deciding itself what counts (customers design §2.3, §7.2). Σ outstanding = `owedPastDue`.
    */
   outstandingPastDue(tx: TenantTx, profileId: string, now: Date): Promise<OutstandingDuePart[]>
-  /** Returns the amount to the target; 'unsupported' when the target cannot be served yet. */
-  refund(
-    tx: TenantTx,
-    req: { orderId: string; bookingId: string; amountMinor: number; target: RefundTarget },
-  ): Promise<'done' | 'unsupported'>
+  /**
+   * Returns the amount to the target, in the booking's transaction: one `Refund` per payment, newest money first
+   * (payments design §2.7). 'unsupported' when `canRefund` says no; nothing is written then.
+   */
+  refund(tx: TenantTx, req: RefundRequest): Promise<'done' | 'unsupported'>
   /** Whether `refund` would serve this now; read-only (the cancellation preview asks before the customer cancels). */
   canRefund(
     tx: TenantTx,
-    req: { orderId: string; bookingId: string; amountMinor: number; target: RefundTarget },
+    req: Pick<RefundRequest, 'orderId' | 'bookingId' | 'amountMinor' | 'target' | 'initiator'>,
   ): Promise<boolean>
+  /** A refund of the booking by the tender of the money behind it (the three previews). Read-only. */
+  refundSplit(tx: TenantTx, req: { bookingId: string; amountMinor: number }): Promise<RefundSplit>
+  /** The credit notes of the booking's refunds handed back at once. Call last: the number's row stays locked to commit. */
+  issueRefundDocuments(tx: TenantTx, e: { orderId: string; bookingId: string }): Promise<void>
   /**
    * Hooks in the booking's transaction: the ledger binding posts here (payments design §2.3: a cancelled booking writes
    * its charge share down, so `owedPastDue` never counts the share of a cancelled or expired booking).

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
@@ -47,7 +48,6 @@ const bookingChanged = (version: number) =>
 const notMovable = (reason: string, message: string) => conflict('BOOKING_NOT_MOVABLE', message, [reason])
 const SLOT_TAKEN = (resourceId: string) =>
   conflict('SLOT_TAKEN', 'Someone else has just booked this time.', [resourceId])
-const REFUND_UNAVAILABLE = conflict('REFUND_UNAVAILABLE', 'This booking was paid, and refunds are not available yet.')
 /** One hour of Squash court time at the default group's price, as the engine quotes it (per hour: 60 minutes). */
 const courtLine = (amountMinor: number, resourceId: string, startsAt: Date) => ({
   kind: 'court_time',
@@ -133,6 +133,18 @@ describe('ReceptionBookingsController', () => {
   beforeAll(async () => {
     ;({ app, db } = await createCardTestApp())
     receptionAccountId = await accountIdOf(db, 'test-reception')
+    await seedDefaultNumberSeries(db)
+    await onJih((tx) =>
+      tx.centreCompany.create({
+        data: {
+          centreId: JIH,
+          legalName: 'Sportcentrum s.r.o.',
+          ico: '87654321',
+          addressLines: ['Hlavní 1'],
+          country: 'CZ',
+        },
+      }),
+    )
   })
 
   beforeEach(() => {
@@ -357,6 +369,9 @@ describe('ReceptionBookingsController', () => {
         settledMinor: 0,
         outstandingAfterMinor: 40_000,
         refundMinor: 0,
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 },
+        refundTarget: 'credit',
+        refundCreditAllowed: true,
         refundAllowed: false,
         lines: [courtLine(40_000, KURT_5, to)],
         fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -467,6 +482,10 @@ describe('ReceptionBookingsController', () => {
         after: 10_000,
       })
       expect(up.move.body.payment).toEqual({ state: 'partly_paid', settledMinor: 30_000, outstandingMinor: 10_000 })
+      // The status follows the money (payments design §2.6): the difference reads as unpaid.
+      expect(await onJih(async (tx) => (await tx.booking.findUniqueOrThrow({ where: { id: bookingId } })).status)).toBe(
+        'confirmed_unpaid',
+      )
 
       const other = await booking(jihAt(D, '10:00'), { status: 'confirmed_paid', paid: true })
       const same = await previewAndMove(other.bookingId, { resourceId: KURT_5, startsAt: jihAt(D, '11:00') }, 0)
@@ -487,7 +506,7 @@ describe('ReceptionBookingsController', () => {
       })
     })
 
-    it('moves down in price: unpaid, the charge follows; paid, the refund needs the permission and is refused in v1', async () => {
+    it('moves down in price: unpaid, the charge follows; paid, the refund needs the permission and its reason, then is made', async () => {
       const evening = jihAt(D, '18:00')
       const unpaid = await booking(evening, { priceMinor: 40_000 })
       const down = await previewAndMove(unpaid.bookingId, { resourceId: KURT_4, startsAt: jihAt(D, '9:00') }, 0)
@@ -503,9 +522,18 @@ describe('ReceptionBookingsController', () => {
       const paid = await booking(plusHours(evening, 1), { status: 'confirmed_paid', paid: true, priceMinor: 40_000 })
       const target = { resourceId: KURT_4, startsAt: jihAt(D, '10:00') }
       const preview = await post(paid.bookingId, MOVE_PREVIEW_PATH, target).expect(200)
-      expect({ refund: preview.body.refundMinor, allowed: preview.body.refundAllowed }).toEqual({
+      expect({
+        refund: preview.body.refundMinor,
+        allowed: preview.body.refundAllowed,
+        split: preview.body.refundSplit,
+        target: preview.body.refundTarget,
+        credit: preview.body.refundCreditAllowed,
+      }).toEqual({
         refund: 10_000,
         allowed: false,
+        split: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 10_000 },
+        target: 'credit',
+        credit: true,
       })
       const body = { ...target, expectedFingerprint: preview.body.fingerprint, expectedVersion: 0 }
       const reception = await post(paid.bookingId, MOVE_PATH, body)
@@ -513,8 +541,11 @@ describe('ReceptionBookingsController', () => {
         status: 403,
         body: { statusCode: 403, code: 'FORBIDDEN', message: 'A refund needs the Refund permission.' },
       })
-      const refund = await post(paid.bookingId, MOVE_PATH, body, 'test-reception-refund')
-      expect({ status: refund.status, body: refund.body }).toEqual({ status: 409, body: REFUND_UNAVAILABLE })
+      const unsaid = await post(paid.bookingId, MOVE_PATH, body, 'test-reception-refund')
+      expect({ status: unsaid.status, code: unsaid.body.code }).toEqual({
+        status: 400,
+        code: 'REFUND_REASON_REQUIRED',
+      })
       const untouched = await stored(paid.bookingId)
       expect({ start: untouched.startsAt, version: untouched.version, lines: untouched.orderLines.length }).toEqual({
         start: plusHours(evening, 1),
@@ -522,6 +553,30 @@ describe('ReceptionBookingsController', () => {
         lines: 1,
       })
       expect(await outbox(paid.bookingId)).toEqual([])
+
+      const refund = await post(
+        paid.bookingId,
+        MOVE_PATH,
+        { ...body, refund: { target: 'credit', reason: 'price_change' } },
+        'test-reception-refund',
+      )
+      expect({ status: refund.status, payment: refund.body.payment }).toEqual({
+        status: 200,
+        payment: { state: 'paid', settledMinor: 30_000, outstandingMinor: 0 },
+      })
+      const moved = await onJih(async (tx) => ({
+        status: (await tx.booking.findUniqueOrThrow({ where: { id: paid.bookingId } })).status,
+        refunds: await tx.refund.findMany({
+          where: { bookingId: paid.bookingId },
+          select: { amountMinor: true, target: true, tender: true, status: true, reason: true },
+        }),
+        document: await tx.billingDocument.count({ where: { refund: { bookingId: paid.bookingId } } }),
+      }))
+      expect(moved).toEqual({
+        status: 'confirmed_paid',
+        refunds: [{ amountMinor: 10_000, target: 'credit', tender: null, status: 'accepted', reason: 'price_change' }],
+        document: 1,
+      })
     })
 
     it('refuses a taken target (the pre-check and the XC-7 exclusion alike) and moves over its own time', async () => {

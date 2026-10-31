@@ -1,0 +1,54 @@
+import { ApiProperty } from '@nestjs/swagger'
+import { IsInt, IsUUID, Min } from 'class-validator'
+
+import { RefundReason, RefundStatus, RefundTarget, Tender } from '../../../generated/prisma'
+import { RefundChoiceDto } from '../../common/dto/refund-choice.dto'
+
+/**
+ * `POST /payments/:paymentId/refunds` (payments design §2.7, §4): up to what is refundable, in the order's money (409
+ * `REFUND_TOO_LARGE [refundableMinor]`). A repeat with the same `clientRequestId` answers the first time's rows.
+ */
+export class CreateRefundDto extends RefundChoiceDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  clientRequestId: string
+
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  @IsInt()
+  @Min(1)
+  amountMinor: number
+}
+
+/** One `Refund`; the note is returned only on `DeskPaymentDto`, to staff who may refund. */
+export class RefundDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  paymentId: string | null
+
+  /** In the order's money (plan P13). */
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+
+  @ApiProperty({ enum: RefundTarget, enumName: 'RefundTarget' })
+  target: RefundTarget
+
+  @ApiProperty({ enum: Tender, enumName: 'Tender', nullable: true })
+  tender: Tender | null
+
+  @ApiProperty({ enum: RefundStatus, enumName: 'RefundStatus' })
+  status: RefundStatus
+
+  @ApiProperty({ enum: RefundReason, enumName: 'RefundReason' })
+  reason: RefundReason
+
+  @ApiProperty()
+  hasNote: boolean
+
+  @ApiProperty({ type: Date })
+  at: Date
+
+  @ApiProperty({ type: String, nullable: true })
+  staffName: string | null
+}

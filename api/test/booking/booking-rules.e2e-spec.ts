@@ -617,6 +617,29 @@ describe('BookingRulesController', () => {
       )
     })
 
+    it('takes the original payment method once the centre has an active gateway account (payments design §4)', async () => {
+      const body = { ...DEFAULT_BODY, cancellation: { ...DEFAULT_BODY.cancellation, refundTarget: 'original_method' } }
+      const { id } = await onJih((tx) =>
+        tx.paymentGatewayAccount.create({
+          data: {
+            centreId: JIH,
+            provider: 'comgate',
+            merchantId: 'fake-merchant-1',
+            secretCiphertext: Buffer.from('x'),
+            keyRef: 'test',
+          },
+          select: { id: true },
+        }),
+      )
+      try {
+        const res = await call('put', { body }).expect(200)
+        expect(res.body.cancellation.refundTarget).toBe('original_method')
+        await call('put', { body: DEFAULT_BODY }).expect(200)
+      } finally {
+        await onJih((tx) => tx.paymentGatewayAccount.delete({ where: { id } }))
+      }
+    })
+
     it('404 for unknown and foreign activity and group ids (XC-3)', async () => {
       const url = centreUrl('jih', RULES)
       const withIds = (activityIds: string[], groupIds: string[]) => ({
