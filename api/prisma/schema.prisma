@@ -1521,6 +1521,8 @@ model Booking {
   startsAt             DateTime             @map("starts_at") @db.Timestamptz(3)
   endsAt               DateTime             @map("ends_at") @db.Timestamptz(3)
   holdExpiresAt        DateTime?            @map("hold_expires_at") @db.Timestamptz(3)
+  /// While the checkout page is away: the expiry to restore when it comes back (`holdExpiresAt` is shortened meanwhile).
+  originalHoldExpiresAt DateTime?           @map("original_hold_expires_at") @db.Timestamptz(3)
   payLater             Boolean              @default(false) @map("pay_later")
   qrToken              String               @map("qr_token")
   pricingTrace         Json?                @map("pricing_trace")

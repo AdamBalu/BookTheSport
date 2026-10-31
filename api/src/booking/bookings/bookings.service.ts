@@ -45,6 +45,12 @@ import { HoldEnd, HoldExpiryService } from './hold-expiry.service'
 
 const MINUTE_MS = 60_000
 
+/**
+ * How long a hold outlives its page (`pagehide`, which cannot tell a reload from a closed tab): long enough for a reload
+ * on a bad connection, short enough that a closed tab gives the time back soon. Never lengthens a hold.
+ */
+export const DEFERRED_RELEASE_MS = 30_000
+
 /** The caller's profile at this centre, as the booking rules read it. */
 const PROFILE_SELECT = {
   id: true,
@@ -68,6 +74,7 @@ const ORDER_BOOKING_SELECT = {
   resourceId: true,
   status: true,
   holdExpiresAt: true,
+  originalHoldExpiresAt: true,
   version: true,
 } satisfies Prisma.BookingSelect
 
@@ -298,11 +305,16 @@ export class BookingsService {
     return this.heldOrder(order.id, priced, { caller, checkout, activityId: body.activityId, holdExpiresAt, now })
   }
 
-  /** `GET /bookings/orders/:orderId`: the held order as the checkout reloads it, re-quoted without add-ons. */
+  /**
+   * `GET /bookings/orders/:orderId`: the held order as the checkout reloads it, re-quoted without add-ons. The page is
+   * back, so a deferred release is off and the hold keeps its original expiry.
+   */
+  @Transactional()
   async getOrder(orderId: string): Promise<HeldOrderDto> {
     const now = new Date()
     const caller = await this.requireCaller()
-    const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
+    const held = await this.heldOrderBookings(caller, orderId, now)
+    const { first, rows } = await this.pageIsBack(orderId, held, caller.accountId, now)
     const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
     const priced = await this.quoteEach(caller, rows, [], now)
     return this.heldOrder(orderId, priced, {
@@ -438,6 +450,7 @@ export class BookingsService {
           status: BookingStatus.confirmed_unpaid,
           payLater: true,
           holdExpiresAt: null,
+          originalHoldExpiresAt: null,
           version: { increment: 1 },
           pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
           updatedBy,
@@ -508,6 +521,7 @@ export class BookingsService {
       select: {
         status: true,
         holdExpiresAt: true,
+        originalHoldExpiresAt: true,
         events: {
           where: { toStatus: BookingStatus.expired },
           select: { kind: true },
@@ -517,7 +531,9 @@ export class BookingsService {
       },
     })
     if (row.status === BookingStatus.held)
-      return effectiveStatus(row, now) === BookingStatus.expired ? holdExpired() : notHeld()
+      return effectiveStatus(row, now) === BookingStatus.expired && row.originalHoldExpiresAt === null
+        ? holdExpired()
+        : notHeld()
     if (row.status !== BookingStatus.expired) return notHeld()
     return row.events[0]?.kind === BookingEventKind.hold_released ? notHeld() : holdExpired()
   }
@@ -540,6 +556,67 @@ export class BookingsService {
       const current = await tx.booking.findUniqueOrThrow({ where: { id: row.id }, select: { status: true } })
       if (current.status !== BookingStatus.expired) throw notHeld()
     }
+  }
+
+  /**
+   * `POST /bookings/orders/:orderId/hold/deferred-release`, sent as the page goes away: the live holds of the order end
+   * `DEFERRED_RELEASE_MS` from now (or at their own expiry, if sooner) unless the page reads the order again. The stale
+   * hold logic does the rest. Repeating it changes nothing, so the delay cannot be pushed back. The version stays: this
+   * is no change of state, and a confirmation in flight still wins.
+   */
+  @Transactional()
+  async deferRelease(orderId: string): Promise<void> {
+    const tx = this.txHost.tx
+    const now = new Date()
+    const caller = await this.requireCaller()
+    const rows = await this.ownOrder(caller, orderId)
+    if (rows.some((row) => row.status !== BookingStatus.held && row.status !== BookingStatus.expired)) throw notHeld()
+    const latest = now.getTime() + DEFERRED_RELEASE_MS
+    await this.lockOrder(orderId)
+    for (const { id, holdExpiresAt } of rows) {
+      if (holdExpiresAt === null) continue
+      await tx.booking.updateMany({
+        where: { id, status: BookingStatus.held, originalHoldExpiresAt: null, holdExpiresAt: { gt: now } },
+        data: {
+          holdExpiresAt: new Date(Math.min(holdExpiresAt.getTime(), latest)),
+          originalHoldExpiresAt: holdExpiresAt,
+          updatedBy: caller.accountId,
+        },
+      })
+    }
+  }
+
+  /**
+   * Takes back a deferred release (see `deferRelease`). A hold that became stale meanwhile stays gone: another customer
+   * may hold the time by now. When such a one ended it first, the update matches nothing and the read answers 409.
+   */
+  private async pageIsBack(
+    orderId: string,
+    held: { first: OrderBooking; rows: OrderBooking[] },
+    updatedBy: string,
+    now: Date,
+  ): Promise<{ first: OrderBooking; rows: OrderBooking[] }> {
+    if (held.rows.every((row) => row.originalHoldExpiresAt === null)) return held
+    await this.lockOrder(orderId)
+    for (const { id, originalHoldExpiresAt } of held.rows) {
+      if (originalHoldExpiresAt === null) continue
+      const { count } = await this.txHost.tx.booking.updateMany({
+        where: { id, status: BookingStatus.held, holdExpiresAt: { gt: now } },
+        data: { holdExpiresAt: originalHoldExpiresAt, originalHoldExpiresAt: null, updatedBy },
+      })
+      if (count === 0) throw await this.whyOrderNotHeld(held.rows, now)
+    }
+    const rows = held.rows.map((row) => ({
+      ...row,
+      holdExpiresAt: row.originalHoldExpiresAt ?? row.holdExpiresAt,
+      originalHoldExpiresAt: null,
+    }))
+    return { first: rows[0] ?? held.first, rows }
+  }
+
+  /** The order row first, as a hold's end takes it, so the courts of one order are never locked in opposite orders. */
+  private async lockOrder(orderId: string): Promise<void> {
+    await this.txHost.tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
   }
 
   private released(caller: Caller): HoldEnd {

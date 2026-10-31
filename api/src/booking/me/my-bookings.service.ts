@@ -36,12 +36,16 @@ const upcomingWhere = (now: Date): Prisma.BookingWhereInput => ({
   endsAt: { gt: now },
 })
 
-/** Past: the rest, less the live holds (still at checkout) and the holds the customer released (architect's call 9). */
+/**
+ * Past: the rest, less the live holds (still at checkout), the holds the customer released (architect's call 9) and the
+ * ones about to be written so (a deferred release).
+ */
 const pastWhere = (now: Date): Prisma.BookingWhereInput => ({
   AND: [
     { NOT: upcomingWhere(now) },
     { NOT: { status: BookingStatus.held, holdExpiresAt: { gt: now } } },
     { events: { none: { kind: BookingEventKind.hold_released } } },
+    { originalHoldExpiresAt: null },
   ],
 })
 

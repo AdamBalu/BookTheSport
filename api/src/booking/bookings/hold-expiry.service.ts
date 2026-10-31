@@ -26,6 +26,7 @@ const HOLD_SELECT = {
   resourceId: true,
   startsAt: true,
   endsAt: true,
+  originalHoldExpiresAt: true,
   version: true,
   bookerProfile: { select: { language: true } },
 } satisfies Prisma.BookingSelect
@@ -34,6 +35,9 @@ type HoldRow = Prisma.BookingGetPayload<{ select: typeof HOLD_SELECT }>
 
 /** What telling the watchers reads of a booking whose time became free. */
 type FreedRow = Pick<HoldRow, 'id' | 'centreId' | 'bookerProfileId' | 'resourceId' | 'startsAt' | 'endsAt' | 'version'>
+
+/** A stale hold whose page went away (a deferred release) was let go, as a release; any other ran out. */
+const isLeft = (hold: HoldRow): boolean => hold.originalHoldExpiresAt !== null
 
 /** How one hold ends: why, by whom, and who is told. */
 export interface HoldEnd {
@@ -77,7 +81,7 @@ export class HoldExpiryService {
       },
       select: HOLD_SELECT,
     })
-    for (const hold of stale) await this.end(tx, hold, TIMED_OUT, now)
+    for (const hold of stale) await this.end(tx, hold, isLeft(hold) ? LEFT : TIMED_OUT, now)
   }
 
   /**
@@ -92,7 +96,8 @@ export class HoldExpiryService {
       orderBy: [{ holdExpiresAt: 'asc' }, { id: 'asc' }],
       take: limit,
     })
-    for (const hold of stale) await this.end(tx, hold, { ...TIMED_OUT, watchTimezone: centre.timezone }, now)
+    for (const hold of stale)
+      await this.end(tx, hold, isLeft(hold) ? LEFT : { ...TIMED_OUT, watchTimezone: centre.timezone }, now)
     return stale.length
   }
 
@@ -113,7 +118,12 @@ export class HoldExpiryService {
         status: BookingStatus.held,
         ...(how.staleOnly ? { holdExpiresAt: { lte: now } } : {}),
       },
-      data: { status: BookingStatus.expired, version: { increment: 1 }, updatedBy: how.actorAccountId },
+      data: {
+        status: BookingStatus.expired,
+        originalHoldExpiresAt: null,
+        version: { increment: 1 },
+        updatedBy: how.actorAccountId,
+      },
     })
     if (count === 0) return false
     await tx.bookingEvent.create({
@@ -184,6 +194,16 @@ const TIMED_OUT: HoldEnd = {
   actorKind: ActorKind.system,
   actorAccountId: null,
   emailBooker: true,
+  watchTimezone: null,
+  staleOnly: true,
+}
+
+/** A deferred release that nobody came back from: ends as a release does (no e-mail, hidden from history), by the system. */
+const LEFT: HoldEnd = {
+  kind: BookingEventKind.hold_released,
+  actorKind: ActorKind.system,
+  actorAccountId: null,
+  emailBooker: false,
   watchTimezone: null,
   staleOnly: true,
 }

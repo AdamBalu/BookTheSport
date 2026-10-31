@@ -3,7 +3,15 @@ import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { BookingErrorResponses } from '../booking-error-responses'
-import { BOOKINGS_PATH, BOOKINGS_TAG, CONFIRM_PATH, HOLD_PATH, ORDER_PARAM, ORDERS_PATH } from '../config'
+import {
+  BOOKINGS_PATH,
+  BOOKINGS_TAG,
+  CONFIRM_PATH,
+  DEFERRED_RELEASE_PATH,
+  HOLD_PATH,
+  ORDER_PARAM,
+  ORDERS_PATH,
+} from '../config'
 import { MyOrderDto } from '../me/my-bookings.dto'
 import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto } from './bookings.dto'
 import { BookingsService } from './bookings.service'
@@ -49,5 +57,13 @@ export class BookingsController {
   @HttpCode(204)
   release(@Param(ORDER_PARAM, ParseUUIDPipe) orderId: string): Promise<void> {
     return this.bookingsService.release(orderId)
+  }
+
+  @Post(`${ORDER_ID_PATH}/${HOLD_PATH}/${DEFERRED_RELEASE_PATH}`)
+  @ApiNoContentResponse()
+  @BookingErrorResponses()
+  @HttpCode(204)
+  deferRelease(@Param(ORDER_PARAM, ParseUUIDPipe) orderId: string): Promise<void> {
+    return this.bookingsService.deferRelease(orderId)
   }
 }

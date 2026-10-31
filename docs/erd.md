@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — centre-administration
+Last updated: 2026-10-31 — deferred hold release
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -449,6 +449,7 @@ erDiagram
     timestamptz startsAt
     timestamptz endsAt "XC-7 exclusion over the range"
     timestamptz holdExpiresAt "set while held"
+    timestamptz originalHoldExpiresAt "nullable; set while the checkout page is away"
     bool payLater
     string qrToken "UK per centre"
     jsonb pricingTrace
@@ -917,7 +918,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | DiscountRule | `pricing_discount_rule` | A discount evaluated by the pricing engine beside the grid: percent or amount, a stackable flag, and typed jsonb conditions. Version 1 uses it behind discount codes. P4 sibling and repeat-week rules are more rows. | XC-25, VOU-2, PRC-7 |
 | CancellationPolicy | `booking_cancellation_policy` | The centre's fee tiers and refund target as a version; every change inserts a new version and archives the previous one; a booking keeps the version it was held under. | BKG-6, XC-25, XC-26 |
 | CancellationTier | `booking_cancellation_tier` | A fee tier: before-start threshold in any unit, percent or fixed fee; exactly one no-show tier per policy. | BKG-6, BKG-9, XC-25 |
-| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot; one order holds the 1–8 courts of one selection, each booking with its own lines, status and QR), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. A held row past its expiry counts as expired for every reader; insert paths expire overlapping stale holds before writing. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, XC-27 |
+| Booking | `booking` | A reservation of one resource over `[startsAt, endsAt)`. Holds the status, the booker/payer profile, the order (whose lines are the price snapshot; one order holds the 1–8 courts of one selection, each booking with its own lines, status and QR), the policy version, the opaque QR token, `pricingTrace` (the inputs the engine used), an optimistic `version`, and its `origin` (native, imported future, or imported history; `imported_history` rows are immutable, enforced by the service and a trigger). **XC-7:** a `btree_gist` exclusion constraint over (resource_id, `tstzrange(starts_at, ends_at)`) where status not in (cancelled, expired) and origin is not `imported_history`, hand-SQL in the migration. A held row past its expiry counts as expired for every reader; insert paths expire overlapping stale holds before writing. While the checkout page is away, `holdExpiresAt` is shortened and `originalHoldExpiresAt` keeps the expiry its return restores. | BKG-1–11, BKG-13, XC-7, XC-12, PRC-7, CHK-1, XC-27 |
 | BookingParticipant | `booking_participant` | Join table of who attends: a booking × a person. Version 1 has one row (the booker's self person). | XC-25 |
 | BookingEvent | `booking_event` | Append-only history of status changes, released holds, moves, fee waivers and lifted limits, with who and when; `limitStrike` marks late cancellations and no-shows counted by BKG-7. | BKG-10, BKG-7, BKG-8, BKG-9 |
 | BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day or part of it (afternoon, evening); one live watch per profile, activity and day; dead once the day passes. | BKG-16 |
@@ -1104,6 +1105,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 85. **`CustomerErasure` audit entries are the erasure log a restore re-applies.** Alternative: a new table. Why: the table is append-only and already survives a restore.
 86. **The audit log screen reads three append-only sources through one query, with no fourth table.** Alternative: mirror booking events and views into `AuditLogEntry`. Why: three writers would have to be changed for no new information, and a mirror can drift.
 87. **Staff entries hold role and permission values, never names or e-mails.** Why: the log is append-only, and a former employee's erasure (Choice 83) must leave nothing behind.
+88. **A hold whose page went away is shortened, with the original expiry kept beside it.** Alternative: a separate "leaving since" mark every reader of a hold must check, or a browser service worker that sends the release later. Why: every reader already treats a stale hold as free, so only the return path and the sweep know the column; the browser holds no token and needs no worker.
 
 ## Notes for implementation
 

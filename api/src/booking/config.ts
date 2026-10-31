@@ -19,6 +19,7 @@ export const ORDER_PARAM = 'orderId'
 export const MY_ORDERS_PATH = 'me/orders'
 export const CONFIRM_PATH = 'confirm'
 export const HOLD_PATH = 'hold'
+export const DEFERRED_RELEASE_PATH = 'deferred-release'
 
 // The centre's booking rules (customer-booking T4): reception reads them, the centre admin saves them.
 export const BOOKING_RULES_TAG = 'booking-rules'

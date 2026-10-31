@@ -7,7 +7,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
-import { BOOKINGS_PATH, CONFIRM_PATH, HOLD_PATH, ORDERS_PATH } from '../../src/booking/config'
+import { BOOKINGS_PATH, CONFIRM_PATH, DEFERRED_RELEASE_PATH, HOLD_PATH, ORDERS_PATH } from '../../src/booking/config'
 import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { exclusionViolation } from '../../src/common/exceptions/exclusion-violation'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -201,6 +201,62 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
       )
       expect(order).toEqual({ status: 'cancelled', bookings: [{ status: 'expired' }, { status: 'expired' }] })
     }
+  })
+
+  it('a page coming back against a competing hold at the end of the delay: one of them has the time, never both', async () => {
+    const times = ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30']
+    const outcomes: string[] = []
+    for (const [i, time] of times.entries()) {
+      const res = await holdOn(9, [1, 2], time).expect(201)
+      const orderId = res.body.orderId as string
+      const auth = getAuthHeader('test-customer', { subject: subjects[9] })
+      await request(app.getHttpServer())
+        .post(centreUrl('jih', `${orderPath(orderId, HOLD_PATH)}/${DEFERRED_RELEASE_PATH}`))
+        .set(auth)
+        .expect(204)
+      // The delay ends just as the rival asks; the page comes back a little before or after that, each round differently.
+      const edge = Date.now() + 100
+      await inCentre(db, JIH, (tx) =>
+        tx.booking.updateMany({ where: { orderId }, data: { holdExpiresAt: new Date(edge) } }),
+      )
+      const at = (instant: number) => new Promise((resolve) => setTimeout(resolve, instant - Date.now()))
+      const [back, rival] = await Promise.all([
+        at(edge - 40 + i * 12).then(() =>
+          request(app.getHttpServer())
+            .get(centreUrl('jih', `/${BOOKINGS_PATH}/${ORDERS_PATH}/${orderId}`))
+            .set(auth),
+        ),
+        at(edge + 1).then(() => holdOn(2, [2], time)),
+      ])
+      const rows = await inCentre(db, JIH, (tx) =>
+        tx.booking.findMany({
+          where: { resourceId: court(2), startsAt: jihAt(day, time), status: 'held' },
+          select: { orderId: true, holdExpiresAt: true },
+        }),
+      )
+      expect(rows).toHaveLength(1)
+      if (back.status === 200) {
+        expect(rival.status).toBe(409)
+        expect(rows[0]?.orderId).toBe(orderId)
+        expect(rows[0]?.holdExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 60_000)
+        outcomes.push('returned')
+      } else {
+        expect(back.status).toBe(409)
+        expect(rival.status).toBe(201)
+        expect(rows[0]?.orderId).toBe(rival.body.orderId)
+        outcomes.push('taken')
+      }
+      for (const [who, id] of [
+        [9, orderId],
+        [2, rival.body.orderId as string | undefined],
+      ] as const)
+        if (id)
+          await request(app.getHttpServer())
+            .delete(centreUrl('jih', orderPath(id, HOLD_PATH)))
+            .set(getAuthHeader('test-customer', { subject: subjects[who] }))
+    }
+    expect(outcomes).toHaveLength(times.length)
+    process.stdout.write(`race outcomes: ${outcomes.join(' ')}\n`)
   })
 
   it('{K5@18} against {K5@18, K6@19} in parallel: exactly one wins, the loser writes nothing (each court its own time)', async () => {
