@@ -36,6 +36,7 @@ import {
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
 // A guest (the public pages, screen-public-home) gets "Přihlásit se" in the top bar and no tab bar. Staff get their way
 // back to the staff shell, and the customer profile only when they have one (never customer onboarding).
+// The desktop bar reaches the profile through the avatar alone (owner 2026-10-31); the phone keeps its tab.
 export const CustomerLayout = () => {
   const { t } = useTranslation()
   const auth = useAuth()
@@ -64,12 +65,14 @@ export const CustomerLayout = () => {
       <TopBar>
         <TopBarLogo />
         <TopNav aria-label={t('nav.label')}>
-          {sections.map(({ to, icon, label }) => (
-            <TopNavLink key={to} to={to}>
-              {icon}
-              {label}
-            </TopNavLink>
-          ))}
+          {sections
+            .filter(({ to }) => to !== PROFILE_ROUTE)
+            .map(({ to, icon, label }) => (
+              <TopNavLink key={to} to={to}>
+                {icon}
+                {label}
+              </TopNavLink>
+            ))}
         </TopNav>
         {profile && (
           <AccountLink to={PROFILE_ROUTE} aria-label={t('nav.account')}>

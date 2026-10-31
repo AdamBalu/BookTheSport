@@ -24,6 +24,8 @@ describe('CustomerLayout', () => {
     expect(screen.getAllByRole('link', { name: 'Profile' })).not.toHaveLength(0)
     // The desktop top bar is hidden at jsdom's width; its account link still renders.
     expect(await screen.findByRole('link', { name: 'Account', hidden: true })).toBeInTheDocument()
+    // One text link to the profile, the phone's tab: the desktop bar has only the avatar.
+    expect(screen.getAllByRole('link', { name: 'Profile', hidden: true })).toHaveLength(1)
   })
 
   it('renders a centre name with markup as literal text (XC-19)', () => {
