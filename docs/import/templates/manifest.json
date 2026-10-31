@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "sourceLabel": "old-system",
+  "exportedAt": "2026-01-01T20:00:00+01:00",
+  "cutoverAt": "2026-01-01T20:00:00+01:00",
+  "defaultVatBp": 2100,
+  "actingStaffMemberId": "00000000-0000-0000-0000-000000000000",
+  "fullExport": true,
+  "controlTotals": {
+    "customers": 0,
+    "futureBookings": 0,
+    "activePasses": 0,
+    "totalCredit": "0.00",
+    "totalDebts": "0.00",
+    "remainingVoucherValue": "0.00"
+  }
+}

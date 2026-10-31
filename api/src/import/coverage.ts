@@ -13,6 +13,8 @@ interface ImportCoverageRow {
   treatment: ImportTreatment
   /** The canonical file, without its extension; where several feed a table, the first of §14. Required when importable. */
   file: string | null
+  /** The other files that feed this table, so every format file has a row. */
+  alsoFiles: readonly string[]
   /** Required when excluded or derived. */
   reason: string | null
   /** The card whose migration creates this table. That card removes `until` when it does, and the spec fails until then. */
@@ -21,11 +23,18 @@ interface ImportCoverageRow {
 
 const DATA_MIGRATION = 'data-migration'
 const PASSES = 'passes-memberships-vouchers'
+const LEDGER_ALSO = ['debts', 'gift_vouchers', 'bookings']
 
-const importable = (table: string, file: string, until: string | null = null): ImportCoverageRow => ({
+const importable = (
+  table: string,
+  file: string,
+  until: string | null = null,
+  alsoFiles: readonly string[] = [],
+): ImportCoverageRow => ({
   table,
   treatment: 'importable',
   file,
+  alsoFiles,
   reason: null,
   until,
 })
@@ -34,6 +43,7 @@ const derived = (table: string, reason: string, until: string | null = null): Im
   table,
   treatment: 'derived',
   file: null,
+  alsoFiles: [],
   reason,
   until,
 })
@@ -42,6 +52,7 @@ const excluded = (table: string, reason: string, until: string | null = null): I
   table,
   treatment: 'excluded',
   file: null,
+  alsoFiles: [],
   reason,
   until,
 })
@@ -53,7 +64,7 @@ const excluded = (table: string, reason: string, until: string | null = null): I
 export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
   // Importable: people
   importable('customer_profile', 'customers'),
-  importable('customer_person', 'customers'),
+  importable('customer_person', 'customers', null, ['persons']),
   importable('customer_consent', 'consents'),
   importable('customer_note', 'customer_notes'),
   importable('pricing_customer_group', 'customer_groups'),
@@ -78,10 +89,10 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
 
   // Importable: bookings and what they are made of
   importable('booking', 'bookings'),
-  importable('sales_order', 'bookings'),
-  importable('sales_order_line', 'bookings'),
-  importable('sales_order_due_part', 'bookings'),
-  importable('booking_participant', 'bookings'),
+  importable('sales_order', 'bookings', null, ['debts']),
+  importable('sales_order_line', 'bookings', null, ['debts']),
+  importable('sales_order_due_part', 'bookings', null, ['debts', 'due_parts']),
+  importable('booking_participant', 'bookings', null, ['booking_participants']),
   importable('booking_event', 'bookings'),
   importable('checkin_attendance', 'visits'),
   importable('benefit_provider', 'benefit_providers'),
@@ -89,11 +100,11 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
   importable('benefit_card_use', 'bookings'),
 
   // Importable: money, opening positions only and by posting
-  importable('ledger_account', 'credit_balances'),
-  importable('ledger_transaction', 'credit_balances'),
-  importable('ledger_entry', 'credit_balances'),
+  importable('ledger_account', 'credit_balances', null, LEDGER_ALSO),
+  importable('ledger_transaction', 'credit_balances', null, LEDGER_ALSO),
+  importable('ledger_entry', 'credit_balances', null, LEDGER_ALSO),
   importable('billing_document', 'billing_documents'),
-  importable('document', 'billing_pdfs'),
+  importable('document', 'billing_documents'),
   importable('imported_payment', 'past_payments', DATA_MIGRATION),
 
   // Importable: the passes card

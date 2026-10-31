@@ -1,0 +1,1 @@
+id,order_id,customer_id,resource_id,activity_id,starts_at,ends_at,status,channel,amount,paid_amount,currency,vat_bp,label,created_at,benefit_provider_id,benefit_cards,benefit_cards_used

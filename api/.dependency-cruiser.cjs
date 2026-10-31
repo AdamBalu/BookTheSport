@@ -28,6 +28,7 @@ module.exports = {
           '(^|/)tsconfig[^/]*\\.json$',
           '^src/main\\.ts$',
           '^src/cron/',
+          '^src/import/cli/import\\.ts$',
           '^prisma\\.config\\.ts$',
           '^prisma/seed/index\\.ts$',
           '^prisma/seed/volume\\.ts$',

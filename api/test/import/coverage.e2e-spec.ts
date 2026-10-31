@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 
 import { IMPORT_COVERAGE } from '../../src/import/coverage'
+import { FORMAT_FILES } from '../../src/import/format/format'
 import { tenantTableNames } from '../../src/platform/snapshots/catalog'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
@@ -60,6 +61,13 @@ describe('IMPORT_COVERAGE', () => {
       row.treatment === 'importable' ? !row.file || row.reason !== null : !row.reason || row.file !== null,
     ).map((row) => row.table)
     expect(wrong).toEqual([])
+  })
+
+  it('every importable row names a format file, and every format file has a row', () => {
+    const named = IMPORT_COVERAGE.flatMap((row) => [...(row.file ? [row.file] : []), ...row.alsoFiles])
+    const declared = FORMAT_FILES.map((file) => file.file)
+    expect(named.filter((file) => !declared.includes(file))).toEqual([])
+    expect(declared.filter((file) => !named.includes(file))).toEqual([])
   })
 
   it('no table appears twice', () => {
