@@ -4,7 +4,7 @@
 
    A cell with a digit is edited by selecting that digit, so typing overwrites it instead of pushing the rest along.
    data-bts-code-auto: the sixth digit submits and the button stays hidden until the submit can have failed. The poll
-   catches a value set without an input event, which auto-submit never saw. */
+   catches a value set without an input event, or before this script ran, which auto-submit never saw. */
 ;(() => {
   'use strict'
 
@@ -23,7 +23,7 @@
     const auto = root.hasAttribute('data-bts-code-auto')
     const fallback = auto ? form.querySelector('[data-bts-code-fallback]') : null
     const button = fallback === null ? null : fallback.querySelector('button')
-    let seen = input.value
+    let seen = ''
     let stuckTimer = null
 
     // The attribute stays in the markup for the page without this script; here it would cut "123 456" to five digits.

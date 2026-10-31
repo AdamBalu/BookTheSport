@@ -37,6 +37,7 @@ export const signInThroughKeycloak = async (
   await page.locator('#kc-login').click()
   if (otp) {
     await expect(page.locator('#otp')).toBeVisible()
+    await page.waitForLoadState() // A code in before code-field.js attaches is never auto-submitted.
     // The sixth digit submits (keycloak/.../code-field.js); the button shows only for a submit that hangs.
     await page.locator('#otp').fill(otpCode(otp))
   }

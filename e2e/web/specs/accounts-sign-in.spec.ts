@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { expect, type Page, test } from '@playwright/test'
@@ -193,5 +194,34 @@ test.describe('sign-in edges', () => {
     await page.getByRole('button', { name: 'Přihlásit se znovu' }).click()
     await page.waitForURL(KEYCLOAK_AUTH_URL)
     await expect(page.locator('#username')).toBeVisible()
+  })
+
+  test('a code in the field before the page is ready offers the button: nothing to submit it otherwise', async ({
+    page,
+  }) => {
+    // The repo's script, not the one the shared Keycloak serves from its own checkout.
+    const script = readFileSync(
+      fileURLToPath(new URL('../../../keycloak/themes/bookthesport/login/resources/js/code-field.js', import.meta.url)),
+      'utf8',
+    )
+    await page.route('**/code-field.js', (route) => route.fulfill({ body: script, contentType: 'text/javascript' }))
+    // What a password manager, or a fast automation, does between the parsing of the field and the script's start.
+    await page.addInitScript(() => {
+      document.addEventListener(
+        'DOMContentLoaded',
+        () => {
+          const otp = document.querySelector<HTMLInputElement>('#otp')
+          if (otp) otp.value = '123456'
+        },
+        { capture: true, once: true },
+      )
+    })
+    await page.goto(centreUrl('jih', '/start'))
+    await page.waitForURL(KEYCLOAK_AUTH_URL)
+    await page.locator('#username').fill('test-reception')
+    await page.locator('#password').fill('test-reception')
+    await page.locator('#kc-login').click()
+    await expect(page.locator('#otp')).toHaveValue('123456')
+    await expect(page.locator('[data-bts-code-fallback] button')).toBeVisible()
   })
 })
