@@ -1,7 +1,7 @@
 import { BeforeApplicationShutdown, HttpStatus, Injectable, OnApplicationBootstrap } from '@nestjs/common'
 import { ClsService } from 'nestjs-cls'
 
-import { RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
+import { Prisma, RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { toCapturableError } from '../../common/exceptions/error-description'
@@ -125,6 +125,26 @@ export async function assertNoRunningRestore(tx: PlatformTx, centreId: string): 
   await lockCentreData(tx, centreId)
   if ((await tx.centreRestore.count({ where: { centreId, status: RestoreStatus.running } })) > 0) {
     throw dataJobRunning()
+  }
+}
+
+/**
+ * Customer-data design §2.8: a centre is never reactivated with resurrected people. A restore writes `counts` in the
+ * transaction of its rows, so the last restore that changed the data must have finished, whatever stopped it: a failed
+ * re-apply, or the api dying before one. A later restore that failed without changing anything does not count.
+ */
+export async function assertErasuresReapplied(tx: PlatformTx, centreId: string): Promise<void> {
+  const last = await tx.centreRestore.findFirst({
+    where: { centreId, counts: { not: Prisma.DbNull } },
+    orderBy: { id: 'desc' },
+    select: { status: true },
+  })
+  if (last && last.status !== RestoreStatus.completed) {
+    throw new AppException(
+      HttpStatus.CONFLICT,
+      ErrorCodeEnum.ERASURE_REAPPLY_FAILED,
+      'Run the restore again: erasures made since the snapshot were not applied.',
+    )
   }
 }
 

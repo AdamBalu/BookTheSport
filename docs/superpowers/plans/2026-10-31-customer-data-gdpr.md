@@ -128,6 +128,10 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T7: calm for the notifications seed: Erika's upcoming bookings are 10 days out, past the largest lead (168 h), so `markOtherReminders` has no need to cover them although this seed runs after it. Her pending row is the reminder the sweep would write, due the day before the booking, and the seed writes it again after `closeEarlierRows` and `markOtherReminders` have closed or deleted it.
 - T7: the audit log and the benefit report keep their figures: her past bookings are 70 or more days back (last month reaches 62 at most), the online ones write only customer events, the old desk ones are years outside the log's window, and the anonymised profile has no `CustomerErasure` entry. The spec holds both.
 - T7: Erika's card use is confirmed on a paid, checked-in Squash visit. Only fee parts are debt (`owedPastDueOf`), so her one blocker of that kind is the no-show's fee, 300 Kč on the seeded list, not §10's 150 Kč example.
+- T6: reactivation has a guard, because §2.8 says a centre is never reactivated with resurrected people and "failed" alone would allow it. `counts` now commits inside pass 2's transaction, so a row with `counts` means the data changed. `assertErasuresReapplied` refuses with 409 `ERASURE_REAPPLY_FAILED` while the latest such restore has not completed. This also covers an api that died between pass 2 and the re-apply (`INTERRUPTED`). A later restore that failed before pass 2 does not clear it.
+- T6: the re-apply runs the login rule (`afterProfileErased`) after each batch. A DB failure there fails the restore; a Keycloak failure stays with the hourly task, as for the job. `afterProfileErased` now answers at once for a mirror with `erasedAt` set, so Keycloak is not asked about a deleted user.
+- T6: a subject `deleted:…` (an anchor in an archive) counts as erased without asking Keycloak, which would answer a 404 that is not user-not-found, so the restore would fail.
+- T6: a re-apply batch has T5's 60 s transaction timeout: the same 200 erasures, and a batch over the limit would fail the restore every time.
 
 ### Deviations
 
@@ -159,6 +163,11 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T7: outside §11's list: `test/utils/auth.utils.ts` (the new user's realm roles), `prisma/seed/{customers,pricing}.seed.ts` (`restoreErasedProfile`), `test/customer-data/anonymise-seeded.e2e-spec.ts` (T5's binding), `docs/testing-guide.md` (the owner's line).
 - T7: evidence on a throwaway database (P2; the seed archives a hand-made price list on the shared one). v1 has no route that settles a fee, so the `$ERASE` run removed the no-show's fee part with SQL there to reach the delete; the seed's rerun put it back.
 - T7: the realm stores `test-customer-erase@example.com` as the username, as it does for every test user (e-mail as username); signing in as `test-customer-erase` works like the others.
+- T6: §2.8 step 2 moved ahead of pass 2. §2.8 inserts the mirror, then asks Keycloak after the commit and strips it. That breaks twice: a person who came back with the same e-mail makes the insert fail `RESTORE_ACCOUNT_CONFLICT` on every run, and after a failed re-apply the rerun no longer sees the mirror as inserted by it, so it stays a holder. Now Keycloak is asked first, outside any transaction, about the archive's accounts missing here, and pass 2 inserts a gone one already stripped, through `app_account_erasure`'s own steps. The hourly task removes it 24 h later. The row and its state commit together, so a rerun has nothing to recover.
+- T6: a Keycloak failure on that question fails the job with a new code, `IDENTITY_UNAVAILABLE`, not `ERASURE_REAPPLY_FAILED`: nothing has changed, so the centre may reopen.
+- T6: fixed a bug already on main: restoring over a centre with a merged profile failed `INTERNAL`. Pass 2 nulled `merged_into_id` before its delete, which the CHECK `customer_profile_merge` refuses while `merged_at` is set. `merged_at` is now cleared with it (`PAIRED_WITH_SELF_REFERENCE`). Found by the merged-duplicate test. The seed has no merged profile, which is why it never showed.
+- T6: outside §11's list: `src/customer-data/erasure/{erasure-reapply,account-erasure}.service.ts`, `src/customer-data/customer-data.module.ts` (exports the re-apply), `src/platform/snapshots/{data-job.runner,snapshots.enum}.ts`, `src/platform/centres/platform-centres.service.ts`, `src/common/dto/error.dto.ts`, `openapi.json`. No new route, so no `AUDITED_WRITES` line.
+- T6: evidence on a throwaway database (P2) with the seeded Karel, plus a fresh Keycloak user (P3). The removed mirror and the returning stranger were made with SQL there. The failing re-apply used a temporary trigger there that refuses `bts_app`'s anonymising update.
 
 ### Tradeoffs
 
@@ -178,6 +187,12 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T7: `CustomerErasure` entries survive a rerun, because the log keeps what happened: a seeded person erased and restored leaves an entry, so a snapshot restore on that database would erase them again. Accepted for dev data.
 - T7: the seed cannot restore a Keycloak user. "Delete everywhere" as `test-customer-erase` would need another users-only `partialImport`, which is why §9 sends that flow to a fresh user.
 - T7: Erika's sever booking has no reminder row, so it mails once when it comes within sever's lead, 9 days after a seed run if nothing reseeds first. One mail to Mailpit.
+- T6: Keycloak is asked once per missing account, in sequence. In the same database that is a handful; a restore into a new database asks for every account of the centre, which adds minutes to a large one. Such a restore is rare and the centre is suspended throughout.
+- T6: the check and pass 2 are separate, so the hourly task could remove a mirror in between, and it would then come back with its e-mail. The check runs right before pass 2 to keep that window to moments; a lock across a Keycloak loop is not worth it.
+- T6: a restore into a database on another Keycloak realm finds every user gone and strips every mirror it inserts. That is §2.8's rule taken literally, and it surfaces at once as nobody being able to sign in.
+- T6: the login rule on a re-erased profile can remove a login the first erasure kept: a member active then and deactivated since now has no reason to keep it. §2.4's table says the same; only the moment is late.
+- T6: a restore's stored `counts` are pass 2's, taken before the re-apply, so they can list a document the re-apply then deleted. No DTO exposes them.
+- T6: after a failed re-apply the resurrected people stay in the suspended database, and their files on disk, until a rerun. They are served to nobody, because the centre cannot reopen.
 - T5: an unswept `held` booking counts as activity until the hold sweep marks it `expired`: this keeps a person a little longer, never the reverse.
 - T5: T2's erasure deletes a document whose `retainUntil` is today; the sweep waits until the day after (§5.4's `retainUntil < today`). Both are as designed, and only that one day differs.
 
@@ -194,3 +209,5 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T4: should the hourly task join the dev loop? P8 keeps it away from the live copy, and `notifications-loop.mjs` is what the live copy runs. It stays out for now; the line is in the report.
 - T5: `docs/testing-guide.md` says "Every background job runs by itself on this copy", which is no longer true now that `customer-anonymise` exists and stays out of the loop. Owner: the orchestrator; §11 gives no task that line.
 - T5: `customer-anonymise` has no schedule yet. Owner: hosting (daily, §16).
+- T6: the web has no copy for `errors.ERASURE_REAPPLY_FAILED` yet. `RestoreDialog` falls back to `errors.INTERNAL`, which does not tell the admin to run the restore again. Owner: T9 or QE (cs + en); `IDENTITY_UNAVAILABLE` should be checked for fit in the same dialog.
+- T6: the limit §2.8 states stands: a restore into an absent centre has no later log, so `restore-erasure.e2e-spec.ts` pins that such a person's profile comes back live, linked to a stripped mirror when the Keycloak user is gone. For the operator's runbook, and the lawyer's list if it matters.

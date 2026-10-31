@@ -62,6 +62,6 @@ import { RetentionService } from './retention/retention.service'
     RetentionMapper,
   ],
   // The hourly task finishes a login's removal (design §2.4), and the job and a restore run the login rule.
-  exports: [AccountErasureService, ProfileErasureService],
+  exports: [AccountErasureService, ErasureReapplyService, ProfileErasureService],
 })
 export class CustomerDataModule {}

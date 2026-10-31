@@ -36,6 +36,10 @@ export enum DataJobFailureEnum {
   CENTRE_SLUG_TAKEN = 'CENTRE_SLUG_TAKEN',
   CENTRE_DOMAIN_TAKEN = 'CENTRE_DOMAIN_TAKEN',
   RESTORE_ACCOUNT_CONFLICT = 'RESTORE_ACCOUNT_CONFLICT',
+  /** Keycloak could not answer which accounts of the archive are gone: nothing changed. */
+  IDENTITY_UNAVAILABLE = 'IDENTITY_UNAVAILABLE',
+  /** The data is restored, but erasures made since the snapshot are not applied again: the centre stays suspended. */
+  ERASURE_REAPPLY_FAILED = 'ERASURE_REAPPLY_FAILED',
   /** Anything unexpected; the log has the details. */
   INTERNAL = 'INTERNAL',
 }

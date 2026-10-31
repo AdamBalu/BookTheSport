@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../../audit/audit.module'
 import { AppConfigModule } from '../../config/app-config.module'
+import { CustomerDataModule } from '../../customer-data/customer-data.module'
 import { DocumentsModule } from '../../documents/documents.module'
 import { IdentityModule } from '../../identity/identity.module'
 import { LoggingModule } from '../../logging/logging.module'
@@ -20,6 +21,7 @@ import { SnapshotsMapper } from './snapshots.mapper'
   imports: [
     AppConfigModule,
     AuditModule,
+    CustomerDataModule,
     DocumentsModule,
     IdentityModule,
     LoggingModule,

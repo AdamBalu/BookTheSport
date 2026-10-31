@@ -1,10 +1,12 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 
 import { CentreStatus, RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
+import { ErasureReapplyService } from '../../customer-data/erasure/erasure-reapply.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
@@ -40,6 +42,9 @@ type Row = Record<string, unknown>
 
 /** The append-only consent log (GDPR-3): its records written after the snapshot are carried over a restore. */
 const CONSENT_TABLE = 'customer_consent'
+
+/** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
+const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
 
 /** Rows per `jsonb_populate_recordset` statement: one bound JSON parameter each, far below any protocol limit. */
 const INSERT_CHUNK = 500
@@ -81,6 +86,7 @@ const centreNotSuspended = () =>
 const REQUEST_FAILURES: Partial<Record<ErrorCodeEnum, DataJobFailureEnum>> = {
   [ErrorCodeEnum.SNAPSHOT_SCHEMA_MISMATCH]: DataJobFailureEnum.SNAPSHOT_SCHEMA_MISMATCH,
   [ErrorCodeEnum.CENTRE_NOT_SUSPENDED]: DataJobFailureEnum.CENTRE_NOT_SUSPENDED,
+  [ErrorCodeEnum.IDENTITY_UNAVAILABLE]: DataJobFailureEnum.IDENTITY_UNAVAILABLE,
 }
 
 /** The code a failure is stored with: our own failures and the re-checked 409s keep theirs, anything else is INTERNAL. */
@@ -132,7 +138,9 @@ function orderSelfReferenced(rows: Row[], references: ForeignKey[]): Row[] {
 /**
  * Restore of one centre from a snapshot (XC-6, design §6): only into a suspended or absent centre, after an automatic
  * `pre_restore` snapshot, in one `PlatformDb` step. Generic over the catalog: accounts are remapped by Keycloak
- * subject, sequence-backed keys re-keyed, append-only tables never deleted.
+ * subject, sequence-backed keys re-keyed, append-only tables never deleted. Erasures made since the snapshot are applied
+ * again before the job reports `completed` (customer-data-gdpr design §2.8); a centre restored from nothing has no later
+ * log, so into an absent centre the archive's state stands.
  */
 @Injectable()
 export class RestoreService {
@@ -145,6 +153,7 @@ export class RestoreService {
     private readonly audit: AuditService,
     private readonly documentBytes: DocumentBytes,
     private readonly resolver: CentreResolver,
+    private readonly erasures: ErasureReapplyService,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -241,7 +250,7 @@ export class RestoreService {
     }
   }
 
-  /** Pass 1 (verify), the pre-restore snapshot, the document bytes, pass 2 (one step), then the clean-up. */
+  /** Pass 1 (verify), the pre-restore snapshot, the document bytes, pass 2 (one step), the clean-up, the erasures. */
   private async restore(
     restoreId: string,
     manifest: SnapshotManifest,
@@ -264,14 +273,45 @@ export class RestoreService {
     }
     let result: Pass2Result
     try {
-      result = await this.platformDb.run((tx) => this.pass2(tx, manifest, content, accountId), DATA_JOB_STEP)
+      const erasedSubjects = await this.erasedSubjectsOf(content.accounts)
+      result = await this.platformDb.run(
+        (tx) => this.pass2(tx, restoreId, manifest, content, accountId, erasedSubjects),
+        DATA_JOB_STEP,
+      )
     } catch (err: unknown) {
       await this.deleteFiles(written)
       throw err
     }
     await this.deleteFiles(result.orphanStorageKeys)
     for (const centre of result.resolverCentres) this.resolver.invalidateCentre(centre)
+    await this.reapplyErasures(restoreId, manifest.centreId)
     return result.counts
+  }
+
+  /**
+   * Design §2.8 step 2, asked before pass 2 and outside any transaction: which accounts of the archive, missing here, have
+   * no Keycloak user any more. A Keycloak failure fails the job with nothing changed.
+   */
+  private async erasedSubjectsOf(accounts: Row[]): Promise<ReadonlySet<string>> {
+    const subjects = accounts.map((account) => String(account.keycloak_subject))
+    const present = await this.platformDb.run((tx) =>
+      tx.userAccount.findMany({ where: { keycloakSubject: { in: subjects } }, select: { keycloakSubject: true } }),
+    )
+    const here = new Set(present.map((account) => account.keycloakSubject))
+    return this.erasures.erasedSubjects(subjects.filter((subject) => !here.has(subject)))
+  }
+
+  /** Design §2.8 step 1. Pass 2 has committed, so a failure leaves resurrected people: the centre cannot be reactivated. */
+  private async reapplyErasures(restoreId: string, centreId: string): Promise<void> {
+    try {
+      await this.erasures.reapply(centreId)
+    } catch (err: unknown) {
+      this.logger.errorWithCapture(
+        { message: 'Erasures were not applied again after a restore.', code: 'ERASURE_REAPPLY_FAILED', restoreId },
+        scrubbedError(err),
+      )
+      throw new DataJobFailure(DataJobFailureEnum.ERASURE_REAPPLY_FAILED, 'The erasures were not applied again.')
+    }
   }
 
   /** Best effort after the commit: a file left behind is unreachable (its row is gone), never wrong. */
@@ -289,9 +329,11 @@ export class RestoreService {
   /** The whole replacement in one transaction: any failure, the post-check included, rolls everything back. */
   private async pass2(
     tx: PlatformTx,
+    restoreId: string,
     manifest: SnapshotManifest,
     content: ArchiveContent,
     accountId: string,
+    erasedSubjects: ReadonlySet<string>,
   ): Promise<Pass2Result> {
     const { centreId } = manifest
     await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${DATA_JOB_STATEMENT_TIMEOUT}'`)
@@ -302,7 +344,7 @@ export class RestoreService {
     const catalog = await readCatalog(tx)
     const existed = await this.assertRestorable(tx, manifest, catalog)
     await lockCentreData(tx, centreId)
-    const accountMap = await this.remapAccounts(tx, content.accounts)
+    const accountMap = await this.remapAccounts(tx, content.accounts, erasedSubjects)
     const before = await tx.centre.findUnique({ where: { id: centreId }, select: { slug: true, customDomain: true } })
     const oldStorageKeys = existed ? await this.storageKeysOf(tx, centreId) : []
     const laterConsents = existed ? await this.consentsAfter(tx, centreId, new Date(content.meta.createdAt)) : []
@@ -311,7 +353,10 @@ export class RestoreService {
       for (const table of [...catalog.tables].reverse()) {
         if (table.appendOnly) continue
         for (const fk of table.selfReferences) {
-          const nulled = fk.columns.filter((c) => c !== 'centre_id')
+          const nulled = [
+            ...fk.columns.filter((c) => c !== 'centre_id'),
+            ...(PAIRED_WITH_SELF_REFERENCE[table.name] ?? []),
+          ]
           await tx.$executeRawUnsafe(
             `UPDATE ${ident(table.name)} SET ${nulled.map((c) => `${ident(c)} = NULL`).join(', ')}
              WHERE centre_id = $1::uuid`,
@@ -346,6 +391,8 @@ export class RestoreService {
         throw new DataJobFailure(DataJobFailureEnum.COUNTS_MISMATCH, `The restored ${table.name} rows differ in count.`)
       }
     }
+    // Commits with the rows: `counts` on an unfinished job is what keeps the centre from reactivation (data-job.runner).
+    await tx.centreRestore.update({ where: { id: restoreId }, data: { counts } })
     const kept = new Set(await this.storageKeysOf(tx, centreId))
     const customDomain = typeof content.centre.custom_domain === 'string' ? content.centre.custom_domain : null
     const resolverCentres = [...(before ? [before] : []), { slug: String(content.centre.slug), customDomain }]
@@ -385,14 +432,20 @@ export class RestoreService {
   /**
    * Snapshot account id → this database's id, by Keycloak subject. A missing account is inserted as the snapshot has
    * it, never updating an existing row (`ON CONFLICT DO NOTHING`): a subject or e-mail another account holds here fails
-   * the restore with `RESTORE_ACCOUNT_CONFLICT`. Not `app_sync_user_account`, whose upsert would rewrite a row.
+   * the restore with `RESTORE_ACCOUNT_CONFLICT`. Not `app_sync_user_account`, whose upsert would rewrite a row. A
+   * subject whose Keycloak user is gone comes back only as an erased mirror, holding no e-mail (design §2.8).
    */
-  private async remapAccounts(tx: PlatformTx, accounts: Row[]): Promise<Map<string, string>> {
+  private async remapAccounts(
+    tx: PlatformTx,
+    accounts: Row[],
+    erasedSubjects: ReadonlySet<string>,
+  ): Promise<Map<string, string>> {
     const map = new Map<string, string>()
     for (const account of accounts) {
       const subject = String(account.keycloak_subject)
       const existing = await tx.userAccount.findUnique({ where: { keycloakSubject: subject }, select: { id: true } })
       let id = existing?.id
+      if (!id && erasedSubjects.has(subject)) id = await this.insertErasedAccount(tx, subject)
       if (!id) {
         const email = String(account.email)
         const firstName = typeof account.first_name === 'string' ? account.first_name : null
@@ -414,6 +467,21 @@ export class RestoreService {
       map.set(String(account.id), id)
     }
     return map
+  }
+
+  /**
+   * The mirror of a deleted user, through the login machine's own steps: its e-mail is free the moment it exists, sign-ins
+   * are refused, and the hourly task removes it 24 h later like any other (design §2.4).
+   */
+  private async insertErasedAccount(tx: PlatformTx, subject: string): Promise<string> {
+    const id = randomUUID()
+    await tx.$executeRaw`
+      INSERT INTO identity_user_account (id, keycloak_subject, email, updated_at)
+      VALUES (${id}::uuid, ${subject}, ${`deleted+${id}@invalid`}, now() AT TIME ZONE 'UTC')`
+    for (const step of ['request', 'strip', 'erased']) {
+      await tx.$executeRaw`SELECT app_account_erasure(${id}::uuid, ${step})`
+    }
+    return id
   }
 
   private remapRow(row: Row, table: TenantTable, accountMap: Map<string, string>): Row {

@@ -10654,7 +10654,8 @@
           "CUSTOMER_ANONYMISED",
           "ERASURE_BLOCKED",
           "REAUTH_REQUIRED",
-          "ACCOUNT_ERASURE_PENDING"
+          "ACCOUNT_ERASURE_PENDING",
+          "ERASURE_REAPPLY_FAILED"
         ]
       },
       "ErrorDto": {
@@ -21772,6 +21773,8 @@
           "CENTRE_SLUG_TAKEN",
           "CENTRE_DOMAIN_TAKEN",
           "RESTORE_ACCOUNT_CONFLICT",
+          "IDENTITY_UNAVAILABLE",
+          "ERASURE_REAPPLY_FAILED",
           "INTERNAL"
         ]
       },

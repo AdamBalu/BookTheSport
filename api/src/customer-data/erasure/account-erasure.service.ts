@@ -173,9 +173,10 @@ export class AccountErasureService {
    */
   async afterProfileErased(step: AccountStep, accountId: string): Promise<LoginOutcomeEnum> {
     const account = await step((tx) =>
-      tx.userAccount.findUnique({ where: { id: accountId }, select: { keycloakSubject: true } }),
+      tx.userAccount.findUnique({ where: { id: accountId }, select: { keycloakSubject: true, erasedAt: true } }),
     )
-    if (!account) return LoginOutcomeEnum.REMOVED
+    // Already gone, as for a mirror a restore brought back: Keycloak has nothing to say about it.
+    if (account?.erasedAt !== null) return LoginOutcomeEnum.REMOVED
     return (await this.applyLoginRule(step, accountId, account.keycloakSubject)).outcome
   }
 
