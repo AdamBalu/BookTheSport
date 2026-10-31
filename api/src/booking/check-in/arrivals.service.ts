@@ -8,7 +8,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
-import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { ARRIVAL_SELECT, ArrivalsMapper } from './arrivals.mapper'
 import { ArrivalsDto, ArrivalsQuery } from './check-in.dto'
 import { activeCheckInMode } from './check-in-lookup.service'
@@ -19,6 +19,9 @@ const MINUTE_MS = 60_000
 /** The list at the desk, and a customer's today (check-in design §4.2). */
 const ARRIVALS_MAX = 50
 const CUSTOMER_ARRIVALS_MAX = 10
+/** How far back an ended booking with unconfirmed cards stays on the desk's list (benefit-cards design §2.6). */
+const UNRESOLVED_DAYS = 62
+const DAY_MS = 86_400_000
 
 const ARRIVAL_WHERE = {
   status: { in: [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid, BookingStatus.checked_in] },
@@ -43,16 +46,40 @@ export class ArrivalsService {
   /** `GET /reception/check-ins/arrivals`: one snapshot. */
   @Transactional()
   async getAll(query: ArrivalsQuery): Promise<ArrivalsDto> {
-    const tx = this.txHost.tx
     const now = new Date()
-    const centre = this.centres.get()
-    if (!centre) throw new Error('A check-in route ran without a resolved centre.')
-    const { timezone } = centre
-    const mode = await activeCheckInMode(tx)
+    const { timezone } = this.centre()
     const { where, take } =
       query.customerProfileId === undefined
         ? { where: dueNow(now), take: ARRIVALS_MAX }
-        : { where: await customerToday(tx, query.customerProfileId, timezone, now), take: CUSTOMER_ARRIVALS_MAX }
+        : {
+            where: await customerToday(this.txHost.tx, query.customerProfileId, timezone, now),
+            take: CUSTOMER_ARRIVALS_MAX,
+          }
+    return this.list(where, take, now)
+  }
+
+  /**
+   * `GET /reception/check-ins/unresolved-cards` (benefit-cards design §2.6): ended bookings whose cards were never
+   * confirmed, oldest first. Nothing resolves them but the desk's check-in or no-show, so the mark never fades away.
+   */
+  @Transactional()
+  getUnresolvedCards(): Promise<ArrivalsDto> {
+    const now = new Date()
+    return this.list(
+      {
+        status: { in: [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid] },
+        endsAt: { gt: new Date(now.getTime() - UNRESOLVED_DAYS * DAY_MS), lte: now },
+        benefitCardUse: { is: { cardsUsed: null } },
+      },
+      ARRIVALS_MAX,
+      now,
+    )
+  }
+
+  private async list(where: Prisma.BookingWhereInput, take: number, now: Date): Promise<ArrivalsDto> {
+    const tx = this.txHost.tx
+    const { timezone } = this.centre()
+    const mode = await activeCheckInMode(tx)
     // The list is cut by start; the mapper orders by start, then name, which the database cannot do through the people.
     const rows = await tx.booking.findMany({
       where: { ...ARRIVAL_WHERE, ...where },
@@ -70,6 +97,12 @@ export class ArrivalsService {
       rows.map((row) => row.id),
     )
     return this.mapper.toDto(rows, { reasons, settled, mode, now, timezone })
+  }
+
+  private centre(): ResolvedCentre {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A check-in route ran without a resolved centre.')
+    return centre
   }
 }
 

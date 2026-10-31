@@ -57,6 +57,7 @@ export const KIOSK_PARAM = 'kioskId'
 export const CHECK_INS_PATH = 'check-ins'
 export const LOOKUP_PATH = 'lookup'
 export const ARRIVALS_PATH = 'arrivals'
+export const UNRESOLVED_CARDS_PATH = 'unresolved-cards'
 // Checking in and undoing it, under `/reception/bookings/:bookingId` (T5).
 export const CHECK_IN_PATH = 'check-in'
 export const UNDO_PATH = 'undo'

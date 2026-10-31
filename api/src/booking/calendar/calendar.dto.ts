@@ -184,6 +184,13 @@ export class CalendarBookingDto {
   @ApiProperty({ enum: CalendarAttentionEnum, enumName: 'CalendarAttention', nullable: true })
   attention: CalendarAttentionEnum | null
 
+  /**
+   * The provider's mark (raw text, XC-19) while its cards wait for the desk (CAL-7), before and after the booking's time:
+   * such a block is never faded, whatever its `attention` (a closure wins over `verify_benefit`).
+   */
+  @ApiProperty({ type: String, nullable: true })
+  benefitMark: string | null
+
   @ApiProperty()
   checkedIn: boolean
 

@@ -3,6 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { Prisma } from '../../../generated/prisma'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { AvailabilityService } from '../../catalogue/availability/availability.service'
 import { AvailabilityAudienceEnum, ResourceDayAvailability } from '../../catalogue/availability/availability.types'
 import {
@@ -107,7 +108,7 @@ interface ViewWindow {
  * The reception calendar's reads (design §5.1, §8.1): the activities, a day of one activity's courts and a week of one
  * court, each with its change stamp. A day is a bounded number of queries in the request's tenant transaction: the
  * activity and its courts, one staff `AvailabilityService.resolve`, the closure reasons, one bookings query (with
- * the total lines, joined), one `SETTLEMENT.settledByBooking` and the stamp statement. The grids show the booker's name only
+ * the total lines, joined), one `SETTLEMENT.settledByBooking`, the bookings' benefit card uses and the stamp statement. The grids show the booker's name only
  * and are not logged personal-data views (design §2.8).
  */
 @Injectable()
@@ -117,6 +118,7 @@ export class CalendarService {
     private readonly centres: CentreContextStore,
     private readonly availability: AvailabilityService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly benefitCards: BenefitCardUsesService,
     private readonly stamps: CalendarStampService,
     private readonly mapper: CalendarMapper,
   ) {}
@@ -242,6 +244,7 @@ export class CalendarService {
       availability,
       bookings,
       settled: await this.settlement.settledByBooking(tx, ids),
+      uses: await this.benefitCards.usesOf(tx, ids),
       closureReasons: new Map(closures.map((closure) => [closure.id, closure.reason])),
     }
   }

@@ -1,12 +1,12 @@
 /**
  * What a calendar block tells reception (reception-calendar design §2.2, §2.6). Pure (depcruise
  * `reception-calendar-pure`): derived on every read from the booking, its resource's hours and closures that day and
- * the settlement figures; never stored, never e-mailed. Benefit-cards adds `verify_benefit` here (§7.4).
+ * the settlement figures; never stored, never e-mailed.
  */
 import type { InstantRange } from '../../catalogue/availability/availability.types'
 import { blocksTime, BookingStatusValue, effectiveStatus } from '../bookings/booking-status'
 
-/** The one mark of a block, the first that applies (§2.2); `verify_benefit` is reserved and never produced in v1. */
+/** The one mark of a block, the first that applies (§2.2). */
 export type Attention = 'no_show' | 'closure' | 'outside_hours' | 'verify_benefit' | 'unpaid'
 
 export type PaymentState = 'paid' | 'partly_paid' | 'unpaid'
@@ -52,14 +52,16 @@ function insideOpen(booking: InstantRange, open: readonly InstantRange[]): boole
 
 /**
  * §2.2, first that applies: `no_show`; `closure` (an active closure of its resource overlaps it, RES-7); `outside_hours`
- * (not inside its resource's open hours that day, §2.6; `day` null = nothing open); `unpaid` (active, not held,
- * something outstanding). Imported history is read-only and never asks for anything; a booking that no longer blocks
- * its time (none is shown) has no mark either.
+ * (not inside its resource's open hours that day, §2.6; `day` null = nothing open); `verify_benefit` (a `confirmed_*`
+ * booking whose cards wait for the desk, past ones too, benefit-cards design §2.5); `unpaid` (active, not held, something
+ * outstanding). Imported history is read-only and never asks for anything; a booking that no longer blocks its time
+ * (none is shown) has no mark either.
  */
 export function attentionOf(
   booking: AttentionBooking,
   day: AttentionDay | null,
   outstandingMinor: number,
+  pendingBenefit: boolean,
   now: Date,
 ): Attention | null {
   const status = effectiveStatus(booking, now)
@@ -68,6 +70,7 @@ export function attentionOf(
   if (!blocksTime(booking, now)) return null
   if (day?.closures.some((closure) => overlaps(closure, booking))) return 'closure'
   if (day === null || !insideOpen(booking, day.open)) return 'outside_hours'
+  if (pendingBenefit && (status === 'confirmed_unpaid' || status === 'confirmed_paid')) return 'verify_benefit'
   if (status !== 'held' && outstandingMinor > 0) return 'unpaid'
   return null
 }

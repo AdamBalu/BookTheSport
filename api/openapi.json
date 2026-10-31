@@ -3108,6 +3108,57 @@
         ]
       }
     },
+    "/reception/check-ins/unresolved-cards": {
+      "get": {
+        "operationId": "CheckIn_getUnresolvedCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrivalsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
     "/reception/bookings/{bookingId}/check-in": {
       "post": {
         "operationId": "CheckIn_checkIn",
@@ -12859,6 +12910,36 @@
           "self_service"
         ]
       },
+      "BookingHistoryBenefitDto": {
+        "type": "object",
+        "properties": {
+          "providerName": {
+            "type": "string"
+          },
+          "cardsDeclared": {
+            "type": "integer"
+          },
+          "cardsUsed": {
+            "type": "integer",
+            "nullable": true
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "fromCards": {
+            "type": "integer"
+          },
+          "toCards": {
+            "type": "integer"
+          },
+          "minutes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "providerName"
+        ]
+      },
       "BookingHistoryDetailsDto": {
         "type": "object",
         "properties": {
@@ -12890,6 +12971,9 @@
                 "$ref": "#/components/schemas/CheckInMethod"
               }
             ]
+          },
+          "benefit": {
+            "$ref": "#/components/schemas/BookingHistoryBenefitDto"
           }
         }
       },
@@ -13049,6 +13133,15 @@
           "payment": {
             "$ref": "#/components/schemas/ReceptionPaymentDto"
           },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitDto"
+              }
+            ]
+          },
           "customerDebtMinor": {
             "type": "integer"
           },
@@ -13086,6 +13179,7 @@
           "lines",
           "totalMinor",
           "payment",
+          "benefit",
           "customerDebtMinor",
           "actions",
           "history"
@@ -13369,6 +13463,10 @@
               }
             ]
           },
+          "benefitMark": {
+            "type": "string",
+            "nullable": true
+          },
           "checkedIn": {
             "type": "boolean"
           },
@@ -13394,6 +13492,7 @@
           "origin",
           "customerName",
           "attention",
+          "benefitMark",
           "checkedIn",
           "holdExpiresAt",
           "payment"
@@ -13592,6 +13691,10 @@
               }
             ]
           },
+          "benefitMark": {
+            "type": "string",
+            "nullable": true
+          },
           "checkedIn": {
             "type": "boolean"
           },
@@ -13621,6 +13724,7 @@
           "origin",
           "customerName",
           "attention",
+          "benefitMark",
           "checkedIn",
           "holdExpiresAt",
           "payment",
@@ -13772,6 +13876,9 @@
           "settledMinor": {
             "type": "integer"
           },
+          "paidMinor": {
+            "type": "integer"
+          },
           "outstandingMinor": {
             "type": "integer"
           },
@@ -13783,6 +13890,7 @@
           "state",
           "totalMinor",
           "settledMinor",
+          "paidMinor",
           "outstandingMinor",
           "payLater"
         ]
@@ -13860,6 +13968,15 @@
           "payment": {
             "$ref": "#/components/schemas/HoverPaymentDto"
           },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitDto"
+              }
+            ]
+          },
           "debtMinor": {
             "type": "integer"
           },
@@ -13892,6 +14009,7 @@
           "status",
           "holdExpiresAt",
           "payment",
+          "benefit",
           "debtMinor",
           "standing",
           "notes",
@@ -14340,6 +14458,14 @@
           "membershipId": {
             "type": "integer",
             "nullable": true
+          },
+          "providerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cards": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
@@ -14349,7 +14475,9 @@
           "groupId",
           "groupName",
           "date",
-          "membershipId"
+          "membershipId",
+          "providerName",
+          "cards"
         ]
       },
       "CheckInConfirmationKind": {
@@ -14472,6 +14600,122 @@
           "allowed"
         ]
       },
+      "CheckInBenefitProviderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "BenefitOptionDto": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "type": "integer"
+          },
+          "coveredMinutes": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "remainderMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cards",
+          "coveredMinutes",
+          "coveredMinor",
+          "remainderMinor"
+        ]
+      },
+      "CheckInBenefitOfferDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "minutesPerCard": {
+            "type": "integer"
+          },
+          "maxCards": {
+            "type": "integer"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitOptionDto"
+            }
+          }
+        },
+        "required": [
+          "providerId",
+          "providerName",
+          "minutesPerCard",
+          "maxCards",
+          "options"
+        ]
+      },
+      "CheckInBenefitCardsDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "provider": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInBenefitProviderDto"
+              }
+            ]
+          },
+          "cardsDeclared": {
+            "type": "integer"
+          },
+          "cardsUsed": {
+            "type": "integer",
+            "nullable": true
+          },
+          "outstandingMinor": {
+            "type": "integer"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInBenefitOfferDto"
+            }
+          }
+        },
+        "required": [
+          "bookingId",
+          "resourceName",
+          "provider",
+          "cardsDeclared",
+          "cardsUsed",
+          "outstandingMinor",
+          "offers"
+        ]
+      },
       "CheckInViewDto": {
         "type": "object",
         "properties": {
@@ -14551,6 +14795,12 @@
               "$ref": "#/components/schemas/CheckInSiblingDto"
             }
           },
+          "benefitCards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInBenefitCardsDto"
+            }
+          },
           "serverNow": {
             "format": "date-time",
             "type": "string"
@@ -14572,6 +14822,7 @@
           "checkedIn",
           "undo",
           "siblings",
+          "benefitCards",
           "serverNow"
         ]
       },
@@ -14592,6 +14843,21 @@
         "required": [
           "state",
           "outstandingMinor"
+        ]
+      },
+      "ArrivalBenefitDto": {
+        "type": "object",
+        "properties": {
+          "providerName": {
+            "type": "string"
+          },
+          "cards": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "providerName",
+          "cards"
         ]
       },
       "ArrivalDto": {
@@ -14638,6 +14904,15 @@
           "payment": {
             "$ref": "#/components/schemas/ArrivalPaymentDto"
           },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArrivalBenefitDto"
+              }
+            ]
+          },
           "needsCheckIn": {
             "type": "boolean"
           },
@@ -14657,6 +14932,7 @@
           "customerName",
           "status",
           "payment",
+          "benefit",
           "needsCheckIn",
           "checkedIn"
         ]
@@ -14705,6 +14981,29 @@
           "expectedVersion"
         ]
       },
+      "CheckInBenefitCardDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cardsUsed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 480
+          }
+        },
+        "required": [
+          "bookingId",
+          "providerId",
+          "cardsUsed"
+        ]
+      },
       "CheckInDto": {
         "type": "object",
         "properties": {
@@ -14724,6 +15023,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CheckInSiblingRefDto"
+            }
+          },
+          "benefitCards": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInBenefitCardDto"
             }
           }
         },

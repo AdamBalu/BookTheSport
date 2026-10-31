@@ -6,7 +6,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { ConfigScope } from '../../tenancy/config-scope'
-import { allocateCards, CourtCoverage, CoverageCourt, maxCards } from '../coverage/card-coverage'
+import { allocateCards, CourtCoverage, CoverageCourt, coverageOf, maxCards } from '../coverage/card-coverage'
 
 /** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -33,14 +33,59 @@ export interface OrderCoverage {
 
 /** A booking's use as its readers see it: the snapshot and, once checked in, the confirmation (design §5.2). */
 export interface BenefitUse {
+  id: number
   bookingId: string
   providerId: string
   providerName: string
+  /** The calendar's mark, up to 3 characters. */
+  providerMark: string
   cardsDeclared: number
   minutesPerCard: number
   cardsUsed: number | null
   coveredMinor: number | null
 }
+
+/** What the desk sent for a booking: the scheme and the number of cards it verified (design §4.2). */
+export interface DeskCardEntry {
+  providerId: string
+  cardsUsed: number
+}
+
+/** A check-in's card count on one booking, checked and computed, not yet written (design §5.4). */
+export interface UseConfirmation {
+  /** The pending use it confirms; null for a card first shown at the desk. */
+  useId: number | null
+  bookingId: string
+  providerId: string
+  cardsDeclared: number
+  minutesPerCard: number
+  coverage: CourtCoverage
+}
+
+/** What the booking's event records, and what the settlement is told. */
+export interface ConfirmedUse {
+  providerId: string
+  cardsDeclared: number
+  cardsUsed: number
+  coveredMinor: number
+}
+
+/** What an undo took back. */
+export interface RevertedUse {
+  providerId: string
+  coveredMinor: number
+}
+
+const conflict = (code: ErrorCodeEnum, message: string, details?: string[]) =>
+  new AppException(HttpStatus.CONFLICT, code, message, details)
+
+const notApplicable = () =>
+  conflict(ErrorCodeEnum.BENEFIT_NOT_APPLICABLE, 'This benefit card cannot be used on this booking.')
+
+const notCovered = () => conflict(ErrorCodeEnum.BENEFIT_NOT_COVERED, 'This benefit card does not cover this activity.')
+
+const tooMany = (most: number) =>
+  conflict(ErrorCodeEnum.BENEFIT_CARDS_TOO_MANY, 'This booking needs fewer benefit cards.', [String(most)])
 
 interface OrderCoverageInput {
   activityId: string
@@ -87,20 +132,9 @@ export class BenefitCardUsesService {
       },
     })
     const minutesPerCard = provider.enabled ? provider.coverage[0]?.minutesPerCard : undefined
-    if (minutesPerCard === undefined)
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.BENEFIT_NOT_COVERED,
-        'This benefit card does not cover this activity.',
-      )
+    if (minutesPerCard === undefined) throw notCovered()
     const most = input.courts.reduce((total, court) => total + maxCards(court.minutes, minutesPerCard), 0)
-    if (input.cards > most)
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.BENEFIT_CARDS_TOO_MANY,
-        'This booking needs fewer benefit cards.',
-        [String(most)],
-      )
+    if (input.cards > most) throw tooMany(most)
     const courts = allocateCards(input.courts, input.cards, minutesPerCard)
     return {
       providerId: provider.id,
@@ -156,20 +190,159 @@ export class BenefitCardUsesService {
     const rows = await tx.benefitCardUse.findMany({
       where: { bookingId: { in: [...bookingIds] } },
       select: {
+        id: true,
         bookingId: true,
         providerId: true,
         cardsDeclared: true,
         minutesPerCard: true,
         cardsUsed: true,
         coveredMinor: true,
-        provider: { select: { name: true } },
+        provider: { select: { name: true, mark: true } },
       },
     })
     return new Map(
       rows.map(({ provider, ...use }): [string, BenefitUse] => [
         use.bookingId,
-        { ...use, providerName: provider.name },
+        { ...use, providerName: provider.name, providerMark: provider.mark },
       ]),
     )
+  }
+
+  /**
+   * The rules of design §5.4 for one booking of a desk check-in, before anything is written. A pending use needs an
+   * entry under its own provider and keeps its snapshot, so a scheme turned off or a coverage cleared since never
+   * touches it (XC-26). A card first shown at the desk needs a booking with nothing settled and a scheme on offer now.
+   * Answers null when there is nothing to write. A foreign provider is a 404 (XC-3).
+   */
+  async planConfirmation(
+    tx: TenantTx,
+    input: { activityId: string; court: CoverageCourt; use: BenefitUse | null; entry: DeskCardEntry | null },
+  ): Promise<UseConfirmation | null> {
+    const { activityId, court, use, entry } = input
+    const bookingId = court.bookingId
+    if (bookingId === null) throw new Error('A desk confirmation needs a booking.')
+    if (entry === null) {
+      if (use?.cardsUsed === null)
+        throw conflict(ErrorCodeEnum.BENEFIT_CARDS_UNCONFIRMED, 'The benefit cards of this booking need confirming.', [
+          bookingId,
+        ])
+      return null
+    }
+    await tx.benefitProvider.findUniqueOrThrow({ where: { id: entry.providerId }, select: { id: true } })
+    if (use === null && entry.cardsUsed === 0) return null
+    if (use !== null && use.providerId !== entry.providerId) throw notApplicable()
+    const minutesPerCard = use?.minutesPerCard ?? (await this.minutesToAdd(tx, activityId, court, entry.providerId))
+    const most = maxCards(court.minutes, minutesPerCard)
+    if (entry.cardsUsed > most) throw tooMany(most)
+    return {
+      useId: use?.id ?? null,
+      bookingId,
+      providerId: entry.providerId,
+      cardsDeclared: use?.cardsDeclared ?? 0,
+      minutesPerCard,
+      coverage: coverageOf(court, entry.cardsUsed, minutesPerCard),
+    }
+  }
+
+  /**
+   * Writes a planned confirmation: a pending use only while it is pending, or a new row with no cards declared. Null
+   * when the pending use was confirmed first. A second new row for the booking is the caller's P2002 (ADR-0042).
+   */
+  async confirm(
+    tx: TenantTx,
+    plan: UseConfirmation,
+    actor: { centreId: string; staffId: string; now: Date; updatedBy: string },
+  ): Promise<ConfirmedUse | null> {
+    const { coverage } = plan
+    const confirmation = {
+      cardsUsed: coverage.cards,
+      coveredMinutes: coverage.coveredMinutes,
+      coveredMinor: coverage.coveredMinor,
+      confirmedAt: actor.now,
+      confirmedByStaffId: actor.staffId,
+      updatedBy: actor.updatedBy,
+    }
+    if (plan.useId === null)
+      await tx.benefitCardUse.create({
+        data: {
+          ...confirmation,
+          centreId: actor.centreId,
+          bookingId: plan.bookingId,
+          providerId: plan.providerId,
+          cardsDeclared: 0,
+          minutesPerCard: plan.minutesPerCard,
+        },
+      })
+    else {
+      const { count } = await tx.benefitCardUse.updateMany({
+        where: { id: plan.useId, cardsUsed: null },
+        data: confirmation,
+      })
+      if (count === 0) return null
+    }
+    return {
+      providerId: plan.providerId,
+      cardsDeclared: plan.cardsDeclared,
+      cardsUsed: coverage.cards,
+      coveredMinor: coverage.coveredMinor,
+    }
+  }
+
+  /**
+   * An undo clears the confirmation in the undo's transaction (design §2.5): the use is pending again, and a card first
+   * shown at the desk leaves no row, the event keeping what happened. Null when nothing was confirmed.
+   */
+  async revert(tx: TenantTx, bookingId: string, updatedBy: string): Promise<RevertedUse | null> {
+    const use = await tx.benefitCardUse.findFirst({
+      where: { bookingId, cardsUsed: { not: null } },
+      select: { id: true, providerId: true, cardsDeclared: true, coveredMinor: true },
+    })
+    if (use === null) return null
+    if (use.cardsDeclared === 0) await tx.benefitCardUse.delete({ where: { id: use.id } })
+    else
+      await tx.benefitCardUse.update({
+        where: { id: use.id },
+        data: {
+          cardsUsed: null,
+          coveredMinutes: null,
+          coveredMinor: null,
+          confirmedAt: null,
+          confirmedByStaffId: null,
+          updatedBy,
+        },
+      })
+    return { providerId: use.providerId, coveredMinor: use.coveredMinor ?? 0 }
+  }
+
+  /**
+   * A move changed the booking's length (design §5.5): the declared cards never exceed what the new time needs, and a
+   * longer booking keeps them. Null when nothing changed; a checked-in booking cannot be moved, so no confirmed use is.
+   */
+  async bookingMoved(
+    tx: TenantTx,
+    { bookingId, minutes, updatedBy }: { bookingId: string; minutes: number; updatedBy: string },
+  ): Promise<{ providerId: string; from: number; to: number } | null> {
+    const use = await tx.benefitCardUse.findFirst({
+      where: { bookingId, cardsUsed: null },
+      select: { id: true, providerId: true, cardsDeclared: true, minutesPerCard: true },
+    })
+    if (use === null) return null
+    const to = Math.min(use.cardsDeclared, maxCards(minutes, use.minutesPerCard))
+    if (to === use.cardsDeclared) return null
+    await tx.benefitCardUse.update({ where: { id: use.id }, data: { cardsDeclared: to, updatedBy } })
+    return { providerId: use.providerId, from: use.cardsDeclared, to }
+  }
+
+  /** A card first shown at the desk: nothing settled, something to cover, and the scheme on offer as it is now. */
+  private async minutesToAdd(
+    tx: TenantTx,
+    activityId: string,
+    court: CoverageCourt,
+    providerId: string,
+  ): Promise<number> {
+    if (court.settledByOthersMinor > 0 || court.totalMinor <= 0) throw notApplicable()
+    const offer = (await this.offers(tx, activityId)).find((candidate) => candidate.providerId === providerId)
+    if (offer === undefined) throw notCovered()
+    return offer.minutesPerCard
   }
 }

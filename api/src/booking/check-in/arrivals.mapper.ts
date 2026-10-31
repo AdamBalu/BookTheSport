@@ -22,6 +22,7 @@ export const ARRIVAL_SELECT = {
   holdExpiresAt: true,
   bookerProfile: { select: { people: SELF_PERSON_SELECT } },
   orderLines: { where: { kind: { in: [...TOTAL_LINE_KINDS] } }, select: { amountMinor: true } },
+  benefitCardUse: { select: { cardsDeclared: true, cardsUsed: true, provider: { select: { name: true } } } },
 } satisfies Prisma.BookingSelect
 
 export type ArrivalRow = Prisma.BookingGetPayload<{ select: typeof ARRIVAL_SELECT }>
@@ -63,6 +64,7 @@ export class ArrivalsMapper {
     const totalMinor = row.orderLines.reduce((total, line) => total + line.amountMinor, 0)
     const payment = paymentOf(totalMinor, extra.settled.get(row.id) ?? 0)
     const status = STATUSES[effectiveStatus(row, extra.now)]
+    const use = row.benefitCardUse
     return {
       bookingId: row.id,
       orderId: row.orderId,
@@ -75,6 +77,7 @@ export class ArrivalsMapper {
       customerName: bookerName(row),
       status,
       payment: { state: PAYMENT_STATES[payment.state], outstandingMinor: payment.outstandingMinor },
+      benefit: use?.cardsUsed === null ? { providerName: use.provider.name, cards: use.cardsDeclared } : null,
       needsCheckIn: needsCheckIn(extra.mode, extra.reasons.get(row.id)?.reasons ?? []),
       checkedIn: status === BookingStatusEnum.CHECKED_IN,
     }

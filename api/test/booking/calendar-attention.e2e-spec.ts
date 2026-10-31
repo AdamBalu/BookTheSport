@@ -24,6 +24,7 @@ interface ProbeBlock {
   open: Range[] | null
   closures?: Range[]
   outstandingMinor?: number
+  pendingBenefit?: boolean
   now?: string
 }
 
@@ -52,6 +53,7 @@ class CalendarAttentionProbeController {
         },
         b.open === null ? null : { open: b.open.map(range), closures: (b.closures ?? []).map(range) },
         b.outstandingMinor ?? 0,
+        b.pendingBenefit ?? false,
         at(b.now ?? '12:00'),
       ),
     )
@@ -134,6 +136,36 @@ describe('calendar attention (reception-calendar T2)', () => {
       'outside_hours',
       'unpaid',
       null,
+      'unpaid',
+      null,
+    ])
+  })
+
+  it('verify_benefit: after no_show, closure and outside_hours, before unpaid, on confirmed bookings only, past ones too', async () => {
+    const waiting = { from: '18:00', to: '19:00', outstandingMinor: 30_000, pendingBenefit: true }
+    expect(
+      await probe('attention', [
+        { ...waiting, status: 'confirmed_unpaid', open: OPEN },
+        { ...waiting, status: 'confirmed_paid', open: OPEN },
+        // past, and still waiting.
+        { ...waiting, status: 'confirmed_unpaid', open: OPEN, now: '20:00' },
+        { ...waiting, status: 'no_show', open: OPEN },
+        { ...waiting, status: 'confirmed_unpaid', open: OPEN, closures: [['18:00', '19:00']] },
+        { ...waiting, status: 'confirmed_unpaid', open: null },
+        // nothing outstanding changes nothing: the cards still wait.
+        { ...waiting, status: 'confirmed_unpaid', open: OPEN, outstandingMinor: 0 },
+        // a use that is left over on a booking the desk has dealt with no longer asks.
+        { ...waiting, status: 'checked_in', open: OPEN },
+        { ...waiting, status: 'completed', origin: 'imported_history', open: OPEN },
+      ]),
+    ).toEqual([
+      'verify_benefit',
+      'verify_benefit',
+      'verify_benefit',
+      'no_show',
+      'closure',
+      'outside_hours',
+      'verify_benefit',
       'unpaid',
       null,
     ])

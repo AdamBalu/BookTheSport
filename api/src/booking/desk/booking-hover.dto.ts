@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger'
 
+import { BookingBenefitDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { ReceptionCustomerDto } from './reception-booking.dto'
 import { HoverJoinRuleEnum, HoverStandingEnum } from './reception-booking.enum'
@@ -49,6 +50,10 @@ export class HoverPaymentDto {
 
   @ApiProperty({ type: 'integer' })
   settledMinor: number
+
+  /** `settledMinor` without what confirmed benefit cards cover: the card shows those on their own row (G-B13). */
+  @ApiProperty({ type: 'integer' })
+  paidMinor: number
 
   @ApiProperty({ type: 'integer' })
   outstandingMinor: number
@@ -104,6 +109,10 @@ export class BookingHoverDto {
 
   @ApiProperty({ type: HoverPaymentDto })
   payment: HoverPaymentDto
+
+  /** The booking's benefit cards; null without a use (benefit-cards design §4.2). */
+  @ApiProperty({ type: BookingBenefitDto, nullable: true })
+  benefit: BookingBenefitDto | null
 
   /** The booker's debt: `SETTLEMENT.owedPastDue` (BKG-13). */
   @ApiProperty({ type: 'integer' })

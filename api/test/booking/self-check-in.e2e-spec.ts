@@ -237,6 +237,20 @@ describe('SelfCheckInController', () => {
         await expectSeeReception(bookingId, 'confirmed_unpaid')
       })
 
+      it('benefit cards to verify: a kiosk cannot confirm them (benefit-cards design §2.5)', async () => {
+        const { bookingId } = await booking({ status: 'confirmed_unpaid', paid: false, payLater: true })
+        const use = await onJih(async (tx) => {
+          const provider = await tx.benefitProvider.findFirstOrThrow({ where: { centreId: JIH, name: 'MultiSport' } })
+          return tx.benefitCardUse.create({
+            data: { centreId: JIH, bookingId, providerId: provider.id, cardsDeclared: 2, minutesPerCard: 30 },
+          })
+        })
+        await expectSeeReception(bookingId, 'confirmed_unpaid')
+        expect(
+          (await onJih((tx) => tx.benefitCardUse.findUniqueOrThrow({ where: { id: use.id } }))).cardsUsed,
+        ).toBeNull()
+      })
+
       it('debt of the booker', async () => {
         await seedEvaDebt(db)
         const { bookingId } = await onJih(async (tx) => {

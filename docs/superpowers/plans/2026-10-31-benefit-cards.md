@@ -108,6 +108,10 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T7: the report opens on the last finished month, as G-B2 draws it. A month with neither a visit nor a no-show is the empty line; the CSV is enabled only with a visit, since it has one row per visit and a no-show has none.
 - T7: under G-B13's refused save (`BENEFIT_NEEDS_CHECK_IN`), the toast is as drawn, the card returns to the saved mode and self check-in, and the rules are refetched, so "Vypnuto" turns disabled. The title's X stays as well, because every failed autosave keeps one.
 - T7: a coverage, name or mark value the client refuses goes through the field's save as a rejected value, so it gets G-B1's X with its reason and no request, instead of the rules page's inline message.
+- T4: the sources run `benefit, payment, document`, so `verify_benefit` comes first in `reasons`, as G-B9 draws the block above a debt.
+- T4: a foreign `providerId` is 404 on every entry (XC-3), a `cardsUsed` of 0 with no use too, before the rules of §5.4. An entry naming a booking outside the action is 400 before the version checks.
+- T4: `benefitMark` is null on imported history and on anything but `confirmed_*`. A block stays unfaded on `benefitMark !== null`, not on `attention`, because a closure or shortened hours win over `verify_benefit` while the cards still wait.
+- T4: a no-show's "2× MultiSport neověřeno" (G-B13) comes from the panel's `benefit`, with the status `no_show`: the fee path has no benefit branch (§12), so its event has no `benefit`.
 
 ### Deviations
 
@@ -130,10 +134,18 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T7: every provider card has the card icon. The mockup draws a graduation cap on "Studentská potvrzení", but a provider is an open-ended row with no stored icon.
 - T7: the add dialog's mark has no `maxlength` attribute, because `FormTextField`'s `maxLength` draws a counter G-B1 does not have. Too long a mark gets the validation message.
 - T7: the evidence ran on a throwaway database (`bookthesport_bc_t7`, migrated and seeded, dropped afterwards) with hand-inserted uses on October's bookings, because T6's seed is not on main and the shared database has no visits. The shared database was not touched. §9's figures are therefore not checked here; the table was compared with the api's answer. Playwright replaced agent-browser, which hung.
+- T4: §5.2's `confirm` is split: `planConfirmation` holds §5.4's rules and computes, for every booking before any write, and `confirm` writes a plan (null when the pending use was confirmed first). `checkInCore` takes the plans as an optional last parameter; the kiosk passes none. `bookingMoved` also answers `providerId`, for the event. `BenefitUse` gains `id` and `providerMark`.
+- T4, beyond §4.2, each from the G-B drawings: `CheckInBenefitCardsDto.outstandingMinor` (G-B10's "Nezaplaceno 480 Kč · Kurt 2": `reasons` belong to the scanned booking alone) and `offers[].minutesPerCard` (G-B11's dropdown "MultiSport 30 min"); `HoverPaymentDto.paidMinor` (G-B13's "Zaplaceno" without coverage); `ArrivalDto.benefit { providerName, cards }`, pending only (G-B12's "2× MultiSport"); `BookingHistoryBenefitDto` also carries `fromCards`, `toCards` and `minutes` for a move (G-B13's "Přesunuto na 60 min · karet 2 místo 3").
+- T4: `BenefitReasonSource` repeats the line kinds and the current-revision rule, because depcruise keeps `sales/orders` out of reach, as T5's `TOTAL_LINES`. It passes `settledByOthersMinor` 0: it injects nothing (§7.3), and nothing else is settled on a pending booking before Payments.
+- T4 (P5, P6): the evidence used Squash at 15 minutes per card, because the seed has no Padel price list (`POST /bookings` answers 409 `PRICE_UNAVAILABLE [no_price_list]`). It ran on `bookthesport_bc_t4`, dropped afterwards, with two api processes whose clock was shifted back by a preload script. See the open question.
 
 ### Tradeoffs
 
 - T1: `InterimSettlement.settled` and `settledByBooking` read `benefit_card_use` first, one more query per call on the calendar's and the desk's paths. An order's uses are at most its courts.
 - T3: `BookingCheckoutService.options` always reads the offers, one more query on the price check, the hold, the order reload and the confirmation, with or without cards: one rule with one answer (§2.4). The confirmation does not use the offers it reads. My bookings pays +1 per page (`usesOf`, §4.3) and +1 per booking of an order's answer.
+- T4: the lookup pays 3 queries, not §4.3's 2: uses, offers, and `settledByBooking` for the options' cap. The reason source adds 1 to every evaluation, the sweep's batches included. The panel, the hover and the calendar day pay +1 each, a check-in with no cards +1 (`usesOf`).
 
 ### Open questions
+
+- T4 → T6: §9's C3, C4 and last month's Padel visits need a Padel price, and `pricing.seed.ts` says "Badminton, Padel and Beach volejbal stay without a list", which also leaves Studentská potvrzení's Badminton without one. A seed that writes the lines directly works for the desk, but a move or a checkout of those bookings answers `PRICE_UNAVAILABLE`. T6 decides: add the price lists, or accept that.
+- T4 → T9: for a no-show the panel's `benefit` still reads `coveredMinor` and `remainderMinor` at the declared cards (§4.2: "else the amount at the declared cards"), although nothing was covered and the fee is on the full price. Show only the provider and the count there.

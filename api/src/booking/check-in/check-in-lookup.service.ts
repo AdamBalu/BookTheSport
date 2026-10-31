@@ -1,20 +1,21 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { DataAccessKind, Prisma } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { TenantTx } from '../../sales/settlement/settlement.port'
+import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { CheckInLookupDto, CheckInViewDto } from './check-in.dto'
 import { CheckInViaEnum } from './check-in.enum'
 import { CheckInFindings } from './check-in-reasons.port'
 import { CheckInReasonsService, checkInSubjectOf } from './check-in-reasons.service'
 import { CheckInModeValue, checkInState } from './check-in-rules'
-import { CHECK_IN_VIEW_SELECT, CheckInViewMapper } from './check-in-view.mapper'
+import { CHECK_IN_VIEW_SELECT, CheckInViewCards, CheckInViewMapper, CheckInViewRow } from './check-in-view.mapper'
 
 /** The centre's current mode; `off` is 409 CHECK_IN_OFF for every check-in route (the screen shows the off state). */
 export async function activeCheckInMode(tx: TenantTx): Promise<CheckInModeValue> {
@@ -36,6 +37,8 @@ export class CheckInLookupService {
     private readonly reasons: CheckInReasonsService,
     private readonly dataAccess: PersonalDataAccessService,
     private readonly mapper: CheckInViewMapper,
+    private readonly benefitCards: BenefitCardUsesService,
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
   ) {}
 
   /** `POST /reception/check-ins/lookup`: one snapshot, then the view is logged in the same transaction. */
@@ -67,7 +70,18 @@ export class CheckInLookupService {
     const active = checkInState(row, mode, now).reason !== 'not_active'
     const evaluated = active ? await this.reasons.evaluate(tx, [checkInSubjectOf(row, timezone)], now) : null
     const findings: CheckInFindings = evaluated?.get(row.id) ?? { reasons: [], confirmations: [] }
-    return this.mapper.toDto(row, { findings, mode, via, timezone, now })
+    const cards = active ? await this.cardsOf(tx, row) : null
+    return this.mapper.toDto(row, { findings, cards, mode, via, timezone, now })
+  }
+
+  /** The uses and settlements of the order's courts, and what its activity offers now (benefit-cards design §4.3). */
+  private async cardsOf(tx: TenantTx, row: CheckInViewRow): Promise<CheckInViewCards> {
+    const ids = row.order.bookings.map((booking) => booking.id)
+    return {
+      uses: await this.benefitCards.usesOf(tx, ids),
+      offers: await this.benefitCards.offers(tx, row.activityId),
+      settled: await this.settlement.settledByBooking(tx, ids),
+    }
   }
 
   private centre(): ResolvedCentre {

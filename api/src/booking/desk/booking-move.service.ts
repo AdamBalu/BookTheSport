@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ActorKind, BookingEventKind, NotificationKind, OrderLineKind, Prisma } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { InstantRange } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -125,6 +126,7 @@ export class BookingMoveService {
     private readonly panels: ReceptionBookingsService,
     private readonly myBookings: MyBookingsMapper,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly benefitCards: BenefitCardUsesService,
   ) {}
 
   /** `POST /reception/bookings/:bookingId/move-preview`: one consistent snapshot, nothing written. */
@@ -225,6 +227,7 @@ export class BookingMoveService {
       { amountMinor: refundMinor, target: row.cancellationPolicy.refundTarget },
       'This booking was paid, and refunds are not available yet.',
     )
+    const cards = await this.benefitCards.bookingMoved(tx, { bookingId: row.id, minutes: plan.minutes, updatedBy })
     await tx.bookingEvent.create({
       data: {
         centreId: row.centreId,
@@ -239,6 +242,16 @@ export class BookingMoveService {
           fromTotalMinor,
           toTotalMinor: quote.totalMinor,
           revision,
+          ...(cards === null
+            ? {}
+            : {
+                benefit: {
+                  providerId: cards.providerId,
+                  fromCards: cards.from,
+                  toCards: cards.to,
+                  minutes: plan.minutes,
+                },
+              }),
         },
       },
     })

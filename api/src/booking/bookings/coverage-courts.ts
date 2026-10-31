@@ -1,4 +1,4 @@
-import { OrderLineKind } from '../../../generated/prisma'
+import { OrderLineKind, Prisma } from '../../../generated/prisma'
 import { CoverageCourt } from '../../benefit-cards/coverage/card-coverage'
 import type { Quote } from '../../pricing/engine/pricing.types'
 import { currentPriceLines, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
@@ -30,13 +30,16 @@ export function buildCoverageCourts(priced: readonly PricedCourt[]): CoverageCou
   }))
 }
 
-interface BookingCoverageRow {
-  id: string
-  startsAt: Date
-  endsAt: Date
-  resource: { id: string }
-  orderLines: readonly { kind: OrderLineKind; revision: number; amountMinor: number }[]
-}
+/** What `coverageCourtOf` reads of a booking. */
+export const BOOKING_COVERAGE_SELECT = {
+  id: true,
+  startsAt: true,
+  endsAt: true,
+  resource: { select: { id: true } },
+  orderLines: { select: { kind: true, revision: true, amountMinor: true } },
+} satisfies Prisma.BookingSelect
+
+type BookingCoverageRow = Prisma.BookingGetPayload<{ select: typeof BOOKING_COVERAGE_SELECT }>
 
 /** A booking as coverage sees it (design §5.2): its current revision's play, its whole price, the others' settlements. */
 export function coverageCourtOf(row: BookingCoverageRow, settledByOthersMinor: number): CoverageCourt {

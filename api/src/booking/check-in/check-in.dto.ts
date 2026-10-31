@@ -9,6 +9,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   Min,
   ValidateBy,
   ValidateIf,
@@ -60,6 +61,10 @@ export class CheckInLookupDto {
 
 /** The most sibling courts one check-in takes (the order's other courts at one start). */
 const SIBLINGS_MAX = 7
+/** One entry per booking in the action: the scanned one and its ticked siblings. */
+const BENEFIT_CARDS_MAX = SIBLINGS_MAX + 1
+/** The most cards a booking can use: a card covers at least a minute, and coverage stops at 480. */
+const CARDS_MAX = 480
 
 /** An id in one case; runs before the nested validation, so the element may be anything. */
 const siblingKey = (sibling: unknown): unknown => {
@@ -77,6 +82,23 @@ export class CheckInSiblingRefDto {
   @IsInt()
   @Min(0)
   expectedVersion: number
+}
+
+/** The cards reception verified for one booking of the action; only ever a count, the server works out the money (XC-8). */
+export class CheckInBenefitCardDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  bookingId: string
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  providerId: string
+
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: CARDS_MAX })
+  @IsInt()
+  @Min(0)
+  @Max(CARDS_MAX)
+  cardsUsed: number
 }
 
 /** `POST /reception/bookings/:bookingId/check-in/undo`: the version the view showed. */
@@ -102,6 +124,21 @@ export class CheckInDto extends UndoCheckInDto {
   @ValidateNested({ each: true })
   @Type(() => CheckInSiblingRefDto)
   siblings: CheckInSiblingRefDto[]
+
+  /**
+   * One entry per booking in the action with cards (benefit-cards design §2.5): a booking with an unconfirmed use and no
+   * entry is 409 BENEFIT_CARDS_UNCONFIRMED [bookingId].
+   */
+  @ApiProperty({ type: [CheckInBenefitCardDto], required: false, maxItems: BENEFIT_CARDS_MAX })
+  @NotRequired()
+  @IsArray()
+  @ArrayMaxSize(BENEFIT_CARDS_MAX)
+  @ArrayUnique(siblingKey, {
+    message: 'benefitCards must not repeat a booking',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => CheckInBenefitCardDto)
+  benefitCards?: CheckInBenefitCardDto[]
 }
 
 /** `GET /reception/check-ins/arrivals`: with a profile, its bookings of the centre's today instead of the window. */
@@ -136,9 +173,17 @@ export class CheckInReasonDto {
   @ApiProperty({ type: String, format: 'date', nullable: true })
   date: string | null
 
-  /** A document reason: the membership "Status u� neplat�" revokes; null when a membership product manages it. */
+  /** A document reason: the membership "Status už neplatí" revokes; null when a membership product manages it. */
   @ApiProperty({ type: 'integer', nullable: true })
   membershipId: number | null
+
+  /** `verify_benefit`: the scheme to verify (raw text, XC-19). */
+  @ApiProperty({ type: String, nullable: true })
+  providerName: string | null
+
+  /** `verify_benefit`: the declared cards. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  cards: number | null
 }
 
 /** Shown on the result, needs nothing (STU-1 "no card needed"). */
@@ -262,6 +307,83 @@ export class CheckInSiblingDto {
   allowed: boolean
 }
 
+/** What one possible number of cards does, so tapping the stepper needs no request and the client computes nothing. */
+export class BenefitOptionDto {
+  @ApiProperty({ type: 'integer' })
+  cards: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinutes: number
+
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  remainderMinor: number
+}
+
+/** A scheme the desk can confirm for a booking: a use's own, with its snapshot, or one on offer now. */
+export class CheckInBenefitOfferDto {
+  @ApiProperty({ format: 'uuid' })
+  providerId: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  providerName: string
+
+  @ApiProperty({ type: 'integer' })
+  minutesPerCard: number
+
+  @ApiProperty({ type: 'integer' })
+  maxCards: number
+
+  /** One row per possible count, 0 to `maxCards`. */
+  @ApiProperty({ type: [BenefitOptionDto] })
+  options: BenefitOptionDto[]
+}
+
+export class CheckInBenefitProviderDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  name: string
+}
+
+/** A booking of the view or a sibling that has a use, or can add one at the desk ("Přidat kartu"). */
+export class CheckInBenefitCardsDto {
+  @ApiProperty({ format: 'uuid' })
+  bookingId: string
+
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  resourceName: string
+
+  /** The use's scheme; null until a card is added. */
+  @ApiProperty({ type: CheckInBenefitProviderDto, nullable: true })
+  provider: CheckInBenefitProviderDto | null
+
+  /** 0 when no card was declared. */
+  @ApiProperty({ type: 'integer' })
+  cardsDeclared: number
+
+  /** null until check-in. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  cardsUsed: number | null
+
+  /**
+   * What `SETTLEMENT` leaves of the booking's total. `reasons` belong to the scanned booking alone, so this is the unpaid
+   * row of a sibling with no cards, and what "Přidat kartu" replaces.
+   */
+  @ApiProperty({ type: 'integer' })
+  outstandingMinor: number
+
+  /** An existing use: its own scheme only. Without a use: the schemes on offer now, by name. */
+  @ApiProperty({ type: [CheckInBenefitOfferDto] })
+  offers: CheckInBenefitOfferDto[]
+}
+
 /** A booking as the desk checks it in (design §4.2): a logged personal-data view when opened (`booking_view`). */
 export class CheckInViewDto {
   @ApiProperty({ format: 'uuid' })
@@ -312,6 +434,10 @@ export class CheckInViewDto {
   @ApiProperty({ type: [CheckInSiblingDto] })
   siblings: CheckInSiblingDto[]
 
+  /** In the order's display order (benefit-cards design §2.5). */
+  @ApiProperty({ type: [CheckInBenefitCardsDto] })
+  benefitCards: CheckInBenefitCardsDto[]
+
   @ApiProperty({ type: Date })
   serverNow: Date
 }
@@ -323,6 +449,16 @@ export class ArrivalPaymentDto {
 
   @ApiProperty({ type: 'integer' })
   outstandingMinor: number
+}
+
+/** Cards that wait for the desk: what the row of a list says instead of the full price (G-B12). */
+export class ArrivalBenefitDto {
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  providerName: string
+
+  @ApiProperty({ type: 'integer' })
+  cards: number
 }
 
 /** A row of the arrivals list: names only, as the calendar grid shows them (not a logged view). */
@@ -363,6 +499,10 @@ export class ArrivalDto {
 
   @ApiProperty({ type: ArrivalPaymentDto })
   payment: ArrivalPaymentDto
+
+  /** Null unless its cards wait for the desk. */
+  @ApiProperty({ type: ArrivalBenefitDto, nullable: true })
+  benefit: ArrivalBenefitDto | null
 
   @ApiProperty()
   needsCheckIn: boolean

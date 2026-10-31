@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common'
 
 import { GroupJoinRule, Prisma } from '../../../generated/prisma'
+import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf, toLocalDate } from '../../catalogue/availability/local-time'
+import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
 import { effectiveStatus } from '../bookings/booking-status'
+import { coverageCourtOf } from '../bookings/coverage-courts'
 import { CheckInModeValue, checkInState } from '../check-in/check-in-rules'
 import { paymentOf, STATUSES } from '../me/my-bookings.mapper'
 import { BookingHoverDto, HoverGroupDto } from './booking-hover.dto'
@@ -30,8 +33,8 @@ export const HOVER_BOOKING_SELECT = {
   payLater: true,
   bookerProfileId: true,
   activity: { select: { name: true } },
-  resource: { select: { name: true } },
-  orderLines: { select: { kind: true, amountMinor: true } },
+  resource: { select: { id: true, name: true } },
+  orderLines: { select: { kind: true, revision: true, amountMinor: true } },
   bookerProfile: {
     select: { id: true, phoneE164: true, userAccountId: true, blockedAt: true, people: SELF_PERSON_SELECT },
   },
@@ -63,6 +66,8 @@ export interface BookingHoverExtra {
   noteCount: number
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** The booking's benefit card use, if any. */
+  use: BenefitUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
   owedMinor: number
   /** BKG-7 limited online now (`CustomerBookingsReader.limitOf`). */
@@ -81,12 +86,16 @@ const JOIN_RULES: Record<GroupJoinRule, HoverJoinRuleEnum> = {
 
 @Injectable()
 export class BookingHoverMapper {
+  constructor(private readonly benefitUses: BenefitUseMapper) {}
+
   mapBookingHoverToDto(row: HoverBookingRow, extra: BookingHoverExtra): BookingHoverDto {
     const totalMinor = bookingTotalOf(row.orderLines)
     const { state, settledMinor, outstandingMinor } = paymentOf(totalMinor, extra.settledMinor, row.payLater)
     const start = localPartsOf(row.startsAt, extra.timezone)
     const end = localPartsOf(row.endsAt, extra.timezone)
     const profile = row.bookerProfile
+    // The settlement holds a confirmed use's own amount too: only the rest was paid (benefit-cards design §5.2).
+    const paidBeyondCards = Math.max(0, extra.settledMinor - (extra.use?.coveredMinor ?? 0))
     return {
       bookingId: row.id,
       customer: {
@@ -105,7 +114,18 @@ export class BookingHoverMapper {
       },
       status: STATUSES[effectiveStatus(row, extra.now)],
       holdExpiresAt: row.holdExpiresAt,
-      payment: { state, totalMinor, settledMinor, outstandingMinor, payLater: row.payLater },
+      payment: {
+        state,
+        totalMinor,
+        settledMinor,
+        paidMinor: Math.min(paidBeyondCards, totalMinor),
+        outstandingMinor,
+        payLater: row.payLater,
+      },
+      benefit:
+        extra.use === null
+          ? null
+          : this.benefitUses.toSummary(extra.use, { court: coverageCourtOf(row, paidBeyondCards) }),
       debtMinor: extra.owedMinor,
       standing:
         profile.blockedAt !== null ? HoverStandingEnum.BLOCKED : extra.limited ? HoverStandingEnum.LIMITED : null,

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { BookingOrigin, BookingSource, ClosureReasonKind, CourtSurface, Prisma } from '../../../generated/prisma'
+import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { InstantRange, LocalDate, ResourceDayAvailability } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
@@ -84,6 +85,8 @@ export interface CalendarExtra {
   bookings: readonly CalendarBookingRow[]
   /** `SETTLEMENT.settledByBooking`; every shown id is a key. */
   settled: ReadonlyMap<string, number>
+  /** The benefit card uses of the shown bookings; a booking without one is not a key. */
+  uses: ReadonlyMap<string, BenefitUse>
   /** The closures' reasons by id, read from `catalogue_resource_closure`. */
   closureReasons: ReadonlyMap<string, string>
 }
@@ -265,9 +268,13 @@ export class CalendarMapper {
       extra.availability.find((r) => r.resourceId === row.resourceId && r.date === date) ?? null
     const totalMinor = row.orderLines.reduce((total, line) => total + line.amountMinor, 0)
     const payment = paymentOf(totalMinor, extra.settled.get(row.id) ?? 0)
-    const attention = attentionOf(row, day, payment.outstandingMinor, extra.now)
+    const use = extra.uses.get(row.id)
+    const pendingBenefit = use?.cardsUsed === null
+    const attention = attentionOf(row, day, payment.outstandingMinor, pendingBenefit, extra.now)
     const minutes = minutesOf(row, date, extra.timezone) ?? { startMinute: 0, endMinute: 0 }
-    const status = STATUSES[effectiveStatus(row, extra.now)]
+    const effective = effectiveStatus(row, extra.now)
+    const status = STATUSES[effective]
+    const waiting = pendingBenefit && (effective === 'confirmed_unpaid' || effective === 'confirmed_paid')
     return {
       id: row.id,
       version: row.version,
@@ -280,6 +287,7 @@ export class CalendarMapper {
       origin: ORIGINS[row.origin],
       customerName: nameOf(row),
       attention: attention === null ? null : ATTENTIONS[attention],
+      benefitMark: waiting && row.origin !== BookingOrigin.imported_history ? use.providerMark : null,
       checkedIn: status === BookingStatusEnum.CHECKED_IN,
       holdExpiresAt: row.holdExpiresAt,
       payment: { state: PAYMENT_STATES[payment.state], outstandingMinor: payment.outstandingMinor },

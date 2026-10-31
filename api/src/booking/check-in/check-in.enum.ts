@@ -21,7 +21,7 @@ export enum CheckInUndoRefusalEnum {
   DAY_OVER = 'day_over',
 }
 
-/** What needs the desk (design §2.2); `verify_benefit` is reserved and never produced in v1. */
+/** What needs the desk (design §2.2). */
 export enum CheckInReasonKindEnum {
   UNPAID = 'unpaid',
   DEBT = 'debt',

@@ -122,6 +122,7 @@ describe('CheckInController', () => {
             customerName: 'Karel Novotný',
             status: 'confirmed_unpaid',
             payment: { state: 'unpaid', outstandingMinor: 30_000 },
+            benefit: null,
             needsCheckIn: true,
             checkedIn: false,
           },

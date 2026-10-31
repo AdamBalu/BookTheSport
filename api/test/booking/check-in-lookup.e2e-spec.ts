@@ -35,7 +35,13 @@ const LOOKUP = jihUrl(`${CHECK_INS}/${LOOKUP_PATH}`)
 const TODAY = '2026-11-10'
 const AT_11 = jihAt(TODAY, '11:00')
 const QR_SHAPE = 'x'.repeat(43)
-const GROUP_REASON = { amountMinor: null, payLater: null, membershipId: expect.any(Number) as number }
+const GROUP_REASON = {
+  amountMinor: null,
+  payLater: null,
+  membershipId: expect.any(Number) as number,
+  providerName: null,
+  cards: null,
+}
 
 /** A 400 of the validation pipe: its code and exact messages. */
 const invalid = (details: string[]) => ({ status: 400, code: 'VALIDATION_FAILED', details })
@@ -145,6 +151,8 @@ describe('CheckInController', () => {
             groupName: null,
             date: null,
             membershipId: null,
+            providerName: null,
+            cards: null,
           },
         ],
         confirmations: [
@@ -153,6 +161,7 @@ describe('CheckInController', () => {
         checkedIn: null,
         undo: { allowed: false, reason: 'not_checked_in' },
         siblings: [],
+        benefitCards: [],
         serverNow: NOW,
       })
     })
@@ -355,6 +364,8 @@ describe('CheckInController', () => {
             groupName: null,
             date: null,
             membershipId: null,
+            providerName: null,
+            cards: null,
           },
         ])
       })
@@ -373,6 +384,8 @@ describe('CheckInController', () => {
             groupName: null,
             date: null,
             membershipId: null,
+            providerName: null,
+            cards: null,
           },
           {
             kind: 'debt',
@@ -382,6 +395,8 @@ describe('CheckInController', () => {
             groupName: null,
             date: null,
             membershipId: null,
+            providerName: null,
+            cards: null,
           },
         ])
       })

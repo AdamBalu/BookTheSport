@@ -33,7 +33,8 @@ export const checkInSubjectOf = (row: CheckInSubjectRow, timezone: string): Chec
 /**
  * One evaluation of what needs the desk (check-in design §2.2) for the scanner, the arrivals list, the kiosk and the
  * completion sweep, so they never disagree. Every subject is a key of the answer; findings follow the source order of
- * `CHECK_IN_REASON_SOURCES`.
+ * `CHECK_IN_REASON_SOURCES`. `verify_benefit` replaces `unpaid` here and nowhere else (benefit-cards design §2.5): the
+ * payment source reports the full price, which is false while cards are pending. `debt` stays.
  */
 @Injectable()
 export class CheckInReasonsService {
@@ -53,6 +54,9 @@ export class CheckInReasonsService {
         into.confirmations.push(...findings.confirmations)
       }
     }
+    for (const findings of merged.values())
+      if (findings.reasons.some((reason) => reason.kind === 'verify_benefit'))
+        findings.reasons = findings.reasons.filter((reason) => reason.kind !== 'unpaid')
     return merged
   }
 }

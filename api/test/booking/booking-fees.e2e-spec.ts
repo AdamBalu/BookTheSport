@@ -267,6 +267,39 @@ describe('ReceptionBookingsController', () => {
       })
     })
 
+    it('marks a pending benefit booking a no-show on the full lines: fee, strike, debt, the use unconfirmed (BKG-13)', async () => {
+      const { bookingId, profileId } = await booking(STARTED)
+      await onJih(async (tx) => {
+        const provider = await tx.benefitProvider.findFirstOrThrow({ where: { centreId: JIH, name: 'MultiSport' } })
+        await tx.benefitCardUse.create({
+          data: { centreId: JIH, bookingId, providerId: provider.id, cardsDeclared: 2, minutesPerCard: 30 },
+        })
+      })
+      await act(bookingId, NO_SHOW_PATH, { expectedFeeMinor: 30_000, expectedVersion: 0 }).expect(200)
+
+      const after = await stored(bookingId)
+      expect(after.status).toBe('no_show')
+      expect(after.orderLines.map((line) => [line.kind, line.amountMinor])).toEqual([
+        ['court_time', 30_000],
+        ['no_show_fee', 30_000],
+      ])
+      expect(after.events.filter((event) => event.limitStrike)).toHaveLength(1)
+      const use = await onJih((tx) => tx.benefitCardUse.findFirstOrThrow({ where: { bookingId } }))
+      expect({ cardsUsed: use.cardsUsed, coveredMinor: use.coveredMinor }).toEqual({
+        cardsUsed: null,
+        coveredMinor: null,
+      })
+      const { customerDebtMinor, benefit } = (
+        await request(app.getHttpServer())
+          .get(jihUrl(`${RECEPTION_BOOKINGS}/${bookingId}`))
+          .set(getAuthHeader('test-reception'))
+          .expect(200)
+      ).body as { customerDebtMinor: number; benefit: object }
+      expect(customerDebtMinor).toBe(30_000)
+      expect(benefit).toMatchObject({ providerName: 'MultiSport', cardsDeclared: 2, cardsUsed: null })
+      expect(profileId).toEqual(expect.any(String))
+    })
+
     it('marks a no-show a day later, and at a 0 % tier still writes the strike and closes the order', async () => {
       const { bookingId } = await booking(STARTED)
       freezeDate(plusHours(new Date(NOW), 24).toISOString())

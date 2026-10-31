@@ -28,6 +28,8 @@ const reasonOf = (kind: CheckInReason['kind'], fields: Partial<CheckInReason>): 
   groupName: null,
   date: null,
   membershipId: null,
+  providerName: null,
+  cards: null,
   ...fields,
 })
 

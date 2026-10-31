@@ -85,6 +85,8 @@ const EMPTY_REASON = {
   groupName: null,
   date: null,
   membershipId: null,
+  providerName: null,
+  cards: null,
 }
 const NOTHING = { reasons: [], confirmations: [] }
 const MEMBERSHIP_ID = 41

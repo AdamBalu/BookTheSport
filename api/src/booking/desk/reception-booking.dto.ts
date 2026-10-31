@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 
 import { BookingLineDto } from '../availability/booking-availability.dto'
-import { BookingWhenDto } from '../bookings/bookings.dto'
+import { BookingBenefitDto, BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import {
   CalendarAttentionEnum,
@@ -207,6 +207,37 @@ export class ReceptionActionsDto {
   undoCheckIn: UndoCheckInActionDto
 }
 
+/** What an event says of the booking's benefit cards (benefit-cards design §5.3–§5.5). */
+export class BookingHistoryBenefitDto {
+  /** Raw text (XC-19). */
+  @ApiProperty()
+  providerName: string
+
+  /** The confirmation and a check-in: the cards declared; 0 on a card first shown at the desk. */
+  @ApiProperty({ type: 'integer', required: false })
+  cardsDeclared?: number
+
+  /** A check-in: the cards verified; null on its undo. */
+  @ApiProperty({ type: 'integer', nullable: true, required: false })
+  cardsUsed?: number | null
+
+  /** A check-in: what the cards settled. */
+  @ApiProperty({ type: 'integer', required: false })
+  coveredMinor?: number
+
+  /** A move that lowered the declared cards: from how many. */
+  @ApiProperty({ type: 'integer', required: false })
+  fromCards?: number
+
+  /** A move that lowered the declared cards: to how many. */
+  @ApiProperty({ type: 'integer', required: false })
+  toCards?: number
+
+  /** A move that lowered the declared cards: the new length. */
+  @ApiProperty({ type: 'integer', required: false })
+  minutes?: number
+}
+
 /** What an event says beyond its statuses, resolved to names and local minutes (no ids, no instants). */
 export class BookingHistoryDetailsDto {
   /** A move: the court it came from (raw text, XC-19). */
@@ -237,6 +268,9 @@ export class BookingHistoryDetailsDto {
   /** A check-in: how it was recorded. */
   @ApiProperty({ enum: CheckInMethodEnum, enumName: 'CheckInMethod', required: false })
   method?: CheckInMethodEnum
+
+  @ApiProperty({ type: BookingHistoryBenefitDto, required: false })
+  benefit?: BookingHistoryBenefitDto
 }
 
 /** One entry of the booking's history (`BookingEvent`), newest first. */
@@ -317,6 +351,10 @@ export class ReceptionBookingDto extends BookingWhenDto {
 
   @ApiProperty({ type: ReceptionPaymentDto })
   payment: ReceptionPaymentDto
+
+  /** The booking's benefit cards; null without a use (benefit-cards design §4.2). */
+  @ApiProperty({ type: BookingBenefitDto, nullable: true })
+  benefit: BookingBenefitDto | null
 
   /** The booker's debt: `SETTLEMENT.owedPastDue` (BKG-13). */
   @ApiProperty({ type: 'integer' })

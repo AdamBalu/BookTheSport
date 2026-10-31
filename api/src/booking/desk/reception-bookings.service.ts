@@ -6,6 +6,7 @@ import { ActorKind, DataAccessKind } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
+import { BenefitCardUsesService, BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { AvailabilityService } from '../../catalogue/availability/availability.service'
 import { AvailabilityAudienceEnum, DayClosure, InstantRange } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
@@ -40,6 +41,8 @@ export interface BookingPreviews {
   viewer: FeeViewer
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** The booking's benefit card use, if any. */
+  use: BenefitUse | null
   day: CourtDay | null
   attention: Attention | null
   outsideHours: boolean
@@ -63,6 +66,7 @@ export class ReceptionBookingsService {
     private readonly customerBookings: CustomerBookingsReader,
     private readonly dataAccess: PersonalDataAccessService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly benefitCards: BenefitCardUsesService,
     private readonly mapper: ReceptionBookingMapper,
   ) {}
 
@@ -85,11 +89,12 @@ export class ReceptionBookingsService {
       where: { id: bookingId, deletedAt: null },
       select: RECEPTION_BOOKING_SELECT,
     })
-    const { settledMinor, day, attention, outsideHours, previews } = await this.previewsOf(tx, row, now)
+    const { settledMinor, use, day, attention, outsideHours, previews } = await this.previewsOf(tx, row, now)
     const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
     const extra: ReceptionBookingExtra = {
       timezone: centre.timezone,
       settledMinor,
+      use,
       owedMinor: await this.settlement.owedPastDue(tx, row.bookerProfileId, now),
       attention,
       closure: await this.closureOf(tx, row, day),
@@ -98,6 +103,7 @@ export class ReceptionBookingsService {
       checkInMode,
       staffNames: await this.staffNamesOf(tx, row),
       resourceNames: await this.movedFromNamesOf(tx, row),
+      providerNames: await this.benefitProviderNamesOf(tx, row),
       now,
     }
     return this.mapper.mapReceptionBookingToDto(row, extra)
@@ -111,12 +117,13 @@ export class ReceptionBookingsService {
   async previewsOf(tx: TenantTx, row: ReceptionBookingRow, now: Date): Promise<BookingPreviews> {
     const viewer = this.viewer()
     const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
+    const use = (await this.benefitCards.usesOf(tx, [row.id])).get(row.id) ?? null
     const day = await this.courtDayOf(tx, row, this.centre().timezone, now)
     const baseMinor = bookingTotalOf(row.orderLines)
     const { outstandingMinor } = paymentOf(baseMinor, settledMinor)
-    const attention = attentionOf(row, day, outstandingMinor, now)
+    const attention = attentionOf(row, day, outstandingMinor, use?.cardsUsed === null, now)
     // Both flags independently of the attention's precedence: a closure over a booking outside the hours shows both.
-    const outsideHours = attentionOf(row, day && { open: day.open, closures: [] }, 0, now) === 'outside_hours'
+    const outsideHours = attentionOf(row, day && { open: day.open, closures: [] }, 0, false, now) === 'outside_hours'
     const free: FreeReason | null = attention === 'closure' || attention === 'outside_hours' ? attention : null
     const limit = await this.customerBookings.limitOf(tx, row.bookerProfileId, now)
     const strikes = { limitCount: limit.count, strikes: limit.strikes }
@@ -132,6 +139,7 @@ export class ReceptionBookingsService {
     return {
       viewer,
       settledMinor,
+      use,
       day,
       attention,
       outsideHours,
@@ -206,6 +214,24 @@ export class ReceptionBookingsService {
     if (ids.length === 0) return new Map()
     const resources = await tx.resource.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
     return new Map(resources.map((resource) => [resource.id, resource.name]))
+  }
+
+  /** The schemes the history names: an event carries the id only, and a use undone at the desk may have left no row. */
+  private async benefitProviderNamesOf(tx: TenantTx, row: ReceptionBookingRow): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(
+        row.events.flatMap((event) => {
+          const benefit = (event.details as { benefit?: { providerId?: unknown } } | null)?.benefit
+          return typeof benefit?.providerId === 'string' ? [benefit.providerId] : []
+        }),
+      ),
+    ]
+    if (ids.length === 0) return new Map()
+    const providers = await tx.benefitProvider.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true },
+    })
+    return new Map(providers.map((provider) => [provider.id, provider.name]))
   }
 
   /** Every reception route is staff-only (Access.staff): the centre admin waives, the Refund permission refunds. */

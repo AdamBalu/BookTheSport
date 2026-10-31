@@ -202,6 +202,100 @@ describe('LoggingInterceptor (NFR-11)', () => {
       expect({ personal, written: written.includes(personal) }).toEqual({ personal, written: false })
   })
 
+  it('logs no card count, name or scheme of a check-in with benefit cards; the event holds ids and integers only', async () => {
+    jest.spyOn(app.get(AppConfigService), 'log', 'get').mockReturnValue({ sentryDSN: '', bodyEnabled: false })
+    const startsAt = jihAt('2026-11-13', '20:00')
+    freezeDate(startsAt.toISOString())
+    const server = app.getHttpServer()
+    const reception = getAuthHeader('test-reception')
+    const profileId = PEOPLE_IDS.evaSvobodova
+    const { id, providerId } = await inCentre(db, CENTRE_IDS.jih, async (tx) => {
+      const policy = await tx.cancellationPolicy.findFirstOrThrow({
+        where: { centreId: CENTRE_IDS.jih, archivedAt: null },
+      })
+      const provider = await tx.benefitProvider.findFirstOrThrow({
+        where: { centreId: CENTRE_IDS.jih, name: 'MultiSport' },
+      })
+      const order = await tx.order.create({
+        data: { centreId: CENTRE_IDS.jih, customerProfileId: profileId, currency: 'CZK' },
+      })
+      const booking = await tx.booking.create({
+        data: {
+          centreId: CENTRE_IDS.jih,
+          resourceId: CATALOGUE_IDS.resources.squashKurt4,
+          activityId: CATALOGUE_IDS.activities.squash,
+          orderId: order.id,
+          bookerProfileId: profileId,
+          cancellationPolicyId: policy.id,
+          status: 'confirmed_unpaid',
+          source: 'online',
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 3_600_000),
+          qrToken: 'bc'.repeat(21) + 'x',
+          orderLines: {
+            create: [
+              {
+                orderId: order.id,
+                kind: 'court_time',
+                quantity: 60,
+                unitPriceMinor: 30_000,
+                amountMinor: 30_000,
+                vatRateBp: 2100,
+              },
+            ],
+          },
+        },
+      })
+      await tx.benefitCardUse.create({
+        data: {
+          centreId: CENTRE_IDS.jih,
+          bookingId: booking.id,
+          providerId: provider.id,
+          cardsDeclared: 2,
+          minutesPerCard: 30,
+        },
+      })
+      return { id: booking.id, providerId: provider.id }
+    })
+    const logger = app.get(CustomLogger)
+    const spies = (['log', 'warn', 'error'] as const).map((level) => jest.spyOn(logger, level))
+    const desk = `/${RECEPTION_PATH}/${BOOKINGS_PATH}`
+
+    await request(server)
+      .post(centreUrl('jih', `/${RECEPTION_PATH}/${CHECK_INS_PATH}/${LOOKUP_PATH}`))
+      .set(reception)
+      .send({ bookingId: id })
+      .expect(200)
+    await request(server)
+      .post(centreUrl('jih', `${desk}/${id}/${CHECK_IN_PATH}`))
+      .set(reception)
+      .send({
+        expectedVersion: 0,
+        via: 'manual',
+        siblings: [],
+        benefitCards: [{ bookingId: id, providerId, cardsUsed: 1 }],
+      })
+      .expect(200)
+
+    const records = spies.flatMap((spy) => spy.mock.calls.map(([record]) => record as LogRecord))
+    expect(records.filter((record) => record.code === 'REQUEST_END')).toHaveLength(2)
+    const logged = JSON.stringify(records)
+    for (const secret of ['cardsUsed', 'cardsDeclared', 'benefitCards', 'MultiSport', 'Svobodová'])
+      expect({ secret, logged: logged.includes(secret) }).toEqual({ secret, logged: false })
+    const events = await inCentre(db, CENTRE_IDS.jih, (tx) =>
+      tx.bookingEvent.findMany({ where: { bookingId: id, toStatus: 'checked_in' }, select: { details: true } }),
+    )
+    expect(events).toEqual([
+      {
+        details: {
+          method: 'desk_manual',
+          reasons: ['verify_benefit'],
+          benefit: { providerId, cardsDeclared: 2, cardsUsed: 1, coveredMinor: 15_000 },
+        },
+      },
+    ])
+  })
+
   it('logs no name, phone, code or kiosk token of a self check-in, and none is in the event (check-in design §6)', async () => {
     jest.spyOn(app.get(AppConfigService), 'log', 'get').mockReturnValue({ sentryDSN: '', bodyEnabled: false })
     const startsAt = jihAt('2026-11-14', '19:00')

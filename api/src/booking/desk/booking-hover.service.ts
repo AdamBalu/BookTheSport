@@ -4,6 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { DataAccessKind } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
+import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
@@ -34,6 +35,7 @@ export class BookingHoverService {
     private readonly customerBookings: CustomerBookingsReader,
     private readonly dataAccess: PersonalDataAccessService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly benefitCards: BenefitCardUsesService,
     private readonly mapper: BookingHoverMapper,
   ) {}
 
@@ -65,6 +67,7 @@ export class BookingHoverService {
     })
     const noteCount = await tx.customerNote.count({ where: { customerProfileId: profileId } })
     const settledMinor = (await this.settlement.settledByBooking(tx, [row.id])).get(row.id) ?? 0
+    const use = (await this.benefitCards.usesOf(tx, [row.id])).get(row.id) ?? null
     const owedMinor = await this.settlement.owedPastDue(tx, profileId, now)
     // The limit only matters when no staff block wins over it (customers' standing rule).
     const limited =
@@ -76,6 +79,7 @@ export class BookingHoverService {
       notes,
       noteCount,
       settledMinor,
+      use,
       owedMinor,
       limited,
       checkInMode,

@@ -14,8 +14,7 @@ import { BenefitCardUsesService } from './uses/benefit-card-uses.service'
 
 /**
  * Benefit cards (benefit-cards design §4): owns providers, coverage, uses and the report, and never writes a booking.
- * T1 lays the schema and the pure coverage, T2 the providers, T3 the uses, which booking calls, T5 the report; T4 adds
- * its own here.
+ * Booking calls the uses; the desk's reason source is listed in `check-in-reasons.module.ts` (ADR-0038).
  */
 @Module({
   imports: [AuditModule, AuthModule, TenancyModule],

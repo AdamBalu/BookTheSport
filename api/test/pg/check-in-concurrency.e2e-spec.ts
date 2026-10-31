@@ -1,16 +1,23 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { createKioskToken } from '../../src/auth/authorization/kiosk-token'
+import { BENEFIT_PROVIDERS_PATH } from '../../src/benefit-cards/config'
+import { BenefitCardUsesService } from '../../src/benefit-cards/uses/benefit-card-uses.service'
 import { BookingCompletionService } from '../../src/booking/completion/booking-completion.service'
 import {
+  BOOKING_PATH,
   BOOKINGS_PATH,
   CHECK_IN_PATH,
+  CONFIRM_PATH,
   NO_SHOW_PATH,
+  ORDERS_PATH,
   RECEPTION_PATH,
+  RULES_PATH,
   SELF_CHECK_IN_PATH,
 } from '../../src/booking/config'
-import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
+import { addDays, todayIn, weekdayOf } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { paidOrder, participate } from '../booking/check-in-fixtures'
@@ -20,6 +27,7 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt, PRAGUE } from '../utils/booking.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { squashAt } from '../utils/my-bookings.utils'
 
 const RECEPTION_BOOKINGS = `/${RECEPTION_PATH}/${BOOKINGS_PATH}`
 const HOUR_MS = 3_600_000
@@ -72,6 +80,152 @@ describe('Check-in concurrency on real PostgreSQL (§6)', () => {
       tx.bookingEvent.count({ where: { bookingId, toStatus: 'checked_in' } }),
     )
     expect(events).toBe(1)
+  })
+
+  describe('benefit cards (benefit-cards design §6)', () => {
+    const multiSport = () =>
+      inCentre(db, JIH, async (tx) => {
+        const provider = await tx.benefitProvider.findFirstOrThrow({ where: { centreId: JIH, name: 'MultiSport' } })
+        await tx.benefitProvider.update({ where: { id: provider.id }, data: { enabled: true } })
+        await tx.benefitCoverage.upsert({
+          where: {
+            centreId_providerId_activityId: {
+              centreId: JIH,
+              providerId: provider.id,
+              activityId: CATALOGUE_IDS.activities.squash,
+            },
+          },
+          create: {
+            centreId: JIH,
+            providerId: provider.id,
+            activityId: CATALOGUE_IDS.activities.squash,
+            minutesPerCard: 30,
+          },
+          update: { minutesPerCard: 30 },
+        })
+        return provider.id
+      })
+
+    it('two desks adding a card to one booking: one use, the loser 409 BOOKING_CHANGED', async () => {
+      const providerId = await multiSport()
+      const { bookingId } = await booking()
+      const url = `${RECEPTION_BOOKINGS}/${bookingId}/${CHECK_IN_PATH}`
+      const body = (cardsUsed: number) => ({
+        ...checkInBody,
+        benefitCards: [{ bookingId, providerId, cardsUsed }],
+      })
+      const responses = await Promise.all([post(url, body(1)), post(url, body(2))])
+
+      expect(responses.map((res) => res.status).sort()).toEqual([200, 409])
+      expect(responses.find((res) => res.status === 409)?.body).toEqual(BOOKING_CHANGED)
+      const uses = await inCentre(db, JIH, (tx) => tx.benefitCardUse.findMany({ where: { bookingId } }))
+      expect(uses).toHaveLength(1)
+      expect(uses[0]?.cardsDeclared).toBe(0)
+    })
+
+    it('maps a use the status does not show to 409 BOOKING_CHANGED under the real adapter', async () => {
+      const providerId = await multiSport()
+      const { bookingId } = await booking()
+      const planning = app.get(BenefitCardUsesService)
+      const usesOf = planning.usesOf.bind(planning)
+      // The other desk's row commits after this request has read that there is none.
+      jest.spyOn(planning, 'usesOf').mockImplementationOnce(async (tx, ids) => {
+        const before = await usesOf(tx, ids)
+        await inCentre(db, JIH, (owner) =>
+          owner.benefitCardUse.create({
+            data: { centreId: JIH, bookingId, providerId, cardsDeclared: 0, minutesPerCard: 30 },
+          }),
+        )
+        return before
+      })
+      const res = await post(`${RECEPTION_BOOKINGS}/${bookingId}/${CHECK_IN_PATH}`, {
+        ...checkInBody,
+        benefitCards: [{ bookingId, providerId, cardsUsed: 1 }],
+      })
+      expect({ status: res.status, code: res.body.code }).toEqual({ status: 409, code: 'BOOKING_CHANGED' })
+      expect(await inCentre(db, JIH, (tx) => tx.benefitCardUse.count({ where: { bookingId } }))).toBe(1)
+      jest.restoreAllMocks()
+    })
+
+    it('turning check-in off against a declaration: a pending use and mode off never hold together (§2.6)', async () => {
+      const providerId = await multiSport()
+      // The tests above left pending uses, which refuse `off` by themselves.
+      await inCentre(db, JIH, (tx) =>
+        tx.booking.updateMany({
+          where: { benefitCardUse: { is: { cardsUsed: null } } },
+          data: { status: 'cancelled' },
+        }),
+      )
+      const date = addDays(todayIn(PRAGUE), weekdayOf(addDays(todayIn(PRAGUE), 3)) === 3 ? 4 : 3)
+      const server = app.getHttpServer()
+      const customer = getAuthHeader('test-customer')
+      const admin = getAuthHeader('test-centre-admin')
+      const held = await request(server)
+        .post(centreUrl('jih', `/${BOOKINGS_PATH}`))
+        .set(customer)
+        .send(squashAt(1, date, '10:00'))
+        .expect(201)
+      const { orderId, price } = held.body as { orderId: string; price: { fingerprint: string } }
+      const rulesUrl = centreUrl('jih', `/${BOOKING_PATH}/${RULES_PATH}`)
+      const rules = (await request(server).get(rulesUrl).set(admin).expect(200)).body as {
+        holdMinutes: number
+        payLater: { activityIds: string[]; groupIds: string[] }
+        cancellation: { refundTarget: string; tiers: object[]; noShow: object }
+        lateCancel: object
+        courtLimit: object
+      }
+      const turnOff = async () => {
+        await request(server)
+          .patch(centreUrl('jih', `/${BENEFIT_PROVIDERS_PATH}/${providerId}`))
+          .set(admin)
+          .send({ enabled: false })
+          .expect(200)
+        return request(server)
+          .put(rulesUrl)
+          .set(admin)
+          .send({
+            holdMinutes: rules.holdMinutes,
+            payLater: { activityIds: rules.payLater.activityIds, groupIds: rules.payLater.groupIds },
+            cancellation: {
+              refundTarget: rules.cancellation.refundTarget,
+              tiers: rules.cancellation.tiers,
+              noShow: rules.cancellation.noShow,
+            },
+            lateCancel: rules.lateCancel,
+            courtLimit: rules.courtLimit,
+            checkIn: { mode: 'off', selfCheckIn: false },
+          })
+      }
+      const [confirmed, off] = await Promise.all([
+        request(server)
+          .post(centreUrl('jih', `/${BOOKINGS_PATH}/${ORDERS_PATH}/${orderId}/${CONFIRM_PATH}`))
+          .set(customer)
+          .send({
+            remainder: 'pay_later',
+            addOns: [],
+            expectedFingerprint: price.fingerprint,
+            acceptTermsVersion: null,
+            benefitCards: { providerId, cards: 2, expectedRemainderMinor: 0 },
+          }),
+        turnOff(),
+      ])
+      try {
+        const { mode, pending } = await inCentre(db, JIH, async (tx) => ({
+          mode: (await tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH }, select: { checkInMode: true } }))
+            .checkInMode,
+          pending: await tx.benefitCardUse.count({ where: { booking: { orderId }, cardsUsed: null } }),
+        }))
+        expect({ confirmed: confirmed.status, off: off.status, mode, pending }).toEqual(
+          confirmed.status === 200
+            ? { confirmed: 200, off: 409, mode: 'when_needed', pending: 1 }
+            : { confirmed: 409, off: 200, mode: 'off', pending: 0 },
+        )
+      } finally {
+        await inCentre(db, JIH, (tx) =>
+          tx.centreSettings.update({ where: { centreId: JIH }, data: { checkInMode: 'when_needed' } }),
+        )
+      }
+    })
   })
 
   it('a check-in and a no-show on one booking: one wins, the other 409, the rows agree', async () => {

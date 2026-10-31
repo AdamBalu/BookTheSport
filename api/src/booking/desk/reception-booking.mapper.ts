@@ -12,10 +12,13 @@ import {
   Prisma,
   RefundTarget,
 } from '../../../generated/prisma'
+import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
+import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
 import { effectiveStatus } from '../bookings/booking-status'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
+import { coverageCourtOf } from '../bookings/coverage-courts'
 import { Attention } from '../calendar/attention'
 import {
   CalendarAttentionEnum,
@@ -30,6 +33,7 @@ import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import { shortStaffName, STAFF_NAME_SELECT } from '../staff-name'
 import { MoveBlock } from './desk-rules'
 import {
+  BookingHistoryBenefitDto,
   BookingHistoryDetailsDto,
   BookingHistoryDto,
   NoShowPreviewDto,
@@ -123,6 +127,8 @@ export interface ReceptionBookingExtra {
   timezone: string
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** The booking's benefit card use, if any. */
+  use: BenefitUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
   owedMinor: number
   /** `attention.ts` on the court's day (design §2.2). */
@@ -136,6 +142,8 @@ export interface ReceptionBookingExtra {
   staffNames: ReadonlyMap<string, string | null>
   /** Court names per id of the courts a move came from. */
   resourceNames: ReadonlyMap<string, string>
+  /** Scheme names per id of the providers in the history. */
+  providerNames: ReadonlyMap<string, string>
   now: Date
 }
 
@@ -207,6 +215,8 @@ const CHECK_IN_METHODS: Record<CheckInMethod, CheckInMethodEnum> = {
 }
 /** The amounts an event's details may carry (design §2.4, §2.5). */
 const AMOUNT_KEYS = ['feeMinor', 'refundMinor', 'waivedFeeMinor'] as const
+/** What an event's `benefit` may carry beyond the scheme and the counts of a check-in. */
+const CARD_KEYS = ['coveredMinor', 'fromCards', 'toCards', 'minutes'] as const
 
 /** The booker's name: the self person's first and last name (raw text, XC-19). */
 export function bookerName(row: { id: string; bookerProfile: { people: { firstName: string; lastName: string }[] } }) {
@@ -227,12 +237,13 @@ export class ReceptionBookingMapper {
   constructor(
     private readonly bookings: BookingsMapper,
     private readonly myBookings: MyBookingsMapper,
+    private readonly benefitUses: BenefitUseMapper,
   ) {}
 
   mapReceptionBookingToDto(row: ReceptionBookingRow, extra: ReceptionBookingExtra): ReceptionBookingDto {
     const totalMinor = bookingTotalOf(row.orderLines)
     const { state, settledMinor, outstandingMinor } = paymentOf(totalMinor, extra.settledMinor, row.payLater)
-    const { previews, closure } = extra
+    const { previews, closure, use } = extra
     const checkIn = checkInState(row, extra.checkInMode, extra.now)
     return {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
@@ -261,6 +272,13 @@ export class ReceptionBookingMapper {
       lines: this.myBookings.mapLines(row),
       totalMinor,
       payment: { state, settledMinor, outstandingMinor },
+      // The settlement holds a confirmed use's own amount too: only the rest is the others' (benefit-cards design §5.2).
+      benefit:
+        use === null
+          ? null
+          : this.benefitUses.toSummary(use, {
+              court: coverageCourtOf(row, Math.max(0, extra.settledMinor - (use.coveredMinor ?? 0))),
+            }),
       customerDebtMinor: extra.owedMinor,
       actions: {
         move: { allowed: previews.move === null, reason: previews.move === null ? null : MOVE_BLOCKS[previews.move] },
@@ -294,6 +312,29 @@ export class ReceptionBookingMapper {
     }
   }
 
+  /**
+   * What an event says of the cards (benefit-cards design §5.3–§5.5), the scheme by name. The confirmation writes `cards`,
+   * a check-in `cardsDeclared`, `cardsUsed` and `coveredMinor`, its undo `cardsUsed: null`, a move `fromCards`, `toCards`
+   * and `minutes`.
+   */
+  private mapHistoryBenefitToDto(raw: unknown, extra: ReceptionBookingExtra): { benefit?: BookingHistoryBenefitDto } {
+    if (raw === null || typeof raw !== 'object') return {}
+    const benefit = raw as Record<string, unknown>
+    const providerName = extra.providerNames.get(stringOf(benefit.providerId) ?? '')
+    if (providerName === undefined) return {}
+    const cardsDeclared = intOf(benefit.cards) ?? intOf(benefit.cardsDeclared)
+    const resolved: BookingHistoryBenefitDto = {
+      providerName,
+      ...(cardsDeclared === undefined ? {} : { cardsDeclared }),
+      ...('cardsUsed' in benefit ? { cardsUsed: intOf(benefit.cardsUsed) ?? null } : {}),
+    }
+    for (const key of CARD_KEYS) {
+      const value = intOf(benefit[key])
+      if (value !== undefined) resolved[key] = value
+    }
+    return { benefit: resolved }
+  }
+
   /** Names and local minutes resolved from the event's ids and instants (design §4.2); never ids or personal data. */
   private mapHistoryToDto(
     event: ReceptionBookingRow['events'][number],
@@ -311,6 +352,7 @@ export class ReceptionBookingMapper {
       ...(from === null ? {} : { fromStartMinute: from.minute, fromDate: from.date }),
       ...(reason === undefined ? {} : { reason }),
       ...(method === undefined ? {} : { method }),
+      ...this.mapHistoryBenefitToDto(details.benefit, extra),
     }
     for (const key of AMOUNT_KEYS) {
       const value = intOf(details[key])

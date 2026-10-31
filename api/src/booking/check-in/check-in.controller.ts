@@ -22,6 +22,7 @@ import {
   LOOKUP_PATH,
   RECEPTION_PATH,
   UNDO_PATH,
+  UNRESOLVED_CARDS_PATH,
 } from '../config'
 import { ArrivalsService } from './arrivals.service'
 import {
@@ -71,6 +72,15 @@ export class CheckInController {
   @ApiServiceUnavailableResponse({ type: ErrorDto })
   getArrivals(@Query() query: ArrivalsQuery): Promise<ArrivalsDto> {
     return this.arrivals.getAll(query)
+  }
+
+  @Get(`${CHECK_INS_PATH}/${UNRESOLVED_CARDS_PATH}`)
+  @ApiOkResponse({ type: ArrivalsDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
+  getUnresolvedCards(): Promise<ArrivalsDto> {
+    return this.arrivals.getUnresolvedCards()
   }
 
   @Post(`${BOOKINGS_PATH}/:${BOOKING_PARAM}/${CHECK_IN_PATH}`)

@@ -160,6 +160,7 @@ describe('CalendarController', () => {
     origin: 'native',
     customerName: 'Martin Krátký',
     attention: 'unpaid',
+    benefitMark: null,
     checkedIn: false,
     holdExpiresAt: null,
     payment: { state: 'unpaid', outstandingMinor: 30_000 },

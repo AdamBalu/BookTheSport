@@ -258,6 +258,7 @@ describe('DeskBookingsController', () => {
         lines: [courtLine(court(2), 40000)],
         totalMinor: 40000,
         payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 40000 },
+        benefit: null,
         customerDebtMinor: 0,
         // The panel's previews (T4): a booking ahead moves, is not yet a no-show and cancels free (no tiers here).
         actions: {

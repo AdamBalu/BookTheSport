@@ -1,12 +1,22 @@
 import { Injectable } from '@nestjs/common'
 
 import { CheckInMethod, Prisma } from '../../../generated/prisma'
+import { CoverageCourt, coverageOptions, maxCards } from '../../benefit-cards/coverage/card-coverage'
+import { BenefitOffer, BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { effectiveStatus, INACTIVE_STATUSES } from '../bookings/booking-status'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
+import { BOOKING_COVERAGE_SELECT, coverageCourtOf } from '../bookings/coverage-courts'
 import { bookerName, SELF_PERSON_SELECT, shortStaffName, STAFF_NAME_SELECT } from '../desk/reception-booking.mapper'
 import { STATUSES } from '../me/my-bookings.mapper'
 import { CheckInModeEnum } from '../rules/booking-rules.enum'
-import { CheckInConfirmationDto, CheckInReasonDto, CheckInSiblingDto, CheckInViewDto } from './check-in.dto'
+import {
+  CheckInBenefitCardsDto,
+  CheckInBenefitOfferDto,
+  CheckInConfirmationDto,
+  CheckInReasonDto,
+  CheckInSiblingDto,
+  CheckInViewDto,
+} from './check-in.dto'
 import {
   CHECK_IN_REFUSALS,
   CheckInConfirmationKindEnum,
@@ -44,13 +54,12 @@ export const CHECK_IN_VIEW_SELECT = {
       bookings: {
         where: { deletedAt: null },
         select: {
-          id: true,
+          ...BOOKING_COVERAGE_SELECT,
           version: true,
           status: true,
           holdExpiresAt: true,
           origin: true,
-          startsAt: true,
-          resource: { select: { name: true } },
+          resource: { select: { id: true, name: true } },
         },
         orderBy: [{ resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }],
       },
@@ -59,9 +68,19 @@ export const CHECK_IN_VIEW_SELECT = {
 } satisfies Prisma.BookingSelect
 
 export type CheckInViewRow = Prisma.BookingGetPayload<{ select: typeof CHECK_IN_VIEW_SELECT }>
+type CheckInViewCourt = CheckInViewRow['order']['bookings'][number]
+
+/** What the view shows of the cards, read over the booking and its siblings; null when no longer active. */
+export interface CheckInViewCards {
+  uses: ReadonlyMap<string, BenefitUse>
+  offers: readonly BenefitOffer[]
+  /** `SETTLEMENT.settledByBooking`; every shown id is a key. */
+  settled: ReadonlyMap<string, number>
+}
 
 export interface CheckInViewExtra {
   findings: CheckInFindings
+  cards: CheckInViewCards | null
   mode: CheckInModeValue
   via: CheckInViaEnum
   timezone: string
@@ -142,15 +161,14 @@ export class CheckInViewMapper {
         : null,
       undo: { allowed: undo.allowed, reason: undo.reason && UNDO_REFUSALS[undo.reason] },
       siblings: this.siblingsOf(row, mode, now),
+      benefitCards: this.benefitCardsOf(row, extra),
       serverNow: now,
     }
   }
 
   private siblingsOf(row: CheckInViewRow, mode: CheckInModeValue, now: Date): CheckInSiblingDto[] {
-    return row.order.bookings.flatMap((sibling) => {
+    return siblingCourtsOf(row, now).flatMap((sibling) => {
       const status = effectiveStatus(sibling, now)
-      const inactive = (INACTIVE_STATUSES as readonly string[]).includes(status)
-      if (sibling.id === row.id || inactive || sibling.startsAt.getTime() !== row.startsAt.getTime()) return []
       return [
         {
           bookingId: sibling.id,
@@ -162,7 +180,81 @@ export class CheckInViewMapper {
       ]
     })
   }
+
+  /**
+   * The booking and its siblings that have a use or can add one (benefit-cards design §2.5), each with its options: a use
+   * at its own snapshot, whatever its scheme offers now (XC-26), so a move is priced in and a cleared coverage is not felt.
+   * Adding needs a court open for check-in, something outstanding and nothing settled.
+   */
+  private benefitCardsOf(row: CheckInViewRow, extra: CheckInViewExtra): CheckInBenefitCardsDto[] {
+    const { cards, mode, now } = extra
+    if (cards === null) return []
+    const shown = new Set(siblingCourtsOf(row, now).map((sibling) => sibling.id))
+    return row.order.bookings.flatMap((court): CheckInBenefitCardsDto[] => {
+      if (court.id !== row.id && !shown.has(court.id)) return []
+      const use = cards.uses.get(court.id) ?? null
+      const settled = cards.settled.get(court.id) ?? 0
+      const coverage = coverageCourtOf(court, Math.max(0, settled - (use?.coveredMinor ?? 0)))
+      const outstandingMinor = Math.max(0, coverage.totalMinor - settled)
+      if (use !== null)
+        return [
+          {
+            ...courtCardsOf(court, outstandingMinor),
+            provider: { id: use.providerId, name: use.providerName },
+            cardsDeclared: use.cardsDeclared,
+            cardsUsed: use.cardsUsed,
+            offers: [offerOf(coverage, use.providerId, use.providerName, use.minutesPerCard)],
+          },
+        ]
+      const canAdd = settled === 0 && outstandingMinor > 0 && checkInState(court, mode, now).allowed
+      if (!canAdd || cards.offers.length === 0) return []
+      return [
+        {
+          ...courtCardsOf(court, outstandingMinor),
+          provider: null,
+          cardsDeclared: 0,
+          cardsUsed: null,
+          offers: cards.offers.map((offer) =>
+            offerOf(coverage, offer.providerId, offer.providerName, offer.minutesPerCard),
+          ),
+        },
+      ]
+    })
+  }
 }
+
+/** The order's other courts at the same start that still take place (P6). */
+const siblingCourtsOf = (row: CheckInViewRow, now: Date): CheckInViewCourt[] =>
+  row.order.bookings.filter(
+    (sibling) =>
+      sibling.id !== row.id &&
+      !(INACTIVE_STATUSES as readonly string[]).includes(effectiveStatus(sibling, now)) &&
+      sibling.startsAt.getTime() === row.startsAt.getTime(),
+  )
+
+const courtCardsOf = (court: CheckInViewCourt, outstandingMinor: number) => ({
+  bookingId: court.id,
+  resourceName: court.resource.name,
+  outstandingMinor,
+})
+
+const offerOf = (
+  court: CoverageCourt,
+  providerId: string,
+  providerName: string,
+  minutesPerCard: number,
+): CheckInBenefitOfferDto => ({
+  providerId,
+  providerName,
+  minutesPerCard,
+  maxCards: maxCards(court.minutes, minutesPerCard),
+  options: coverageOptions(court, minutesPerCard).map(({ cards, coveredMinutes, coveredMinor, remainderMinor }) => ({
+    cards,
+    coveredMinutes,
+    coveredMinor,
+    remainderMinor,
+  })),
+})
 
 const mapReasonToDto = (reason: CheckInReason): CheckInReasonDto => ({
   kind: REASON_KINDS[reason.kind],
@@ -172,6 +264,8 @@ const mapReasonToDto = (reason: CheckInReason): CheckInReasonDto => ({
   groupName: reason.groupName,
   date: reason.date,
   membershipId: reason.membershipId,
+  providerName: reason.providerName,
+  cards: reason.cards,
 })
 
 const mapConfirmationToDto = (confirmation: CheckInConfirmation): CheckInConfirmationDto => ({

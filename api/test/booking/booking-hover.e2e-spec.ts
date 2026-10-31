@@ -106,7 +106,15 @@ describe('ReceptionBookingsController', () => {
         booking: { date: D, startMinute: 1140, endMinute: 1200, resourceName: 'Kurt 4', activityName: 'Squash' },
         status: 'confirmed_unpaid',
         holdExpiresAt: null,
-        payment: { state: 'unpaid', totalMinor: 30_000, settledMinor: 0, outstandingMinor: 30_000, payLater: true },
+        payment: {
+          state: 'unpaid',
+          totalMinor: 30_000,
+          settledMinor: 0,
+          paidMinor: 0,
+          outstandingMinor: 30_000,
+          payLater: true,
+        },
+        benefit: null,
         debtMinor: 15_000,
         standing: null,
         notes: [
@@ -199,6 +207,7 @@ describe('ReceptionBookingsController', () => {
         state: 'paid',
         totalMinor: 30_000,
         settledMinor: 30_000,
+        paidMinor: 30_000,
         outstandingMinor: 0,
         payLater: false,
       })
