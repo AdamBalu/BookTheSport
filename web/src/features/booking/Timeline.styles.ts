@@ -242,6 +242,8 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
 // the left; a name breaks at its spaces once its column is under 56 px.
 const vertical = (theme: Theme): CSSObject => ({
   paddingBottom: calendar.spacerRow,
+  // Its sticky layers order among themselves only: they scroll under the tab bar and the dock.
+  isolation: 'isolate',
   '& .corner, & .tcol': { position: 'sticky', left: 0, backgroundColor: theme.vars.palette.background.default },
   '& .corner': { gridRow: 1, gridColumn: 1, top: 0, zIndex: booking.dockLayer },
   '& .tcol': { gridColumn: 1, zIndex: booking.nowLayer },

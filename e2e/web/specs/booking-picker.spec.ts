@@ -275,6 +275,32 @@ test.describe('Day columns in the time slots', () => {
     await expect(mapOf(page)).toHaveCount(0)
   })
 
+  test('on a phone the hour labels scroll under the tab bar, and the summary stays above it', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    await signInCustomerAt(
+      page,
+      CUSTOMER,
+      bookUrl(SQUASH, day(10), 'calendar', blocksParam([[squashKurt(2), H(18), 60]])),
+    )
+    const bar = page.getByRole('navigation').last()
+    await expect(page.getByRole('button', { name: 'Pokračovat' })).toBeVisible()
+    const coveredAt = await bar.evaluate(async (nav) => {
+      const covered: number[] = []
+      const end = document.documentElement.scrollHeight - window.innerHeight
+      for (let y = 0; y <= end; y += 24) {
+        window.scrollTo(0, y)
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const { left, top, height } = nav.getBoundingClientRect()
+        if (!nav.contains(document.elementFromPoint(left + 16, top + height / 2))) covered.push(y)
+      }
+      return covered
+    })
+    expect(coveredAt).toEqual([])
+    await expect(page.getByRole('button', { name: 'Pokračovat' })).toBeVisible()
+    await context.close()
+  })
+
   test('a phone gets 52 px buttons in one column, three chips across, and the summary keeps its action clear', async ({
     browser,
   }) => {
