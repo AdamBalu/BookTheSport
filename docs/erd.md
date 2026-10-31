@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — payments
+Last updated: 2026-10-31 — credit
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -94,8 +94,12 @@ erDiagram
     int lateCancelDepositMinor
     int maxCourtsAtOnce "default 4; 1–8"
     int reminderLeadHours "0 = off, default 24"
-    int creditExpiryMonths "nullable; pending: credit"
-    bool creditPayoutAllowed "pending: credit"
+    intArray creditTopUpPresetsMinor "at most 6; empty = no presets"
+    bool creditCustomAmountAllowed
+    int creditCustomMinMinor "nullable"
+    int creditCustomMaxMinor "nullable"
+    int creditExpiryMonths "nullable = never; 3-120"
+    bool creditPayoutAllowed
     int anonymiseAfterMonths "default 36; 12–120"
   }
   CentreCompany {
@@ -253,7 +257,7 @@ erDiagram
     BookingPickMode defaultPickMode
     bool calendarModeEnabled
     bool timeSlotsModeEnabled
-    PaymentMethod[] paymentMethods "default gateway (BKG-3)"
+    PaymentMethod[] paymentMethods "default gateway, credit (BKG-3)"
     bool payLaterAllowed
     bool bookable "pending: passes"
     timestamptz archivedAt
@@ -644,7 +648,7 @@ erDiagram
     uuid gatewayAccountId FK "nullable"
     uuid ledgerTransactionId FK "UK, null until paid"
     uuid recordedByStaffId FK "nullable"
-    Tender tender
+    Tender tender "credit = drawn from customer_credit"
     PaymentProvider provider "nullable"
     string providerTransactionId "UK with centre and provider"
     PaymentStatus status
@@ -654,6 +658,8 @@ erDiagram
     Currency currency
     bool testMode "pinned at creation"
     timestamptz paidAt
+    int creditReservedMinor "gateway only; counted while the payment is live"
+    timestamptz testCreditVoidedAt "nullable"
   }
   PaymentPart {
     uuid id PK
@@ -968,13 +974,13 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | BenefitProvider | `benefit_provider` | A benefit-card scheme a centre accepts (MultiSport, student confirmations), with its calendar mark. Turned off, never deleted. | BEN-1 |
 | BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity. No row: not covered. Applies to new bookings; a use keeps its own snapshot. | BEN-1, XC-26 |
 | BenefitCardUse | `benefit_card_use` | One booking's cards: declared at checkout or first shown at the desk, confirmed at check-in. The confirmed covered amount counts as settled; the row drives the remainder and the monthly report (a query). | BEN-2–5 |
-| Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
+| Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. A credit top-up or payout is an order with no booking. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
 | OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move appends `reversal` lines for the previous revision and the new revision's lines; a fee adds one line. Replaced only while the booking is held. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
 | OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). A move re-plans the booking's charge part (amount, and the due time when paid later) in place; fee parts never change. | XC-25, BKG-5, BKG-8, BKG-13 |
 | LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off, cash rounding, migration equity). Owner accounts bump an optimistic `version`; system accounts have one row per centre and are never locked. A customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
 | LedgerTransaction | `ledger_transaction` | One atomic posting (kind, actor, time), written in the same DB transaction as its cause. Its entries sum to zero. At cutover one `opening_balance` transaction per account (remaining customer credit, remaining voucher value, amount owed on an imported debt order) is posted against the centre's `migration_equity` account. | XC-10, XC-11, CRD-2, CRD-5, PLT-4 |
 | LedgerEntry | `ledger_entry` | An append-only signed amount on one account, carrying the due part and booking it was allocated to at posting. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
-| Payment | `payment` | One sum of outside money by one tender: gateway, cash or terminal (with the staff member). Goes to due parts through `PaymentPart`. Unique per (centre, provider, transaction). Pinned to its gateway account and test mode. The daily summary is a query over it. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13 |
+| Payment | `payment` | One sum by one tender: gateway, cash, terminal (with the staff member), or credit drawn. Goes to due parts through `PaymentPart`. Unique per (centre, provider, transaction). A live gateway payment reserves credit by a column, drawn only when it is paid. Pinned to its gateway account and test mode. The daily summary is a query over it. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13, CRD-2 |
 | PaymentPart | `payment_part` | Where a payment goes: a due part and, for a charge, a booking. The ledger entries are written from these rows. | PAY-2, BKG-13, XC-25 |
 | PaymentGatewayAccount | `payment_gateway_account` | The centre's merchant connection, with the secret stored as ciphertext plus a key reference. Replaceable: the old row is archived. | PAY-1, ADM-4, XC-18 |
 | PaymentGatewayEvent | `payment_gateway_event` | Every received notification, unique per (centre, provider, event key); holds no payload. For Comgate the key is the transId plus status. Processed exactly once, after the status-API confirmation. Received on the centre's own address, so the tenant is known. | XC-9 |
@@ -1034,16 +1040,16 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingEventKind`: `created`, `status_changed`, `hold_released`, `moved`, `fee_waived`, `limit_lifted`
 - `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`
 - `OrderStatus`: `open`, `settled`, `cancelled` (`settled` stays unused, Choice 96)
-- `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`, `reversal`
+- `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`, `reversal`, `credit_payout`
 - `DuePartPurpose`: `charge`, `fee`
 - `WatchPart`: `all_day`, `afternoon`, `evening`
 - `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `cash_rounding`, `migration_equity`
 - `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`, `order_adjustment`, `imported_settlement`
-- `Tender`: `gateway`, `cash`, `card_terminal`
+- `Tender`: `gateway`, `cash`, `card_terminal`, `credit`
 - `PaymentProvider`: `comgate`, `stripe`
 - `PaymentStatus`: `created`, `pending`, `paid`, `cancelled`, `failed`
 - `RefundStatus`: `pending`, `sending`, `accepted`, `needs_check`, `failed`
-- `RefundReason`: `closure`, `customer_request`, `service_problem`, `price_change`, `recording_error`, `other`, `customer_cancelled`, `payment_too_late`, `surplus`
+- `RefundReason`: `closure`, `customer_request`, `service_problem`, `price_change`, `recording_error`, `other`, `customer_cancelled`, `payment_too_late`, `surplus`, `credit_payout`
 - `GatewayEventOutcome`: `processed`, `duplicate`, `ignored_unknown`, `mismatch`
 - `Country`: `CZ`, `SK`
 - `BillingDocumentKind`: `receipt`, `invoice`, `credit_note`
@@ -1160,6 +1166,11 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 95. **`LedgerTransaction.actorStaffId`, never a customer's account.** Why: no erasure step on an append-only table.
 96. **`OrderStatus.settled` is not written.** Why: no stored "paid" beside a ledger.
 97. **Refund reason is a code; free text only on the mutable row.** Why: nothing personal in append-only rows (ADR-0063).
+98. **Spending credit is a `Payment` with `Tender.credit`.** Alternative: a bare `credit_spend` transaction. Why: parts, allocation, replay, receipt, refund walk and daily line already exist per `Payment`.
+99. **A top-up and a payout are orders with no booking.** Alternative: direct ledger postings. Why: Choice 4; the document, the refund and the daily line follow without a second path.
+100. **A live gateway payment reserves credit by a column.** Alternative: post at prepare and reverse on every exit. Why: a reservation that lapses by itself has no exit to forget.
+101. **One expiry date per customer, from a composite anchor, only after a sent warning.** Alternative: lots per top-up. Why: the spec's rule runs from the last visit; lots would add allocation and nothing a customer asked for.
+102. **`Refund` carries a payout as `reason: credit_payout`, `paymentId` null.** Alternative: a new table. Why: the credit note, the drawer and the audit already read `Refund`.
 
 ## Notes for implementation
 

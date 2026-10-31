@@ -250,6 +250,124 @@ describe('Ledger and billing guards', () => {
         asJihApp((tx) => tx.payment.create({ data: paymentData('cash', { clientRequestId, status: 'paid' }) })),
       ).rejects.toThrow(/Unique constraint|payment_client_request/)
     })
+
+    describe('a reservation of credit (credit design §3.2)', () => {
+      let gateway: Partial<Prisma.PaymentUncheckedCreateInput>
+
+      beforeAll(async () => {
+        const account = await asJihApp((tx) =>
+          tx.paymentGatewayAccount.create({
+            data: {
+              centreId: JIH,
+              provider: 'comgate',
+              merchantId: 'guards-merchant',
+              secretCiphertext: Buffer.from('not-a-secret'),
+              keyRef: 'guards-key',
+            },
+          }),
+        )
+        gateway = { provider: 'comgate', gatewayAccountId: account.id }
+      })
+
+      it('refuses a negative one', async () => {
+        await expect(
+          asJihApp((tx) =>
+            tx.payment.create({ data: paymentData('gateway', { ...gateway, creditReservedMinor: -1 }) }),
+          ),
+        ).rejects.toThrow(/payment_credit_reserved/)
+      })
+
+      it.each<Tender>(['cash', 'card_terminal', 'credit'])(
+        'refuses one on %s: only the gateway reserves',
+        async (tender) => {
+          await expect(
+            asJihApp((tx) => tx.payment.create({ data: paymentData(tender, { creditReservedMinor: 100 }) })),
+          ).rejects.toThrow(/payment_credit_reserved/)
+        },
+      )
+
+      it('takes one on a gateway payment, and a credit draw that names no provider', async () => {
+        const created = await asJihApp(async (tx) => ({
+          reserving: await tx.payment.create({
+            data: paymentData('gateway', { ...gateway, creditReservedMinor: 100 }),
+          }),
+          drawn: await tx.payment.create({ data: paymentData('credit', { status: 'paid' }) }),
+        }))
+        expect(created.reserving.creditReservedMinor).toBe(100)
+        expect(created.drawn).toMatchObject({ tender: 'credit', creditReservedMinor: 0, testCreditVoidedAt: null })
+      })
+
+      it('indexes only what a live payment reserves, for creditAvailable', async () => {
+        const [index] = await db.$queryRaw<{ indexdef: string }[]>`
+          SELECT indexdef FROM pg_indexes WHERE indexname = 'payment_credit_reserved_live'`
+        expect(index?.indexdef).toContain('(centre_id, customer_profile_id)')
+        expect(index?.indexdef).toContain('credit_reserved_minor > 0')
+        expect(index?.indexdef).toMatch(/created.*pending/)
+      })
+    })
+  })
+
+  describe('credit settings (credit design §3.2)', () => {
+    const write = (data: Prisma.CentreSettingsUpdateManyMutationInput) =>
+      asJihApp((tx) => tx.centreSettings.upsert({ where: { centreId: JIH }, create: { centreId: JIH }, update: data }))
+
+    it('starts off: no presets, no custom amount, no expiry, no payout', async () => {
+      expect(await write({})).toMatchObject({
+        creditTopUpPresetsMinor: [],
+        creditCustomAmountAllowed: false,
+        creditCustomMinMinor: null,
+        creditCustomMaxMinor: null,
+        creditExpiryMonths: null,
+        creditPayoutAllowed: false,
+      })
+    })
+
+    it.each([
+      ['no minimum', { creditCustomAmountAllowed: true, creditCustomMaxMinor: 100_000 }],
+      ['no maximum', { creditCustomAmountAllowed: true, creditCustomMinMinor: 10_000 }],
+      ['a minimum of zero', { creditCustomAmountAllowed: true, creditCustomMinMinor: 0, creditCustomMaxMinor: 100 }],
+      [
+        'a maximum below the minimum',
+        { creditCustomAmountAllowed: true, creditCustomMinMinor: 200, creditCustomMaxMinor: 100 },
+      ],
+    ])('refuses a custom amount with %s', async (_case, data) => {
+      await expect(write({ creditCustomMinMinor: null, creditCustomMaxMinor: null, ...data })).rejects.toThrow(
+        /centre_settings_credit_custom/,
+      )
+    })
+
+    it('takes a custom amount with a range of one value, and a range nobody can use while it is off', async () => {
+      await write({ creditCustomAmountAllowed: true, creditCustomMinMinor: 100, creditCustomMaxMinor: 100 })
+      await write({ creditCustomAmountAllowed: false, creditCustomMinMinor: null, creditCustomMaxMinor: null })
+    })
+
+    it.each([2, 121, 0, -3])('refuses an expiry of %i months', async (creditExpiryMonths) => {
+      await expect(write({ creditExpiryMonths })).rejects.toThrow(/centre_settings_credit_expiry/)
+    })
+
+    it.each([3, 120, null])('takes an expiry of %p months', async (creditExpiryMonths) => {
+      const written = await write({ creditExpiryMonths })
+      expect(written.creditExpiryMonths).toBe(creditExpiryMonths)
+    })
+
+    it.each([
+      ['seven presets', [1, 2, 3, 4, 5, 6, 7]],
+      ['a preset of zero', [50_000, 0]],
+      ['a negative preset', [-100]],
+    ])('refuses %s', async (_case, creditTopUpPresetsMinor) => {
+      await expect(write({ creditTopUpPresetsMinor })).rejects.toThrow(/centre_settings_credit_presets/)
+    })
+
+    it.each<[number[]]>([[[1, 2, 3, 4, 5, 6]], [[]]])('takes the presets %j', async (creditTopUpPresetsMinor) => {
+      const written = await write({ creditTopUpPresetsMinor })
+      expect(written.creditTopUpPresetsMinor).toEqual(creditTopUpPresetsMinor)
+    })
+  })
+
+  it('offers credit on a new activity by default', async () => {
+    const activities = await inCentre(db, JIH, (tx) => tx.activity.findMany({ select: { paymentMethods: true } }))
+    expect(activities.length).toBeGreaterThan(0)
+    for (const { paymentMethods } of activities) expect(paymentMethods).toEqual(['gateway', 'credit'])
   })
 
   describe('billing_document', () => {

@@ -764,8 +764,8 @@ model Activity {
   timeSlotsModeEnabled Boolean            @default(true) @map("time_slots_mode_enabled")
   /// BKG-5 (customer-booking design §2.6): everyone may pay later for this activity.
   payLaterAllowed      Boolean            @default(false) @map("pay_later_allowed")
-  /// BKG-3: `gateway` offers nothing until the centre has a gateway account.
-  paymentMethods       PaymentMethod[]    @default([gateway]) @map("payment_methods")
+  /// BKG-3: `gateway` offers nothing until the centre has a gateway account, `credit` nothing to someone with no balance.
+  paymentMethods       PaymentMethod[]    @default([gateway, credit]) @map("payment_methods")
   archivedAt           DateTime?          @map("archived_at") @db.Timestamptz(3)
   centre               Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)
   resources            ResourceActivity[]
@@ -1298,6 +1298,7 @@ enum OrderLineKind {
   credit_top_up
   imported
   reversal
+  credit_payout
 
   @@map("order_line_kind")
 }
@@ -1352,22 +1353,32 @@ enum NotificationOutcome {
 /// audited, never versioned (ADR-0006 (d)); later cards add their columns (ERD Choice 33). Created with every centre
 /// (`defaultBookingRows`). Hand-SQL CHECK centre_settings_ranges.
 model CentreSettings {
-  id                     String      @id @default(uuid(7)) @db.Uuid
-  centreId               String      @unique @map("centre_id") @db.Uuid
-  holdMinutes            Int         @default(15) @map("hold_minutes")
-  lateCancelLimitCount   Int         @default(0) @map("late_cancel_limit_count")
-  lateCancelPeriodDays   Int         @default(90) @map("late_cancel_period_days")
-  lateCancelDepositMinor Int         @default(0) @map("late_cancel_deposit_minor")
+  id                        String      @id @default(uuid(7)) @db.Uuid
+  centreId                  String      @unique @map("centre_id") @db.Uuid
+  holdMinutes               Int         @default(15) @map("hold_minutes")
+  lateCancelLimitCount      Int         @default(0) @map("late_cancel_limit_count")
+  lateCancelPeriodDays      Int         @default(90) @map("late_cancel_period_days")
+  lateCancelDepositMinor    Int         @default(0) @map("late_cancel_deposit_minor")
   /// §18.2: courts per selection and live held bookings per customer (1–8). Hand-SQL CHECK centre_settings_max_courts_range.
-  maxCourtsAtOnce        Int         @default(4) @map("max_courts_at_once")
+  maxCourtsAtOnce           Int         @default(4) @map("max_courts_at_once")
   /// CHK-0: the centre's check-in mode and the entrance tablet. Hand-SQL CHECK centre_settings_self_check_in: never with off.
-  checkInMode            CheckInMode @default(when_needed) @map("check_in_mode")
-  selfCheckInEnabled     Boolean     @default(false) @map("self_check_in_enabled")
+  checkInMode               CheckInMode @default(when_needed) @map("check_in_mode")
+  selfCheckInEnabled        Boolean     @default(false) @map("self_check_in_enabled")
   /// NOT-1: hours before the start; 0 = no reminders. Hand-SQL CHECK centre_settings_reminder_lead.
-  reminderLeadHours      Int         @default(24) @map("reminder_lead_hours")
+  reminderLeadHours         Int         @default(24) @map("reminder_lead_hours")
   /// GDPR-2: months of inactivity before the job anonymises a profile. Hand-SQL CHECK centre_settings_anonymise_range.
-  anonymiseAfterMonths   Int         @default(36) @map("anonymise_after_months")
-  centre                 Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  anonymiseAfterMonths      Int         @default(36) @map("anonymise_after_months")
+  /// CRD-1: top-up presets, at most 6, each above 0; empty = none. Hand-SQL CHECK centre_settings_credit_presets.
+  creditTopUpPresetsMinor   Int[]       @default([]) @map("credit_top_up_presets_minor")
+  /// CRD-1: a custom amount needs its range. Hand-SQL CHECK centre_settings_credit_custom.
+  creditCustomAmountAllowed Boolean     @default(false) @map("credit_custom_amount_allowed")
+  creditCustomMinMinor      Int?        @map("credit_custom_min_minor")
+  creditCustomMaxMinor      Int?        @map("credit_custom_max_minor")
+  /// CRD-5: null = credit never expires, else 3-120 months. Hand-SQL CHECK centre_settings_credit_expiry.
+  creditExpiryMonths        Int?        @map("credit_expiry_months")
+  /// CRD-5: whether the desk may pay credit out.
+  creditPayoutAllowed       Boolean     @default(false) @map("credit_payout_allowed")
+  centre                    Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1879,6 +1890,7 @@ enum Tender {
   gateway
   cash
   card_terminal
+  credit
 
   @@map("tender")
 }
@@ -1956,6 +1968,7 @@ enum RefundReason {
   customer_cancelled
   payment_too_late
   surplus
+  credit_payout
 
   @@map("refund_reason")
 }
@@ -2154,6 +2167,11 @@ model Payment {
   checkoutSnapshot      Json?                  @map("checkout_snapshot")
   clientRequestId       String?                @map("client_request_id")
   paidAt                DateTime?              @map("paid_at") @db.Timestamptz(3)
+  /// What this live gateway payment draws from credit when paid; counted only while it is live, posted only at PAID.
+  /// Hand-SQL CHECK payment_credit_reserved.
+  creditReservedMinor   Int                    @default(0) @map("credit_reserved_minor")
+  /// A test-mode top-up whose money was reversed when the centre went live (credit design 2.9).
+  testCreditVoidedAt    DateTime?              @map("test_credit_voided_at") @db.Timestamptz(3)
   centre                Centre                 @relation(fields: [centreId], references: [id], onDelete: Restrict)
   customerProfile       CustomerProfile        @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
   gatewayAccount        PaymentGatewayAccount? @relation(fields: [centreId, gatewayAccountId], references: [centreId, id], onDelete: Restrict)
