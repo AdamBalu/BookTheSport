@@ -39,18 +39,13 @@ export const confirmed = (theme: Theme) => ({
 })
 
 // Zrušit, then the action, in the DOM; the phone sheet stacks them full width with the action on top, as drawn.
-// `keepWidth` lays the action's spinner over its padding, so the button does not grow while it runs (.btn min-width).
 export const Actions = styled('div', {
-  shouldForwardProp: (prop) => prop !== 'stacked' && prop !== 'keepWidth',
-})<{ stacked?: boolean; keepWidth?: boolean }>(({ theme, stacked = false, keepWidth = false }) => ({
+  shouldForwardProp: (prop) => prop !== 'stacked',
+})<{ stacked?: boolean }>(({ theme, stacked = false }) => ({
   display: 'flex',
   gap: theme.spacing(layout.gap),
   ...(stacked ? { flexDirection: 'column-reverse' } : { justifyContent: 'flex-end' }),
   '& [data-done="true"]': confirmed(theme),
-  ...(keepWidth && {
-    '& .MuiButton-startIcon': { display: 'none' },
-    '& .MuiButton-loadingIndicator': { left: theme.spacing(3) },
-  }),
 }))
 
 // The confirm interaction's two labels in one grid cell, so the button keeps the wider one's width: the first fades

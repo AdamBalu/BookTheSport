@@ -41,7 +41,6 @@ type AppDialogProps = {
   width?: number
   extraAction?: ReactNode
   sheetOnPhone?: boolean
-  plainActions?: boolean
   children: ReactNode
 }
 
@@ -51,8 +50,7 @@ type AppDialogProps = {
 // `extraAction` sits alone at the footer's start (an edit dialog's Smazat); `danger` is a confirm that removes
 // something (mockup .dialog .btn.danger). `doneLabel` is the confirm interaction (design language 5.2/2): once `done`,
 // the action calms into the success tint with a check and that label, at the width it reserved from the start.
-// `sheetOnPhone` opens it as the bottom sheet the mockup draws there; `plainActions` is the footer of .btn.text and
-// .btn (full size) a confirm dialog draws, in place of the form dialog's small buttons.
+// `sheetOnPhone` opens it as the bottom sheet the mockup draws there.
 export const AppDialog = ({
   open,
   onClose,
@@ -72,7 +70,6 @@ export const AppDialog = ({
   width,
   extraAction,
   sheetOnPhone = false,
-  plainActions = false,
   children,
 }: AppDialogProps) => {
   const { t } = useTranslation()
@@ -86,8 +83,6 @@ export const AppDialog = ({
   }
   const progress = submitting && submittingLabel !== undefined
   const Submit = danger ? DangerButton : Button
-  const actionSize = plainActions ? 'medium' : 'small'
-  const Cancel = plainActions ? Button : SecondaryButton
   const form = (
     <Surface noValidate onSubmit={onSubmit} flush={sheet}>
       <Header>
@@ -102,20 +97,14 @@ export const AppDialog = ({
         </IconButton>
       </Header>
       {children}
-      <Actions stacked={sheet} keepWidth={plainActions && !sheet}>
+      <Actions stacked={sheet}>
         {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
-        <Cancel
-          size={actionSize}
-          variant={plainActions ? 'text' : undefined}
-          fullWidth={sheet}
-          onClick={onClose}
-          disabled={closeDisabled}
-        >
+        <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>
           {cancelLabel ?? t('common.action.cancel')}
-        </Cancel>
+        </SecondaryButton>
         <Submit
           type="submit"
-          size={actionSize}
+          size="small"
           fullWidth={sheet}
           loading={submitting}
           loadingPosition={progress ? 'start' : 'center'}

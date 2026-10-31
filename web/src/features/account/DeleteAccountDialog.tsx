@@ -124,7 +124,6 @@ export const DeleteAccountDialog = ({ scope, opening, open, onClose }: DeleteAcc
       done={remove.done}
       danger={!reauth}
       sheetOnPhone
-      plainActions
     >
       {preview.isError && !preview.data && (
         <LoadFailed>

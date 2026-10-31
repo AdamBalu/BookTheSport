@@ -1307,7 +1307,7 @@ test.describe('Fidelity, strict: 390 and 1440 px, light and dark (G-D1 to G-D5)'
         await expectThemeColour(smazat, 'color', 'palette-error-main')
         await expectMinTarget(smazat)
         await expectMinTarget(dialog.getByRole('button', { name: 'Zrušit' }))
-        await expectThemeColour(dialog.getByRole('button', { name: 'Zrušit' }), 'color', 'palette-primary-main')
+        await expectThemeColour(dialog.getByRole('button', { name: 'Zrušit' }), 'color', 'palette-text-primary')
         await expectMinTarget(dialog.getByRole('link', { name: 'Moje rezervace' }))
         await expect(smazat).toHaveCSS('opacity', /^0\./)
         const notice = dialog.getByText(/Máte nezaplacený poplatek/).locator('xpath=ancestor-or-self::span[1]/..')
