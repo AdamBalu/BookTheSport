@@ -190,7 +190,11 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
       </PanelBody>
       <VerifyDocumentDialog
         customer={view.customer}
-        group={verifying?.groupId ? { groupId: verifying.groupId, validUntil: verifying.date } : null}
+        group={
+          verifying?.groupId
+            ? { groupId: verifying.groupId, validUntil: verifying.date, name: verifying.groupName ?? '' }
+            : null
+        }
         onSettled={refreshCustomer}
         onDone={() => {
           lookup.reload({ bookingId: view.bookingId }, { renewed: true })

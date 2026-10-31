@@ -196,7 +196,7 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 - [ ] **Without a code:** search by name or phone in "Bez kódu: jméno nebo telefon…". The list narrows to that customer's bookings today, with a chip to clear. Or pick anyone from the list of arrivals in the next hour.
 - [ ] **The seeded cases:**
   - Jana Nováková: "Není co řešit" with "Studenti: platné do …".
-  - Vojtěch Beneš: "Studenti: platnost skončila …". "Ověřit studenta" turns the row valid and says "Cena této rezervace se nemění". Or "Status už neplatí" asks first, then the row is gone.
+  - Vojtěch Beneš: "Studenti: platnost skončila …". "Ověřit: Studenti" turns the row valid and says "Cena této rezervace se nemění". Or "Status už neplatí" asks first, then the row is gone.
   - Filip Novotný: "Nezaplaceno …". "Odbavit" checks in anyway.
   - Lenka Marková: "Odbavit i Kurt 4" is ticked, and one tap checks in both courts.
   - Eva Svobodová: "Dluh 150 Kč · starší poplatky" on its own row.

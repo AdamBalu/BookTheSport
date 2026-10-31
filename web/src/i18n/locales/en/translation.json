@@ -3266,7 +3266,14 @@
       "debt": "Debt {{amount}} · older fees",
       "documentExpired": "{{group}}: expired on {{date}}",
       "documentUnverified": "{{group}}: not verified",
-      "documentCheck": "Check the ISIC card"
+      "documentCheck": "Check the document for the group {{group}}"
+    },
+    "verify": {
+      "title": "Verify: {{group}}",
+      "check": "Check the photo and the name on the document",
+      "until": "Document valid until",
+      "note": "The {{group}} price applies at once. We won't ask again until {{date}}.",
+      "submit": "Save the check"
     },
     "confirmation": {
       "until": "{{group}}: valid until {{date}}",

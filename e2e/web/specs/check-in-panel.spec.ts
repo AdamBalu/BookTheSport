@@ -53,7 +53,7 @@ test('nothing to check: a valid document names its group and asks for no card (S
   await expect(page.getByText('Není co řešit')).toBeVisible()
   await expect(page.getByText(/^Studenti: platné do /)).toBeVisible()
   await expect(page.getByText('Ověřeno, kartu není třeba ukazovat')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ověřit studenta' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ověřit: Studenti' })).toHaveCount(0)
 })
 
 test('unpaid: the row names this booking\'s amount and "Odbavit" still checks in (CHK-2, D2)', async ({
@@ -102,7 +102,7 @@ test("debt: the booker's older fee is its own row, beside a valid document (CHK-
   await expect(page.getByText(/^Odbaveno \d/)).toBeVisible()
 })
 
-test('expired document: "Ověřit studenta" renews it, the price stays and the row turns valid (STU-1, G-K5)', async ({
+test('expired document: "Ověřit: Studenti" renews it, the price stays and the row turns valid (STU-1, G-K5)', async ({
   page,
   request,
 }) => {
@@ -116,11 +116,11 @@ test('expired document: "Ověřit studenta" renews it, the price stays and the r
 
   await openScanned(page, K.k2, 'Vojtěch Beneš')
   await expect(page.getByText(/^Studenti: platnost skončila /)).toBeVisible()
-  await expect(page.getByText('Zkontrolujte kartu ISIC')).toBeVisible()
-  await page.getByRole('button', { name: 'Ověřit studenta' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Ověřit studenta' })
-  await pickDate(page, dialog, 'Karta platí do', until)
-  await dialog.getByRole('button', { name: 'Uložit studenta' }).click()
+  await expect(page.getByText('Zkontrolujte doklad ke skupině Studenti')).toBeVisible()
+  await page.getByRole('button', { name: 'Ověřit: Studenti' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Ověřit: Studenti' })
+  await pickDate(page, dialog, 'Doklad platí do', until)
+  await dialog.getByRole('button', { name: 'Uložit ověření' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByText(/^Studenti: platné do /)).toBeVisible()
   await expect(page.getByText(/^Studenti: platnost skončila /)).toHaveCount(0)
@@ -158,7 +158,7 @@ test('unverified document: a claimed membership is a desk reason (CHK-0; no v1 p
   )
   await openScanned(page, K.k2, 'Vojtěch Beneš')
   await expect(page.getByText('Studenti: neověřeno')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ověřit studenta' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ověřit: Studenti' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Status už neplatí' })).toBeVisible()
 })
 

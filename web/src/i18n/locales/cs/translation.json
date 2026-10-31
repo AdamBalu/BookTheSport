@@ -3373,7 +3373,14 @@
       "debt": "Dluh {{amount}} · starší poplatky",
       "documentExpired": "{{group}}: platnost skončila {{date}}",
       "documentUnverified": "{{group}}: neověřeno",
-      "documentCheck": "Zkontrolujte kartu ISIC"
+      "documentCheck": "Zkontrolujte doklad ke skupině {{group}}"
+    },
+    "verify": {
+      "title": "Ověřit: {{group}}",
+      "check": "Zkontrolujte fotku a jméno na dokladu",
+      "until": "Doklad platí do",
+      "note": "Cena skupiny {{group}} platí ihned. Znovu se ptát nebudeme do {{date}}.",
+      "submit": "Uložit ověření"
     },
     "confirmation": {
       "until": "{{group}}: platné do {{date}}",

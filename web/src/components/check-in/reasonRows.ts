@@ -14,6 +14,7 @@ export type ReasonRowView = {
   icon: typeof CashIcon
   title: string
   caption: string | null
+  verifyLabel?: string
   actions: readonly ReasonAction[]
 }
 
@@ -25,7 +26,8 @@ const documentRow = (reason: CheckInReasonDto, title: string, copy: ReasonCopy) 
   tone: 'flat' as const,
   icon: StudentIcon,
   title,
-  caption: copy.t('checkIn.reason.documentCheck'),
+  caption: copy.t('checkIn.reason.documentCheck', { group: reason.groupName }),
+  verifyLabel: copy.t('checkIn.verify.title', { group: reason.groupName }),
   // A membership product's row ends with the product: the reason names no membership to revoke.
   actions: reason.membershipId === null ? VERIFY_ONLY : VERIFY_OR_REVOKE,
 })

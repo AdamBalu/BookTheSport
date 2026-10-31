@@ -46,7 +46,7 @@ export const ReasonRow = ({ row, onAction }: ReasonRowProps) => {
               onAction('verify')
             }}
           >
-            {t('customerCard.verify.title')}
+            {row.verifyLabel}
           </FlatSecondaryButton>
         )}
         {row.actions.includes('revoke') && (
