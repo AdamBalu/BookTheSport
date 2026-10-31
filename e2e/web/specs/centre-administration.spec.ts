@@ -192,6 +192,10 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await staffSelect(page).click()
     const list = page.getByRole('listbox', { name: 'Personál' })
     await expect(list.getByRole('option', { name: 'Všichni' })).toBeVisible()
+    // Two "Test R." read in full, so they can be told apart; "Test C." alone stays short.
+    await expect(list.getByRole('option', { name: 'Test Reception', exact: true })).toBeVisible()
+    await expect(list.getByRole('option', { name: 'Test ReceptionRefund', exact: true })).toBeVisible()
+    await expect(list.getByRole('option', { name: 'Test C.', exact: true })).toBeVisible()
     const option = list.getByRole('option').filter({ hasText: JAKUB })
     await expect(option).toContainText('deaktivováno')
     await option.click()
@@ -329,8 +333,14 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await chip(page, 'Peníze').click()
     await logRows(page).filter({ hasText: 'Prominutí poplatku' }).first().getByRole('link').click()
     await page.waitForURL(/\/calendar|\/reception/)
-    expect(new URL(page.url()).searchParams.get('booking')).toMatch(/^[\da-f-]{36}$/)
+    const opened = new URL(page.url()).searchParams
+    expect(opened.get('booking')).toMatch(/^[\da-f-]{36}$/)
+    // The grid opens on the booking's day and activity, so it agrees with the panel.
+    expect(opened.get('date')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(opened.get('activity')).toMatch(/^[\da-f-]{36}$/)
     await expect(page.getByText(RADEK).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Sport:/ })).toContainText('Padel')
+    await expect(page.getByRole('group', { name: 'Rozpis dne: Padel' })).toBeVisible()
 
     // A row whose object has no page of its own has no link.
     await page.goto(LOG_URL)
@@ -340,39 +350,29 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
   })
 
   test('an invitation row names no deleted record while the invited person exists', async ({ page, request }) => {
-    // BUG (medium, api): `StaffMember` rows of a member who has not activated yet answer `object.deleted: true` with
-    // type `other`, because the label comes from `shortStaffName`, which is null before activation. The log then says
-    // "Smazaný záznam" about a person who is on the staff screen, and the row opens nothing. It hits every invitation
-    // and resend of a pending person, as the seed's row on test-invited-reception shows. Expected: not deleted, type
-    // `staff`, opening the staff screen, with a label for a pending person. Remove test.fail when fixed.
-    test.fail()
     await openLog(page)
     const client = await adminClient(request)
     const { data } = await rowsOf(client, 'category=settings')
     const resent = data.find((row) => row.changes.some((change) => change.field === 'invitationResent'))
     expect(resent, 'the seed holds a resent invitation').toBeDefined()
     await chip(page, 'Nastavení').click()
-    await expect(logRows(page).filter({ hasText: 'Pozvánka znovu odeslána' }).first()).not.toContainText(
-      'Smazaný záznam',
-      { timeout: 2_000 },
-    )
-    expect(resent?.object.deleted).toBe(false)
+    const row = logRows(page).filter({ hasText: 'Pozvánka znovu odeslána' }).first()
+    await expect(row).not.toContainText('Smazaný záznam')
+    await expect(row).not.toContainText('@')
+    expect(resent?.object).toMatchObject({ type: 'staff', deleted: false })
+    await row.getByRole('link', { name: 'Pozvaná osoba' }).click()
+    await page.waitForURL(STAFF_URL)
   })
 
   test('a row reads Czech: no enum value or field name in English', async ({ page }) => {
-    // BUG (low, web, strict item 7): a publish reads "Stav: draft → published" (the real writer stores the enum,
-    // price-lists.service.ts) and a customer export "Format: csv · a další 1" (no `auditLog.field.format`, and G-A1
-    // draws "CSV · skupina Studenti · 612 řádků"). Expected: translated status values and the drawn export line. Remove
-    // test.fail when fixed.
-    test.fail()
     await openLog(page)
     await chip(page, 'Nastavení').click()
     await expect(logRows(page).filter({ hasText: 'Změna ceníku' }).first()).toBeVisible()
-    await expect(page.locator('main')).not.toContainText('draft → published', { timeout: 2_000 })
+    await expect(page.locator('main')).not.toContainText('draft → published')
     await chip(page, 'Zákazníci').click()
-    await expect(logRows(page).filter({ hasText: 'Export zákazníků' }).first()).not.toContainText('Format:', {
-      timeout: 2_000,
-    })
+    const customerExport = logRows(page).filter({ hasText: 'Export zákazníků' }).first()
+    await expect(customerExport).toContainText(/CSV · \d+ řádk/)
+    await expect(customerExport).not.toContainText('Format:')
   })
 
   test('on a phone the rows are cards, each the link to its object', async ({ page }) => {
@@ -426,7 +426,8 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     const values = Object.fromEntries((entry?.changes ?? []).map((change) => [change.field, change.to]))
     expect(values).toMatchObject({ category: 'customers', rowCount: String(customers.total), to: today })
     await chip(page, 'Nastavení').click()
-    await expect(logRows(page).filter({ hasText: 'Stažení audit logu' }).first()).toBeVisible()
+    // Leads with its number of rows, not a date.
+    await expect(logRows(page).filter({ hasText: 'Stažení audit logu' }).first()).toContainText(/\d+ řád/)
 
     // The api side of the same file: uncacheable, an attachment.
     const answer = await client.send('POST', '/audit-log/export', { category: 'money' })
@@ -634,6 +635,8 @@ test.describe('the authenticator reset (design §2.4, G-A2)', () => {
       canRefund: false,
       canExport: false,
     })
+    // The slot starts when the api claims it, after Keycloak answered: up to seconds after `invitedAt` under load.
+    const slotKnownAt = Date.now()
     const invitation = await waitForMail(request, email, invitedAt)
     const oldSecret = await enrolFromLink(browser, actionLink(invitation), password)
     const invitee = await browser.newContext()
@@ -686,7 +689,7 @@ test.describe('the authenticator reset (design §2.4, G-A2)', () => {
       expect(unchanged.status(), 'a refused reset leaves the code working').toBe(200)
 
       // After the minute, the same press goes through.
-      await page.waitForTimeout(Math.max(0, SLOT_MS - (Date.now() - invitedAt.getTime())))
+      await page.waitForTimeout(Math.max(0, SLOT_MS - (Date.now() - slotKnownAt)))
       const resetAt = new Date()
       await submit.click()
       await expect(page.getByText(`Odkaz pro nové nastavení jsme poslali na ${email}.`)).toBeVisible()
