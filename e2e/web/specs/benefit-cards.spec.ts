@@ -1374,10 +1374,8 @@ test.describe('The history and the provider card', () => {
     }
   })
 
-  // BUG (low): on a phone the provider's name breaks inside a word ("MultiSpor|t", "Students|ká potvrzení"). The head of
-  // the card keeps the caption "Přijímáme" and the toggle beside the name, and there is no phone frame for it in G-B1.
+  // The caption "Přijímáme" and the toggle move to a row of their own first; there is no phone frame for it in G-B1.
   test('a provider name of one word stays on one line at 360 px', async ({ page }) => {
-    test.fail()
     await openAdmin(page)
     await applyLook(page, LOOKS[0])
     const title = page.getByRole('heading', { name: 'MultiSport', exact: true })

@@ -12,7 +12,7 @@ import { StackCard } from 'src/components/StackCard'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { apiErrorCode } from 'src/utils/apiError'
 
-import { CellRow, ProviderHead, ProviderName, WideCell } from './BenefitCardsView.styles'
+import { CellRow, ProviderAccept, ProviderHead, ProviderName, WideCell } from './BenefitCardsView.styles'
 import { CoverageCell } from './CoverageCell'
 import { providerMarkSchema, providerNameSchema } from './provider.schema'
 import { ProviderCell } from './ProviderCell'
@@ -55,24 +55,26 @@ export const ProviderCard = ({ provider, activities, checkInOff }: ProviderCardP
         <ProviderName id={titleId} variant="h2">
           {provider.name}
         </ProviderName>
-        <Typography variant="caption">{t('benefitCards.provider.accept')}</Typography>
-        <ToggleSwitch
-          checked={enabled && !checkInOff}
-          disabled={checkInOff}
-          onChange={(_, checked) => {
-            setEnabled(checked)
-            toggle.commit(checked)
-          }}
-          slotProps={{
-            input: { 'aria-label': t('benefitCards.provider.acceptLabel', { name: provider.name }), ref: toggleRef },
-          }}
-        />
-        <FieldSaveStatus
-          status={toggle.status}
-          onAction={() => {
-            runFieldSaveAction(toggle.status, { retry: toggle.retry, fix: () => toggleRef.current?.focus() })
-          }}
-        />
+        <ProviderAccept>
+          <Typography variant="caption">{t('benefitCards.provider.accept')}</Typography>
+          <ToggleSwitch
+            checked={enabled && !checkInOff}
+            disabled={checkInOff}
+            onChange={(_, checked) => {
+              setEnabled(checked)
+              toggle.commit(checked)
+            }}
+            slotProps={{
+              input: { 'aria-label': t('benefitCards.provider.acceptLabel', { name: provider.name }), ref: toggleRef },
+            }}
+          />
+          <FieldSaveStatus
+            status={toggle.status}
+            onAction={() => {
+              runFieldSaveAction(toggle.status, { retry: toggle.retry, fix: () => toggleRef.current?.focus() })
+            }}
+          />
+        </ProviderAccept>
       </ProviderHead>
       {checkInOff && (
         <div>

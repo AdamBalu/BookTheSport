@@ -32,11 +32,25 @@ export const WideCell = styled(CellInput)(({ theme }) => ({
 export const ProviderHead = styled('div', { shouldForwardProp: (prop) => prop !== 'off' })<{ off: boolean }>(
   ({ theme, off }) => ({
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.spacing(layout.gap),
     '& > svg': { flex: '0 0 auto' },
-    ...(off && { '& > :not(:last-child)': { opacity: space.disabledOpacity } }),
+    ...(off && { '& > :not(:last-child), & > :last-child > :not(:last-child)': { opacity: space.disabledOpacity } }),
   }),
 )
 
-export const ProviderName = styled(Typography)({ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }) as typeof Typography
+// The caption, the toggle and its save status stay together, on the right, whichever row they land on.
+export const ProviderAccept = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  marginLeft: 'auto',
+}))
+
+// Takes the rest of the row, and pushes "Přijímáme" to a row of its own before it breaks a word.
+export const ProviderName = styled(Typography)({
+  flex: '1 1 auto',
+  minWidth: 0,
+  overflowWrap: 'break-word',
+}) as typeof Typography
