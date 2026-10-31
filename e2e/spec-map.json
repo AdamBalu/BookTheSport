@@ -149,9 +149,12 @@
     "centre-administration.spec.ts": [
       "web/src/features/audit-log/**",
       "web/src/features/staff/**",
+      "web/src/features/price-lists/**",
       "api/src/audit/**",
       "api/src/staff/**",
-      "api/src/apis/keycloak-admin/**"
+      "api/src/pricing/price-lists/**",
+      "api/src/apis/keycloak-admin/**",
+      "e2e/web/support/pricing.ts"
     ],
     "centre-look.spec.ts": [
       "web/src/features/site-look/**",

@@ -1,12 +1,22 @@
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { devTotpSecret, totp, totpWith } from '../../support/totp.ts'
-import { addDays, centreClient, centreToday, dayCell, expectApiError, expectThemeColour } from '../support/catalogue.ts'
+import {
+  addDays,
+  centreClient,
+  centreToday,
+  dayCell,
+  expectApiError,
+  expectThemeColour,
+  QE_PREFIX,
+  SEED,
+} from '../support/catalogue.ts'
 import { ADMIN, PEOPLE, RECEPTION } from '../support/customers.ts'
 import { keycloakTurn } from '../support/keycloak-turn.ts'
 import { actionLink, waitForMail } from '../support/mailpit.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 import { platformApi, platformUrl, signInPlatform } from '../support/platform.ts'
+import { defaultGroupId, H, LISTS_PATH, type PriceList, sweepQeLists } from '../support/pricing.ts'
 import { accessToken, centreUrl, hostApi, signInStaff, signInThroughKeycloak, uniqueEmail } from '../support/stack.ts'
 
 // Centre administration (docs/superpowers/specs/2026-10-31-centre-administration-design.md; spec ADM-1, ADM-2, ADM-3,
@@ -397,7 +407,11 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await openLog(page)
     await expect(page.getByRole('table')).toHaveCount(0)
     await expectNoHorizontalScroll(page)
-    const card = page.getByRole('link').filter({ hasText: 'Cena: 300 Kč → 350 Kč' }).first()
+    const card = page
+      .getByRole('link')
+      .filter({ hasText: 'Cena: 300 Kč → 350 Kč' })
+      .filter({ hasText: 'Squash · Squash 2026/27' })
+      .first()
     await reveal(page, card)
     await expect(card).toContainText('Změna ceníku')
     await expect(card).toContainText('Squash · Squash 2026/27')
@@ -827,6 +841,152 @@ test.describe('the authenticator reset (design §2.4, G-A2)', () => {
       expect(asCentreAdmin.status()).toBe(404)
       const platformOnCentre = await admin.send('POST', `/platform/centres/${jih.id}/admin-two-factor-reset`, { email })
       expect(platformOnCentre.status()).toBe(404)
+    } finally {
+      // The person stays in Keycloak, as every invited e2e user does, with no active membership here.
+      await admin.send('PATCH', `/staff/${invited.id}`, { deactivated: true })
+    }
+  })
+})
+
+// Rows this run writes through the admin's own screens, nothing seeded. The log is read last, by its api and its screen,
+// for who, when and both values.
+test.describe('real changes read back from the log (ADM-5, XC-26)', () => {
+  const OLD_PRICE = 30_000
+  const NEW_PRICE = 35_000
+  const PRICE_FIELD = 'rows.0.cells.0.amountMinor'
+  const ACTOR = 'Test C.'
+  const ROW_TIME = /^\d{1,2}\. \d{1,2}\. \d{1,2}:\d{2}$/
+  const PRICE_LISTS_URL = centreUrl('jih', '/admin/price-lists')
+
+  type Client = Awaited<ReturnType<typeof adminClient>>
+
+  // The newest entry of one object that changed `field`, as the log answers it.
+  const entryOf = async (client: Client, objectId: string, field: string) => {
+    const { data } = await rowsOf(client, 'category=settings')
+    const row = data.find(
+      (candidate) => candidate.object.id === objectId && candidate.changes.some((change) => change.field === field),
+    )
+    if (!row) throw new Error(`The log has no change of ${field} on ${objectId}`)
+    return row
+  }
+
+  const expectWrittenBy = (row: Row, startedAt: number) => {
+    expect(row.actor).toMatchObject({ kind: 'staff', name: ACTOR })
+    expect(new Date(row.at).getTime()).toBeGreaterThanOrEqual(startedAt)
+    expect(new Date(row.at).getTime()).toBeLessThanOrEqual(Date.now())
+  }
+
+  const expectOnScreen = async (page: Page, action: string, values: string, object: string) => {
+    await page.goto(LOG_URL)
+    await chip(page, 'Nastavení').click()
+    const row = logRows(page).filter({ hasText: values }).filter({ hasText: object }).first()
+    await reveal(page, row)
+    await expect(row).toContainText(action)
+    await expect(row).toContainText(ACTOR)
+    await expect(row.locator('td').first()).toHaveText(ROW_TIME)
+  }
+
+  test.afterEach(({ request }) => sweepQeLists(request))
+
+  test('a price change on "Ceníky" reads who, when, the old and the new price', async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const admin = await adminClient(request)
+    await sweepQeLists(request)
+    const name = `${QE_PREFIX}Audit ${Date.now().toString(36)}`
+    const predecessor = await admin.json<PriceList>('POST', LISTS_PATH, 201, {
+      activityId: SEED.beach,
+      supersedesId: null,
+      name,
+      validFrom: addDays(centreToday(), -7),
+      validTo: null,
+      unit: 'per_hour',
+      vatRateBp: 2100,
+      surfaceFilter: null,
+      indoorFilter: null,
+      rows: [
+        {
+          weekdays: [1, 2, 3, 4, 5, 6, 7],
+          publicHoliday: false,
+          startMinute: H(7),
+          endMinute: H(22),
+          cells: [{ groupId: await defaultGroupId(request), amountMinor: OLD_PRICE }],
+        },
+      ],
+      surcharges: [],
+    })
+    await admin.json('POST', `${LISTS_PATH}/${predecessor.id}/publish`, 200)
+
+    const startedAt = Date.now()
+    await signInAt(page, PRICE_LISTS_URL, ADMIN)
+    const main = page.getByRole('main')
+    // The editor has loaded (the selects re-render until then).
+    await expect(main.getByText('Zákazník zaplatí', { exact: true })).toBeVisible()
+    await main.getByRole('button', { name: /^Sport:/ }).click()
+    await page
+      .getByRole('listbox', { name: 'Sport' })
+      .getByRole('option', { name: 'Beach volejbal', exact: true })
+      .click()
+    await expect(main.getByRole('button', { name: /^Ceník \(období\):/ })).toHaveAccessibleName(
+      `Ceník (období): ${name}`,
+    )
+    await page.getByRole('textbox', { name: 'Po–Ne 7–22, Všichni' }).fill('350')
+    await main.getByRole('button', { name: 'Zveřejnit změny' }).click()
+    await page
+      .getByRole('dialog', { name: `Zveřejnit ceník · ${name}` })
+      .getByRole('button', { name: 'Zveřejnit' })
+      .click()
+    await expect(page.getByText(`Ceník ${name} je zveřejněný.`)).toBeVisible()
+
+    const { data: lists } = await admin.json<{ data: PriceList[] }>(
+      'GET',
+      `${LISTS_PATH}?activityId=${SEED.beach}&includeArchived=true&pageSize=200`,
+      200,
+    )
+    const successor = lists.find((list) => list.supersedesId === predecessor.id)
+    if (!successor) throw new Error('The edit made no superseding list')
+
+    const row = await entryOf(admin, successor.id, PRICE_FIELD)
+    expect(row.action).toBe('PriceList.changed')
+    expectWrittenBy(row, startedAt)
+    expect(row.object).toMatchObject({ type: 'price_list', label: `Beach volejbal · ${name}` })
+    expect(row.changes).toContainEqual({
+      field: PRICE_FIELD,
+      kind: 'money',
+      from: String(OLD_PRICE),
+      to: String(NEW_PRICE),
+    })
+    await expectOnScreen(page, 'Změna ceníku', 'Cena: 300 Kč → 350 Kč', name)
+  })
+
+  test('a role change on "Personál" reads who, when, the old and the new role', async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const admin = await adminClient(request)
+    const email = uniqueEmail('e2e-admin-role')
+    const invited = await admin.json<Member>('POST', '/staff', 201, {
+      email,
+      firstName: 'Iva',
+      lastName: 'Povýšená',
+      role: 'reception',
+      canRefund: false,
+      canExport: false,
+    })
+    try {
+      const startedAt = Date.now()
+      await signInAt(page, STAFF_URL, ADMIN)
+      const member = staffRow(page, email)
+      await expect(member).toContainText('Recepce')
+      await (await menuOf(member)).getByRole('menuitem', { name: 'Upravit' }).click()
+      const edit = page.getByRole('dialog', { name: 'Upravit člena personálu' })
+      await edit.getByText('Správce centra', { exact: true }).click()
+      await edit.getByRole('button', { name: 'Uložit' }).click()
+      await expect(page.getByText('Změny jsou uložené.')).toBeVisible()
+      await expect(member).toContainText('Správce centra')
+
+      const row = await entryOf(admin, invited.id, 'role')
+      expect(row.action).toBe('StaffMember.changed')
+      expectWrittenBy(row, startedAt)
+      expect(row.changes).toEqual([{ field: 'role', kind: 'text', from: 'reception', to: 'centre_admin' }])
+      await expectOnScreen(page, 'Změna člena personálu', 'Role: Recepce → Správce centra', 'Pozvaná osoba')
     } finally {
       // The person stays in Keycloak, as every invited e2e user does, with no active membership here.
       await admin.send('PATCH', `/staff/${invited.id}`, { deactivated: true })
