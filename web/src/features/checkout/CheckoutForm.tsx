@@ -3,7 +3,6 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useBookingsConfirm } from 'src/api/endpoints/bookings/bookings'
@@ -14,17 +13,20 @@ import { InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 
+import { BenefitCardsField } from './BenefitCardsField'
 import { BookingSummaryCard } from './BookingSummaryCard'
-import { type Checkout, goneAddOns, priceQuery, useCheckoutPrice } from './checkout.queries'
+import { type Checkout, goneAddOns, priceQuery } from './checkout.queries'
 import { checkoutSchema, type CheckoutValues, chosenAddOns } from './checkout.schema'
+import { CheckoutActions } from './CheckoutActions'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
-import { Actions, FormPage, MainColumn, Page, SideCard } from './CheckoutView.styles'
+import { FormPage, MainColumn, Page, SideCard } from './CheckoutView.styles'
 import { HoldCountdown } from './HoldCountdown'
 import { OrderAddOnsLists } from './OrderAddOnsLists'
 import { PaymentMethods } from './PaymentMethods'
 import { PriceSummary } from './PriceSummary'
 import { TermsConsent } from './TermsConsent'
+import { useCheckoutCards } from './useCheckoutCards'
 import { useHoldClock } from './useHoldClock'
 
 type CheckoutFormProps = {
@@ -36,9 +38,9 @@ type CheckoutFormProps = {
 
 const goneKey = (bookingId: string, addOnId: string) => `${bookingId}:${addOnId}`
 
-// screen-booking-checkout for a held order (§18): its courts, add-ons per court (G17), the one v1 payment method
-// (G13), the re-consent (G16), the order total gliding to each quote and "Potvrdit rezervaci"; a changed price (G14,
-// G39) and the hold running out (G15, G40).
+// screen-booking-checkout for a held order (§18): its courts, add-ons per court (G17), the reception or benefit cards
+// (G13, G-B3–G-B7), the re-consent (G16), the order total gliding to each quote and "Potvrdit rezervaci"; a changed
+// price or coverage (G14, G39, G-B5) and the hold running out (G15, G40).
 export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: CheckoutFormProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -53,8 +55,8 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
   })
   const accepted = useWatch({ control, name: 'acceptTerms' })
   const chosen = chosenAddOns(useWatch({ control, name: 'addOns' }))
-  const { query, request } = useCheckoutPrice(order, chosen)
-  const price = query.data ?? order.price
+  const cards = useCheckoutCards(order, chosen)
+  const { request, price } = cards
   const [termsVersion, setTermsVersion] = useState(order.termsConsent?.version ?? null)
   const [changedTotal, setChangedTotal] = useState<number | null>(null)
   const [gone, setGone] = useState<string[]>([])
@@ -80,6 +82,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
 
   const fail = async (error: unknown) => {
     const code = apiErrorCode(error)
+    if (await cards.refused(error)) return
     if (code === 'PRICE_CHANGED') {
       setChangedTotal(Number(apiErrorDetails(error)[0]))
       await queryClient.invalidateQueries({ queryKey: priceQuery(request).queryKey })
@@ -96,6 +99,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
   const onConfirm = handleSubmit(async () => {
     setChangedTotal(null)
     setGoneNotice([])
+    cards.clearNotes()
     setChecking(true)
     try {
       const quote = await queryClient.query(priceQuery(request))
@@ -108,6 +112,12 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           ),
           expectedFingerprint: quote.fingerprint,
           acceptTermsVersion: termsVersion,
+          ...(cards.chosen && {
+            benefitCards: {
+              ...cards.chosen,
+              expectedRemainderMinor: quote.benefit?.remainderMinor ?? quote.totalMinor,
+            },
+          }),
         },
       })
       queryClient.setQueryData(getMyOrdersGetQueryKey(order.orderId), confirmed)
@@ -139,6 +149,20 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
       </Page>
     )
 
+  if (cards.noMethod)
+    return (
+      <Page>
+        <CheckoutTitle onBack={onLeave} to={pickerTo} />
+        <MainColumn>
+          <BookingSummaryCard order={order} lines={price.lines} off />
+        </MainColumn>
+        <SideCard>
+          <HoldCountdown left={left} courts={courts} />
+          <CheckoutStateCard message={t('checkout.prepay')} to={pickerTo} onLeave={onLeave} />
+        </SideCard>
+      </Page>
+    )
+
   return (
     <FormPage noValidate onSubmit={(event) => void onConfirm(event)}>
       <CheckoutTitle onBack={onLeave} to={pickerTo} />
@@ -164,7 +188,34 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             </OrderAddOnsLists>
           )}
         />
-        <PaymentMethods />
+        <PaymentMethods
+          atDesk={cards.atDesk}
+          offers={cards.offers}
+          cardsChosen={cards.chosen !== null}
+          onDesk={() => {
+            cards.choose(null)
+          }}
+          onCards={cards.pick}
+        >
+          {cards.goneName !== null && (
+            <Notice tone="caution" role="status">
+              <InfoIcon />
+              <span>
+                {t(cards.atDesk ? 'checkout.benefit.gone' : 'checkout.benefit.goneOther', { name: cards.goneName })}
+              </span>
+            </Notice>
+          )}
+        </PaymentMethods>
+        {cards.chosen && (
+          <BenefitCardsField
+            order={order}
+            offers={cards.offers}
+            chosen={cards.chosen}
+            benefit={cards.benefit}
+            onChange={cards.choose}
+            onPick={cards.pick}
+          />
+        )}
       </MainColumn>
       <SideCard>
         <HoldCountdown left={left} courts={courts} />
@@ -180,16 +231,26 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             </span>
           </Notice>
         )}
-        <PriceSummary order={order} price={price} />
+        {cards.change && cards.benefit && (
+          <Notice tone="caution" role="status">
+            <InfoIcon />
+            <span>
+              <Trans
+                i18nKey={cards.change === 'less' ? 'checkout.benefit.coverageLess' : 'checkout.benefit.coverageMore'}
+                values={{ price: money(cards.benefit.remainderMinor) }}
+                components={{ b: <b /> }}
+              />
+            </span>
+          </Notice>
+        )}
+        <PriceSummary order={order} price={price} benefit={cards.benefit} />
         {termsVersion !== null && <TermsConsent control={control} />}
-        <Actions>
-          <Button type="submit" fullWidth loading={checking} disabled={termsVersion !== null && !accepted}>
-            {t('checkout.confirm')}
-          </Button>
-          <Typography variant="caption" component="p">
-            {t('checkout.payAtDeskNote')}
-          </Typography>
-        </Actions>
+        <CheckoutActions
+          benefit={cards.benefit}
+          prepayRefused={cards.prepayRefused}
+          loading={checking}
+          disabled={cards.waiting || (termsVersion !== null && !accepted)}
+        />
       </SideCard>
     </FormPage>
   )

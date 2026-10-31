@@ -114,6 +114,14 @@ export const Grow = styled('div')({ flex: 1, minWidth: 0, overflowWrap: 'anywher
 
 export const Figure = styled('span')({ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' })
 
+// Mockup .t-card.tnum between the stepper's buttons: "2 karty".
+export const CardCount = styled('span')(({ theme }) => ({
+  ...theme.typography.h2,
+  minWidth: checkout.cardCountWidth,
+  textAlign: 'center',
+  fontVariantNumeric: 'tabular-nums',
+}))
+
 // Mockup .stack with its .lbl heading (Doplňky, Platba).
 export const Section = styled('section')(({ theme }) => ({
   display: 'flex',

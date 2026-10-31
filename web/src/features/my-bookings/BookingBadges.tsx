@@ -9,17 +9,17 @@ import { Badges } from './MyBookingsView.styles'
 
 import type { MyBookingSummaryDto } from 'src/api/model'
 
-type BookingBadgesProps = { booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee' | 'endsAt'> }
+type BookingBadgesProps = { booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee' | 'endsAt' | 'benefit'> }
 
 export const BookingBadges = ({ booking }: BookingBadgesProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   return (
     <Badges>
-      {cardBadges(booking).map(({ tone, key, minor }) => (
+      {cardBadges(booking).map(({ tone, key, minor, values }) => (
         <StatusBadge key={key} tone={tone}>
           {tone === 'done' && <CheckIcon />}
-          {t(key, minor === undefined ? {} : { price: money(minor) })}
+          {t(key, minor === undefined ? { ...values } : { price: money(minor) })}
         </StatusBadge>
       ))}
     </Badges>

@@ -1,12 +1,13 @@
 import { styled } from '@mui/material/styles'
 
+import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 
-type Tone = 'done' | 'pending' | 'neutral' | 'danger' | 'accent' | 'secondary'
+type Tone = 'done' | 'pending' | 'neutral' | 'danger' | 'accent' | 'secondary' | 'benefit'
 
 const { space, type } = mockupTokens
 
-// Mockup .badge: b-checked (done), b-unpaid (pending), b-neutral, b-noshow (danger), b-paid (accent).
+// Mockup .badge: b-checked (done), b-unpaid (pending), b-neutral, b-noshow (danger), b-paid (accent), b-benefit.
 export const StatusBadge = styled('span', { shouldForwardProp: (prop) => prop !== 'tone' })<{ tone: Tone }>(
   ({ theme, tone }) => ({
     display: 'inline-flex',
@@ -28,6 +29,11 @@ export const StatusBadge = styled('span', { shouldForwardProp: (prop) => prop !=
       secondary: {
         backgroundColor: theme.vars.palette.secondary.main,
         color: theme.vars.palette.secondary.contrastText,
+      },
+      benefit: {
+        backgroundColor: theme.vars.palette.background.paper,
+        color: theme.vars.palette.accentStrong,
+        boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
       },
     }[tone],
   }),

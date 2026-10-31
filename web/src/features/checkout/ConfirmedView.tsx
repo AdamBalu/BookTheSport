@@ -10,7 +10,7 @@ import { useMe } from 'src/auth/useMe'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
 import { Grid2 } from 'src/components/Grid2'
-import { CalendarIcon, CashIcon, CheckIcon, CourtIcon, DownloadIcon } from 'src/components/icons/icons'
+import { CalendarIcon, CashIcon, CheckIcon, CourtIcon, DownloadIcon, TagIcon } from 'src/components/icons/icons'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { PageStack } from 'src/components/PageStack'
@@ -34,6 +34,7 @@ const NOT_FOUND = 404
 // screen-booking-confirmed (G18; several courts G41): one check-in code per court, what and when, the payment at the
 // desk, "Přidat do kalendáře" (one .ics for the order) and "Moje rezervace". The confirmation's answer seeds
 // `GET /me/orders/:orderId`. "Potvrzení posíláme na …", not "poslali": the worker sends within a minute (D3).
+// G-B8: with cards, the use and what is left replace the payment row, summed over the order.
 export const ConfirmedView = () => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
@@ -46,7 +47,7 @@ export const ConfirmedView = () => {
   const [first] = order.data?.bookings ?? []
   if (!order.data || !first) return <ConfirmedSkeleton />
 
-  const { bookings, payment } = order.data
+  const { bookings, payment, benefit } = order.data
   const several = bookings.length > 1
   const addToCalendar = async () => {
     setDownloading(true)
@@ -66,7 +67,23 @@ export const ConfirmedView = () => {
   const when = shared
     ? formatBookingWhen(first.date, first.startMinute, first.endMinute, i18n.language)
     : formatBookingDay(first.date, i18n.language)
-  const paymentRow = (
+  const paymentRow = benefit ? (
+    <>
+      <ListRow>
+        <TagIcon />
+        <DetailText>
+          {t('checkout.confirmed.benefit', { name: benefit.providerName, count: benefit.cardsDeclared })}
+        </DetailText>
+      </ListRow>
+      {benefit.remainderMinor > 0 && (
+        <ListRow>
+          <CashIcon />
+          <DetailText>{t('checkout.confirmed.remainder')}</DetailText>
+          <StatusBadge tone="pending">{money(benefit.remainderMinor)}</StatusBadge>
+        </ListRow>
+      )}
+    </>
+  ) : (
     <ListRow>
       <CashIcon />
       <DetailText>{t('checkout.confirmed.payment')}</DetailText>

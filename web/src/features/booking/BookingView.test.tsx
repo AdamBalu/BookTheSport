@@ -6,6 +6,7 @@ import { userEvent } from '@testing-library/user-event'
 import { BOOK_ACTIVITY_ROUTE, BOOK_ROUTE, CHECKOUT_ROUTE, PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
 import {
   BADMINTON_ID,
+  BENEFIT_OFFER,
   bookingHandlers,
   dayOf,
   holdHandler,
@@ -311,6 +312,16 @@ describe('BookingView', () => {
     const dock = await pickKurt6()
     expect(await within(dock).findByText(/has to be paid in advance/)).toBeInTheDocument()
     expect(within(dock).getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+
+  it('lets a customer who must prepay go on when a card can finish the booking', async () => {
+    server.use(priceHandler([], { prepay: true, offers: [BENEFIT_OFFER] }))
+    renderPicker()
+    const dock = await pickKurt6()
+    await waitFor(() => {
+      expect(within(dock).getByRole('button', { name: 'Continue' })).toBeEnabled()
+    })
+    expect(within(dock).queryByText(/has to be paid in advance/)).not.toBeInTheDocument()
   })
 
   it.each<[ErrorCode, string[], string]>([

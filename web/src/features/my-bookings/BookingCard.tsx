@@ -5,14 +5,15 @@ import { Typography } from '@mui/material'
 import { ChevronRightIcon } from 'src/components/icons/icons'
 
 import { BookingBadges } from './BookingBadges'
-import { isActive } from './myBookings.badges'
+import { benefitStage, isActive } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
 import { CardLink, CardText } from './MyBookingsView.styles'
 import { useBookingCopy } from './useBookingCopy'
 
 import type { MyBookingSummaryDto } from 'src/api/model'
 
-// screen-account-bookings card: day, window, activity · court, the other courts of its order (G42), the badges.
+// screen-account-bookings card: day, window, activity · court, the other courts of its order (G42), the cards used
+// once visited (G-B8), the badges.
 export const BookingCard = ({ booking }: { booking: MyBookingSummaryDto }) => {
   const { t } = useTranslation()
   const copy = useBookingCopy()
@@ -32,6 +33,15 @@ export const BookingCard = ({ booking }: { booking: MyBookingSummaryDto }) => {
         {siblings.length > 0 && (
           <Typography variant="caption" component="p">
             {t('myBookings.with', { courts: copy.courts(siblings) })}
+          </Typography>
+        )}
+        {booking.benefit && benefitStage(booking) === 'visited' && (
+          <Typography variant="caption" component="p">
+            {t('myBookings.benefitUsed', {
+              used: booking.benefit.cardsUsed,
+              count: booking.benefit.cardsDeclared,
+              name: booking.benefit.providerName,
+            })}
           </Typography>
         )}
         <BookingBadges booking={booking} />

@@ -8,11 +8,20 @@ import { MINOR_PER_MAJOR } from 'src/utils/money'
 import { courtSummary } from './checkout.format'
 import { Divider, Figure, Summary, SummaryRow, SummaryRows, TotalRow } from './CheckoutView.styles'
 
-import type { BookingPriceDto, HeldOrderDto } from 'src/api/model'
+import type { BookingBenefitPriceDto, BookingPriceDto, HeldOrderDto } from 'src/api/model'
 
 // The order summary from the quote alone: per court "Kurt 2 · 60 min", its surcharges (D3) and its chosen add-ons,
-// then the order total gliding to each quote (G38: one group of rows per court).
-export const PriceSummary = ({ order, price }: { order: HeldOrderDto; price: BookingPriceDto }) => {
+// then the order total gliding to each quote (G38: one group of rows per court). With cards, what they cover and what
+// is left replace the total (G-B3): the lines stay at the full price, and the figures are the quote's.
+export const PriceSummary = ({
+  order,
+  price,
+  benefit,
+}: {
+  order: HeldOrderDto
+  price: BookingPriceDto
+  benefit: BookingBenefitPriceDto | null
+}) => {
   const { t } = useTranslation()
   const money = useMoney()
   const addOnOf = (addOnId: string | null) => order.addOns.find((addOn) => addOn.addOnId === addOnId)
@@ -48,14 +57,24 @@ export const PriceSummary = ({ order, price }: { order: HeldOrderDto; price: Boo
             }),
           ]
         })}
+        {benefit && (
+          <SummaryRow>
+            <span>{t('checkout.benefit.covers', { name: benefit.providerName })}</span>
+            <Figure>{t('checkout.benefit.covered', { price: money(benefit.coveredMinor) })}</Figure>
+          </SummaryRow>
+        )}
       </SummaryRows>
       <Divider />
       <TotalRow>
         <Typography variant="subtitle1" component="span">
-          {t('checkout.total')}
+          {t(benefit ? 'checkout.benefit.remainder' : 'checkout.total')}
         </Typography>
         <Typography variant="figure" component="span">
-          <NumberGlide value={price.totalMinor} format={money} step={MINOR_PER_MAJOR} />
+          <NumberGlide
+            value={benefit ? benefit.remainderMinor : price.totalMinor}
+            format={money}
+            step={MINOR_PER_MAJOR}
+          />
         </Typography>
       </TotalRow>
     </Summary>

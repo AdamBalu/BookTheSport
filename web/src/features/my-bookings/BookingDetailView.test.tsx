@@ -202,4 +202,59 @@ describe('BookingDetailView', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
+
+  it('shows the cards to bring and what is left instead of the payment while they wait (G-B8)', async () => {
+    renderDetail([
+      myBooking({
+        benefit: {
+          providerName: 'MultiSport',
+          cardsDeclared: 1,
+          cardsUsed: null,
+          coveredMinor: 18500,
+          remainderMinor: 18500,
+        },
+      }),
+    ])
+
+    expect(await screen.findByText('1 card, show it at the reception')).toBeInTheDocument()
+    expect(screen.getByText('MultiSport')).toBeInTheDocument()
+    expect(screen.getByText('To pay at the reception')).toBeInTheDocument()
+    expect(screen.getByText(/^CZK\s185$/)).toBeInTheDocument()
+    expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+    expect(screen.queryByText('Add-ons')).not.toBeInTheDocument()
+    expect(screen.queryByText('Status')).not.toBeInTheDocument()
+  })
+
+  it('shows the cards used and the state after the visit, the amount only when one is left (G-B8)', async () => {
+    renderDetail([
+      myBooking({
+        status: 'checked_in',
+        qrToken: null,
+        benefit: { providerName: 'MultiSport', cardsDeclared: 2, cardsUsed: 2, coveredMinor: 37000, remainderMinor: 0 },
+        payment: { state: 'paid', payLater: true, settledMinor: 37000, outstandingMinor: 0 },
+      }),
+    ])
+
+    expect(await screen.findByText('used 2 of 2 cards')).toBeInTheDocument()
+    expect(screen.getByText('Status')).toBeInTheDocument()
+    expect(screen.getByText('Checked in')).toBeInTheDocument()
+    expect(screen.queryByText('To pay at the reception')).not.toBeInTheDocument()
+  })
+
+  it('shows a no-show with its state and fee, without the cards (G-B8)', async () => {
+    renderDetail([
+      myBooking({
+        status: 'no_show',
+        qrToken: null,
+        benefit: { providerName: 'MultiSport', cardsDeclared: 2, cardsUsed: 0, coveredMinor: 0, remainderMinor: 37000 },
+        fee: { amountMinor: 37000, outstandingMinor: 37000 },
+      }),
+    ])
+
+    expect(await screen.findByText('Status')).toBeInTheDocument()
+    expect(screen.getAllByText('No-show')).toHaveLength(1)
+    expect(screen.queryByText('MultiSport')).not.toBeInTheDocument()
+    expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Owed CZK\s370$/)).toBeInTheDocument()
+  })
 })

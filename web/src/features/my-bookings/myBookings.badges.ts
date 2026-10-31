@@ -1,6 +1,11 @@
 import type { BookingStatus, MyBookingSummaryDto } from 'src/api/model'
 
-type Badge = { tone: 'accent' | 'pending' | 'neutral' | 'danger' | 'done'; key: string; minor?: number }
+type Badge = {
+  tone: 'accent' | 'pending' | 'neutral' | 'danger' | 'done' | 'benefit'
+  key: string
+  minor?: number
+  values?: { name: string; count: number }
+}
 
 const ACTIVE: readonly BookingStatus[] = ['held', 'confirmed_unpaid', 'confirmed_paid', 'checked_in']
 
@@ -31,13 +36,50 @@ const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>): Badge 
 
 const CHECKED_IN: Badge = { tone: 'done', key: 'myBookings.badge.checkedIn' }
 
+type BenefitStage = 'pending' | 'visited' | null
+
+// Where a booking's cards stand (G-B8): waiting for the desk, or settled by a visit. No line for a no-show or a
+// cancelled court: nothing was used, and what they owe is their fee.
+export const benefitStage = ({ status, benefit }: Pick<MyBookingSummaryDto, 'status' | 'benefit'>): BenefitStage => {
+  if (!benefit) return null
+  if (status === 'checked_in' || status === 'completed') return 'visited'
+  return status === 'confirmed_unpaid' || status === 'confirmed_paid' ? 'pending' : null
+}
+
+// G-B8: a pending booking shows the cards to bring and the use's remainder, never its outstanding (the full price until
+// the desk confirms the cards, design §13.2). A visited one keeps what the settlement left, also once it has ended.
+const benefitBadges = (booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'benefit'>): Badge[] | null => {
+  const { benefit, payment, status } = booking
+  const stage = benefitStage(booking)
+  if (!benefit || !stage) return null
+  if (stage === 'pending') {
+    const cards: Badge = {
+      tone: 'benefit',
+      key: 'myBookings.badge.benefit',
+      values: { name: benefit.providerName, count: benefit.cardsDeclared },
+    }
+    return benefit.remainderMinor > 0
+      ? [cards, { tone: 'pending', key: 'myBookings.badge.remainder', minor: benefit.remainderMinor }]
+      : [cards]
+  }
+  const main = status === 'checked_in' ? CHECKED_IN : statusBadge(status)
+  return [
+    ...(main ? [main] : []),
+    ...(payment.outstandingMinor > 0
+      ? [{ tone: 'pending' as const, key: 'myBookings.badge.unpaid', minor: payment.outstandingMinor }]
+      : []),
+  ]
+}
+
 // A card's badges: the payment of an upcoming booking, the status of a past one (Zrušeno with its storno when one
 // was charged), then the debt a fee left (G20 "Dluh 150 Kč"). "Odbaveno" (G-K21) sits before the payment while the
 // booking runs and replaces it once the booking has ended.
 export const cardBadges = (
-  booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee' | 'endsAt'>,
+  booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee' | 'endsAt' | 'benefit'>,
   now = Date.now(),
 ): Badge[] => {
+  const cards = benefitBadges(booking)
+  if (cards) return cards
   const { status, fee } = booking
   const charged = fee !== null && fee.amountMinor > 0
   const main =

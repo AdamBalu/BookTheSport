@@ -91,7 +91,7 @@ export const BookingDetailView = () => {
             {copy.when(booking.date, booking.startMinute, booking.endMinute)}
           </Typography>
         </TitleText>
-        {badge && <StatusBadge tone={badge.tone}>{t(badge.key)}</StatusBadge>}
+        {badge && !booking.benefit && <StatusBadge tone={badge.tone}>{t(badge.key)}</StatusBadge>}
       </TitleRow>
       <Columns>
         <DetailsColumn>

@@ -11,6 +11,7 @@ import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
+import { mustPrepay } from 'src/utils/mustPrepay'
 
 import { holdBody, useHoldSelection, useSelectionPrice } from './booking.queries'
 
@@ -55,7 +56,7 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
         ? 'guest'
         : me.data?.profile === null
           ? 'onboarding'
-          : matches && price.data?.checkout?.remainderMethods.length === 0
+          : matches && mustPrepay(price.data?.checkout)
             ? 'prepay'
             : 'ready'
 

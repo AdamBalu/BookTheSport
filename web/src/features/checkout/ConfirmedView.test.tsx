@@ -108,4 +108,39 @@ describe('ConfirmedView', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
+
+  it('shows the use and what is left instead of the payment (G-B8)', async () => {
+    renderConfirmed({
+      ...confirmedOrder(37000),
+      benefit: {
+        providerName: 'MultiSport',
+        cardsDeclared: 1,
+        cardsUsed: null,
+        coveredMinor: 12300,
+        remainderMinor: 24700,
+      },
+    })
+
+    expect(await screen.findByText('MultiSport · 1 card, show it at the reception')).toBeInTheDocument()
+    expect(screen.getByText('To pay at the reception')).toBeInTheDocument()
+    expect(screen.getByText(/^CZK\s247$/)).toBeInTheDocument()
+    expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^At the reception/)).not.toBeInTheDocument()
+  })
+
+  it('shows no amount when the cards cover everything, also summed over two courts (G-B8)', async () => {
+    renderConfirmed({
+      ...confirmedOrder(74000, [KURT_2_ID, KURT_3_ID]),
+      benefit: {
+        providerName: 'MultiSport',
+        cardsDeclared: 4,
+        cardsUsed: null,
+        coveredMinor: 74000,
+        remainderMinor: 0,
+      },
+    })
+
+    expect(await screen.findByText('MultiSport · 4 cards, show them at the reception')).toBeInTheDocument()
+    expect(screen.queryByText('To pay at the reception')).not.toBeInTheDocument()
+  })
 })

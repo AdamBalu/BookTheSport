@@ -4,6 +4,7 @@ import { ChevronRightIcon } from 'src/components/icons/icons'
 import { ListRowLink, ListSurface } from 'src/components/ListSurface.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 
+import { BookingBenefitRows } from './BookingBenefitRows'
 import { DetailRow, Label, Together, Value } from './BookingDetailView.styles'
 import { isActive } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
@@ -17,7 +18,8 @@ const FEE_LABEL: Partial<Record<MyBookingDto['status'], string>> = {
 }
 
 // Mockup .list: Hráč, Doplňky and Platba of an active booking; the player, the payment and the fee of a past one
-// (G25); "Rezervováno spolu s …" per other court of the order (G43).
+// (G25); "Rezervováno spolu s …" per other court of the order (G43). With cards (G-B8) their rows replace "Platba",
+// and "Doplňky" shows only when there are any.
 export const BookingDetailList = ({ booking }: { booking: MyBookingDto }) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
@@ -26,7 +28,7 @@ export const BookingDetailList = ({ booking }: { booking: MyBookingDto }) => {
   const addOns = booking.lines
     .filter((line) => line.kind === 'add_on')
     .map((line) => t('myBookings.detail.addOn', { name: line.label ?? '', count: line.quantity }))
-  const { payment, fee } = booking
+  const { payment, fee, benefit } = booking
   const feeLabel = FEE_LABEL[booking.status]
   return (
     <ListSurface>
@@ -34,13 +36,14 @@ export const BookingDetailList = ({ booking }: { booking: MyBookingDto }) => {
         <Label>{t('myBookings.detail.player')}</Label>
         <Value>{booking.participants.map((person) => `${person.firstName} ${person.lastName}`).join(', ')}</Value>
       </DetailRow>
-      {active && (
+      {active && (!benefit || addOns.length > 0) && (
         <DetailRow>
           <Label>{t('myBookings.detail.addOns')}</Label>
           <Value>{addOns.length > 0 ? addOns.join(', ') : t('myBookings.detail.noAddOns')}</Value>
         </DetailRow>
       )}
-      {paysBooking && (
+      {benefit && <BookingBenefitRows booking={booking} benefit={benefit} />}
+      {paysBooking && !benefit && (
         <DetailRow>
           <Label>{t('myBookings.detail.payment')}</Label>
           {payment.state === 'paid' ? (

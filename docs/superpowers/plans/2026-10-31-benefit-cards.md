@@ -112,8 +112,20 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T4: a foreign `providerId` is 404 on every entry (XC-3), a `cardsUsed` of 0 with no use too, before the rules of §5.4. An entry naming a booking outside the action is 400 before the version checks.
 - T4: `benefitMark` is null on imported history and on anything but `confirmed_*`. A block stays unfaded on `benefitMark !== null`, not on `attention`, because a closure or shortened hours win over `verify_benefit` while the cards still wait.
 - T4: a no-show's "2× MultiSport neověřeno" (G-B13) comes from the panel's `benefit`, with the status `no_show`: the fee path has no benefit branch (§12), so its event has no `benefit`.
+- T8: whether the desk takes a remainder comes from the hold's answer (`order.price.checkout`), never from a quote with cards: a quote with nothing left says `[pay_later]` for a customer who must prepay too (§2.4), and the "Na recepci" option must not appear for them. Offers, maxima and figures come from the current quote.
+- T8: `useCheckoutCards` keeps the chosen cards in component state, not in the form: a refusal on the quote itself (`BENEFIT_NOT_COVERED`, `BENEFIT_CARDS_TOO_MANY`) moves the choice during render, which needs no effect and no form subscription.
+- T8: `BENEFIT_CARDS_TOO_MANY` lowers the count to the api's maximum and shows G-B5's note. A card that now covers more play gets "Karta teď pokryje víc hry", because G-B5's drawn "méně" would be false for it.
+- T8: a customer who must prepay and loses a provider with another offered moves to that offer, with "Vyberte jinou kartu" in place of G-B5's "platbou na recepci", which would be false for them. With none left they get the existing refusal.
+- T8: the prepay check moved to `src/utils/mustPrepay.ts`, so the entry and the picker (design §13.5, two call sites) cannot disagree.
+- T8: after a visit the amount left is `payment.outstandingMinor`, what the settlement really left; before it, `benefit.remainderMinor` (§13.2).
 
 ### Deviations
+
+- T8 ships D1 (the reception is the only way to settle a remainder; no Google Pay, credit or voucher) and D2 (every figure is the server's).
+- T8: G-B8's confirmed frames draw "1 karta, ukážete je na recepci"; it reads "ukážete ji", as the same frame set's detail does.
+- T8: G-B8's no-show frame labels the fee "Poplatek"; the row keeps G25's existing "Poplatek za nedostavení".
+- T8: G-K21 drops the payment badge once a checked-in booking has ended, but G-B8 draws "Nezaplaceno · 150 Kč" on a past benefit booking. A booking with a use follows G-B8, and a `completed` one keeps the badge too.
+- T8: a booking with a use has "Stav" in the list instead of the status badge beside the title (G-B8), and "Doplňky" only when it has any (G-B8 draws none).
 
 - T1: `src/benefit-cards/config.ts` (§11 T1) is not created. Nothing uses its constants yet, so knip and depcruise `no-orphans` would refuse it; T2 and T5 add it with their controllers, with the §4 values.
 - T1: beyond §11's file list, `platform-centres.service.ts` and `prisma/seed/booking.seed.ts` write the new `defaultBookingRows.benefitProvider`, and `test/platform/centres.e2e-spec.ts` asserts it. Without them a new centre, or a seeded fresh database, has no MultiSport row (§3.2).
@@ -144,6 +156,7 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T1: `InterimSettlement.settled` and `settledByBooking` read `benefit_card_use` first, one more query per call on the calendar's and the desk's paths. An order's uses are at most its courts.
 - T3: `BookingCheckoutService.options` always reads the offers, one more query on the price check, the hold, the order reload and the confirmation, with or without cards: one rule with one answer (§2.4). The confirmation does not use the offers it reads. My bookings pays +1 per page (`usesOf`, §4.3) and +1 per booking of an order's answer.
 - T4: the lookup pays 3 queries, not §4.3's 2: uses, offers, and `settledByBooking` for the options' cap. The reason source adds 1 to every evaluation, the sweep's batches included. The panel, the hover and the calendar day pay +1 each, a check-in with no cards +1 (`usesOf`).
+- T8: while the quote for a new count is on its way, the last answer stays on screen, as with add-ons (the total glides from it), and the confirm button is disabled. A count answered just before the debounce settles on the next one can show for a moment; what is sent is always the awaited quote of the current count.
 
 ### Open questions
 

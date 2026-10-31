@@ -8,10 +8,17 @@ import { bookingsGetOrder, bookingsHold, getBookingsHoldMutationKey } from 'src/
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
 import { apiErrorCode } from 'src/utils/apiError'
+import { mustPrepay } from 'src/utils/mustPrepay'
 
 import type { StartSelection } from './checkout.selection'
 import type { QueryClient } from '@tanstack/react-query'
-import type { BookingAddOnReqDto, BookingPriceRequestDto, ErrorCode, HeldOrderDto } from 'src/api/model'
+import type {
+  BenefitCardsReqDto,
+  BookingAddOnReqDto,
+  BookingPriceRequestDto,
+  ErrorCode,
+  HeldOrderDto,
+} from 'src/api/model'
 
 const PRICE_DEBOUNCE_MS = 200
 
@@ -30,8 +37,16 @@ export const priceQuery = (request: BookingPriceRequestDto) =>
     staleTime: Infinity,
   })
 
-// The order's quote request in `courts` form (§18.3), the courts in the order's display order.
-const orderPriceRequest = (order: HeldOrderDto, addOns: OrderAddOns): BookingPriceRequestDto => ({
+// What cards may have changed is every count's answer, so all the quotes go.
+export const invalidatePrices = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: getBookingAvailabilityGetPriceMutationKey() })
+
+// The order's quote request in `courts` form (§18.3), the courts in the order's display order, with the chosen cards.
+const orderPriceRequest = (
+  order: HeldOrderDto,
+  addOns: OrderAddOns,
+  cards: BenefitCardsReqDto | null = null,
+): BookingPriceRequestDto => ({
   activityId: order.activity.id,
   startsAt: order.startsAt,
   minutes: order.minutes,
@@ -41,6 +56,7 @@ const orderPriceRequest = (order: HeldOrderDto, addOns: OrderAddOns): BookingPri
     minutes,
     addOns: addOns[id] ?? [],
   })),
+  ...(cards && { benefitCards: cards }),
 })
 
 // The deadline is on this device's clock, from the api's own `serverNow`, so a skewed clock does not matter.
@@ -87,7 +103,7 @@ export const useCheckoutStart = (selection: StartSelection, visit: string) => {
       courts: selection.resourceIds.map((resourceId) => ({ resourceId, addOns: [] })),
     }),
   )
-  const prepay = check.data?.checkout?.remainderMethods.length === 0
+  const prepay = mustPrepay(check.data?.checkout)
   const hold = useQuery({ ...holdQuery(selection, visit, queryClient), enabled: check.isSuccess && !prepay })
   return { check, prepay, hold }
 }
@@ -101,17 +117,20 @@ export const useCheckout = (orderId: string) => {
   return { checkout, settle }
 }
 
-// The quote for the chosen add-ons, asked 200 ms after the last change; meanwhile the last answer stays (the total
-// glides from it). `request` is the current choice, the one a confirmation must price.
-export const useCheckoutPrice = (order: HeldOrderDto, addOns: OrderAddOns) => {
-  const request = orderPriceRequest(order, addOns)
-  const choice = JSON.stringify(addOns)
+// The quote for the chosen add-ons and cards, asked 200 ms after the last change; meanwhile the last answer stays (the
+// total glides from it). `request` is the current choice, the one a confirmation must price; `current` says the query
+// is on that choice and `answered` that its answer is in, not an older one kept on screen.
+export const useCheckoutPrice = (order: HeldOrderDto, addOns: OrderAddOns, cards: BenefitCardsReqDto | null) => {
+  const request = orderPriceRequest(order, addOns, cards)
+  const choice = JSON.stringify({ addOns, cards })
   const settled = useDebouncedValue(choice, PRICE_DEBOUNCE_MS)
+  const asked = JSON.parse(settled) as { addOns: OrderAddOns; cards: BenefitCardsReqDto | null }
   const query = useQuery({
-    ...priceQuery(orderPriceRequest(order, JSON.parse(settled) as OrderAddOns)),
+    ...priceQuery(orderPriceRequest(order, asked.addOns, asked.cards)),
     placeholderData: keepPreviousData,
   })
-  return { query, request }
+  const current = choice === settled
+  return { query, request, current, answered: current && !query.isFetching && !query.isPlaceholderData }
 }
 
 const GONE: ReadonlySet<ErrorCode> = new Set(['ADD_ON_NOT_OFFERED', 'CATALOGUE_ITEM_ARCHIVED', 'NOT_FOUND'])

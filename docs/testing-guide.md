@@ -146,6 +146,12 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - extras per court (try "Zapůjčení rakety");
   - only "Na recepci" as payment;
   - "Potvrdit rezervaci" gives one QR code per court and a calendar file.
+- [ ] **Benefit cards at checkout** (first, as `test-centre-admin` with the app code, turn MultiSport on in "Benefitní karty" and set Squash to 30 min):
+  - as `test-customer`, Squash 60 min shows MultiSport beside "Na recepci"; picking it starts at 2 cards and "Doplatit 0 Kč", and + is disabled;
+  - 1 card shows half the price to pay, and − is disabled;
+  - two courts show one number of cards and the split per court;
+  - as `test-customer-watch`, 1 card shows why the rest can't be paid at reception, with the button disabled; 2 cards can be confirmed; with a racket added at 2 cards it asks you to remove the add-on;
+  - the confirmation and "Moje rezervace" show the cards to bring and only what is left to pay.
 - [ ] Signed out, picking a time asks you to sign in, then brings you back to your selection.
 - [ ] `test-customer-debt` sees the debt notice, and `test-customer-limited` the late-cancel limit. `test-customer-watch` has to pay in advance, so they are sent to reception.
 - [ ] **Moje rezervace:**

@@ -4,6 +4,7 @@ import { failure, isAuthorized, unauthorized } from './respond'
 
 import type {
   BookingActivityDto,
+  BookingBenefitOfferDto,
   BookingDayDto,
   BookingDaysDto,
   BookingPriceDto,
@@ -183,8 +184,18 @@ export const bookingHandlers = ({
 
 const COURT_PRICE = 20000
 
+export const BENEFIT_OFFER: BookingBenefitOfferDto = {
+  providerId: 'c0000000-0000-4000-8000-000000000001',
+  providerName: 'MultiSport',
+  minutesPerCard: 30,
+  maxCards: 2,
+}
+
 // POST /booking/price: each court at 200 Kč; `checkout` only for a signed-in caller (pay later unless `prepay`).
-export const priceHandler = (seen: unknown[] = [], { prepay = false }: { prepay?: boolean } = {}) =>
+export const priceHandler = (
+  seen: unknown[] = [],
+  { prepay = false, offers = [] }: { prepay?: boolean; offers?: BookingBenefitOfferDto[] } = {},
+) =>
   http.post(BOOKING_URLS.price, async ({ request }) => {
     const body = (await request.json()) as { resourceId?: string; courts?: { resourceId: string }[] }
     seen.push(body)
@@ -199,7 +210,11 @@ export const priceHandler = (seen: unknown[] = [], { prepay = false }: { prepay?
       courts: [],
       benefit: null,
       checkout: signedIn
-        ? { remainderMethods: prepay ? [] : ['pay_later'], payLaterReason: prepay ? null : 'group', benefitOffers: [] }
+        ? {
+            remainderMethods: prepay ? [] : ['pay_later'],
+            payLaterReason: prepay ? null : 'group',
+            benefitOffers: offers,
+          }
         : null,
     }
     return HttpResponse.json(answer)

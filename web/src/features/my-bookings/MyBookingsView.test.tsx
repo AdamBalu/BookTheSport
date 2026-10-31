@@ -10,6 +10,7 @@ import {
   NOW,
   pastBookings,
   SQUASH_K2_ID,
+  SQUASH_K3_ID,
   summaryOf,
   upcoming,
 } from 'src/test/mocks/myBookings.mock'
@@ -106,5 +107,40 @@ describe('MyBookingsView', () => {
     expect(await screen.findAllByRole('link', { name: /Squash · Kurt 2/ })).toHaveLength(21)
     expect(queries.at(-1)?.get('pageNumber')).toBe('1')
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+  })
+
+  it('shows the cards to bring on a pending booking and what was used on a past one (G-B8)', async () => {
+    const pending = { providerName: 'MultiSport', cardsUsed: null }
+    const { user } = renderList({
+      upcoming: [
+        summaryOf(myBooking({ benefit: { ...pending, cardsDeclared: 2, coveredMinor: 37000, remainderMinor: 0 } })),
+        summaryOf(
+          myBooking({
+            id: SQUASH_K3_ID,
+            benefit: { ...pending, cardsDeclared: 1, coveredMinor: 18500, remainderMinor: 18500 },
+          }),
+        ),
+      ],
+      past: [
+        summaryOf(
+          myBooking({
+            status: 'checked_in',
+            benefit: { ...pending, cardsDeclared: 2, cardsUsed: 1, coveredMinor: 18500, remainderMinor: 18500 },
+            payment: { state: 'partly_paid', payLater: true, settledMinor: 18500, outstandingMinor: 18500 },
+          }),
+        ),
+      ],
+    })
+
+    expect(await screen.findByText('MultiSport · 2 cards')).toBeInTheDocument()
+    expect(screen.getByText('MultiSport · 1 card')).toBeInTheDocument()
+    expect(screen.getByText(/^To pay CZK\s185$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Unpaid/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Past' }))
+
+    expect(await screen.findByText('Used 1 of 2 MultiSport cards')).toBeInTheDocument()
+    expect(screen.getByText('Checked in')).toBeInTheDocument()
+    expect(screen.getByText(/^Unpaid · CZK\s185$/)).toBeInTheDocument()
   })
 })
