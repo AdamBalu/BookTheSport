@@ -344,6 +344,27 @@ function rowId(priceListId: string, index: number): string {
 }
 
 /**
+ * What a person published over a seeded list (a replacement ends or archives it, and the seed brings it back) is archived,
+ * never deleted: the same activity, filter and dates would refuse the seeded list by `pricing_price_list_no_overlap`.
+ */
+async function archiveOverlapping(tx: Tx, centreId: string, seed: PriceListSeed): Promise<void> {
+  const validFrom = fromLocalDate(seed.validFrom)
+  await tx.priceList.updateMany({
+    where: {
+      centreId,
+      id: { not: seed.id },
+      activityId: seed.activityId,
+      status: PriceListStatus.published,
+      surfaceFilter: seed.surfaceFilter,
+      indoorFilter: seed.indoorFilter,
+      OR: [{ validTo: null }, { validTo: { gte: validFrom } }],
+      ...(seed.validTo === null ? {} : { validFrom: { lte: fromLocalDate(seed.validTo) } }),
+    },
+    data: { status: PriceListStatus.archived },
+  })
+}
+
+/**
  * Upserts a published list by fixed id and keeps its rows by fixed ids (`rowId`), so order lines can reference a seeded
  * row (`sales_order_line.price_row_id` restricts deletes) and a re-run still succeeds. Cells are upserted by their row
  * and group, surcharges by their list and name (both have serial ids). Only rows, cells and surcharges the seed no
@@ -361,6 +382,7 @@ async function seedPriceList(tx: Tx, centreId: string, defaultGroupId: string, s
     unit: PriceUnit.per_hour,
     supersedesId: null,
   }
+  await archiveOverlapping(tx, centreId, seed)
   await tx.priceList.upsert({ where: { id: seed.id }, create: { centreId, ...values }, update: values })
   const seededRows = rows.map((r, index) => ({ ...r, id: rowId(seed.id, index) }))
   const rowIds = seededRows.map((r) => r.id)
@@ -456,9 +478,9 @@ async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: stri
  * directly; Badminton and Padel get theirs from `seedCoveredSportsPricing`, Beach volejbal stays without one. Runs as the schema owner with `app.centre_id` set
  * per centre, because FORCE row level security applies to the owner too (ADR-0010).
  *
- * A re-seed fails with 23P01 when someone published a list overlapping a seeded Squash, Tenis or Nohejbal list (same
- * filter); QE therefore uses a sport without a seeded list. A live membership overlapping a seeded one is
- * revoked instead, so the seeded row can be restored.
+ * A published list overlapping a seeded one with the same filter is archived (`archiveOverlapping`), so a person's
+ * replacement never stops a re-seed; QE still uses a sport without a seeded list. A live membership overlapping a seeded
+ * one is revoked, so the seeded row can be restored.
  */
 export async function seedPricing(client: ExtendedPrismaClient): Promise<void> {
   const seeds: Record<string, PricingSeed | undefined> = { [CENTRE_IDS.jih]: JIH, [CENTRE_IDS.sever]: SEVER }

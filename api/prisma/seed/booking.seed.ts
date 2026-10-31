@@ -40,7 +40,7 @@ import { linesFromQuote, OrderLineDraft } from '../../src/sales/orders/order-lin
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { TEST_IDENTITIES, TestUsername } from './identities.seed'
-import { clearSeededLedger, postSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
+import { clearSeededLedger, postSeededLedger, SeededPaymentFacts, writeDownCancelledLeftover } from './ledger.seed'
 import { PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -308,7 +308,8 @@ async function namedBookings(
   const badminton = (name: string) => ({ activityId: ACT.badminton, resourceId: court(ACT.badminton, name) })
   const tenis = (name: string) => ({ activityId: ACT.tenis, resourceId: court(ACT.tenis, name) })
   const online = { desk: false }
-  const debtDate = await latestWeekday(tx, [D(-6), D(-7), D(-8)])
+  // Far enough back that a run on New Year's Day still finds one past Christmas (26, 25, 24 December are no weekdays).
+  const debtDate = await latestWeekday(tx, [D(-6), D(-7), D(-8), D(-9), D(-10), D(-11), D(-12)])
   const B = BOOKING_IDS
   return [
     // BKG-4: held 16 minutes ago, the hold ran out a minute ago → the slot shows free; the sweep expires it.
@@ -725,6 +726,7 @@ export interface BookingRows {
   order: Prisma.OrderUncheckedCreateInput & { currency: Currency }
   lines: Prisma.OrderLineCreateManyInput[]
   parts: Prisma.OrderDuePartCreateManyInput[]
+  payment?: SeededPaymentFacts
   events: Prisma.BookingEventCreateManyInput[]
   participant: Prisma.BookingParticipantCreateManyInput
 }

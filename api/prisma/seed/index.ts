@@ -16,6 +16,7 @@ import { seedCustomerData } from './customer-data.seed'
 import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
 import { seedNotifications } from './notifications.seed'
+import { seedPayments } from './payments.seed'
 import { seedCoveredSportsPricing, seedPricing } from './pricing.seed'
 import { seedReception } from './reception.seed'
 import { seedSite } from './site.seed'
@@ -79,6 +80,7 @@ async function seed(): Promise<void> {
     await seedNotifications(client)
     await seedAuditLog(client)
     await seedCustomerData(client)
+    await seedPayments(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -168,6 +170,18 @@ async function seed(): Promise<void> {
       ),
       notification_outbox: await countPerCentre(client, (tx, centreId) =>
         tx.notificationOutbox.count({ where: { centreId } }),
+      ),
+      centre_company: await countPerCentre(client, (tx, centreId) => tx.centreCompany.count({ where: { centreId } })),
+      payment_gateway_account: await countPerCentre(client, (tx, centreId) =>
+        tx.paymentGatewayAccount.count({ where: { centreId, archivedAt: null } }),
+      ),
+      ledger_transaction: await countPerCentre(client, (tx, centreId) =>
+        tx.ledgerTransaction.count({ where: { centreId } }),
+      ),
+      payment: await countPerCentre(client, (tx, centreId) => tx.payment.count({ where: { centreId } })),
+      payment_refund: await countPerCentre(client, (tx, centreId) => tx.refund.count({ where: { centreId } })),
+      billing_document: await countPerCentre(client, (tx, centreId) =>
+        tx.billingDocument.count({ where: { centreId } }),
       ),
       audit_log_entry: await countPerCentre(client, (tx, centreId) => tx.auditLogEntry.count({ where: { centreId } })),
       audit_personal_data_access: await countPerCentre(client, (tx, centreId) =>

@@ -4,7 +4,9 @@ import {
   Currency,
   DuePartPurpose,
   LedgerTransactionKind,
+  NotificationKind,
   OrderLineKind,
+  PaymentProvider,
   PaymentStatus,
   Prisma,
   Tender,
@@ -32,6 +34,17 @@ export interface SeededLedgerRows {
   order: { customerProfileId: string; currency: Currency }
   lines: readonly Pick<Prisma.OrderLineCreateManyInput, 'bookingId' | 'kind' | 'amountMinor' | 'revision'>[]
   events: readonly SeededEvent[]
+  /** Who took the money of a `confirmed_paid` booking; without it, a desk's cash or the reception's terminal (`seededPayment`). */
+  payment?: SeededPaymentFacts
+}
+
+/** The money of one seeded paid booking, as it was really taken (payments design §9). */
+export interface SeededPaymentFacts {
+  tender: Tender
+  staffId: string | null
+  at: Date
+  /** A gateway payment: its pinned account and the gateway's own id; test mode, as jih's account is. */
+  gateway?: { accountId: string; transactionId: string }
 }
 
 const CONFIRMED: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
@@ -52,7 +65,9 @@ const isConfirmation = ({ toStatus }: SeededEvent): boolean => CONFIRMED.some((s
  * Takes the seed's orders out of the ledger before they are written again, so a rerun never posts twice and never trips
  * a foreign key on a due part or a booking. As the schema owner: the runtime role cannot delete any of it. A transaction
  * that touches one of these orders goes whole, so every sum stays zero, and with it the payment, refund and documents
- * recorded on it (a QE leftover on a seeded booking).
+ * recorded on it (a QE leftover on a seeded booking). An order with no booking goes the same way: its money is found by
+ * its account, its payment by the part. A cleared document takes its rendered file's row and its mail along, so a rerun
+ * after `payments-work` keeps every count.
  */
 export async function clearSeededLedger(
   tx: Tx,
@@ -102,8 +117,22 @@ export async function clearSeededLedger(
       { refundId: { in: refunds.map((refund) => refund.id) } },
     ],
   } satisfies Prisma.BillingDocumentWhereInput
+  const cleared = await tx.billingDocument.findMany({ where: documents, select: { id: true, documentId: true } })
   await tx.billingDocument.deleteMany({ where: { ...documents, originalDocumentId: { not: null } } })
   await tx.billingDocument.deleteMany({ where: documents })
+  await tx.document.deleteMany({
+    where: { id: { in: cleared.flatMap(({ documentId }) => (documentId === null ? [] : [documentId])) } },
+  })
+  await tx.notificationOutbox.deleteMany({
+    where: {
+      dedupeKey: {
+        in: cleared.flatMap(({ id }) => [
+          `${NotificationKind.payment_receipt}:${id}`,
+          `${NotificationKind.refund_issued}:${id}`,
+        ]),
+      },
+    },
+  })
   await tx.refund.deleteMany({ where: { id: { in: refunds.map((refund) => refund.id) } } })
   await tx.paymentGatewayEvent.deleteMany({ where: { paymentId: { in: paymentIds } } })
   await tx.paymentPart.deleteMany({ where: { paymentId: { in: paymentIds } } })
@@ -156,7 +185,7 @@ export async function postSeededLedger(tx: Tx, centreId: string, all: readonly S
     const paidMinor = paid
       ? sumOf(own.filter((line) => PRICE_LINE_KINDS.includes(line.kind) && (line.revision ?? 0) === 0))
       : 0
-    if (paidMinor > 0) await seededPayment(tx, centreId, rows, chargePart.id, { actor, at, amountMinor: paidMinor })
+    if (paidMinor > 0) await seededPayment(tx, centreId, rows, chargePart.id, { at, amountMinor: paidMinor })
     if (!ENDED_WITH_WRITE_DOWN.includes(booking.status)) continue
     const endedAt = rows.events.find((event) => event.toStatus === booking.status)
     await postLedger(tx, {
@@ -178,21 +207,23 @@ export async function postSeededLedger(tx: Tx, centreId: string, all: readonly S
   }
 }
 
-/** A desk's tender for a desk booking, the reception's terminal for an online one: no seeded gateway account exists yet. */
+/** What `rows.payment` says; else a desk's tender for a desk booking, the reception's terminal for an online one. */
 async function seededPayment(
   tx: Tx,
   centreId: string,
   rows: SeededLedgerRows,
   chargeDuePartId: string,
-  payment: { actor: LedgerActor; at: Date; amountMinor: number },
+  money: { at: Date; amountMinor: number },
 ): Promise<void> {
   const { booking, order } = rows
-  const { actor, at, amountMinor } = payment
-  const staffId = staffOf(rows)
-  const tender = staffId === null ? Tender.card_terminal : Tender.cash
+  const { amountMinor } = money
+  const staffId = rows.payment === undefined ? staffOf(rows) : rows.payment.staffId
+  const tender = rows.payment?.tender ?? (staffId === null ? Tender.card_terminal : Tender.cash)
+  const at = rows.payment?.at ?? money.at
+  const gateway = rows.payment?.gateway
   const posted = await postLedger(tx, {
     kind: LedgerTransactionKind.payment,
-    actor,
+    actor: { kind: staffId === null ? ActorKind.customer : ActorKind.staff, staffId },
     occurredAt: at,
     entries: paymentEntries({ tender, amountMinor, roundingMinor: 0 }, [
       { orderId: booking.orderId, orderDuePartId: chargeDuePartId, bookingId: booking.id, amountMinor },
@@ -209,6 +240,15 @@ async function seededPayment(
       amountMinor,
       currency: order.currency,
       paidAt: at,
+      ...(gateway === undefined
+        ? {}
+        : {
+            gatewayAccountId: gateway.accountId,
+            provider: PaymentProvider.comgate,
+            providerTransactionId: gateway.transactionId,
+            heldOrderId: booking.orderId,
+            testMode: true,
+          }),
     },
     select: { id: true },
   })

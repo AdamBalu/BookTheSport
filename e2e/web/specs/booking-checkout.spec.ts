@@ -249,7 +249,8 @@ test.describe('A reload is not leaving checkout', () => {
 })
 
 test('ten parallel holds of one court and time end with one winner (XC-7)', async ({ request }) => {
-  const users = ['test-customer', 'test-customer-trusted', 'test-customer-watch'] // Tenis: pay later for everyone
+  // Tenis: pay later for everyone. test-customer-trusted owes a played booking from the seed (payments design §9).
+  const users = ['test-customer', 'test-customer-watch']
   const clients: CentreClient[] = []
   for (const user of users) clients.push(await centreClient(request, user, 'jih', options))
   const body = {

@@ -16,6 +16,7 @@ const DUE_SLACK_MS = 1_000
 // Tasks run one at a time, so a task that hangs would stop the rest.
 const TASK_LIMIT_MS = 5 * MINUTE_MS
 // customer-anonymise is deliberately absent: its erasures are final, and this loop runs on the shared dev database.
+// payments-work runs only against the local simulator: it renders documents and sends refunds (see COMGATE_API_URL below).
 // The order a round runs its due tasks in: the send worker last, so what the others queue goes out in the same round.
 const TASKS = [
   { name: 'booking-holds-expire', everyMs: MINUTE_MS },
@@ -23,6 +24,7 @@ const TASKS = [
   { name: 'booking-complete', everyMs: 5 * MINUTE_MS },
   { name: 'student-status-expiry', everyMs: 24 * 60 * MINUTE_MS },
   { name: 'products-work', everyMs: 5 * MINUTE_MS },
+  { name: 'payments-work', everyMs: MINUTE_MS },
   { name: 'notifications-send', everyMs: ROUND_MS },
 ]
 const LOCAL_MAIL_HOSTS = ['localhost', '127.0.0.1', '::1', 'mailpit']
@@ -39,6 +41,12 @@ if (!LOCAL_MAIL_HOSTS.includes(mailHost)) {
   process.stderr.write(`notifications:loop sends to Mailpit only, and SMTP_HOST is ${mailHost}.\n`)
   process.exit(1)
 }
+
+// A refund or a status call must never leave for the real gateway from a dev copy. Unset, the api's default is the real URL.
+const gatewayIsLocal = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env.COMGATE_API_URL ?? '')
+const DUE = TASKS.filter(({ name }) => name !== 'payments-work' || gatewayIsLocal)
+if (!gatewayIsLocal)
+  process.stderr.write('notifications:loop skips payments-work: COMGATE_API_URL is not the local simulator.\n')
 
 const built = process.argv.includes('--built')
 const argsOf = (task) =>
@@ -67,14 +75,14 @@ const run = (task) =>
   })
 
 const cadence = ({ name, everyMs }) => `${name} every ${String(everyMs / 1000)} s`
-process.stdout.write(`notifications:loop: ${TASKS.map(cadence).join(', ')}, mail to ${mailHost}.\n`)
+process.stdout.write(`notifications:loop: ${DUE.map(cadence).join(', ')}, mail to ${mailHost}.\n`)
 
 // A task's "last ran" is the start of its round, not its own start: how long the tasks before it took would otherwise
 // shift it, and a 30 s task could then miss every other round.
 const lastRan = new Map()
 for (;;) {
   const roundAt = Date.now()
-  for (const { name, everyMs } of TASKS) {
+  for (const { name, everyMs } of DUE) {
     if (lastRan.has(name) && roundAt - lastRan.get(name) < everyMs - DUE_SLACK_MS) continue
     lastRan.set(name, roundAt)
     await run(name)
