@@ -32,11 +32,12 @@ import {
   NO_SHOW_PATH,
   RECEPTION_BOOKINGS_TAG,
   RECEPTION_PATH,
+  SUMMARIES_PATH,
   SUMMARY_PATH,
 } from '../config'
 import { NoShowBookingDto, StaffCancelDto } from './booking-fees.dto'
 import { BookingFeesService } from './booking-fees.service'
-import { BookingHoverDto } from './booking-hover.dto'
+import { BookingHoverDto, BookingSummariesDto } from './booking-hover.dto'
 import { BookingHoverService } from './booking-hover.service'
 import { MoveBookingDto, MovePreviewDto, MoveTargetDto } from './booking-move.dto'
 import { BookingMoveService } from './booking-move.service'
@@ -89,6 +90,16 @@ export class ReceptionBookingsController {
   @ApiServiceUnavailableResponse({ type: ErrorDto })
   summary(@Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string): Promise<BookingHoverDto> {
     return this.hover.summary(bookingId)
+  }
+
+  // Read-only and not a logged view: the blocks on screen, cached by the web until a card shows one and reads it (§2.8).
+  @Post(SUMMARIES_PATH)
+  @ApiOkResponse({ type: [BookingHoverDto] })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
+  @HttpCode(200)
+  summaries(@Body() dto: BookingSummariesDto): Promise<BookingHoverDto[]> {
+    return this.hover.summaries(dto.ids)
   }
 
   // Read-only: the re-priced target and the difference "Přesunout" confirms (BKG-8); the move's errors, nothing written.

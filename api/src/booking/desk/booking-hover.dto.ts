@@ -1,7 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID } from 'class-validator'
 
 import { BookingBenefitDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
+import { SUMMARIES_MAX } from '../config'
 import { ReceptionCustomerDto } from './reception-booking.dto'
 import { HoverJoinRuleEnum, HoverStandingEnum } from './reception-booking.enum'
 
@@ -132,4 +134,14 @@ export class BookingHoverDto {
 
   @ApiProperty({ type: HoverCheckInDto })
   checkIn: HoverCheckInDto
+}
+
+/** The blocks on screen whose hover cards the web caches while idle. */
+export class BookingSummariesDto {
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: SUMMARIES_MAX })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(SUMMARIES_MAX)
+  @IsUUID(undefined, { each: true })
+  ids: string[]
 }

@@ -17,6 +17,7 @@ import {
   HOVER_BOOKING_SELECT,
   HOVER_MEMBERSHIP_SELECT,
   HOVER_NOTE_SELECT,
+  HoverBookingRow,
 } from './booking-hover.mapper'
 
 /** The hover card shows the newest notes only; `noteCount` says how many there are (design §4.2). */
@@ -25,7 +26,8 @@ const HOVER_NOTES_MAX = 2
 /**
  * The hover card (reception-calendar design §8.3, CAL-2): the booker, the groups valid on the booking's date, the
  * booking's money, the debt, the online standing and the newest notes. A logged personal-data view (XC-16,
- * `hover_view`); the web asks for it only after 400 ms of hover or focus and never prefetches it.
+ * `hover_view`): the single read is the logged one, asked for by the card a person sees. `summaries` fills the web's cache
+ * while the page is idle and logs nothing, because nobody has seen it yet; the card's own read then logs the view.
  */
 @Injectable()
 export class BookingHoverService {
@@ -43,12 +45,39 @@ export class BookingHoverService {
   @Transactional()
   async summary(bookingId: string): Promise<BookingHoverDto> {
     const tx = this.txHost.tx
-    const now = new Date()
-    const { timezone } = this.centre()
     const row = await tx.booking.findFirstOrThrow({
       where: { id: bookingId, deletedAt: null },
       select: HOVER_BOOKING_SELECT,
     })
+    const dto = await this.toDto(row, new Date())
+    await this.dataAccess.recordView(tx, row.bookerProfileId, DataAccessKind.hover_view)
+    return dto
+  }
+
+  /**
+   * `POST /reception/bookings/summaries`: the same answers for the blocks on screen, in the order asked. An id that is
+   * not a live booking of this centre is left out. Not a logged view.
+   */
+  @Transactional()
+  async summaries(bookingIds: readonly string[]): Promise<BookingHoverDto[]> {
+    const rows = await this.txHost.tx.booking.findMany({
+      where: { id: { in: [...bookingIds] }, deletedAt: null },
+      select: HOVER_BOOKING_SELECT,
+    })
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    const now = new Date()
+    const answers: BookingHoverDto[] = []
+    // One transaction holds one connection, so these reads run one after another anyway.
+    for (const id of bookingIds) {
+      const row = byId.get(id)
+      if (row) answers.push(await this.toDto(row, now))
+    }
+    return answers
+  }
+
+  private async toDto(row: HoverBookingRow, now: Date): Promise<BookingHoverDto> {
+    const tx = this.txHost.tx
+    const { timezone } = this.centre()
     const profileId = row.bookerProfileId
     // The groups that price this booking: valid on its date of play (pricing Choice 37), not on today.
     const memberships = await tx.customerGroupMembership.findMany({
@@ -73,7 +102,6 @@ export class BookingHoverService {
     const limited =
       row.bookerProfile.blockedAt === null && (await this.customerBookings.limitOf(tx, profileId, now)).limited
     const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
-    await this.dataAccess.recordView(tx, profileId, DataAccessKind.hover_view)
     return this.mapper.mapBookingHoverToDto(row, {
       memberships,
       notes,

@@ -44,6 +44,9 @@ export const WEEK_PATH = 'week'
 export const STAMP_PATH = 'stamp'
 // The booking panel's hover card (reception-calendar T4).
 export const SUMMARY_PATH = 'summary'
+export const SUMMARIES_PATH = 'summaries'
+/** The blocks on screen one prefetch asks for at most. */
+export const SUMMARIES_MAX = 20
 // No-show and staff cancellation at the desk (reception-calendar T6); the cancel segment is `CANCEL_PATH`.
 export const NO_SHOW_PATH = 'no-show'
 // Moving a booking at the desk (reception-calendar T5).

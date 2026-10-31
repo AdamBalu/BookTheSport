@@ -3,7 +3,7 @@ import request from 'supertest'
 
 import { PRICING_IDS } from '../../prisma/seed/pricing.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { SUMMARY_PATH } from '../../src/booking/config'
+import { SUMMARIES_MAX, SUMMARIES_PATH, SUMMARY_PATH } from '../../src/booking/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { cardBooking, createCardTestApp, JIH, plusHours } from '../customer-desk/card-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -83,6 +83,46 @@ describe('ReceptionBookingsController', () => {
 
   afterAll(async () => {
     await app.close()
+  })
+
+  describe(`[POST] ${RECEPTION_BOOKINGS}/${SUMMARIES_PATH}`, () => {
+    const summariesUrl = jihUrl(`${RECEPTION_BOOKINGS}/${SUMMARIES_PATH}`)
+    const post = (ids: unknown, identity: Parameters<typeof getAuthHeader>[0] = 'test-reception') =>
+      request(app.getHttpServer()).post(summariesUrl).set(getAuthHeader(identity)).send({ ids })
+
+    it('has the staff security matrix; foreign staff and foreign bookings get nothing', async () => {
+      const { bookingId } = await evaBooking(jihAt(D, '19:00'))
+      await expectStaffProtected(app, 'post', summariesUrl, { minRole: StaffRoleEnum.RECEPTION })
+      const sever = await post([bookingId], 'test-sever-reception')
+      expect({ status: sever.status, code: sever.body.code }).toEqual({ status: 404, code: 'NOT_FOUND' })
+      const foreign = await post([await severBookingId(db)])
+      expect({ status: foreign.status, body: foreign.body }).toEqual({ status: 200, body: [] })
+    })
+
+    it('answers what the card reads, in the order asked, no-store, leaving out what is not a live booking', async () => {
+      const first = await evaBooking(jihAt(D, '19:00'), { payLater: true })
+      const second = await evaBooking(jihAt(D, '20:00'))
+      const gone = '00000000-0000-4000-8000-000000000000'
+      const res = await post([second.bookingId, gone, first.bookingId])
+
+      expect(res.status).toBe(200)
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(res.body).toEqual([await summary(second.bookingId), await summary(first.bookingId)])
+    })
+
+    it('logs no view: only the card a person sees does', async () => {
+      const { bookingId } = await evaBooking(jihAt(D, '19:00'))
+      const before = await viewsOf(db, 'hover_view')
+      expect((await post([bookingId])).status).toBe(200)
+      expect(await viewsOf(db, 'hover_view')).toBe(before)
+    })
+
+    it('asks for at least one and at most the cap of valid ids', async () => {
+      const id = '00000000-0000-4000-8000-000000000000'
+      expect((await post([])).status).toBe(400)
+      expect((await post(['not-a-uuid'])).status).toBe(400)
+      expect((await post(Array.from({ length: SUMMARIES_MAX + 1 }, () => id))).status).toBe(400)
+    })
   })
 
   describe(`[GET] ${RECEPTION_BOOKINGS}/:bookingId/${SUMMARY_PATH}`, () => {
