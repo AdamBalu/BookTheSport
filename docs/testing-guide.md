@@ -99,7 +99,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
   - `novak`: 8 rows and "Zobrazeno 8 z 14 · upřesněte hledání"; ↑ ↓ and Enter open a card;
   - `xyz123`: "Nový zákazník" creates a desk profile and opens its card;
   - paste `svobodova` and press Enter at once, as a scanner does: Eva's card opens, never a row of the previous search.
-  - on a phone, `test`: the panel stays on screen, its rows scroll inside and "Nový zákazník" stays visible.
+  - on a phone, `test`: the panel stays on screen, its rows scroll inside and "Nový zákazník" stays visible; in the new-booking dialog, the dialog scrolls so the field and the first results are on screen.
 - [ ] **The card** of Eva Svobodová (search `svobodova`):
   - "Bez účtu · vytvořen na recepci …", the badges Studenti, Členové and Dluh 150 Kč;
   - the unpaid 75 % cancellation fee, two upcoming bookings, "Historie rezervací (5)";

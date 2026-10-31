@@ -17,7 +17,7 @@ import {
 import { meHandler, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
-import { declarationsFor } from 'src/test/viewport'
+import { declarationsFor, mockViewport } from 'src/test/viewport'
 
 import { CustomerSearchField } from './CustomerSearchField'
 
@@ -93,6 +93,60 @@ describe('CustomerSearchField', () => {
 
     expect(anchor).toHaveStyle({ '--customer-search-viewport-height': '500px' })
     vi.unstubAllGlobals()
+  })
+
+  describe('in a dialog', () => {
+    const renderInDialog = () => {
+      server.use(
+        meHandler(() => staffMe('reception')),
+        searchHandler(),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(
+        <div role="dialog">
+          <CustomerSearchField mode="pick" />
+        </div>,
+      )
+      const scrolled = vi.fn<(options?: ScrollIntoViewOptions) => void>()
+      Element.prototype.scrollIntoView = scrolled
+      const toTop = () => scrolled.mock.calls.filter(([options]) => options?.block === 'start')
+      return { user, field: screen.getByRole('combobox', { name: 'Search customers' }), scrolled, toTop }
+    }
+
+    it('brings the field to the top once when the panel opens on a phone', async () => {
+      mockViewport('phone')
+      const { user, field, scrolled, toTop } = renderInDialog()
+
+      await user.type(field, 'nov')
+      await screen.findByRole('listbox', { name: 'Search results' })
+      expect(toTop()).toHaveLength(1)
+      const context = scrolled.mock.contexts[scrolled.mock.calls.findIndex(([options]) => options?.block === 'start')]
+      expect(context).toBe(field.closest('[role="dialog"] > div'))
+
+      await user.type(field, 'á')
+      expect(toTop()).toHaveLength(1)
+    })
+
+    it('leaves the dialog where it is on a desktop', async () => {
+      mockViewport('desktop')
+      const { user, field, toTop } = renderInDialog()
+
+      await user.type(field, 'nová')
+      await screen.findByRole('listbox', { name: 'Search results' })
+      expect(toTop()).toHaveLength(0)
+    })
+  })
+
+  it('does not scroll the page when the panel opens on a phone outside a dialog', async () => {
+    mockViewport('phone')
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+    const scrolled = vi.fn<(options?: ScrollIntoViewOptions) => void>()
+    Element.prototype.scrollIntoView = scrolled
+
+    await user.type(field, 'nová')
+    await screen.findByRole('listbox', { name: 'Search results' })
+    expect(scrolled.mock.calls.filter(([options]) => options?.block === 'start')).toHaveLength(0)
   })
 
   it('keeps the field focused when the list is pressed, so its scrollbar does not close the panel', async () => {

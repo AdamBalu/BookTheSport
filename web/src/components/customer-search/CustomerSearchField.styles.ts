@@ -16,6 +16,7 @@ export const Anchor = styled('div', { shouldForwardProp: (prop) => prop !== 'blo
     flex: block ? 'none' : `1 1 ${px(cs.fieldMaxWidth)}`,
     maxWidth: block ? 'none' : cs.fieldMaxWidth,
     minWidth: 0,
+    scrollMarginTop: theme.spacing(layout.section + layout.gap),
     [theme.breakpoints.down('md')]: { maxWidth: 'none' },
   }),
 )

@@ -7,6 +7,7 @@ import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
 import { px } from 'src/app/theme'
 import { useMe } from 'src/auth/useMe'
 import { SearchIcon } from 'src/components/icons/icons'
+import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
 import { Anchor, Kbd, SearchInput, VIEWPORT_HEIGHT_VAR } from './CustomerSearchField.styles'
 import { CUSTOMER_SEARCH_ATTRIBUTE } from './customerSearchShortcut'
@@ -35,6 +36,12 @@ const focusNode = (node: HTMLInputElement | null) => {
   node?.focus()
 }
 
+// In a phone's dialog the panel opens below the fold, and an on-screen keyboard covers what is left: the dialog scrolls
+// its field (the panel's parent) to the top. A ref, so it runs when the panel appears and not on every keystroke.
+const revealInDialog = (panel: HTMLDivElement | null) => {
+  if (panel?.closest('[role="dialog"]')) panel.parentElement?.scrollIntoView({ block: 'start' })
+}
+
 // screen-reception-customer-search: the field with its floating, keyboard-driven results panel.
 export const CustomerSearchField = ({
   mode = 'navigate',
@@ -56,6 +63,7 @@ export const CustomerSearchField = ({
   const [enterPending, setEnterPending] = useState(false)
   const { query, enabled, search, settling, answered } = useCustomerSearch(text, limit)
   const viewportHeight = useVisualViewportHeight()
+  const phone = useSheetLayout()
   // Platform support reads the desk without staff: no new customer from the search (G-S3).
   const staff = useMe().data?.staff ?? null
   const canCreate = allowNew && staff !== null
@@ -160,6 +168,7 @@ export const CustomerSearchField = ({
           />
           {visible && (
             <SearchPanel
+              panelRef={phone ? revealInDialog : undefined}
               listboxId={listboxId}
               optionId={optionId}
               query={query}

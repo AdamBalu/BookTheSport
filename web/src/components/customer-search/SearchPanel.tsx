@@ -22,11 +22,13 @@ import {
   SkeletonText,
 } from './CustomerSearchField.styles'
 
+import type { Ref } from 'react'
 import type { CustomerSearchResultDto } from 'src/api/model'
 
 const SKELETON_ROWS = 4
 
 type SearchPanelProps = {
+  panelRef?: Ref<HTMLDivElement>
   listboxId: string
   optionId: (index: number) => string
   query: string
@@ -66,6 +68,7 @@ const keepFocus = (event: { preventDefault: () => void }) => {
 // rows under a progress line on later keystrokes, the hits, the footer and, for staff, the "Nový zákazník" row (support
 // reads only, G-S3).
 export const SearchPanel = ({
+  panelRef,
   listboxId,
   optionId,
   query,
@@ -89,7 +92,7 @@ export const SearchPanel = ({
 
   if (failed)
     return (
-      <Panel role="alert">
+      <Panel ref={panelRef} role="alert">
         <Message>
           <span>{t('customers.search.failed')}</span>
           <Button variant="text" size="small" onMouseDown={keepFocus} onClick={onRetry}>
@@ -100,7 +103,7 @@ export const SearchPanel = ({
     )
   if (!result)
     return showLoader ? (
-      <Panel aria-busy="true" aria-label={t('common.loading')}>
+      <Panel ref={panelRef} aria-busy="true" aria-label={t('common.loading')}>
         <Rows stagger={false} aria-hidden>
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             <Row key={index}>
@@ -121,7 +124,13 @@ export const SearchPanel = ({
 
   const more = result.total > items.length
   return (
-    <Panel id={listboxId} role="listbox" aria-label={t('customers.search.results')} aria-busy={refreshing}>
+    <Panel
+      ref={panelRef}
+      id={listboxId}
+      role="listbox"
+      aria-label={t('customers.search.results')}
+      aria-busy={refreshing}
+    >
       {refreshing && <BusyLine aria-hidden />}
       {/* keepFocus: pressing the scrollbar must not blur the field, which would close the panel. */}
       <ScrollArea role="presentation" settled={settled} onMouseDown={keepFocus}>
