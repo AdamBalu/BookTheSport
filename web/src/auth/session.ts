@@ -1,3 +1,4 @@
+import { HOME_ROUTE } from 'src/app/routes'
 import { setAccessTokenProvider } from 'src/common/http'
 
 import { useSessionStore } from './session.store'
@@ -56,5 +57,12 @@ export const sessionRecovery = (auth: AuthContextProps) => ({
       session.end(again ? 'signedOut' : 'redirect')
     }
     await auth.removeUser()
+  },
+  // This login is being deleted: a real sign-out to the centre's home, once, however many requests were refused.
+  leave: async () => {
+    const session = useSessionStore.getState()
+    if (session.ended !== null) return
+    session.end('signedOut')
+    await auth.signoutRedirect({ post_logout_redirect_uri: `${window.location.origin}${HOME_ROUTE}` })
   },
 })

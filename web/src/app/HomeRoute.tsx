@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router'
 
 import { isSignInCallback } from 'src/auth/returnTo'
+import { ErasureDoneToast } from 'src/features/account/ErasureDoneToast'
 import { PublicHomeView } from 'src/features/public-site/PublicHomeView'
 
 import { START_ROUTE } from './routes'
@@ -10,5 +11,10 @@ import { START_ROUTE } from './routes'
 export const HomeRoute = () => {
   const { search, hash } = useLocation()
   if (isSignInCallback(search, hash)) return <Navigate to={{ pathname: START_ROUTE, search, hash }} replace />
-  return <PublicHomeView />
+  return (
+    <>
+      <ErasureDoneToast />
+      <PublicHomeView />
+    </>
+  )
 }

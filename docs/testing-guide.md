@@ -27,6 +27,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - `test-customer-debt`: owes a no-show fee.
   - `test-customer-watch`: must pay in advance, and is watching a sold-out day.
   - `test-claimer`: has a desk profile waiting to be linked to the account.
+  - `test-customer-erase`: has profiles at Jih and Sever, an upcoming booking and an unpaid fee; for trying Moje data.
 - **Fresh demo data.** `cd api && npm run seed` resets the demo data. It is safe to run any time.
 - **Dark mode.** The site follows your system theme, so switch the OS to dark mode to see the dark design.
 
@@ -47,6 +48,18 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] Profile shows name, phone and language, and editing saves with a toast. "← Domů" returns to the home page.
 - [ ] As `test-customer`, Profile shows "Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail goes out 14 days before a status ends.
 - [ ] Signing out, then opening `/profile`, goes back to sign-in.
+
+### Your data (`jih`, Profile › "Moje data")
+
+Deleting is final until `cd api && npm run seed` puts the seeded people back. A seed run cannot bring back a sign-in, so try "Smazat všude" only with an account you register yourself, never with a `test-*` account.
+
+- [ ] **The section:** "Stáhnout moje data", "Odhlásit se", then "Smazat účet v tomto centru" and "Smazat všude" in red, and a caption saying what stays. Nothing mentions paying online or credit.
+- [ ] **The copy:** as `test-customer-erase`, "Stáhnout moje data" shows a loader in the row and saves `bookthesport-data-jih.json`. It holds this centre's data only: search it for "Sever" and find nothing.
+- [ ] **Blocked:** "Smazat účet v tomto centru" names the upcoming booking with a "Moje rezervace" link and the fee as "300 Kč", and "Smazat" stays off. "Přihlášení zůstane, protože máte profil i v jiném centru." On a phone this is a bottom sheet.
+- [ ] **Blocked elsewhere:** "Smazat všude" lists both centres; Sportcentrum Sever shows its booking by name, with no link. "Dokud to nevyřešíte, nesmažeme nic."
+- [ ] **A sign-in older than 15 minutes:** the dialog offers "Přihlásit se znovu" instead of "Smazat". After the password you are back in the same dialog.
+- [ ] **Allowed:** register a new account at Jih. "Smazat účet v tomto centru" says "Tím zmizí i vaše přihlášení."; "Smazat" turns into "Mažeme…" and "Smazáno", then you are signed out on the home page with "Účet je smazaný i s přihlášením." Signing in with that account is refused.
+- [ ] **The login stays:** register at Jih and Sever with one account, then delete at Jih: "Účet v tomto centru je smazaný. Přihlášení zůstalo." Signing in at Sever still shows the profile, and Jih asks to create a new one.
 
 ### Staff area (`/admin`, as `test-centre-admin` with the app code)
 
@@ -105,6 +118,16 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - Tomas Cerny's card now shows "Historie rezervací (3)". On a card, "Sloučit profily" sits on the duplicate notice and in ⋯.
   - "Není duplicita" dismisses a pair for good with a toast.
 - Afterwards, `cd api && npm run seed` puts Eva, Petr and the Černý pair back.
+
+### Customer data at the desk (`/customers`, with the app code)
+
+**Anonymising is real and final on this copy.** Only `cd api && npm run seed` brings a seeded person back, and a customer you created yourself does not come back at all. Use Karel Starý, who is seeded for it.
+
+- [ ] **"Exportovat"** (needs the Export permission): as `test-reception` the button is not there. As `test-reception-refund` it saves a CSV of the group the filter shows, or of everyone, with a toast counting the rows. With text in the search field, a caption says the text is not part of the export.
+- [ ] **The period** (as `test-centre-admin`): under the list, "Neaktivní zákazníky anonymizujeme po [3 letech]. Příští běh: 1 zákazník". A longer period saves by itself with a check, and a reload keeps it. A shorter one first opens "Zkrátit dobu na …?" with the number of customers it would take; "Zrušit" leaves the period alone. As `test-reception` the caption is not there. Nothing is anonymised by choosing a period: that job runs only by hand on this copy. Set it back to 3 years afterwards.
+- [ ] **The anonymise dialog** (as `test-centre-admin`, card of Karel Starý, ⋯ → "Anonymizovat zákazníka"): says what goes and what stays, and "Anonymizovat" turns into "Anonymizováno". As `test-reception` the item is not in the menu. ⋯ → "Stáhnout údaje zákazníka" saves the customer's copy for anyone with the Export permission.
+- [ ] **Refused or with a debt** (card of Erika Mazalová, without confirming): the upcoming booking stops it; with only a debt the dialog offers "Ponechat dluh bez jména".
+- [ ] **The read-only card:** afterwards the card reads "Anonymizovaný profil" with the badge "Anonymizováno" and the date, with no edit, note or group actions. The person is gone from the list and from search, and a past booking on the calendar shows "Anonymizovaný profil".
 
 ### Reception calendar (`/calendar`, as `test-reception` with the app code)
 

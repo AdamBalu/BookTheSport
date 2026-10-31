@@ -3,14 +3,17 @@ import { styled, type Theme } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
 import { layout } from 'src/app/theme'
+import { mockupTokens } from 'src/app/tokens'
 
 // Mockup .dialog: the title row, the content and the actions 20 px apart (the paper itself is themed).
-export const Surface = styled('form')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-  padding: theme.spacing(12),
-}))
+export const Surface = styled('form', { shouldForwardProp: (prop) => prop !== 'flush' })<{ flush?: boolean }>(
+  ({ theme, flush = false }) => ({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(layout.section),
+    padding: flush ? 0 : theme.spacing(12),
+  }),
+)
 
 export const Header = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -35,11 +38,19 @@ export const confirmed = (theme: Theme) => ({
   pointerEvents: 'none' as const,
 })
 
-export const Actions = styled('div')(({ theme }) => ({
+// Zrušit, then the action, in the DOM; the phone sheet stacks them full width with the action on top, as drawn.
+// `keepWidth` lays the action's spinner over its padding, so the button does not grow while it runs (.btn min-width).
+export const Actions = styled('div', {
+  shouldForwardProp: (prop) => prop !== 'stacked' && prop !== 'keepWidth',
+})<{ stacked?: boolean; keepWidth?: boolean }>(({ theme, stacked = false, keepWidth = false }) => ({
   display: 'flex',
-  justifyContent: 'flex-end',
   gap: theme.spacing(layout.gap),
+  ...(stacked ? { flexDirection: 'column-reverse' } : { justifyContent: 'flex-end' }),
   '& [data-done="true"]': confirmed(theme),
+  ...(keepWidth && {
+    '& .MuiButton-startIcon': { display: 'none' },
+    '& .MuiButton-loadingIndicator': { left: theme.spacing(3) },
+  }),
 }))
 
 // The confirm interaction's two labels in one grid cell, so the button keeps the wider one's width: the first fades
@@ -68,11 +79,17 @@ export const SecondaryButton = styled(Button)(({ theme }) => ({
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
 }))
 
-// Mockup .dialog .btn.danger: the canvas fill in the danger colour, the danger tint on hover (Odebrat, Smazat).
+// Mockup .dialog .btn.danger: the canvas fill in the danger colour, the danger tint on hover (Odebrat, Smazat);
+// refused, it stays that button at reduced strength (.bk-off).
 export const DangerButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.error.main,
   '&:hover': { backgroundColor: theme.vars.palette.dangerTint },
+  '&.Mui-disabled': {
+    backgroundColor: theme.vars.palette.background.default,
+    color: theme.vars.palette.error.main,
+    '&:not(.MuiButton-loading)': { opacity: mockupTokens.space.disabledOpacity },
+  },
 }))
 
 // A dialog whose width the mockup sets itself (.dialog style="width:…"); without one the theme's 520 px.

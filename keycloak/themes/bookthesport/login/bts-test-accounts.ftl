@@ -5,7 +5,8 @@
   { "user": r"test-customer-limited", "note": r"too many late cancellations, so online booking is limited." },
   { "user": r"test-customer-debt", "note": r"owes a no-show fee." },
   { "user": r"test-customer-watch", "note": r"must pay in advance, and is watching a sold-out day." },
-  { "user": r"test-claimer", "note": r"has a desk profile waiting to be linked to the account." }
+  { "user": r"test-claimer", "note": r"has a desk profile waiting to be linked to the account." },
+  { "user": r"test-customer-erase", "note": r"has profiles at Jih and Sever, an upcoming booking and an unpaid fee; for trying Moje data." }
 ]>
 <#assign btsTestStaff = [
   { "user": r"test-reception", "key": r"MJ2HGLLEMV3C25DPORYC25DFON2C24TFMNSXA5DJN5XA" },

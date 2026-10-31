@@ -92,6 +92,56 @@
     "edit": {
       "title": "Upravit údaje",
       "saved": "Údaje jsou uložené."
+    },
+    "data": {
+      "download": "Stáhnout moje data",
+      "downloadFailed": "Stažení se nepovedlo. Zkuste to znovu.",
+      "deleteCentre": "Smazat účet v tomto centru",
+      "deleteEverywhere": "Smazat všude",
+      "caption": "Po smazání vaše jméno a kontakty zmizí, historie rezervací a účetní záznamy u centra zůstanou bez vašeho jména. Stažený soubor obsahuje údaje tohoto centra.",
+      "title": {
+        "centre": "Smazat účet v tomto centru?",
+        "everywhere": "Smazat účet všude?"
+      },
+      "consequence": {
+        "centre": "Účet v tomto centru smažeme. Vaše jméno a kontakty zmizí, historie rezervací a účetní záznamy u centra zůstanou bez vašeho jména. Nelze to vrátit.",
+        "everywhere": "Účet smažeme ve všech centrech níže. Vaše jméno a kontakty zmizí, historie rezervací a účetní záznamy u center zůstanou bez vašeho jména. Nelze to vrátit."
+      },
+      "thisCentre": "toto centrum",
+      "myBookings": "Moje rezervace",
+      "blocker": {
+        "upcoming": "Máte nadcházející rezervace (<n>{{bookings}}</n>). Nejdřív je zrušte.",
+        "debt": "Máte nezaplacený poplatek <b>{{amount}}</b>. Domluvte se prosím s recepcí."
+      },
+      "blockedEverywhere": "Dokud to nevyřešíte, nesmažeme nic.",
+      "login": {
+        "removed": "Tím zmizí i vaše přihlášení.",
+        "keptOtherProfiles": "Přihlášení zůstane, protože máte profil i v jiném centru.",
+        "keptStaff": "Přihlášení zůstane, protože máte roli v personálu centra.",
+        "keptPlatformAdmin": "Přihlášení zůstane, protože máte přístup ke správě platformy."
+      },
+      "copyPerCentre": "Kopii svých údajů si stahujete v každém centru zvlášť.",
+      "reauth": {
+        "action": "Přihlásit se znovu",
+        "caption": "Smazání je nevratné, proto se nejdřív znovu přihlaste. Pak se sem vrátíte."
+      },
+      "loadFailed": "Údaje se nepodařilo načíst.",
+      "retry": "Zkusit znovu",
+      "delete": "Smazat",
+      "deleting": "Mažeme…",
+      "deleted": "Smazáno",
+      "failed": {
+        "nothingChanged": "Smazání se nepovedlo a nic se nezměnilo. Zkuste to prosím za chvíli.",
+        "unknown": "Smazání se nepovedlo. Zkuste to prosím za chvíli.",
+        "blocked": "Teď to smazat nejde, něco se mezitím změnilo. Zkontrolujte své rezervace a poplatky."
+      },
+      "toast": {
+        "keptOtherProfiles": "Účet v tomto centru je smazaný. Přihlášení zůstalo.",
+        "removed": "Účet je smazaný i s přihlášením.",
+        "keptStaff": "Účet je smazaný. Přihlášení zůstalo kvůli roli v personálu centra.",
+        "keptPlatformAdmin": "Účet je smazaný. Přihlášení zůstalo kvůli přístupu ke správě platformy.",
+        "pending": "Účet je smazaný. Přihlášení dokončujeme na pozadí, už se jím nepřihlásíte."
+      }
     }
   },
   "staff": {
@@ -247,6 +297,7 @@
     "OWN_ACCESS_CHANGE": "Vlastní roli ani přístup změnit nemůžete.",
     "STAFF_ALREADY_ACTIVE": "Tento člen personálu už má přihlášení nastavené.",
     "IDENTITY_UNAVAILABLE": "Přihlašovací služba teď neodpovídá. Zkuste to prosím za chvíli.",
+    "REAUTH_REQUIRED": "Smazání je nevratné, proto se nejdřív znovu přihlaste.",
     "STAFF_ACCOUNT_DISABLED": "K tomuto e-mailu patří zablokovaný účet, pozvat ho nelze.",
     "STAFF_NOT_ACTIVATED": "Tento člen personálu ještě nemá přihlášení nastavené. Použijte „Poslat znovu pozvánku“.",
     "STAFF_TWO_FACTOR_RESET_REFUSED": "U tohoto účtu nelze dvoufázové přihlášení obnovit.",

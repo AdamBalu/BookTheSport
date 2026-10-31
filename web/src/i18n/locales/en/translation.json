@@ -92,6 +92,56 @@
     "edit": {
       "title": "Edit details",
       "saved": "Your details are saved."
+    },
+    "data": {
+      "download": "Download my data",
+      "downloadFailed": "The download failed. Please try again.",
+      "deleteCentre": "Delete account at this centre",
+      "deleteEverywhere": "Delete everywhere",
+      "caption": "After deletion your name and contact details disappear; the booking history and accounting records at the centre stay without your name. The downloaded file holds this centre's data.",
+      "title": {
+        "centre": "Delete account at this centre?",
+        "everywhere": "Delete account everywhere?"
+      },
+      "consequence": {
+        "centre": "We'll delete your account at this centre. Your name and contact details disappear; the booking history and accounting records at the centre stay without your name. This cannot be undone.",
+        "everywhere": "We'll delete your account at all the centres below. Your name and contact details disappear; the booking history and accounting records at the centres stay without your name. This cannot be undone."
+      },
+      "thisCentre": "this centre",
+      "myBookings": "My bookings",
+      "blocker": {
+        "upcoming": "You have upcoming bookings (<n>{{bookings}}</n>). Please cancel them first.",
+        "debt": "You have an unpaid fee of <b>{{amount}}</b>. Please talk to reception."
+      },
+      "blockedEverywhere": "Until this is sorted out, we delete nothing.",
+      "login": {
+        "removed": "Your sign-in goes too.",
+        "keptOtherProfiles": "Your sign-in stays, because you also have a profile at another centre.",
+        "keptStaff": "Your sign-in stays, because you have a staff role at a centre.",
+        "keptPlatformAdmin": "Your sign-in stays, because you have access to the platform administration."
+      },
+      "copyPerCentre": "You download a copy of your data at each centre separately.",
+      "reauth": {
+        "action": "Sign in again",
+        "caption": "Deleting cannot be undone, so please sign in again first. You'll come back here."
+      },
+      "loadFailed": "We could not load the details.",
+      "retry": "Try again",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "deleted": "Deleted",
+      "failed": {
+        "nothingChanged": "The deletion failed and nothing has changed. Please try again in a moment.",
+        "unknown": "The deletion failed. Please try again in a moment.",
+        "blocked": "This cannot be deleted right now, something has changed. Please check your bookings and fees."
+      },
+      "toast": {
+        "keptOtherProfiles": "Your account at this centre is deleted. Your sign-in stays.",
+        "removed": "Your account and sign-in are deleted.",
+        "keptStaff": "Your account is deleted. Your sign-in stays because of your staff role at a centre.",
+        "keptPlatformAdmin": "Your account is deleted. Your sign-in stays because of your access to the platform administration.",
+        "pending": "Your account is deleted. We are finishing the removal of your sign-in in the background, and you can no longer sign in with it."
+      }
     }
   },
   "staff": {
@@ -245,6 +295,7 @@
     "OWN_ACCESS_CHANGE": "You cannot change your own role or access.",
     "STAFF_ALREADY_ACTIVE": "This staff member has already set up their sign-in.",
     "IDENTITY_UNAVAILABLE": "The sign-in service is not responding. Please try again in a moment.",
+    "REAUTH_REQUIRED": "Deleting cannot be undone, so please sign in again first.",
     "STAFF_ACCOUNT_DISABLED": "This e-mail belongs to a disabled account and cannot be invited.",
     "STAFF_NOT_ACTIVATED": "This staff member has not set up sign-in yet. Use \"Send the invitation again\".",
     "STAFF_TWO_FACTOR_RESET_REFUSED": "Two-factor sign-in cannot be reset for this account.",

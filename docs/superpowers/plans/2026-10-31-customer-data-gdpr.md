@@ -139,6 +139,14 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T9: `staff.format` is typed properly: `StaffWithLogin` and the `hasLogin` guard replace the stopgap `email ?? ''` of 0e9ac3c. Only a member with a login reaches the name helpers, the menu and the dialogs.
 - T9: a stored period outside the seven options (the api takes 12–120) is added to the dropdown as "18 měsících", so the field is never blank.
 - T9: `errors.ERASURE_REAPPLY_FAILED` reads alone on reactivation and after "Obnovení se nepodařilo." in `RestoreDialog`. `errors.IDENTITY_UNAVAILABLE` reads well after that prefix, so it stays unchanged.
+- T8: the open dialog is in the address (`/profile?delete=centre|everywhere`), not §10.1's `state.reopen`: `reauthenticate` already carries a return path through the sign-in, the dialog then reopens with no effect, and a reload keeps it.
+- T8: a 409 `ACCOUNT_ERASURE_PENDING` signs out from the http interceptor, only on `/me` routes: T4's `PATCH /staff/:id` answers the same code about the member being edited, and must not sign the admin out.
+- T8: a stale preview's 409 `ERASURE_BLOCKED` re-reads the preview and shows its blockers with their counts and amounts. `details` holds only names and kinds, so the line "něco se mezitím změnilo" shows only when the fresh preview has no blocker.
+- T8: a 404 `PROFILE_NOT_FOUND` on `DELETE /me/profile` counts as done, with the login kept: it is the retry after a lost answer (T4). On "everywhere" it stays a failure.
+- T8: `pending` signs out locally (`signOutHere`), not through `signoutRedirect`: `pending` means Keycloak is failing, and the redirect would land on its error page, not the home with the toast.
+- T8: "Smazání se nepovedlo a nic se nezměnilo" shows only for 503 `IDENTITY_UNAVAILABLE`, where the api guarantees it (§5.2). Any other failure, a lost answer included, gets the same line without that promise.
+- T8: `AppDialog` gains `sheetOnPhone` and `plainActions`, off by default, so other dialogs are unchanged. `DangerButton`, when refused, is now the danger button at reduced strength (.bk-off), in every dialog that disables one.
+- T8: the preview's query key carries the opening's number, so a reopened dialog never shows an earlier read; `gcTime: 0` drops it.
 
 ### Deviations
 
@@ -184,6 +192,13 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T9: `staff.status.deactivated` changes from "Deaktivován" to "Deaktivováno" on every deactivated row, not only the erased one (orchestrator decision 6, and G-D5 draws both so).
 - T9: outside §11's list: `features/audit-log/{auditLog.format,useAuditDownload,AuditLogView.test}` (`csvRowCount`), `features/platform-centres/RestoreDialog.test.tsx` and `errors.ERASURE_REAPPLY_FAILED` (orchestrator's addition after T6), `src/app/tokens.ts`.
 - T9: evidence ran through Playwright with system Chrome, not agent-browser (the known hang after the Keycloak redirect), on a throwaway database that is now dropped (P2). The `=` name was set with SQL there, and an erased staff row with `erasure_requested_at` set by SQL there, as the seed has neither.
+- T8: orchestrator decision 5: with a stale sign-in the action reads "Přihlásit se znovu" with a caption, not "Smazat" as §10.1 words it. A "Smazat" that deletes nothing would mislead.
+- T8: orchestrator decision 2: a blocker at another centre has its name and no link. A blocker at this centre under "Smazat všude" keeps the "Moje rezervace" link, which G-D1 does not draw for that row, because the customer can act on it here.
+- T8: G-D1 draws "Kopii svých údajů si stahujete v každém centru zvlášť." on the many-centres frame only, not on the staff-login or failure frames with two centres. It shows whenever "everywhere" lists several centres and nothing blocks (§2.5).
+- T8: the toast for a kept platform login is not drawn; it follows the staff one's wording.
+- T8: `reauthRequired` loses to a blocker: a refused dialog shows the blockers and a disabled "Smazat", as a re-sign-in could not help yet.
+- T8: evidence: v1 has no route that settles a fee (T7), so `test-customer-erase`'s fee part was deleted with SQL on the throwaway database, in place of §11's "have the admin waive". It ran on Playwright with Chrome rather than agent-browser, for the download and the colour schemes. `pending`, the 503, the slow and failed reads and the stale preview's first read were stubbed at the network; the rest ran against the real api and Keycloak.
+- T8: the testing guide also gets the desk's lines T9 left open (orchestrator's request): export, retention and anonymise. That closes T9's open question on them.
 
 ### Tradeoffs
 

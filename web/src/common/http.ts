@@ -1,16 +1,22 @@
 import axios, { type AxiosRequestConfig, isAxiosError } from 'axios'
 
 import { env } from 'src/config/env'
+import { apiErrorCode } from 'src/utils/apiError'
 
 let accessTokenProvider: () => string | undefined = () => undefined
 export const setAccessTokenProvider = (fn: () => string | undefined) => (accessTokenProvider = fn)
 
-type SessionRecovery = { renew: () => Promise<string | null>; end: () => Promise<void> }
-let sessionRecovery: SessionRecovery = { renew: () => Promise.resolve(null), end: () => Promise.resolve() }
+type SessionRecovery = { renew: () => Promise<string | null>; end: () => Promise<void>; leave: () => Promise<void> }
+let sessionRecovery: SessionRecovery = {
+  renew: () => Promise.resolve(null),
+  end: () => Promise.resolve(),
+  leave: () => Promise.resolve(),
+}
 export const setSessionRecovery = (recovery: SessionRecovery) => (sessionRecovery = recovery)
 
 const UNAUTHORIZED = 401
 const KIOSK_TOKEN_HEADER = 'X-Kiosk-Token'
+const OWN_ACCOUNT_PATH = /^\/me(\/|$)/u
 
 // axios keeps unknown config keys when it re-sends a request, so the retry carries the mark.
 type RenewableConfig = AxiosRequestConfig & { sessionRenewed?: boolean }
@@ -26,7 +32,16 @@ http.interceptors.request.use((config) => {
 
 // A 401 to a request that carried a token: the api no longer accepts the session. One silent renewal and one retry,
 // then the session ends instead of every screen showing the generic error.
+//
+// The caller's own login is being deleted (a stale token after "Smazat"): sign out without a word. Only on the caller's
+// own routes: on a staff route the same code is about the member being edited.
 http.interceptors.response.use(undefined, async (error: unknown) => {
+  if (
+    apiErrorCode(error) === 'ACCOUNT_ERASURE_PENDING' &&
+    isAxiosError(error) &&
+    OWN_ACCOUNT_PATH.test(error.config?.url ?? '')
+  )
+    await sessionRecovery.leave()
   if (!isAxiosError(error) || error.response?.status !== UNAUTHORIZED || !error.config?.headers.Authorization)
     throw error
   const config: RenewableConfig = error.config

@@ -2,17 +2,17 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton, Typography } from '@mui/material'
 
-import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
-import { EditIcon, LogoutIcon } from 'src/components/icons/icons'
-import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { EditIcon } from 'src/components/icons/icons'
+import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { SectionColumn } from 'src/components/SectionColumn'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { initials } from 'src/utils/initials'
 import { formatPhone } from 'src/utils/phone'
 
 import { DocumentStatusRow } from './DocumentStatusRow'
+import { MyDataSection } from './MyDataSection'
 import { ProfileEditDialog } from './ProfileEditDialog'
 import { ProfileSettings } from './ProfileSettings'
 import { Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
@@ -22,10 +22,9 @@ import { useReminderSetting } from './useReminderSetting'
 const MARKETING_LABEL_ID = 'profile-marketing-label'
 const REMINDER_LABEL_ID = 'profile-reminder-label'
 
-// screen-account-profile, the sections this card owns: identity, document status, language, appearance, marketing, sign-out.
+// screen-account-profile, the sections this card owns: identity, document status, language, appearance, marketing, my data.
 export const ProfileView = () => {
   const { t } = useTranslation()
-  const { signOut } = useAuthActions()
   const profile = useMe().data?.profile
   const [editOpen, setEditOpen] = useState(false)
   const marketing = useMarketingSetting(profile?.marketingConsent ?? false)
@@ -95,17 +94,7 @@ export const ProfileView = () => {
               </ListRow>
             </ListSurface>
           </Group>
-          <Group>
-            <Typography variant="subtitle1" component="h2">
-              {t('account.profile.myData')}
-            </Typography>
-            <ListSurface>
-              <ListRowButton onClick={() => void signOut()}>
-                <LogoutIcon />
-                {t('account.profile.signOut')}
-              </ListRowButton>
-            </ListSurface>
-          </Group>
+          <MyDataSection />
         </SectionColumn>
       </Columns>
       <ProfileEditDialog

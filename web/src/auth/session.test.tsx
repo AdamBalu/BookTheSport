@@ -3,7 +3,9 @@ import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CustomerLayout } from 'src/app/CustomerLayout'
-import { PROFILE_ROUTE } from 'src/app/routes'
+import { HOME_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
+import { http as httpClient } from 'src/common/http'
+import { meErasurePendingHandler, STAFF_MEMBER_PATH, staffErasurePendingHandler } from 'src/test/mocks/erasure.mock'
 import { customerMe, RENEWED_ACCESS_TOKEN, staleSessionMeHandler } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -82,6 +84,29 @@ describe('a session the api no longer accepts', () => {
     expect(auth.signinRedirect).toHaveBeenCalledWith(
       expect.objectContaining({ state: { returnTo: `${PROFILE_ROUTE}?tab=1` } }),
     )
+  })
+
+  it('signs a login that is being deleted out, once, to the home page', async () => {
+    server.use(meErasurePendingHandler())
+    const { auth } = renderProfile()
+
+    await waitFor(() => {
+      expect(auth.signoutRedirect).toHaveBeenCalledOnce()
+    })
+    expect(auth.signoutRedirect).toHaveBeenCalledWith({
+      post_logout_redirect_uri: `${window.location.origin}${HOME_ROUTE}`,
+    })
+    await expect(httpClient.get('/me')).rejects.toThrow()
+    expect(auth.signoutRedirect).toHaveBeenCalledOnce()
+  })
+
+  it('takes the same code on a staff route as being about the member, not the caller', async () => {
+    server.use(staffErasurePendingHandler())
+    const { auth } = renderWithProviders(<p>Staff page</p>)
+
+    await expect(httpClient.patch(STAFF_MEMBER_PATH, {})).rejects.toThrow()
+
+    expect(auth.signoutRedirect).not.toHaveBeenCalled()
   })
 
   it('drops a public page to the guest without redirecting', async () => {
