@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common'
 
 import { BookingProfileMerge } from '../../booking/merge/booking-profile-merge'
+import { ProductsProfileMerge } from '../../products/merge/products-profile-merge'
 import { LedgerProfileMerge } from '../../sales/ledger/ledger-profile-merge'
 import { PROFILE_MERGE_STEPS, ProfileMergeStep } from './profile-merge.port'
 
@@ -15,7 +16,11 @@ import { PROFILE_MERGE_STEPS, ProfileMergeStep } from './profile-merge.port'
   providers: [
     {
       provide: PROFILE_MERGE_STEPS,
-      useValue: [new BookingProfileMerge(), new LedgerProfileMerge()] satisfies readonly ProfileMergeStep[],
+      useValue: [
+        new BookingProfileMerge(),
+        new LedgerProfileMerge(),
+        new ProductsProfileMerge(),
+      ] satisfies readonly ProfileMergeStep[],
     },
   ],
   exports: [PROFILE_MERGE_STEPS],

@@ -99,7 +99,7 @@ module.exports = {
       comment:
         'customer-data-gdpr design §7.1 (as merge-steps-inject-nothing): a personal-data step injects nothing, the transaction is an argument, so the binding module imports its class file only and no module cycle forms.',
       severity: 'error',
-      from: { path: '^src/(booking/personal-data|customer-data/steps)/' },
+      from: { path: '^src/(booking/personal-data|customer-data/steps|products/data)/' },
       to: { path: '^node_modules/@nestjs/' },
     },
     {
@@ -366,7 +366,9 @@ module.exports = {
       comment:
         'customers design §7.3: a merge step injects nothing (the transaction is an argument) and imports only the port, the booking status helpers and the client type, so no module cycle forms.',
       severity: 'error',
-      from: { path: '^src/(booking/merge/booking-profile-merge|sales/ledger/ledger-profile-merge)\\.ts$' },
+      from: {
+        path: '^src/(booking/merge/booking-profile-merge|sales/ledger/ledger-profile-merge|products/merge/products-profile-merge)\\.ts$',
+      },
       to: {
         path: '^(node_modules/@nestjs/|src/(?!(customer-desk/merge/profile-merge\\.port|booking/bookings/booking-status|prisma/prisma\\.client|sales/ledger/(posting|balances))\\.ts$))',
       },
@@ -465,11 +467,11 @@ module.exports = {
     {
       name: 'products-public-surface',
       comment:
-        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The module and task of the worker are reachable for its entry file; the merge step and the data step join as their tasks land.',
+        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The module and task of the worker are reachable for its entry file, the merge and data steps for their binding modules, and the mail source for the send worker.',
       severity: 'error',
       from: { path: '^src/(?!products/)' },
       to: {
-        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.(service|dto|enum)|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|vouchers/voucher-spend|cron/products-cron\\.module|cron/products-work\\.task)\\.ts$)',
+        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.(service|dto|enum)|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|vouchers/voucher-spend|cron/products-cron\\.module|cron/products-work\\.task|merge/products-profile-merge|data/products-personal-data|mail/membership-mail\\.source)\\.ts$)',
       },
     },
     {

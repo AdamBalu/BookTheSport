@@ -114,7 +114,8 @@
         "upcoming": "You have upcoming bookings (<n>{{bookings}}</n>). Please cancel them first.",
         "debt": "You have an unpaid fee of <b>{{amount}}</b>. Please talk to reception.",
         "credit": "You have credit of <b>{{amount}}</b>. Use it up first, or talk to reception.",
-        "pendingPayment": "One of your payments is still in progress. Please wait until it finishes."
+        "pendingPayment": "One of your payments is still in progress. Please wait until it finishes.",
+        "pass": "Your pass still holds <b>{{amount}}</b>. Use it up first, or talk to reception."
       },
       "blockedEverywhere": "Until this is sorted out, we delete nothing.",
       "login": {
@@ -977,7 +978,7 @@
     },
     "restore": {
       "title": "Restore from backup · {{name}}",
-      "caption": "The centre's data is replaced with the state of the chosen backup. Before the restore we automatically back up the current state. Payments and documents from after the chosen backup disappear from the system, even though the money has moved. Other centres are not affected.",
+      "caption": "The centre's data is replaced with the state of the chosen backup. Before the restore we automatically back up the current state. Payments, documents, passes and vouchers from after the chosen backup disappear from the system, even though the money has moved. Other centres are not affected.",
       "list": "Backups",
       "when": "{{date}} · {{time}}",
       "detail": "{{kind}} · {{size}}",

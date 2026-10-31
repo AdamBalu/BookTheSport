@@ -21,6 +21,7 @@ export const erasurePreview = (fields: Partial<CustomerErasurePreviewDto> = {}):
   upcomingBookings: 0,
   debtMinor: 0,
   creditMinor: 0,
+  passMinor: 0,
   currency: 'CZK',
   blockers: [],
   mergedProfiles: 0,

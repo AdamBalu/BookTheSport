@@ -16,6 +16,7 @@ export const jihErasureCentre: ErasureCentreDto = {
   upcomingBookings: 0,
   debtMinor: 0,
   creditMinor: 0,
+  passMinor: 0,
   currency: 'CZK',
   blockers: [],
 }
@@ -26,6 +27,7 @@ export const severErasureCentre: ErasureCentreDto = {
   upcomingBookings: 0,
   debtMinor: 0,
   creditMinor: 0,
+  passMinor: 0,
   currency: 'EUR',
   blockers: [],
 }

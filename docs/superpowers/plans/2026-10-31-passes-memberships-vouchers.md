@@ -365,6 +365,9 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V5: `voucherAccepted` is the activity's switch and a complete company: a redemption issues a receipt, and the number series gate stands behind the company, as the gateway's does. A voucher where it is false is 409 `PAYMENT_METHOD_UNAVAILABLE`, after the gate.
 - V5 rebased onto V7 and uses its `ProductsTenders.offers`, `.apply` and `VoucherSpendService`, so the desk and the checkout draw one way. A loser of a race answers 409: `apply`'s lock re-reads the pass (`TENDERS_CHANGED` or `PASS_NOT_APPLICABLE`), and the voucher's 400 `PAYMENT_AMOUNT_MISMATCH`, the desk's answer, becomes `TENDERS_CHANGED [remainderMinor]` at checkout. Both proved on real PostgreSQL in `test/pg/pass-concurrency`. `apply`'s own `TENDERS_CHANGED` carries `[usesNeeded]` (V7), reachable only in that race; the plan's comparison before it carries `[remainderMinor]`.
 - V5 adds `ProductsTenders.passUsesOf`, a read of names and uses for many bookings, for the panels' `passUse`. `heldByBooking` stays V7's, one booking's pass id for the return.
+- V11: `ProductsPersonalData` moved to `src/products/data/` as the plan names; the blocker is the literal `pass`, as the booking step spells its own, so `products-not-to-domain` admits only the port. `PersonalDataInput` gains `timezone`, for a pass's last local day. Usable means not voided and not past `validUntil`; `count` is the value in minor units, as credit, and `passMinor` joins both previews as a required field (web fixtures updated).
+- V11: merge count names are `passes`, `productMemberships`, `vouchers`, `codeRedemptions`; `memberships` stays the core's group rows. `membership_expiry` is a private step of `ProductsWorkTask`, so `ProductsCronModule` needs no new provider. "Same group" is `product.grantsGroupId`, shared by sweep and source in `memberships/later-membership.ts`.
+- V11: the guards already pass a restore (V0), so "restore's flag list" needed no code: `snapshots` gains the round trip. The restore caption gains "permanentky a poukazy" in cs and en.
 
 ### Deviations
 
@@ -398,6 +401,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V5: the checkout's `CheckoutPassDto` serves as §7's `PassCoverageDto` too. Its `courts` name `resourceId`, because a price check has no booking; V7's desk `PassOfferDto` names `bookingId`. Two schemas, for §7's "`bookingId | resourceId`".
 - V5 adds two fields §7 does not list: `CheckoutPassDto.reservedUses` and `BookingPriceDto.voucher.reservedMinor`. §13.3's "Část je právě rezervovaná v rozpracované platbě." (drawn on G-V8) has nothing to read otherwise. W3 shows it when above 0.
 - V5: `expectedRemainderMinor` is required with a discount code too, as §7 says, so V3's fixture sends it. `PayOrderDto` also omits `voucherCode`, `pass` and `expectedRemainderMinor` until V9, for V3's reason: until the reservation columns are written, a tender there would take money off and spend nothing.
+- V11 (G-V14): subject and body follow the drawing, as decided. The second sentence goes when the product isn't on sale (`isOnSale`) and names only "v účtu" or "na recepci" when it is sold in one place, as the G-V14 note proposed. The drawn button links to `/passes`: W2 must use that route or change `PASSES_PATH` in `membership-mail.source.ts`.
+- V11: the customer's blocker line (`account.data.blocker.pass`) has no frame of its own; it uses the blocker notice as drawn in G-D1, with the same sentence shape as credit. Added in web in this commit because `BlockerText` otherwise fell through to the debt sentence with 0 Kč.
 
 ### Tradeoffs
 
@@ -417,6 +422,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V7: the pass routes take no `expectedVersion`: §7 has none, the order's lock serialises them, and `syncPaid` guards the booking's version.
 
 - V5: a prepay customer can now hold whenever the activity takes vouchers, and leaves that hold if they have no code. It costs a hold's minutes, and §4.1 asks for it because a voucher cannot be known at hold time.
+- V11: `product_code_attempt` doesn't move on a merge. Attempts are pruned within the hour and block per address as well, so a duplicate's few minutes of history aren't worth a step; an erasure still reaches them through the merged ids.
 
 ### Open questions
 
@@ -434,3 +440,5 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V5, for W3: `web/src/utils/mustPrepay.ts` and `useCheckoutCards` read `remainderMethods.length === 0` as "cannot finish"; they must also read `checkout.passOffers` and `voucherAccepted`, or the page refuses what the api now allows. `none` is a new `RemainderMethod`. `errors.DISCOUNT_NOT_WITH_PASS` has no web copy yet.
 - V5, for V9: `VoucherSpendService.spend` and `coverage` read availability less live reservations, and the paying payment is itself live until it is marked paid. At `PAID`, exclude its own reservation or mark it first, or a voucher reserved in full reads as empty and the money goes back as `too_late`. `CheckoutTendersService.apply` takes the plan as fields, so a snapshot can feed it.
 - V5, for V8: a pass-covered or voucher-paid booking can be cancelled now, and until V8 lands its refund walk refuses (`tenderRefund`'s `voucher` row) or reads the pass's money as settled. V8 closes it; nobody can reach it in the UI before W3.
+- V11, for the owner: the design says the reminder honours "Konec studentského statusu a členství", but that switch was never built (notifications plan D2 left it out; only `CustomerProfile.reminderEmails` exists, labelled for booking reminders, and the student status mail reads no setting). V11 reads `reminderEmails`, so someone who turned off booking reminders also gets no membership reminder. Building the drawn second switch needs a column, a DTO field and a web row; it was not done here.
+- V11, for web: `AnonymiseCustomerDialog` sends only `acceptDebt`, so a customer with a pass of value (as with credit, already) answers 409 and the error copy names only bookings and fees. The api takes `acceptPass` and `acceptCredit`, and the preview has `passMinor` and `creditMinor`; no task owns the dialog's half.

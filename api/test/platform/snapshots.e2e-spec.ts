@@ -6,6 +6,7 @@ import { Readable, Writable } from 'node:stream'
 import { gzipSync } from 'node:zlib'
 import request from 'supertest'
 
+import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { seedSite, SITE_DOCUMENT_IDS } from '../../prisma/seed/site.seed'
@@ -522,6 +523,93 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
           newValues: { centreId: jih, snapshotId, status: 'running' },
         }),
       ])
+      await reactivate(db, jih)
+    })
+
+    it('brings a pass with its uses, a voucher with its hash and a voided voucher back as exported (passes design §9.4)', async () => {
+      await seedCatalogue(db)
+      const fx = await inCentre(db, jih, async (tx) => {
+        const base = { centreId: jih, updatedBy: 'seed', priceMinor: 100_000 }
+        const { id: profileId } = await tx.customerProfile.create({
+          data: { centreId: jih, language: 'cs' },
+          select: { id: true },
+        })
+        const passProduct = await tx.product.create({
+          data: { ...base, kind: 'pass', name: 'Mix 8', vatRateBp: 2100, validityMonths: 6 },
+        })
+        const pass = await tx.pass.create({
+          data: {
+            centreId: jih,
+            productId: passProduct.id,
+            holderProfileId: profileId,
+            validFrom: new Date('2026-01-01T00:00:00.000Z'),
+          },
+        })
+        const allowance = await tx.passAllowance.create({
+          data: {
+            centreId: jih,
+            passId: pass.id,
+            activityId: CATALOGUE_IDS.activities.squash,
+            usesGranted: 5,
+            minutesPerUse: 60,
+            valuePerUseMinor: 0,
+          },
+        })
+        const use = { centreId: jih, allowanceId: allowance.id, actorKind: 'system', kind: 'desk_visit' } as const
+        await tx.passUse.create({ data: { ...use, delta: -1 } })
+        const voucherProduct = await tx.product.create({
+          data: { ...base, kind: 'gift_voucher', name: 'Poukaz', vatRateBp: 0, voucherValueMinor: base.priceMinor },
+        })
+        const voucher = {
+          centreId: jih,
+          productId: voucherProduct.id,
+          purchaserProfileId: profileId,
+          faceValueMinor: base.priceMinor,
+          currency: 'CZK',
+        } as const
+        const hashed = await tx.giftVoucher.create({
+          data: { ...voucher, codeHash: 'round-trip-a', codeLast4: 'AAAA' },
+        })
+        const voided = await tx.giftVoucher.create({
+          data: { ...voucher, codeHash: 'round-trip-b', codeLast4: 'BBBB', voidedAt: new Date() },
+        })
+        const unprepared = await tx.giftVoucher.create({ data: voucher })
+        return { allowanceId: allowance.id, use, hashed: hashed.id, voided: voided.id, unprepared: unprepared.id }
+      })
+      const { id: snapshotId } = await exportCentre(jih)
+      const exported = await checksums(db, jih, { rekeyed: true })
+
+      // After the snapshot: spent uses, a voided voucher, a hash set.
+      await inCentre(db, jih, async (tx) => {
+        await tx.passUse.create({ data: { ...fx.use, delta: -3 } })
+        await tx.giftVoucher.update({ where: { id: fx.hashed }, data: { voidedAt: new Date() } })
+        await tx.giftVoucher.update({
+          where: { id: fx.unprepared },
+          data: { codeHash: 'round-trip-later', codeLast4: 'LATE' },
+        })
+      })
+      await suspend(db, jih)
+      expect((await restore(snapshotId)).status).toBe('completed')
+
+      const { audit_log_entry: _auditAfter, ...after } = await checksums(db, jih, { rekeyed: true })
+      const { audit_log_entry: _auditExported, ...before } = exported
+      expect(after).toEqual(before)
+      const rows = await inCentre(db, jih, async (tx) => ({
+        uses: await tx.passUse.findMany({ where: { allowanceId: fx.allowanceId }, select: { delta: true } }),
+        vouchers: await tx.giftVoucher.findMany({
+          where: { id: { in: [fx.hashed, fx.voided, fx.unprepared] } },
+          select: { codeHash: true, voidedAt: true },
+          orderBy: { id: 'asc' },
+        }),
+      }))
+      expect(rows).toEqual({
+        uses: [{ delta: -1 }],
+        vouchers: [
+          { codeHash: 'round-trip-a', voidedAt: null },
+          { codeHash: 'round-trip-b', voidedAt: expect.any(Date) },
+          { codeHash: null, voidedAt: null },
+        ],
+      })
       await reactivate(db, jih)
     })
   })

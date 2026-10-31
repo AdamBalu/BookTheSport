@@ -23,6 +23,8 @@ export interface PersonalDataInput {
   label: { firstName: string; lastName: string }
   /** The centre's default language, which an anonymised profile takes. */
   language: Language
+  /** The centre's, for what ends on a local date (a pass's last day). */
+  timezone: string
   now: Date
 }
 

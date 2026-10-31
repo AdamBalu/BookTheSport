@@ -143,9 +143,9 @@ export class PersonalDataExportService {
       select: { id: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
-    const { name, slug, defaultLanguage } = await tx.centre.findUniqueOrThrow({
+    const { name, slug, defaultLanguage, timezone } = await tx.centre.findUniqueOrThrow({
       where: { id: centre.id },
-      select: { name: true, slug: true, defaultLanguage: true },
+      select: { name: true, slug: true, defaultLanguage: true, timezone: true },
     })
     const input = {
       profileIds,
@@ -153,6 +153,7 @@ export class PersonalDataExportService {
       accountId: userAccountId,
       label: ANONYMISED_NAME[defaultLanguage],
       language: defaultLanguage,
+      timezone,
       now: new Date(),
     }
     const sections = emptySections()

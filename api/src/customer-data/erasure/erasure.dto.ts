@@ -17,6 +17,12 @@ export class AnonymiseCustomerDto {
   @NotRequired()
   @IsBoolean()
   acceptCredit?: boolean
+
+  /** The centre admin leaves a pass's value with nobody to use it; otherwise it refuses (passes design §9.2). */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  acceptPass?: boolean
 }
 
 /** What holds an erasure back at one centre, with the amounts from the server. */
@@ -30,6 +36,10 @@ class ErasureCountsDto {
   /** What the centre still owes this person as credit. */
   @ApiProperty({ type: 'integer' })
   creditMinor: number
+
+  /** What this person's usable passes still hold. */
+  @ApiProperty({ type: 'integer' })
+  passMinor: number
 
   @ApiProperty({ enum: Currency, enumName: 'Currency' })
   currency: Currency

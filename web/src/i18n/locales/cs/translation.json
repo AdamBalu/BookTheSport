@@ -114,7 +114,8 @@
         "upcoming": "Máte nadcházející rezervace (<n>{{bookings}}</n>). Nejdřív je zrušte.",
         "debt": "Máte nezaplacený poplatek <b>{{amount}}</b>. Domluvte se prosím s recepcí.",
         "credit": "Máte kredit <b>{{amount}}</b>. Nejdřív ho vyčerpejte, nebo se domluvte s recepcí.",
-        "pendingPayment": "Jedna z vašich plateb ještě probíhá. Počkejte, až doběhne."
+        "pendingPayment": "Jedna z vašich plateb ještě probíhá. Počkejte, až doběhne.",
+        "pass": "Na permanentce vám zbývá <b>{{amount}}</b>. Nejdřív ji vyčerpejte, nebo se domluvte s recepcí."
       },
       "blockedEverywhere": "Dokud to nevyřešíte, nesmažeme nic.",
       "login": {
@@ -994,7 +995,7 @@
     },
     "restore": {
       "title": "Obnovit ze zálohy · {{name}}",
-      "caption": "Data centra se nahradí stavem ze zvolené zálohy. Před obnovením vytvoříme automaticky zálohu současného stavu. Platby a doklady z doby po zvolené záloze ze systému zmizí, i když peníze už proběhly. Ostatních center se obnovení netýká.",
+      "caption": "Data centra se nahradí stavem ze zvolené zálohy. Před obnovením vytvoříme automaticky zálohu současného stavu. Platby, doklady, permanentky a poukazy z doby po zvolené záloze ze systému zmizí, i když peníze už proběhly. Ostatních center se obnovení netýká.",
       "list": "Zálohy",
       "when": "{{date}} · {{time}}",
       "detail": "{{kind}} · {{size}}",

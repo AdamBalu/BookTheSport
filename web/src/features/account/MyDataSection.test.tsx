@@ -166,6 +166,15 @@ describe('DeleteAccountDialog', () => {
     expect(await screen.findByText('My bookings page')).toBeInTheDocument()
   })
 
+  it('names what a pass still holds', async () => {
+    const { dialog } = await openDialog(
+      erasurePreview({ centres: [{ ...jihErasureCentre, passMinor: 180000, blockers: ['pass'] }] }),
+    )
+
+    expect(within(dialog).getByText(/Your pass still holds/)).toHaveTextContent('1,800')
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled()
+  })
+
   it('does its own arithmetic on nothing: figures without a blocker show no blocker', async () => {
     const { dialog } = await openDialog(
       erasurePreview({ centres: [{ ...jihErasureCentre, upcomingBookings: 3, debtMinor: 5000, blockers: [] }] }),

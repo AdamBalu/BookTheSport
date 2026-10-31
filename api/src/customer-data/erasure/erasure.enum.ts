@@ -4,6 +4,8 @@ export enum ErasureBlockerEnum {
   DEBT = 'debt',
   CREDIT = 'credit',
   PENDING_PAYMENT = 'pending_payment',
+  /** A usable pass whose account holds value (passes design §9.2). */
+  PASS = 'pass',
 }
 
 /** What happens to the shared login (design §2.4). Told to the customer only, never to a centre's staff (XC-3). */

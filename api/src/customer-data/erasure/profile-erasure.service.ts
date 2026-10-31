@@ -20,7 +20,7 @@ import { ErasureBlockerEnum } from './erasure.enum'
 type ErasureMode =
   | { kind: 'customer' }
   | { kind: 'everywhere' }
-  | { kind: 'staff'; acceptDebt: boolean; acceptCredit: boolean }
+  | { kind: 'staff'; acceptDebt: boolean; acceptCredit: boolean; acceptPass: boolean }
   | { kind: 'inactivity' }
   | { kind: 'resume' }
 
@@ -37,6 +37,7 @@ export interface ErasurePreview {
   upcomingBookings: number
   debtMinor: number
   creditMinor: number
+  passMinor: number
   currency: Currency
   blockers: ErasureBlockerEnum[]
   mergedProfiles: number
@@ -137,12 +138,13 @@ export class ProfileErasureService {
     if (profile.anonymisedAt !== null)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CUSTOMER_ANONYMISED, 'This customer was anonymised.')
     const subject = await this.subjectOf(tx, profile, now)
-    const { upcomingBookings, debtMinor, creditMinor, blockers } = await this.blockersOf(tx, subject)
+    const { upcomingBookings, debtMinor, creditMinor, passMinor, blockers } = await this.blockersOf(tx, subject)
     return {
       centreName: subject.centre.name,
       upcomingBookings,
       debtMinor,
       creditMinor,
+      passMinor,
       currency: subject.centre.currency,
       blockers,
       mergedProfiles: subject.input.profileIds.length - 1,
@@ -189,6 +191,7 @@ export class ProfileErasureService {
         accountId: profile.userAccountId,
         label: ANONYMISED_NAME[centre.defaultLanguage],
         language: centre.defaultLanguage,
+        timezone: centre.timezone,
         now,
       },
     }
@@ -203,13 +206,15 @@ export class ProfileErasureService {
       fromSteps.filter((step) => step.blocker === (blocker as string)).reduce((sum, step) => sum + step.count, 0)
     const upcomingBookings = countOf(ErasureBlockerEnum.UPCOMING_BOOKING)
     const creditMinor = countOf(ErasureBlockerEnum.CREDIT)
+    const passMinor = countOf(ErasureBlockerEnum.PASS)
     const blockers: ErasureBlockerEnum[] = [
       ...(upcomingBookings > 0 ? [ErasureBlockerEnum.UPCOMING_BOOKING] : []),
       ...(debtMinor > 0 ? [ErasureBlockerEnum.DEBT] : []),
       ...(creditMinor > 0 ? [ErasureBlockerEnum.CREDIT] : []),
       ...(countOf(ErasureBlockerEnum.PENDING_PAYMENT) > 0 ? [ErasureBlockerEnum.PENDING_PAYMENT] : []),
+      ...(passMinor > 0 ? [ErasureBlockerEnum.PASS] : []),
     ]
-    return { upcomingBookings, debtMinor, creditMinor, blockers }
+    return { upcomingBookings, debtMinor, creditMinor, passMinor, blockers }
   }
 
   /** §2.3.1: 409 `ERASURE_BLOCKED` with `[centreName, blocker]` by pair (ADR-0014). */
@@ -219,7 +224,8 @@ export class ProfileErasureService {
     const accepted = (blocker: ErasureBlockerEnum): boolean =>
       mode.kind === 'staff' &&
       ((mode.acceptDebt && blocker === ErasureBlockerEnum.DEBT) ||
-        (mode.acceptCredit && blocker === ErasureBlockerEnum.CREDIT))
+        (mode.acceptCredit && blocker === ErasureBlockerEnum.CREDIT) ||
+        (mode.acceptPass && blocker === ErasureBlockerEnum.PASS))
     const refusing = blockers.filter((blocker) => !accepted(blocker))
     if (refusing.length === 0) return
     throw new AppException(

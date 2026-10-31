@@ -20,6 +20,7 @@ import { centreUrl, inCentre } from '../utils/centre.utils'
 import { expectForeignCentre404, expectSignedIn, expectStaffProtected } from '../utils/security.utils'
 import { createSupportGrant, deleteSupportGrants } from '../utils/support.utils'
 import { moneyRows } from './money-fixtures'
+import { productRows } from './product-fixtures'
 
 const CUSTOMER = PEOPLE_IDS.jihCustomer
 const SEVER = CENTRE_IDS.sever
@@ -53,6 +54,10 @@ const PRESENT = {
 const SEVER_STRINGS = ['SeverCanaryName', 'sever.canary@example.sk', 'Sever canary note', '+421905000222']
 const OUTBOX_PAYLOAD = 'CanaryPayloadBody'
 const STAFF_NAMES = ['StaffCanaryFirst', 'StaffCanaryLast']
+/** What a voucher's row and a failed attempt hold that the copy must leave out; the last four are in (passes design §9.2). */
+const VOUCHER_HASH = 'canary-voucher-hash'
+const VOUCHER_LAST4 = 'W8RD'
+const ATTEMPT_IP_HASH = 'canary-attempt-ip-hash'
 
 type Row = Record<string, unknown>
 type CopyFile = Record<string, unknown> & { account: Row | null } & Record<
@@ -69,9 +74,13 @@ type CopyFile = Record<string, unknown> & { account: Row | null } & Record<
     | 'accessLog'
     | 'payments'
     | 'refunds'
-    | 'billingDocuments',
+    | 'billingDocuments'
+    | 'memberships'
+    | 'vouchers'
+    | 'discountCodesUsed',
     Row[]
   > & {
+    passes: (Row & { allowances: (Row & { uses: Row[] })[] })[]
     bookings: (Row & { events: Row[]; lines: Row[]; participantPersonIds: string[] })[]
     orders: (Row & { lines: Row[]; dueParts: Row[] })[]
     credit: (Row & { entries: Row[] })[]
@@ -102,6 +111,12 @@ const COPY_SECTIONS: Record<string, (file: CopyFile) => unknown[]> = {
   billing_document: (file) => file.billingDocuments,
   ledger_account: (file) => file.credit,
   ledger_entry: (file) => file.credit.flatMap((account) => account.entries),
+  product_pass: (file) => file.passes,
+  product_pass_allowance: (file) => file.passes.flatMap((pass) => pass.allowances),
+  product_pass_use: (file) => file.passes.flatMap((pass) => pass.allowances).flatMap((allowance) => allowance.uses),
+  product_membership: (file) => file.memberships,
+  product_gift_voucher: (file) => file.vouchers,
+  product_discount_code_redemption: (file) => file.discountCodesUsed,
   document: (file) => file.documents,
   audit_personal_data_access: (file) => file.accessLog,
   identity_user_account: (file) => (file.account ? [file.account] : []),
@@ -112,6 +127,7 @@ const OUTSIDE_THE_COPY = [
   'payment_part',
   'payment_gateway_event',
   'ledger_transaction',
+  'product_code_attempt',
   'audit_log_entry',
   'centre_support_grant',
   'identity_staff_member',
@@ -306,6 +322,18 @@ describe('Personal data export', () => {
         updatedBy: receptionAccount,
         note: PRESENT.refundNote,
       })
+      const { voucherIds } = await productRows(tx, {
+        profileId: CUSTOMER,
+        duplicateId: duplicate,
+        orderId: booked.orderId,
+        staffId: reception,
+        attemptIpHash: ATTEMPT_IP_HASH,
+      })
+      for (const [i, id] of voucherIds.entries())
+        await tx.giftVoucher.update({
+          where: { id },
+          data: { codeHash: `${VOUCHER_HASH}-${String(i)}`, codeLast4: VOUCHER_LAST4 },
+        })
 
       walkIn = await deskProfile(tx, { firstName: 'Vilém', lastName: 'Přepážka', phoneE164: '+420731000333' })
     })
@@ -393,6 +421,10 @@ describe('Personal data export', () => {
         'refunds',
         'billingDocuments',
         'credit',
+        'passes',
+        'memberships',
+        'vouchers',
+        'discountCodesUsed',
       ])
       expect(file.format).toBe('bookthesport.personal-data/1')
       expect(file.centre).toEqual({ name: expect.any(String), slug: 'jih' })
@@ -475,6 +507,8 @@ describe('Personal data export', () => {
         account,
         OUTBOX_PAYLOAD,
         qrToken,
+        VOUCHER_HASH,
+        ATTEMPT_IP_HASH,
       ])
         expect({ absent, present: text.includes(absent) }).toEqual({ absent, present: false })
     })

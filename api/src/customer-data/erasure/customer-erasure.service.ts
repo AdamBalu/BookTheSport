@@ -36,7 +36,12 @@ export class CustomerErasureService {
   async anonymise(customerId: string, body: AnonymiseCustomerDto): Promise<AnonymisedCustomerDto> {
     const centre = this.centres.get()
     if (!centre) throw new Error('An erasure needs a resolved centre (CentreScope required).')
-    const mode = { kind: 'staff', acceptDebt: body.acceptDebt, acceptCredit: body.acceptCredit ?? false } as const
+    const mode = {
+      kind: 'staff',
+      acceptDebt: body.acceptDebt,
+      acceptCredit: body.acceptCredit ?? false,
+      acceptPass: body.acceptPass ?? false,
+    } as const
     const { anonymisedAt, storageKeys, accountId } = await this.tenantDb.run(centre.id, async (tx) => {
       const erased = await this.erasure.erase(tx, customerId, mode, new Date())
       const profile = await tx.customerProfile.findUniqueOrThrow({

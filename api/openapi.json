@@ -27443,7 +27443,8 @@
           "upcoming_booking",
           "debt",
           "credit",
-          "pending_payment"
+          "pending_payment",
+          "pass"
         ]
       },
       "ErasureCentreDto": {
@@ -27456,6 +27457,9 @@
             "type": "integer"
           },
           "creditMinor": {
+            "type": "integer"
+          },
+          "passMinor": {
             "type": "integer"
           },
           "currency": {
@@ -27482,6 +27486,7 @@
           "upcomingBookings",
           "debtMinor",
           "creditMinor",
+          "passMinor",
           "currency",
           "blockers",
           "centreName",
@@ -27575,6 +27580,9 @@
           "creditMinor": {
             "type": "integer"
           },
+          "passMinor": {
+            "type": "integer"
+          },
           "currency": {
             "allOf": [
               {
@@ -27599,6 +27607,7 @@
           "upcomingBookings",
           "debtMinor",
           "creditMinor",
+          "passMinor",
           "currency",
           "blockers",
           "mergedProfiles",
@@ -27612,6 +27621,9 @@
             "type": "boolean"
           },
           "acceptCredit": {
+            "type": "boolean"
+          },
+          "acceptPass": {
             "type": "boolean"
           }
         },
