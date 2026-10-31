@@ -61,6 +61,8 @@ export const PriceTable = styled(DataTable)(({ theme }) => ({
   '& th.num, & td.num': { textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
   '& td .muted': { color: theme.vars.palette.text.secondary },
   '& td .price': { fontWeight: tokens.type.label.weight },
+  // The frame scrolls, so on a phone a price keeps its whole width instead of being squeezed under its group's name.
+  '& td .MuiInputBase-root': { minWidth: mockupTokens.hoursEditor.cellMinWidth },
 }))
 
 // Mockup .row between: a card's title and its text action.
