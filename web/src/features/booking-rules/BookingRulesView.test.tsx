@@ -228,7 +228,7 @@ describe('BookingRulesView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove tier 2 (12 h)' }))
     expect(threshold(2)).toHaveFocus()
-    expect(threshold(2)).toHaveValue('6 h')
+    expect(threshold(2)).toHaveValue('6')
     await waitFor(() => {
       expect(store.saved).toHaveLength(1)
     })
@@ -285,16 +285,82 @@ describe('BookingRulesView', () => {
     )
   })
 
-  it('keeps what the client refuses inline and unsaved: a deposit of 0 while on, a unit of another field', async () => {
+  it('keeps what the client refuses inline and unsaved: a deposit of 0 while on, a value out of range', async () => {
     const { user, store } = renderRules()
     await page()
 
     await retype(user, cell('Deposit'), '0')
     expect(await screen.findByText('A rule that is on needs a deposit above zero.')).toBeInTheDocument()
-    await retype(user, cell('Hold time'), '10 h')
+    await retype(user, cell('Hold time'), '61')
     expect(await screen.findByText('Enter 5 to 60 minutes.')).toBeInTheDocument()
     expect(cell('Hold time')).toHaveAttribute('aria-invalid', 'true')
     expect(store.saved).toHaveLength(0)
+  })
+
+  describe('a number cell keeps letters out', () => {
+    const LEAD = 'Reminder, hours before the start'
+
+    it('edits the bare number and types only digits: "24 h" is 24', async () => {
+      const { user, store } = renderRules()
+      await page()
+
+      const lead = cell(LEAD)
+      expect(lead).toHaveAttribute('inputmode', 'numeric')
+      await user.click(lead)
+      expect(lead).toHaveValue('24')
+      await user.clear(lead)
+      await user.keyboard('36 h')
+      expect(lead).toHaveValue('36')
+      await user.tab()
+
+      expect(lead).toHaveValue('36 h')
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(1)
+      })
+      expect(store.saved[0]).toMatchObject({ reminderLeadHours: 36 })
+    })
+
+    it('keeps the digits of a paste: "24 h před začátkem" is 24', async () => {
+      const { user } = renderRules()
+      await page()
+
+      const lead = cell(LEAD)
+      await user.click(lead)
+      await user.clear(lead)
+      await user.paste('24 h před začátkem')
+
+      expect(lead).toHaveValue('24')
+    })
+
+    it('ignores a letter typed or pasted over the selection, and takes no error for it', async () => {
+      const { user, store } = renderRules()
+      await page()
+
+      const lead = cell(LEAD)
+      await user.click(lead)
+      await user.keyboard('{Control>}a{/Control}x')
+      expect(lead).toHaveValue('24')
+      await user.keyboard('{Control>}a{/Control}')
+      await user.paste('abc')
+      expect(lead).toHaveValue('24')
+      await user.tab()
+
+      expect(lead).toHaveValue('24 h')
+      expect(lead).toHaveAttribute('aria-invalid', 'false')
+      expect(store.saved).toHaveLength(0)
+    })
+
+    it('keeps the decimal sign of a percentage or an amount, and no minus sign', async () => {
+      const { user } = renderRules()
+      await page()
+
+      const deposit = cell('Deposit')
+      expect(deposit).toHaveAttribute('inputmode', 'decimal')
+      await user.click(deposit)
+      await user.clear(deposit)
+      await user.keyboard('-12,50 Kč')
+      expect(deposit).toHaveValue('12,50')
+    })
   })
 
   describe('the reminder card (G-N1)', () => {
@@ -332,23 +398,20 @@ describe('BookingRulesView', () => {
       expect(store.saved[0]).toMatchObject({ reminderLeadHours: hours, holdMinutes: jihRules([], []).holdMinutes })
     })
 
-    it.each(['169', '12,5', '10 min'])(
-      'refuses %s with the X, unsaved, and the X returns to the field',
-      async (typed) => {
-        const { user, store } = renderRules()
-        await page()
+    it.each(['169', '500'])('refuses %s with the X, unsaved, and the X returns to the field', async (typed) => {
+      const { user, store } = renderRules()
+      await page()
 
-        await retype(user, cell(LEAD), typed)
+      await retype(user, cell(LEAD), typed)
 
-        const fix = await screen.findByRole('button', { name: FIX })
-        expect(statusOf(cell(LEAD))).toHaveTextContent('Enter 0 to 168 hours.')
-        expect(cell(LEAD)).toHaveAttribute('aria-invalid', 'true')
-        expect(store.saved).toHaveLength(0)
+      const fix = await screen.findByRole('button', { name: FIX })
+      expect(statusOf(cell(LEAD))).toHaveTextContent('Enter 0 to 168 hours.')
+      expect(cell(LEAD)).toHaveAttribute('aria-invalid', 'true')
+      expect(store.saved).toHaveLength(0)
 
-        await user.click(fix)
-        expect(cell(LEAD)).toHaveFocus()
-      },
-    )
+      await user.click(fix)
+      expect(cell(LEAD)).toHaveFocus()
+    })
 
     it('clears the X once the value is valid again', async () => {
       const { user, store } = renderRules()

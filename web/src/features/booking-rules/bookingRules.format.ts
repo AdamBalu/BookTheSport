@@ -2,6 +2,7 @@ import { currencySymbol, formatMoney } from 'src/utils/money'
 import { BASIS_POINTS_PER_PERCENT, formatPercent } from 'src/utils/percent'
 
 import type { FeeKind, TimeUnit } from 'src/api/model'
+import type { NumberKind } from 'src/utils/numberInput'
 
 const MINOR_PER_MAJOR = 100
 // A percentage fee is in basis points, at most 100 %.
@@ -63,7 +64,7 @@ export const parseAmount = (text: string, locale: string, currency: string) => {
 
 export const thresholdMinutes = (beforeStart: number, unit: TimeUnit) => beforeStart * MINUTES[unit]
 
-export type Codec = { parse: (text: string) => number | null; format: (value: number) => string }
+export type Codec = { kind: NumberKind; parse: (text: string) => number | null; format: (value: number) => string }
 
 type CodecSource = {
   locale: string
@@ -76,19 +77,21 @@ type CodecSource = {
 // How each rules cell reads and writes its number: a count in its unit, a percentage or an amount.
 export const rulesCodecs = ({ locale, currency, suffixes, unitText }: CodecSource) => {
   const unit = (of: TimeUnit): Codec => ({
+    kind: 'whole',
     parse: (text) => parseWhole(text, suffixes[of]),
     format: (value) => unitText(of, value),
   })
   const money: Codec = {
+    kind: 'decimal',
     parse: (text) => parseAmount(text, locale, currency),
     format: (minor) => formatMoney(minor, currency, locale),
   }
-  const percent: Codec = { parse: parsePercent, format: (value) => formatPercent(value, locale) }
+  const percent: Codec = { kind: 'decimal', parse: parsePercent, format: (value) => formatPercent(value, locale) }
   return {
     minutes: unit('minutes'),
     hours: unit('hours'),
     days: unit('days'),
-    count: { parse: (text: string) => parseWhole(text), format: String } satisfies Codec,
+    count: { kind: 'whole', parse: (text: string) => parseWhole(text), format: String } satisfies Codec,
     money,
     threshold: unit,
     fee: (feeKind: FeeKind): Codec => (feeKind === 'percent' ? percent : money),

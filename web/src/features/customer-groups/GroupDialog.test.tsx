@@ -98,6 +98,19 @@ describe('GroupDialog', () => {
     ])
   })
 
+  it('keeps letters out of the months, whose unit sits in the field', async () => {
+    const { user } = renderGroups()
+    await user.click(await screen.findByRole('button', { name: 'New group' }))
+    await pickKind(user, 'Months from joining')
+    const months = dialog().getByLabelText('Number of months')
+    await user.type(months, '12 m')
+    expect(months).toHaveValue('12')
+    await user.clear(months)
+    await user.click(months)
+    await user.paste('6 months')
+    expect(months).toHaveValue('6')
+  })
+
   it('shows the validation copy and sends nothing for an invalid form', async () => {
     const { user, store } = renderGroups()
     await user.click(await screen.findByRole('button', { name: 'New group' }))

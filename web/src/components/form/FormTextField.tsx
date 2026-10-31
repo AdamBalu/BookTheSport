@@ -3,6 +3,8 @@ import { type Control, Controller, type FieldPath, type FieldValues } from 'reac
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { barNonNumberInput, editedNumber, type NumberKind } from 'src/utils/numberInput'
+
 import { Count, ErrorText, Field, Footer, Input, Label, Unit } from './FormTextField.styles'
 
 import type { HTMLInputTypeAttribute, ReactNode } from 'react'
@@ -54,6 +56,14 @@ export const FormTextField = <T extends FieldValues>({
   const { t, i18n } = useTranslation()
   const id = useId()
   const count = new Intl.NumberFormat(i18n.language)
+  // A number with its unit in the field takes nothing but the number.
+  const numberKind: NumberKind | undefined = unit
+    ? inputMode === 'numeric'
+      ? 'whole'
+      : inputMode === 'decimal'
+        ? 'decimal'
+        : undefined
+    : undefined
   return (
     <Controller
       name={name}
@@ -72,8 +82,9 @@ export const FormTextField = <T extends FieldValues>({
             <Input
               {...field}
               onChange={(event) => {
-                field.onChange(event)
-                onChange?.(event.target.value)
+                const next = numberKind ? editedNumber(event.target.value, value, numberKind) : event.target.value
+                field.onChange(next)
+                onChange?.(next)
               }}
               value={value}
               id={id}
@@ -90,6 +101,7 @@ export const FormTextField = <T extends FieldValues>({
               placeholder={placeholder}
               inputProps={{
                 inputMode,
+                onBeforeInput: numberKind && barNonNumberInput(numberKind),
                 'aria-describedby': describedBy,
                 'aria-invalid': error !== undefined || invalid,
               }}

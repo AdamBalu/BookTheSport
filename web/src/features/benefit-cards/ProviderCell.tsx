@@ -5,6 +5,7 @@ import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
+import { bareNumberOnFocus, barNonNumberInput, editedNumber, numberInputMode } from 'src/utils/numberInput'
 
 import { RefusedValue } from './refusedValue'
 
@@ -24,6 +25,8 @@ type ProviderCellProps<V> = {
   cell?: typeof CellInput
   place?: FieldSavePlace
   placeholder?: string
+  // A whole number with its unit (the coverage's minutes): edited bare and takes nothing but the number.
+  wholeNumber?: boolean
 }
 
 // One cell of a provider's card that saves on its own (D5): on blur or Enter, with its status inside it (or beside it, for a name that fills it). A value the
@@ -38,6 +41,7 @@ export const ProviderCell = <V,>({
   cell: Cell = CellInput,
   place = 'cell',
   placeholder,
+  wholeNumber = false,
 }: ProviderCellProps<V>) => {
   const [text, setText] = useState(initial)
   const input = useRef<HTMLInputElement>(null)
@@ -67,13 +71,15 @@ export const ProviderCell = <V,>({
         placeholder={placeholder}
         error={invalid}
         onChange={(event) => {
-          setText(event.target.value)
+          setText(wholeNumber ? editedNumber(event.target.value, text, 'whole') : event.target.value)
         }}
+        onFocus={wholeNumber ? bareNumberOnFocus('whole', setText) : undefined}
         onBlur={commit}
         inputProps={{
           'aria-label': label,
           'aria-invalid': invalid,
           autoComplete: 'off',
+          ...(wholeNumber && { inputMode: numberInputMode('whole'), onBeforeInput: barNonNumberInput('whole') }),
           onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
