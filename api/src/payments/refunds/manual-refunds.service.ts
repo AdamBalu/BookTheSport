@@ -115,18 +115,18 @@ export class ManualRefundsService {
       updatedBy: staff.userAccountId,
       now: new Date(),
     }
+    const facts = {
+      amountMinor: refund.amountMinor,
+      target: refund.target,
+      tender: refund.tender,
+      reason: refund.reason,
+      hasNote: refund.note !== null,
+    }
     await this.audit.record(tx, {
       entityType: 'Refund',
       entityId: refundId,
-      oldValues: { status: refund.status },
-      newValues: {
-        status: outcome,
-        amountMinor: refund.amountMinor,
-        target: refund.target,
-        tender: refund.tender,
-        reason: refund.reason,
-        hasNote: refund.note !== null,
-      },
+      oldValues: { status: refund.status, ...facts },
+      newValues: { status: outcome, ...facts },
       anchors: { customerProfileId: refund.order.customerProfileId },
     })
     const resolved =
