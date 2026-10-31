@@ -45,7 +45,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] "Přihlásit se" goes to the centre-styled Keycloak page. Try a wrong password, then the right one.
 - [ ] As `test-claimer`, signing in asks you to link the existing desk profile.
 - [ ] Profile shows name, phone and language, and editing saves with a toast. "← Domů" returns to the home page.
-- [ ] As `test-customer`, Profile shows "Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". Reminder e-mails are not live yet.
+- [ ] As `test-customer`, Profile shows "Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail exists, but the job that queues it doesn't run on this copy yet.
 - [ ] Signing out, then opening `/profile`, goes back to sign-in.
 
 ### Staff area (`/admin`, as `test-centre-admin` with the app code)
@@ -197,6 +197,23 @@ A real tablet needs https for its camera, and the live copy runs on http. On thi
 - [ ] **Camera refused:** block the camera in the browser and reload. "Kamera nefunguje · Zavolejte prosím recepci".
 - [ ] **Disconnected:** "Odpojit" in the rules, then scan. "Tento tablet není spárovaný.", with "Přihlášení personálu" leading to the staff sign-in and Check-in to pair again.
 
+### E-mails (Mailpit, `http://127.0.0.1:8025`)
+
+Every e-mail lands in Mailpit, and none leaves this computer. It should appear within about a minute of its cause. `cd api && npm run seed` queues the stories below again, so you can repeat them. Mailpit also keeps other test runs' e-mails: search by the address.
+
+- [ ] **Confirmation in Czech:** `eva.svobodova@example.com`, "Rezervace potvrzena: Padel", tomorrow 18:00, from "Sportcentrum Jih". Check Jih's colours, the QR code, "Cena 300 Kč · zaplatíte na recepci" and the attached `.ics`. "Moje rezervace" opens the live copy.
+- [ ] **Confirmation in English:** `john.smith@example.com`, "Booking confirmed: Padel", in Jih's look.
+- [ ] **Another centre:** `test-customer@example.com`, "Booking confirmed: Tennis", from "Sportcentrum Sever", in English, with Sever's yellow and the price in EUR.
+- [ ] **Closure:** "Kurt bude zavřený: Squash" to `martin.kratky@example.com` and `test-customer-trusted@example.com`.
+- [ ] **No address:** the walk-in Petr Novák has a booking tomorrow at 19:00 and no e-mail, so nothing arrives for him.
+- [ ] **Reminders:** Jih reminds 24 hours ahead, so after 18:00 today Eva gets "Připomínka: Padel" and John gets "Reminder: Padel". Each gets one.
+- [ ] **Reminder settings:** as `test-centre-admin` with the app code, Pravidla rezervací → "Poslat připomínku" takes 0 to 168 hours and saves by itself; 0 turns reminders off, and 169 shows "Zadejte 0 až 168 hodin." As `test-customer`, Profile has the "Připomenutí … h před rezervací" switch, hidden when the centre has set 0.
+- [ ] **Cancelled:** as `test-customer`, cancel a booking in "Moje rezervace". "Rezervace zrušena" arrives at `test-customer@example.com`.
+- [ ] **Moved:** as `test-reception` with the app code, move Eva's Padel booking in the calendar. "Rezervace přesunuta" shows "Nově" and "Původně", and its QR code is unchanged.
+- [ ] **Watch:** as `test-customer-trusted`, cancel the Squash evening two days from now. `test-customer-watch@example.com` gets an e-mail saying the time is free, and its link opens that day.
+
+Not automatic on this copy yet: "Rezervace vypršela" and the student status reminder. The jobs that queue them (`booking-holds-expire`, `student-status-expiry`) aren't scheduled here, so ask me to run them. An abandoned hold still shows the time as free once it runs out. `booking-complete` isn't scheduled either, so a booking whose time has passed stays as it was.
+
 ### Platform console (`http://platform.localhost:4173`, as `test-platform-admin` with the app code)
 
 - [ ] List of centres, suspend and reactivate a centre, create a centre.
@@ -215,5 +232,6 @@ A real tablet needs https for its camera, and the live copy runs on http. On thi
 
 - Tell me what you did and what you expected; a screenshot helps.
 - "Centre not found" means you opened plain `localhost`. Use `jih.localhost`.
+- If no e-mail arrives at all, the job that sends them may have stopped. Tell me and I'll restart it.
 - If you're signed out unexpectedly after I restart Keycloak, sign in again. That is expected in dev.
 - The "?" test-account list on the Keycloak sign-in pages is built from §1. When §1's accounts or keys change, update that list with it: run `npm run keycloak-theme` in `web/` and commit `keycloak/themes/bookthesport/login/bts-test-accounts.ftl` (a web test fails until you do).

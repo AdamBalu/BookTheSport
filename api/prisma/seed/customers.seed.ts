@@ -35,17 +35,25 @@ export interface DeskProfile {
   lastName: string
   phoneE164: string | null
   email: string | null
+  language: Language
 }
 
-export const desk = (id: string, name: string, phoneE164: string | null, email: string | null = null): DeskProfile => {
+export const desk = (
+  id: string,
+  name: string,
+  phoneE164: string | null,
+  email: string | null = null,
+  language: Language = Language.cs,
+): DeskProfile => {
   const [firstName = '', lastName = ''] = name.split(' ')
-  return { id, firstName, lastName, phoneE164, email }
+  return { id, firstName, lastName, phoneE164, email, language }
 }
 
 /**
  * The desk profiles of design §10.1 (no account): 12 of the Novák family, beside test-customer "Jana Nováková" and the
  * walk-in "Petr Novák" (14 in all, 7 Novák / 7 Nováková), and Tomáš Černý. Only Petr, Jiří and Marta have "777 123" in
- * their phone; no phone is shared except Tomáš Černý's with test-customer-dup (the one duplicate pair).
+ * their phone; no phone is shared except Tomáš Černý's with test-customer-dup (the one duplicate pair). John Smith is
+ * the e-mail scenarios' English customer (notifications design §9).
  */
 const DESK_PROFILES: readonly DeskProfile[] = [
   desk(C.jiriNovak, 'Jiří Novák', '+420777123789'),
@@ -61,6 +69,7 @@ const DESK_PROFILES: readonly DeskProfile[] = [
   desk(C.petraNovakova, 'Petra Nováková', '+420602311411'),
   desk(C.lucieNovakova, 'Lucie Nováková', '+420602311412'),
   desk(C.tomasCernyDesk, 'Tomáš Černý', '+420731222333'),
+  desk(P.johnSmith, 'John Smith', '+420604500701', 'john.smith@example.com', Language.en),
 ]
 
 /** Every seeded jih profile: un-merged and un-blocked on each run (the block of Petr Dvořák is then written again). */
@@ -251,7 +260,7 @@ export async function seedDeskProfile(tx: Tx, centreId: string, profile: DeskPro
     emailNormalized: profile.email,
     phoneE164: profile.phoneE164,
     phoneRaw: profile.phoneE164 === null ? null : formatPhone(profile.phoneE164),
-    language: Language.cs,
+    language: profile.language,
   }
   await tx.customerProfile.upsert({
     where: { id: profile.id },

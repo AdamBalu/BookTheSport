@@ -104,6 +104,7 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T3: "taken" for a watch's window uses `blocksTime` (`booking_no_overlap`'s predicate minus stale holds), as the code comment on that function says every insert path does: a stale hold no longer blocks the time, so it should not stop the e-mail.
 - T7: the out-of-range reminder is G-N1's X with the tooltip, not the line under the row the other rule cells use. `AutosaveCell` takes that form when it is given no `errorId`, so the hold, tier and late-cancel cells are unchanged. The cell reads "48", "48 h" and "48 h před začátkem" in either language, through the `hoursBefore` unit.
 - T7: the profile toggle saves through `PATCH /me/profile` in a mutation scope of its own, with `useImmediateSetting`, like language and marketing.
+- T5: the stories play on Padel Kurt 1 and 2 at jih (no seeded list, no other seeded booking; 300 Kč an hour through `unlistedHourlyMinor`) and Court 1 at sever (its published list). The walk-in has 19:00 on Kurt 1, so all stories start tomorrow and no court is one of the sold-out days'. `scripts/notifications-loop.mjs` refuses `ENV` stage or production and any `SMTP_HOST` other than a local one, and a failed task never stops the next round. It runs ts-node in transpile-only mode (a round takes about 5 s), and `-- --built` runs `dist/cron/*.js`.
 
 ### Deviations
 
@@ -128,6 +129,9 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T7, strict, D3: the confirmed page says "posíláme", not the drawn "poslali", because the worker sends within a minute.
 - T7, strict, orchestrator decision 3: the G-N1 caption is only "Připomínky si každý může vypnout v profilu." The drawing's "0 = bez připomínky." and its "Zákazník" are gone.
 - T7: the evidence used the Playwright fallback, not `agent-browser` (dev-environment caveat), on an own api and Vite. The watch notes and the closure caption were checked by component tests only: no sold-out day or closure was made on the shared database.
+- T5, beyond §9, so that a first run cannot flood Mailpit. (1) The seed ends as `skipped` / `too_late` every other `pending` or `sending` row in every centre that is older than 5 minutes, because §2.3's 48 h cut-off passes QE rows younger than that; the 5 minutes spare a row someone is checking right now. (2) It writes a `skipped` / `too_late` `booking_reminder` row for every other confirmed booking starting within 168 h (134 on a fresh seed), because the seed dates its bookings a day back, so the first sweep would remind them all. Only Eva and John stay due, which is §9's table, and each run rewrites these rows.
+- T5, against §9 and the brief: the loop runs `booking-reminders` and `notifications-send` only, both every 30 s as §11 says. Neither the design nor the plan gives it `booking-holds-expire`, `booking-complete` or `student-status-expiry`, so those stay unscheduled on the live copy, and §9's expired e-mail needed one manual `booking-holds-expire` in the evidence.
+- T5: `PEOPLE_IDS.johnSmith` is written by `customers.seed.ts`, so `tenancy-invariants.e2e-spec.ts` excludes him from its list of the identity seed's profiles, as it does Eva. The e-mails of Eva and Martin are set in `notifications.seed.ts`, not `customers.seed.ts` (§11), because neither profile is written there.
 
 ### Tradeoffs
 
@@ -137,6 +141,7 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T2: **until T3 registers its sources, a worker run ends every young row of a real kind as `failed` / `no_source`, for good.** Nothing schedules it yet (P8), and nobody should run `notifications-send` on the shared or live database before T3 lands.
 - T3: every kind on the row's list now has a source, so that warning no longer applies to them. `payment_receipt`, `refund_issued`, `credit_expiry_warning` and `membership_expiry` still end `no_source`, as §5.4 intends; none has a writer yet.
 - T3: the fonts are the centre's first family plus `system-ui`, with no web font loaded (§2.5), so most mail apps show the system font, not the Manrope of the drawings. The layout, spacing and colours match the frames at 390 and 600 px.
+- T5: after a seed, the seeded bookings other than Eva's and John's never get a reminder, `test-customer`'s included, so a reminder check on those needs a booking of its own. A booking starting more than 168 h after the seed can still get one when its window arrives, if nobody reseeds. Starting the loop without a seed first skips this protection, so the order is seed, then loop.
 
 ### Open questions
 

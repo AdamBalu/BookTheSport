@@ -14,9 +14,11 @@ import { asApp as asAppIn, inCentre, OwnerTx } from '../utils/centre.utils'
 
 /**
  * The customer profiles identities.seed.ts writes, keyed by their PEOPLE_IDS name, with the account each one links
- * (null = no account). Eva Svobodová is the pricing seed's, so she is not here.
+ * (null = no account). Eva Svobodová is the pricing seed's and John Smith the customers seed's, so they are not here.
  */
-const IDENTITY_PROFILES: Readonly<Record<Exclude<keyof typeof PEOPLE_IDS, 'evaSvobodova'>, TestUsername | null>> = {
+const IDENTITY_PROFILES: Readonly<
+  Record<Exclude<keyof typeof PEOPLE_IDS, 'evaSvobodova' | 'johnSmith'>, TestUsername | null>
+> = {
   jihCustomer: 'test-customer',
   severCustomer: 'test-customer',
   jihTrusted: 'test-customer-trusted',

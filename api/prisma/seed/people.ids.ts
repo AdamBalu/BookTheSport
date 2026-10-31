@@ -21,6 +21,8 @@ export const PEOPLE_IDS = {
   jihBlocked: 'c2000000-0000-4000-8000-000000000107',
   jihDup: 'c2000000-0000-4000-8000-000000000108',
   severBlocked: 'c2000000-0000-4000-8000-000000000109',
+  // notifications design §9: the English desk customer of the e-mail scenarios (written by `customers.seed.ts`).
+  johnSmith: 'c2000000-0000-4000-8000-000000000205',
 } as const
 
 /**
@@ -91,4 +93,12 @@ export const CHECK_IN_IDS = {
 /** Fixed ids of the student-status seed (written by `student-status.seed.ts`). */
 export const STUDENT_STATUS_IDS = {
   lucieKralova: 'c2000000-0000-4000-8000-000000000601',
+} as const
+
+/** Fixed ids of the e-mail scenarios' bookings (notifications design §9, written by `notifications.seed.ts`). */
+export const NOTIFICATION_IDS = {
+  eva: 'bec20000-0000-4000-8000-000000000001',
+  john: 'bec20000-0000-4000-8000-000000000002',
+  walkIn: 'bec20000-0000-4000-8000-000000000003',
+  sever: 'bec20000-0000-4000-8000-000000000004',
 } as const

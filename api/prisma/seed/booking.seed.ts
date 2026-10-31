@@ -70,6 +70,8 @@ const BOOKING_IDS = {
   dstSaturday: id(1, 16),
   dstSunday: id(1, 17),
 } as const
+/** The order of the stale hold: the notifications seed clears its `booking_expired` row, so the sweep writes it again. */
+export const staleHoldOrderId = orderIdOf(BOOKING_IDS.trustedStaleHold)
 const WATCH_IDS = { customer: id(3, 1), watch: id(3, 2) } as const
 /** jih's seeded cancellation policy: the current version after every run. */
 const JIH_POLICY_ID = id(4, 1)
