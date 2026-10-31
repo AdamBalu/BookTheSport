@@ -523,6 +523,19 @@ describe('BenefitReportController', () => {
       expect(await csvRows('2026-08')).toEqual(['2026-08-03;10:00;Squash;Kurt 4;"\'=SUM(A1)";2;60;0,00'])
     })
 
+    it('reads an imported line as the total, and a fee on it never (data migration design §7.3)', async () => {
+      await visit({
+        providerId: multiSport,
+        at: jihAt('2025-11-03', '10:00'),
+        lines: [
+          { kind: OrderLineKind.imported, amountMinor: 40_000 },
+          { kind: OrderLineKind.cancellation_fee, amountMinor: 9_900 },
+        ],
+        confirmed: full,
+      })
+      expect(await csvRows('2025-11')).toEqual(['2025-11-03;10:00;Squash;Kurt 4;MultiSport;2;60;100,00'])
+    })
+
     describe('toVisitsCsv', () => {
       const row = (over: Partial<VisitRow> = {}): VisitRow => ({
         date: '2026-10-31',

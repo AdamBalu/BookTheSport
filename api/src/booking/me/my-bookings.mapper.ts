@@ -7,7 +7,7 @@ import { currentPriceLines, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sal
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
-import { BookingStatusValue, effectiveStatus } from '../bookings/booking-status'
+import { BookingStatusValue, effectiveStatus, payableMinorOf } from '../bookings/booking-status'
 import { BookingBenefitDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
@@ -41,6 +41,7 @@ export const MY_BOOKING_SUMMARY_SELECT = {
   ...BOOKING_WHEN_SELECT,
   status: true,
   holdExpiresAt: true,
+  origin: true,
   payLater: true,
   orderId: true,
   orderLines: { select: { kind: true, amountMinor: true, revision: true }, orderBy: { id: 'asc' } },
@@ -112,6 +113,7 @@ const LINE_KINDS: Partial<Record<OrderLineKind, BookingLineKindEnum>> = {
   court_time: BookingLineKindEnum.COURT_TIME,
   surcharge: BookingLineKindEnum.SURCHARGE,
   add_on: BookingLineKindEnum.ADD_ON,
+  imported: BookingLineKindEnum.IMPORTED,
   cancellation_fee: BookingLineKindEnum.CANCELLATION_FEE,
   no_show_fee: BookingLineKindEnum.NO_SHOW_FEE,
 }
@@ -244,13 +246,14 @@ export class MyBookingsMapper {
     // Σ every revision's price lines and their reversals = the current revision's (reception-calendar design §7.2).
     const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
     const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
-    const settledMinor = Math.min(settled, totalMinor)
+    const payableMinor = payableMinorOf(row, totalMinor)
+    const settledMinor = Math.min(settled, payableMinor)
     // The booking's own fees less what it settled, as `addFee` writes the fee part (review of 2c02407, HIGH): never
     // the order's fee parts, which a multi-court order shares between its courts.
     const feeOutstandingMinor = Math.max(0, sum(fees) - settled)
     return {
       totalMinor,
-      payment: paymentOf(totalMinor, settledMinor, row.payLater, endedOutstandingMinor),
+      payment: paymentOf(payableMinor, settledMinor, row.payLater, endedOutstandingMinor),
       fee: fees.length === 0 ? null : { amountMinor: sum(fees), outstandingMinor: feeOutstandingMinor },
     }
   }

@@ -476,6 +476,7 @@ describe('CalendarController', () => {
         resources: [K1, K2, K3, K4, K5, K6].map((id, i) => resource(id, `Kurt ${String(i + 1)}`)),
         bookings: [
           block(ids.history, K5, '07:00', '08:00', {
+            payment: { state: 'paid', outstandingMinor: 0 },
             status: 'completed',
             origin: 'imported_history',
             attention: null,

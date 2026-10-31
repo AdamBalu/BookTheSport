@@ -5,7 +5,7 @@ import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { InstantRange, LocalDate, ResourceDayAvailability } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
-import { effectiveStatus } from '../bookings/booking-status'
+import { effectiveStatus, payableMinorOf } from '../bookings/booking-status'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { SURFACES } from '../bookings/bookings.mapper'
 import { deskMinutes } from '../desk/desk-rules'
@@ -267,7 +267,7 @@ export class CalendarMapper {
     const day: AttentionDay | null =
       extra.availability.find((r) => r.resourceId === row.resourceId && r.date === date) ?? null
     const totalMinor = row.orderLines.reduce((total, line) => total + line.amountMinor, 0)
-    const payment = paymentOf(totalMinor, extra.settled.get(row.id) ?? 0)
+    const payment = paymentOf(payableMinorOf(row, totalMinor), extra.settled.get(row.id) ?? 0)
     const use = extra.uses.get(row.id)
     const pendingBenefit = use?.cardsUsed === null
     const attention = attentionOf(row, day, payment.outstandingMinor, pendingBenefit, extra.now)

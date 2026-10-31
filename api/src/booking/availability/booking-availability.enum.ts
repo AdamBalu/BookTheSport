@@ -47,11 +47,15 @@ export enum WatchPartEnum {
   EVENING = 'evening',
 }
 
-/** A line of a booking's price (pricing design §6.4); T5 writes the fee kinds on a cancellation or a no-show. */
+/**
+ * A line of a booking's price (pricing design §6.4); T5 writes the fee kinds on a cancellation or a no-show, an import
+ * the source's amount as one line (data migration design §7.3).
+ */
 export enum BookingLineKindEnum {
   COURT_TIME = 'court_time',
   SURCHARGE = 'surcharge',
   ADD_ON = 'add_on',
+  IMPORTED = 'imported',
   CANCELLATION_FEE = 'cancellation_fee',
   NO_SHOW_FEE = 'no_show_fee',
 }

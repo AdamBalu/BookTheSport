@@ -213,6 +213,7 @@ describe('CustomerBookingsReader', () => {
               payLater: false,
             },
             feeRateBp: 5000,
+            label: null,
           },
           {
             orderId: expect.any(String),
@@ -229,6 +230,7 @@ describe('CustomerBookingsReader', () => {
               payLater: false,
             },
             feeRateBp: null,
+            label: null,
           },
         ],
       })

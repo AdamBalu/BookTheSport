@@ -23,6 +23,15 @@ export function effectiveStatus(row: StatusRow, now: Date): BookingStatusValue {
   return row.status === 'held' && row.holdExpiresAt !== null && row.holdExpiresAt <= now ? 'expired' : row.status
 }
 
+/**
+ * What a booking's price asks of the ledger: its total, except imported history, which carries no money (data migration
+ * design §7.1, §7.3). Its source amount is shown and never reads as owed, or a played booking would be a debt on opening
+ * day.
+ */
+export function payableMinorOf(row: { origin: BookingOriginValue }, totalMinor: number): number {
+  return row.origin === 'imported_history' ? 0 : totalMinor
+}
+
 /** Whether a booking no longer takes place: its money is read from the ledger, not from its total (payments design §2.2). */
 export function isEnded(row: StatusRow, now: Date): boolean {
   return (ENDED_STATUSES as readonly BookingStatusValue[]).includes(effectiveStatus(row, now))

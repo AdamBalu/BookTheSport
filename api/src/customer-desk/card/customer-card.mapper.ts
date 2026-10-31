@@ -232,6 +232,7 @@ export class CustomerCardMapper {
           dueAt: item.dueAt,
           booking: item.booking,
           feeRateBp: item.feeRateBp,
+          label: item.label,
         })),
       },
       limit: summary.limit,

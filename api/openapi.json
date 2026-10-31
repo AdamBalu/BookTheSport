@@ -13717,6 +13717,7 @@
           "court_time",
           "surcharge",
           "add_on",
+          "imported",
           "cancellation_fee",
           "no_show_fee"
         ]
@@ -23706,6 +23707,10 @@
           "feeRateBp": {
             "type": "integer",
             "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -23716,7 +23721,8 @@
           "outstandingMinor",
           "dueAt",
           "booking",
-          "feeRateBp"
+          "feeRateBp",
+          "label"
         ]
       },
       "CustomerDebtDto": {

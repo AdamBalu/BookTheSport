@@ -42,6 +42,8 @@ export interface CustomerDebtItem {
   } | null
   /** The percent tier of the booking's policy the fee was charged at ("Storno poplatek 50 %"); null for a fixed fee. */
   feeRateBp: number | null
+  /** The source's own wording of an imported fee (data migration design §7.3); null for a fee of ours or a charge. */
+  label: string | null
 }
 
 /** BKG-7 for the card: the centre's rule, the strikes in its window and whether the customer is limited now. */

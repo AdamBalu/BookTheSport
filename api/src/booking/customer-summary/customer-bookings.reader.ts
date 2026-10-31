@@ -6,7 +6,7 @@ import { roundHalfUp } from '../../pricing/engine/money'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
-import { effectiveStatus, isEnded } from '../bookings/booking-status'
+import { effectiveStatus, isEnded, payableMinorOf } from '../bookings/booking-status'
 import { lateCancelRule, limitApplies, strikesByProfile, strikesOf, strikesSince } from '../bookings/strikes'
 import {
   CustomerBookingRow,
@@ -63,6 +63,7 @@ const ROW_SELECT = {
   endsAt: true,
   status: true,
   holdExpiresAt: true,
+  origin: true,
   payLater: true,
   activity: { select: { name: true } },
   resource: { select: { name: true } },
@@ -93,7 +94,7 @@ const DUE_PART_SELECT = {
       dueParts: { where: { purpose: DuePartPurpose.fee }, select: { id: true }, orderBy: { seq: 'asc' } },
       lines: {
         where: { kind: { in: [...FEE_LINE_KINDS] } },
-        select: { kind: true, bookingId: true, amountMinor: true },
+        select: { kind: true, bookingId: true, amountMinor: true, label: true },
         orderBy: { id: 'asc' },
       },
       bookings: { select: DEBT_BOOKING_SELECT },
@@ -262,10 +263,11 @@ export class CustomerBookingsReader {
     )
     return rows.map((row) => {
       const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
-      const settledMinor = Math.min(settled.get(row.id) ?? 0, totalMinor)
+      const payableMinor = payableMinorOf(row, totalMinor)
+      const settledMinor = Math.min(settled.get(row.id) ?? 0, payableMinor)
       const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
       const state: CustomerPaymentState =
-        settledMinor >= totalMinor ? 'paid' : settledMinor > 0 ? 'partly_paid' : 'unpaid'
+        settledMinor >= payableMinor ? 'paid' : settledMinor > 0 ? 'partly_paid' : 'unpaid'
       const start = localPartsOf(row.startsAt, timezone)
       const end = localPartsOf(row.endsAt, timezone)
       return {
@@ -280,7 +282,7 @@ export class CustomerBookingsReader {
         payment: {
           state,
           payLater: row.payLater,
-          outstandingMinor: endedOutstanding.get(row.id) ?? totalMinor - settledMinor,
+          outstandingMinor: endedOutstanding.get(row.id) ?? payableMinor - settledMinor,
         },
         feeMinor: fees.length === 0 ? null : sum(fees),
       }
@@ -320,6 +322,7 @@ export class CustomerBookingsReader {
                 payLater: booking.payLater,
               },
         feeRateBp: booking === null || line === null ? null : this.feeRateOf(booking, line),
+        label: line?.label ?? null,
       }
     })
   }

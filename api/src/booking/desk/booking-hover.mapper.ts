@@ -4,7 +4,7 @@ import { GroupJoinRule, Prisma } from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf, toLocalDate } from '../../catalogue/availability/local-time'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
-import { effectiveStatus } from '../bookings/booking-status'
+import { effectiveStatus, payableMinorOf } from '../bookings/booking-status'
 import { coverageCourtOf } from '../bookings/coverage-courts'
 import { CheckInModeValue, checkInState } from '../check-in/check-in-rules'
 import { paymentOf, STATUSES } from '../me/my-bookings.mapper'
@@ -94,7 +94,7 @@ export class BookingHoverMapper {
   mapBookingHoverToDto(row: HoverBookingRow, extra: BookingHoverExtra): BookingHoverDto {
     const totalMinor = bookingTotalOf(row.orderLines)
     const { state, settledMinor, outstandingMinor } = paymentOf(
-      totalMinor,
+      payableMinorOf(row, totalMinor),
       extra.settledMinor,
       row.payLater,
       extra.endedOutstandingMinor,

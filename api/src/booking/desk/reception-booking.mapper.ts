@@ -17,7 +17,7 @@ import { localPartsOf } from '../../catalogue/availability/local-time'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { RefundSplit } from '../../sales/settlement/settlement.port'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
-import { effectiveStatus } from '../bookings/booking-status'
+import { effectiveStatus, payableMinorOf } from '../bookings/booking-status'
 import { BOOKING_WHEN_SELECT, BookingsMapper } from '../bookings/bookings.mapper'
 import { coverageCourtOf } from '../bookings/coverage-courts'
 import { Attention } from '../calendar/attention'
@@ -250,7 +250,7 @@ export class ReceptionBookingMapper {
   mapReceptionBookingToDto(row: ReceptionBookingRow, extra: ReceptionBookingExtra): ReceptionBookingDto {
     const totalMinor = bookingTotalOf(row.orderLines)
     const { state, settledMinor, outstandingMinor } = paymentOf(
-      totalMinor,
+      payableMinorOf(row, totalMinor),
       extra.settledMinor,
       row.payLater,
       extra.endedOutstandingMinor,

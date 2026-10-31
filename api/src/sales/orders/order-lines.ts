@@ -81,10 +81,10 @@ export function reversalOf(line: OrderLineDraft): OrderLineDraft {
 const negate = (minor: number): number => (minor === 0 ? 0 : -minor)
 
 /**
- * The lines a booking's own price is made of (court time, surcharges, add-ons): one revision of them is the booking's
- * price (reception-calendar design §2.4).
+ * The lines a booking's own price is made of (court time, surcharges, add-ons, the source amount of an imported booking):
+ * one revision of them is the booking's price (reception-calendar design §2.4, data migration design §7.3).
  */
-export const PRICE_LINE_KINDS: readonly OrderLineKind[] = ['court_time', 'surcharge', 'add_on']
+export const PRICE_LINE_KINDS: readonly OrderLineKind[] = ['court_time', 'surcharge', 'add_on', 'imported']
 
 /**
  * What every reader sums for a booking's total (design §7.1): the price lines of every revision and the reversals that

@@ -140,6 +140,10 @@ export class DebtItemDto {
   /** The policy's percent tier the fee was charged at, in basis points; null for a fixed fee or a charge. */
   @ApiProperty({ type: 'integer', nullable: true })
   feeRateBp: number | null
+
+  /** The source's own wording of an imported fee, in place of the kind's; null for a fee of ours or a charge. */
+  @ApiProperty({ type: String, nullable: true })
+  label: string | null
 }
 
 /** BKG-13: what the customer owes past due, and the items it is made of. */

@@ -4,8 +4,15 @@ import type { Quote } from '../../pricing/engine/pricing.types'
 import { currentPriceLines, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 
 const MINUTE_MS = 60_000
-/** What cards cover: the play. Add-ons are extras the customer chose (benefit-cards design §2.3). */
-const PLAY_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.court_time, OrderLineKind.surcharge]
+/**
+ * What cards cover: the play. Add-ons are extras the customer chose (benefit-cards design §2.3). An imported line is one
+ * sum with no split, so all of it is the play.
+ */
+const PLAY_LINE_KINDS: readonly OrderLineKind[] = [
+  OrderLineKind.court_time,
+  OrderLineKind.surcharge,
+  OrderLineKind.imported,
+]
 
 const sum = (lines: readonly { amountMinor: number }[]): number =>
   lines.reduce((total, line) => total + line.amountMinor, 0)

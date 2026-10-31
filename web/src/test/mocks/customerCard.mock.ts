@@ -94,6 +94,7 @@ export const evaCard = (role: StaffRole = 'reception', fields: Partial<CustomerC
           payLater: true,
         },
         feeRateBp: 7500,
+        label: null,
       },
     ],
   },

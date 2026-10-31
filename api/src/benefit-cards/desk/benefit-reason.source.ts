@@ -7,7 +7,7 @@ import { coverageOf } from '../coverage/card-coverage'
 
 const MINUTE_MS = 60_000
 /** What cards cover, and what a booking's total is made of: depcruise keeps `sales/orders` out of reach (§8). */
-const PLAY_LINES: readonly OrderLineKind[] = [OrderLineKind.court_time, OrderLineKind.surcharge]
+const PLAY_LINES: readonly OrderLineKind[] = [OrderLineKind.court_time, OrderLineKind.surcharge, OrderLineKind.imported]
 const PRICE_LINES: readonly OrderLineKind[] = [...PLAY_LINES, OrderLineKind.add_on]
 const TOTAL_LINES: readonly OrderLineKind[] = [...PRICE_LINES, OrderLineKind.reversal]
 

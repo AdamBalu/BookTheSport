@@ -32,6 +32,7 @@ const TOTAL_LINES: readonly OrderLineKind[] = [
   OrderLineKind.court_time,
   OrderLineKind.surcharge,
   OrderLineKind.add_on,
+  OrderLineKind.imported,
   OrderLineKind.reversal,
 ]
 

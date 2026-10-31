@@ -337,6 +337,7 @@ describe('CustomerCardController', () => {
               payLater: false,
             },
             feeRateBp: 5000,
+            label: null,
           },
         ],
       },
