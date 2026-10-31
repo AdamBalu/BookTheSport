@@ -171,8 +171,11 @@ describe('benefit cards in the calendar', () => {
           details: { method: 'desk_manual', benefit: { providerName: 'MultiSport', cardsDeclared: 0, cardsUsed: 1 } },
         }),
         row({
-          kind: 'created',
+          kind: 'status_changed',
+          fromStatus: 'held',
           toStatus: 'confirmed_unpaid',
+          at: '2026-10-30T10:00:00.000Z',
+          actorKind: 'customer',
           details: { benefit: { providerName: 'MultiSport', cardsDeclared: 2 } },
         }),
       ],

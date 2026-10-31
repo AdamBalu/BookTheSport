@@ -1347,12 +1347,8 @@ test.describe('The 8-item checklist (strict; 360 and 1440 px, light and dark)', 
   })
 })
 
-test.describe('What the screens still get wrong', () => {
-  // BUG (medium): the panel's history never says "Potvrzeno · 2× MultiSport" for a real online booking. An online
-  // confirmation is a `status_changed` event (api bookings.service.ts), but BookingHistory.tsx's benefitText looks for
-  // `kind === 'created'`, and BenefitCalendar.test.tsx's fixture has the same wrong kind. It reads "Potvrzeno, nezaplaceno".
+test.describe('The history and the provider card', () => {
   test('the history names the declared cards of a booking confirmed online (G-B13)', async ({ page, request }) => {
-    test.fail()
     const date = day(9)
     const customer = await centreClient(request, CUSTOMER, 'jih', customerOnly)
     const provider = await multiSport(await centreClient(request, ADMIN))

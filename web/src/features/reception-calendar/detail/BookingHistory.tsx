@@ -94,7 +94,8 @@ export const BookingHistory = ({ booking }: { booking: ReceptionBookingDto }) =>
         cards: booking.benefit.cardsDeclared,
         provider: booking.benefit.providerName,
       })
-    if (kind === 'created' && benefit?.cardsDeclared !== undefined && toStatus !== 'held')
+    // An online confirmation is the status change out of the hold; only it carries the declared cards alone.
+    if (toStatus === 'confirmed_unpaid' && benefit?.cardsDeclared !== undefined)
       return t('receptionBooking.history.benefit.confirmed', {
         cards: benefit.cardsDeclared,
         provider: benefit.providerName,
