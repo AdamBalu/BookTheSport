@@ -109,6 +109,9 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T2: GDPR's T1 landed first, so `CustomerExport` and `CustomerErasure` are in the map and the enum. An erasure is found by `entityId`; GDPR's T2 must write the profile id there, or the customer filter misses it.
 - T6: the console's row action shows on every centre, whatever its `adminStatus`, as G-A2 draws it beside "Pozvat správce". A centre with no active admin answers the drawn "no active admin with that e-mail" state.
 - T6: `STAFF_ACCOUNT_DISABLED` gets its own copy in the reset's dialogs, because `errors.STAFF_ACCOUNT_DISABLED` speaks of inviting. The mapping is `utils/resetTwoFactorError.ts`, shared by both features.
+- T4: the seed's own rows in `audit_log_entry` and `audit_personal_data_access` hold negative ids, and only those are replaced on a run, so a real row is never touched and two runs print the same counts. A row id can read `audit:-1`: the client must treat it as an opaque string. Negative ids stay below every real one, so `ORDER BY id DESC LIMIT 1` still finds the real entry, which the e2e specs rely on.
+- T4: the booking rows sit on four Padel bookings of their own (`AUDIT_LOG_IDS`) for a new desk customer, Radek Šimek, so no other seed's booking gains a history that contradicts it and no seeded customer gains a strike. `writeBookings` replaces their events, so they need no reserved ids.
+- T4: for T5: the price row's field is `rows.0.cells.0.amountMinor`, 30000 → 35000, labelled "Squash · Squash 2026/27" (the seeded list's name). The label key is still the last segment.
 
 ### Deviations
 
@@ -125,6 +128,9 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T6 (strict): the failed state in G-A2 reads "Nic se nezměnilo. Zkuste to prosím za chvíli." The code renders "Přihlašovací služba teď neodpovídá. Zkuste to prosím znovu." A 503 can come after the OTP was deleted (T3's tradeoff), so "nothing changed" would be false, and an immediate retry is what finishes the job. The state stays inline in the dialog as drawn, not a toast, so the retry is one press.
 - T6 (strict): Zrušit and the close button are disabled while the request runs; the "Sending" frame draws them enabled. A dialog closed mid-request would lose the failed state of an action that may already have deleted the OTP.
 - T6 (strict): "Znovu aktivovat" is not drawn in G-A2's menu; it takes "Deaktivovat"'s lock icon.
+- T4: §9's "one more reception" is not added. `test-invited-reception` already makes jih's three reception with `test-reception` and `test-reception-refund`, and a further active member with no realm user would answer 404 to the staff screen's reset (measured).
+- T4: Jakub Bývalý is written by `audit-log.seed.ts`, not `identities.seed.ts` as §11 lists, so `identities.seed.ts` and `tenancy-invariants` are unchanged. Every api suite runs `seedIdentities` and `staff.e2e-spec.ts` pins jih's list at four. He has no realm user: `staff-role-reconcile` counts him as not found and does not fail.
+- T4: `test/audit/audit-log-seed.e2e-spec.ts` is added, which §11 T4 does not list, to hold "seed twice → identical counts" and §9's shapes.
 
 ### Tradeoffs
 

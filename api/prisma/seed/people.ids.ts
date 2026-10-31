@@ -120,3 +120,17 @@ export const BENEFIT_IDS = {
   c5: 'bec30000-0000-4000-8000-000000000006',
   c6: 'bec30000-0000-4000-8000-000000000007',
 } as const
+
+/**
+ * Fixed ids of the audit log's seed (centre-administration design §9, written by `audit-log.seed.ts`): the desk customer
+ * of its bookings, the bookings its rows are about, and Jakub Bývalý's Keycloak subject, which no realm user has (the
+ * realm's staff subjects end 201–206). He is deactivated, so nobody signs in as him.
+ */
+export const AUDIT_LOG_IDS = {
+  radekSimek: 'c2000000-0000-4000-8000-000000000801',
+  noShow: 'bec40000-0000-4000-8000-000000000001',
+  waived: 'bec40000-0000-4000-8000-000000000002',
+  moved: 'bec40000-0000-4000-8000-000000000003',
+  byJakub: 'bec40000-0000-4000-8000-000000000004',
+  jakubSubject: '00000000-0000-4000-8000-000000000207',
+} as const

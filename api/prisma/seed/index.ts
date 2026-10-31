@@ -5,6 +5,7 @@ import { MapTilesModule } from '../../src/apis/map-tiles/map-tiles.module'
 import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
 import { describeError } from '../../src/common/exceptions/error-description'
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { seedAuditLog } from './audit-log.seed'
 import { seedBenefitCards } from './benefit-cards.seed'
 import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
@@ -73,6 +74,7 @@ async function seed(): Promise<void> {
     await seedStudentStatus(client)
     await seedBenefitCards(client)
     await seedNotifications(client)
+    await seedAuditLog(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -159,6 +161,10 @@ async function seed(): Promise<void> {
       ),
       notification_outbox: await countPerCentre(client, (tx, centreId) =>
         tx.notificationOutbox.count({ where: { centreId } }),
+      ),
+      audit_log_entry: await countPerCentre(client, (tx, centreId) => tx.auditLogEntry.count({ where: { centreId } })),
+      audit_personal_data_access: await countPerCentre(client, (tx, centreId) =>
+        tx.personalDataAccess.count({ where: { centreId } }),
       ),
     }
     const summary = Object.entries(counts)
