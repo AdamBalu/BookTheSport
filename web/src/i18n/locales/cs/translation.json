@@ -1952,7 +1952,26 @@
     "addOnsFor": "Doplňky · {{resource}}",
     "expiredBody_one": "Termín jsme uvolnili. Jestli je pořád volný, můžete ho vybrat znovu.",
     "expiredBody_few": "Kurty jsme uvolnili.",
-    "expiredBody_other": "Kurty jsme uvolnili."
+    "expiredBody_other": "Kurty jsme uvolnili.",
+    "channel": {
+      "all": "Karta nebo bankovní převod",
+      "apple_pay": "Apple Pay",
+      "google_pay": "Google Pay"
+    },
+    "onGateway": "na zabezpečené stránce Comgate",
+    "withoutCards": "Bez benefitní karty",
+    "remainderOf": "Doplatek {{price}}",
+    "pay": "Zaplatit {{price}}",
+    "payNote": "Údaje o kartě zadáte na zabezpečené stránce platební brány.",
+    "gatewayDownDesk": "Platební brána teď neodpovídá. Zkuste to znovu, nebo zvolte platbu na recepci.",
+    "gatewayDown": "Platební brána teď neodpovídá. Zkuste to znovu.",
+    "attemptsUsedDesk": "Pokusy o platbu online pro tuto rezervaci už došly. Zaplatit můžete na recepci.",
+    "attemptsUsed": "Pokusy o platbu online pro tuto rezervaci už došly. Vyberte prosím termín znovu.",
+    "chooseTimeAgain": "Vybrat termín znovu",
+    "resumeTitle": "Platba už probíhá",
+    "resumeBody": "Platbu {{price}} můžete dokončit na stránce platební brány, nebo ji zrušit a zvolit jinak.",
+    "resume": "Pokračovat v platbě",
+    "cancelPayment": "Zrušit platbu"
   },
   "myBookings": {
     "title": "Moje rezervace",
@@ -3698,5 +3717,38 @@
     "reasonRequired": "Vyberte důvod vrácení.",
     "noteRequired": "Napište poznámku.",
     "noteTooLong": "Poznámka je moc dlouhá."
+  },
+  "paymentReturn": {
+    "online": "Platba online",
+    "myPayments": "Moje platby",
+    "book": "Rezervovat",
+    "bookAgain": "Rezervovat znovu",
+    "holdGone": "Termín už nedržíme. Vyberte ho prosím znovu.",
+    "laterPayment": "Peníze se nepohnuly. Zaplatit můžete znovu u své rezervace.",
+    "waiting": {
+      "title": "Čekáme na potvrzení platby",
+      "body": "Stránku nemusíte obnovovat, výsledek se tu ukáže sám.",
+      "long": "Trvá to déle než obvykle. Dál to kontrolujeme na pozadí, výsledek uvidíte v Mých platbách."
+    },
+    "paid": {
+      "title": "Zaplaceno",
+      "debt": "Dluh {{price}} je zaplacený.",
+      "document": "Doklad {{number}}",
+      "documentLater": "Doklad se připravuje. Najdete ho v Mých platbách."
+    },
+    "cancelled": {
+      "title": "Platba je zrušená",
+      "body": "Můžete ji zkusit znovu, nebo zvolit jiný způsob platby.",
+      "action": "Zpět k platbě"
+    },
+    "failed": {
+      "title": "Platba se nepovedla",
+      "body": "Zkuste to znovu, nebo zvolte jiný způsob platby.",
+      "action": "Zkusit znovu"
+    },
+    "returned": {
+      "title": "Platbu vracíme",
+      "body": "Platba dorazila po vypršení rezervace. Vracíme ji. Na účet dorazí podle lhůt vaší banky."
+    }
   }
 }

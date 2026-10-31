@@ -1,4 +1,4 @@
-import { styled } from '@mui/material/styles'
+import { styled, type Theme } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
@@ -40,14 +40,21 @@ export const Block = styled('div')(({ theme }) => ({
   [theme.breakpoints.up('sm')]: { maxWidth: space.stateMaxWidth },
 }))
 
-export const Badge = styled('span', { shouldForwardProp: (prop) => prop !== 'tone' })<{ tone: 'accent' | 'warning' }>(
+type BadgeTone = 'accent' | 'warning' | 'danger'
+
+const BADGE_COLORS: Record<BadgeTone, (theme: Theme) => { backgroundColor: string; color: string }> = {
+  accent: (theme) => ({ backgroundColor: theme.vars.palette.accentTint, color: theme.vars.palette.accentInk }),
+  warning: (theme) => ({ backgroundColor: theme.vars.palette.warningTint, color: theme.vars.palette.warning.main }),
+  danger: (theme) => ({ backgroundColor: theme.vars.palette.dangerTint, color: theme.vars.palette.error.main }),
+}
+
+export const Badge = styled('span', { shouldForwardProp: (prop) => prop !== 'tone' })<{ tone: BadgeTone }>(
   ({ theme, tone }) => ({
     width: space.stateBadge,
     height: space.stateBadge,
     borderRadius: '50%',
     display: 'grid',
     placeItems: 'center',
-    backgroundColor: tone === 'accent' ? theme.vars.palette.accentTint : theme.vars.palette.warningTint,
-    color: tone === 'accent' ? theme.vars.palette.accentInk : theme.vars.palette.warning.main,
+    ...BADGE_COLORS[tone](theme),
   }),
 )

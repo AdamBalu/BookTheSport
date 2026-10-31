@@ -15,18 +15,27 @@ import type { QueryClient } from '@tanstack/react-query'
 import type {
   BenefitCardsReqDto,
   BookingAddOnReqDto,
+  BookingCheckoutDto,
   BookingPriceRequestDto,
   ErrorCode,
   HeldOrderDto,
+  RemainderMethod,
 } from 'src/api/model'
 
 const PRICE_DEBOUNCE_MS = 200
+const PENDING_URL_POLL_MS = 2000
 
 // The chosen add-ons of each booking of the order (bookingId → its add-ons, in one order).
 export type OrderAddOns = Record<string, BookingAddOnReqDto[]>
 
-// `deadline` 0: released or ran out; `confirmed`: the order was confirmed from this page.
-export type Checkout = { order: HeldOrderDto; deadline: number; confirmed: boolean }
+// `deadline` 0: released or ran out; `confirmed`: the order was confirmed from this page; `paying`: the page is on its
+// way to the gateway, which is not leaving the checkout (payments design §10).
+export type Checkout = { order: HeldOrderDto; deadline: number; confirmed: boolean; paying: boolean }
+
+// What this page can offer: with no credit tile yet (the Credit card's), the methods with credit off, so `credit`
+// never reads as a way to pay here.
+export const payableMethods = (checkout: BookingCheckoutDto | null | undefined): RemainderMethod[] =>
+  checkout?.credit?.remainderMethodsWithoutCredit ?? checkout?.remainderMethods ?? []
 
 // The price check is a read over the POST route; one request is one quote, so its answer is kept until the
 // confirmation says otherwise (PRICE_CHANGED invalidates it).
@@ -64,6 +73,7 @@ const checkoutOf = (order: HeldOrderDto): Checkout => ({
   order,
   deadline: Date.now() + Date.parse(order.holdExpiresAt) - Date.parse(order.serverNow),
   confirmed: false,
+  paying: false,
 })
 
 // The order checkout shows: read once per page (`GET /bookings/orders/:orderId` on a reload), never refetched by the
@@ -74,6 +84,9 @@ export const checkoutQuery = (orderId: string) =>
     queryFn: async ({ signal }) => checkoutOf(await bookingsGetOrder(orderId, signal)),
     staleTime: Infinity,
     retry: false,
+    // A live payment has no address only in the moment before the gateway answered; then the page asks again.
+    refetchInterval: ({ state }) =>
+      state.data?.order.pendingPayment?.redirectUrl === null ? PENDING_URL_POLL_MS : false,
   })
 
 // The hold of a selection: one per visit of the entry (a history entry), never retried or refetched, each run a new
@@ -163,6 +176,3 @@ export const goneAddOns = async (queryClient: QueryClient, order: HeldOrderDto, 
   )
   return chosen.filter((_, index) => refused[index]).map(({ bookingId, addOn }) => ({ bookingId, ...addOn }))
 }
-
-// GET /me/orders/:orderId/calendar.ics (§18.3), saved with the bearer as T9's per-booking file is.
-export const orderCalendarPath = (orderId: string) => `/me/orders/${orderId}/calendar.ics`

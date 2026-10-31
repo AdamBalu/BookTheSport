@@ -8,6 +8,12 @@ import { QrCodeCard } from 'src/components/QrCodeCard'
 
 const { checkout, space } = mockupTokens
 
+// Mockup .cols' column: dissolves into the page on the phone.
+export const ConfirmationColumn = styled('div')(({ theme }) => ({
+  display: 'contents',
+  [theme.breakpoints.up('md')]: { display: 'flex', flexDirection: 'column', gap: theme.spacing(layout.section) },
+}))
+
 // The calm success header (mockup .stack centred, data-enter): the check badge and "Rezervováno".
 export const Hero = styled('div')(({ theme }) => ({
   display: 'flex',

@@ -330,6 +330,16 @@ Every background job runs by itself on this copy, except the anonymisation of in
 
 - [ ] **Without the permission** (`test-reception`): on a paid booking, "Zrušit rezervaci" names the permission it needs, and its dialog explains it with no confirm button. The same in "Označit nedostavení" and a move to a cheaper time.
 - [ ] **With it** (`test-reception-refund` or `test-centre-admin`): the dialog shows "Vrátit", how it splits ("… hotově", "… na kartu přes Comgate") or "na kredit zákazníka", "Kam vrátit" and "Důvod". Confirming without a reason asks for one; "Jiný důvod" asks for a note. A cancel under a closure has "Uzavírka" already chosen.
+### Platba online (as `test-customer`, on jih)
+
+The live copy pays through a local stand-in for Comgate, with a plain page that has "Zaplatit" and "Zrušit". No real money moves.
+
+- [ ] Pick a Squash time and go on to "Shrnutí a platba". "Platba" lists the device's wallet (Google Pay in Chrome or on Android, Apple Pay on an iPhone), "Karta nebo bankovní převod" and "Na recepci při příchodu". The button says "Zaplatit 370 Kč"; with the desk chosen it says "Potvrdit rezervaci".
+- [ ] Add a racket, pick "MultiSport" with 1 card and "Karta nebo bankovní převod" under "Doplatek", then "Zaplatit". On the gateway's page wait past 30 seconds: the hold stays.
+- [ ] "Zrušit" on that page: "Platba je zrušená" with the countdown cut to at most 10 minutes. "Zpět k platbě" opens checkout with the same add-on, card count and method.
+- [ ] "Zaplatit" again, then the browser's back button: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu". A reload shows the same.
+- [ ] "Pokračovat v platbě", then "Zaplatit" on the gateway's page: "Čekáme na potvrzení platby" for a moment, then "Zaplaceno" with the code, the booking, "Zaplaceno 370 Kč" and the document ("Doklad TEST-…" once it is rendered). The reception calendar shows the block as paid.
+- [ ] Sportcentrum Sever has no gateway: nothing there offers online payment.
 
 ## 3. Coming next (not testable yet)
 

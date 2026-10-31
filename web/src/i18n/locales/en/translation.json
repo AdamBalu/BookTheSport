@@ -1911,7 +1911,26 @@
     "courtRow": "{{resource}} · {{from}}–{{to}}",
     "addOnsFor": "Add-ons · {{resource}}",
     "expiredBody_one": "We released the time. If it is still free, you can choose it again.",
-    "expiredBody_other": "We released the courts."
+    "expiredBody_other": "We released the courts.",
+    "channel": {
+      "all": "Card or bank transfer",
+      "apple_pay": "Apple Pay",
+      "google_pay": "Google Pay"
+    },
+    "onGateway": "on Comgate's secure page",
+    "withoutCards": "Without a benefit card",
+    "remainderOf": "Left to pay {{price}}",
+    "pay": "Pay {{price}}",
+    "payNote": "You enter your card details on the payment gateway's secure page.",
+    "gatewayDownDesk": "The payment gateway isn't answering right now. Try again, or choose to pay at reception.",
+    "gatewayDown": "The payment gateway isn't answering right now. Try again.",
+    "attemptsUsedDesk": "The online payment attempts for this booking are used up. You can pay at reception.",
+    "attemptsUsed": "The online payment attempts for this booking are used up. Please choose a time again.",
+    "chooseTimeAgain": "Choose a time again",
+    "resumeTitle": "A payment is already in progress",
+    "resumeBody": "You can finish the {{price}} payment on the payment gateway's page, or cancel it and choose again.",
+    "resume": "Continue the payment",
+    "cancelPayment": "Cancel the payment"
   },
   "myBookings": {
     "title": "My bookings",
@@ -3589,5 +3608,38 @@
     "reasonRequired": "Choose a reason for the refund.",
     "noteRequired": "Write a note.",
     "noteTooLong": "The note is too long."
+  },
+  "paymentReturn": {
+    "online": "Online payment",
+    "myPayments": "My payments",
+    "book": "Book",
+    "bookAgain": "Book again",
+    "holdGone": "We're no longer holding this time. Please choose it again.",
+    "laterPayment": "No money moved. You can pay again from your booking.",
+    "waiting": {
+      "title": "Waiting for the payment to be confirmed",
+      "body": "You don't need to reload the page. The result will show here by itself.",
+      "long": "This is taking longer than usual. We keep checking in the background, and you'll see the result in My payments."
+    },
+    "paid": {
+      "title": "Paid",
+      "debt": "Your debt of {{price}} is paid.",
+      "document": "Document {{number}}",
+      "documentLater": "The document is being prepared. You'll find it in My payments."
+    },
+    "cancelled": {
+      "title": "The payment is cancelled",
+      "body": "You can try again, or choose another way to pay.",
+      "action": "Back to payment"
+    },
+    "failed": {
+      "title": "The payment didn't go through",
+      "body": "Try again, or choose another way to pay.",
+      "action": "Try again"
+    },
+    "returned": {
+      "title": "We're returning the payment",
+      "body": "The payment arrived after the booking ran out. We're returning it. It will reach your account within your bank's usual time."
+    }
   }
 }

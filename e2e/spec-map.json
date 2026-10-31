@@ -136,6 +136,9 @@
     ],
     "booking-checkout.spec.ts": [
       "web/src/features/checkout/**",
+      "web/src/features/payment-return/**",
+      "web/src/components/order-confirmation/**",
+      "web/src/components/hold/**",
       "web/src/features/booking/**",
       "api/src/booking/**",
       "api/src/sales/**",

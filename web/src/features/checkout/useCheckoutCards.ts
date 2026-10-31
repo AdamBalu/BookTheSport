@@ -3,27 +3,30 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { apiErrorCode, apiErrorDetails } from 'src/utils/apiError'
 
-import { invalidatePrices, type OrderAddOns, useCheckoutPrice } from './checkout.queries'
+import { invalidatePrices, type OrderAddOns, payableMethods, useCheckoutPrice } from './checkout.queries'
 
 import type { BenefitCardsReqDto, BookingBenefitOfferDto, HeldOrderDto } from 'src/api/model'
 
 // The api's maximum is what the court time needs, so it is also the fewest cards that cover the whole booking: where
-// the desk takes no remainder, the first count that can be confirmed. Everyone else starts at one.
-const startOf = ({ providerId, maxCards }: BookingBenefitOfferDto, atDesk: boolean): BenefitCardsReqDto => ({
+// nothing takes a remainder, the first count that can be confirmed. Everyone else starts at one.
+const startOf = ({ providerId, maxCards }: BookingBenefitOfferDto, payable: boolean): BenefitCardsReqDto => ({
   providerId,
-  cards: atDesk ? 1 : maxCards,
+  cards: payable ? 1 : maxCards,
 })
 
-// The method and the cards of a checkout, and the quote for them. The hold's answer says whether the desk takes a
-// remainder at all: a quote with cards says [pay_later] for anyone whose cards cover everything (§2.4). Every figure is
-// the quote's; `answered` means it belongs to the last choice, the only one a confirmation may go on.
-export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
+// The cards of a checkout, and the quote for them. The hold's answer says whether anything takes a remainder at all:
+// a quote with cards says [pay_later] for anyone whose cards cover everything (§2.4). Every figure is the quote's;
+// `answered` means it belongs to the last choice, the only one a confirmation may go on. `restored`: the cards chosen
+// before the page left for the gateway.
+export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns, restored: BenefitCardsReqDto | null) => {
   const queryClient = useQueryClient()
   const held = order.price.checkout
-  const atDesk = (held?.remainderMethods.length ?? 0) > 0
+  const heldMethods = payableMethods(held)
+  const payable = heldMethods.length > 0
   const [chosen, setChosen] = useState<BenefitCardsReqDto | null>(() => {
+    if (restored) return restored
     const [first] = held?.benefitOffers ?? []
-    return !atDesk && first ? startOf(first, atDesk) : null
+    return !payable && first ? startOf(first, payable) : null
   })
   const [gone, setGone] = useState<{ ids: string[]; name: string | null }>({ ids: [], name: null })
   const [change, setChange] = useState<'less' | 'more' | null>(null)
@@ -47,7 +50,7 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
   if (chosen && refusal === 'BENEFIT_CARDS_TOO_MANY')
     setChosen({ ...chosen, cards: Number(apiErrorDetails(query.error)[0]) })
   const [next] = offers
-  if (!chosen && !atDesk && next) setChosen(startOf(next, atDesk))
+  if (!chosen && !payable && next) setChosen(startOf(next, payable))
 
   const choose = (cards: BenefitCardsReqDto | null) => {
     setChosen(cards)
@@ -77,18 +80,18 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
   return {
     request,
     price,
-    atDesk,
+    atDesk: heldMethods.includes('pay_later'),
     offers,
     chosen,
     benefit,
     goneName: gone.name,
     change: answered ? change : null,
     waiting: chosen !== null && !answered,
-    prepayRefused: chosen !== null && answered && query.isSuccess && price.checkout?.remainderMethods.length === 0,
-    noMethod: !atDesk && !chosen && offers.length === 0,
+    prepayRefused: chosen !== null && answered && query.isSuccess && payableMethods(price.checkout).length === 0,
+    noMethod: !payable && !chosen && offers.length === 0,
     choose,
     pick: (offer: BookingBenefitOfferDto) => {
-      if (offer.providerId !== chosen?.providerId) choose(startOf(offer, atDesk))
+      if (offer.providerId !== chosen?.providerId) choose(startOf(offer, payable))
     },
     refused,
     clearNotes: () => {

@@ -5,11 +5,10 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 import { PageStack } from 'src/components/PageStack'
 import { QrCodeCard } from 'src/components/QrCodeCard'
 
-import { MainColumn } from './CheckoutView.styles'
-import { Body, Hero } from './ConfirmedView.styles'
+import { Body, ConfirmationColumn, Hero } from './OrderConfirmation.styles'
 
 // The confirmed page's shape while the order loads (a reload): the badge and title, the code card, the details.
-export const ConfirmedSkeleton = () => {
+export const ConfirmationSkeleton = () => {
   const { t } = useTranslation()
   return (
     <PageStack role="status" aria-busy="true" aria-label={t('checkout.confirmed.title')}>
@@ -21,10 +20,10 @@ export const ConfirmedSkeleton = () => {
         <QrCodeCard>
           <Skeleton variant="rounded" width={mockupTokens.checkout.qr} height={mockupTokens.checkout.qr} />
         </QrCodeCard>
-        <MainColumn>
+        <ConfirmationColumn>
           <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight * 3} />
           <Skeleton variant="rounded" height={tokens.space.buttonHeight} />
-        </MainColumn>
+        </ConfirmationColumn>
       </Body>
     </PageStack>
   )

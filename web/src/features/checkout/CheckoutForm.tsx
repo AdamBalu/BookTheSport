@@ -1,33 +1,31 @@
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
-import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQueryClient } from '@tanstack/react-query'
 
-import { useBookingsConfirm } from 'src/api/endpoints/bookings/bookings'
-import { getMyOrdersGetQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
 import { useMoney } from 'src/centre/useMoney'
-import { invalidateAvailability } from 'src/common/invalidateAvailability'
+import { HoldCountdown } from 'src/components/hold/HoldCountdown'
+import { useHoldClock } from 'src/components/hold/useHoldClock'
 import { InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
-import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 
 import { BenefitCardsField } from './BenefitCardsField'
 import { BookingSummaryCard } from './BookingSummaryCard'
-import { type Checkout, goneAddOns, priceQuery } from './checkout.queries'
+import { storedChoice } from './checkout.choice'
+import { type Checkout, payableMethods } from './checkout.queries'
 import { checkoutSchema, type CheckoutValues, chosenAddOns } from './checkout.schema'
 import { CheckoutActions } from './CheckoutActions'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
 import { FormPage, MainColumn, Page, SideCard } from './CheckoutView.styles'
-import { HoldCountdown } from './HoldCountdown'
 import { OrderAddOnsLists } from './OrderAddOnsLists'
 import { PaymentMethods } from './PaymentMethods'
 import { PriceSummary } from './PriceSummary'
+import { RemainderMethods } from './RemainderMethods'
 import { TermsConsent } from './TermsConsent'
 import { useCheckoutCards } from './useCheckoutCards'
-import { useHoldClock } from './useHoldClock'
+import { useCheckoutMethod } from './useCheckoutMethod'
+import { useCheckoutSubmit } from './useCheckoutSubmit'
 
 type CheckoutFormProps = {
   checkout: Checkout
@@ -36,99 +34,30 @@ type CheckoutFormProps = {
   onLeave: () => void
 }
 
-const goneKey = (bookingId: string, addOnId: string) => `${bookingId}:${addOnId}`
-
-// screen-booking-checkout for a held order (§18): its courts, add-ons per court (G17), the reception or benefit cards
-// (G13, G-B3–G-B7), the re-consent (G16), the order total gliding to each quote and "Potvrdit rezervaci"; a changed
-// price or coverage (G14, G39, G-B5) and the hold running out (G15, G40).
+// screen-booking-checkout for a held order (§18, G-P1): its courts, add-ons per court (G17), the method, the reception
+// or benefit cards (G13, G-B3–G-B7), the re-consent (G16), the order total gliding to each quote and the button; a
+// changed price or coverage (G14, G39, G-B5), the gateway down or the attempts used up (G-P1), the hold running out
+// (G15, G40). Back from the gateway the page opens on the choice it left with.
 export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: CheckoutFormProps) => {
   const { t } = useTranslation()
   const money = useMoney()
-  const queryClient = useQueryClient()
-  const { enqueueSnackbar } = useSnackbar()
   const { order } = checkout
   const courts = order.bookings.length
   const left = useHoldClock(checkout.deadline)
+  const [stored] = useState(() => storedChoice(order.orderId))
   const { control, handleSubmit, setValue, getValues } = useForm<CheckoutValues>({
     resolver: zodResolver(checkoutSchema),
-    defaultValues: { addOns: {}, acceptTerms: false },
+    defaultValues: { addOns: stored?.addOns ?? {}, acceptTerms: false },
   })
   const accepted = useWatch({ control, name: 'acceptTerms' })
   const chosen = chosenAddOns(useWatch({ control, name: 'addOns' }))
-  const cards = useCheckoutCards(order, chosen)
-  const { request, price } = cards
-  const [termsVersion, setTermsVersion] = useState(order.termsConsent?.version ?? null)
-  const [changedTotal, setChangedTotal] = useState<number | null>(null)
-  const [gone, setGone] = useState<string[]>([])
-  const [goneNotice, setGoneNotice] = useState<string[]>([])
-  const [checking, setChecking] = useState(false)
-  const confirm = useBookingsConfirm()
-
-  const dropGone = async () => {
-    const removed = await goneAddOns(queryClient, order, chosen)
-    if (removed.length === 0) return false
-    const keys = new Set(removed.map(({ bookingId, addOnId }) => goneKey(bookingId, addOnId)))
-    const kept = Object.entries(getValues('addOns')).map(([bookingId, perAddOn]) => [
-      bookingId,
-      Object.fromEntries(Object.entries(perAddOn).filter(([addOnId]) => !keys.has(goneKey(bookingId, addOnId)))),
-    ])
-    setValue('addOns', Object.fromEntries(kept) as CheckoutValues['addOns'])
-    setGone((current) => [...current, ...keys])
-    setGoneNotice([
-      ...new Set(removed.map(({ addOnId }) => order.addOns.find((addOn) => addOn.addOnId === addOnId)?.name ?? '')),
-    ])
-    return true
-  }
-
-  const fail = async (error: unknown) => {
-    const code = apiErrorCode(error)
-    if (await cards.refused(error)) return
-    if (code === 'PRICE_CHANGED') {
-      setChangedTotal(Number(apiErrorDetails(error)[0]))
-      await queryClient.invalidateQueries({ queryKey: priceQuery(request).queryKey })
-    } else if (code === 'HOLD_EXPIRED' || code === 'BOOKING_NOT_HELD') {
-      onSettle({ deadline: 0 })
-    } else if (code === 'TERMS_CONSENT_REQUIRED') {
-      setTermsVersion(Number(apiErrorDetails(error)[0]))
-      setValue('acceptTerms', false)
-    } else if (!(await dropGone())) {
-      enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
-    }
-  }
-
-  const onConfirm = handleSubmit(async () => {
-    setChangedTotal(null)
-    setGoneNotice([])
-    cards.clearNotes()
-    setChecking(true)
-    try {
-      const quote = await queryClient.query(priceQuery(request))
-      const confirmed = await confirm.mutateAsync({
-        orderId: order.orderId,
-        data: {
-          remainder: 'pay_later',
-          addOns: Object.entries(chosen).flatMap(([bookingId, addOns]) =>
-            addOns.map((addOn) => ({ bookingId, ...addOn })),
-          ),
-          expectedFingerprint: quote.fingerprint,
-          acceptTermsVersion: termsVersion,
-          ...(cards.chosen && {
-            benefitCards: {
-              ...cards.chosen,
-              expectedRemainderMinor: quote.benefit?.remainderMinor ?? quote.totalMinor,
-            },
-          }),
-        },
-      })
-      queryClient.setQueryData(getMyOrdersGetQueryKey(order.orderId), confirmed)
-      invalidateAvailability(queryClient)
-      onSettle({ confirmed: true })
-    } catch (error) {
-      await fail(error)
-    } finally {
-      setChecking(false)
-    }
-  })
+  const cards = useCheckoutCards(order, chosen, stored?.cards ?? null)
+  const { price, benefit } = cards
+  const method = useCheckoutMethod(payableMethods(price.checkout), stored?.method ?? null)
+  const submit = useCheckoutSubmit({ checkout, cards, method, getValues, setValue, onSettle })
+  const { termsVersion, changedTotal, goneNotice } = submit
+  const remainderMinor = benefit ? benefit.remainderMinor : price.totalMinor
+  const heldOnline = payableMethods(order.price.checkout).includes('gateway')
 
   if (left === 0)
     return (
@@ -164,7 +93,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
     )
 
   return (
-    <FormPage noValidate onSubmit={(event) => void onConfirm(event)}>
+    <FormPage noValidate onSubmit={(event) => void handleSubmit(submit.submit)(event)}>
       <CheckoutTitle onBack={onLeave} to={pickerTo} />
       <MainColumn>
         <BookingSummaryCard order={order} lines={price.lines} />
@@ -174,7 +103,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           render={({ field }) => (
             <OrderAddOnsLists
               order={order}
-              gone={gone}
+              gone={submit.gone}
               value={field.value}
               lines={price.lines}
               onChange={field.onChange}
@@ -188,11 +117,19 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             </OrderAddOnsLists>
           )}
         />
+        {method.attemptsUsed && (
+          <Notice tone="caution" role="status">
+            <InfoIcon />
+            <span>{t(method.atDesk ? 'checkout.attemptsUsedDesk' : 'checkout.attemptsUsed')}</span>
+          </Notice>
+        )}
         <PaymentMethods
+          method={method}
           atDesk={cards.atDesk}
+          onlineHeld={heldOnline}
           offers={cards.offers}
           cardsChosen={cards.chosen !== null}
-          onDesk={() => {
+          onLeaveCards={() => {
             cards.choose(null)
           }}
           onCards={cards.pick}
@@ -211,10 +148,13 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             order={order}
             offers={cards.offers}
             chosen={cards.chosen}
-            benefit={cards.benefit}
+            benefit={benefit}
             onChange={cards.choose}
             onPick={cards.pick}
           />
+        )}
+        {cards.chosen && method.channels.length > 0 && benefit && benefit.remainderMinor > 0 && (
+          <RemainderMethods method={method} amountMinor={benefit.remainderMinor} />
         )}
       </MainColumn>
       <SideCard>
@@ -231,24 +171,32 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             </span>
           </Notice>
         )}
-        {cards.change && cards.benefit && (
+        {cards.change && benefit && (
           <Notice tone="caution" role="status">
             <InfoIcon />
             <span>
               <Trans
                 i18nKey={cards.change === 'less' ? 'checkout.benefit.coverageLess' : 'checkout.benefit.coverageMore'}
-                values={{ price: money(cards.benefit.remainderMinor) }}
+                values={{ price: money(benefit.remainderMinor) }}
                 components={{ b: <b /> }}
               />
             </span>
           </Notice>
         )}
-        <PriceSummary order={order} price={price} benefit={cards.benefit} />
+        <PriceSummary order={order} price={price} benefit={benefit} />
         {termsVersion !== null && <TermsConsent control={control} />}
+        {submit.gatewayDown && (
+          <Notice tone="caution" role="status">
+            <InfoIcon />
+            <span>{t(method.atDesk ? 'checkout.gatewayDownDesk' : 'checkout.gatewayDown')}</span>
+          </Notice>
+        )}
         <CheckoutActions
-          benefit={cards.benefit}
+          benefit={benefit}
+          payMinor={method.channel ? remainderMinor : null}
           prepayRefused={cards.prepayRefused}
-          loading={checking}
+          newSelection={method.attemptsUsed && method.chosen === null ? { to: pickerTo, onLeave } : null}
+          loading={submit.checking}
           disabled={cards.waiting || (termsVersion !== null && !accepted)}
         />
       </SideCard>

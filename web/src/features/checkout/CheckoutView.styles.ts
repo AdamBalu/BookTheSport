@@ -1,4 +1,4 @@
-import { Card } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -53,22 +53,6 @@ export const SideCard = styled('section')(({ theme }) => ({
     backgroundColor: theme.vars.palette.background.paper,
     boxShadow: theme.vars.palette.shadow.container,
   },
-}))
-
-// Mockup .cu-hold: the countdown on the warning tint, first on the phone, atop the order card on the desktop.
-export const HoldBar = styled('p')(({ theme }) => ({
-  order: -1,
-  margin: 0,
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-  padding: theme.spacing(6, layout.card),
-  borderRadius: tokens.space.radius,
-  backgroundColor: theme.vars.palette.warningTint,
-  ...theme.typography.subtitle1,
-  '& > svg': { flexShrink: 0, color: theme.vars.palette.warning.main },
-  '& time': { fontVariantNumeric: 'tabular-nums' },
-  [theme.breakpoints.up('md')]: { order: 0 },
 }))
 
 // Mockup .card.row: the booking with its price; dimmed (.bk-off) once the hold is gone.
@@ -167,6 +151,21 @@ export const Divider = styled('hr')(({ theme }) => ({
 }))
 
 // The confirm button with the caption under it (mockup .stack).
+// Mockup .cap.row under "Zaplatit": the lock, centred.
+export const GatewayNote = styled(Typography)(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'center',
+  gap: theme.spacing(3),
+  '& > svg': { flexShrink: 0, width: checkout.gatewayLock, height: checkout.gatewayLock },
+})) as typeof Typography
+
+// Mockup .bk-note's stack: the bold line and what can be done.
+export const ResumeNote = styled('span')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+}))
+
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',

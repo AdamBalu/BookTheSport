@@ -1,0 +1,75 @@
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
+import { Button, CircularProgress } from '@mui/material'
+
+import { BOOK_ROUTE, MY_PAYMENTS_ROUTE } from 'src/app/routes'
+import { mockupTokens } from 'src/app/tokens'
+import { ErrorView } from 'src/components/ErrorView'
+import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
+import { NotFoundView } from 'src/components/NotFoundView'
+import { CardPaperButton } from 'src/components/PaperButton'
+import { apiErrorStatus } from 'src/utils/apiError'
+
+import { OpenOutcome } from './OpenOutcome'
+import { PaidOutcome } from './PaidOutcome'
+import { PaymentReturnSkeleton } from './PaymentReturnSkeleton'
+import { ReturnLayout } from './ReturnLayout'
+import { ReturnOrderSummary } from './ReturnOrderSummary'
+import { usePaymentReturn } from './usePaymentReturn'
+
+const NOT_FOUND = 404
+
+// screen-payment-return (G-P2): where the gateway sends the customer back. It never says paid from the URL: every state
+// is the server's answer, signed in and for the customer's own payment only (404).
+export const PaymentReturnView = () => {
+  const { t } = useTranslation()
+  const { paymentId = '' } = useParams()
+  const { payment, waitedOut } = usePaymentReturn(paymentId)
+  if (!payment.data) {
+    if (apiErrorStatus(payment.error) === NOT_FOUND) return <NotFoundView />
+    return waitedOut ? <ErrorView /> : <PaymentReturnSkeleton />
+  }
+  const { outcome } = payment.data
+  if (outcome === 'paid') return <PaidOutcome payment={payment.data} />
+  if (outcome === 'cancelled' || outcome === 'failed') return <OpenOutcome payment={payment.data} outcome={outcome} />
+  if (outcome === 'returned')
+    return (
+      <ReturnLayout
+        tone="warning"
+        icon={<HistoryIcon />}
+        title={t('paymentReturn.returned.title')}
+        message={t('paymentReturn.returned.body')}
+        actions={
+          <>
+            <Button component={Link} to={BOOK_ROUTE}>
+              {t('paymentReturn.bookAgain')}
+            </Button>
+            <Button variant="text" component={Link} to={MY_PAYMENTS_ROUTE}>
+              {t('paymentReturn.myPayments')}
+            </Button>
+          </>
+        }
+      >
+        <ReturnOrderSummary payment={payment.data} stacked />
+      </ReturnLayout>
+    )
+  return (
+    <ReturnLayout
+      tone="accent"
+      icon={
+        waitedOut ? <ClockIcon /> : <CircularProgress color="inherit" size={mockupTokens.checkout.okIcon} aria-hidden />
+      }
+      title={t('paymentReturn.waiting.title')}
+      message={t(waitedOut ? 'paymentReturn.waiting.long' : 'paymentReturn.waiting.body')}
+      actions={
+        waitedOut && (
+          <CardPaperButton component={Link} to={MY_PAYMENTS_ROUTE}>
+            {t('paymentReturn.myPayments')}
+          </CardPaperButton>
+        )
+      }
+    >
+      <ReturnOrderSummary payment={payment.data} />
+    </ReturnLayout>
+  )
+}

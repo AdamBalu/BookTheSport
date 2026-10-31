@@ -14,6 +14,8 @@ const releases = new Map<string, number>()
 // apart, so pagehide asks the api for a deferred release (a keepalive request with the bearer): the hold ends shortly
 // unless this page reads the order again, which a reload does and a page restored from the back/forward cache must.
 // The release after an unmount waits one task, so a remount of the same order (React's development double mount) keeps it.
+// Going to the gateway is not leaving: a page on its way there or with a live payment lets neither exit fire, because
+// the server would refuse with PAYMENT_IN_PROGRESS and this page would read that as a lost hold (payments design §10).
 export const useReleaseOnLeave = (orderId: string) => {
   const queryClient = useQueryClient()
   useEffect(() => {
@@ -21,15 +23,19 @@ export const useReleaseOnLeave = (orderId: string) => {
     const queued = releases.get(orderId)
     if (queued !== undefined) window.clearTimeout(queued)
     releases.delete(orderId)
-    const live = () => {
+    const open = () => {
       const checkout = queryClient.getQueryData<Checkout>(queryKey)
-      return checkout !== undefined && !checkout.confirmed && checkout.deadline > Date.now()
+      return checkout !== undefined && !checkout.confirmed && checkout.deadline > Date.now() ? checkout : null
+    }
+    const live = () => {
+      const checkout = open()
+      return checkout !== null && !checkout.paying && checkout.order.pendingPayment === null
     }
     const onPageHide = () => {
       if (live()) sendOnLeave('POST', `/bookings/orders/${encodeURIComponent(orderId)}/hold/deferred-release`)
     }
     const onPageShow = ({ persisted }: PageTransitionEvent) => {
-      if (persisted && live()) void queryClient.invalidateQueries({ queryKey })
+      if (persisted && open()) void queryClient.invalidateQueries({ queryKey })
     }
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pageshow', onPageShow)

@@ -1,0 +1,151 @@
+import { generatePath, Route, Routes } from 'react-router'
+import { vi } from 'vitest'
+import { act, screen, waitFor } from '@testing-library/react'
+
+import { PAYMENT_RETURN_ROUTE } from 'src/app/routes'
+import { confirmedOrder, heldOrder, myOrderHandler, ORDER_ID, orderHandler } from 'src/test/mocks/checkout.mock'
+import { myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
+import { failure } from 'src/test/mocks/respond'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { PaymentReturnView } from './PaymentReturnView'
+
+import type { MyOrderDto, MyPaymentDto } from 'src/api/model'
+
+const paidOrder = (): MyOrderDto => {
+  const order = confirmedOrder(37000)
+  const payment = { state: 'paid', payLater: false, settledMinor: 37000, outstandingMinor: 0 } as const
+  return {
+    ...order,
+    payment,
+    bookings: order.bookings.map((booking) => ({ ...booking, status: 'confirmed_paid', payment })),
+  }
+}
+
+const renderReturn = (answers: (MyPaymentDto | Response)[], order: MyOrderDto | Response = paidOrder()) => {
+  const calls: string[] = []
+  server.use(refreshHandler(answers, calls), myOrderHandler(order), orderHandler(heldOrder()))
+  renderWithProviders(
+    <Routes>
+      <Route path={PAYMENT_RETURN_ROUTE} element={<PaymentReturnView />} />
+    </Routes>,
+    // The URL says paid; only the server's answer may.
+    { route: `${generatePath(PAYMENT_RETURN_ROUTE, { paymentId: PAYMENT_ID })}?status=PAID&refId=1` },
+  )
+  return { calls }
+}
+
+const paid = (change: Partial<MyPaymentDto> = {}) =>
+  myPayment({ status: 'paid', outcome: 'paid', paidAt: '2026-10-30T15:01:00.000Z', holdExpiresAt: null, ...change })
+
+describe('PaymentReturnView', () => {
+  it('waits while the server says pending, whatever the URL says', async () => {
+    renderReturn([myPayment()], confirmedOrder(37000))
+
+    expect(await screen.findByRole('heading', { name: 'Waiting for the payment to be confirmed' })).toBeInTheDocument()
+    expect(
+      screen.getByText("You don't need to reload the page. The result will show here by itself."),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Online payment')).toBeInTheDocument()
+    expect(screen.getByText(/^CZK.370$/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Paid' })).not.toBeInTheDocument()
+  })
+
+  it('asks every 3 s, says paid when the server does, with the code and the document', async () => {
+    const { calls } = renderReturn([myPayment(), paid({ documents: [receipt(true)] })])
+
+    await screen.findByRole('heading', { name: 'Waiting for the payment to be confirmed' })
+    expect(await screen.findByRole('heading', { name: 'Paid' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(calls.length).toBeGreaterThanOrEqual(2)
+    expect(await screen.findByText('Show this code at the reception')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Document TEST-1a2b3c4d' })).toBeInTheDocument()
+    expect(screen.getByText(/^Paid CZK.370$/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
+  })
+
+  it('says the document is on its way until it is rendered', async () => {
+    renderReturn([paid({ documents: [receipt(false)] })])
+
+    expect(await screen.findByRole('heading', { name: 'Paid' })).toBeInTheDocument()
+    expect(
+      await screen.findByText("The document is being prepared. You'll find it in My payments."),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a paid debt as a plain result', async () => {
+    renderReturn([paid({ heldOrderId: null, orderIds: ['a', 'b'], amountMinor: 18500 })])
+
+    expect(await screen.findByRole('heading', { name: 'Paid' })).toBeInTheDocument()
+    expect(screen.getByText(/^Your debt of CZK.185 is paid.$/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My payments' })).toHaveAttribute('href', '/profile/payments')
+  })
+
+  it('offers the way back to checkout with the countdown after a cancel', async () => {
+    renderReturn([myPayment({ status: 'cancelled', outcome: 'cancelled' })], confirmedOrder(37000))
+
+    expect(await screen.findByRole('heading', { name: 'The payment is cancelled' })).toBeInTheDocument()
+    expect(await screen.findByRole('timer')).toHaveTextContent('15:00')
+    expect(screen.getByRole('link', { name: 'Back to payment' })).toHaveAttribute('href', `/book/checkout/${ORDER_ID}`)
+  })
+
+  it('offers a retry after a failure', async () => {
+    renderReturn([myPayment({ status: 'failed', outcome: 'failed' })], confirmedOrder(37000))
+
+    expect(await screen.findByRole('heading', { name: "The payment didn't go through" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', `/book/checkout/${ORDER_ID}`)
+  })
+
+  it('offers a new booking where the hold is gone', async () => {
+    renderReturn([myPayment({ status: 'cancelled', outcome: 'cancelled', holdExpiresAt: null })], confirmedOrder(37000))
+
+    expect(await screen.findByText("We're no longer holding this time. Please choose it again.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toBeInTheDocument()
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  })
+
+  it('says the money is going back, never that it went back, when it came too late', async () => {
+    renderReturn([myPayment({ status: 'paid', outcome: 'returned', holdExpiresAt: null })], confirmedOrder(37000))
+
+    expect(await screen.findByRole('heading', { name: "We're returning the payment" })).toBeInTheDocument()
+    expect(screen.getByText(/The payment arrived after the booking ran out/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Book again' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My payments' })).toBeInTheDocument()
+  })
+
+  it("answers 404 for another customer's payment", async () => {
+    renderReturn([failure(404, 'NOT_FOUND')])
+
+    expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Paid' })).not.toBeInTheDocument()
+  })
+
+  describe('after two minutes', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('stops asking and says the check goes on in the background', async () => {
+      const { calls } = renderReturn([myPayment()], confirmedOrder(37000))
+
+      await screen.findByRole('heading', { name: 'Waiting for the payment to be confirmed' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120_000)
+      })
+
+      expect(await screen.findByText(/This is taking longer than usual/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'My payments' })).toBeInTheDocument()
+      const asked = calls.length
+      expect(asked).toBeGreaterThan(30)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000)
+      })
+      await waitFor(() => {
+        expect(calls).toHaveLength(asked)
+      })
+    })
+  })
+})

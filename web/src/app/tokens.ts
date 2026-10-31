@@ -260,7 +260,15 @@ export const mockupTokens = {
   customerGroups: { dialogWidth: 620 },
   // Checkout and the confirmed booking (screen-booking-checkout, -confirmed): the .cols order column, the .cd-narrow
   // card, the stepper's quantity, the .qr code and the .cu-ok badge's icon.
-  checkout: { sideColumn: 360, narrowColumn: 760, cardCountWidth: 76, quantityWidth: 56, qr: 180, okIcon: 32 },
+  checkout: {
+    sideColumn: 360,
+    narrowColumn: 760,
+    cardCountWidth: 76,
+    quantityWidth: 56,
+    qr: 180,
+    okIcon: 32,
+    gatewayLock: 16,
+  },
   booking: {
     labelColumn: 64,
     labelColumnDesktop: 76,

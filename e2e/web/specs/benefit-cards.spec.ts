@@ -287,6 +287,7 @@ const pickMultiSport = async (page: Page) => {
 const fewer = (page: Page) => page.getByRole('button', { name: 'Méně karet' })
 const more = (page: Page) => page.getByRole('button', { name: 'Více karet' })
 const confirmButton = (page: Page) => page.getByRole('button', { name: 'Potvrdit rezervaci' })
+const payAtDesk = (page: Page) => page.getByText('Na recepci při příchodu', { exact: true }).click()
 
 type Priced = {
   totalMinor: number
@@ -303,6 +304,23 @@ const priceBody = (date: string, resourceId: string, providerId: string, cards: 
 })
 
 test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
+  // Who must prepay can pay online where the centre takes it, so G-B4 needs the sport without the gateway.
+  let squashOffline = false
+  const takeSquashOffline = async (admin: CentreClient) => {
+    squashOffline = true
+    await admin.json('PATCH', `/catalogue/activities/${SEED.squash}`, 200, {
+      paymentMethods: ['credit', 'pass', 'voucher'],
+    })
+  }
+  test.afterEach(async ({ request }) => {
+    if (!squashOffline) return
+    squashOffline = false
+    const admin = await centreClient(request, ADMIN)
+    await admin.json('PATCH', `/catalogue/activities/${SEED.squash}`, 200, {
+      paymentMethods: ['gateway', 'credit', 'pass', 'voucher'],
+    })
+  })
+
   test('one court: the method beside "Na recepci", the bounds of the stepper, the remainder, the confirmation and my bookings', async ({
     page,
     request,
@@ -322,11 +340,12 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
       await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
       await expect(fewer(page)).toBeDisabled()
       await expect(toPay(page)).toContainText(money(half))
+      await payAtDesk(page)
       await expect(page.getByText(`Zbytek ${money(half)} zaplatíte na recepci při příchodu.`)).toBeVisible()
       await expect(
         page.getByText('Karty a doklady ukážete na recepci. Když jich přinesete méně, rozdíl doplatíte na místě.'),
       ).toBeVisible()
-      await expect(page.locator('body')).not.toContainText(/online|Google Pay|kredit/i)
+      await expect(page.locator('body')).not.toContainText(/kredit/i)
 
       await more(page).click()
       await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
@@ -392,6 +411,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
       await expect(page.getByText(`doplatit ${money(0)}`)).toBeVisible()
       await expect(page.getByText(`doplatit ${money(priced / 2)}`)).toBeVisible()
       await expect(toPay(page)).toContainText(money(priced / 2))
+      await payAtDesk(page)
       await confirmButton(page).click()
       await page.waitForURL(new RegExp(`/book/confirmed/${orderId}$`))
       await expect(page.getByText('MultiSport · 3 karty, ukážete je na recepci')).toBeVisible()
@@ -421,6 +441,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     const watch = await centreClient(request, WATCH, 'jih', customerOnly)
     const admin = await centreClient(request, ADMIN)
     const provider = await multiSport(admin)
+    await takeSquashOffline(admin)
     const half = (await quoteOne(watch, squashKurt(3), date, H(10), 60)) / 2
 
     // The whole way through the picker: the customer picks a free time and goes on, nothing sends them to reception.
@@ -495,6 +516,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
   }) => {
     await restoringSquash(request, async (admin, provider) => {
       await setEnabled(admin, provider.id, false)
+      await takeSquashOffline(admin)
       await signInCustomerAt(page, WATCH, bookUrl(SQUASH, day(14), 'calendar'))
       await freeCell(page, '11:00', 'Kurt 3').click()
       await freeCell(page, '11:30', 'Kurt 3').click()
@@ -523,6 +545,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
         await expect(page.getByText(/Karta teď pokryje méně hry, doplatíte/)).toBeVisible()
         await expect(toPay(page)).toContainText(money(priced / 2))
         await expect(page).toHaveURL(new RegExp(`/book/checkout/${orderId}$`))
+        await payAtDesk(page)
         await confirmButton(page).click()
         await page.waitForURL(new RegExp(`/book/confirmed/${orderId}$`))
         const order = await customer.json<{ bookings: { id: string }[] }>('GET', `/me/orders/${orderId}`, 200)
@@ -555,6 +578,8 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
         ).toBeVisible()
         await expect(page.getByText('Celkem', { exact: true })).toBeVisible()
         await expect(page.getByText('Kolik karet přinesete?')).toHaveCount(0)
+        await expect(page.getByRole('button', { name: /^Zaplatit/ })).toBeVisible()
+        await payAtDesk(page)
         await expect(confirmButton(page)).toBeEnabled()
       })
     } finally {

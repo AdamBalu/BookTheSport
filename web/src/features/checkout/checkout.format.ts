@@ -1,14 +1,5 @@
 import type { BookingLineDto } from 'src/api/model'
 
-const MS_PER_SECOND = 1000
-const SECONDS_PER_MINUTE = 60
-
-// "14:32" for what is left of the hold, rounded up so 0:00 means it is gone.
-export const formatHoldLeft = (ms: number) => {
-  const seconds = Math.ceil(ms / MS_PER_SECOND)
-  return `${String(Math.floor(seconds / SECONDS_PER_MINUTE))}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, '0')}`
-}
-
 const sum = (lines: BookingLineDto[]) => lines.reduce((total, line) => total + line.amountMinor, 0)
 
 // One court of the order quote as the summary shows it: its court time in one row, each surcharge and add-on in its

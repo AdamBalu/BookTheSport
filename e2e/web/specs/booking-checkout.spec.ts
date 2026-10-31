@@ -66,6 +66,7 @@ test('two courts at their own times, an add-on on one, one QR per court (§18.5,
     await expect(page.getByText(money(kurt1 + kurt3 + 3000), { exact: true })).toBeVisible()
     await expect(page.getByText('Na recepci při příchodu', { exact: true })).toBeVisible()
 
+    await page.getByText('Na recepci při příchodu', { exact: true }).click()
     await page.getByRole('button', { name: 'Potvrdit rezervaci' }).click()
     await page.waitForURL(new RegExp(`/book/confirmed/${orderId}$`))
     await expect(page.getByRole('heading', { name: 'Rezervováno' })).toBeVisible()

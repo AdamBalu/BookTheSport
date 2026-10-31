@@ -10,6 +10,7 @@ import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { useCheckout } from './checkout.queries'
 import { confirmedPath, pickerPath } from './checkout.selection'
 import { CheckoutForm } from './CheckoutForm'
+import { CheckoutResume } from './CheckoutResume'
 import { CheckoutSkeleton } from './CheckoutSkeleton'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
@@ -47,20 +48,19 @@ export const CheckoutView = () => {
     )
   }
   if (!checkout.data) return <CheckoutSkeleton pickerTo={BOOK_ROUTE} />
-  const { order, deadline, confirmed } = checkout.data
+  const { order, deadline, confirmed, paying } = checkout.data
   if (confirmed) return <Navigate to={confirmedPath(order.orderId)} replace />
+
+  const pickerTo = pickerPath(order.activity.id, order.date)
+  // A live payment keeps its courts: leaving the page leaves it running, and the way back resumes it (G-P1).
+  if (order.pendingPayment)
+    return <CheckoutResume checkout={checkout.data} pending={order.pendingPayment} pickerTo={pickerTo} />
 
   // Leaving checkout gives the courts back at once instead of at the hold's end (design §9).
   const leave = () => {
+    if (paying) return
     if (deadline > Date.now()) release.mutate({ orderId: order.orderId })
     settle({ deadline: 0 })
   }
-  return (
-    <CheckoutForm
-      checkout={checkout.data}
-      pickerTo={pickerPath(order.activity.id, order.date)}
-      onSettle={settle}
-      onLeave={leave}
-    />
-  )
+  return <CheckoutForm checkout={checkout.data} pickerTo={pickerTo} onSettle={settle} onLeave={leave} />
 }

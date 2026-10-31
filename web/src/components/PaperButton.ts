@@ -13,4 +13,4 @@ export const PaperButton = styled(Button)(({ theme }) => ({
 // The same on the phone's canvas; inside a desktop card (mockup .card .btn.secondary) the canvas fill, no shadow.
 export const CardPaperButton = styled(PaperButton)(({ theme }) => ({
   [theme.breakpoints.up('md')]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
-}))
+})) as typeof Button

@@ -2,34 +2,67 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
-import { CashIcon, TagIcon } from 'src/components/icons/icons'
+import { ChoiceGroup, type ChoiceOption } from 'src/components/form/ChoiceGroup'
+import { CashIcon, CloseIcon, TagIcon } from 'src/components/icons/icons'
 
 import { Section } from './CheckoutView.styles'
+import { useMethodOptions } from './useMethodOptions'
 
+import type { CheckoutMethod } from './checkout.choice'
+import type { CheckoutMethodState } from './useCheckoutMethod'
 import type { ReactNode } from 'react'
-import type { BookingBenefitOfferDto, RemainderMethod } from 'src/api/model'
+import type { BookingBenefitOfferDto } from 'src/api/model'
 
-const PAY_AT_DESK: RemainderMethod = 'pay_later'
+const PAY_AT_DESK = 'pay_later'
 const CARDS = 'benefit'
+const WITHOUT_CARDS = 'without-cards'
 
 type PaymentMethodsProps = {
+  method: CheckoutMethodState
   atDesk: boolean
+  onlineHeld: boolean
   offers: BookingBenefitOfferDto[]
   cardsChosen: boolean
-  onDesk: () => void
+  onLeaveCards: () => void
   onCards: (offer: BookingBenefitOfferDto) => void
   children?: ReactNode
 }
 
-// G13 (D2): before Payments the reception is the one way to settle a remainder. The benefit method stands beside it
-// under the provider's name, or as "Benefitní karta" when there are several to pick from (G-B3, G-B7); a customer who
-// must prepay has only the benefit method (G-B4). `children`: what happened to a method (G-B5).
-export const PaymentMethods = ({ atDesk, offers, cardsChosen, onDesk, onCards, children }: PaymentMethodsProps) => {
+// G-P1: the online tiles and the desk, from `remainderMethods` only, with the benefit method beside them under the
+// provider's name, or as "Benefitní karta" when there are several to pick from (G-B3, G-B7). With cards chosen the
+// remainder has its own group below (`RemainderMethods`), so here only the way back stays; before Payments, and where
+// a centre has no gateway, that way back is the desk. A customer who must prepay has only the benefit method (G-B4).
+// `children`: what happened to a method (G-B5).
+export const PaymentMethods = ({
+  method,
+  atDesk,
+  onlineHeld,
+  offers,
+  cardsChosen,
+  onLeaveCards,
+  onCards,
+  children,
+}: PaymentMethodsProps) => {
   const { t } = useTranslation()
   const headingId = useId()
+  const methodOptions = useMethodOptions(method)
   const [first] = offers
   const single = offers.length === 1 ? first : undefined
+  const cardsOption: ChoiceOption[] = first
+    ? [
+        {
+          value: CARDS,
+          title: single ? single.providerName : t('checkout.benefit.method'),
+          caption: single ? t('checkout.benefit.perCard', { minutes: single.minutesPerCard }) : null,
+          icon: <TagIcon />,
+        },
+      ]
+    : []
+  const wayBack = (): ChoiceOption[] => {
+    if (onlineHeld)
+      return [{ value: WITHOUT_CARDS, title: t('checkout.withoutCards'), caption: null, icon: <CloseIcon /> }]
+    return atDesk ? [{ value: PAY_AT_DESK, title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }] : []
+  }
   return (
     <Section aria-labelledby={headingId}>
       <Typography id={headingId} variant="subtitle1" component="h2">
@@ -41,25 +74,15 @@ export const PaymentMethods = ({ atDesk, offers, cardsChosen, onDesk, onCards, c
         srOnlyLabel
         raised
         stackOnPhone
-        options={[
-          ...(atDesk
-            ? [{ value: PAY_AT_DESK, title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }]
-            : []),
-          ...(first
-            ? [
-                {
-                  value: CARDS,
-                  title: single ? single.providerName : t('checkout.benefit.method'),
-                  caption: single ? t('checkout.benefit.perCard', { minutes: single.minutesPerCard }) : null,
-                  icon: <TagIcon />,
-                },
-              ]
-            : []),
-        ]}
-        value={cardsChosen ? CARDS : PAY_AT_DESK}
-        onChange={(method) => {
-          if (method === PAY_AT_DESK) onDesk()
-          else if (first) onCards(first)
+        options={cardsChosen ? [...wayBack(), ...cardsOption] : [...methodOptions, ...cardsOption]}
+        value={cardsChosen ? CARDS : method.chosen}
+        onChange={(value) => {
+          if (value === CARDS) {
+            if (first) onCards(first)
+            return
+          }
+          onLeaveCards()
+          if (value !== WITHOUT_CARDS) method.choose(value as CheckoutMethod)
         }}
       />
       {children}
