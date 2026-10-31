@@ -176,6 +176,7 @@ describe('CustomerListController', () => {
           hasAccount: false,
           groups: [{ groupId, name: 'Listoví', joinRule: 'manual', validUntil: null }],
           owedMinor: 0,
+          creditMinor: 0,
           standing: null,
           lastVisitDate: null,
           bookingCount: 0,

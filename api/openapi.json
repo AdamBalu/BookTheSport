@@ -6922,6 +6922,187 @@
         ]
       }
     },
+    "/credit-settings": {
+      "get": {
+        "operationId": "CreditSettings_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit-settings"
+        ]
+      },
+      "patch": {
+        "operationId": "CreditSettings_patch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCreditSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit-settings"
+        ]
+      }
+    },
+    "/customers/{customerId}/credit": {
+      "get": {
+        "operationId": "CustomerCredit_get",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerCreditDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
+    "/customers/{customerId}/credit/entries": {
+      "get": {
+        "operationId": "CustomerCredit_getEntries",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditEntryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
     "/reception/payments/due": {
       "get": {
         "operationId": "DeskPayments_getDue",
@@ -7510,6 +7691,90 @@
         },
         "tags": [
           "payment-gateway"
+        ]
+      }
+    },
+    "/me/wallet": {
+      "get": {
+        "operationId": "Wallet_getWallet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
+    "/me/wallet/entries": {
+      "get": {
+        "operationId": "Wallet_getEntries",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditEntryPage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
         ]
       }
     },
@@ -11175,6 +11440,12 @@
           "DuePartWriteOff.created",
           "DuePartWriteOff.changed",
           "DuePartWriteOff.deleted",
+          "CreditSettings.created",
+          "CreditSettings.changed",
+          "CreditSettings.deleted",
+          "CreditExpiryRestore.created",
+          "CreditExpiryRestore.changed",
+          "CreditExpiryRestore.deleted",
           "OpeningException.created",
           "OpeningException.changed",
           "OpeningException.deleted",
@@ -14722,7 +14993,7 @@
           "imported_history"
         ]
       },
-      "ReceptionCustomerDto": {
+      "ReceptionPanelCustomerDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -14738,13 +15009,17 @@
           },
           "hasAccount": {
             "type": "boolean"
+          },
+          "creditMinor": {
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "name",
           "phoneE164",
-          "hasAccount"
+          "hasAccount",
+          "creditMinor"
         ]
       },
       "ReceptionPaymentDto": {
@@ -15263,7 +15538,7 @@
             ]
           },
           "customer": {
-            "$ref": "#/components/schemas/ReceptionCustomerDto"
+            "$ref": "#/components/schemas/ReceptionPanelCustomerDto"
           },
           "createdByName": {
             "type": "string",
@@ -15948,6 +16223,31 @@
           "todayDate",
           "days",
           "bookings"
+        ]
+      },
+      "ReceptionCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phoneE164": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasAccount": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phoneE164",
+          "hasAccount"
         ]
       },
       "GroupJoinRule": {
@@ -20711,6 +21011,387 @@
           }
         }
       },
+      "CreditSettingsDto": {
+        "type": "object",
+        "properties": {
+          "presetsMinor": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "customAllowed": {
+            "type": "boolean"
+          },
+          "customMinMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "customMaxMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "expiryMonths": {
+            "type": "integer",
+            "nullable": true
+          },
+          "payoutAllowed": {
+            "type": "boolean"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          }
+        },
+        "required": [
+          "presetsMinor",
+          "customAllowed",
+          "customMinMinor",
+          "customMaxMinor",
+          "expiryMonths",
+          "payoutAllowed",
+          "currency"
+        ]
+      },
+      "PatchCreditSettingsDto": {
+        "type": "object",
+        "properties": {
+          "presetsMinor": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "customAllowed": {
+            "type": "boolean"
+          },
+          "customMinMinor": {
+            "type": "integer",
+            "minimum": 100
+          },
+          "customMaxMinor": {
+            "type": "integer",
+            "minimum": 100
+          },
+          "expiryMonths": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 3,
+            "maximum": 120
+          },
+          "payoutAllowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Tender": {
+        "type": "string",
+        "enum": [
+          "gateway",
+          "cash",
+          "card_terminal",
+          "credit",
+          "voucher"
+        ]
+      },
+      "CreditLastTopUpDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "amountMinor",
+          "tender"
+        ]
+      },
+      "CreditCustomRangeDto": {
+        "type": "object",
+        "properties": {
+          "minMinor": {
+            "type": "integer"
+          },
+          "maxMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minMinor",
+          "maxMinor"
+        ]
+      },
+      "CreditTopUpOptionsDto": {
+        "type": "object",
+        "properties": {
+          "presetsMinor": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "custom": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditCustomRangeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "presetsMinor",
+          "custom"
+        ]
+      },
+      "CustomerCreditDto": {
+        "type": "object",
+        "properties": {
+          "balanceMinor": {
+            "type": "integer"
+          },
+          "availableMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "lastTopUp": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditLastTopUpDto"
+              }
+            ]
+          },
+          "topUp": {
+            "$ref": "#/components/schemas/CreditTopUpOptionsDto"
+          },
+          "payoutAllowed": {
+            "type": "boolean"
+          },
+          "restorableMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "balanceMinor",
+          "availableMinor",
+          "currency",
+          "expiresOn",
+          "lastTopUp",
+          "topUp",
+          "payoutAllowed",
+          "restorableMinor"
+        ]
+      },
+      "CreditEntryKind": {
+        "type": "string",
+        "enum": [
+          "top_up",
+          "top_up_corrected",
+          "booking",
+          "fee",
+          "refund",
+          "cancellation_refund",
+          "expiry",
+          "expiry_restored",
+          "payout",
+          "merge",
+          "opening"
+        ]
+      },
+      "CreditEntryMethod": {
+        "type": "string",
+        "enum": [
+          "gateway",
+          "apple_pay",
+          "google_pay",
+          "cash",
+          "card_terminal"
+        ]
+      },
+      "CreditEntryBookingDto": {
+        "type": "object",
+        "properties": {
+          "activityName": {
+            "type": "string"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activityName",
+          "resourceName",
+          "startsAt"
+        ]
+      },
+      "BillingDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentKind"
+              }
+            ]
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "testMode": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "issuedAt",
+          "totalMinor",
+          "currency",
+          "testMode",
+          "ready"
+        ]
+      },
+      "CreditEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditEntryKind"
+              }
+            ]
+          },
+          "method": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditEntryMethod"
+              }
+            ]
+          },
+          "booking": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditEntryBookingDto"
+              }
+            ]
+          },
+          "document": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "amountMinor",
+          "kind",
+          "method",
+          "booking",
+          "document"
+        ]
+      },
+      "CreditEntryPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditEntryDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
       "DeskCustomerDto": {
         "type": "object",
         "properties": {
@@ -21050,61 +21731,6 @@
           "items",
           "tenders",
           "clientRequestId"
-        ]
-      },
-      "Tender": {
-        "type": "string",
-        "enum": [
-          "gateway",
-          "cash",
-          "card_terminal",
-          "credit",
-          "voucher"
-        ]
-      },
-      "BillingDocumentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "number": {
-            "type": "string"
-          },
-          "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BillingDocumentKind"
-              }
-            ]
-          },
-          "issuedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "totalMinor": {
-            "type": "integer"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "testMode": {
-            "type": "boolean"
-          },
-          "ready": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "number",
-          "kind",
-          "issuedAt",
-          "totalMinor",
-          "currency",
-          "testMode",
-          "ready"
         ]
       },
       "RecordedPaymentDto": {
@@ -21559,6 +22185,85 @@
         "required": [
           "ok",
           "methods"
+        ]
+      },
+      "WalletTopUpDto": {
+        "type": "object",
+        "properties": {
+          "presetsMinor": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "custom": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditCustomRangeDto"
+              }
+            ]
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "presetsMinor",
+          "custom",
+          "online"
+        ]
+      },
+      "WalletDto": {
+        "type": "object",
+        "properties": {
+          "balanceMinor": {
+            "type": "integer"
+          },
+          "availableMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expiryMonths": {
+            "type": "integer",
+            "nullable": true
+          },
+          "payoutAllowed": {
+            "type": "boolean"
+          },
+          "depositMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "debtMinor": {
+            "type": "integer"
+          },
+          "topUp": {
+            "$ref": "#/components/schemas/WalletTopUpDto"
+          }
+        },
+        "required": [
+          "balanceMinor",
+          "availableMinor",
+          "currency",
+          "expiresOn",
+          "expiryMonths",
+          "payoutAllowed",
+          "depositMinor",
+          "debtMinor",
+          "topUp"
         ]
       },
       "ErasureBlocker": {
@@ -22872,6 +23577,9 @@
           "owedMinor": {
             "type": "integer"
           },
+          "creditMinor": {
+            "type": "integer"
+          },
           "standing": {
             "nullable": true,
             "allOf": [
@@ -22899,6 +23607,7 @@
           "hasAccount",
           "groups",
           "owedMinor",
+          "creditMinor",
           "standing",
           "lastVisitDate",
           "bookingCount"

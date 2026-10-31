@@ -61,8 +61,12 @@ export interface Settlement {
     items: readonly { bookingId: string; profileId: string }[],
     now: Date,
   ): Promise<Map<string, number>>
-  /** The customer's credit balance (BKG-7 deposit). */
+  /** The customer's credit balance: for display and the erasure blocker only (credit design §2.2). */
   creditBalance(tx: TenantTx, profileId: string): Promise<number>
+  /** The balance less what live gateway payments reserve (credit design §2.2): what the BKG-7 deposit and a spend read. */
+  creditAvailable(tx: TenantTx, profileId: string, now: Date): Promise<number>
+  /** `creditBalance` for many profiles in one read (list rows, panels); every id is a key. */
+  creditBalancesOf(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>>
   /**
    * The past-due parts `owedPastDue` sums, each with what is still outstanding of it (only > 0), so the desk lists the
    * unpaid items without deciding itself what counts (customers design §2.3, §7.2). Σ outstanding = `owedPastDue`.

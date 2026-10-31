@@ -99,6 +99,7 @@ export class ReceptionBookingsService {
         : null,
       use,
       owedMinor: await this.settlement.owedPastDue(tx, row.bookerProfileId, now),
+      creditMinor: await this.settlement.creditBalance(tx, row.bookerProfileId),
       attention,
       closure: await this.closureOf(tx, row, day),
       outsideHours,

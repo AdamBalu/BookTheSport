@@ -1,0 +1,73 @@
+import { Controller, Get, Param, ParseUUIDPipe, Query, UseInterceptors } from '@nestjs/common'
+import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+
+import { Access } from '../../auth/authorization/access.decorator'
+import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
+import { ErrorDto } from '../../common/dto/error.dto'
+import { PaginatedQuery, Paginator } from '../../common/dto/paginator.dto'
+import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CUSTOMERS_TAG } from '../../customer/config'
+import { createPaginatedDto } from '../../utils/paginator.utils'
+import {
+  CREDIT_CUSTOMER_PARAM,
+  CREDIT_TAG,
+  CUSTOMER_CREDIT_ENTRIES_PATH,
+  CUSTOMER_CREDIT_PATH,
+  WALLET_ENTRIES_PATH,
+  WALLET_PATH,
+} from '../config'
+import { CreditEntryDto, CreditEntryPage, CustomerCreditDto, WalletDto } from './credit.dto'
+import { WalletService } from './wallet.service'
+
+/** CRD-6 (credit design §4): the customer's own balance and account at this centre. */
+@Access.signedIn()
+@ApiTags(CREDIT_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Controller(WALLET_PATH)
+export class WalletController {
+  constructor(private readonly walletService: WalletService) {}
+
+  @Get()
+  @ApiOkResponse({ type: WalletDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  getWallet(): Promise<WalletDto> {
+    return this.walletService.getWallet()
+  }
+
+  @Get(WALLET_ENTRIES_PATH)
+  @ApiOkResponse({ type: CreditEntryPage })
+  @ApiConflictResponse({ type: ErrorDto })
+  async getEntries(@Query() query: PaginatedQuery): Promise<Paginator<CreditEntryDto>> {
+    const { data, total } = await this.walletService.getEntries(query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
+  }
+}
+
+/** The same account as the reception reads it. Support sees no money route in v1 (credit design §4). */
+@Access.staff(StaffRoleEnum.RECEPTION)
+@ApiTags(CREDIT_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Controller(CUSTOMERS_TAG)
+export class CustomerCreditController {
+  constructor(private readonly walletService: WalletService) {}
+
+  @Get(CUSTOMER_CREDIT_PATH)
+  @ApiOkResponse({ type: CustomerCreditDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  get(@Param(CREDIT_CUSTOMER_PARAM, ParseUUIDPipe) customerId: string): Promise<CustomerCreditDto> {
+    return this.walletService.getCustomerCredit(customerId)
+  }
+
+  @Get(CUSTOMER_CREDIT_ENTRIES_PATH)
+  @ApiOkResponse({ type: CreditEntryPage })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  async getEntries(
+    @Param(CREDIT_CUSTOMER_PARAM, ParseUUIDPipe) customerId: string,
+    @Query() query: PaginatedQuery,
+  ): Promise<Paginator<CreditEntryDto>> {
+    const { data, total } = await this.walletService.getCustomerEntries(customerId, query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
+  }
+}

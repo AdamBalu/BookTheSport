@@ -183,7 +183,7 @@ export class CustomerBookingsReader {
 
   /**
    * Search hits and list rows (≤ 100 ids, customers design §7.2): the next booking until the end of tomorrow, the last
-   * visit, the booking count, the debt and the BKG-7 standing, in a fixed number of reads; every id is a key.
+   * visit, the booking count, the debt, the credit and the BKG-7 standing, in a fixed number of reads; every id is a key.
    */
   async summaries(
     tx: TenantTx,
@@ -220,6 +220,7 @@ export class CustomerBookingsReader {
     const counts = await this.historyCounts(tx, ids)
     const limited = await this.limitedOf(tx, ids, centre, now)
     const owed = await this.settlement.owedPastDueOf(tx, ids, now)
+    const credit = await this.settlement.creditBalancesOf(tx, ids)
     const lastVisit = new Map(visits.map((visit) => [visit.bookerProfileId, visit._max.startsAt]))
     for (const id of ids) {
       const first = next.find((booking) => booking.bookerProfileId === id)
@@ -239,6 +240,7 @@ export class CustomerBookingsReader {
         bookingCount: counts.get(id) ?? 0,
         owedMinor: owed.get(id) ?? 0,
         limited: limited.has(id),
+        creditMinor: credit.get(id) ?? 0,
       })
     }
     return summaries
@@ -372,7 +374,7 @@ export class CustomerBookingsReader {
     const limited =
       rule.count > 0 &&
       count.strikes >= rule.count &&
-      limitApplies(rule, count.strikes, await this.settlement.creditBalance(tx, profileId))
+      limitApplies(rule, count.strikes, await this.settlement.creditAvailable(tx, profileId, now))
     return {
       enabled: rule.count > 0,
       count: rule.count,
@@ -403,7 +405,8 @@ export class CustomerBookingsReader {
     )
     const limited = new Set<string>()
     for (const [id, count] of strikes) {
-      if (count >= rule.count && limitApplies(rule, count, await this.settlement.creditBalance(tx, id))) limited.add(id)
+      if (count >= rule.count && limitApplies(rule, count, await this.settlement.creditAvailable(tx, id, now)))
+        limited.add(id)
     }
     return limited
   }

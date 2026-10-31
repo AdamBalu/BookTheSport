@@ -33,6 +33,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'PATCH /catalogue/add-ons/:addOnId': 'audit',
   'PATCH /catalogue/resources/:resourceId': 'audit',
   'PATCH /company': 'audit',
+  'PATCH /credit-settings': 'audit',
   'PATCH /customers/:customerId': 'audit',
   'PATCH /number-series/:kind': 'audit',
   'PATCH /opening-hours/exceptions/:exceptionId': 'audit',

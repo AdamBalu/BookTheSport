@@ -182,3 +182,53 @@ export async function creditBalance(tx: TenantTx, profileId: string): Promise<nu
     WHERE ${OF_THE_CENTRE} AND a.customer_profile_id = ${profileId}::uuid`
   return negate(minorOf(row?.sum ?? null))
 }
+
+/** The entries of customers' own credit accounts, for the balance reads. */
+const CREDIT_ENTRIES = Prisma.sql`ledger_entry e
+  JOIN ledger_account a ON a.centre_id = e.centre_id AND a.id = e.account_id AND a.kind = 'customer_credit'`
+
+/**
+ * The balances of many profiles in one read (list rows, panels; credit design §2.2); every id is a key, 0 without an
+ * account.
+ */
+export async function creditBalancesOf(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>> {
+  if (profileIds.length === 0) return new Map()
+  const rows = await tx.$queryRaw<{ id: string; sum: bigint | null }[]>`
+    SELECT a.customer_profile_id AS id, SUM(e.amount_minor)::bigint AS sum
+    FROM ${CREDIT_ENTRIES}
+    WHERE ${OF_THE_CENTRE} AND a.customer_profile_id = ANY(${[...profileIds]}::uuid[])
+    GROUP BY a.customer_profile_id`
+  return keyedMap(profileIds, rows, negate)
+}
+
+/**
+ * How long a gateway payment still counts as live (credit design §2.4): reconcile's window, so a stuck payment cannot pin
+ * credit forever.
+ */
+const RESERVATION_WINDOW_MS = 8 * 24 * 60 * 60 * 1000
+
+/**
+ * The balance less what live gateway payments of the profile and its merged duplicates reserve (credit design §2.2, §8.4);
+ * never below 0. A reservation has no release path because it needs none: a payment that stops being live stops counting.
+ * One statement, so a reader sees one snapshot; `created_at` is a UTC `timestamp`, hence the `AT TIME ZONE`.
+ */
+export async function creditAvailable(tx: TenantTx, profileId: string, now: Date): Promise<number> {
+  const liveSince = new Date(now.getTime() - RESERVATION_WINDOW_MS)
+  const [row] = await tx.$queryRaw<{ balance: bigint | null; reserved: bigint | null }[]>`
+    SELECT
+      (SELECT SUM(e.amount_minor)::bigint
+       FROM ${CREDIT_ENTRIES}
+       WHERE ${OF_THE_CENTRE} AND a.customer_profile_id = ${profileId}::uuid) AS balance,
+      (SELECT SUM(p.credit_reserved_minor)::bigint
+       FROM payment p
+       WHERE p.centre_id = app_current_centre_id()
+         AND p.customer_profile_id IN (
+           SELECT c.id FROM customer_profile c
+           WHERE c.centre_id = app_current_centre_id()
+             AND (c.id = ${profileId}::uuid OR c.merged_into_id = ${profileId}::uuid)
+         )
+         AND p.credit_reserved_minor > 0
+         AND p.status IN ('created', 'pending')
+         AND p.created_at > (${liveSince}::timestamptz AT TIME ZONE 'UTC')) AS reserved`
+  return Math.max(0, negate(minorOf(row?.balance ?? null)) - minorOf(row?.reserved ?? null))
+}

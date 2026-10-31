@@ -53,9 +53,12 @@ export async function strikesOf(tx: TenantTx, profileId: string, since: Date): P
   }
 }
 
-/** Limited online (BKG-7): the rule is on, the strikes reach its count and the credit is below the deposit. */
-export function limitApplies(rule: LateCancelRule, strikes: number, creditMinor: number): boolean {
-  return rule.count > 0 && strikes >= rule.count && creditMinor < rule.depositMinor
+/**
+ * Limited online (BKG-7): the rule is on, the strikes reach its count and the available credit is below the deposit, so
+ * one sum never counts as both a deposit and a reserved payment (credit design §2.5).
+ */
+export function limitApplies(rule: LateCancelRule, strikes: number, availableMinor: number): boolean {
+  return rule.count > 0 && strikes >= rule.count && availableMinor < rule.depositMinor
 }
 
 /**

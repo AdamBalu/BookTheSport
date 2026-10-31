@@ -1,0 +1,261 @@
+import { Injectable } from '@nestjs/common'
+
+import {
+  BillingDocument,
+  BillingDocumentKind,
+  DuePartPurpose,
+  LedgerAccountKind,
+  LedgerTransactionKind,
+  Prisma,
+  RefundReason,
+  Tender,
+} from '../../../generated/prisma'
+import { LocalDate, localPartsOf } from '../../catalogue/availability/local-time'
+import { creditAvailable, creditBalance } from '../ledger/balances'
+import type { TenantTx } from '../settlement/settlement.port'
+import { creditAnchors } from './credit-anchor'
+import { expiresOn, TopUpRules } from './credit-rules'
+
+/** The centre's credit rules (`CentreSettings`, credit design §3.1). */
+export interface CreditRules extends TopUpRules {
+  expiryMonths: number | null
+  payoutAllowed: boolean
+}
+
+/** One transaction on the account, as the customer reads it: positive in, negative out (credit design §2.10). */
+export interface CreditEntryRow {
+  id: string
+  kind: LedgerTransactionKind
+  at: Date
+  amountMinor: number
+  orderId: string | null
+  /** The first booking the transaction's order entries name. */
+  bookingId: string | null
+  /** Everything it settled was a fee part. */
+  feeOnly: boolean
+}
+
+/** What a page of rows is labelled from, in a fixed number of reads, never from a stored label. */
+export interface CreditEntryExtra {
+  /** By booking id. */
+  bookings: ReadonlyMap<string, { activityName: string; resourceName: string; startsAt: Date }>
+  /** A top-up's payment, by its order id. */
+  payments: ReadonlyMap<string, { tender: Tender; channel: string | null }>
+  /** A refund to credit, by its ledger transaction id. */
+  refunds: ReadonlyMap<string, { reason: RefundReason }>
+  /** A payout's refund, by its order id. */
+  payouts: ReadonlyMap<string, { tender: Tender | null }>
+  /** A payout's credit note, by its order id. */
+  documents: ReadonlyMap<string, BillingDocument>
+}
+
+/** One transaction's sum on the account: the customer's money is the credit side, so negative is money in. */
+interface AccountSum {
+  id: string
+  kind: LedgerTransactionKind
+  at: Date
+  sum: bigint
+}
+
+/** The entries of credit accounts, with their transactions. */
+const ACCOUNT_ENTRIES = Prisma.sql`ledger_entry e
+  JOIN ledger_account a ON a.centre_id = e.centre_id AND a.id = e.account_id AND a.kind = 'customer_credit'
+  JOIN ledger_transaction t ON t.centre_id = e.centre_id AND t.id = e.transaction_id`
+
+const minorOf = (sum: bigint | null): number => {
+  const minor = Number(sum ?? 0n)
+  if (!Number.isSafeInteger(minor)) throw new Error('A ledger balance is out of the safe integer range.')
+  return minor
+}
+
+const ordersOf = (rows: readonly CreditEntryRow[], kind: LedgerTransactionKind): string[] => [
+  ...new Set(rows.flatMap((row) => (row.kind === kind && row.orderId !== null ? [row.orderId] : []))),
+]
+
+/**
+ * The credit domain's reads and its one lock (credit design §2.1, §2.2, §6). Everything that takes credit down calls
+ * `lock` first, after any order locks, and reads `available`; `balance` is for display and the erasure blocker only.
+ * Nothing here decides a route: `src/payments/credit` calls it, in the caller's transaction.
+ */
+@Injectable()
+export class CreditService {
+  /**
+   * `SELECT … FOR UPDATE` on the profile's credit account, until the transaction ends. Without it a stale read would pass
+   * the version check and trip the deferred not-below-zero trigger at COMMIT: a 500, and on PGlite a silent rollback. A
+   * profile with no account has nothing to take down, so there is nothing to lock.
+   */
+  async lock(tx: TenantTx, profileId: string): Promise<void> {
+    await tx.$queryRaw`
+      SELECT a.id FROM ledger_account a
+      WHERE a.centre_id = app_current_centre_id() AND a.kind = 'customer_credit'
+        AND a.customer_profile_id = ${profileId}::uuid
+      FOR UPDATE`
+  }
+
+  balance(tx: TenantTx, profileId: string): Promise<number> {
+    return creditBalance(tx, profileId)
+  }
+
+  available(tx: TenantTx, profileId: string, now: Date): Promise<number> {
+    return creditAvailable(tx, profileId, now)
+  }
+
+  async rules(tx: TenantTx): Promise<CreditRules> {
+    const settings = await tx.centreSettings.findFirstOrThrow({
+      select: {
+        creditTopUpPresetsMinor: true,
+        creditCustomAmountAllowed: true,
+        creditCustomMinMinor: true,
+        creditCustomMaxMinor: true,
+        creditExpiryMonths: true,
+        creditPayoutAllowed: true,
+      },
+    })
+    return {
+      presetsMinor: settings.creditTopUpPresetsMinor,
+      customAllowed: settings.creditCustomAmountAllowed,
+      customMinMinor: settings.creditCustomMinMinor,
+      customMaxMinor: settings.creditCustomMaxMinor,
+      expiryMonths: settings.creditExpiryMonths,
+      payoutAllowed: settings.creditPayoutAllowed,
+    }
+  }
+
+  /** The one expiry date of the balance (credit design §2.8); null with no rule or nothing to lapse. */
+  async expiryDate(
+    tx: TenantTx,
+    profileId: string,
+    { balanceMinor, months, timezone }: { balanceMinor: number; months: number | null; timezone: string },
+  ): Promise<LocalDate | null> {
+    if (months === null || balanceMinor <= 0) return null
+    const anchor = (await creditAnchors(tx, [profileId])).get(profileId) ?? null
+    return anchor === null ? null : expiresOn(localPartsOf(anchor, timezone).date, months)
+  }
+
+  /** A page of the account, newest first, with what labels it. A wallet row is one transaction (credit design §2.10). */
+  async entries(
+    tx: TenantTx,
+    profileId: string,
+    page: { take: number; skip: number },
+  ): Promise<{ rows: CreditEntryRow[]; extra: CreditEntryExtra; total: number }> {
+    const sums = await tx.$queryRaw<AccountSum[]>`
+      SELECT t.id, t.kind, t.occurred_at AS at, SUM(e.amount_minor)::bigint AS sum
+      FROM ${ACCOUNT_ENTRIES}
+      WHERE e.centre_id = app_current_centre_id() AND a.customer_profile_id = ${profileId}::uuid
+      GROUP BY t.id, t.kind, t.occurred_at
+      ORDER BY t.occurred_at DESC, t.id DESC
+      LIMIT ${page.take} OFFSET ${page.skip}`
+    const [count] = await tx.$queryRaw<{ total: bigint }[]>`
+      SELECT COUNT(DISTINCT e.transaction_id)::bigint AS total
+      FROM ${ACCOUNT_ENTRIES}
+      WHERE e.centre_id = app_current_centre_id() AND a.customer_profile_id = ${profileId}::uuid`
+    const rows = await this.withOrderFacts(tx, sums)
+    return { rows, extra: await this.labelsOf(tx, rows), total: minorOf(count?.total ?? null) }
+  }
+
+  /** The newest money in by a top-up, for the reception's card (credit design §4). */
+  async lastTopUp(
+    tx: TenantTx,
+    profileId: string,
+  ): Promise<{ at: Date; amountMinor: number; tender: Tender | null } | null> {
+    const sums = await tx.$queryRaw<AccountSum[]>`
+      SELECT t.id, t.kind, t.occurred_at AS at, SUM(e.amount_minor)::bigint AS sum
+      FROM ${ACCOUNT_ENTRIES}
+      WHERE e.centre_id = app_current_centre_id() AND a.customer_profile_id = ${profileId}::uuid
+        AND t.kind = 'credit_top_up'
+      GROUP BY t.id, t.kind, t.occurred_at
+      HAVING SUM(e.amount_minor) < 0
+      ORDER BY t.occurred_at DESC, t.id DESC
+      LIMIT 1`
+    const [row] = await this.withOrderFacts(tx, sums)
+    if (row === undefined) return null
+    const payments = await this.topUpPayments(tx, ordersOf([row], LedgerTransactionKind.credit_top_up))
+    const payment = row.orderId === null ? undefined : payments.get(row.orderId)
+    return { at: row.at, amountMinor: row.amountMinor, tender: payment?.tender ?? null }
+  }
+
+  /** What expiry took and nothing has put back: all a restore can return (credit design §2.8). */
+  async restorable(tx: TenantTx, profileId: string): Promise<number> {
+    const [row] = await tx.$queryRaw<{ sum: bigint | null }[]>`
+      SELECT SUM(e.amount_minor)::bigint AS sum
+      FROM ${ACCOUNT_ENTRIES}
+      WHERE e.centre_id = app_current_centre_id() AND a.customer_profile_id = ${profileId}::uuid
+        AND t.kind = 'credit_expiry'`
+    return Math.max(0, minorOf(row?.sum ?? null))
+  }
+
+  /** Each row with the order, booking and purpose its transaction's order entries name, in posting order. */
+  private async withOrderFacts(tx: TenantTx, sums: readonly AccountSum[]): Promise<CreditEntryRow[]> {
+    const entries = await tx.ledgerEntry.findMany({
+      where: { transactionId: { in: sums.map((row) => row.id) }, account: { kind: LedgerAccountKind.order } },
+      select: {
+        transactionId: true,
+        bookingId: true,
+        account: { select: { orderId: true } },
+        orderDuePart: { select: { purpose: true } },
+      },
+      orderBy: { id: 'asc' },
+    })
+    return sums.map((row) => {
+      const own = entries.filter((entry) => entry.transactionId === row.id)
+      return {
+        id: row.id,
+        kind: row.kind,
+        at: row.at,
+        amountMinor: 0 - minorOf(row.sum),
+        orderId: own[0]?.account.orderId ?? null,
+        bookingId: own.find((entry) => entry.bookingId !== null)?.bookingId ?? null,
+        feeOnly: own.length > 0 && own.every((entry) => entry.orderDuePart?.purpose === DuePartPurpose.fee),
+      }
+    })
+  }
+
+  private async labelsOf(tx: TenantTx, rows: readonly CreditEntryRow[]): Promise<CreditEntryExtra> {
+    const payoutOrders = ordersOf(rows, LedgerTransactionKind.credit_payout)
+    const bookings = await tx.booking.findMany({
+      where: { id: { in: rows.flatMap((row) => (row.bookingId === null ? [] : [row.bookingId])) } },
+      select: { id: true, startsAt: true, activity: { select: { name: true } }, resource: { select: { name: true } } },
+    })
+    const refunds = await tx.refund.findMany({
+      where: {
+        ledgerTransactionId: {
+          in: rows.filter((row) => row.kind === LedgerTransactionKind.refund).map((row) => row.id),
+        },
+      },
+      select: { ledgerTransactionId: true, reason: true },
+    })
+    const payouts = await tx.refund.findMany({
+      where: { orderId: { in: payoutOrders }, reason: RefundReason.credit_payout },
+      select: { orderId: true, tender: true },
+    })
+    const documents = await tx.billingDocument.findMany({
+      where: { orderId: { in: payoutOrders }, kind: BillingDocumentKind.credit_note },
+    })
+    return {
+      bookings: new Map(
+        bookings.map((booking) => [
+          booking.id,
+          { activityName: booking.activity.name, resourceName: booking.resource.name, startsAt: booking.startsAt },
+        ]),
+      ),
+      payments: await this.topUpPayments(tx, ordersOf(rows, LedgerTransactionKind.credit_top_up)),
+      refunds: new Map(refunds.map((refund) => [refund.ledgerTransactionId, { reason: refund.reason }])),
+      payouts: new Map(payouts.map((refund) => [refund.orderId, { tender: refund.tender }])),
+      documents: new Map(
+        documents.flatMap((document) => (document.orderId === null ? [] : [[document.orderId, document]])),
+      ),
+    }
+  }
+
+  /** An attempt is its own order (credit design §2.3), so a top-up order has the one payment. */
+  private async topUpPayments(
+    tx: TenantTx,
+    orderIds: readonly string[],
+  ): Promise<Map<string, { tender: Tender; channel: string | null }>> {
+    const parts = await tx.paymentPart.findMany({
+      where: { orderId: { in: [...orderIds] } },
+      select: { orderId: true, payment: { select: { tender: true, channel: true } } },
+    })
+    return new Map(parts.map((part) => [part.orderId, part.payment]))
+  }
+}

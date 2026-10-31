@@ -1,0 +1,141 @@
+import { ApiProperty } from '@nestjs/swagger'
+
+import { Currency, Tender } from '../../../generated/prisma'
+import type { LocalDate } from '../../catalogue/availability/local-time'
+import { GetPaginatedDto } from '../../common/dto/paginator.dto'
+import { BillingDocumentDto } from '../desk/desk-payments.dto'
+import { CreditEntryKindEnum, CreditEntryMethodEnum } from './credit.enum'
+
+export class CreditCustomRangeDto {
+  @ApiProperty({ type: 'integer' })
+  minMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  maxMinor: number
+}
+
+/** What the centre lets a customer top up; no presets and no range means it offers none. */
+export class CreditTopUpOptionsDto {
+  @ApiProperty({ type: 'integer', isArray: true })
+  presetsMinor: number[]
+
+  @ApiProperty({ type: CreditCustomRangeDto, nullable: true })
+  custom: CreditCustomRangeDto | null
+}
+
+export class WalletTopUpDto extends CreditTopUpOptionsDto {
+  /** The gateway can take it: an active account, the company details, an e-mail or phone of this customer. */
+  @ApiProperty()
+  online: boolean
+}
+
+/** CRD-3, CRD-6 (credit design §4): the customer's money at this centre and the rules that decide its sentences. */
+export class WalletDto {
+  @ApiProperty({ type: 'integer' })
+  balanceMinor: number
+
+  /** The balance less what a payment in flight reserves. */
+  @ApiProperty({ type: 'integer' })
+  availableMinor: number
+
+  @ApiProperty({ enum: Currency, enumName: 'Currency' })
+  currency: Currency
+
+  /** The last day of the credit (`YYYY-MM-DD`, centre-local); null with no rule or no balance. */
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  expiresOn: LocalDate | null
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  expiryMonths: number | null
+
+  @ApiProperty()
+  payoutAllowed: boolean
+
+  /** The deposit to hold (BKG-7), only while the customer's late cancellations reach the rule. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  depositMinor: number | null
+
+  @ApiProperty({ type: 'integer' })
+  debtMinor: number
+
+  @ApiProperty({ type: WalletTopUpDto })
+  topUp: WalletTopUpDto
+}
+
+export class CreditEntryBookingDto {
+  @ApiProperty()
+  activityName: string
+
+  @ApiProperty()
+  resourceName: string
+
+  @ApiProperty()
+  startsAt: Date
+}
+
+/** One transaction on the account (credit design §2.10). Never a staff name. */
+export class CreditEntryDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  @ApiProperty()
+  at: Date
+
+  /** Positive in, negative out. */
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+
+  @ApiProperty({ enum: CreditEntryKindEnum, enumName: 'CreditEntryKind' })
+  kind: CreditEntryKindEnum
+
+  @ApiProperty({ enum: CreditEntryMethodEnum, enumName: 'CreditEntryMethod', nullable: true })
+  method: CreditEntryMethodEnum | null
+
+  @ApiProperty({ type: CreditEntryBookingDto, nullable: true })
+  booking: CreditEntryBookingDto | null
+
+  /** Only on a payout, which has no other home. */
+  @ApiProperty({ type: BillingDocumentDto, nullable: true })
+  document: BillingDocumentDto | null
+}
+
+export class CreditEntryPage extends GetPaginatedDto(CreditEntryDto) {}
+
+export class CreditLastTopUpDto {
+  @ApiProperty()
+  at: Date
+
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+
+  @ApiProperty({ enum: Tender, enumName: 'Tender', nullable: true })
+  tender: Tender | null
+}
+
+/** The same account as the reception reads it (credit design §4). */
+export class CustomerCreditDto {
+  @ApiProperty({ type: 'integer' })
+  balanceMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  availableMinor: number
+
+  @ApiProperty({ enum: Currency, enumName: 'Currency' })
+  currency: Currency
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  expiresOn: LocalDate | null
+
+  @ApiProperty({ type: CreditLastTopUpDto, nullable: true })
+  lastTopUp: CreditLastTopUpDto | null
+
+  @ApiProperty({ type: CreditTopUpOptionsDto })
+  topUp: CreditTopUpOptionsDto
+
+  @ApiProperty()
+  payoutAllowed: boolean
+
+  /** What expiry took and nothing has put back; 0 offers no restore. */
+  @ApiProperty({ type: 'integer' })
+  restorableMinor: number
+}

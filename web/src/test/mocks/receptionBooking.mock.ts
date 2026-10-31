@@ -185,6 +185,7 @@ const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto 
       name,
       phoneE164: null,
       hasAccount: false,
+      creditMinor: 0,
     },
     createdByName: 'Test R.',
     payLater: body.payment === 'pay_later',

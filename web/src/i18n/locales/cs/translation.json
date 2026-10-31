@@ -2643,6 +2643,16 @@
         "changed": "Změna odpisu",
         "deleted": "Odstranění odpisu"
       },
+      "CreditSettings": {
+        "created": "Pravidla kreditu nastavena",
+        "changed": "Změna pravidel kreditu",
+        "deleted": "Smazání pravidel kreditu"
+      },
+      "CreditExpiryRestore": {
+        "created": "Obnovení propadlého kreditu",
+        "changed": "Změna obnovení propadlého kreditu",
+        "deleted": "Smazání obnovení propadlého kreditu"
+      },
       "PaymentGatewayAccount": {
         "created": "Připojení platební brány",
         "changed": "Změna platební brány",

@@ -12,6 +12,7 @@ import { ACTIVITIES_PATH, BOOKING_PATH, DAY_PATH, DAYS_PATH, PRICE_PATH, SLOTS_P
 import { fromLocalDate, instantAt } from '../../src/catalogue/availability/local-time'
 import { createBffDocument } from '../../src/openapi'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { postLedger } from '../../src/sales/ledger/posting'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { invalid, RECORD_NOT_FOUND, UNKNOWN_ID } from '../utils/catalogue-items.utils'
@@ -489,6 +490,63 @@ describe('BookingAvailabilityController', () => {
         blocked: { reason: 'limit', owedMinor: null, strikes: 2, depositMinor: 100_000 },
       })
       expect((await day({ date: TUE }, 'test-customer-watch')).me).toEqual({ watch: null, blocked: null })
+    })
+
+    it('lifts the BKG-7 block while the available credit holds the deposit, and a live payment lowers it (credit design §2.5)', async () => {
+      const PROFILE = PEOPLE_IDS.jihLimited
+      const opening = (amountMinor: number) =>
+        onJih((tx) =>
+          postLedger(tx, {
+            kind: 'opening_balance',
+            actor: { kind: 'import', staffId: null },
+            occurredAt: new Date(NOW),
+            entries: [
+              { account: { kind: 'system', system: 'migration_equity' }, amountMinor },
+              { account: { kind: 'customer_credit', profileId: PROFILE }, amountMinor: 0 - amountMinor },
+            ],
+          }),
+        )
+      const me = async () => (await day({ date: TUE }, 'test-customer-limited')).me
+      const limited = { watch: null, blocked: { reason: 'limit', owedMinor: null, strikes: 2, depositMinor: 100_000 } }
+      await opening(100_000)
+      expect(await me()).toEqual({ watch: null, blocked: null })
+      const account = await onJih((tx) =>
+        tx.paymentGatewayAccount.create({
+          data: {
+            centreId: JIH,
+            provider: 'comgate',
+            merchantId: 'availability-merchant',
+            secretCiphertext: Buffer.from('not-a-secret'),
+            keyRef: 'availability-key',
+          },
+        }),
+      )
+      const payment = await onJih((tx) =>
+        tx.payment.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: PROFILE,
+            gatewayAccountId: account.id,
+            provider: 'comgate',
+            tender: 'gateway',
+            status: 'pending',
+            amountMinor: 100,
+            currency: 'CZK',
+            creditReservedMinor: 1,
+            createdAt: new Date(NOW),
+          },
+        }),
+      )
+      try {
+        expect(await me()).toEqual(limited)
+      } finally {
+        await onJih(async (tx) => {
+          await tx.payment.delete({ where: { id: payment.id } })
+          await tx.paymentGatewayAccount.delete({ where: { id: account.id } })
+        })
+        await opening(-100_000)
+      }
+      expect(await me()).toEqual(limited)
     })
 
     it('shows the staff block (CUS-7) before any other, without its reason', async () => {

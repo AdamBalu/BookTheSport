@@ -37,6 +37,13 @@ export class ReceptionCustomerDto {
   hasAccount: boolean
 }
 
+/** The booker as the booking panel shows them: with the credit balance, which the hover does not read. */
+export class ReceptionPanelCustomerDto extends ReceptionCustomerDto {
+  /** `SETTLEMENT.creditBalance` of the booker. */
+  @ApiProperty({ type: 'integer' })
+  creditMinor: number
+}
+
 /** What `SETTLEMENT` says was settled of the booking's total (v1: nothing at the desk, design §1.1). */
 export class ReceptionPaymentDto {
   @ApiProperty({ enum: PaymentStateEnum, enumName: 'PaymentState' })
@@ -331,8 +338,8 @@ export class ReceptionBookingDto extends BookingWhenDto {
   @ApiProperty({ enum: CalendarBookingOriginEnum, enumName: 'BookingOrigin' })
   origin: CalendarBookingOriginEnum
 
-  @ApiProperty({ type: ReceptionCustomerDto })
-  customer: ReceptionCustomerDto
+  @ApiProperty({ type: ReceptionPanelCustomerDto })
+  customer: ReceptionPanelCustomerDto
 
   /** The staff member who made a desk booking (first name and last initial); null online or before activation. */
   @ApiProperty({ type: String, nullable: true })

@@ -6,6 +6,7 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { CustomerBookingsReader } from '../../src/booking/customer-summary/customer-bookings.reader'
 import { addDays } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { postLedger } from '../../src/sales/ledger/posting'
 import { CentreContextStore } from '../../src/tenancy/centre-context.store'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { cardBooking, createCardTestApp, JIH, LIMIT_RULE, plusHours } from '../customer-desk/card-fixtures'
@@ -312,6 +313,67 @@ describe('CustomerBookingsReader', () => {
       expect(limit).toEqual(expect.objectContaining({ periodDays: 20, strikes: 1, limited: false }))
     })
 
+    it('is not limited while the available credit holds the deposit, in the card and the summaries (credit design §2.5)', async () => {
+      const opening = (amountMinor: number) =>
+        inCentre(db, JIH, (tx) =>
+          postLedger(tx, {
+            kind: 'opening_balance',
+            actor: { kind: 'import', staffId: null },
+            occurredAt: NOW,
+            entries: [
+              { account: { kind: 'system', system: 'migration_equity' }, amountMinor },
+              { account: { kind: 'customer_credit', profileId: EVA }, amountMinor: 0 - amountMinor },
+            ],
+          }),
+        )
+      const state = () =>
+        read(async (reader, tx) => {
+          const summary = (await reader.summaries(tx, [EVA], NOW)).get(EVA)
+          return {
+            card: (await reader.card(tx, EVA, NOW)).limit.limited,
+            limited: summary?.limited,
+            creditMinor: summary?.creditMinor,
+          }
+        })
+      await opening(100_000)
+      try {
+        expect(await state()).toEqual({ card: false, limited: false, creditMinor: 100_000 })
+        await inCentre(db, JIH, async (tx) => {
+          const account = await tx.paymentGatewayAccount.create({
+            data: {
+              centreId: JIH,
+              provider: 'comgate',
+              merchantId: 'reader-merchant',
+              secretCiphertext: Buffer.from('not-a-secret'),
+              keyRef: 'reader-key',
+            },
+          })
+          await tx.payment.create({
+            data: {
+              centreId: JIH,
+              customerProfileId: EVA,
+              gatewayAccountId: account.id,
+              provider: 'comgate',
+              tender: 'gateway',
+              status: 'created',
+              amountMinor: 100,
+              currency: 'CZK',
+              creditReservedMinor: 1,
+              createdAt: NOW,
+            },
+          })
+        })
+        // The balance holds the deposit; what is available no longer does.
+        expect(await state()).toEqual({ card: true, limited: true, creditMinor: 100_000 })
+      } finally {
+        await inCentre(db, JIH, async (tx) => {
+          await tx.payment.deleteMany({ where: { centreId: JIH, customerProfileId: EVA, creditReservedMinor: 1 } })
+          await tx.paymentGatewayAccount.deleteMany({ where: { centreId: JIH, merchantId: 'reader-merchant' } })
+        })
+        await opening(-100_000)
+      }
+    })
+
     it('is never limited while the rule is off, and still shows the strikes', async () => {
       await setLimit({ rule: { lateCancelLimitCount: 0 } })
       const { limit } = await read((reader, tx) => reader.card(tx, EVA, NOW))
@@ -363,6 +425,7 @@ describe('CustomerBookingsReader', () => {
               bookingCount: 8,
               owedMinor: 45_000,
               limited: true,
+              creditMinor: 0,
             },
           ],
           [
@@ -373,6 +436,7 @@ describe('CustomerBookingsReader', () => {
               bookingCount: 7,
               owedMinor: 0,
               limited: false,
+              creditMinor: 0,
             },
           ],
           [
@@ -384,9 +448,13 @@ describe('CustomerBookingsReader', () => {
               bookingCount: 3,
               owedMinor: 10_000 + 12_300 + 30_000,
               limited: true,
+              creditMinor: 0,
             },
           ],
-          [NONE, { nextBooking: null, lastVisitDate: null, bookingCount: 0, owedMinor: 0, limited: false }],
+          [
+            NONE,
+            { nextBooking: null, lastVisitDate: null, bookingCount: 0, owedMinor: 0, limited: false, creditMinor: 0 },
+          ],
         ]),
       )
     })

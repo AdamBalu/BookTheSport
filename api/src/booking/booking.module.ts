@@ -13,6 +13,7 @@ import { BookingAvailabilityController } from './availability/booking-availabili
 import { BookingAvailabilityMapper } from './availability/booking-availability.mapper'
 import { BookingAvailabilityService } from './availability/booking-availability.service'
 import { BenefitUseMapper } from './bookings/benefit-use.mapper'
+import { BookingDepositService } from './bookings/booking-deposit.service'
 import { BookingsController } from './bookings/bookings.controller'
 import { BookingsMapper } from './bookings/bookings.mapper'
 import { BookingsService } from './bookings/bookings.service'
@@ -98,6 +99,7 @@ import { WatchesService } from './watches/watches.service'
   ],
   providers: [
     BookingCompletionService,
+    BookingDepositService,
     BookingEligibilityService,
     CustomerBookingsReader,
     BookingCheckoutService,
@@ -142,6 +144,12 @@ import { WatchesService } from './watches/watches.service'
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).
-  exports: [CustomerBookingsReader, BookingTouch, BookingCompletionService, BookingSettlementService],
+  exports: [
+    BookingDepositService,
+    CustomerBookingsReader,
+    BookingTouch,
+    BookingCompletionService,
+    BookingSettlementService,
+  ],
 })
 export class BookingModule {}

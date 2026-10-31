@@ -133,6 +133,8 @@ export interface ReceptionBookingExtra {
   use: BenefitUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
   owedMinor: number
+  /** `SETTLEMENT.creditBalance` of the booker. */
+  creditMinor: number
   /** `attention.ts` on the court's day (design §2.2). */
   attention: Attention | null
   closure: { closureId: string; reasonKind: ClosureReasonKind; reason: string } | null
@@ -273,6 +275,7 @@ export class ReceptionBookingMapper {
         name: bookerName(row),
         phoneE164: row.bookerProfile.phoneE164,
         hasAccount: row.bookerProfile.userAccountId !== null,
+        creditMinor: extra.creditMinor,
       },
       createdByName: shortStaffName(row.createdByStaff),
       payLater: row.payLater,

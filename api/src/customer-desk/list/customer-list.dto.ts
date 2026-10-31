@@ -62,6 +62,10 @@ export class CustomerRowDto {
   @ApiProperty({ type: 'integer' })
   owedMinor: number
 
+  /** The credit balance (`SETTLEMENT.creditBalancesOf`). */
+  @ApiProperty({ type: 'integer' })
+  creditMinor: number
+
   @ApiProperty({ enum: CustomerStandingEnum, enumName: 'CustomerStanding', nullable: true })
   standing: CustomerStandingEnum | null
 

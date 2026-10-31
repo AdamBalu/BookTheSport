@@ -2559,6 +2559,16 @@
         "changed": "Write-off change",
         "deleted": "Write-off removal"
       },
+      "CreditSettings": {
+        "created": "Credit rules set",
+        "changed": "Credit rules changed",
+        "deleted": "Credit rules deleted"
+      },
+      "CreditExpiryRestore": {
+        "created": "Expired credit restored",
+        "changed": "Expired credit restore changed",
+        "deleted": "Expired credit restore deleted"
+      },
       "PaymentGatewayAccount": {
         "created": "Payment gateway connection",
         "changed": "Payment gateway change",

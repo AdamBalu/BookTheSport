@@ -9,6 +9,7 @@ import { BookingModule } from './booking/booking.module'
 import { CatalogueModule } from './catalogue/catalogue.module'
 import { CentreModule } from './centre/centre.module'
 import { CompanyModule } from './centre/company/company.module'
+import { CreditSettingsModule } from './centre/credit-settings/credit-settings.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
 import { CustomerModule } from './customer/customer.module'
@@ -44,6 +45,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     CatalogueModule,
     CentreModule,
     CompanyModule,
+    CreditSettingsModule,
     PaymentsModule,
     CustomerModule,
     CustomerDataModule,

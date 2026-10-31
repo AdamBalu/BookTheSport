@@ -151,6 +151,59 @@ export function paymentEntries(
   ]
 }
 
+/** Money arrived for a top-up (credit design §5): Dr the order on its part / Cr the customer's credit; negative undoes it. */
+export function creditTopUpEntries(
+  orderId: string,
+  orderDuePartId: string,
+  profileId: string,
+  amountMinor: number,
+): EntryDraft[] {
+  return [
+    { account: { kind: 'order', orderId }, amountMinor, orderDuePartId },
+    { account: { kind: 'customer_credit', profileId }, amountMinor: 0 - amountMinor },
+  ]
+}
+
+/** Credit spent (credit design §5): Dr the customer's credit / Cr each order per part and booking. */
+export function creditSpendEntries(
+  profileId: string,
+  parts: readonly { orderId: string; orderDuePartId: string; bookingId: string | null; amountMinor: number }[],
+): EntryDraft[] {
+  return [
+    {
+      account: { kind: 'customer_credit', profileId },
+      amountMinor: parts.reduce((sum, part) => sum + part.amountMinor, 0),
+    },
+    ...parts.map((part): EntryDraft => ({
+      account: { kind: 'order', orderId: part.orderId },
+      amountMinor: 0 - part.amountMinor,
+      orderDuePartId: part.orderDuePartId,
+      ...(part.bookingId === null ? {} : { bookingId: part.bookingId }),
+    })),
+  ]
+}
+
+/** Credit lapsed (credit design §5): Dr the customer's credit / Cr `credit_breakage`; negative is the restore. */
+export function creditExpiryEntries(profileId: string, amountMinor: number): EntryDraft[] {
+  return [
+    { account: { kind: 'customer_credit', profileId }, amountMinor },
+    { account: { kind: 'system', system: LedgerAccountKind.credit_breakage }, amountMinor: 0 - amountMinor },
+  ]
+}
+
+/** The balance paid out (credit design §2.7): Dr the customer's credit / Cr the payout's order; the `refund` follows. */
+export function creditPayoutEntries(
+  orderId: string,
+  orderDuePartId: string,
+  profileId: string,
+  amountMinor: number,
+): EntryDraft[] {
+  return [
+    { account: { kind: 'customer_credit', profileId }, amountMinor },
+    { account: { kind: 'order', orderId }, amountMinor: 0 - amountMinor, orderDuePartId },
+  ]
+}
+
 /** A debt written off (payments design §2.11): Dr `write_off`, Cr the order on that part and booking. */
 export function writeOffEntries(
   orderId: string,

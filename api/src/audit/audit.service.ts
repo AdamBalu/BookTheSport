@@ -52,6 +52,9 @@ export type AuditedEntity =
   | 'CentreCompany'
   | 'NumberSeries'
   | 'PaymentGatewayAccount'
+  // credit (design §7): the centre's rules, and a restore's amount only.
+  | 'CreditSettings'
+  | 'CreditExpiryRestore'
   // payments (design §6): money, as ids, amounts and codes: a desk payment's tender and sum, an invoice's number with no
   // buyer, a written-off debt's reason with no note.
   | 'Payment'

@@ -81,4 +81,6 @@ export interface CustomerBookingSummary {
   owedMinor: number
   /** BKG-7 limited online now (the card's `limit.limited`). */
   limited: boolean
+  /** `SETTLEMENT.creditBalancesOf`: what the list row shows. */
+  creditMinor: number
 }

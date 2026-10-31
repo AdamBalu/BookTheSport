@@ -11,6 +11,9 @@ import { LoggingModule } from '../logging/logging.module'
 import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { CreditMapper } from './credit/credit.mapper'
+import { CustomerCreditController, WalletController } from './credit/wallet.controller'
+import { WalletService } from './credit/wallet.service'
 import { DeskPaymentsController, DuePartsController } from './desk/desk-payments.controller'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import { DeskPaymentsService } from './desk/desk-payments.service'
@@ -35,7 +38,13 @@ import { PaymentGatewayService } from './gateway-account/payment-gateway.service
     SalesModule,
     TenancyModule,
   ],
-  controllers: [DeskPaymentsController, DuePartsController, PaymentGatewayController],
+  controllers: [
+    CustomerCreditController,
+    DeskPaymentsController,
+    DuePartsController,
+    PaymentGatewayController,
+    WalletController,
+  ],
   providers: [
     {
       provide: PAYMENT_GATEWAYS,
@@ -43,10 +52,12 @@ import { PaymentGatewayService } from './gateway-account/payment-gateway.service
       inject: [ComgateGateway],
     },
     ConfigScope,
+    CreditMapper,
     DeskPaymentsMapper,
     DeskPaymentsService,
     PaymentGatewayMapper,
     PaymentGatewayService,
+    WalletService,
     WriteOffService,
   ],
 })

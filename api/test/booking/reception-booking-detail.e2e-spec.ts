@@ -128,7 +128,7 @@ describe('ReceptionBookingsController', () => {
         flags: { closure: null, outsideHours: false },
         source: 'online',
         origin: 'native',
-        customer: { id: EVA, name: 'Eva Svobodová', phoneE164: '+420605987654', hasAccount: false },
+        customer: { id: EVA, name: 'Eva Svobodová', phoneE164: '+420605987654', hasAccount: false, creditMinor: 0 },
         createdByName: null,
         payLater: false,
         lines: [

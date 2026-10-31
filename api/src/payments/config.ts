@@ -15,3 +15,11 @@ export const OPEN_ITEMS_PATH = 'open-items'
 export const PAYMENT_INVOICE_PATH = 'invoice'
 export const DUE_PARTS_PATH = 'due-parts'
 export const WRITE_OFF_PATH = 'write-off'
+
+// Credit (credit design §4). The customer's wallet, and the same account as the reception reads it.
+export const CREDIT_TAG = 'credit'
+export const WALLET_PATH = 'me/wallet'
+export const WALLET_ENTRIES_PATH = 'entries'
+export const CREDIT_CUSTOMER_PARAM = 'customerId'
+export const CUSTOMER_CREDIT_PATH = `:${CREDIT_CUSTOMER_PARAM}/credit`
+export const CUSTOMER_CREDIT_ENTRIES_PATH = `${CUSTOMER_CREDIT_PATH}/entries`

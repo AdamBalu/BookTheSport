@@ -312,11 +312,11 @@ module.exports = {
     {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8), the personal-data step (customer-data-gdpr design §8; only from its binding, booking-personal-data-step-binding) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
+        'customer-booking design §8: outside src/booking/ only the module, the deposit a repeat late canceller holds (credit design §2.5), the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8), the personal-data step (customer-data-gdpr design §8; only from its binding, booking-personal-data-step-binding) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
       },
     },
     {
@@ -366,12 +366,20 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the number series and its defaults, the billing service, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the number series and its defaults, the billing service, the credit service and rules, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding)|billing/(billing\\.service|number-series\\.service|default-number-series)|payments/(payment-posting\\.service|allocation))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding)|billing/(billing\\.service|number-series\\.service|default-number-series)|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-rules))\\.ts$)',
       },
+    },
+    {
+      name: 'credit-rules-pure',
+      comment:
+        'credit design §6, §9: the top-up amount rule, the expiry date and the expiry table are pure: no Nest, no Prisma, no generated client.',
+      severity: 'error',
+      from: { path: '^src/sales/credit/credit-rules\\.ts$' },
+      to: { path: '^(generated|src/prisma|node_modules/@nestjs|node_modules/@prisma)' },
     },
     {
       name: 'ledger-private',

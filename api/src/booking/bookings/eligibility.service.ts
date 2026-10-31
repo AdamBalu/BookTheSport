@@ -24,7 +24,7 @@ export type BookingBlock =
  * 0. the staff block (CUS-7, customers design §2.5): `OnlineStandingService.onlineBlocked`, checked first;
  * 1. debt (BKG-13): `SETTLEMENT.owedPastDue > 0`;
  * 2. repeat late cancellers (BKG-7), when the centre's rule is on: the profile's `limitStrike` events since
- *    max(local midnight `period` days before today, `bookingLimitLiftedAt`) reach the count and the credit balance is below the deposit.
+ *    max(local midnight `period` days before today, `bookingLimitLiftedAt`) reach the count and the available credit is below the deposit.
  * `blockOf` reads (the day and slots answers' `me.blocked`); `assertCanBook` throws it as the 409 the hold and the
  * confirmation answer (`BOOKING_BLOCKED`, `BOOKING_BLOCKED_DEBT [owedMinor]`, `BOOKING_BLOCKED_LIMIT [strikes,
  * depositMinor]`). The staff block's reason is staff-internal and never part of the answer.
@@ -53,7 +53,7 @@ export class BookingEligibilityService {
     const since = strikesSince(rule, profile.bookingLimitLiftedAt, centre.timezone, now)
     const { strikes } = await strikesOf(tx, profileId, since)
     if (strikes < rule.count) return null
-    if (!limitApplies(rule, strikes, await this.settlement.creditBalance(tx, profileId))) return null
+    if (!limitApplies(rule, strikes, await this.settlement.creditAvailable(tx, profileId, now))) return null
     return { reason: BookingBlockReasonEnum.LIMIT, strikes, depositMinor: rule.depositMinor }
   }
 

@@ -4,7 +4,9 @@ import { ActorKind, DuePartPurpose, LedgerTransactionKind } from '../../../gener
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import {
   chargeWrittenOffByBooking,
+  creditAvailable,
   creditBalance,
+  creditBalancesOf,
   outstandingByBooking,
   owedRows,
   settledByBooking,
@@ -98,6 +100,14 @@ export class LedgerSettlement implements Settlement {
 
   creditBalance(tx: TenantTx, profileId: string): Promise<number> {
     return creditBalance(tx, profileId)
+  }
+
+  creditAvailable(tx: TenantTx, profileId: string, now: Date): Promise<number> {
+    return creditAvailable(tx, profileId, now)
+  }
+
+  creditBalancesOf(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>> {
+    return creditBalancesOf(tx, profileIds)
   }
 
   /** `owedPastDue` per due part; a part's booking is named when one booking is all that is owed of it. */

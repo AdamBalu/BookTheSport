@@ -13,6 +13,7 @@ export class CustomerListMapper {
       ...this.search.toContact(profile),
       groups: this.search.toGroups(extra.groups),
       owedMinor: summary.owedMinor,
+      creditMinor: summary.creditMinor,
       standing: this.search.toStanding(profile, summary),
       lastVisitDate: summary.lastVisitDate,
       bookingCount: summary.bookingCount,
