@@ -16,7 +16,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
-import { isAlive, STACK_HOME } from './test-stack.mjs'
+import { STACK_HOME } from './test-stack.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const E2E = join(ROOT, 'e2e')
@@ -107,14 +107,15 @@ const stopTree = (pid) => {
   else process.kill(pid, 'SIGTERM')
 }
 
-// A dead api or web server fails every test left, one timeout at a time: stop the shard and name the process instead.
+const readStackFile = (n) => JSON.parse(readFileSync(join(STACK_HOME, 'stacks', String(n), 'stack.json'), 'utf8'))
+
+// A stack that keeps losing a process fails every test left, one timeout at a time: stop the shard and name the process.
 const watchStack = (shard, child, onDeath) => {
-  const { processes } = JSON.parse(readFileSync(join(STACK_HOME, 'stacks', String(shard.n), 'stack.json'), 'utf8'))
   const timer = setInterval(() => {
-    const dead = processes.find(({ pid }) => !isAlive(pid))
-    if (!dead) return
+    const { gaveUp } = readStackFile(shard.n)
+    if (!gaveUp) return
     clearInterval(timer)
-    onDeath(`${dead.name} of stack ${String(shard.n)} (see its log in ${join(STACK_HOME, 'stacks', String(shard.n))})`)
+    onDeath(`${gaveUp} of stack ${String(shard.n)} (see its log in ${join(STACK_HOME, 'stacks', String(shard.n))})`)
     stopTree(child.pid)
   }, STACK_WATCH_MS)
   return timer
@@ -164,7 +165,8 @@ const runShard = (shard, reportDir) =>
     child.on('exit', (code) => {
       clearInterval(watch)
       log.end()
-      done({ ...shard, code, stackDied, wallMs: Date.now() - started, jsonPath, logPath })
+      const restarts = readStackFile(shard.n).restarts ?? []
+      done({ ...shard, code, stackDied, restarts, wallMs: Date.now() - started, jsonPath, logPath })
     })
   })
 
@@ -182,6 +184,7 @@ const mergeResults = (results) => {
       log: result.logPath,
       reportMissing: !present,
       stackDied: result.stackDied,
+      restarts: result.restarts,
       passed: count('expected'),
       failed: count('unexpected'),
       flaky: count('flaky'),
@@ -221,6 +224,11 @@ const summaryText = (merged, totalMs) => {
         .map(
           (shard) => `  shard ${String(shard.shard)} was stopped early, not every spec ran: ${shard.stackDied} died.`,
         ),
+      ...merged.flatMap((shard) =>
+        shard.restarts.map(
+          ({ name, at }) => `  shard ${String(shard.shard)}: ${name} disappeared and was restarted at ${at}.`,
+        ),
+      ),
       ...(failures.length > 0 ? ['Failures:', ...failures] : []),
     ].join('\n'),
   }

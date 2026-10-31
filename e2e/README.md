@@ -33,7 +33,7 @@ Pick a number from 1 to 199 that `status` does not show. `up` fails rather than 
 | api | `127.0.0.1:<8300+n>` |
 | Web | `127.77.0.<n>:5173`. Keycloak allows only the ports 5173 and 4173, so each stack has its own loopback address, and the browser reaches it through `E2E_HOST_RESOLVER_RULES`. On macOS the address needs `sudo ifconfig lo0 alias 127.77.0.<n>` first |
 | Files | `~/.bts-test-stack/stacks/<n>/`: `env.sh`, `env.ps1`, `env.json`, `api.env`, logs, document store, snapshots, Vite cache |
-| Lifetime | Stops itself after 180 minutes (`--ttl-min`) |
+| Lifetime | A keeper process restarts a web server or api that disappears (5 times at most, listed in `stack.json` and the run's summary) and stops the stack after 180 minutes (`--ttl-min`, 0 = never) |
 
 - `up` builds only what changed. The stamps are per checkout: Prisma client, `nest build`, `generate-api`, and `vite build` for `--preview`.
 - `.example.env` of the checkout is the api's configuration, so a stale `api/.env` does not matter.
@@ -63,7 +63,7 @@ A new spec needs a line under `specs`. A selection is a task's check, not a repl
 | Shared | Decision |
 |---|---|
 | Database, api, web, document store | One per shard, nothing shared |
-| Keycloak sign-ins of `test-*` users | Overlapping attempts of one account within about 150 ms get 401, then the quick-login lock (measured on the dev realm). `web/support/keycloak-turn.ts` gives each attempt a turn from a file per user, at least 1 s after another process's. Attempts within one worker stay as they were |
+| Keycloak sign-ins of `test-*` users | Overlapping attempts of one account within about 150 ms get 401, then the quick-login lock (measured on the dev realm). `web/support/keycloak-turn.ts` gives each attempt a turn from a file per user, at least 2 s after another process's, and `signInThroughKeycloak` sends a refused `test-*` password again after the 5 s lock. Attempts within one worker stay as they were |
 | OTP codes | Reusable on this realm (`otpPolicyCodeReusable`), so only the overlap above matters |
 | `qe-nt-*` accounts | `deleteCustomers` sweeps every one after each file, so `notifications-*` specs stay in one shard |
 | `qe-gdpr-*` accounts | Only `customer-data.spec.ts` makes and sweeps them, so nothing else is affected |

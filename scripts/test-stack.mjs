@@ -28,6 +28,7 @@ import {
   readdirSync,
   readFileSync,
   rmdirSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -56,6 +57,8 @@ const DEFAULT_TTL_MIN = 180
 const HEALTH_TIMEOUT_MS = 180_000
 const BUILD_LOCK_STALE_MS = 15 * 60_000
 const POLL_MS = 500
+const KEEPER_POLL_MS = 1_000
+const MAX_RESTARTS = 5
 
 const log = (message) => console.log(`[test-stack] ${message}`)
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -396,7 +399,12 @@ const stackDir = (n) => join(STACK_HOME, 'stacks', String(n))
 const stackFile = (n) => join(stackDir(n), 'stack.json')
 
 const readStack = (n) => (existsSync(stackFile(n)) ? JSON.parse(readFileSync(stackFile(n), 'utf8')) : null)
-const writeStack = (stack) => writeFileSync(stackFile(stack.n), JSON.stringify(stack, null, 2))
+// By renaming a finished file, so the watcher in e2e-parallel never reads half of one.
+const writeStack = (stack) => {
+  const temporary = `${stackFile(stack.n)}.${String(process.pid)}`
+  writeFileSync(temporary, JSON.stringify(stack, null, 2))
+  renameSync(temporary, stackFile(stack.n))
+}
 
 export const isAlive = (pid) => {
   try {
@@ -446,9 +454,8 @@ const stopProcess = async ({ pid, marker, name }) => {
   if (isAlive(pid)) throw new Error(`Could not stop ${name} (${String(pid)}).`)
 }
 
-const startProcess = (stack, name, marker, cwd, args, env) => {
-  const logPath = join(stackDir(stack.n), `${name}.log`)
-  const output = openSync(logPath, 'w')
+const launch = (stack, name, { cwd, args, env }, logFlags) => {
+  const output = openSync(join(stackDir(stack.n), `${name}.log`), logFlags)
   const exitLog = pathToFileURL(join(ROOT, 'scripts', 'stack-exit-log.mjs')).href
   const child = spawn(process.execPath, ['--import', exitLog, ...args], {
     cwd,
@@ -459,7 +466,12 @@ const startProcess = (stack, name, marker, cwd, args, env) => {
   })
   child.unref()
   closeSync(output)
-  stack.processes.push({ name, pid: child.pid, marker })
+  return child.pid
+}
+
+const startProcess = (stack, name, marker, cwd, args, env) => {
+  const command = { cwd, args, env }
+  stack.processes.push({ name, pid: launch(stack, name, command, 'w'), marker, command })
   writeStack(stack)
 }
 
@@ -632,16 +644,14 @@ const up = async (n, { preview, ttlMin }) => {
       VITE_CACHE_DIR: toPosix(join(dir, 'vite-cache')),
     })
 
-    if (ttlMin > 0) {
-      startProcess(
-        stack,
-        'reaper',
-        'test-stack.mjs',
-        ROOT,
-        [fileURLToPath(import.meta.url), '__reap', String(n), stack.startedAt, String(ttlMin)],
-        {},
-      )
-    }
+    startProcess(
+      stack,
+      'keeper',
+      'test-stack.mjs',
+      ROOT,
+      [fileURLToPath(import.meta.url), '__keep', String(n), stack.startedAt, String(ttlMin)],
+      {},
+    )
 
     await waitUntilHealthy(stack, 'api', `http://127.0.0.1:${String(addresses.apiPort)}/health`)
     const web = `http://${addresses.webAddress}:${String(addresses.webPort)}`
@@ -672,9 +682,26 @@ async function down(n) {
   log(`stack ${String(n)} is down`)
 }
 
-// Waits out the stack's time to live in its own process, so a stack an agent forgot does not hold memory for days.
-const reap = async (n, startedAt, ttlMin) => {
-  await sleep(ttlMin * 60_000)
+// Runs beside the stack for its whole life. A web server or api that disappears comes back within a second (they hold no
+// state, and web servers have been seen to vanish mid-run with no message); stack.json records each restart, and
+// `gaveUp` after too many. At the end of the time to live it takes the stack down, so a forgotten one does not hold memory.
+const keep = async (n, startedAt, ttlMin) => {
+  const deadline = ttlMin > 0 ? Date.now() + ttlMin * 60_000 : Infinity
+  while (Date.now() < deadline) {
+    await sleep(KEEPER_POLL_MS)
+    const stack = readStack(n)
+    if (stack?.startedAt !== startedAt) return
+    for (const entry of stack.processes) {
+      if (entry.name === 'keeper' || isAlive(entry.pid)) continue
+      const restarts = stack.restarts ?? []
+      if (restarts.length >= MAX_RESTARTS) {
+        writeStack({ ...stack, gaveUp: entry.name })
+        return
+      }
+      entry.pid = launch(stack, entry.name, entry.command, 'a')
+      writeStack({ ...stack, restarts: [...restarts, { name: entry.name, at: new Date().toISOString() }] })
+    }
+  }
   if (readStack(n)?.startedAt === startedAt) await down(n)
 }
 
@@ -742,8 +769,8 @@ const main = async () => {
     case 'unlink':
       unlinkNodeModules()
       break
-    case '__reap':
-      await reap(numberArgument(first), rest[0], Number(rest[1]))
+    case '__keep':
+      await keep(numberArgument(first), rest[0], Number(rest[1]))
       break
     default:
       console.error(
