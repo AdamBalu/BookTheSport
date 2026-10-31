@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
       restoreMocks: true,
       // The tests are CPU-bound: a fork per logical core oversubscribes the physical ones and pushes long flows past 5 s.
       maxWorkers: '50%',
+      // Rendering is CPU-bound, so a saturated machine pushes 3 s tests past the default 5 s; nothing here waits on time.
+      testTimeout: 15_000,
       // Far from the fixtures' Europe/Prague: the centre's zone, never the browser's, must drive every time shown.
       env: { TZ: 'America/Los_Angeles' },
     },
