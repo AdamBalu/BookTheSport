@@ -85,7 +85,7 @@ describe('ProfileView document status', () => {
     renderStatuses([studenti, { ...studenti, groupId: 'b1000000-0000-4000-8000-000000000009', groupName: 'ZTP' }])
 
     const first = await screen.findByText('Skupina Studenti do 30. 6. 2027')
-    const second = screen.getByText('ZTP do 30. 6. 2027')
+    const second = screen.getByText('Skupina ZTP do 30. 6. 2027')
     expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
