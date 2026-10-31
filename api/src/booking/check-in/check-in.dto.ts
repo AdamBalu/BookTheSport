@@ -28,7 +28,7 @@ import {
 } from './check-in.enum'
 
 /** The booking token's shape (customer-booking: 32 random bytes, base64url). */
-const QR_TOKEN = /^[A-Za-z0-9_-]{43}$/
+export const QR_TOKEN = /^[A-Za-z0-9_-]{43}$/
 
 /** `qr` and `bookingId` exclude each other: one of them opens the view, never both. */
 const WithoutQr = () =>

@@ -191,6 +191,7 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
       expect(support.every((r) => r.access === 'staff')).toBe(true)
       // Check-in design §11.1: Access.kiosk() is pinned to one route (`problems` rejects it anywhere else).
       expect(KIOSK_ROUTES).toEqual(['POST /self-check-in'])
+      expect(routes.filter((r) => r.access === 'kiosk')).toEqual([{ route: 'POST /self-check-in', access: 'kiosk' }])
     } finally {
       await app.close()
     }

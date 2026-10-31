@@ -60,3 +60,6 @@ export const ARRIVALS_PATH = 'arrivals'
 // Checking in and undoing it, under `/reception/bookings/:bookingId` (T5).
 export const CHECK_IN_PATH = 'check-in'
 export const UNDO_PATH = 'undo'
+// Self check-in at a paired tablet (T7).
+export const SELF_CHECK_IN_TAG = 'self-check-in'
+export const SELF_CHECK_IN_PATH = 'self-check-in'

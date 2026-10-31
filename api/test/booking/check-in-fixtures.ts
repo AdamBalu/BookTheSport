@@ -1,8 +1,9 @@
 import { GroupMembershipSource } from '../../generated/prisma'
 import { CHECK_INS_PATH, RECEPTION_PATH } from '../../src/booking/config'
 import { fromLocalDate, LocalDate } from '../../src/catalogue/availability/local-time'
-import { JIH } from '../customer-desk/card-fixtures'
+import { deskProfile, JIH } from '../customer-desk/card-fixtures'
 import { OwnerTx } from '../utils/centre.utils'
+import { ownerOrder } from '../utils/my-bookings.utils'
 
 export const CHECK_INS = `/${RECEPTION_PATH}/${CHECK_INS_PATH}`
 
@@ -37,4 +38,34 @@ export const membership = (
 export async function participate(tx: OwnerTx, bookingId: string, profileId: string): Promise<void> {
   const self = await tx.person.findFirstOrThrow({ where: { customerProfileId: profileId, relation: 'self' } })
   await tx.bookingParticipant.create({ data: { centreId: JIH, bookingId, personId: self.id } })
+}
+
+/**
+ * One order of a fresh desk profile with an hour on each of `courts`, the self person taking part: every court paid
+ * (the interim settlement counts it through its event) except those in `unpaid`, which owe their line.
+ */
+export async function paidOrder(
+  tx: OwnerTx,
+  courts: readonly number[],
+  startsAt: Date,
+  unpaid: readonly number[] = [],
+): Promise<{ orderId: string; bookingIds: string[] }> {
+  const profileId = await deskProfile(tx, { firstName: 'Iva', lastName: 'Malá', phoneE164: null })
+  const endsAt = new Date(startsAt.getTime() + 3_600_000)
+  const order = await ownerOrder(tx, { profileId, courts, startsAt, endsAt, lineMinor: 100 })
+  for (const [i, bookingId] of order.bookingIds.entries()) {
+    await participate(tx, bookingId, profileId)
+    if (unpaid.includes(courts[i] ?? 0)) continue
+    await tx.booking.update({ where: { id: bookingId }, data: { status: 'confirmed_paid' } })
+    await tx.bookingEvent.create({
+      data: {
+        centreId: JIH,
+        bookingId,
+        kind: 'status_changed',
+        toStatus: 'confirmed_paid',
+        actorKind: 'system',
+      },
+    })
+  }
+  return order
 }

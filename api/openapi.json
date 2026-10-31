@@ -2574,6 +2574,96 @@
         ]
       }
     },
+    "/self-check-in": {
+      "post": {
+        "operationId": "SelfCheckIn_checkIn",
+        "parameters": [
+          {
+            "name": "X-Kiosk-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelfCheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfCheckInResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "self-check-in"
+        ]
+      }
+    },
     "/reception/check-ins/lookup": {
       "post": {
         "operationId": "CheckIn_lookup",
@@ -13254,6 +13344,63 @@
         "required": [
           "kiosk",
           "token"
+        ]
+      },
+      "SelfCheckInDto": {
+        "type": "object",
+        "properties": {
+          "qr": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "qr"
+        ]
+      },
+      "SelfCheckInOutcome": {
+        "type": "string",
+        "enum": [
+          "checked_in",
+          "already_checked_in"
+        ]
+      },
+      "SelfCheckInResultDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SelfCheckInOutcome"
+              }
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "activityName": {
+            "type": "string"
+          },
+          "resourceNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outcome",
+          "firstName",
+          "activityName",
+          "resourceNames",
+          "startMinute",
+          "endMinute"
         ]
       },
       "CheckInLookupDto": {

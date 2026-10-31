@@ -44,6 +44,9 @@ import { ReceptionBookingsService } from './desk/reception-bookings.service'
 import { KioskMapper } from './kiosk/kiosk.mapper'
 import { KiosksController } from './kiosk/kiosks.controller'
 import { KiosksService } from './kiosk/kiosks.service'
+import { SelfCheckInController } from './kiosk/self-check-in.controller'
+import { SelfCheckInMapper } from './kiosk/self-check-in.mapper'
+import { SelfCheckInService } from './kiosk/self-check-in.service'
 import { BookingCallerService } from './me/booking-caller.service'
 import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
@@ -86,6 +89,7 @@ import { WatchesService } from './watches/watches.service'
     CalendarController,
     ReceptionBookingsController,
     KiosksController,
+    SelfCheckInController,
     CheckInController,
   ],
   providers: [
@@ -121,6 +125,8 @@ import { WatchesService } from './watches/watches.service'
     BookingMoveService,
     KiosksService,
     KioskMapper,
+    SelfCheckInService,
+    SelfCheckInMapper,
     CheckInLookupService,
     CheckInViewMapper,
     CheckInService,

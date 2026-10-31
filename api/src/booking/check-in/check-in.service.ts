@@ -22,7 +22,7 @@ import { CHECK_IN_SUBJECT_SELECT, CheckInReasonsService, checkInSubjectOf } from
 import { CheckInModeValue, checkInState, UndoRefusal, undoState } from './check-in-rules'
 
 /** What a check-in decides on and writes over. */
-const CHECK_IN_ROW_SELECT = {
+export const CHECK_IN_ROW_SELECT = {
   ...CHECK_IN_SUBJECT_SELECT,
   centreId: true,
   version: true,
@@ -32,6 +32,15 @@ const CHECK_IN_ROW_SELECT = {
 } satisfies Prisma.BookingSelect
 
 type CheckInRow = Prisma.BookingGetPayload<{ select: typeof CHECK_IN_ROW_SELECT }>
+
+/** 409 `CHECK_IN_NOT_ALLOWED`: the refusal of `check-in-rules` (its `opensAt` next), or the kiosk's `ended`. */
+export const checkInNotAllowed = (details: string[]) =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.CHECK_IN_NOT_ALLOWED,
+    'This booking cannot be checked in now.',
+    details,
+  )
 
 const undoRefused = (reason: UndoRefusal) =>
   new AppException(
@@ -134,7 +143,8 @@ export class CheckInService {
       orderBy: { id: 'asc' },
     })
     const accountId = accountIdOf(actor)
-    for (const row of rows) {
+    // One lock order for every caller: a desk and a kiosk taking one order's courts the other way round cannot deadlock.
+    for (const row of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
       const { count } = await tx.booking.updateMany({
         where: { id: row.id, version: row.version, status: row.status },
         data: { status: BookingStatus.checked_in, version: { increment: 1 }, updatedBy: accountId },
@@ -221,12 +231,7 @@ export class CheckInService {
   private assertAllowed(row: CheckInRow, mode: CheckInModeValue, now: Date): void {
     const { reason, opensAt } = checkInState(row, mode, now)
     if (reason === null) return
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      ErrorCodeEnum.CHECK_IN_NOT_ALLOWED,
-      'This booking cannot be checked in now.',
-      [reason, ...(opensAt === null ? [] : [opensAt.toISOString()])],
-    )
+    throw checkInNotAllowed([reason, ...(opensAt === null ? [] : [opensAt.toISOString()])])
   }
 
   /**

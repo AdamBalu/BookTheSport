@@ -5,12 +5,14 @@ import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
+import { createKioskToken } from '../../src/auth/authorization/kiosk-token'
 import {
   BOOKINGS_PATH,
   CHECK_IN_PATH,
   CHECK_INS_PATH,
   LOOKUP_PATH,
   RECEPTION_PATH,
+  SELF_CHECK_IN_PATH,
   SUMMARY_PATH,
   UNDO_PATH,
 } from '../../src/booking/config'
@@ -20,7 +22,9 @@ import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
+import { participate } from '../booking/check-in-fixtures'
 import { createTestApp } from '../create-app'
+import { cardBooking, deskProfile } from '../customer-desk/card-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt } from '../utils/booking.utils'
 import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
@@ -192,6 +196,45 @@ describe('LoggingInterceptor (NFR-11)', () => {
     )
     const written = JSON.stringify([records, events])
     for (const personal of ['Radmila', 'Šedivá', '+420731555027', '731 555 027', qrToken])
+      expect({ personal, written: written.includes(personal) }).toEqual({ personal, written: false })
+  })
+
+  it('logs no name, phone, code or kiosk token of a self check-in, and none is in the event (check-in design §6)', async () => {
+    jest.spyOn(app.get(AppConfigService), 'log', 'get').mockReturnValue({ sentryDSN: '', bodyEnabled: false })
+    const startsAt = jihAt('2026-11-14', '19:00')
+    freezeDate(startsAt.toISOString())
+    const jih = CENTRE_IDS.jih
+    const { bookingId, qrToken, token } = await inCentre(db, jih, async (tx) => {
+      await tx.centreSettings.update({ where: { centreId: jih }, data: { selfCheckInEnabled: true } })
+      const profileId = await deskProfile(tx, { firstName: 'Vlasta', lastName: 'Hrubá', phoneE164: '+420731555033' })
+      const booking = await cardBooking(tx, { profileId, startsAt, status: 'confirmed_paid', paid: true })
+      await participate(tx, booking.bookingId, profileId)
+      const staff = await tx.staffMember.findFirstOrThrow({ where: { centreId: jih } })
+      const kiosk = createKioskToken()
+      await tx.checkInKiosk.create({ data: { centreId: jih, tokenHash: kiosk.hash, createdByStaffId: staff.id } })
+      const { qrToken } = await tx.booking.findUniqueOrThrow({
+        where: { id: booking.bookingId },
+        select: { qrToken: true },
+      })
+      return { bookingId: booking.bookingId, qrToken, token: kiosk.token }
+    })
+    const logger = app.get(CustomLogger)
+    const spies = (['log', 'warn', 'error'] as const).map((level) => jest.spyOn(logger, level))
+
+    const res = await request(app.getHttpServer())
+      .post(centreUrl('jih', `/${SELF_CHECK_IN_PATH}`))
+      .set({ 'X-Kiosk-Token': token })
+      .send({ qr: qrToken })
+      .expect(200)
+    expect(res.body.firstName).toBe('Vlasta')
+
+    const records = spies.flatMap((spy) => spy.mock.calls.map(([record]) => record as LogRecord))
+    expect(records.filter((record) => record.code === 'REQUEST_END')).toHaveLength(1)
+    const events = await inCentre(db, jih, (tx) =>
+      tx.bookingEvent.findMany({ where: { bookingId }, select: { details: true } }),
+    )
+    const written = JSON.stringify([records, events])
+    for (const personal of ['Vlasta', 'Hrubá', '+420731555033', '731555033', qrToken, token])
       expect({ personal, written: written.includes(personal) }).toEqual({ personal, written: false })
   })
 })
