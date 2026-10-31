@@ -210,7 +210,7 @@ describe('GroupDialog', () => {
     expect(store.sent('POST', `${GROUPS}/${clenove.id}/archive`)).toHaveLength(1)
     expect(await screen.findByRole('button', { name: 'Archived (1)' })).toBeInTheDocument()
   })
-  it('shows no impact of another rule or group while the right one loads', async () => {
+  it('shows no impact of another rule while the right one loads', async () => {
     const { user, store } = renderGroups()
     await openEdit(user, studenti.name)
     await pickKind(user, 'Every year until')
@@ -236,8 +236,17 @@ describe('GroupDialog', () => {
     expect(await dialog().findByText('All 140 get a validity until 31/08/2027')).toBeInTheDocument()
     expect(dialog().getByText('Affects 140 customers in the group')).toBeInTheDocument()
     expect(recompute()).toBeEnabled()
+  })
 
-    await user.click(dialog().getByRole('button', { name: 'Cancel' }))
+  it('shows no impact of another group while the right one loads', async () => {
+    const { user, store } = renderGroups()
+    store.state.impact = {
+      ...store.state.impact,
+      memberCount: 140,
+      endEarlierCount: 0,
+      uniformValidUntil: '2027-08-31',
+    }
+    await screen.findByRole('button', { name: `Edit group ${clenove.name}` })
     const next = held()
     store.state.hold = next.hold
     await openEdit(user, clenove.name)

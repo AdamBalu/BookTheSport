@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { pickDayMonth } from 'src/test/dayMonth'
@@ -38,13 +38,17 @@ describe('the court dialog', () => {
     mockViewport('desktop')
   })
 
-  it('adds a seasonal court serving two sports', async () => {
+  const openAddCourt = async () => {
     const { user, store } = await renderResources()
     await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
-
     await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
-    await user.type(dialog.getByLabelText('Name'), 'Kurt 5')
+    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Kurt 5' } })
+    return { user, store, dialog }
+  }
+
+  it('adds a court serving two sports on a chosen surface', async () => {
+    const { user, store, dialog } = await openAddCourt()
     await user.click(dialog.getByRole('button', { name: 'Sports: Tenis' }))
     const sports = screen.getByRole('listbox', { name: 'Sports' })
     expect(sports).toHaveAttribute('aria-multiselectable', 'true')
@@ -55,9 +59,6 @@ describe('the court dialog', () => {
     expect(dialog.getByRole('button', { name: 'Sports: Tenis, Nohejbal' })).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Surface: Not stated' }))
     await user.click(screen.getByRole('option', { name: 'Sand' }))
-    await user.click(dialog.getByRole('switch', { name: /Only in season/ }))
-    await pickDayMonth(user, 'Season from', 'May', '1 May')
-    await pickDayMonth(user, 'Season to', 'September', '30 September')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Kurt 5 is added.')).toBeInTheDocument()
@@ -68,8 +69,21 @@ describe('the court dialog', () => {
         surface: 'sand',
         indoor: false,
         floodlights: false,
-        season: { startMmdd: 501, endMmdd: 930 },
+        season: null,
       },
+    ])
+  })
+
+  it('adds a court open only in its season', async () => {
+    const { user, store, dialog } = await openAddCourt()
+    await user.click(dialog.getByRole('switch', { name: /Only in season/ }))
+    await pickDayMonth(user, 'Season from', 'May', '1 May')
+    await pickDayMonth(user, 'Season to', 'September', '30 September')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Tenis · Kurt 5 is added.')).toBeInTheDocument()
+    expect(store.writes('POST', '/api/catalogue/resources')).toMatchObject([
+      { name: 'Kurt 5', activityIds: [TENIS], season: { startMmdd: 501, endMmdd: 930 } },
     ])
   })
 

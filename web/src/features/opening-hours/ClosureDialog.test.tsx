@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 
 import { uuidOf } from 'src/test/mocks/catalogue.mock'
 import { hoursStore } from 'src/test/mocks/openingHours.mock'
-import { enter, openRow, renderOpeningHours, retype, setUpHoursSuite } from 'src/test/renderOpeningHours'
+import { enter, openRow, renderOpeningHours, setUpHoursSuite } from 'src/test/renderOpeningHours'
 import { mockViewport } from 'src/test/viewport'
 
 import type { SaveResourceClosureDto } from 'src/api/model'
@@ -40,9 +40,9 @@ const openNew = async (hours = hoursStore()) => {
     await rendered.user.click(dialog.getByRole('button', { name: /^Court: / }))
     await rendered.user.click(screen.getByRole('option', { name: court }))
     await pickDays(rendered.user, dialog, 'From', [fromDay, toDay])
-    await enter(rendered.user, dialog.getByRole('textbox', { name: 'From – time' }), fromTime)
-    await enter(rendered.user, dialog.getByRole('textbox', { name: 'To – time' }), toTime)
-    await enter(rendered.user, dialog.getByRole('textbox', { name: 'Reason description' }), reason)
+    enter(dialog.getByRole('textbox', { name: 'From – time' }), fromTime)
+    enter(dialog.getByRole('textbox', { name: 'To – time' }), toTime)
+    enter(dialog.getByRole('textbox', { name: 'Reason description' }), reason)
   }
   return { ...rendered, dialog, fill }
 }
@@ -50,36 +50,41 @@ const openNew = async (hours = hoursStore()) => {
 describe('ClosureDialog', () => {
   setUpHoursSuite()
 
-  it('closes a court for the days picked in the range picker and the times typed, with no banner without bookings', async () => {
-    const { user, hours, dialog, fill } = await openNew()
+  // The whole flow on the full page: all CPU (React and role queries), up to 4.2 s under load, so it gets a longer limit.
+  it(
+    'closes a court for the days picked in the range picker and the times typed, with no banner without bookings',
+    { timeout: 15_000 },
+    async () => {
+      const { user, hours, dialog, fill } = await openNew()
 
-    expect(dialog.getByRole('button', { name: 'From – date: 30/10/2026' })).toBeInTheDocument()
-    expect(dialog.getByText('For the end of the day, enter 24:00.')).toBeInTheDocument()
-    await fill('Squash · Kurt 3', ['3 November', '7:00'], ['5 November', '22:00'])
-    expect(dialog.getByRole('button', { name: 'From – date: 03/11/2026' })).toBeInTheDocument()
-    expect(dialog.getByRole('button', { name: 'To – date: 05/11/2026' })).toBeInTheDocument()
-    await waitFor(() => {
-      expect(hours.impact.asked).toHaveLength(1)
-    })
-    expect(hours.impact.asked[0]?.get('startsOn')).toBe('2026-11-03')
-    expect(dialog.queryByText(/at this time/)).not.toBeInTheDocument()
-    await user.click(dialog.getByRole('button', { name: 'Close court' }))
+      expect(dialog.getByRole('button', { name: 'From – date: 30/10/2026' })).toBeInTheDocument()
+      expect(dialog.getByText('For the end of the day, enter 24:00.')).toBeInTheDocument()
+      await fill('Squash · Kurt 3', ['3 November', '7:00'], ['5 November', '22:00'])
+      expect(dialog.getByRole('button', { name: 'From – date: 03/11/2026' })).toBeInTheDocument()
+      expect(dialog.getByRole('button', { name: 'To – date: 05/11/2026' })).toBeInTheDocument()
+      await waitFor(() => {
+        expect(hours.impact.asked).toHaveLength(1)
+      })
+      expect(hours.impact.asked[0]?.get('startsOn')).toBe('2026-11-03')
+      expect(dialog.queryByText(/at this time/)).not.toBeInTheDocument()
+      await user.click(dialog.getByRole('button', { name: 'Close court' }))
 
-    expect(await screen.findByText('The court is closed.')).toBeInTheDocument()
-    const [post] = hours.writes('POST', CLOSURES)
-    expect(post?.authorization).toBe('Bearer test-access-token')
-    expect(post?.body).toEqual<SaveResourceClosureDto>({
-      resourceId: uuidOf(2, 3),
-      startsOn: '2026-11-03',
-      startsAtMinute: 420,
-      endsOn: '2026-11-05',
-      endsAtMinute: 1320,
-      reasonKind: 'repair',
-      reason: 'Výměna podlahy',
-    })
-    const row = await screen.findByRole('button', { name: /Squash · Kurt 3/ })
-    expect(within(row).getByText('03/11 7:00 – 05/11 22:00 · Výměna podlahy')).toBeInTheDocument()
-  })
+      expect(await screen.findByText('The court is closed.')).toBeInTheDocument()
+      const [post] = hours.writes('POST', CLOSURES)
+      expect(post?.authorization).toBe('Bearer test-access-token')
+      expect(post?.body).toEqual<SaveResourceClosureDto>({
+        resourceId: uuidOf(2, 3),
+        startsOn: '2026-11-03',
+        startsAtMinute: 420,
+        endsOn: '2026-11-05',
+        endsAtMinute: 1320,
+        reasonKind: 'repair',
+        reason: 'Výměna podlahy',
+      })
+      const row = await screen.findByRole('button', { name: /Squash · Kurt 3/ })
+      expect(within(row).getByText('03/11 7:00 – 05/11 22:00 · Výměna podlahy')).toBeInTheDocument()
+    },
+  )
 
   it('shows the range in the picker, fades the days before the centre’s today and counts the days', async () => {
     const { user, dialog } = await openNew()
@@ -162,7 +167,7 @@ describe('ClosureDialog', () => {
     expect(await dialog.findByText('Enter a time, e.g. 7:00 (the end of the day is 24:00).')).toBeInTheDocument()
     expect(dialog.getByRole('textbox', { name: 'From – time' })).toHaveAttribute('aria-invalid', 'true')
 
-    await retype(user, dialog.getByRole('textbox', { name: 'From – time' }), '23:00')
+    enter(dialog.getByRole('textbox', { name: 'From – time' }), '23:00')
     await user.click(dialog.getByRole('button', { name: 'Close court' }))
     expect(await dialog.findByText('The end must be after the start.')).toBeInTheDocument()
     expect(hours.writes('POST', CLOSURES)).toHaveLength(0)
@@ -202,7 +207,7 @@ describe('ClosureDialog', () => {
     expect(dialog.getByRole('button', { name: 'To – date: 04/11/2026' })).toBeInTheDocument()
     expect(dialog.getByRole('textbox', { name: 'To – time' })).toHaveValue('18:00')
     expect(dialog.getByRole('button', { name: 'Repair' })).toHaveAttribute('aria-pressed', 'true')
-    await retype(user, dialog.getByRole('textbox', { name: 'To – time' }), '24:00')
+    enter(dialog.getByRole('textbox', { name: 'To – time' }), '24:00')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     await screen.findByText('The closure is saved.')
@@ -227,13 +232,13 @@ describe('ClosureDialog', () => {
   })
 
   it('asks for the impact only once the window has stayed put for 300 ms', async () => {
-    const { user, hours, dialog, fill } = await openNew()
+    const { hours, dialog, fill } = await openNew()
 
     await fill('Squash · Kurt 3', ['3 November', '7:00'], ['5 November', '22:00'])
     await waitFor(() => {
       expect(hours.impact.asked).toHaveLength(1)
     })
-    await retype(user, dialog.getByRole('textbox', { name: 'To – time' }), '22:01')
+    enter(dialog.getByRole('textbox', { name: 'To – time' }), '22:01')
     await new Promise((resolve) => setTimeout(resolve, 150))
     expect(hours.impact.asked).toHaveLength(1)
 
@@ -261,7 +266,7 @@ describe('ClosureDialog', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Choose a date' })).not.toBeInTheDocument()
     expect(dialog.getByRole('button', { name: 'From – date: 30/10/2026' })).toBeInTheDocument()
-    await enter(user, dialog.getByRole('textbox', { name: 'From – time' }), '7:00')
+    enter(dialog.getByRole('textbox', { name: 'From – time' }), '7:00')
     await user.keyboard('{Escape}')
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Close a court' })).not.toBeInTheDocument()

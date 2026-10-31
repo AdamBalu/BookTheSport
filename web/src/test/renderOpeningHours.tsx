@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { RequireStaff } from 'src/auth/RequireStaff'
@@ -46,14 +46,8 @@ export const openRow = async (user: ReturnType<typeof userEvent.setup>, card: st
   await user.click(region.getByRole('button', { name: row }))
 }
 
-// Text arrives as one paste, not a keystroke per character: each keystroke re-renders the dialog and restarts the
-// impact debounce, which made the closure suites slow under the full run.
-export const enter = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) => {
-  await user.click(field)
-  await user.paste(text)
-}
-
-export const retype = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) => {
-  await user.clear(field)
-  await user.paste(text)
+// Text is set in one change event, with no pointer sequence or keystrokes: a click and a paste re-render the page behind
+// the dialog several times over, which is what pushed the closure suites past the test timeout under the full run.
+export const enter = (field: HTMLElement, text: string) => {
+  fireEvent.change(field, { target: { value: text } })
 }

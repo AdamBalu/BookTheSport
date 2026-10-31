@@ -2,9 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 
 import { uuidOf } from 'src/test/mocks/catalogue.mock'
 import { centreSchedule, hoursStore } from 'src/test/mocks/openingHours.mock'
-import { renderOpeningHours as renderHours, retype as retypeField, setUpHoursSuite } from 'src/test/renderOpeningHours'
+import { enter as enterField, renderOpeningHours as renderHours, setUpHoursSuite } from 'src/test/renderOpeningHours'
 
-import type { userEvent } from '@testing-library/user-event'
 import type { OpeningScheduleDto, SaveOpeningScheduleDto } from 'src/api/model'
 
 const SQUASH_KURT_4 = uuidOf(2, 4)
@@ -20,8 +19,9 @@ const cell = (name: string) => screen.getByRole('textbox', { name })
 const weekCard = async () => within(await screen.findByRole('form', { name: 'Weekly schedule' }))
 const save = () => screen.getByRole('button', { name: 'Save changes' })
 
-const retype = (user: ReturnType<typeof userEvent.setup>, name: string, text: string) =>
-  retypeField(user, cell(name), text)
+const enter = (name: string, text: string) => {
+  enterField(cell(name), text)
+}
 
 describe('OpeningHoursView', () => {
   setUpHoursSuite()
@@ -61,7 +61,7 @@ describe('OpeningHoursView', () => {
     await weekCard()
     expect(save()).toBeDisabled()
 
-    await retype(user, 'Sunday to', '24:00')
+    enter('Sunday to', '24:00')
     await user.click(save())
 
     expect(await screen.findByText('The schedule is saved.')).toBeInTheDocument()
@@ -89,9 +89,9 @@ describe('OpeningHoursView', () => {
     const { user, hours } = renderHours()
     await weekCard()
 
-    await retype(user, 'Monday from', '25:00')
-    await retype(user, 'Tuesday from', '22:00')
-    await retype(user, 'Tuesday to', '7:00')
+    enter('Monday from', '25:00')
+    enter('Tuesday from', '22:00')
+    enter('Tuesday to', '7:00')
     await user.click(save())
 
     expect(await screen.findByText('Enter a time, e.g. 7:00 (the end of the day is 24:00).')).toBeInTheDocument()
@@ -107,7 +107,7 @@ describe('OpeningHoursView', () => {
     await user.click(week.getByRole('button', { name: 'Valid from: 30/10/2026' }))
     await user.click(screen.getByRole('button', { name: 'Next month' }))
     await user.click(screen.getByRole('gridcell', { name: '2 November' }))
-    await retype(user, 'Sunday to', '21:00')
+    enter('Sunday to', '21:00')
     await user.click(save())
 
     await screen.findByText('The schedule is saved.')
@@ -158,7 +158,7 @@ describe('OpeningHoursView', () => {
 
     await user.click(own)
     expect(cell('Monday from')).toBeEnabled()
-    await retype(user, 'Monday to', '20:00')
+    enter('Monday to', '20:00')
     await user.click(save())
 
     await screen.findByText('The schedule is saved.')
@@ -170,7 +170,7 @@ describe('OpeningHoursView', () => {
   it('asks before switching the scope with unsaved changes, and keeps them when asked to', async () => {
     const { user } = renderHours()
     await weekCard()
-    await retype(user, 'Monday to', '20:00')
+    enter('Monday to', '20:00')
 
     await user.click(screen.getByRole('button', { name: 'Opening hours for: Whole centre' }))
     await user.click(screen.getByRole('option', { name: 'Squash · Kurt 4' }))
@@ -195,7 +195,7 @@ describe('OpeningHoursView', () => {
     const { user } = renderHours(hours)
     await weekCard()
 
-    await retype(user, 'Monday to', '20:00')
+    enter('Monday to', '20:00')
     await user.click(save())
 
     expect(
@@ -235,7 +235,7 @@ describe('OpeningHoursView', () => {
   it('asks before opening another version with unsaved changes', async () => {
     const { user } = renderHours(hoursStore({ schedules: [centreSchedule, upcoming] }))
     await weekCard()
-    await retype(user, 'Monday to', '20:00')
+    enter('Monday to', '20:00')
 
     await user.click(screen.getByRole('button', { name: 'Show' }))
     const keep = within(screen.getByRole('dialog', { name: 'Discard unsaved changes?' }))

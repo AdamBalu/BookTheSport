@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 
 import { uuidOf } from 'src/test/mocks/catalogue.mock'
 import { hoursStore } from 'src/test/mocks/openingHours.mock'
-import { enter, openRow, renderOpeningHours, retype, setUpHoursSuite } from 'src/test/renderOpeningHours'
+import { enter, openRow, renderOpeningHours, setUpHoursSuite } from 'src/test/renderOpeningHours'
 
 import type { SaveOpeningExceptionDto } from 'src/api/model'
 
@@ -25,9 +25,9 @@ describe('ExceptionDialog', () => {
     await user.click(screen.getByRole('option', { name: 'Squash · Kurt 3' }))
     await user.click(dialog.getByRole('button', { name: 'Changed hours' }))
     expect(dialog.queryByRole('switch', { name: 'Open' })).not.toBeInTheDocument()
-    await enter(user, dialog.getByRole('textbox', { name: 'Open from' }), '10:00')
-    await enter(user, dialog.getByRole('textbox', { name: 'Open to' }), '18:00')
-    await enter(user, dialog.getByRole('textbox', { name: 'Name' }), 'Turnaj mládeže')
+    enter(dialog.getByRole('textbox', { name: 'Open from' }), '10:00')
+    enter(dialog.getByRole('textbox', { name: 'Open to' }), '18:00')
+    enter(dialog.getByRole('textbox', { name: 'Name' }), 'Turnaj mládeže')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('The exception is saved.')).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('ExceptionDialog', () => {
     await user.click(dialog.getByRole('button', { name: 'Save' }))
     expect(await dialog.findByText('This field is required.')).toBeInTheDocument()
 
-    await enter(user, dialog.getByRole('textbox', { name: 'Name' }), 'Inventura')
+    enter(dialog.getByRole('textbox', { name: 'Name' }), 'Inventura')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     await screen.findByText('The exception is saved.')
@@ -81,7 +81,7 @@ describe('ExceptionDialog', () => {
     hours.fail.next = { status: 409, code: 'OPENING_EXCEPTION_OVERLAP' }
     const { user, dialog } = await openNew(hours)
 
-    await enter(user, dialog.getByRole('textbox', { name: 'Name' }), 'Inventura')
+    enter(dialog.getByRole('textbox', { name: 'Name' }), 'Inventura')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     const copy = 'Another exception already applies to the same scope on these days.'
@@ -98,7 +98,7 @@ describe('ExceptionDialog', () => {
     expect(dialog.getByRole('button', { name: 'Public holiday' })).toHaveAttribute('aria-pressed', 'true')
     expect(dialog.getByRole('switch', { name: 'Open' })).toBeChecked()
     expect(dialog.getByRole('textbox', { name: 'Open from' })).toHaveValue('8:00')
-    await retype(user, dialog.getByRole('textbox', { name: 'Open to' }), '18:00')
+    enter(dialog.getByRole('textbox', { name: 'Open to' }), '18:00')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     await screen.findByText('The exception is saved.')
@@ -128,7 +128,7 @@ describe('ExceptionDialog', () => {
     await user.click(dialog.getByRole('button', { name: 'Public holiday' }))
     await user.click(dialog.getByRole('button', { name: 'Applies to: Whole centre' }))
     await user.click(screen.getByRole('option', { name: 'Squash · Kurt 3' }))
-    await enter(user, dialog.getByRole('textbox', { name: 'Name' }), 'Svátek')
+    enter(dialog.getByRole('textbox', { name: 'Name' }), 'Svátek')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
     expect(await dialog.findByText('A public holiday applies to the whole centre only.')).toBeInTheDocument()

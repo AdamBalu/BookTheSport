@@ -32,6 +32,8 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: './src/test/setup.ts',
       restoreMocks: true,
+      // The tests are CPU-bound: a fork per logical core oversubscribes the physical ones and pushes long flows past 5 s.
+      maxWorkers: '50%',
       // Far from the fixtures' Europe/Prague: the centre's zone, never the browser's, must drive every time shown.
       env: { TZ: 'America/Los_Angeles' },
     },
