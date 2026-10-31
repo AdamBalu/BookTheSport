@@ -1,0 +1,93 @@
+# Centre Administration Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** A centre admin can see who did what at their centre and find it quickly, and a staff member who loses a phone can get back in without BookTheSport's help.
+
+**Architecture:** see the design. In short:
+- `src/audit/log/` is one read-only query over the three existing append-only sources (`AuditLogEntry`, staff `BookingEvent`, `PersonalDataAccess`), with a mandatory window of at most 92 days. There is no new table; only indexes change in the schema.
+- A route-inventory spec makes every staff mutation declare where it is logged.
+- The authenticator reset is `StaffService.resetTwoFactorAt`, called by the centre admin or, for a sole admin, by the platform. Keycloak is called outside any transaction.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, Keycloak 26, React 19, MUI 9, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-31-centre-administration-design.md`. It is binding and cited as §N.
+- Its §11 is the task list (files, interfaces, tests and evidence per task) and §11.1 the security test plan. This plan does not repeat them; it adds only the decisions below.
+- Spec IDs: ADM-5, ADM-2 (staff audit entries), XC-26 and XC-16 ("every change is audited"), ADM-1 (the one remaining navigation entry). ADM-1's other parts, ADM-2's screens and ADM-3 are already met (§1.1).
+- **Out of this plan: ADM-4's P2-T1, P2-T2 and P2-T3.** They run with the Payments card, which also takes `Activity.paymentMethods`. §2.5 fixes only their shape.
+- Mockups: `screen-admin-audit-log`, `screen-admin-staff`, `screen-platform-centres`, plus the gap drawings G-A1 and G-A2 (§10.2), not drawn yet.
+
+## Global Constraints
+
+- **Fidelity and copy:**
+  - Effective fidelity: strict. Deviations D1–D4 (§10.1) are recorded by the web tasks.
+  - All copy goes through `t()`, cs + en, and is gender-neutral. Actions read as neutral nouns.
+  - Copy promises only what v1 does: no refund or online-payment promise. The reset's setup e-mail is Keycloak's own, so it may be promised.
+  - No explainer cards or KPI tiles. Open-ended lists are dropdowns. Tokens only. Touch targets at least 44 px.
+- **Data and privacy:**
+  - Never edit an applied migration. `docs/erd.md` changes in the same commit as the schema (T2; never its line 3).
+  - New audit values hold ids, enums and booleans only: no name or e-mail. The CSV holds no customer names.
+  - The reader is read-only but for its one export entry. Its SQL is static with parameters, and every branch filters the centre.
+- **Gates (owner, 2026-10-30):**
+  - Per task: `ts:check`, `lint:check`, `knip`, `depcruise` in the touched workspace, plus only the touched or added suites. Use `npm run test:e2e -- --testPathPatterns=<yours>`; pg-only specs use `npm run test:e2e:pg -- --testPathPatterns=<yours>`.
+  - The full `node scripts/verify.mjs` and the full `npm run test:e2e:pg` run **once, at card end** (QE). This overrides §11's per-phase wording.
+  - Every task still needs the real-runtime evidence named in §11, as the named `test-*` users with TOTP, against the agent's own api and Vite on free ports, never 4173 or 8113–8115. If agent-browser hangs, use the Playwright fallback in `.wiki/dev-environment.md`.
+  - Reviews never block the next task.
+- **Parallel agents:**
+  - **At most 3 tasks at once.**
+  - Each agent works in its own worktree of origin/main, with `node_modules` junctioned. It removes the junctions before `git worktree remove`.
+  - Commit from a private `GIT_INDEX_FILE`, then advance main with `git update-ref refs/heads/main NEW OLD` after checking `HEAD^ == OLD`, then push. A commit made with `commit-tree` skips the hooks, so run ts:check and lint first. Never use `--no-verify`, not even on temporary commits.
+  - Never touch `git stash`. Never delete rows from the shared dev database by hand.
+  - Check that a port is really yours before curling; other agents hold ports.
+  - If you add a required DTO field, report exactly which typed web fixtures break.
+  - Stop every api and Vite process before reporting.
+
+## Owner questions (§14)
+
+None. The calls in §14.1 stand and can be overruled.
+
+## Plan decisions (beyond the design)
+
+- **P1 — The reset never touches a shared test user.** §13.11's warning is binding: a reset on `test-reception` breaks every other agent's sign-in. T3, T6 and QE use a dedicated user they invite themselves. §11 T3's fallback of restoring the OTP secret on `test-reception` is dropped.
+- **P2 — Cross-card seams with customer-data-gdpr.** Both T1s extend `AuditedEntity`, so whichever lands second adds its entities to `AUDIT_CATEGORIES` (§3.3). If the GDPR card's T1 is on main when T2 starts, T2 includes its entities from the start. T2 reuses `src/common/csv/csv-cell.ts` if the GDPR card's T3 has landed, and creates it at that path otherwise. The anonymised-label test uses a local fixture until GDPR's T2 is on main. T4 adds the `CustomerExport` seed row only if GDPR's T3 is on main.
+- **P3 — ERD.** The Choice is numbered at landing (§3.2's 86 is indicative), from the latest on main.
+- **P4 — Migration timestamps are hand-set** after the latest on main, because the machine clock trails them. Rerun the drift check after the last rebase.
+- **P5 — A growing `AUDITED_WRITES`.** The coverage spec fails for a route with no decision, so other cards' running tasks will hit it after they rebase. T1 lists every route on main when it lands, and its failure message names the file to edit. Other cards add their own routes as part of their task.
+- **P6 — Gap drawings are patched directly.** §10.2's `/generate-mockups` is replaced by a dispatched agent patching `docs/html/files/mockups.html` with a script, because the fragments in the scratchpad have diverged from the repo. Stable anchors stay.
+- **P7 — Performance evidence on its own database.** `audit-log-performance.e2e-spec.ts` generates its 1 000 000 rows in the pg harness, never on the shared dev database. A throwaway database serves any evidence that would disturb the shared one, and is dropped afterwards.
+
+## Phases
+
+- **A:** T1.
+- **B:** T2 ∥ T3. Both need T1.
+- **C:** T4. It needs T2.
+- **Drawings:** G-A1, G-A2 (P6). They may be drawn earlier, in parallel.
+- **D:** T5 ∥ T6. T5 needs T2, T4 and G-A1; T6 needs T3 and G-A2.
+- **E:** QE, then `/wiki-sync`.
+
+Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2 → T6; all → QE.
+
+## Review Focus
+
+§12 lists the cases reviewers check against the design. These are the failure modes the design implies but no task's tests exercise; each test below is added to the owning task.
+
+1. **Rows sharing an instant across a page boundary.** A union of three sources often has equal timestamps; paging must not repeat or lose a row.
+   - T2 test: rows from all three sources with one `created_at`, straddling a page: pages 1 and 2 together hold each row exactly once, in one stable order (`at`, then `id`).
+2. **The window's edges.** The admin picks exactly the limit, or swaps the dates.
+   - T2 test: exactly 92 days accepted, 93 → 400; `from` after `to` → 400; a single day accepted; no dates → the default window, with its bounds in centre time.
+3. **The CSV opened in a spreadsheet.** An export is read in Czech Excel, in the centre's time.
+   - T2 test: the same BOM, `;` and CRLF as the benefit report; times in centre-local across a DST change; an empty result is the header alone.
+4. **The admin resetting a person who is not there.** A deactivated or never-activated member, or one reset twice.
+   - T6 test: the row menu offers no reset for the admin's own row, a deactivated member or a not-yet-activated one; 429 `RATE_LIMITED` shows the rate-limited state and leaves the dialog open.
+5. **Changing a filter while the list is loading.** A slow answer for the old filter must not replace the new one, and the list must start again.
+   - T5 test: with "Načíst další" already used, a filter change restarts from the first page with the new count; an answer held back for the old filter is ignored; "Zrušit filtry" on an empty result clears them and refetches once.
+
+## Implementation notes (running)
+
+### Design decisions
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions

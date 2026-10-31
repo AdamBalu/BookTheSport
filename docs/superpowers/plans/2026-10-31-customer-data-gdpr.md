@@ -1,0 +1,98 @@
+# Customer Data (GDPR) Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** A customer can take a copy of what a centre holds about them and can end their relationship with that centre or with the product. Afterwards nothing identifies them, while the centre's history and figures stay exactly as they were. Staff can do the same for someone with no login, and every staff export is logged.
+
+**Architecture:** see the design. In short:
+- A new module `src/customer-data/` holds the erasure core, the export and the retention job, with one step per owner of rows behind the steps port.
+- A profile is anonymised in place, its merged duplicates with it, in one transaction. `anonymisedAt` and `deletedAt` move together under a CHECK.
+- The login goes through a resumable state machine, with Keycloak only ever called outside a transaction. Two definer functions under a new role `bts_customer_erasure` do the only tenant-crossing work.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, Keycloak 26, React 19, MUI 9, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-31-customer-data-gdpr-design.md`. It is binding and cited as §N.
+- Its §11 is the task list (files, interfaces, tests and evidence per task) and §11.1 the security test plan. This plan does not repeat them; it adds only the decisions below.
+- Spec IDs: GDPR-1, GDPR-2, GDPR-4, XC-16 (staff exports), XC-17 (the job and the document sweep). GDPR-3 and the rest of XC-16 are already met (§1.1).
+- Mockups: `screen-account-profile`, `screen-admin-customers`, `screen-reception-customer-card`, `screen-admin-staff`, plus the gap drawings G-D1–G-D5 (§10.2), not drawn yet.
+
+## Global Constraints
+
+- **Fidelity and copy:**
+  - Effective fidelity: strict. Deviations D1–D5 (§10.3) are recorded by the web tasks.
+  - All copy goes through `t()`, cs + en, and is gender-neutral ("Anonymizovaný profil").
+  - Copy promises only what v1 does: no online payment, no credit, no promised e-mail, no accounting documents (D2).
+  - No explainer cards or KPI tiles. Settings autosave per field. Open-ended lists are dropdowns. Tokens only. Touch targets at least 44 px.
+- **Data and privacy:**
+  - Never edit an applied migration. `docs/erd.md` changes in the same commit as the schema (T1; never its line 3).
+  - An erasure never changes a money row, a booking status or `version`. It only clears `updated_by`.
+  - No personal value in an audit entry, access row, log line, error detail or `details` field. No staff name in the copy.
+  - Keycloak is called only from the eraser, only after the protected-role check, never in a transaction. A platform admin's Keycloak user is never deleted.
+- **Gates (owner, 2026-10-30):**
+  - Per task: `ts:check`, `lint:check`, `knip`, `depcruise` in the touched workspace, plus only the touched or added suites. Use `npm run test:e2e -- --testPathPatterns=<yours>`; pg-only specs use `npm run test:e2e:pg -- --testPathPatterns=<yours>`.
+  - The full `node scripts/verify.mjs` and the full `npm run test:e2e:pg` run **once, at card end** (QE). This overrides §11's per-phase wording.
+  - Every task still needs the real-runtime evidence named in §11, as the named `test-*` users with TOTP, against the agent's own api and Vite on free ports, never 4173 or 8113–8115. If agent-browser hangs, use the Playwright fallback in `.wiki/dev-environment.md`.
+  - Reviews never block the next task.
+- **Parallel agents:**
+  - **At most 3 tasks at once.**
+  - Each agent works in its own worktree of origin/main, with `node_modules` junctioned. It removes the junctions before `git worktree remove`.
+  - Commit from a private `GIT_INDEX_FILE`, then advance main with `git update-ref refs/heads/main NEW OLD` after checking `HEAD^ == OLD`, then push. A commit made with `commit-tree` skips the hooks, so run ts:check and lint first. Never use `--no-verify`, not even on temporary commits.
+  - Never touch `git stash`. Never delete rows from the shared dev database by hand.
+  - Check that a port is really yours before curling; other agents hold ports.
+  - If you add a required DTO field, report exactly which typed web fixtures break.
+  - Stop every api and Vite process before reporting.
+
+## Owner questions (§14)
+
+None changes what gets built. The owner is told of §14.1 call 3 (staff notes and block reasons are in the customer's copy). The legal checks in §2.7 are for a lawyer and an accountant before the first live centre; the recommendations stand until then.
+
+## Plan decisions (beyond the design)
+
+- **P1 — The new role reaches the shared cluster first.** The migration's preflight refuses a cluster without `bts_customer_erasure`, and `01-roles.sql` only runs on a fresh volume. T1 creates the role once on the shared cluster as its owner before applying the migration, as `bts_customer_search` was (`.wiki/dev-environment.md`), and writes the statement into its report for `/wiki-sync`. Until T1 lands, nobody else applies its migration.
+- **P2 — Erasures run on a throwaway database.** Evidence for T2, T5 and T6 runs on a database migrated and seeded for the purpose, then dropped:
+  - T5's job must never run on the shared dev database or the live copy, because it would anonymise other agents' old rows and they would not come back.
+  - T6 suspends and restores a centre, which would take jih away from the owner's live copy and from other agents.
+  - T2's anonymise evidence needs T7's seed, which comes later. T2 uses its own fixtures and states so; T7's evidence then shows the seeded people.
+- **P3 — Keycloak evidence uses fresh users.** T4 and QE create their own users through the admin API, on the shared Keycloak, and those users are the only ones deleted. No `test-*` user is ever deleted or has its credentials changed. T7 adds `test-customer-erase` to the running realm with a users-only `partialImport` (`ifResourceExists: SKIP`), never by recreating the container.
+- **P4 — The design's dependency line is partly ahead of main.** Benefit-cards T4 and T6 and notifications T3 and T5 may still be landing. Nothing here waits for them. The tables exist, and T2's catalog spec fails loudly for any table added later that holds a person's reference, so whichever lands second maps it. T7 seeds Erika's benefit use with the same tables and rebases on what has landed.
+- **P5 — Cross-card seams with centre-administration.** Both T1s extend `AuditedEntity`. Whichever card's task lands second adds its entities to `AUDIT_CATEGORIES` (centre-administration design §3.3). ERD Choices continue from the latest on main at landing (§3.4's 81–85 are indicative). T3 creates `src/common/csv/csv-cell.ts`; if centre-administration T2 landed it first, T3 reuses it.
+- **P6 — Migration timestamps are hand-set** after the latest on main, because the machine clock trails them. Rerun the drift check after the last rebase.
+- **P7 — Gap drawings are patched directly.** §10.2's `/generate-mockups` is replaced by a dispatched agent patching `docs/html/files/mockups.html` with a script, because the fragments in the scratchpad have diverged from the repo. Stable anchors stay.
+- **P8 — The live copy.** The orchestrator migrates the live database and provisions the role. Agents never run `customer-anonymise` or `account-erasure-finish` against it.
+
+## Phases
+
+- **A:** T1.
+- **B:** T2 ∥ T3. Both need T1.
+- **C:** T4 ∥ T5. Both need T2.
+- **D:** T6 ∥ T7. T6 needs T2 and T4; T7 needs T4 and T5.
+- **Drawings:** G-D1–G-D5 (P7). They may be drawn earlier, in parallel.
+- **E:** T8 ∥ T9. T8 needs T3, T4, G-D1 and G-D2; T9 needs T2, T3, T5 and G-D3–G-D5.
+- **F:** QE, then `/wiki-sync`.
+
+Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 → T7; T3 + T4 + drawings → T8; T2 + T3 + T5 + drawings → T9; all → QE.
+
+## Review Focus
+
+§12 lists the cases reviewers check against the design. These are the failure modes the design implies but no task's tests exercise; each test below is added to the owning task.
+
+1. **Coming back with the same e-mail.** A person whose login went must be able to sign up again, as a stranger to the old history.
+   - T4 test: after the login is removed, a new Keycloak subject with the same e-mail signs in: a fresh mirror and a fresh profile with a new customer number; nothing links to the anonymised profile, and the tombstone does not collide.
+2. **Staying on the product after leaving one centre.** With the login kept for another centre, the same token must not find or recreate the old profile.
+   - T4 test: delete at jih with a profile at sever: `GET /me` at jih answers no profile, onboarding there creates a new profile, not the old one; sever is unchanged.
+3. **The double click.** The customer presses "Smazat" twice, or retries after a dropped connection.
+   - T4 test: two `DELETE /me/profile` in a row: the second answers without a 500 and writes no second `CustomerErasure` entry. The same for the staff route in T2.
+4. **An old code or link after anonymising.** A customer's saved QR or a stale booking link must show nothing about them.
+   - T2 test: a desk lookup with the anonymised booking's QR and the hover card and panel show the label with no contacts; the label follows the centre's language at jih (cs) and sever (en).
+5. **The preview going stale in the dialog.** The dialog said nothing blocks, and the customer books in another tab.
+   - T8 test: preview with no blockers, then the delete answers 409 `ERASURE_BLOCKED [upcoming_booking]`: the dialog stays open and shows the blocker, and nothing signs the customer out.
+
+## Implementation notes (running)
+
+### Design decisions
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions
