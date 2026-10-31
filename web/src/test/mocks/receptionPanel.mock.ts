@@ -59,6 +59,8 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
   customerDebtMinor: 18500,
   actions: {
     move: { allowed: true, reason: null },
+    checkIn: { allowed: true, reason: null },
+    undoCheckIn: { allowed: false },
     noShow: {
       allowed: false,
       reason: 'not_started',

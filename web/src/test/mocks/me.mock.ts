@@ -17,6 +17,7 @@ export const customerProfile: MyProfileDto = {
   language: 'cs',
   marketingConsent: false,
   preferredPickMode: null,
+  documentStatuses: [],
 }
 
 export const customerMe: MeDto = {
