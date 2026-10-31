@@ -80,7 +80,8 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] **Search:** "Zákazníci" in the menu, or `/` on any staff screen.
   - `nová`: results appear while you type, over the page, with the match marked;
   - `novak`: 8 rows and "Zobrazeno 8 z 14 · upřesněte hledání"; ↑ ↓ and Enter open a card;
-  - `xyz123`: "Nový zákazník" creates a desk profile and opens its card.
+  - `xyz123`: "Nový zákazník" creates a desk profile and opens its card;
+  - paste `svobodova` and press Enter at once, as a scanner does: Eva's card opens, never a row of the previous search.
 - [ ] **The card** of Eva Svobodová (search `svobodova`):
   - "Bez účtu · vytvořen na recepci …", the badges Studenti, Členové and Dluh 150 Kč;
   - the unpaid 75 % cancellation fee, two upcoming bookings, "Historie rezervací (5)";
@@ -95,7 +96,9 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] As `test-centre-admin`, ⋯ also offers "Povolit platbu později", and the Členové row can be removed.
 - [ ] **The list** (`/customers`): "N zákazníků" under the title, then the table by surname with groups, debt, last visit and booking count.
   - the group dropdown "Studenti" leaves Eva Svobodová and Jana Nováková; with `dvořák` typed as well, "Ve skupině Studenti nikdo neodpovídá „dvořák“" and "Zrušit filtr skupiny";
-  - search `novak` in the field on a card, then "Celý seznam": the list opens with `novak` in its field and "14 zákazníků pro „novak“".
+  - search `novak` in the field on a card, then "Celý seznam": the list opens with `novak` in its field and "14 zákazníků pro „novak“";
+  - search `xyz123` in the list's field: no one matches, and "Nový zákazník" opens the dialog;
+  - search `nikdo@example.com` the same way: the dialog has it in the e-mail field.
 - [ ] **Duplicates and merge:** the banner "Našli jsme … možných duplicit" names Tomas Cerny and Tomáš Černý (same phone).
   - "Sloučit": Tomas Cerny has an account, so it stays (locked); the dialog lists what moves (Rezervace 2) and that it cannot be undone. "Sloučit profily" turns into "Sloučeno", then the toast, and the banner moves on.
   - Tomas Cerny's card now shows "Historie rezervací (3)". On a card, "Sloučit profily" sits on the duplicate notice and in ⋯.

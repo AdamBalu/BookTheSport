@@ -2201,6 +2201,7 @@
       "changed": "Someone else has just changed this booking. This is its current state.",
       "closureBanner": "The court is closed at that time: {{reason}}. Move the booking, or cancel it free of charge.",
       "outsideBanner": "The booking is outside the court's opening hours. Move it, or cancel it free of charge.",
+      "together": "With",
       "heldNote": "The customer is finishing this booking online. If they do not finish, the time is released. Until then it cannot be changed.",
       "expiredNote": "The online booking was not finished in time. The time is free again.",
       "importedNote": "Imported history, read-only.",

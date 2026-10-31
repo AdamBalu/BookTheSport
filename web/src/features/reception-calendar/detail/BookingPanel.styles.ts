@@ -92,6 +92,22 @@ export const IconLine = styled('div')(({ theme }) => ({
   '& .tnum': { fontVariantNumeric: 'tabular-nums' },
 }))
 
+// Under the court line's text; a name is a 44 px target on a touch screen (NFR-5).
+export const SiblingLine = styled('div')(({ theme }) => ({
+  paddingLeft: `calc(${px(space.icon)} + ${theme.spacing(layout.gap)})`,
+  '& a': {
+    color: 'inherit',
+    borderRadius: tokens.space.radius,
+    ...focusRing(theme),
+    '&:hover': { color: theme.vars.palette.text.primary },
+    '@media (pointer: coarse)': {
+      display: 'inline-flex',
+      alignItems: 'center',
+      minHeight: tokens.space.minTarget,
+    },
+  },
+}))
+
 export const MoneyLine = styled('div')(({ theme }) => ({
   display: 'flex',
   justifyContent: 'space-between',

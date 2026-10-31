@@ -205,6 +205,7 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 - T10: the history's "na Kurt 5 · 18:00" is not in `BookingHistoryDto`: it is the next newer move's "from", or the booking's current place. A move across days adds the day to both places.
 - T10: real-runtime evidence ran at about 0:45, when no booking had started. For the no-show, Ondřej Malý's seed row was put on yesterday 18:00 with an SQL `UPDATE` of its `starts_at` and `ends_at` (no row deleted), then marked through the panel. `npm run seed` restored it. Flows used the Playwright fallback with real Keycloak and TOTP. The dev staff name is "Test R.", not "Petra K.".
 - T10: the 250 ms long press was not exercised on a touch device; the mouse drag was, on the real stack. Device check handed to QE.
+- Sibling courts: G-R19 draws no such line, and the panel now adds a caption under the court ("Spolu s Kurt 2, Kurt 3", from `siblings`, so only the order's courts still taking place), each name replacing the `booking` param. Reception has to see that a booking belongs to a multi-court order (owner, closing Customer search & card); this answers T10's open question on `siblings`. Hidden in move mode, which shows only who, when and "Vyberte nový termín" (G-R20). A name is a 44 px target only on a coarse pointer, so the desktop line stays one quiet caption. The guide and the seed gain no multi-court case.
 
 ### Tradeoffs
 

@@ -10,9 +10,11 @@ type PhoneHolderNoticeProps = { phone: string; actionLabel: string; onPick: (cus
 
 // While a new profile's phone is typed: the centre's profile that already has it (an exact phone hit of the search,
 // which parses a local number in the centre's region), with the action that takes that profile instead (G-Q4, G-R14).
+// Only the answer to the phone as typed names anyone: the previous phone's hits stay on hand while a new one settles.
 export const PhoneHolderNotice = ({ phone, actionLabel, onPick }: PhoneHolderNoticeProps) => {
   const { t } = useTranslation()
-  const holder = useCustomerSearch(phone).search.data?.items.find((hit) => hit.exact && hit.matchedBy === 'phone')
+  const { search, answered } = useCustomerSearch(phone)
+  const holder = answered ? search.data?.items.find((hit) => hit.exact && hit.matchedBy === 'phone') : undefined
   if (!holder) return null
   return (
     <Notice tone="accent">

@@ -2266,6 +2266,7 @@
       "changed": "Rezervaci mezitím změnil někdo jiný. Zobrazujeme aktuální stav.",
       "closureBanner": "Kurt je v tu dobu zavřený: {{reason}}. Přesuňte rezervaci, nebo ji zrušte bez poplatku.",
       "outsideBanner": "Rezervace je mimo otevírací dobu kurtu. Přesuňte ji, nebo ji zrušte bez poplatku.",
+      "together": "Spolu s",
       "heldNote": "Zákazník právě dokončuje rezervaci online. Pokud ji nedokončí, čas se uvolní. Do té doby ji nelze měnit.",
       "expiredNote": "Online rezervace nebyla dokončena včas. Čas je znovu volný.",
       "importedNote": "Importovaná historie, jen ke čtení.",

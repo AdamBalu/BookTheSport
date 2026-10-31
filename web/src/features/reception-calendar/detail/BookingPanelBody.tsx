@@ -19,6 +19,7 @@ import { CustomerLink, IconLine, MoneyLine, Rule, Tight } from './BookingPanel.s
 import { CancelDialog } from './CancelDialog'
 import { NoShowDialog } from './NoShowDialog'
 import { PanelActions } from './PanelActions'
+import { SiblingCourts } from './SiblingCourts'
 import { usePanelCopy } from './usePanelCopy'
 
 import type { BookingLineDto, ReceptionBookingDto } from 'src/api/model'
@@ -137,6 +138,7 @@ export const BookingPanelBody = ({
             ].join(' · ')}
           </Typography>
         </IconLine>
+        {!moving && booking.siblings.length > 0 && <SiblingCourts siblings={booking.siblings} onOpen={onAct} />}
       </Tight>
       {moving ? (
         <MoveNote onCancel={onCancelMove} />

@@ -1,10 +1,11 @@
 import { useLocation } from 'react-router'
+import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { freezeDate } from 'src/test/clock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
-import { block, calendarHandlers, dayOf } from 'src/test/mocks/receptionCalendar.mock'
+import { block, calendarHandlers, court, dayOf } from 'src/test/mocks/receptionCalendar.mock'
 import { CUSTOMER_ID, panelBooking, panelHandlers, startedNoShow, strike } from 'src/test/mocks/receptionPanel.mock'
 import { failure } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
@@ -75,6 +76,57 @@ describe('the booking panel', () => {
     expect(inPanel.getByRole('button', { name: 'Move' })).toBeEnabled()
     expect(inPanel.getByText('Only after the start of play').closest('[aria-disabled]')).toBeInTheDocument()
     expect(inPanel.getByRole('button', { name: /Cancel booking.*Less than 12 h ahead/ })).toBeInTheDocument()
+  })
+
+  it("names the order's other courts, and a name opens that court's panel (the calendar's params stay)", async () => {
+    const siblingId = 'b0000000-0000-4000-8000-0000000000c2'
+    server.use(
+      meHandler(() => staffMe('reception')),
+      ...calendarHandlers({ day: () => dayOf({ bookings: [tomas] }) }),
+      http.get(`http://localhost/api/reception/bookings/${siblingId}`, () =>
+        HttpResponse.json(
+          panelBooking(siblingId, {
+            resource: { id: court(2), name: 'Kurt 2', surface: null, indoor: true },
+            siblings: [{ id: ID, resourceName: 'Kurt 1' }],
+          }),
+        ),
+      ),
+      ...panelHandlers({
+        get: () =>
+          panelBooking(ID, {
+            siblings: [
+              { id: siblingId, resourceName: 'Kurt 2' },
+              { id: 'b0000000-0000-4000-8000-0000000000c3', resourceName: 'Kurt 3' },
+            ],
+          }),
+      }),
+    )
+    renderWithProviders(
+      <>
+        <ReceptionCalendarView />
+        <SearchProbe />
+      </>,
+      { route: `/calendar?view=day&booking=${ID}` },
+    )
+    const user = userEvent.setup()
+    const inPanel = await panel()
+
+    expect(await inPanel.findByText(/^With/)).toHaveTextContent('With Kurt 2, Kurt 3')
+    await user.click(inPanel.getByRole('link', { name: 'Kurt 2' }))
+
+    expect(screen.getByTestId('search')).toHaveTextContent(`?view=day&booking=${siblingId}`)
+    const inSibling = await panel()
+    expect(await inSibling.findByText('Squash · Kurt 2 · 60 min')).toBeInTheDocument()
+    expect(inSibling.queryByRole('link', { name: 'Kurt 2' })).not.toBeInTheDocument()
+    expect(inSibling.getByRole('link', { name: 'Kurt 1' })).toBeInTheDocument()
+  })
+
+  it('names no other court on a booking of one court', async () => {
+    open(() => panelBooking(ID))
+    const inPanel = await panel()
+
+    await inPanel.findByText('Tomáš Dvořák')
+    expect(inPanel.queryByText(/^With/)).not.toBeInTheDocument()
   })
 
   it('closes with its button and clears the URL', async () => {
