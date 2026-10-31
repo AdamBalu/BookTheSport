@@ -12,10 +12,12 @@ type SystemAccountKind = Exclude<
 >
 
 /** The account an entry lands on: resolved, and created on first posting, by `postLedger`. */
-type AccountRef =
+export type AccountRef =
   | { kind: 'order'; orderId: string }
   | { kind: 'customer_credit'; profileId: string }
   | { kind: 'benefit_provider'; providerId: string }
+  | { kind: 'pass'; passId: string }
+  | { kind: 'gift_voucher'; voucherId: string }
   | { kind: 'system'; system: SystemAccountKind }
 
 /** One signed amount, debit positive. An entry on an order names the due part and booking it was allocated to. */
@@ -221,11 +223,16 @@ export function writeOffEntries(
 }
 
 /** Versioned accounts (payments design §2.1, ERD Choice 89): only what one customer or order owns. */
-const VERSIONED: readonly LedgerAccountKind[] = [LedgerAccountKind.order, LedgerAccountKind.customer_credit]
+const VERSIONED: readonly LedgerAccountKind[] = [
+  LedgerAccountKind.order,
+  LedgerAccountKind.customer_credit,
+  LedgerAccountKind.pass,
+  LedgerAccountKind.gift_voucher,
+]
 
 /** The columns that identify an account. */
 const accountColumns = (ref: AccountRef) => {
-  const none = { orderId: null, customerProfileId: null, benefitProviderId: null }
+  const none = { orderId: null, customerProfileId: null, benefitProviderId: null, passId: null, giftVoucherId: null }
   switch (ref.kind) {
     case 'order':
       return { ...none, kind: LedgerAccountKind.order, orderId: ref.orderId }
@@ -233,17 +240,45 @@ const accountColumns = (ref: AccountRef) => {
       return { ...none, kind: LedgerAccountKind.customer_credit, customerProfileId: ref.profileId }
     case 'benefit_provider':
       return { ...none, kind: LedgerAccountKind.benefit_provider, benefitProviderId: ref.providerId }
+    case 'pass':
+      return { ...none, kind: LedgerAccountKind.pass, passId: ref.passId }
+    case 'gift_voucher':
+      return { ...none, kind: LedgerAccountKind.gift_voucher, giftVoucherId: ref.voucherId }
     case 'system':
       return { ...none, kind: ref.system }
   }
 }
 
-const keyOf = (a: {
+/** An account as its row names it. */
+export interface AccountColumns {
   kind: LedgerAccountKind
   orderId: string | null
   customerProfileId: string | null
   benefitProviderId: string | null
-}): string => [a.kind, a.orderId ?? '', a.customerProfileId ?? '', a.benefitProviderId ?? ''].join('|')
+  passId: string | null
+  giftVoucherId: string | null
+}
+
+export const keyOf = (a: AccountColumns): string =>
+  [
+    a.kind,
+    a.orderId ?? '',
+    a.customerProfileId ?? '',
+    a.benefitProviderId ?? '',
+    a.passId ?? '',
+    a.giftVoucherId ?? '',
+  ].join('|')
+
+/** The reference an account's row stands for: what a posting read back from its entries names. */
+export function accountRefOf(a: AccountColumns): AccountRef {
+  if (a.orderId !== null) return { kind: 'order', orderId: a.orderId }
+  if (a.customerProfileId !== null) return { kind: 'customer_credit', profileId: a.customerProfileId }
+  if (a.benefitProviderId !== null) return { kind: 'benefit_provider', providerId: a.benefitProviderId }
+  if (a.passId !== null) return { kind: 'pass', passId: a.passId }
+  if (a.giftVoucherId !== null) return { kind: 'gift_voucher', voucherId: a.giftVoucherId }
+  // ledger_account_owner: a row that names no owner is a system account.
+  return { kind: 'system', system: a.kind as SystemAccountKind }
+}
 
 /**
  * Writes one balanced transaction (payments design §5.1, XC-10), in the caller's transaction; null when every amount is
@@ -324,6 +359,8 @@ async function resolveAccounts(
         orderId: true,
         customerProfileId: true,
         benefitProviderId: true,
+        passId: true,
+        giftVoucherId: true,
       },
     })
     return new Map(rows.map((row) => [keyOf(row), row]))

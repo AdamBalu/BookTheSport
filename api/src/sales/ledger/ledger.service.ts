@@ -2,7 +2,15 @@ import { Injectable } from '@nestjs/common'
 
 import { LedgerTransactionKind } from '../../../generated/prisma'
 import type { OutstandingRow, TenantTx } from '../settlement/settlement.port'
-import { OpenItemRow, openItems, outstandingRows } from './balances'
+import {
+  OpenItemRow,
+  openItems,
+  outstandingRows,
+  passBalances,
+  TenderEntries,
+  tenderEntriesOf,
+  voucherBalances,
+} from './balances'
 import { LedgerActor, LedgerPosting, postLedger, writeOffEntries } from './posting'
 
 /**
@@ -44,5 +52,20 @@ export class LedgerService {
     page: { take: number; skip: number },
   ): Promise<{ rows: OpenItemRow[]; total: number }> {
     return openItems(tx, now, page)
+  }
+
+  /** What each pass account still holds, positive; 0 for a pass with no entries. */
+  passBalances(tx: TenantTx, passIds: readonly string[]): Promise<Map<string, number>> {
+    return passBalances(tx, passIds)
+  }
+
+  /** What each voucher still holds, positive, before any live reservation. */
+  voucherBalances(tx: TenantTx, voucherIds: readonly string[]): Promise<Map<string, number>> {
+    return voucherBalances(tx, voucherIds)
+  }
+
+  /** What a booking's pass and voucher stand at, read back from its entries: cancel and move reverse this. */
+  tenderEntriesOf(tx: TenantTx, bookingId: string): Promise<TenderEntries> {
+    return tenderEntriesOf(tx, bookingId)
   }
 }

@@ -1,5 +1,6 @@
 import { Prisma } from '../../../generated/prisma'
 import type { OutstandingRow, TenantTx } from '../settlement/settlement.port'
+import { AccountColumns, accountRefOf, EntryDraft, keyOf } from './posting'
 
 /*
  * The balances of payments design §2.2, always a query over the entries: static SQL with parameters, the centre stated
@@ -231,4 +232,90 @@ export async function creditAvailable(tx: TenantTx, profileId: string, now: Date
          AND p.status IN ('created', 'pending')
          AND p.created_at > (${liveSince}::timestamptz AT TIME ZONE 'UTC')) AS reserved`
   return Math.max(0, negate(minorOf(row?.balance ?? null)) - minorOf(row?.reserved ?? null))
+}
+
+/** −Σ one holding's accounts per id: what it still holds, 0 without entries. The column is one of two fixed names. */
+async function holdingBalances(tx: TenantTx, column: Prisma.Sql, ids: readonly string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map()
+  const rows = await tx.$queryRaw<{ id: string; sum: bigint | null }[]>`
+    SELECT ${column} AS id, SUM(e.amount_minor)::bigint AS sum
+    FROM ledger_entry e JOIN ledger_account a ON a.centre_id = e.centre_id AND a.id = e.account_id
+    WHERE ${OF_THE_CENTRE} AND ${column} = ANY(${[...ids]}::uuid[])
+    GROUP BY ${column}`
+  return keyedMap(ids, rows, negate)
+}
+
+/** What each pass account still holds, per pass (passes design §3): positive, a free-time pass reads 0. */
+export function passBalances(tx: TenantTx, passIds: readonly string[]): Promise<Map<string, number>> {
+  return holdingBalances(tx, Prisma.sql`a.pass_id`, passIds)
+}
+
+/** What each voucher still holds, per voucher (passes design §3), before any live reservation. */
+export function voucherBalances(tx: TenantTx, voucherIds: readonly string[]): Promise<Map<string, number>> {
+  return holdingBalances(tx, Prisma.sql`a.gift_voucher_id`, voucherIds)
+}
+
+/** What a booking's pass and voucher stand at, read back from its entries (passes design §5). */
+export interface TenderEntries {
+  /** Every `pass_settlement` of the booking, reversals included, oldest first. */
+  passTransactionIds: string[]
+  /** What the pass settled on the booking's order: the covered amount `c`, not the value of the uses. */
+  passMinor: number
+  /** What voucher money settled on the booking's order, net of what its refunds took back, wherever they went. */
+  voucherMinor: number
+  /** The pass settlements as they stand, netted per account, part and booking: `reversalEntries` undoes exactly this. */
+  entries: EntryDraft[]
+}
+
+/** A voucher's money comes back as a `refund` on its `Payment`, to the voucher or, once it expired, to credit. */
+const IS_VOUCHER_MONEY = Prisma.sql`(t.kind = 'voucher_redeem' OR (t.kind = 'refund' AND EXISTS (
+  SELECT 1 FROM payment_refund r JOIN payment p ON p.centre_id = r.centre_id AND p.id = r.payment_id
+  WHERE r.centre_id = e.centre_id AND p.tender = 'voucher'
+    AND t.id IN (r.ledger_transaction_id, r.reversal_transaction_id)
+)))`
+
+/** Reversals read this, never a recomputed value: a residual draw or a price edited since cannot make them drift. */
+export async function tenderEntriesOf(tx: TenantTx, bookingId: string): Promise<TenderEntries> {
+  const rows = await tx.$queryRaw<
+    (AccountColumns & {
+      transactionId: string
+      orderDuePartId: string | null
+      bookingId: string | null
+      amount: bigint
+    })[]
+  >`
+    SELECT e.transaction_id AS "transactionId", e.order_due_part_id AS "orderDuePartId", e.booking_id AS "bookingId",
+      e.amount_minor AS amount, a.kind, a.order_id AS "orderId", a.customer_profile_id AS "customerProfileId",
+      a.benefit_provider_id AS "benefitProviderId", a.pass_id AS "passId", a.gift_voucher_id AS "giftVoucherId"
+    FROM ledger_entry e
+      JOIN ledger_account a ON a.centre_id = e.centre_id AND a.id = e.account_id
+      ${WITH_TRANSACTION}
+    WHERE ${OF_THE_CENTRE} AND t.kind = 'pass_settlement' AND e.transaction_id IN (
+      SELECT o.transaction_id FROM ledger_entry o
+      WHERE o.centre_id = e.centre_id AND o.booking_id = ${bookingId}::uuid
+    )
+    ORDER BY e.id`
+  const netted = new Map<string, EntryDraft>()
+  let passMinor = 0
+  for (const row of rows) {
+    const amountMinor = minorOf(row.amount)
+    if (row.kind === 'order' && row.bookingId === bookingId) passMinor -= amountMinor
+    const key = [keyOf(row), row.orderDuePartId ?? '', row.bookingId ?? ''].join('|')
+    netted.set(key, {
+      account: accountRefOf(row),
+      amountMinor: (netted.get(key)?.amountMinor ?? 0) + amountMinor,
+      ...(row.orderDuePartId === null ? {} : { orderDuePartId: row.orderDuePartId }),
+      ...(row.bookingId === null ? {} : { bookingId: row.bookingId }),
+    })
+  }
+  const [voucher] = await tx.$queryRaw<{ sum: bigint | null }[]>`
+    SELECT SUM(e.amount_minor)::bigint AS sum
+    FROM ${ORDER_ENTRIES} ${WITH_TRANSACTION}
+    WHERE ${OF_THE_CENTRE} AND e.booking_id = ${bookingId}::uuid AND ${IS_VOUCHER_MONEY}`
+  return {
+    passTransactionIds: [...new Set(rows.map((row) => row.transactionId))],
+    passMinor,
+    voucherMinor: negate(minorOf(voucher?.sum ?? null)),
+    entries: [...netted.values()].filter((entry) => entry.amountMinor !== 0),
+  }
 }

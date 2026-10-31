@@ -366,7 +366,7 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the number series and its defaults, the billing service, the credit service and rules, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the credit service and rules, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
       to: {
@@ -384,10 +384,10 @@ module.exports = {
     {
       name: 'ledger-private',
       comment:
-        'payments design §8, plan P6: outside src/sales/ the ledger is its service and the pure cash rounding; balances and the posting stay inside.',
+        'payments design §8, plan P6: outside src/sales/ the ledger is its service, the pure cash rounding and the pure product postings (passes design §11); balances and the posting stay inside.',
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
-      to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding)\\.ts$)' },
+      to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding|product-postings)\\.ts$)' },
     },
     {
       name: 'sales-not-to-booking',

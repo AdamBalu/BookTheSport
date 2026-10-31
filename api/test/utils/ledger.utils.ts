@@ -1,3 +1,4 @@
+import { Prisma } from '../../generated/prisma'
 import { clearSeededLedger, postSeededLedger } from '../../prisma/seed/ledger.seed'
 import { adjustmentEntries, postLedger } from '../../src/sales/ledger/posting'
 import { OwnerTx } from './centre.utils'
@@ -40,12 +41,50 @@ export async function postFixtureDebt(
   })
 }
 
-/** Every order of the centre out of the ledger: a test that resets its bookings resets their money with them. */
+/**
+ * For a test that plants a posting's race: `before` runs ahead of each call of one write on `ledgerAccount`, between what
+ * the posting read and what it writes.
+ */
+export function beforeAccountWrite(
+  tx: OwnerTx,
+  write: 'createMany' | 'updateMany',
+  before: () => Promise<unknown>,
+): OwnerTx {
+  const accounts = new Proxy(tx.ledgerAccount, {
+    get(target, property, receiver) {
+      if (property !== write) return Reflect.get(target, property, receiver) as unknown
+      return async (args: never) => {
+        await before()
+        return (target[write] as (args: never) => Promise<unknown>)(args)
+      }
+    },
+  })
+  return new Proxy(tx, {
+    get: (target, property, receiver) =>
+      property === 'ledgerAccount' ? accounts : (Reflect.get(target, property, receiver) as unknown),
+  })
+}
+
+/**
+ * Every order of the centre out of the ledger, and whatever sits on a pass or a voucher with no order (a desk draw): a
+ * test that resets its bookings resets their money with them.
+ */
 export async function clearCentreLedger(tx: OwnerTx, centreId: string): Promise<void> {
+  const holdingAccounts = { centreId, kind: { in: ['pass', 'gift_voucher'] } } satisfies Prisma.LedgerAccountWhereInput
+  const onHoldings = await tx.ledgerEntry.findMany({
+    where: { account: holdingAccounts },
+    select: { transactionId: true },
+    distinct: ['transactionId'],
+    orderBy: { transactionId: 'asc' },
+  })
+  const transactionIds = onHoldings.map((entry) => entry.transactionId)
   const orders = await tx.order.findMany({ where: { centreId }, select: { id: true } })
   await clearSeededLedger(
     tx,
     orders.map((order) => order.id),
     [],
   )
+  await tx.ledgerEntry.deleteMany({ where: { transactionId: { in: transactionIds } } })
+  await tx.ledgerTransaction.deleteMany({ where: { id: { in: transactionIds } } })
+  await tx.ledgerAccount.deleteMany({ where: holdingAccounts })
 }

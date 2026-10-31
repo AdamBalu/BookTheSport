@@ -310,6 +310,12 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - DV4 (G-V9): void dialogs: the binding sentence carries the amount, so a pass and a voucher have no second "Vrátit" figure, only the split, "Kam vrátit" and "Důvod". A membership has the amount field, capped, per §8.4. A free-time pass has no "Vrátit a zrušit" of its own. "Upravit vstupy": service, a stepper, what remains, a reason from `PassAdjustReason` as "Chyba při zápisu", "Vstřícnost", "Jiný důvod".
 - DV4 (G-V10): one pass tile per booking, above the methods, because `pass-options` is per booking. A tap applies at once, so the covered booking moves to a "Permanentkou" list with "Vrátit vstupy", and "Není co přijímat." when nothing remains. "Poukaz" is the fourth method tile; choosing it opens "Kód poukazu" with "Ověřit" (`/reception/codes/check`), then a row with last four, balance and date, and "Z poukazu" capped. A discount code at the desk reads "Slevový kód na recepci použít nejde." (D6).
 - DV4 (G-V11): the pass sentences are §13.3's, as their own line under the fee, and with no money to return there is no refund card and no "Důvod". Paid by voucher alone or going to credit after expiry, "Kam vrátit" goes: there is nothing to choose. "Vrátit vstupy" asks once and shows what becomes payable. Customer's cancel uses the existing card with the same sentences. Added a booking-detail frame in "Moje rezervace" for `passUse` and `voucherMinor`, which W3 needs.
+- V1: `saleEntries` returns `{ kind, entries }`, because the kind depends on the holding (`voucher_issue` or `order_charge`); post it with `ledger.post(tx, { ...saleEntries(sale), actor, occurredAt })`. A membership is `holding: { kind: 'membership' }`, on revenue. The other builders return entries.
+- V1 adds a sixth builder, `reversalEntries(entries)`, so V8 undoes what `tenderEntriesOf(...).entries` reads with one call and no recomputation. Those entries are netted per account, part and booking, so after draw, reversal and redraw they are the redraw alone.
+- V1: `tenderEntriesOf.passMinor` is §5's `P`, the amount settled on the order (`c`), not the uses' value. E9 needs that: `kept = P = 370`. `.voucherMinor` is net of refunds whose `Payment.tender` is `voucher`, recognised through the payment and not the account, so a refund that went to credit after expiry still counts as gone. T2 and V8 must link `Refund.paymentId` for this to hold.
+- V1: `passBalances` and `voucherBalances` read positive, what the holding still has, as `creditBalance` does. §8.4's "−balance of its account" is this figure. Neither subtracts live reservations: V5's `voucherAvailable` does.
+- V1: the builders take `valueMinor` from the caller. The last use's residual (§2.2) is V5's and V7's: when a draw leaves the whole pass at 0 uses, pass `passBalances` as the value. E18 does exactly that.
+- V1: a void's order entry names the charge part, so the refund after it nets to 0 on that part. `clearCentreLedger` also clears what sits on pass and voucher accounts, with or without an order; `beforeAccountWrite` plants a posting's race in a test.
 
 ### Deviations
 
@@ -329,6 +335,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 - V0 widens the `GroupJoinRule` enum in the four DTO enums that share its schema name, because their exhaustive maps do not compile otherwise, and re-dumps `openapi.json` (`membership`, `voucher` on `Tender`). `web` compiles unchanged. `CREATABLE_JOIN_RULES` is untouched, so no route can create such a group yet. The label `customerGroups.joinRule.membership` is V2's and W1's.
 - V0: `tenderPosting` throws on `voucher`, as it does on `credit`, until V5 gives it its posting.
+- V1: `product-postings` joins the pg suite, so its races and past-zero checks run for real; on PGlite those three race tests skip, through `onPg`, as `number-series` does.
 
 ### Open questions
 
