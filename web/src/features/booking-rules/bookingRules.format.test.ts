@@ -96,6 +96,7 @@ describe('the rules round trip', () => {
       },
       lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
       courtLimit: { centre: 4, groups: [] },
+      checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [] },
     }
     const values = toRulesValues(rules, codecs)
     expect(values.tiers.map((row) => [row.beforeStart, row.fee])).toEqual([
