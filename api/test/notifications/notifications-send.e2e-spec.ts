@@ -43,7 +43,7 @@ const severDue = (fields: Partial<QueuedRow> = {}) => due({ recipientProfileId: 
 
 /**
  * The worker (design §5) on its own root module with a stub source and the fake sender: the claim, the lease, every
- * failure class, the send-time reads, the round-robin, and the log lines. Real kinds and copy arrive with T3.
+ * failure class, the send-time reads, the round-robin, and the log lines. The real kinds and copy are `booking-mail.e2e-spec.ts`.
  */
 describe('NotificationsSendTask', () => {
   let context: INestApplicationContext
@@ -109,8 +109,8 @@ describe('NotificationsSendTask', () => {
           subject: STUB_SUBJECT,
           messageId: `<${id}@bookthesport.test>`,
           headers: { 'Auto-Submitted': 'auto-generated' },
-          html: null,
-          text: 'Stub heading\n\nStub text',
+          html: expect.stringContaining('Stub heading') as string,
+          text: expect.stringMatching(/^Stub heading\n\nStub text\n\nSportcentrum Jih/) as string,
           inlineImages: [],
           attachments: [],
         },

@@ -12,8 +12,7 @@ export interface MailMessage {
   /** `<outboxId@from domain>`: the same on every attempt of a row (§5.3). */
   messageId: string
   headers: Readonly<Record<string, string>>
-  /** Null: a text-only e-mail. */
-  html: string | null
+  html: string
   text: string
   /** Referenced from the HTML as `cid:<cid>` (the QR codes, never a data URI or a hosted URL). */
   inlineImages: readonly { cid: string; filename: string; contentType: string; content: Buffer }[]

@@ -7,8 +7,9 @@ import { AppConfigService } from '../../config/app-config.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { TenantDb } from '../../tenancy/tenant-db.service'
-import { composeMail, renderPlainMail } from '../mail/compose-mail'
+import { composeMail } from '../mail/compose-mail'
 import { MAIL_SENDER, MailMessage, MailSender } from '../mail/mail-sender.port'
+import { mailPaletteOf, renderMail } from '../mail/render-mail'
 import { classifySmtpError, smtpResponseCode } from '../mail/smtp-error'
 import { MailCentreReader } from '../mail-centre.reader'
 import { MailCentre, MailContent, NOTIFICATION_SOURCES, NotificationSource } from '../notification-source.port'
@@ -148,7 +149,7 @@ export class NotificationsSendTask {
         to: prepared.to,
         centre,
         content: prepared.content,
-        rendered: renderPlainMail(prepared.content),
+        rendered: await renderMail(prepared.content, centre, mailPaletteOf(centre.look), row.language),
         fromAddress: this.config.mail.from,
       })
     } catch (err: unknown) {

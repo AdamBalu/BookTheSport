@@ -239,10 +239,13 @@ module.exports = {
     },
     {
       name: 'mail-layout-pure',
-      comment: 'notifications design §8: the layout, the escaping and the SMTP error classes are pure.',
+      comment:
+        'notifications design §8: the layout, the escaping and the SMTP error classes are pure; the layout may use the escaping template, which imports nothing (§2.5).',
       severity: 'error',
       from: { path: '^src/notifications/mail/(mail-layout|mail-html|smtp-error)\\.ts$' },
-      to: { path: '^(src/|generated|node_modules/@nestjs|node_modules/@prisma|node_modules/nodemailer)' },
+      to: {
+        path: '^(src/(?!notifications/mail/mail-html\\.ts$)|generated|node_modules/@nestjs|node_modules/@prisma|node_modules/nodemailer)',
+      },
     },
     {
       name: 'nodemailer-only-in-smtp-sender',

@@ -2,7 +2,7 @@ import { createServer } from 'node:net'
 import { createTransport } from 'nodemailer'
 
 import { MailConfigData } from '../../src/config/app-config.service'
-import { composeMail, renderPlainMail } from '../../src/notifications/mail/compose-mail'
+import { composeMail } from '../../src/notifications/mail/compose-mail'
 import { MailMessage } from '../../src/notifications/mail/mail-sender.port'
 import { classifySmtpError, smtpResponseCode } from '../../src/notifications/mail/smtp-error'
 import { nodemailerMailOf, smtpTransportOptions } from '../../src/notifications/mail/smtp-mail-sender'
@@ -30,6 +30,7 @@ const CENTRE: MailCentre = {
   origin: 'http://skript.bookthesport.test',
   logoUrl: null,
   contact: { phone: null, email: null, addressLines: [] },
+  look: { accentColor: '#6D28D9', secondaryColor: '#14202B', fontPairKey: 'manrope' },
 }
 
 const compose = (centre: MailCentre, content = STUB_CONTENT): MailMessage =>
@@ -38,7 +39,7 @@ const compose = (centre: MailCentre, content = STUB_CONTENT): MailMessage =>
     to: 'someone@example.com',
     centre,
     content,
-    rendered: renderPlainMail(content),
+    rendered: { html: '<p>Stub</p>', text: 'Stub', inlineImages: [] },
     fromAddress: MAIL.from,
   })
 

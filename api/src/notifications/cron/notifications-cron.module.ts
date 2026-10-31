@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common'
 
+import { BookingMailSource } from '../../booking/notifications/booking-mail.source'
 import { AppConfigModule } from '../../config/app-config.module'
+import { StudentStatusMailSource } from '../../customer/notifications/student-status-mail.source'
 import { LoggingModule } from '../../logging/logging.module'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
@@ -22,7 +24,10 @@ import { NotificationsSendTask } from './notifications-send.task'
     NotificationsSendTask,
     MailCentreReader,
     { provide: MAIL_SENDER, useClass: SmtpMailSender },
-    { provide: NOTIFICATION_SOURCES, useFactory: (): NotificationSource[] => [] },
+    {
+      provide: NOTIFICATION_SOURCES,
+      useFactory: (): NotificationSource[] => [new BookingMailSource(), new StudentStatusMailSource()],
+    },
   ],
 })
 export class NotificationsCronModule {}

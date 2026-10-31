@@ -31,7 +31,7 @@ export const nodemailerMailOf = (message: MailMessage): SendMailOptions => ({
   subject: message.subject,
   messageId: message.messageId,
   headers: { ...message.headers },
-  ...(message.html === null ? {} : { html: message.html }),
+  html: message.html,
   text: message.text,
   attachments: [
     ...message.inlineImages.map((image) => ({ ...image, contentDisposition: 'inline' as const })),

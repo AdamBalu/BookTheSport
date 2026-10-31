@@ -5,6 +5,8 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { AppConfigService } from '../config/app-config.service'
 import { browserFileUrl } from '../files/config'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
+import { BASE_DESIGN } from '../site/look/base-design'
+import { DEFAULT_FONT_PAIR } from '../site/look/site-look.enum'
 import { centreMailHost, webOriginOf } from '../utils/web-origin.utils'
 import { MailCentre } from './notification-source.port'
 
@@ -28,6 +30,9 @@ export class MailCentreReader {
         site: {
           select: {
             logoDocumentId: true,
+            accentColor: true,
+            secondaryColor: true,
+            fontPairKey: true,
             contactPhoneE164: true,
             contactEmail: true,
             addressStreet: true,
@@ -53,6 +58,11 @@ export class MailCentreReader {
         phone: site?.contactPhoneE164 ?? null,
         email: site?.contactEmail ?? null,
         addressLines: [site?.addressStreet, town].filter((line): line is string => Boolean(line)),
+      },
+      look: {
+        accentColor: site?.accentColor ?? BASE_DESIGN.light.accent,
+        secondaryColor: site?.secondaryColor ?? BASE_DESIGN.light.accent,
+        fontPairKey: site?.fontPairKey ?? DEFAULT_FONT_PAIR,
       },
     }
   }

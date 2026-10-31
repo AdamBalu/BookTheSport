@@ -4,7 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { Currency, Language, NotificationKind } from '../../generated/prisma'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 
-type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+export type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
 export const NOTIFICATION_SOURCES = Symbol('NOTIFICATION_SOURCES')
 
@@ -28,9 +28,13 @@ export interface MailCentre {
   origin: string
   logoUrl: string | null
   contact: { phone: string | null; email: string | null; addressLines: readonly string[] }
+  /** The stored look (design §2.5); the layout derives its palette and font from it. */
+  look: { accentColor: string; secondaryColor: string; fontPairKey: string }
 }
 
-type MailBlock = { kind: 'text'; text: string } | { kind: 'facts'; rows: readonly { label: string; value: string }[] }
+/** A court is "Squash · Kurt 2" over its time; `past` is the moved e-mail's old one, and `label` says Now or Was. */
+type MailBlock =
+  { kind: 'text'; text: string } | { kind: 'court'; label: string | null; title: string; when: string; past: boolean }
 
 export interface MailContent {
   subject: string
@@ -39,7 +43,7 @@ export interface MailContent {
   blocks: readonly MailBlock[]
   action: { label: string; href: string } | null
   /** Rendered as inline PNGs. The token never leaves this structure except as the image. */
-  codes: readonly { caption: string; token: string }[]
+  codes: readonly { caption: string; alt: string; token: string }[]
   attachments: readonly { filename: string; contentType: string; content: string }[]
   caption: string | null
 }
