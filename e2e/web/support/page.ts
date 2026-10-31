@@ -19,6 +19,14 @@ export const failOnDialog = (page: Page) => {
 export const cssVar = (page: Page, name: string) =>
   page.evaluate((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), name)
 
+// Types over a number cell that shows its unit at rest ("24 h"). A cell drops the unit when it takes focus, which keeps
+// a Tab's select-all (numberInput.ts) but not fill()'s, whose programmatic focus comes after its select: "48" would land
+// behind the old value. Focused first, fill() replaces the bare number, as a person typing after a Tab does.
+export const retypeNumberCell = async (cell: Locator, value: string) => {
+  await cell.focus()
+  await cell.fill(value)
+}
+
 export const expectMinTarget = async (locator: Locator) => {
   const box = await locator.boundingBox()
   expect(box, 'element is rendered').not.toBeNull()

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
 import { type CentreClient, centreClient } from '../support/catalogue.ts'
-import { expectMinTarget } from '../support/page.ts'
+import { expectMinTarget, retypeNumberCell } from '../support/page.ts'
 import { centreUrl, signInStaff } from '../support/stack.ts'
 
 // Booking rules (spec §4.5 BKG-4, BKG-7; design §5.5, §18.2; plan notes T10 autosave AS1–AS5 and court limit G44/G45)
@@ -58,12 +58,12 @@ test('one field saves on its own with the check, and the court-limit card saves 
 
     const hold = page.getByRole('textbox', { name: 'Doba držení' })
     await expect(hold).toHaveValue(`${String(before.holdMinutes)} min`)
-    await hold.fill(String(before.holdMinutes + 1))
+    await retypeNumberCell(hold, String(before.holdMinutes + 1))
     await hold.press('Enter')
     await expectSaved(page)
     await expect.poll(async () => (await rulesOf(admin)).holdMinutes).toBe(before.holdMinutes + 1)
     await expect(hold).toHaveValue(`${String(before.holdMinutes + 1)} min`)
-    await hold.fill(String(before.holdMinutes))
+    await retypeNumberCell(hold, String(before.holdMinutes))
     await hold.press('Enter')
     await expect.poll(async () => (await rulesOf(admin)).holdMinutes).toBe(before.holdMinutes)
 

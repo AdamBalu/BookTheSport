@@ -13,7 +13,7 @@ import {
   soldOutEvening,
   withReminderLead,
 } from '../support/notifications.ts'
-import { cssVar, expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { cssVar, expectMinTarget, expectNoHorizontalScroll, retypeNumberCell } from '../support/page.ts'
 import { centreUrl, signInStaff, signInThroughKeycloak } from '../support/stack.ts'
 
 // The reminder lead (G-N1, NOT-1) and the customer's toggle (screen-account-profile, D1) in a real browser through a
@@ -58,7 +58,7 @@ test('G-N1: the card under the hold card, autosaved, kept after a reload, refuse
     await expect(page.getByText('Připomenout před začátkem', { exact: true })).toHaveCSS('font-weight', '600')
 
     // Saves on its own: the loader goes to the check, and the value is on the server.
-    await leadCell(page).fill('48')
+    await retypeNumberCell(leadCell(page), '48')
     await leadCell(page).press('Tab')
     await expect(page.getByRole('status').filter({ hasText: 'Uloženo' }).first()).toBeAttached()
     await expect(leadCell(page)).toHaveValue('48 h')
@@ -71,14 +71,14 @@ test('G-N1: the card under the hold card, autosaved, kept after a reload, refuse
     await expect(leadCell(page)).toHaveValue('48 h')
 
     // Out of range: the X with its tooltip, nothing saved.
-    await leadCell(page).fill('169')
+    await retypeNumberCell(leadCell(page), '169')
     await leadCell(page).press('Tab')
     const refusal = page.getByLabel('Zadejte 0 až 168 hodin.').or(page.getByText('Zadejte 0 až 168 hodin.'))
     await expect(refusal.first()).toBeAttached()
     expect((await admin.json<{ reminderLeadHours: number }>('GET', '/booking/rules', 200)).reminderLeadHours).toBe(48)
 
     // 0 is a value: reminders off.
-    await leadCell(page).fill('0')
+    await retypeNumberCell(leadCell(page), '0')
     await leadCell(page).press('Tab')
     await expect
       .poll(
@@ -190,10 +190,10 @@ test('a refused value corrected from the keyboard leaves no focus on the vanishe
   page,
 }) => {
   await openRules(page)
-  await leadCell(page).fill('169')
+  await retypeNumberCell(leadCell(page), '169')
   await leadCell(page).press('Tab')
   await expect(page.getByRole('button', { name: 'Opravit hodnotu' })).toBeVisible()
-  await leadCell(page).fill('24')
+  await retypeNumberCell(leadCell(page), '24')
   await leadCell(page).press('Tab')
   await expect(page.getByRole('button', { name: 'Opravit hodnotu' })).toHaveCount(0)
   expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-hidden'))).not.toBe('true')
