@@ -49,11 +49,6 @@ export class CreditTopUpsService {
   }
 
   /**
-   * `credit_top_up`: Dr the order, Cr the customer's credit, before the money posts, so that an allocation finds it owed
-   * (Review Focus 2). A profile merged in the meantime has its money land on the survivor (§2.3). The lock only spares a
-   * concurrent spend the version conflict; a top-up takes nothing down.
-   */
-  /**
    * A failed gateway refund gives the credit back (credit design §2.7, Review Focus 3): the `refund` reversal alone would
    * leave the customer with neither the money nor the credit. Adding needs no balance, only the lock.
    */
@@ -72,6 +67,11 @@ export class CreditTopUpsService {
     })
   }
 
+  /**
+   * `credit_top_up`: Dr the order, Cr the customer's credit, before the money posts, so that an allocation finds it owed
+   * (Review Focus 2). A profile merged in the meantime has its money land on the survivor (§2.3). The lock only spares a
+   * concurrent spend the version conflict; a top-up takes nothing down.
+   */
   async charge(
     tx: TenantTx,
     topUp: TopUpOrder & { profileId: string; amountMinor: number },

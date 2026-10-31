@@ -1,11 +1,21 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsInt, Min } from 'class-validator'
+import { IsInt, Max, Min } from 'class-validator'
 
 import { Currency, Tender } from '../../../generated/prisma'
 import type { LocalDate } from '../../catalogue/availability/local-time'
 import { GetPaginatedDto } from '../../common/dto/paginator.dto'
-import { BillingDocumentDto } from '../desk/desk-payments.dto'
+import { AMOUNT_MAX, BillingDocumentDto } from '../desk/desk-payments.dto'
+import { PayOnlineDto } from '../payments.dto'
 import { CreditEntryKindEnum, CreditEntryMethodEnum } from './credit.enum'
+
+/** `POST /me/wallet/top-ups` (credit design §2.3): the server decides whether this amount may be topped up. */
+export class WalletTopUpReqDto extends PayOnlineDto {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @Max(AMOUNT_MAX)
+  amountMinor: number
+}
 
 export class CreditCustomRangeDto {
   @ApiProperty({ type: 'integer' })

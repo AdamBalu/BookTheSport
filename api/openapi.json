@@ -10276,6 +10276,57 @@
         ]
       }
     },
+    "/me/wallet/top-ups": {
+      "post": {
+        "operationId": "Wallet_topUp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletTopUpReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStartDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
     "/me/data-export": {
       "post": {
         "operationId": "MeData_export",
@@ -26767,6 +26818,9 @@
             "items": {
               "$ref": "#/components/schemas/MyPaymentRefundDto"
             }
+          },
+          "topUp": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -26782,7 +26836,8 @@
           "heldOrderId",
           "holdExpiresAt",
           "documents",
-          "refunds"
+          "refunds",
+          "topUp"
         ]
       },
       "MyPaymentPage": {
@@ -27360,6 +27415,26 @@
           "depositMinor",
           "debtMinor",
           "topUp"
+        ]
+      },
+      "WalletTopUpReqDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentChannel"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "channel",
+          "amountMinor"
         ]
       },
       "ErasureBlocker": {

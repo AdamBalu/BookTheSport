@@ -1,10 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common'
 
-import { ActorKind, GatewayEventOutcome, PaymentStatus, Prisma, RefundReason } from '../../generated/prisma'
+import {
+  ActorKind,
+  GatewayEventOutcome,
+  OrderLineKind,
+  PaymentStatus,
+  Prisma,
+  RefundReason,
+} from '../../generated/prisma'
 import { BookingPaymentService } from '../booking/bookings/booking-payment.service'
 import { BookingSettlementService } from '../booking/settlement/booking-settlement.service'
 import { CustomLogger } from '../logging/logger.service'
 import { BillingService } from '../sales/billing/billing.service'
+import { CreditTopUpsService } from '../sales/credit/credit-top-ups.service'
 import { LedgerService } from '../sales/ledger/ledger.service'
 import { OrdersService } from '../sales/orders/orders.service'
 import { PaymentPostingService } from '../sales/payments/payment-posting.service'
@@ -69,6 +77,7 @@ export class PaymentConfirmer {
     private readonly billing: BillingService,
     private readonly ledger: LedgerService,
     private readonly settlement: BookingSettlementService,
+    private readonly topUps: CreditTopUpsService,
     private readonly logger: CustomLogger,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
@@ -159,6 +168,7 @@ export class PaymentConfirmer {
     if (count === 0) return GatewayEventOutcome.duplicate
     // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
     // the money is allocated goes here: a top-up's charge, a product's fulfilment.
+    if (payment.heldOrderId === null) await this.chargeTopUp(tx, payment, now)
     const held =
       payment.heldOrderId === null
         ? null
@@ -198,6 +208,32 @@ export class PaymentConfirmer {
     for (const other of confirmed?.payments ?? []) await this.billing.issueReceipt(tx, other)
     await this.billing.issueReceipt(tx, payment)
     return GatewayEventOutcome.processed
+  }
+
+  /**
+   * A top-up owes nothing until its money is here, so its charge posts now (credit design §2.3). Before the surplus read:
+   * otherwise the money finds nothing owed and goes back (Review Focus 2). It has no late money: nothing was held, so a
+   * `PAID` after a local `cancelled` simply credits the customer.
+   */
+  private async chargeTopUp(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<void> {
+    const [part] = payment.parts
+    if (part === undefined) return
+    const line = await tx.orderLine.findFirst({
+      where: { orderId: part.orderId, kind: OrderLineKind.credit_top_up },
+      select: { id: true },
+    })
+    if (line === null) return
+    await this.topUps.charge(
+      tx,
+      {
+        orderId: part.orderId,
+        duePartId: part.orderDuePartId,
+        profileId: payment.customerProfileId,
+        amountMinor: part.amountMinor,
+      },
+      SYSTEM,
+      now,
+    )
   }
 
   /**

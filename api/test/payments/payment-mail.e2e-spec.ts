@@ -1,17 +1,25 @@
 import { INestApplicationContext } from '@nestjs/common'
+import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import { MailMessage } from '../../src/notifications/mail/mail-sender.port'
+import { PAYMENT_GATEWAY_PATH, WALLET_PATH, WALLET_TOP_UPS_PATH } from '../../src/payments/config'
 import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module'
 import { PaymentsWorkTask } from '../../src/payments/cron/payments-work.task'
 import { receiptMailWanted } from '../../src/payments/mail/payment-mail.source'
+import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { createTestTaskContext } from '../create-app'
+import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
+import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
+import { getAuthHeader } from '../utils/auth.utils'
+import { centreUrl } from '../utils/centre.utils'
 import { pdfText } from '../utils/pdf-text'
 import { DocumentHarness, documentHarness, JIH } from './document-fixtures'
 
 const JANA = PEOPLE_IDS.jihCustomer
+const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
 const CUSTOMER_NAME_PARTS = ['Jana', 'Novák', 'test-customer']
 const nbsp = (text: string) => text.replaceAll(String.fromCodePoint(0xa0), ' ')
 
@@ -71,6 +79,37 @@ describe('Payment e-mails', () => {
       expect(mail.subject).not.toContain(part)
       expect(mail.text).not.toContain(part)
     }
+  })
+
+  it('an online top-up sends one mail, its receipt, when the money is here', async () => {
+    await h.onJih((tx) =>
+      tx.centreSettings.update({ where: { centreId: JIH }, data: { creditTopUpPresetsMinor: [75000] } }),
+    )
+    comgateFake.reset()
+    await request(h.app.getHttpServer())
+      .put(centreUrl('jih', `/${PAYMENT_GATEWAY_PATH}`))
+      .set(getAuthHeader('test-centre-admin'))
+      .send({ merchantId: ACCOUNT.merchant, secret: ACCOUNT.secret })
+      .expect(200)
+    await deliver()
+    const started = await request(h.app.getHttpServer())
+      .post(centreUrl('jih', `/${WALLET_PATH}/${WALLET_TOP_UPS_PATH}`))
+      .set(getAuthHeader('test-customer'))
+      .send({ amountMinor: 75000, channel: 'all' })
+      .expect(201)
+    const { paymentId } = started.body as { paymentId: string }
+    expect(await deliver()).toEqual([])
+    const { providerTransactionId } = await h.onJih((tx) => tx.payment.findUniqueOrThrow({ where: { id: paymentId } }))
+    comgateFake.pay(providerTransactionId ?? '')
+
+    await h.app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile')
+
+    const receipt = await h.receiptOf(paymentId)
+    const mail = await one()
+    expect(nbsp(mail.subject)).toBe(`Doklad o platbě ${receipt.number}`)
+    expect(textOf(mail)).toContain('Platbu 750 Kč jsme přijali.')
+    expect(mail.to).toBe('test-customer@example.com')
+    expect(await deliver()).toEqual([])
   })
 
   it('the outbox row is written after the render, and holds ids only', async () => {

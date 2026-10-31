@@ -83,4 +83,8 @@ export class MyPaymentDto {
 
   @ApiProperty({ type: [MyPaymentRefundDto] })
   refunds: MyPaymentRefundDto[]
+
+  /** The money went on the customer's credit: the return page says so and reads the new balance (credit design §4). */
+  @ApiProperty()
+  topUp: boolean
 }

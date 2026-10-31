@@ -18,7 +18,6 @@ import { CodeGate } from '../../products/codes/code-gate.service'
 import { VoucherSpendService } from '../../products/vouchers/voucher-spend'
 import { BillingService } from '../../sales/billing/billing.service'
 import { CreditService } from '../../sales/credit/credit.service'
-import { validTopUpAmount } from '../../sales/credit/credit-rules'
 import { CreditSpendService } from '../../sales/credit/credit-spend.service'
 import { CreditTopUpsService } from '../../sales/credit/credit-top-ups.service'
 import { roundCash } from '../../sales/ledger/cash-rounding'
@@ -28,6 +27,7 @@ import { AllocatedPart, allocateItems, OutstandingShare, splitAcrossTenders } fr
 import { PaidPayment, PaymentPostingService } from '../../sales/payments/payment-posting.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { assertTopUpAmount } from '../credit/top-up-amount'
 import {
   BillingDocumentDto,
   DeskDueDto,
@@ -263,7 +263,7 @@ export class DeskPaymentsService {
     })
     if (replay) return this.topUpAnswer(replay.id, customerId)
     await this.profiles.share(tx, customerId)
-    this.assertTopUpAllowed(validTopUpAmount(await this.credit.rules(tx), body.amountMinor, this.centre().currency))
+    assertTopUpAmount(await this.credit.rules(tx), body.amountMinor, this.centre().currency)
     await this.assertCompanyComplete(tx)
     const now = new Date()
     const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
@@ -368,17 +368,6 @@ export class DeskPaymentsService {
 
   private async topUpAnswer(paymentId: string, customerId: string): Promise<DeskTopUpDto> {
     return { payment: await this.get(paymentId), balanceMinor: await this.credit.balance(this.txHost.tx, customerId) }
-  }
-
-  private assertTopUpAllowed(verdict: ReturnType<typeof validTopUpAmount>): void {
-    if (verdict === 'off')
-      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CREDIT_TOP_UP_OFF, 'This centre offers no top-ups.')
-    if (verdict === 'invalid')
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCodeEnum.CREDIT_TOP_UP_AMOUNT_INVALID,
-        'This amount cannot be topped up.',
-      )
   }
 
   async assertCompanyComplete(tx: TenantTx): Promise<void> {

@@ -30,7 +30,13 @@ import {
   ME_DATA_EXPORT_PATH,
 } from '../../src/customer-data/config'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
-import { PAYMENT_GATEWAY_PATH } from '../../src/payments/config'
+import {
+  MY_PAYMENTS_PATH,
+  PAYMENT_GATEWAY_PATH,
+  PAYMENT_REFRESH_PATH,
+  WALLET_PATH,
+  WALLET_TOP_UPS_PATH,
+} from '../../src/payments/config'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
@@ -175,6 +181,58 @@ describe('LoggingInterceptor (NFR-11)', () => {
         .map(([record]) => record as LogRecord)
         .find((r) => r.code === 'REQUEST_START')
       expect(start).not.toHaveProperty('body')
+    })
+
+    it('POST /me/wallet/top-ups and its refresh write no name, e-mail or phone, answered or refused', async () => {
+      const profile = await inCentre(db, CENTRE_IDS.jih, async (tx) => {
+        const centreId = CENTRE_IDS.jih
+        const fields = {
+          legalName: 'Sportcentrum Jih s.r.o.',
+          ico: '87654321',
+          addressLines: ['Hlavní 1'],
+          country: 'CZ' as const,
+        }
+        await tx.centreCompany.upsert({ where: { centreId }, create: { centreId, ...fields }, update: fields })
+        await tx.centreSettings.update({ where: { centreId }, data: { creditTopUpPresetsMinor: [75000] } })
+        return tx.customerProfile.update({
+          where: { id: PEOPLE_IDS.jihCustomer },
+          data: { phoneE164: '+420731555021' },
+          select: {
+            emailNormalized: true,
+            phoneE164: true,
+            people: { where: { relation: 'self' }, select: { firstName: true, lastName: true } },
+          },
+        })
+      })
+      const server = app.getHttpServer()
+      await request(server)
+        .put(url)
+        .set(getAuthHeader('test-centre-admin'))
+        .send({ merchantId: ACCOUNT.merchant, secret: ACCOUNT.secret })
+        .expect(200)
+      const logSpies = spies()
+      const customer = getAuthHeader('test-customer')
+      const topUp = () =>
+        request(server)
+          .post(centreUrl('jih', `/${WALLET_PATH}/${WALLET_TOP_UPS_PATH}`))
+          .set(customer)
+          .send({ amountMinor: 75000, channel: 'all' })
+
+      comgateFake.failNextCreate()
+      await topUp().expect(502)
+      const { paymentId } = (await topUp().expect(201)).body as { paymentId: string }
+      await request(server)
+        .post(centreUrl('jih', `/${MY_PAYMENTS_PATH}/${paymentId}/${PAYMENT_REFRESH_PATH}`))
+        .set(customer)
+        .expect(200)
+
+      const logged = loggedBy(logSpies)
+      expect(logged).toContain('PAYMENT_CREATE_FAILED')
+      const [self] = profile.people
+      const canaries = [profile.emailNormalized, profile.phoneE164, self?.firstName, self?.lastName]
+      expect(canaries.every(Boolean)).toBe(true)
+      for (const canary of canaries)
+        expect({ canary, logged: logged.includes(canary ?? '') }).toEqual({ canary, logged: false })
     })
   })
 

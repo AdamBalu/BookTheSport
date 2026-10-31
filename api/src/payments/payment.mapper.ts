@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { BookingStatus, PaymentStatus, Prisma, RefundReason } from '../../generated/prisma'
+import { BookingStatus, OrderLineKind, PaymentStatus, Prisma, RefundReason } from '../../generated/prisma'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import { MyPaymentDto, PaymentOutcomeEnum } from './payments.dto'
 
@@ -13,7 +13,14 @@ export const MY_PAYMENT_SELECT = {
   createdAt: true,
   paidAt: true,
   heldOrderId: true,
-  parts: { select: { orderId: true, bookingId: true }, orderBy: { id: 'asc' } },
+  parts: {
+    select: {
+      orderId: true,
+      bookingId: true,
+      order: { select: { lines: { where: { kind: OrderLineKind.credit_top_up }, select: { id: true }, take: 1 } } },
+    },
+    orderBy: { id: 'asc' },
+  },
   refunds: { select: { amountMinor: true, target: true, status: true, reason: true }, orderBy: { id: 'asc' } },
   documents: { orderBy: { id: 'asc' } },
   heldOrder: {
@@ -57,6 +64,7 @@ export class PaymentMapper {
       holdExpiresAt: row.heldOrder?.bookings[0]?.holdExpiresAt ?? null,
       documents: row.documents.map((document) => this.desk.mapDocumentToDto(document)),
       refunds: row.refunds.map(({ amountMinor, target, status }) => ({ amountMinor, target, status })),
+      topUp: row.parts.some((part) => part.order.lines.length > 0),
     }
   }
 

@@ -23,6 +23,7 @@ export const RECEPTION_PRODUCT_SALES_PATH = 'reception/product-sales'
 export const CREDIT_TAG = 'credit'
 export const WALLET_PATH = 'me/wallet'
 export const WALLET_ENTRIES_PATH = 'entries'
+export const WALLET_TOP_UPS_PATH = 'top-ups'
 export const CREDIT_CUSTOMER_PARAM = 'customerId'
 export const CUSTOMER_CREDIT_PATH = `:${CREDIT_CUSTOMER_PARAM}/credit`
 export const CUSTOMER_CREDIT_ENTRIES_PATH = `${CUSTOMER_CREDIT_PATH}/entries`

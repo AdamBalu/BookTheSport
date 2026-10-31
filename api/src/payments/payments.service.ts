@@ -359,7 +359,7 @@ export class PaymentsService {
   }
 
   /** The caller paying for themselves online: a staff block sends them to the desk (ADR-0064, CUS-7). */
-  private async payingCaller(tx: TenantTx): Promise<{ profileId: string; profileIds: string[]; accountId: string }> {
+  async payingCaller(tx: TenantTx): Promise<{ profileId: string; profileIds: string[]; accountId: string }> {
     const { subject } = this.actors.get()
     const account = await tx.userAccount.findUnique({ where: { keycloakSubject: subject }, select: { id: true } })
     const [profileId, ...merged] = await this.ownProfileIds(tx)
@@ -384,7 +384,7 @@ export class PaymentsService {
    * lock a customer out for good. The id lets a page go to the payment in question.
    */
   private async assertNoLiveOrderPayment(tx: TenantTx, profileId: string, now: Date): Promise<void> {
-    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR UPDATE`
+    await this.lockPayer(tx, profileId)
     const live = await tx.payment.findFirst({
       where: {
         customerProfileId: profileId,
@@ -401,6 +401,14 @@ export class PaymentsService {
         'A payment is already in progress. Finish or cancel it first.',
         [live.id],
       )
+  }
+
+  /**
+   * The profile's row lock of `assertNoLiveOrderPayment`. A `write` that creates an order calls it first: the order's
+   * foreign key takes a share lock on the same row, and two starts each holding that would deadlock waiting for this one.
+   */
+  async lockPayer(tx: TenantTx, profileId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR UPDATE`
   }
 
   /** The `Payment` and its parts, `created`, on the centre's active account, and what the gateway will be asked. */

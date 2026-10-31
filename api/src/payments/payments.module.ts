@@ -21,6 +21,7 @@ import { MeCreditSpendController } from './credit/me-credit-spend.controller'
 import { MeCreditSpendService } from './credit/me-credit-spend.service'
 import { CustomerCreditController, WalletController } from './credit/wallet.controller'
 import { WalletService } from './credit/wallet.service'
+import { WalletTopUpsService } from './credit/wallet-top-ups.service'
 import { DailyPaymentsController } from './daily/daily-payments.controller'
 import { DailyPaymentsMapper } from './daily/daily-payments.mapper'
 import { DailyPaymentsService } from './daily/daily-payments.service'
@@ -117,6 +118,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     RefundOutcomes,
     RefundRowMapper,
     WalletService,
+    WalletTopUpsService,
     WriteOffService,
   ],
 })
