@@ -16,3 +16,10 @@ export enum RefundTargetEnum {
   CREDIT = 'credit',
   ORIGINAL_METHOD = 'original_method',
 }
+
+/** CHK-0: which ended bookings complete by themselves; mirrors the Prisma enum `CheckInMode` (check-in design §2.4). */
+export enum CheckInModeEnum {
+  WHEN_NEEDED = 'when_needed',
+  OFF = 'off',
+  EVERYONE = 'everyone',
+}

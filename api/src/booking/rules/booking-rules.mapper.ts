@@ -4,6 +4,7 @@ import {
   CancellationPolicy,
   CancellationTier,
   CentreSettings,
+  CheckInMode,
   Currency,
   FeeKind,
   Prisma,
@@ -11,13 +12,20 @@ import {
   TimeUnit,
 } from '../../../generated/prisma'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
+import { KioskDto } from '../kiosk/kiosk.dto'
 import { BookingRulesDto, NoShowFeeDto, SaveBookingRulesDto, SaveTierDto, TierDto } from './booking-rules.dto'
-import { FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
+import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
 
 /** The `CentreSettings` columns the rules form edits (customer-booking design §2.5). */
 export type BookingSettingsFields = Pick<
   CentreSettings,
-  'holdMinutes' | 'lateCancelLimitCount' | 'lateCancelPeriodDays' | 'lateCancelDepositMinor' | 'maxCourtsAtOnce'
+  | 'holdMinutes'
+  | 'lateCancelLimitCount'
+  | 'lateCancelPeriodDays'
+  | 'lateCancelDepositMinor'
+  | 'maxCourtsAtOnce'
+  | 'checkInMode'
+  | 'selfCheckInEnabled'
 >
 
 export type PolicyWithTiers = CancellationPolicy & { tiers: CancellationTier[] }
@@ -30,6 +38,8 @@ export interface BookingRulesExtra {
   trustedProfileCount: number
   /** Live groups with a court limit override, by sort order. */
   courtLimitGroups: { id: string; maxCourtsAtOnce: number }[]
+  /** The live kiosks, newest first. */
+  kiosks: KioskDto[]
 }
 
 interface PolicyCreateExtra {
@@ -88,6 +98,18 @@ const REFUND_TARGETS_OF_DTO: Record<RefundTargetEnum, RefundTarget> = {
   [RefundTargetEnum.ORIGINAL_METHOD]: RefundTarget.original_method,
 }
 
+const CHECK_IN_MODES: Record<CheckInMode, CheckInModeEnum> = {
+  [CheckInMode.when_needed]: CheckInModeEnum.WHEN_NEEDED,
+  [CheckInMode.off]: CheckInModeEnum.OFF,
+  [CheckInMode.everyone]: CheckInModeEnum.EVERYONE,
+}
+
+const CHECK_IN_MODES_OF_DTO: Record<CheckInModeEnum, CheckInMode> = {
+  [CheckInModeEnum.WHEN_NEEDED]: CheckInMode.when_needed,
+  [CheckInModeEnum.OFF]: CheckInMode.off,
+  [CheckInModeEnum.EVERYONE]: CheckInMode.everyone,
+}
+
 /** The targets a policy may take before online payments exist (design §2.4). */
 const SELECTABLE_REFUND_TARGETS = [RefundTargetEnum.CREDIT]
 
@@ -128,6 +150,11 @@ export class BookingRulesMapper {
       courtLimit: {
         centre: settings.maxCourtsAtOnce,
         groups: extra.courtLimitGroups.map((group) => ({ groupId: group.id, limit: group.maxCourtsAtOnce })),
+      },
+      checkIn: {
+        mode: CHECK_IN_MODES[settings.checkInMode],
+        selfCheckIn: settings.selfCheckInEnabled,
+        kiosks: extra.kiosks,
       },
     }
   }
@@ -172,14 +199,16 @@ export class BookingRulesMapper {
     }
   }
 
-  /** The saved form's settings; an absent `courtLimit` keeps the current `maxCourtsAtOnce`. */
-  createBookingSettingsFromDto(dto: SaveBookingRulesDto, extra: { maxCourtsAtOnce: number }): BookingSettingsFields {
+  /** The saved form's settings; an absent `courtLimit` or `checkIn` keeps the current values of its fields. */
+  createBookingSettingsFromDto(dto: SaveBookingRulesDto, extra: BookingSettingsFields): BookingSettingsFields {
     return {
       holdMinutes: dto.holdMinutes,
       lateCancelLimitCount: dto.lateCancel.count,
       lateCancelPeriodDays: dto.lateCancel.periodDays,
       lateCancelDepositMinor: dto.lateCancel.depositMinor,
       maxCourtsAtOnce: dto.courtLimit?.centre ?? extra.maxCourtsAtOnce,
+      checkInMode: dto.checkIn ? CHECK_IN_MODES_OF_DTO[dto.checkIn.mode] : extra.checkInMode,
+      selfCheckInEnabled: dto.checkIn?.selfCheckIn ?? extra.selfCheckInEnabled,
     }
   }
 

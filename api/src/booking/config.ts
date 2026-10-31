@@ -48,3 +48,8 @@ export const NO_SHOW_PATH = 'no-show'
 // Moving a booking at the desk (reception-calendar T5).
 export const MOVE_PREVIEW_PATH = 'move-preview'
 export const MOVE_PATH = 'move'
+
+// Check-in (check-in design §4): pairing and revoking entrance tablets (T3).
+export const CHECK_IN_TAG = 'check-in'
+export const KIOSKS_PATH = 'check-in/kiosks'
+export const KIOSK_PARAM = 'kioskId'

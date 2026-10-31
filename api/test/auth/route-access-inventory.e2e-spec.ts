@@ -1,11 +1,11 @@
-import { Controller, Get, INestApplication, Module, Patch } from '@nestjs/common'
+import { Controller, Get, INestApplication, Module, Patch, Post } from '@nestjs/common'
 import { PATH_METADATA } from '@nestjs/common/constants'
 import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core'
 
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { SUPPORT_ROUTES } from '../../src/auth/route-access'
+import { KIOSK_ROUTES, SUPPORT_ROUTES } from '../../src/auth/route-access'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { isAvailableWhenSuspendedOf } from '../../src/tenancy/available-when-suspended.decorator'
 import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
@@ -120,8 +120,36 @@ class SupportProbeController {
   }
 }
 
+/** Check-in design §11.1: `Access.kiosk()` on a route that is not pinned, and on one without a required centre. */
+@Access.kiosk()
+@Controller('inventory-kiosk')
+class KioskProbeController {
+  @Get()
+  get(): string {
+    return 'reached'
+  }
+
+  @CentreScope('optional')
+  @Get('unscoped')
+  unscoped(): string {
+    return 'reached'
+  }
+}
+
+/** The pinned kiosk route declared with staff access. */
+@Access.staff(StaffRoleEnum.RECEPTION)
+@Controller('self-check-in')
+class PinnedKioskProbeController {
+  @Post()
+  post(): string {
+    return 'reached'
+  }
+}
+
 @Module({
   controllers: [
+    KioskProbeController,
+    PinnedKioskProbeController,
     SupportProbeController,
     OptionalSignInController,
     UndeclaredController,
@@ -161,6 +189,8 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
         'POST /customers/search',
       ])
       expect(support.every((r) => r.access === 'staff')).toBe(true)
+      // Check-in design §11.1: Access.kiosk() is pinned to one route (`problems` rejects it anywhere else).
+      expect(KIOSK_ROUTES).toEqual(['POST /self-check-in'])
     } finally {
       await app.close()
     }
@@ -176,6 +206,12 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
       expect(problems(routes)).toEqual([
         { route: 'GET /customers/:customerId/card', access: 'staff', problem: 'pinned support route without support' },
         { route: 'GET /inventory-inherited/inherited', access: 'none', problem: 'undeclared' },
+        { route: 'GET /inventory-kiosk', access: 'kiosk', problem: 'kiosk route not pinned' },
+        {
+          route: 'GET /inventory-kiosk/unscoped',
+          access: 'kiosk',
+          problem: 'kiosk route without a required centre',
+        },
         {
           route: 'GET /inventory-optional-sign-in/unscoped',
           access: 'optionalSignIn',
@@ -204,6 +240,7 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
           problem: 'non-platform route under /platform',
         },
         { route: 'PATCH /customers/:customerId', access: 'staff', support: true, problem: 'support route not pinned' },
+        { route: 'POST /self-check-in', access: 'staff', problem: 'pinned kiosk route without kiosk access' },
       ])
     } finally {
       await app.close()

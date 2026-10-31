@@ -10,6 +10,7 @@ import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
+import { KiosksService } from '../kiosk/kiosks.service'
 import { BookingRulesDto, PERCENT_MAX, SaveBookingRulesDto } from './booking-rules.dto'
 import {
   BookingRulesMapper,
@@ -27,6 +28,8 @@ const SETTINGS_FIELDS = [
   'lateCancelPeriodDays',
   'lateCancelDepositMinor',
   'maxCourtsAtOnce',
+  'checkInMode',
+  'selfCheckInEnabled',
 ] as const satisfies readonly (keyof BookingSettingsFields)[]
 
 /** The pay-later flag of the live items, by sort order (archived ones keep theirs for a restore). */
@@ -112,6 +115,7 @@ export class BookingRulesService {
     private readonly centres: CentreContextStore,
     private readonly audit: AuditService,
     private readonly mapper: BookingRulesMapper,
+    private readonly kiosks: KiosksService,
   ) {}
 
   async get(): Promise<BookingRulesDto> {
@@ -135,6 +139,7 @@ export class BookingRulesService {
       courtLimitGroups: limits.flatMap((group) =>
         group.maxCourtsAtOnce === null ? [] : [{ id: group.id, maxCourtsAtOnce: group.maxCourtsAtOnce }],
       ),
+      kiosks: await this.kiosks.getLive(),
     })
   }
 

@@ -5,6 +5,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsObject,
@@ -18,7 +19,8 @@ import {
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { COURT_LIMIT_MAX, COURT_LIMIT_MIN } from '../bookings/court-limit'
-import { FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
+import { KioskDto } from '../kiosk/kiosk.dto'
+import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
 
 /** Customer-booking design §2.5 (the `centre_settings_ranges` CHECK) and §4 (`SaveBookingRulesDto`). */
 const HOLD_MINUTES_MIN = 5
@@ -66,6 +68,17 @@ const DepositWhenRuleOn = () =>
       },
       defaultMessage: () =>
         '$property must be greater than 0 while the rule is on: set a deposit, or set count to 0 to turn the rule off.',
+    },
+  })
+
+/** Check-in design §4.2: with the mode `off` there is nothing to check in to, so self check-in cannot be on. */
+const NotOnWhenCheckInOff = () =>
+  ValidateBy({
+    name: 'notOnWhenCheckInOff',
+    validator: {
+      validate: (value: unknown, args) =>
+        (args?.object as SaveCheckInDto | undefined)?.mode !== CheckInModeEnum.OFF || value !== true,
+      defaultMessage: () => '$property must be false while the check-in mode is off.',
     },
   })
 
@@ -161,6 +174,19 @@ export class CourtLimitDto {
   groups: CourtLimitGroupDto[]
 }
 
+/** Check-in design §4.2: how the centre checks customers in, and its paired entrance tablets. */
+export class BookingRulesCheckInDto {
+  @ApiProperty({ enum: CheckInModeEnum, enumName: 'CheckInMode' })
+  mode: CheckInModeEnum
+
+  @ApiProperty()
+  selfCheckIn: boolean
+
+  /** The live kiosks, newest first. */
+  @ApiProperty({ type: [KioskDto] })
+  kiosks: KioskDto[]
+}
+
 /** `GET /booking/rules`: the centre's booking rules (BKG-4, BKG-5, BKG-6, BKG-7; customer-booking design §2.4–2.6). */
 export class BookingRulesDto {
   @ApiProperty({ enum: CurrencyEnum, enumName: 'Currency' })
@@ -181,6 +207,9 @@ export class BookingRulesDto {
 
   @ApiProperty({ type: CourtLimitDto })
   courtLimit: CourtLimitDto
+
+  @ApiProperty({ type: BookingRulesCheckInDto })
+  checkIn: BookingRulesCheckInDto
 }
 
 /** A tier to save; thresholds must be distinct after normalisation to minutes (400 INVALID_CANCELLATION_TIERS). */
@@ -302,6 +331,18 @@ export class SaveCourtLimitDto {
   groups: SaveCourtLimitGroupDto[]
 }
 
+export class SaveCheckInDto {
+  @ApiProperty({ enum: CheckInModeEnum, enumName: 'CheckInMode' })
+  @IsEnum(CheckInModeEnum)
+  mode: CheckInModeEnum
+
+  /** Must be false under the mode `off`. Turning it off keeps the kiosks paired; they answer 409 until it is on again. */
+  @ApiProperty()
+  @IsBoolean()
+  @NotOnWhenCheckInOff()
+  selfCheckIn: boolean
+}
+
 /**
  * `PUT /booking/rules`: the whole rules form, every field required. Only what changed is written; a change of the tiers,
  * the no-show fee or the refund target supersedes the policy (bookings keep the version they were held under, XC-26).
@@ -341,4 +382,12 @@ export class SaveBookingRulesDto {
   @ValidateNested()
   @Type(() => SaveCourtLimitDto)
   courtLimit?: SaveCourtLimitDto
+
+  /** Check-in design §4.2. Optional: absent leaves the check-in mode and self check-in unchanged. */
+  @ApiProperty({ type: SaveCheckInDto, required: false })
+  @NotRequired()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SaveCheckInDto)
+  checkIn?: SaveCheckInDto
 }

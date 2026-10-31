@@ -20,6 +20,9 @@ export const SUPPORT_ROUTES: readonly string[] = [
   'GET /customers/:customerId/bookings',
 ]
 
+/** Check-in design §2.7: the only routes that may declare `Access.kiosk()`, in the form of `SUPPORT_ROUTES`. */
+export const KIOSK_ROUTES: readonly string[] = ['POST /self-check-in']
+
 /**
  * What a route declares, read the same way by `JwtAuthGuard`, `AccessGuard` and the route inventory spec: the handler's
  * own declaration (`@Public()` or `Access.*`) overrides the class's, whichever key either uses. At one level, `Access.*`

@@ -2480,6 +2480,100 @@
         ]
       }
     },
+    "/reception/check-in/kiosks": {
+      "post": {
+        "operationId": "Kiosks_create",
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairKioskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedKioskDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
+    "/reception/check-in/kiosks/{kioskId}": {
+      "delete": {
+        "operationId": "Kiosks_revoke",
+        "parameters": [
+          {
+            "name": "kioskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -10553,6 +10647,68 @@
           "groups"
         ]
       },
+      "CheckInMode": {
+        "type": "string",
+        "enum": [
+          "when_needed",
+          "off",
+          "everyone"
+        ]
+      },
+      "KioskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "createdByName",
+          "lastUsedAt"
+        ]
+      },
+      "BookingRulesCheckInDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMode"
+              }
+            ]
+          },
+          "selfCheckIn": {
+            "type": "boolean"
+          },
+          "kiosks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KioskDto"
+            }
+          }
+        },
+        "required": [
+          "mode",
+          "selfCheckIn",
+          "kiosks"
+        ]
+      },
       "BookingRulesDto": {
         "type": "object",
         "properties": {
@@ -10579,6 +10735,9 @@
           },
           "courtLimit": {
             "$ref": "#/components/schemas/CourtLimitDto"
+          },
+          "checkIn": {
+            "$ref": "#/components/schemas/BookingRulesCheckInDto"
           }
         },
         "required": [
@@ -10587,7 +10746,8 @@
           "payLater",
           "cancellation",
           "lateCancel",
-          "courtLimit"
+          "courtLimit",
+          "checkIn"
         ]
       },
       "SavePayLaterDto": {
@@ -10764,6 +10924,25 @@
           "groups"
         ]
       },
+      "SaveCheckInDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMode"
+              }
+            ]
+          },
+          "selfCheckIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "selfCheckIn"
+        ]
+      },
       "SaveBookingRulesDto": {
         "type": "object",
         "properties": {
@@ -10783,6 +10962,9 @@
           },
           "courtLimit": {
             "$ref": "#/components/schemas/SaveCourtLimitDto"
+          },
+          "checkIn": {
+            "$ref": "#/components/schemas/SaveCheckInDto"
           }
         },
         "required": [
@@ -12661,6 +12843,28 @@
         "required": [
           "expectedFeeMinor",
           "expectedVersion"
+        ]
+      },
+      "PairKioskDto": {
+        "type": "object",
+        "properties": {},
+        "description": "Pairing takes no input: the server creates the token."
+      },
+      "PairedKioskDto": {
+        "type": "object",
+        "properties": {
+          "kiosk": {
+            "$ref": "#/components/schemas/KioskDto"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 43
+          }
+        },
+        "required": [
+          "kiosk",
+          "token"
         ]
       },
       "SeasonDto": {

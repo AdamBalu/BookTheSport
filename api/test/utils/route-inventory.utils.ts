@@ -2,14 +2,14 @@ import { INestApplication, RequestMethod } from '@nestjs/common'
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
 import { ModulesContainer, Reflector } from '@nestjs/core'
 
-import { getRouteAccess, SUPPORT_ROUTES } from '../../src/auth/route-access'
+import { getRouteAccess, KIOSK_ROUTES, SUPPORT_ROUTES } from '../../src/auth/route-access'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { getCentreScopeOf } from '../../src/tenancy/centre-scope.decorator'
 
 export interface RouteEntry {
   /** `<METHOD> /<path>`, path parameters as declared (`:centreId`). */
   route: string
-  access: 'public' | 'signedIn' | 'optionalSignIn' | 'staff' | 'platformAdmin' | 'none'
+  access: 'public' | 'signedIn' | 'optionalSignIn' | 'staff' | 'platformAdmin' | 'kiosk' | 'none'
   /** `Access.staff(min, { support: true })` (XC-20). */
   support?: true
   /** A declaration the guards would deny or that cannot work; the app must have none. */
@@ -17,11 +17,14 @@ export interface RouteEntry {
     | 'undeclared'
     | 'staff route without a required centre'
     | 'optional sign-in route without a required centre'
+    | 'kiosk route without a required centre'
     | 'platform route with a centre scope'
     | 'non-platform route under /platform'
     | 'platform route outside /platform'
     | 'support route not pinned'
     | 'pinned support route without support'
+    | 'kiosk route not pinned'
+    | 'pinned kiosk route without kiosk access'
 }
 
 type ControllerClass = new (...args: never[]) => object
@@ -47,6 +50,7 @@ function scopeProblem(access: RouteEntry['access'], scope: string): RouteEntry['
   if (access === 'staff' && scope !== 'required') return 'staff route without a required centre'
   if (access === 'optionalSignIn' && scope !== 'required') return 'optional sign-in route without a required centre'
   if (access === 'platformAdmin' && scope !== 'none') return 'platform route with a centre scope'
+  if (access === 'kiosk' && scope !== 'required') return 'kiosk route without a required centre'
   return undefined
 }
 
@@ -68,6 +72,14 @@ function supportProblem(route: string, support: boolean): RouteEntry['problem'] 
   const pinned = SUPPORT_ROUTES.includes(route)
   if (support && !pinned) return 'support route not pinned'
   if (!support && pinned) return 'pinned support route without support'
+  return undefined
+}
+
+/** Check-in design §2.7: `Access.kiosk()` only on the routes `KIOSK_ROUTES` pins, and those declare nothing else. */
+function kioskProblem(route: string, access: RouteEntry['access']): RouteEntry['problem'] {
+  const pinned = KIOSK_ROUTES.includes(route)
+  if (access === 'kiosk' && !pinned) return 'kiosk route not pinned'
+  if (access !== 'kiosk' && pinned) return 'pinned kiosk route without kiosk access'
   return undefined
 }
 
@@ -97,7 +109,8 @@ export function inventory(app: INestApplication): RouteEntry[] {
         const problem =
           scopeProblem(access.kind, getCentreScopeOf(reflector, targets)) ??
           pathProblem(access.kind, url) ??
-          supportProblem(route, support)
+          supportProblem(route, support) ??
+          kioskProblem(route, access.kind)
         routes.push({
           route,
           access: access.kind,

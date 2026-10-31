@@ -10,6 +10,7 @@ export type AccessRequirement =
   | { kind: 'optionalSignIn' }
   | { kind: 'staff'; minRole: StaffRoleEnum; support?: true }
   | { kind: 'platformAdmin' }
+  | { kind: 'kiosk' }
 
 /** Class level with per-method override, like `@Public()`. */
 export const Access = {
@@ -43,4 +44,10 @@ export const Access = {
    * `StaffMember` read: the route must be `@CentreScope('none')`, which the route inventory spec enforces.
    */
   platformAdmin: () => SetMetadata(ACCESS_KEY, { kind: 'platformAdmin' } satisfies AccessRequirement),
+  /**
+   * Check-in design §2.7: a paired entrance tablet, by its `X-Kiosk-Token`; no bearer token is read and no actor is set.
+   * Needs the default `required` centre scope. Only the routes pinned in `KIOSK_ROUTES` (`src/auth/route-access.ts`)
+   * declare it, which the route inventory spec enforces.
+   */
+  kiosk: () => SetMetadata(ACCESS_KEY, { kind: 'kiosk' } satisfies AccessRequirement),
 }

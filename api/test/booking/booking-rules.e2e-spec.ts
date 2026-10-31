@@ -4,7 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { randomBytes } from 'node:crypto'
 import request from 'supertest'
 
-import { BookingStatus, FeeKind, GroupJoinRule } from '../../generated/prisma'
+import { BookingStatus, CheckInMode, FeeKind, GroupJoinRule } from '../../generated/prisma'
 import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
@@ -42,6 +42,9 @@ interface RulesBody {
   lateCancel: { count: number; periodDays: number; depositMinor: number }
   courtLimit: { centre: number; groups: { groupId: string; limit: number }[] }
 }
+
+/** The check-in settings every centre starts with (check-in design §3.1). */
+const DEFAULT_CHECK_IN = { mode: 'when_needed', selfCheckIn: false, kiosks: [] }
 
 /** The court limit every centre starts with (§18.2): 4 courts, no group override. */
 const DEFAULT_COURT_LIMIT = { centre: 4, groups: [] }
@@ -141,6 +144,7 @@ describe('BookingRulesController', () => {
     cancellation: { policyId, refundTargets: ['credit'], ...body.cancellation },
     lateCancel: body.lateCancel,
     courtLimit: body.courtLimit,
+    checkIn: DEFAULT_CHECK_IN,
   })
 
   beforeAll(async () => {
@@ -176,6 +180,8 @@ describe('BookingRulesController', () => {
           lateCancelPeriodDays: 90,
           lateCancelDepositMinor: 0,
           maxCourtsAtOnce: 4,
+          checkInMode: CheckInMode.when_needed,
+          selfCheckInEnabled: false,
         },
       })
       const centreId = JIH
@@ -766,6 +772,115 @@ describe('BookingRulesController', () => {
           ),
         )
         expect(await auditEntries()).toEqual([])
+      })
+    })
+
+    describe('check-in settings (check-in design §4.2, §5.6)', () => {
+      const withCheckIn = (checkIn: object) => ({ ...DEFAULT_BODY, checkIn })
+
+      it('saves the mode and the toggle, audits only the changed fields and answers no-store', async () => {
+        const res = await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: true }) }).expect(200)
+        expect(res.body.checkIn).toEqual({ mode: 'everyone', selfCheckIn: true, kiosks: [] })
+        expect(res.headers['cache-control']).toBe('no-store')
+        const settings = await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))
+        expect(settings).toEqual(
+          expect.objectContaining({
+            checkInMode: 'everyone',
+            selfCheckInEnabled: true,
+            updatedBy: adminAccountId,
+          }),
+        )
+        const entry = {
+          actorAccountId: adminAccountId,
+          entityType: 'CentreSettings',
+          entityId: settings.id,
+        }
+        expect(await auditEntries()).toEqual([
+          {
+            ...entry,
+            oldValues: { checkInMode: 'when_needed', selfCheckInEnabled: false },
+            newValues: { checkInMode: 'everyone', selfCheckInEnabled: true },
+          },
+        ])
+        // One field changing audits that field alone; the same values again audit nothing.
+        await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
+        await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: false }) }).expect(200)
+        await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: false }) }).expect(200)
+        expect(await auditEntries()).toEqual([
+          { ...entry, oldValues: { selfCheckInEnabled: true }, newValues: { selfCheckInEnabled: false } },
+        ])
+      })
+
+      it('keeps the settings when the form leaves checkIn out (the rules form saves as before)', async () => {
+        await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: true }) }).expect(200)
+        await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
+        const res = await call('put', { body: { ...DEFAULT_BODY, holdMinutes: 20 } }).expect(200)
+        expect(res.body.checkIn).toEqual({ mode: 'everyone', selfCheckIn: true, kiosks: [] })
+        expect((await auditEntries()).map((entry) => entry.newValues)).toEqual([{ holdMinutes: 20 }])
+      })
+
+      it('400 on the mode off with self check-in on, on what the card does not save and on wrong types', async () => {
+        const off = await call('put', { body: withCheckIn({ mode: 'off', selfCheckIn: true }) }).expect(400)
+        expect(off.body).toEqual(invalid(['checkIn.selfCheckIn must be false while the check-in mode is off.']))
+        const extra = await call('put', {
+          body: withCheckIn({ mode: 'everyone', selfCheckIn: true, kiosks: [] }),
+        }).expect(400)
+        expect(extra.body).toEqual(invalid(['checkIn.property kiosks should not exist']))
+        const wrong = await call('put', { body: withCheckIn({ mode: 'always', selfCheckIn: 'yes' }) }).expect(400)
+        expect(wrong.body).toEqual(
+          invalid([
+            'checkIn.mode must be one of the following values: when_needed, off, everyone',
+            'checkIn.selfCheckIn must be a boolean value',
+          ]),
+        )
+        expect(await auditEntries()).toEqual([])
+      })
+
+      it('the mode off with self check-in off saves, and the kiosks stay paired and listed', async () => {
+        await call('put', { body: withCheckIn({ mode: 'when_needed', selfCheckIn: true }) }).expect(200)
+        const staff = await onJih((tx) =>
+          tx.staffMember.findFirstOrThrow({
+            where: { centreId: JIH, userAccountId: adminAccountId },
+            select: { id: true },
+          }),
+        )
+        const kiosk = await onJih((tx) =>
+          tx.checkInKiosk.create({
+            data: { centreId: JIH, tokenHash: 'a'.repeat(64), createdByStaffId: staff.id },
+          }),
+        )
+        try {
+          const res = await call('put', { body: withCheckIn({ mode: 'off', selfCheckIn: false }) }).expect(200)
+          expect(res.body.checkIn).toEqual({
+            mode: 'off',
+            selfCheckIn: false,
+            kiosks: [
+              {
+                id: kiosk.id,
+                createdAt: kiosk.createdAt.toISOString(),
+                createdByName: expect.any(String),
+                lastUsedAt: null,
+              },
+            ],
+          })
+        } finally {
+          await onJih((tx) => tx.checkInKiosk.delete({ where: { id: kiosk.id } }))
+        }
+      })
+
+      it('reception reads the settings, and may not save them', async () => {
+        const read = await call('get', { identity: 'test-reception' }).expect(200)
+        expect(read.body.checkIn).toEqual(DEFAULT_CHECK_IN)
+        expect(read.headers['cache-control']).toBe('no-store')
+        const res = await call('put', {
+          body: withCheckIn({ mode: 'everyone', selfCheckIn: true }),
+          identity: 'test-reception',
+        }).expect(403)
+        expect(res.body.code).toBe('FORBIDDEN')
+        const stored = await onJih((tx) =>
+          tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH }, select: { checkInMode: true } }),
+        )
+        expect(stored.checkInMode).toBe('when_needed')
       })
     })
 

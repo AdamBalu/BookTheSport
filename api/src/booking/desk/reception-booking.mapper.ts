@@ -24,6 +24,7 @@ import {
 } from '../calendar/calendar.enum'
 import { MyBookingsMapper, ORDER_SIBLINGS_SELECT, paymentOf, siblingsOf, STATUSES } from '../me/my-bookings.mapper'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
+import { shortStaffName, STAFF_NAME_SELECT } from '../staff-name'
 import { MoveBlock } from './desk-rules'
 import {
   BookingHistoryDetailsDto,
@@ -42,13 +43,7 @@ import {
 } from './reception-booking.enum'
 import { NoShowPreview, StaffCancelPreview } from './staff-fee-preview'
 
-/** A staff member's name as the desk shows it (ADR-0023): read through the membership, null until activated. */
-export const STAFF_NAME_SELECT = {
-  activatedAt: true,
-  userAccount: { select: { firstName: true, lastName: true } },
-} satisfies Prisma.StaffMemberSelect
-
-type StaffNameModel = Prisma.StaffMemberGetPayload<{ select: typeof STAFF_NAME_SELECT }>
+export { shortStaffName, STAFF_NAME_SELECT }
 
 /** The booker's self person (one per profile), as every reception read names the booker. */
 export const SELF_PERSON_SELECT = {
@@ -202,14 +197,6 @@ const ACTOR_KINDS: Record<ActorKind, BookingActorKindEnum> = {
 }
 /** The amounts an event's details may carry (design §2.4, §2.5). */
 const AMOUNT_KEYS = ['feeMinor', 'refundMinor', 'waivedFeeMinor'] as const
-
-/** A staff member as the desk names them (design §4.2): first name and last initial; null until activated (ADR-0023). */
-export function shortStaffName(staff: StaffNameModel | null): string | null {
-  if (!staff?.activatedAt) return null
-  const { firstName, lastName } = staff.userAccount
-  const name = [firstName, lastName ? `${lastName.charAt(0)}.` : null].filter((part) => part).join(' ')
-  return name === '' ? null : name
-}
 
 /** The booker's name: the self person's first and last name (raw text, XC-19). */
 export function bookerName(row: { id: string; bookerProfile: { people: { firstName: string; lastName: string }[] } }) {

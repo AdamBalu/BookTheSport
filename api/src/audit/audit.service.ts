@@ -34,6 +34,8 @@ type AuditedEntity =
   | 'CustomerGroupMembership'
   | 'CustomerNote'
   | 'SupportGrant'
+  // check-in (design §5.5): who paired and when it was revoked, never the token or its hash.
+  | 'CheckInKiosk'
 
 type AuditValues = Record<string, unknown>
 

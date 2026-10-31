@@ -34,6 +34,9 @@ import { DeskBookingsService } from './desk/desk-bookings.service'
 import { ReceptionBookingMapper } from './desk/reception-booking.mapper'
 import { ReceptionBookingsController } from './desk/reception-bookings.controller'
 import { ReceptionBookingsService } from './desk/reception-bookings.service'
+import { KioskMapper } from './kiosk/kiosk.mapper'
+import { KiosksController } from './kiosk/kiosks.controller'
+import { KiosksService } from './kiosk/kiosks.service'
 import { BookingCallerService } from './me/booking-caller.service'
 import { MyBookingsController } from './me/my-bookings.controller'
 import { MyBookingsMapper } from './me/my-bookings.mapper'
@@ -75,6 +78,7 @@ import { WatchesService } from './watches/watches.service'
     DeskBookingsController,
     CalendarController,
     ReceptionBookingsController,
+    KiosksController,
   ],
   providers: [
     BookingEligibilityService,
@@ -106,6 +110,8 @@ import { WatchesService } from './watches/watches.service'
     BookingHoverService,
     BookingHoverMapper,
     BookingMoveService,
+    KiosksService,
+    KioskMapper,
   ],
   // The customer desk's one way into bookings (customers design §7.2, depcruise booking-public-surface-desk); the
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).

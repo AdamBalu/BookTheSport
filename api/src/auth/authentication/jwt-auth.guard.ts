@@ -14,7 +14,8 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   override canActivate(context: ExecutionContext) {
     // The same precedence as AccessGuard: a method-level Access.* on a @Public() class still needs a token.
     const kind = getRouteAccess(this.reflector, [context.getHandler(), context.getClass()])?.kind
-    if (kind === 'public') return true
+    // Access.kiosk(): the tablet holds no bearer token; AccessGuard checks its device token.
+    if (kind === 'public' || kind === 'kiosk') return true
     // Access.optionalSignIn(): only a request without the header is a guest; any header present is validated (ADR draft C).
     if (kind === 'optionalSignIn' && context.switchToHttp().getRequest<Request>().headers.authorization === undefined) {
       return true

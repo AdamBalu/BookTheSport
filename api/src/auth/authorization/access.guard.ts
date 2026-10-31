@@ -11,12 +11,16 @@ import { TenantDb } from '../../tenancy/tenant-db.service'
 import { AuthenticatedUser } from '../authentication/jwt.types'
 import { getRouteAccess } from '../route-access'
 import { ActorContextStore } from './actor-context.store'
+import { KioskAccessReader } from './kiosk-access.reader'
+import { KioskContextStore } from './kiosk-context.store'
+import { hashKioskToken } from './kiosk-token'
 import { StaffAccess, StaffAccessReader } from './staff-access.reader'
 import { StaffRoleEnum } from './staff-role.enum'
 import { SupportGrantReader } from './support-grant.reader'
 
 const OTP_METHOD = 'otp'
 const PLATFORM_ADMIN_ROLE = 'platform_admin'
+const KIOSK_TOKEN_HEADER = 'x-kiosk-token'
 const ROLE_RANK: Record<StaffRoleEnum, number> = {
   [StaffRoleEnum.RECEPTION]: 1,
   [StaffRoleEnum.CENTRE_ADMIN]: 2,
@@ -27,7 +31,8 @@ const ROLE_RANK: Record<StaffRoleEnum, number> = {
  * authorised per request from `StaffMember`. A caller who is not active staff at this centre gets the same 404 as a
  * route that does not exist (XC-3); active staff without 2FA get 403 TWO_FACTOR_REQUIRED (XC-15). On a route declared
  * `Access.staff(min, { support: true })`, a platform admin with no membership here and an active support grant at this
- * centre passes too (XC-20), after the same 2FA check; without a grant it is the same 404.
+ * centre passes too (XC-20), after the same 2FA check; without a grant it is the same 404. An `Access.kiosk()` route takes
+ * a paired tablet's device token and nothing else (check-in design §2.7).
  */
 @Injectable()
 export class AccessGuard implements CanActivate {
@@ -37,6 +42,8 @@ export class AccessGuard implements CanActivate {
     private readonly tenantDb: TenantDb,
     private readonly staffReader: StaffAccessReader,
     private readonly supportReader: SupportGrantReader,
+    private readonly kioskReader: KioskAccessReader,
+    private readonly kiosks: KioskContextStore,
     private readonly actors: ActorContextStore,
     private readonly config: AppConfigService,
   ) {}
@@ -49,6 +56,7 @@ export class AccessGuard implements CanActivate {
     }
     if (requirement.kind === 'public') return true
     if (requirement.kind === 'platformAdmin') return this.checkPlatformAdmin(context)
+    if (requirement.kind === 'kiosk') return this.checkKiosk(context)
 
     const centre = this.centres.get()
     // Fail closed: CentreGuard already answers this for scope `required`; staff routes never run without a centre.
@@ -120,6 +128,24 @@ export class AccessGuard implements CanActivate {
       staff: null,
       support: null,
     })
+    return true
+  }
+
+  /**
+   * Check-in design §2.7: the live kiosk of the resolved centre with this token's hash. A missing, unknown, revoked or
+   * foreign token is one 401; a lookup of a high-entropy value, so no timing-safe comparison applies.
+   */
+  private async checkKiosk(context: ExecutionContext): Promise<true> {
+    const centre = this.centres.get()
+    const token = context.switchToHttp().getRequest<Request>().headers[KIOSK_TOKEN_HEADER]
+    const kiosk =
+      centre && typeof token === 'string' && token !== ''
+        ? await this.tenantDb.run(centre.id, (tx) => this.kioskReader.findLive(tx, hashKioskToken(token)))
+        : null
+    if (!kiosk) {
+      throw new AppException(HttpStatus.UNAUTHORIZED, ErrorCodeEnum.UNAUTHORIZED, 'The kiosk is not paired.')
+    }
+    this.kiosks.set({ kioskId: kiosk.id })
     return true
   }
 

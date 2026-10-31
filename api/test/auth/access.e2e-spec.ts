@@ -1,17 +1,21 @@
 import { Controller, Get, INestApplication, Module } from '@nestjs/common'
 import request from 'supertest'
 
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES } from '../../prisma/seed/identities.seed'
 import { AuthModule } from '../../src/auth/auth.module'
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { ActorContext, ActorContextStore } from '../../src/auth/authorization/actor-context.store'
+import { KioskContext, KioskContextStore } from '../../src/auth/authorization/kiosk-context.store'
+import { createKioskToken } from '../../src/auth/authorization/kiosk-token'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
-import { centreUrl, seedTestCentres } from '../utils/centre.utils'
+import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
 import { expectOptionalSignIn, expectSignedIn, expectStaffProtected } from '../utils/security.utils'
 
 const PROBE = 'access-probe'
@@ -25,6 +29,8 @@ const OPTIONAL_SCOPE_PATH = '/access-optional-scope'
 const PUBLIC_OVERRIDE_PATH = `/${PROBE}/public-override`
 const OPTIONAL_SIGN_IN = 'access-optional-sign-in'
 const OPTIONAL_SIGN_IN_PATH = `/${OPTIONAL_SIGN_IN}`
+const KIOSK = 'access-kiosk'
+const KIOSK_PATH = `/${KIOSK}`
 
 /** Spec-local: class-level `Access.staff(centre_admin)` with per-method overrides, answering the actor context. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
@@ -99,6 +105,21 @@ class OptionalSignInProbeController {
   }
 }
 
+/** Spec-local: `Access.kiosk()` (check-in design §2.7), answering which tablet is calling and that no actor exists. */
+@Access.kiosk()
+@Controller(KIOSK)
+class KioskProbeController {
+  constructor(
+    private readonly kiosks: KioskContextStore,
+    private readonly actors: ActorContextStore,
+  ) {}
+
+  @Get()
+  get(): { kiosk: KioskContext | null; actor: ActorContext | null } {
+    return { kiosk: this.kiosks.get(), actor: this.actors.find() }
+  }
+}
+
 /** Spec-local: neither `@Public()` nor `Access.*`. */
 @Controller(UNDECLARED)
 class UndeclaredProbeController {
@@ -116,6 +137,7 @@ class UndeclaredProbeController {
     PublicClassProbeController,
     OptionalScopeProbeController,
     OptionalSignInProbeController,
+    KioskProbeController,
   ],
 })
 class AccessProbeModule {}
@@ -408,6 +430,93 @@ describe('AccessGuard', () => {
         expect(res.status).toBe(404)
         expect(res.body.code).toBe('CENTRE_NOT_FOUND')
       }
+    })
+  })
+
+  describe(`[GET] ${KIOSK_PATH} (Access.kiosk)`, () => {
+    const UNAUTHORIZED = { statusCode: 401, code: 'UNAUTHORIZED', message: 'The kiosk is not paired.' }
+    let jihToken: string
+    let jihKioskId: string
+    let revokedToken: string
+    let severToken: string
+
+    const kioskAt = async (centreId: string, createdByStaffId: string, revokedAt: Date | null = null) => {
+      const { token, hash } = createKioskToken()
+      const { id } = await inCentre(db, centreId, (tx) =>
+        tx.checkInKiosk.create({ data: { centreId, tokenHash: hash, createdByStaffId, revokedAt } }),
+      )
+      return { token, id }
+    }
+
+    beforeAll(async () => {
+      const jihStaff = staffIds['test-centre-admin'].id
+      const jih = await kioskAt(CENTRE_IDS.jih, jihStaff)
+      jihToken = jih.token
+      jihKioskId = jih.id
+      revokedToken = (await kioskAt(CENTRE_IDS.jih, jihStaff, new Date())).token
+      const severStaff = await inCentre(db, CENTRE_IDS.sever, (tx) =>
+        tx.staffMember.findFirstOrThrow({ where: { centreId: CENTRE_IDS.sever }, select: { id: true } }),
+      )
+      severToken = (await kioskAt(CENTRE_IDS.sever, severStaff.id)).token
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('lets a live kiosk of this centre in: the kiosk context is set, the actor stays empty', async () => {
+      const res = await api().get(jih(KIOSK_PATH)).set({ 'X-Kiosk-Token': jihToken })
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ kiosk: { kioskId: jihKioskId }, actor: null })
+    })
+
+    it('answers one 401 to a missing, empty, unknown, revoked or foreign-centre token', async () => {
+      const unknown = createKioskToken().token
+      const cases: Record<string, string>[] = [
+        {},
+        { 'X-Kiosk-Token': '' },
+        { 'X-Kiosk-Token': unknown },
+        { 'X-Kiosk-Token': revokedToken },
+        { 'X-Kiosk-Token': severToken },
+      ]
+      for (const headers of cases) {
+        const res = await api().get(jih(KIOSK_PATH)).set(headers)
+        expect({ status: res.status, body: res.body as unknown }).toEqual({ status: 401, body: UNAUTHORIZED })
+      }
+      // The other way round: a jih token on sever is unknown too (XC-3).
+      const foreign = await api().get(centreUrl('sever', KIOSK_PATH)).set({ 'X-Kiosk-Token': jihToken })
+      expect({ status: foreign.status, body: foreign.body as unknown }).toEqual({ status: 401, body: UNAUTHORIZED })
+    })
+
+    it('answers 401 to a staff or a customer JWT alone', async () => {
+      for (const identity of ['test-centre-admin', 'test-customer', 'test-platform-admin'] as const) {
+        const res = await api().get(jih(KIOSK_PATH)).set(getAuthHeader(identity))
+        expect({ status: res.status, body: res.body as unknown }).toEqual({ status: 401, body: UNAUTHORIZED })
+      }
+    })
+
+    it('a kiosk token opens no other route, as a header or as a bearer token', async () => {
+      for (const path of [RECEPTION_PATH, ADMIN_PATH, SIGNED_IN_PATH]) {
+        for (const headers of [{ 'X-Kiosk-Token': jihToken }, { Authorization: `Bearer ${jihToken}` }]) {
+          const res = await api().get(jih(path)).set(headers)
+          expect({ path, status: res.status }).toEqual({ path, status: 401 })
+        }
+      }
+    })
+
+    it('still needs a centre: no centre resolves → 404 CENTRE_NOT_FOUND', async () => {
+      const res = await api().get(KIOSK_PATH).set({ 'X-Kiosk-Token': jihToken })
+      expect(res.status).toBe(404)
+      expect(res.body.code).toBe('CENTRE_NOT_FOUND')
+    })
+
+    it('redacts the header in the request log', async () => {
+      const log = jest.spyOn(app.get(CustomLogger), 'log')
+      await api().get(jih(KIOSK_PATH)).set({ 'X-Kiosk-Token': jihToken }).expect(200)
+      const records = log.mock.calls.map(([record]) => record as LogRecord)
+      const start = records.find((record) => record.code === 'REQUEST_START')
+      expect(start?.headers).toEqual(expect.objectContaining({ 'x-kiosk-token': '[REDACTED]' }))
+      expect(JSON.stringify(records)).not.toContain(jihToken)
     })
   })
 })
