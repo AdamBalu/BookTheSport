@@ -370,7 +370,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding)|billing/(billing\\.service|number-series\\.service|default-number-series)|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-rules))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-rules))\\.ts$)',
       },
     },
     {
