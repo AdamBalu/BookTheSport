@@ -169,6 +169,7 @@ export const CourtChip = styled('button')(({ theme }) => ({
 
 // Mockup .dc-full: lined up with the count buttons' text, muted, nothing to tap.
 export const DayFull = styled('span')(({ theme }) => ({
+  display: 'block',
   paddingLeft: theme.spacing(6),
   fontSize: theme.typography.body1.fontSize,
   lineHeight: px(booking.dayTouchHeight),

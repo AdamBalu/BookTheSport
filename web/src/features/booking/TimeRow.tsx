@@ -48,10 +48,11 @@ export const TimeRow = memo(({ row, dayLabel, chosen, picks, limited, open, onOp
       <DayTime aria-hidden>{time}</DayTime>
       <RowSlot ref={slot}>
         {listed.length === 0 ? (
-          <DayFull>{t('booking.slots.pickedTaken', { count: picks?.length ?? 0 })}</DayFull>
+          <DayFull data-row-item>{t('booking.slots.pickedTaken', { count: picks?.length ?? 0 })}</DayFull>
         ) : courts.length > 1 && !revealed ? (
           <CountButton
             type="button"
+            data-row-item
             aria-expanded={false}
             aria-label={t('booking.slots.courtsAt', {
               ...when,
@@ -74,6 +75,7 @@ export const TimeRow = memo(({ row, dayLabel, chosen, picks, limited, open, onOp
                 <CourtChip
                   key={court.id}
                   type="button"
+                  data-row-item
                   data-resource-id={court.id}
                   aria-pressed={on}
                   aria-label={t('booking.slots.courtTime', { ...when, court: court.name })}

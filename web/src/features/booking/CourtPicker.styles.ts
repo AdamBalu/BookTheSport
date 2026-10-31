@@ -1,6 +1,6 @@
 import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
-import { motion, ms, reducedMotionQuery } from 'src/app/motion'
+import { markFade, motion, ms, reducedMotionQuery } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
@@ -137,6 +137,7 @@ const stripToggle = (theme: Theme): CSSObject => ({
 
 export const StripToggle = styled(CourtChip)(({ theme }) => ({
   ...stripToggle(theme),
+  ...markFade('background-color, color, box-shadow'),
   [DENSE]: stripToggle(theme),
   // The strip's list scrolls, so its edges cut anything further out than the 3 px left around a chip.
   '&:focus-visible': { outlineOffset: px(space.hairline) },

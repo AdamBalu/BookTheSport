@@ -481,6 +481,9 @@ export const mockupTokens = {
     rowRadius: 8,
     quietOpacity: 0.5,
     leaveGrace: 120,
+    pickEnter: 160,
+    pickSpread: 100,
+    pickRise: 4,
   },
   // The reception customer search (screen-reception-customer-search): .search-anchor, .kbd, the result rows,
   // .rc-hl and the .cs-busy progress line.

@@ -20,6 +20,7 @@ import {
 import { CourtTiles } from './CourtTiles'
 import { useCourtHighlight } from './useCourtHighlight'
 import { useRowAnchor } from './useRowAnchor'
+import { useRowsEnter } from './useRowsEnter'
 import { useStripShown } from './useStripShown'
 
 import type { CourtPicks } from './useCourtPicks'
@@ -45,7 +46,14 @@ export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, chi
   const host = useRef<HTMLDivElement>(null)
   const shown = useStripShown(sentinel)
   const style = useCourtHighlight({ active: true, kept: [], preview: picked.length === 0 })
-  const holdRows = useRowAnchor(host, picked.join(' '))
+  const picksKey = picked.join(' ')
+  const holdAnchor = useRowAnchor(host, picksKey)
+  // After the anchor's own effect, which still moves the rows.
+  const holdContent = useRowsEnter(host, picksKey)
+  const holdRows = () => {
+    holdAnchor()
+    holdContent()
+  }
   const title = t('booking.map.title')
   const clearLabel = t('booking.map.clear')
   const toggle = (id: string) => {

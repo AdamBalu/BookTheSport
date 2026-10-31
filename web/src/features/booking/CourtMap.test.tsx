@@ -227,6 +227,29 @@ describe('The always-on court map in time slots (screen-booking-timeslots T21-T2
     expect(litRule()).toContain(`[data-court-tile="${KURT(1)}"]`)
   })
 
+  it('eases in only what a pick adds to a row, and leaves what stays in place alone', async () => {
+    server.use(...handlers(THREE))
+    renderPicker()
+    await firstRow('18:00')
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 100, 40))
+    const animate = vi.spyOn(HTMLElement.prototype, 'animate')
+
+    await userEvent.click(await tileOf(1))
+    await waitFor(() => {
+      expect(animate).toHaveBeenCalled()
+    })
+    const animated = () => animate.mock.contexts as HTMLElement[]
+    expect(animated().map((element) => element.getAttribute('data-resource-id'))).not.toContain(KURT(2))
+    expect(animated().map((element) => element.getAttribute('data-resource-id'))).toContain(KURT(1))
+
+    animate.mockClear()
+    await userEvent.click(await tileOf(2))
+    await waitFor(() => {
+      expect(animate).toHaveBeenCalled()
+    })
+    expect(animated().every((element) => element.getAttribute('data-resource-id') === KURT(2))).toBe(true)
+  })
+
   it('holds a court through the gap to the next tile and lets go a moment after the pointer left', async () => {
     server.use(...handlers(THREE))
     renderPicker()

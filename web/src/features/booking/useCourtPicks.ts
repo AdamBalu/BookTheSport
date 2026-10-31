@@ -14,11 +14,12 @@ export const useCourtPicks = (ids: readonly string[], update: (change: ParamChan
   const untilCommitted = useRef<readonly string[] | null>(null)
   const key = ids.join(',')
   useEffect(() => {
-    untilCommitted.current = null
+    // An earlier tap's commit may arrive while a later tap waits: only the last one written ends the wait.
+    if (untilCommitted.current?.join(',') === key) untilCommitted.current = null
   }, [key])
 
   const write = (next: readonly string[]) => {
-    untilCommitted.current = next
+    untilCommitted.current = next.join(',') === key ? null : next
     update({ picks: next })
   }
   return {
