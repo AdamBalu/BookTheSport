@@ -163,6 +163,7 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 - [ ] The camera asks for permission. On a phone or tablet it needs https; without it the screen says so and the search still works.
 - [ ] **A scan:** show a booking's QR code from "Moje rezervace" (as `test-customer`) to the camera. The result appears at once with "Kód načten". Holding the code there changes nothing. A different code replaces a result you didn't act on.
 - [ ] **A USB scanner at the desk:** with one set to the keyboard layout of the computer, or by pasting a booking's code anywhere on the page, the result appears at once with "Kód načten", wherever the cursor is, and the search stays empty. The same code again within 3 s does nothing. Typing a name still searches.
+- [ ] **A USB scanner on the wrong layout:** with a scanner set to US on a computer with the Czech keyboard, a scan still opens the result with "Kód načten" and the search stays empty, though the code's digits come out as `ěščřž…`. This is checked only with simulated key presses so far, so try it on a real scanner.
 - [ ] **Without a code:** search by name or phone in "Bez kódu: jméno nebo telefon…". The list narrows to that customer's bookings today, with a chip to clear. Or pick anyone from the list of arrivals in the next hour.
 - [ ] **The seeded cases:**
   - Jana Nováková: "Není co řešit" with "Studenti: platné do …".

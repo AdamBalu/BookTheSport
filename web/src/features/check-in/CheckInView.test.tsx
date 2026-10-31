@@ -587,6 +587,120 @@ describe('the check-in screen', () => {
       expect(lookups).toEqual([])
     })
 
+    describe('set to a US layout on a Czech computer', () => {
+      const TOKEN = 'aYz01-_23456789bcdefghijklmnopqrstuvwxABCDE'
+      const CZECH_FOR_US: Record<string, string> = {
+        '1': '+',
+        '2': 'ě',
+        '3': 'š',
+        '4': 'č',
+        '5': 'ř',
+        '6': 'ž',
+        '7': 'ý',
+        '8': 'á',
+        '9': 'í',
+        '0': 'é',
+        '-': '=',
+        _: '%',
+        y: 'z',
+        z: 'y',
+        Y: 'Z',
+        Z: 'Y',
+      }
+      const CZECH_KEYS = [
+        ...Object.entries({
+          '+': 'Digit1',
+          ě: 'Digit2',
+          š: 'Digit3',
+          č: 'Digit4',
+          ř: 'Digit5',
+          ž: 'Digit6',
+          ý: 'Digit7',
+          á: 'Digit8',
+          í: 'Digit9',
+          é: 'Digit0',
+          '=': 'Minus',
+          '%': 'Minus',
+          z: 'KeyY',
+          y: 'KeyZ',
+          Z: 'KeyY',
+          Y: 'KeyZ',
+          Š: 'Digit3',
+          ť: 'KeyT',
+          Shift: 'ShiftLeft',
+          Enter: 'Enter',
+        }).map(([key, code]) => ({ key, code })),
+        ...Array.from('abcdefghijklmnopqrstuvwx').map((key) => ({ key, code: `Key${key.toUpperCase()}` })),
+        ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWX').map((key) => ({ key, code: `Key${key}` })),
+      ]
+      const onCzechKeys = Array.from(TOKEN)
+        .map((char) => {
+          const key = CZECH_FOR_US[char] ?? char
+          return /[A-Z_]/.test(char) ? `{Shift>}${key}{/Shift}` : key
+        })
+        .join('')
+
+      const setUp = () => {
+        const lookups: LookupBody[] = []
+        const queries: string[] = []
+        server.use(
+          noArrivals,
+          lookupHandler(() => checkInView(), lookups),
+          searchHandler(undefined, (q) => queries.push(q)),
+        )
+        renderScreen()
+        return { lookups, queries, user: userEvent.setup({ delay: null, keyboardMap: CZECH_KEYS }) }
+      }
+
+      const searchWouldHaveStarted = () =>
+        act(async () => {
+          await new Promise((resolve) => {
+            window.setTimeout(resolve, 300)
+          })
+        })
+
+      it('reads the code from the physical keys, with its Enter: no search', async () => {
+        const { lookups, queries, user } = setUp()
+        await user.click(searchField())
+        await user.keyboard(`${onCzechKeys}{Enter}`)
+        await checkInButton()
+        expect(lookups).toEqual([{ qr: TOKEN }])
+        expect(searchField()).toHaveValue('')
+        await searchWouldHaveStarted()
+        expect(queries).toEqual([])
+      })
+
+      it('reads the code from the physical keys, with no Enter: no search', async () => {
+        const { lookups, queries, user } = setUp()
+        await user.click(searchField())
+        await user.keyboard(onCzechKeys)
+        await checkInButton()
+        expect(lookups).toEqual([{ qr: TOKEN }])
+        expect(searchField()).toHaveValue('')
+        await searchWouldHaveStarted()
+        expect(queries).toEqual([])
+      })
+
+      it('trusts the characters when they have the shape, though the keys have it too', async () => {
+        const typedRight = `yz${'a'.repeat(41)}`
+        const { lookups, user } = setUp()
+        await user.keyboard(`${typedRight}{Enter}`)
+        await checkInButton()
+        expect(lookups).toEqual([{ qr: typedRight }])
+      })
+
+      it('still searches a name typed fast, diacritics included', async () => {
+        const { lookups, queries, user } = setUp()
+        await user.click(searchField())
+        await user.keyboard('Šťastný')
+        await waitFor(() => {
+          expect(queries).toContain('Šťastný')
+        })
+        expect(searchField()).toHaveValue('Šťastný')
+        expect(lookups).toEqual([])
+      })
+    })
+
     it('ignores a repeat of the same code for 3 s, then reads it again', async () => {
       const lookups: LookupBody[] = []
       server.use(

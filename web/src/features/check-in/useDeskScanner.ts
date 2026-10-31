@@ -11,6 +11,16 @@ const TRAILING_ENTER_MS = 500
 
 const isCode = (text: string) => checkInLookupBodyQrRegExp.test(text)
 
+// What a US layout types on this physical key; anything else cannot be part of a code. A scanner set to US sends these
+// keys whatever the computer's layout makes of them: on a Czech one the digits come out as ěščřž and y and z swap.
+const onUsLayout = ({ code, shiftKey }: KeyboardEvent) => {
+  if (code === 'Minus') return shiftKey ? '_' : '-'
+  const letter = /^Key([A-Z])$/.exec(code)?.[1]
+  if (letter) return shiftKey ? letter : letter.toLowerCase()
+  const digit = /^Digit([0-9])$/.exec(code)?.[1]
+  return digit && !shiftKey ? digit : ' '
+}
+
 const inDialog = () => Boolean(document.activeElement?.closest(`.${dialogClasses.root}`))
 
 type DeskScannerOptions = {
@@ -24,7 +34,8 @@ type DeskScannerOptions = {
 // A USB scanner at the desk (keyboard wedge) types the code into whatever has the focus, usually with an Enter after it,
 // so the keys are read before anything on the page gets them. Its Enter never reaches the focused button or row, which
 // may belong to the booking before. Under an open dialog a code acts on nothing. A name typed in the search never has
-// the code's shape, and a code typed slowly or pasted counts with its Enter or at once.
+// the code's shape, and a code typed slowly or pasted counts with its Enter or at once. A burst is read twice, by its
+// characters and by its physical keys; the characters win when they have the shape.
 export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) => {
   const pass = useRepeatGuard()
   const read = useEffectEvent((code: string) => {
@@ -34,10 +45,16 @@ export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) =
   })
 
   useEffect(() => {
-    let burst = ''
+    let byKey = ''
+    let byCode = ''
     let lastKeyAt = 0
     let readAt: number | null = null
     let idle: number | undefined
+
+    const forgetBurst = () => {
+      byKey = ''
+      byCode = ''
+    }
 
     const swallow = (event: Event) => {
       event.preventDefault()
@@ -46,9 +63,9 @@ export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) =
 
     const onEnter = (event: KeyboardEvent) => {
       const typed = event.target instanceof HTMLInputElement && !inDialog() ? event.target.value.trim() : ''
-      const code = isCode(burst) ? burst : typed
+      const code = [byKey, byCode].find(isCode) ?? typed
       const trailing = readAt !== null && event.timeStamp - readAt <= TRAILING_ENTER_MS
-      burst = ''
+      forgetBurst()
       readAt = null
       if (isCode(code)) {
         swallow(event)
@@ -64,16 +81,17 @@ export const useDeskScanner = ({ paused, onRead, onCode }: DeskScannerOptions) =
       }
       if (event.key === 'Shift') return
       if (event.key.length !== 1 || event.ctrlKey || event.metaKey) {
-        burst = ''
+        forgetBurst()
         return
       }
-      if (event.timeStamp - lastKeyAt > BURST_GAP_MS) burst = ''
-      burst += event.key
+      if (event.timeStamp - lastKeyAt > BURST_GAP_MS) forgetBurst()
+      byKey += event.key
+      byCode += onUsLayout(event)
       lastKeyAt = event.timeStamp
-      if (!isCode(burst)) return
-      const code = burst
+      const code = [byKey, byCode].find(isCode)
+      if (code === undefined) return
       idle = window.setTimeout(() => {
-        burst = ''
+        forgetBurst()
         readAt = lastKeyAt
         read(code)
       }, BURST_GAP_MS)
