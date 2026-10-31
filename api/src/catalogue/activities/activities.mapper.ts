@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
 
-import { Activity, BookingPickMode, CourtSurface, Prisma } from '../../../generated/prisma'
+import { Activity, BookingPickMode, CourtSurface, PaymentMethod, Prisma } from '../../../generated/prisma'
 import { SURFACES } from '../resources/resources.mapper'
 import { Season } from '../resources/season'
 import { ActivityDto, CreateActivityDto, UpdateActivityDto } from './activities.dto'
-import { BookingPickModeEnum } from './activities.enum'
+import { BookingPickModeEnum, PaymentMethodEnum } from './activities.enum'
 
 /** What the list and the detail derive from the activity's non-archived resources (design §4). */
 export interface ActivityExtra {
@@ -26,6 +26,8 @@ export type ActivitySettings = Pick<
   | 'defaultPickMode'
   | 'calendarModeEnabled'
   | 'timeSlotsModeEnabled'
+  | 'bookable'
+  | 'paymentMethods'
 >
 
 interface ActivityCreateExtra {
@@ -50,6 +52,18 @@ const BOOKING_PICK_MODES: Record<BookingPickModeEnum, BookingPickMode> = {
   [BookingPickModeEnum.TIME_SLOTS]: BookingPickMode.time_slots,
 }
 
+const PAYMENT_METHODS: Record<PaymentMethod, PaymentMethodEnum> = {
+  [PaymentMethod.gateway]: PaymentMethodEnum.GATEWAY,
+  [PaymentMethod.credit]: PaymentMethodEnum.CREDIT,
+  [PaymentMethod.pass]: PaymentMethodEnum.PASS,
+  [PaymentMethod.voucher]: PaymentMethodEnum.VOUCHER,
+  [PaymentMethod.benefit_card]: PaymentMethodEnum.BENEFIT_CARD,
+}
+
+/** In enum order, so the same set is the same value whatever order a client sent. */
+const methodsFromDto = (methods: PaymentMethodEnum[]): PaymentMethod[] =>
+  Object.values(PaymentMethod).filter((method) => methods.includes(PAYMENT_METHODS[method]))
+
 const ascending = (values: number[]): number[] => [...values].sort((a, b) => a - b)
 
 @Injectable()
@@ -67,6 +81,8 @@ export class ActivitiesMapper {
       defaultPickMode: PICK_MODES[activity.defaultPickMode],
       calendarModeEnabled: activity.calendarModeEnabled,
       timeSlotsModeEnabled: activity.timeSlotsModeEnabled,
+      bookable: activity.bookable,
+      paymentMethods: activity.paymentMethods.map((method) => PAYMENT_METHODS[method]),
       archivedAt: activity.archivedAt,
       resourceCount: extra.resourceCount,
       surfaces: extra.surfaces.map((surface) => SURFACES[surface]),
@@ -109,6 +125,8 @@ export class ActivitiesMapper {
         dto.defaultPickMode === undefined ? activity.defaultPickMode : BOOKING_PICK_MODES[dto.defaultPickMode],
       calendarModeEnabled: dto.calendarModeEnabled ?? activity.calendarModeEnabled,
       timeSlotsModeEnabled: dto.timeSlotsModeEnabled ?? activity.timeSlotsModeEnabled,
+      bookable: dto.bookable ?? activity.bookable,
+      paymentMethods: dto.paymentMethods === undefined ? activity.paymentMethods : methodsFromDto(dto.paymentMethods),
     }
   }
 }

@@ -50,6 +50,8 @@ const activity = (n: number, name: string, fields: Partial<ActivityRow> = {}): A
   defaultPickMode: 'calendar',
   calendarModeEnabled: true,
   timeSlotsModeEnabled: true,
+  bookable: true,
+  paymentMethods: ['gateway', 'credit', 'pass', 'voucher'],
   archivedAt: null,
   ...fields,
 })

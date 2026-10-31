@@ -11033,6 +11033,530 @@
         ]
       }
     },
+    "/products": {
+      "get": {
+        "operationId": "Products_getAll",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ProductKind"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "operationId": "Products_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/products/{productId}": {
+      "patch": {
+        "operationId": "Products_update",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/products/{productId}/items": {
+      "put": {
+        "operationId": "Products_replaceItems",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceProductItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/products/{productId}/archive": {
+      "post": {
+        "operationId": "Products_archive",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/products/{productId}/restore": {
+      "post": {
+        "operationId": "Products_restore",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/discount-codes": {
+      "get": {
+        "operationId": "DiscountCodes_getAll",
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiscountCodeDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "discount-codes"
+        ]
+      },
+      "post": {
+        "operationId": "DiscountCodes_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDiscountCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountCodeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "discount-codes"
+        ]
+      }
+    },
+    "/discount-codes/{discountCodeId}": {
+      "patch": {
+        "operationId": "DiscountCodes_update",
+        "parameters": [
+          {
+            "name": "discountCodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDiscountCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountCodeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "discount-codes"
+        ]
+      }
+    },
+    "/discount-codes/{discountCodeId}/archive": {
+      "post": {
+        "operationId": "DiscountCodes_archive",
+        "parameters": [
+          {
+            "name": "discountCodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountCodeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "discount-codes"
+        ]
+      }
+    },
     "/site": {
       "get": {
         "operationId": "Site_get",
@@ -11532,6 +12056,12 @@
           "CreditExpiryRestore.created",
           "CreditExpiryRestore.changed",
           "CreditExpiryRestore.deleted",
+          "Product.created",
+          "Product.changed",
+          "Product.deleted",
+          "DiscountCode.created",
+          "DiscountCode.changed",
+          "DiscountCode.deleted",
           "OpeningException.created",
           "OpeningException.changed",
           "OpeningException.deleted",
@@ -11933,7 +12463,10 @@
           "LIVE_PAYMENTS_DISABLED",
           "NOTHING_DUE",
           "PAYMENT_AMOUNT_MISMATCH",
-          "INVOICE_EXISTS"
+          "INVOICE_EXISTS",
+          "PRODUCT_INVALID",
+          "ACTIVITY_HAS_RESOURCES",
+          "ACTIVITY_NOT_BOOKABLE"
         ]
       },
       "ErrorDto": {
@@ -17714,6 +18247,16 @@
           "expectedVersion"
         ]
       },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": [
+          "gateway",
+          "credit",
+          "pass",
+          "voucher",
+          "benefit_card"
+        ]
+      },
       "SeasonDto": {
         "type": "object",
         "properties": {
@@ -17783,6 +18326,15 @@
           "timeSlotsModeEnabled": {
             "type": "boolean"
           },
+          "bookable": {
+            "type": "boolean"
+          },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
+          },
           "archivedAt": {
             "format": "date-time",
             "type": "string",
@@ -17819,6 +18371,8 @@
           "defaultPickMode",
           "calendarModeEnabled",
           "timeSlotsModeEnabled",
+          "bookable",
+          "paymentMethods",
           "archivedAt",
           "resourceCount",
           "surfaces",
@@ -17928,6 +18482,15 @@
           },
           "timeSlotsModeEnabled": {
             "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
           }
         }
       },
@@ -19505,7 +20068,8 @@
         "type": "string",
         "enum": [
           "manual",
-          "desk_verified"
+          "desk_verified",
+          "membership"
         ]
       },
       "CreateCustomerGroupDto": {
@@ -24890,6 +25454,477 @@
           "createdAt",
           "finishedAt"
         ]
+      },
+      "ProductKind": {
+        "type": "string",
+        "enum": [
+          "pass",
+          "membership",
+          "gift_voucher"
+        ]
+      },
+      "ProductStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "archived"
+        ]
+      },
+      "ProductItemDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string"
+          },
+          "activityName": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "number"
+          },
+          "minutesPerUse": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "activityId",
+          "activityName",
+          "uses",
+          "minutesPerUse"
+        ]
+      },
+      "ProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductStatus"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "number"
+          },
+          "vatRateBp": {
+            "type": "number"
+          },
+          "soldOnline": {
+            "type": "boolean"
+          },
+          "soldAtDesk": {
+            "type": "boolean"
+          },
+          "soldCount": {
+            "type": "number"
+          },
+          "validityMonths": {
+            "type": "number",
+            "enum": [
+              1,
+              3,
+              6,
+              12
+            ],
+            "nullable": true
+          },
+          "validUntilDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "periodMonths": {
+            "type": "number",
+            "enum": [
+              1,
+              12
+            ],
+            "nullable": true
+          },
+          "grantsGroupId": {
+            "type": "string",
+            "nullable": true
+          },
+          "horizonDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeTimeActivityId": {
+            "type": "string",
+            "nullable": true
+          },
+          "freeMinutesPerPeriod": {
+            "type": "number",
+            "nullable": true
+          },
+          "voucherValueMinor": {
+            "type": "number",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "name",
+          "priceMinor",
+          "vatRateBp",
+          "soldOnline",
+          "soldAtDesk",
+          "soldCount",
+          "validityMonths",
+          "validUntilDate",
+          "periodMonths",
+          "grantsGroupId",
+          "horizonDays",
+          "freeTimeActivityId",
+          "freeMinutesPerPeriod",
+          "voucherValueMinor",
+          "items"
+        ]
+      },
+      "ProductItemInputDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uses": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 999
+          }
+        },
+        "required": [
+          "activityId",
+          "uses"
+        ]
+      },
+      "CreateProductDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "priceMinor": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "vatRateBp": {
+            "type": "integer"
+          },
+          "soldOnline": {
+            "type": "boolean"
+          },
+          "soldAtDesk": {
+            "type": "boolean"
+          },
+          "items": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductItemInputDto"
+            }
+          },
+          "validityMonths": {
+            "type": "number",
+            "enum": [
+              1,
+              3,
+              6,
+              12
+            ]
+          },
+          "validUntilDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodMonths": {
+            "type": "number",
+            "enum": [
+              1,
+              12
+            ]
+          },
+          "grantsGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "horizonDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "freeTimeActivityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "freeMinutesPerPeriod": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "priceMinor",
+          "soldOnline",
+          "soldAtDesk"
+        ]
+      },
+      "UpdateProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "priceMinor": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "vatRateBp": {
+            "type": "integer"
+          },
+          "soldOnline": {
+            "type": "boolean"
+          },
+          "soldAtDesk": {
+            "type": "boolean"
+          },
+          "validityMonths": {
+            "type": "number",
+            "enum": [
+              1,
+              3,
+              6,
+              12
+            ],
+            "nullable": true
+          },
+          "validUntilDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "periodMonths": {
+            "type": "number",
+            "enum": [
+              1,
+              12
+            ]
+          },
+          "grantsGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "horizonDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365,
+            "nullable": true
+          },
+          "freeTimeActivityId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "freeMinutesPerPeriod": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true
+          }
+        }
+      },
+      "ReplaceProductItemsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductItemInputDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "DiscountKind": {
+        "type": "string",
+        "enum": [
+          "percent",
+          "amount"
+        ]
+      },
+      "DiscountCodeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountKind"
+              }
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "activityId": {
+            "type": "string",
+            "nullable": true
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "maxUses": {
+            "type": "number",
+            "nullable": true
+          },
+          "usedCount": {
+            "type": "number"
+          },
+          "maxUsesPerCustomer": {
+            "type": "number",
+            "nullable": true
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "value",
+          "activityId",
+          "activityName",
+          "validFrom",
+          "validTo",
+          "maxUses",
+          "usedCount",
+          "maxUsesPerCustomer",
+          "archivedAt"
+        ]
+      },
+      "CreateDiscountCodeDto": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,8}$"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountKind"
+              }
+            ]
+          },
+          "value": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxUses": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "maxUsesPerCustomer": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ]
+      },
+      "UpdateDiscountCodeDto": {
+        "type": "object",
+        "properties": {
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "maxUses": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000000,
+            "nullable": true
+          }
+        }
       },
       "ColourSuggestionDto": {
         "type": "object",

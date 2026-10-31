@@ -17,7 +17,11 @@ export const MONTHS_MIN = 1
 export const MONTHS_MAX = 60
 
 /** The join rules an admin creates; `automatic` is the default group's alone. */
-const CREATABLE_JOIN_RULES = [GroupJoinRuleEnum.MANUAL, GroupJoinRuleEnum.DESK_VERIFIED] as const
+const CREATABLE_JOIN_RULES = [
+  GroupJoinRuleEnum.MANUAL,
+  GroupJoinRuleEnum.DESK_VERIFIED,
+  GroupJoinRuleEnum.MEMBERSHIP,
+] as const
 
 /** `null` is validated as "explicitly none"; any other value must pass the rest. */
 const UnlessNull = () => ValidateIf((_dto, value) => value !== null)
@@ -26,7 +30,8 @@ export class CustomerGroupQueryDto extends IncludeArchivedQuery {}
 
 /**
  * A group's validity rule (XC-26): exactly its kind's parameter, the others null; `document` only for `desk_verified`;
- * `untilDate` today or later, `untilMmdd` a calendar day, `months` 1–60. Else 400 INVALID_GROUP_VALIDITY.
+ * `permanent` only for `membership`, whose product sets the dates; `untilDate` today or later, `untilMmdd` a calendar
+ * day, `months` 1–60. Else 400 INVALID_GROUP_VALIDITY.
  */
 export class GroupValidityDto {
   @ApiProperty({ enum: GroupValidityKindEnum, enumName: 'GroupValidityKind' })
@@ -113,7 +118,7 @@ export class CreateCustomerGroupDto {
 
   @ApiProperty({ enum: CREATABLE_JOIN_RULES, enumName: 'CreatableGroupJoinRule' })
   @IsIn(CREATABLE_JOIN_RULES)
-  joinRule: GroupJoinRuleEnum.MANUAL | GroupJoinRuleEnum.DESK_VERIFIED
+  joinRule: (typeof CREATABLE_JOIN_RULES)[number]
 
   @ApiProperty({ type: GroupValidityDto })
   @IsObject()

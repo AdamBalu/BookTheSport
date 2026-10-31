@@ -24,6 +24,8 @@ const AUDITED_FIELDS = [
   'defaultPickMode',
   'calendarModeEnabled',
   'timeSlotsModeEnabled',
+  'bookable',
+  'paymentMethods',
 ] as const satisfies readonly (keyof Activity)[]
 
 type AuditedActivity = Pick<Activity, (typeof AUDITED_FIELDS)[number]>
@@ -142,6 +144,7 @@ export class ActivitiesService {
     const settings = this.mapper.patchActivityFromDto(dto, activity)
     assertBookingLengths(settings)
     assertPickModes(settings)
+    if (activity.bookable && !settings.bookable) await this.assertNoResources(activity.id)
     const updated = await withNameRule(
       () =>
         this.txHost.tx.activity.update({
@@ -196,6 +199,20 @@ export class ActivitiesService {
       )
     })
     return this.get(activityId)
+  }
+
+  /** G-V12: a service that is not booked has no courts (passes design §2.1), so they go first. */
+  private async assertNoResources(activityId: string): Promise<void> {
+    const resources = await this.txHost.tx.resourceActivity.count({
+      where: { activityId, resource: { archivedAt: null } },
+    })
+    if (resources > 0) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.ACTIVITY_HAS_RESOURCES,
+        'The courts must be removed from the activity first.',
+      )
+    }
   }
 
   private findActivity(activityId: string): Promise<Activity> {

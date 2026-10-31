@@ -118,7 +118,7 @@ const isCalendarMmdd = (mmdd: number): boolean => {
 
 /**
  * Pricing design §2.1 / §4 (400 INVALID_GROUP_VALIDITY): exactly the kind's parameter; `document` only for
- * `desk_verified`; `untilDate` today or later (`today` null: not checked, for a rule the request leaves unchanged);
+ * `desk_verified`; `permanent` only for `membership`, whose product sets the dates (passes G-V12); `untilDate` today or later (`today` null: not checked, for a rule the request leaves unchanged);
  * `untilMmdd` a calendar day; `months` 1–60.
  */
 function assertValidRule(rule: GroupValidityRule, joinRule: GroupJoinRule, today: LocalDate | null): void {
@@ -133,6 +133,9 @@ function assertValidRule(rule: GroupValidityRule, joinRule: GroupJoinRule, today
   if (!exact) throw invalidValidity('The validity rule must state exactly the parameter of its kind.')
   if (rule.kind === GroupValidityKind.document && joinRule !== GroupJoinRule.desk_verified) {
     throw invalidValidity('Only a group verified at the desk can follow the document’s expiry.')
+  }
+  if (joinRule === GroupJoinRule.membership && rule.kind !== GroupValidityKind.permanent) {
+    throw invalidValidity('The membership sets how long its group lasts, so the group states no validity of its own.')
   }
   if (today !== null && rule.untilDate !== null && rule.untilDate < today) {
     throw invalidValidity('The validity end date must be today or later.')

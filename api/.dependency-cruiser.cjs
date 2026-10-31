@@ -449,10 +449,31 @@ module.exports = {
         'payments design §8: domain modules never reach the payments module; it calls them. The notifications cron module lists the mail source as its class file only (notifications §7.1).',
       severity: 'error',
       from: {
-        path: '^src/(sales|booking|benefit-cards|customer|customer-desk|notifications)/',
+        path: '^src/(sales|booking|benefit-cards|customer|customer-desk|notifications|products)/',
         pathNot: '^src/notifications/cron/notifications-cron\\.module\\.ts$',
       },
       to: { path: '^src/payments/' },
+    },
+    {
+      name: 'products-public-surface',
+      comment:
+        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate and the pure discount and voucher helpers are reachable. The merge step, the data step and the cron task join as their tasks land.',
+      severity: 'error',
+      from: { path: '^src/(?!products/)' },
+      to: {
+        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.service|codes/code-gate\\.service|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code)\\.ts$)',
+      },
+    },
+    {
+      name: 'products-not-to-domain',
+      comment:
+        'passes design §8.1, §11: the module never reaches booking, payments or the benefit cards: they call it. Of the customer desk and customer data it sees only the merge and data step ports.',
+      severity: 'error',
+      from: { path: '^src/products/' },
+      to: {
+        path: '^src/(booking|payments|benefit-cards|customer-desk|customer-data)/',
+        pathNot: '^src/(customer-desk/merge/profile-merge\\.port|customer-data/personal-data\\.port)\\.ts$',
+      },
     },
     {
       name: 'gateway-cipher-private',

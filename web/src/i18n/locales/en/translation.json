@@ -325,6 +325,9 @@
     "INTERRUPTED": "The job was interrupted, for example by a server restart. Try again.",
     "ARCHIVE_INVALID": "The backup is damaged or cannot be read.",
     "COUNTS_MISMATCH": "The restored data did not match the backup, so nothing was changed.",
+    "ACTIVITY_HAS_RESOURCES": "Remove the courts first.",
+    "ACTIVITY_NOT_BOOKABLE": "This service is not booked, so courts and discount codes do not apply to it.",
+    "PRODUCT_INVALID": "These details do not fit this product.",
     "ACTIVITY_NAME_TAKEN": "The centre already has a sport with this name.",
     "RESOURCE_NAME_TAKEN": "One of the chosen sports already has a court with this name.",
     "NUMBER_SERIES_INVALID": "A number pattern needs one {N…}, at most one {YYYY} and at most 32 characters: letters, digits and - _ . / . Two series cannot share a pattern.",
@@ -1140,7 +1143,8 @@
     "joinRule": {
       "automatic": "Every customer, automatically",
       "manual": "Manually",
-      "desk_verified": "Verified at reception"
+      "desk_verified": "Verified at reception",
+      "membership": "By membership"
     },
     "joinCaption": {
       "manual": "Assigned by an admin or reception",
@@ -2560,6 +2564,16 @@
         "created": "Invoice issued",
         "changed": "Document change",
         "deleted": "Document removal"
+      },
+      "Product": {
+        "created": "New product",
+        "changed": "Product changed",
+        "deleted": "Product deleted"
+      },
+      "DiscountCode": {
+        "created": "New discount code",
+        "changed": "Discount code changed",
+        "deleted": "Discount code deleted"
       },
       "DuePartWriteOff": {
         "created": "Debt written off",

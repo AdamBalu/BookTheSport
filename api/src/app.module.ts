@@ -24,6 +24,7 @@ import { PlatformModule } from './platform/platform.module'
 import { PricingModule } from './pricing/pricing.module'
 import { clsRootModule } from './prisma/cls-root'
 import { PrismaModule } from './prisma/prisma.module'
+import { ProductsModule } from './products/products.module'
 import { SalesModule } from './sales/sales.module'
 import { SiteModule } from './site/site.module'
 import { StaffModule } from './staff/staff.module'
@@ -55,6 +56,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     HealthModule,
     PlatformModule,
     PricingModule,
+    ProductsModule,
     SalesModule,
     SiteModule,
     StaffModule,

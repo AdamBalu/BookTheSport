@@ -126,7 +126,7 @@ export class CalendarService {
   /** `GET /reception/calendar/activities`: live activities with a live court, by sort order. */
   async getActivities(): Promise<ReceptionActivityDto[]> {
     const rows = await this.txHost.tx.activity.findMany({
-      where: { archivedAt: null, resources: { some: { resource: { archivedAt: null } } } },
+      where: { archivedAt: null, bookable: true, resources: { some: { resource: { archivedAt: null } } } },
       select: ACTIVITY_SELECT,
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       take: ACTIVITIES_MAX,
@@ -179,9 +179,12 @@ export class CalendarService {
     return datesBetween(monday, addDays(monday, WEEK_DAYS - 1))
   }
 
-  /** Unknown or foreign → 404 (XC-3); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the booking reads answer it. */
+  /** Unknown, foreign or not booked → 404 (XC-3); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the booking reads answer it. */
   private async activity(activityId: string): Promise<CalendarActivity> {
-    const row = await this.txHost.tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: ACTIVITY_SELECT })
+    const row = await this.txHost.tx.activity.findUniqueOrThrow({
+      where: { id: activityId, bookable: true },
+      select: ACTIVITY_SELECT,
+    })
     if (row.archivedAt)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, 'The activity is archived.')
     return activityOf(row)

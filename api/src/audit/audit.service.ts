@@ -61,6 +61,9 @@ export type AuditedEntity =
   | 'Refund'
   | 'BillingDocument'
   | 'DuePartWriteOff'
+  // passes (design §10): a product's fields, old and new; a code's ids, validity, limits and last 4, never the code.
+  | 'Product'
+  | 'DiscountCode'
 
 type AuditValues = Record<string, unknown>
 

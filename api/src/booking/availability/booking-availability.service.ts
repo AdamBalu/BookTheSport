@@ -283,11 +283,14 @@ export class BookingAvailabilityService {
   }
 
   /**
-   * One activity with its live courts; unknown or foreign → 404 (XC-3); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the
+   * One activity with its live courts; unknown, foreign or not booked → 404 (XC-3, passes design §2.1); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the
    * price check answers it.
    */
   private async activity(activityId: string): Promise<BookingActivity> {
-    const row = await this.txHost.tx.activity.findUniqueOrThrow({ where: { id: activityId }, select: ACTIVITY_SELECT })
+    const row = await this.txHost.tx.activity.findUniqueOrThrow({
+      where: { id: activityId, bookable: true },
+      select: ACTIVITY_SELECT,
+    })
     if (row.archivedAt)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, 'The activity is archived.')
     return activityOf(row)
@@ -295,7 +298,7 @@ export class BookingAvailabilityService {
 
   private async liveActivities(tx: TenantTx): Promise<BookingActivity[]> {
     const rows = await tx.activity.findMany({
-      where: { archivedAt: null, resources: { some: { resource: { archivedAt: null } } } },
+      where: { archivedAt: null, bookable: true, resources: { some: { resource: { archivedAt: null } } } },
       select: ACTIVITY_SELECT,
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       take: ACTIVITIES_MAX,

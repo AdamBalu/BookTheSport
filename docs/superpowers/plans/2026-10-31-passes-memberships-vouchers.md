@@ -316,6 +316,14 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V1: `passBalances` and `voucherBalances` read positive, what the holding still has, as `creditBalance` does. §8.4's "−balance of its account" is this figure. Neither subtracts live reservations: V5's `voucherAvailable` does.
 - V1: the builders take `valueMinor` from the caller. The last use's residual (§2.2) is V5's and V7's: when a draw leaves the whole pass at 0 uses, pass `passBalances` as the value. E18 does exactly that.
 - V1: a void's order entry names the charge part, so the refund after it nets to 0 on that part. `clearCentreLedger` also clears what sits on pass and voucher accounts, with or without an order; `beforeAccountWrite` plants a posting's race in a test.
+- V2: turning "Rezervuje se" off with live courts is 409 `ACTIVITY_HAS_RESOURCES`, as decided; web copy "Nejdřív odeberte kurty." The rule holds the other way too: a resource created for, linked to, or restored onto a non-bookable activity is 409 `ACTIVITY_NOT_BOOKABLE`, so "no resources" (§2.1) cannot be got round. An archived court does not block the switch, because the admin cannot see it; its restore is what refuses.
+- V2: a non-bookable activity answers 404 on `/booking/days`, `/day`, `/slots` and the reception calendar reads, and is filtered from `/booking/activities`, `/reception/calendar/activities` and the benefit providers' list. `GET /catalogue/activities` keeps it, because the admin edits it and the pass editor names it.
+- V2: a group with `joinRule membership` is created with `validity.kind = permanent`, and any other rule is 400 `INVALID_GROUP_VALIDITY`: the product sets the dates. `validity` stays required in the DTO, so the group dialog sends the permanent rule when "Členstvím" is chosen.
+- V2: `PATCH /products/:id` takes any subset. A new validity replaces the other form; `null` means none. The free time's two fields are saved together, since a half is 400 `PRODUCT_INVALID` (the CHECK needs both).
+- V2: an archived product is 409 `CATALOGUE_ITEM_ARCHIVED` on `PATCH` and `PUT items` ("Restore it first"); a restore is refused when a group or activity it names has been archived. `validUntilDate` must be today or later when it is set; an existing one that has passed does not block other edits.
+- V2: a code's rule is its own, one to one. `PATCH` moves `validTo` on both; archive sets `archivedAt` on both; both bump the code's `version`, so a confirmation that read an old limit loses. A `maxUses` below the uses so far is 400 `VALIDATION_FAILED` (the refused state of G-V3). So are a percent above 100 % and an end before the start, since §7 names no code for them.
+- V2: the random part is Crockford base32 (no I, L, O, U), as the voucher code in §2.4, drawn with `randomBytes` under the configuration lock and re-drawn on a clash.
+- V2: `soldCount` leaves out a membership's free-time passes (`membershipId` set), which are not sales.
 
 ### Deviations
 
@@ -330,12 +338,15 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V0: ERD Choices landed as 103–111, after credit's 98–102.
 - D1 and D3 drawn for the customer (G-V5, G-V8): fixed voucher rows, no example in the code field. DV3 leaves out the base frame's "Kredit" tile order: pass tiles first, then credit, then the gateway, per the fixed tender order.
 - D4 and D6 drawn (G-V9, G-V10). The design says "Prodat poukaz" is in the card's ⋯ menu "as drawn", but no frame had it; DV4 draws it there. The section's name stays "Permanentky a členství" as drawn.
+- V2 adds two `ErrorCode` values §7 does not list: `ACTIVITY_HAS_RESOURCES` (decided, G-V12) and `ACTIVITY_NOT_BOOKABLE`. `PaymentMethodEnum` mirrors all five database values, `benefit_card` included, so credit's C5 reuses it instead of adding its own.
+- V2 keeps a product's `name` in its audit values, against the plain reading of "never a code, a hash or a name" (§10, Global Constraints). §10's own Product row asks for the fields changed, old and new, and a product name is a catalogue label like an activity's or a group's, both of which are audited by name. A person's name is never there. The owner or the independent review can reverse this.
 
 ### Tradeoffs
 
 - V0 widens the `GroupJoinRule` enum in the four DTO enums that share its schema name, because their exhaustive maps do not compile otherwise, and re-dumps `openapi.json` (`membership`, `voucher` on `Tender`). `web` compiles unchanged. `CREATABLE_JOIN_RULES` is untouched, so no route can create such a group yet. The label `customerGroups.joinRule.membership` is V2's and W1's.
 - V0: `tenderPosting` throws on `voucher`, as it does on `credit`, until V5 gives it its posting.
 - V1: `product-postings` joins the pg suite, so its races and past-zero checks run for real; on PGlite those three race tests skip, through `onPg`, as `number-series` does.
+- V2: `GET /products` and `GET /discount-codes` have no cap or paging, as §7 specifies. A centre's catalogue is small and each row is made by hand.
 
 ### Open questions
 
@@ -345,3 +356,4 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - G-V11, for V8 and W4: G-P3 refuses a cancel without the Refund permission when money is due back. With a pass and fee 0, `walkRefund` is 0 and no money moves. Drawn as not refusing; V8 should confirm the permission check reads `walkRefund`, not the settled sum.
 - G-V9, for V10: the card's void needs to know whether a holding is refundable before showing "Vrátit a zrušit" only if we want to hide it. `HoldingPassDto` has no such flag, so it is drawn as a refusal in the dialog (HOLDING_NOT_REFUNDABLE) for an imported or empty one. The free-time pass is hidden using `fromMembership`.
 - Not in DV1–DV4: "Platby dne" and the payment drawer's new `voucher` method (`DailyPaymentsDto.byMethod`, §2.4). It reads as another row of G-P5 with the name "Poukaz", outside the drawer and "online". No plan task names the web change; W4 or the orchestrator should pick it up.
+- V2, for V4: nothing stops archiving a customer group or an activity that a live product names (a restore checks, an archive does not). Proposed: the sale refuses with `PRODUCT_NOT_ON_SALE`, rather than blocking the archive.

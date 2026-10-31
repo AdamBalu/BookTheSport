@@ -19,6 +19,14 @@ const ADD_THE_ROUTE = `Add each route to AUDITED_WRITES in ${THIS_FILE}, one lin
  * logged. A new route without a line fails this spec, and so does a line whose route is gone.
  */
 const AUDITED_WRITES: Record<string, LogDecision> = {
+  'POST /discount-codes': 'audit',
+  'PATCH /discount-codes/:discountCodeId': 'audit',
+  'POST /discount-codes/:discountCodeId/archive': 'audit',
+  'POST /products': 'audit',
+  'PATCH /products/:productId': 'audit',
+  'PUT /products/:productId/items': 'audit',
+  'POST /products/:productId/archive': 'audit',
+  'POST /products/:productId/restore': 'audit',
   'DELETE /customers/:customerId/block': 'audit',
   'DELETE /customers/:customerId/notes/:noteId': 'audit',
   'DELETE /opening-hours/exceptions/:exceptionId': 'audit',

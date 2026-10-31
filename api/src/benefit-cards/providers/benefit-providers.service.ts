@@ -75,7 +75,7 @@ export class BenefitProvidersService {
       include: { coverage: LIVE_COVERAGE },
     })
     const activities = await this.txHost.tx.activity.findMany({
-      where: { archivedAt: null },
+      where: { archivedAt: null, bookable: true },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true },
     })

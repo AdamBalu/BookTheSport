@@ -39,6 +39,12 @@ const WITH_ACTIVITIES = { activities: { select: { activityId: true } } } as cons
 const ORDER_BY: Prisma.ResourceOrderByWithRelationInput[] = [{ sortOrder: 'asc' }, { id: 'asc' }]
 
 const archivedActivity = () => itemArchived('An archived activity gets no new resources.')
+const notBookable = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.ACTIVITY_NOT_BOOKABLE,
+    'A service that is not booked gets no resources (passes design §2.1).',
+  )
 
 /** RES-1 / RES-2 / RES-3 / RES-8: the centre's courts and other resources (design §2.2, §5). */
 @Injectable()
@@ -81,6 +87,7 @@ export class ResourcesService {
     assertValidSeason(dto.season)
     const activities = await this.activities.findActivities(dto.activityIds)
     if (activities.some((activity) => activity.archivedAt !== null)) throw archivedActivity()
+    if (activities.some((activity) => !activity.bookable)) throw notBookable()
     await this.assertBelowLimit()
     await this.assertNameFree(dto.name, dto.activityIds, null)
     const centreId = this.scope.centreId()
@@ -120,6 +127,7 @@ export class ResourcesService {
       if (activities.some((activity) => added.includes(activity.id) && activity.archivedAt !== null)) {
         throw archivedActivity()
       }
+      if (activities.some((activity) => added.includes(activity.id) && !activity.bookable)) throw notBookable()
       // A live resource keeps serving at least one live activity (as a restore requires).
       if (resource.archivedAt === null && activities.every((activity) => activity.archivedAt !== null)) {
         throw itemArchived('A resource must serve at least one activity that is not archived.')
@@ -174,6 +182,7 @@ export class ResourcesService {
     if (activities.every((activity) => activity.archivedAt !== null)) {
       throw itemArchived('Every activity of this resource is archived.')
     }
+    if (activities.some((activity) => !activity.bookable)) throw notBookable()
     await this.assertBelowLimit()
     await this.assertNameFree(resource.name, activityIds, resource.id)
   }

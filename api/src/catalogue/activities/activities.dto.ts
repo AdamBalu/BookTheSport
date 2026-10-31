@@ -1,12 +1,23 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, Max, Min } from 'class-validator'
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsInt,
+  Max,
+  Min,
+} from 'class-validator'
 
 import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { CatalogueName, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
 import { SeasonDto } from '../resources/resources.dto'
 import { CourtSurfaceEnum } from '../resources/resources.enum'
-import { BookingPickModeEnum } from './activities.enum'
+import { BookingPickModeEnum, PaymentMethodEnum } from './activities.enum'
 
 /** Design §2.1 (RES-4): the slot, the bounds of a booking length and the customer horizon. */
 const SLOT_MINUTES = [15, 30, 60] as const
@@ -52,6 +63,14 @@ export class ActivityDto {
 
   @ApiProperty()
   timeSlotsModeEnabled: boolean
+
+  /** False: a service with no courts (sauna), left out of every picker and calendar, drawn from a pass at the desk. */
+  @ApiProperty()
+  bookable: boolean
+
+  /** BKG-3: `pass` offers nothing unless a product names the activity, `voucher` nothing without a code. */
+  @ApiProperty({ enum: PaymentMethodEnum, enumName: 'PaymentMethod', isArray: true })
+  paymentMethods: PaymentMethodEnum[]
 
   @ApiProperty({ type: Date, nullable: true })
   archivedAt: Date | null
@@ -138,4 +157,18 @@ export class UpdateActivityDto {
   @NotRequired()
   @IsBoolean()
   timeSlotsModeEnabled?: boolean
+
+  /** Off while the activity has courts: 409 ACTIVITY_HAS_RESOURCES. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  bookable?: boolean
+
+  /** The whole set; stored in enum order. */
+  @ApiProperty({ required: false, enum: PaymentMethodEnum, enumName: 'PaymentMethod', isArray: true })
+  @NotRequired()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(PaymentMethodEnum, { each: true })
+  paymentMethods?: PaymentMethodEnum[]
 }

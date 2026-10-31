@@ -193,6 +193,11 @@ export enum ErrorCodeEnum {
   NOTHING_DUE = 'NOTHING_DUE',
   PAYMENT_AMOUNT_MISMATCH = 'PAYMENT_AMOUNT_MISMATCH',
   INVOICE_EXISTS = 'INVOICE_EXISTS',
+  // passes design §7: a product's fields do not fit its kind.
+  PRODUCT_INVALID = 'PRODUCT_INVALID',
+  // passes G-V12: a service that is not booked has no courts, either way round.
+  ACTIVITY_HAS_RESOURCES = 'ACTIVITY_HAS_RESOURCES',
+  ACTIVITY_NOT_BOOKABLE = 'ACTIVITY_NOT_BOOKABLE',
 }
 
 export class ErrorDto {

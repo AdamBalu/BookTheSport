@@ -346,12 +346,14 @@ describe('CustomerGroupsController', () => {
         invalid([
           'name must be a string',
           'name must be longer than or equal to 1 characters',
-          `joinRule must be one of the following values: manual, desk_verified`,
+          `joinRule must be one of the following values: manual, desk_verified, membership`,
           'validity must be an object',
         ]),
       )
       const automatic = await create({ ...manualGroup('X'), joinRule: 'automatic' }).expect(400)
-      expect(automatic.body).toEqual(invalid(['joinRule must be one of the following values: manual, desk_verified']))
+      expect(automatic.body).toEqual(
+        invalid(['joinRule must be one of the following values: manual, desk_verified, membership']),
+      )
       const extra = { id: UNKNOWN_ID, centreId: JIH, isDefault: true, archivedAt: null, sortOrder: 0, memberCount: 9 }
       const foreign = await create({ ...manualGroup('X'), ...extra }).expect(400)
       expect(foreign.body).toEqual(invalid(Object.keys(extra).map((field) => `property ${field} should not exist`)))

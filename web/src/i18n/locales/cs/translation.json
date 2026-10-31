@@ -327,6 +327,9 @@
     "INTERRUPTED": "Úloha byla přerušena, například restartem serveru. Zkuste to znovu.",
     "ARCHIVE_INVALID": "Záloha je poškozená nebo ji nelze přečíst.",
     "COUNTS_MISMATCH": "Obnovená data neodpovídají záloze, proto jsme nic nezměnili.",
+    "ACTIVITY_HAS_RESOURCES": "Nejdřív odeberte kurty.",
+    "ACTIVITY_NOT_BOOKABLE": "Tato služba se nerezervuje, kurty ani slevové kódy k ní nepatří.",
+    "PRODUCT_INVALID": "Tato kombinace údajů se k produktu nehodí.",
     "ACTIVITY_NAME_TAKEN": "Sport s tímto názvem už v centru je.",
     "RESOURCE_NAME_TAKEN": "Kurt s tímto názvem už u některého z vybraných sportů je.",
     "NUMBER_SERIES_INVALID": "Šablona čísla potřebuje jedno {N…}, nejvýš jedno {YYYY} a nejvýš 32 znaků: písmena, číslice a - _ . / . Dvě řady nemůžou mít stejnou šablonu.",
@@ -1159,7 +1162,8 @@
     "joinRule": {
       "automatic": "Automaticky každý zákazník",
       "manual": "Ručně",
-      "desk_verified": "Ověření na recepci"
+      "desk_verified": "Ověření na recepci",
+      "membership": "Členstvím"
     },
     "joinCaption": {
       "manual": "Přiřazuje správce nebo recepce",
@@ -2644,6 +2648,16 @@
         "created": "Vystavení faktury",
         "changed": "Změna dokladu",
         "deleted": "Odstranění dokladu"
+      },
+      "Product": {
+        "created": "Nový produkt",
+        "changed": "Změna produktu",
+        "deleted": "Smazání produktu"
+      },
+      "DiscountCode": {
+        "created": "Nový slevový kód",
+        "changed": "Změna slevového kódu",
+        "deleted": "Smazání slevového kódu"
       },
       "DuePartWriteOff": {
         "created": "Odpis dluhu",
