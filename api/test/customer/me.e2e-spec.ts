@@ -90,6 +90,8 @@ describe('MeController', () => {
           marketingConsent: false,
           preferredPickMode: null,
           documentStatuses: [],
+          reminderEmails: true,
+          reminderLeadHours: 24,
         },
         claimableProfile: false,
         staff: null,
@@ -110,6 +112,8 @@ describe('MeController', () => {
         marketingConsent: false,
         preferredPickMode: null,
         documentStatuses: [],
+        reminderEmails: true,
+        reminderLeadHours: 24,
       })
     })
 
@@ -489,6 +493,8 @@ describe('MeController', () => {
         marketingConsent: true,
         preferredPickMode: null,
         documentStatuses: [],
+        reminderEmails: true,
+        reminderLeadHours: 24,
         claimed: false,
         deskProfileHint: false,
       })
@@ -558,6 +564,8 @@ describe('MeController', () => {
         marketingConsent: false,
         preferredPickMode: null,
         documentStatuses: [],
+        reminderEmails: true,
+        reminderLeadHours: 24,
         claimed: true,
         deskProfileHint: false,
       })
@@ -721,6 +729,53 @@ describe('MeController', () => {
       expect(wrong.body.details).toEqual([
         'preferredPickMode must be one of the following values: calendar, time_slots',
       ])
+    })
+
+    describe('reminders (notifications design §2.6, §4)', () => {
+      const profileRow = (centreId: string, id: string) =>
+        inCentre(db, centreId, (tx) =>
+          tx.customerProfile.findUniqueOrThrow({ where: { id }, select: { reminderEmails: true } }),
+        )
+
+      afterEach(async () => {
+        await db.customerProfile.updateMany({ data: { reminderEmails: true } })
+        await inCentre(db, CENTRE_IDS.jih, (tx) =>
+          tx.centreSettings.update({ where: { centreId: CENTRE_IDS.jih }, data: { reminderLeadHours: 24 } }),
+        )
+      })
+
+      it('turns off and on for this centre only; the answer and GET /me carry it, and another customer keeps theirs', async () => {
+        const header = getAuthHeader('test-customer')
+        const off = await api().patch(jih(PROFILE)).set(header).send({ reminderEmails: false }).expect(200)
+        expect(off.body).toEqual(expect.objectContaining({ reminderEmails: false, reminderLeadHours: 24 }))
+        const me = await api().get(jih(ME_PATH)).set(header).expect(200)
+        expect(me.body.profile.reminderEmails).toBe(false)
+        expect((await api().get(sever(ME_PATH)).set(header).expect(200)).body.profile.reminderEmails).toBe(true)
+        expect(await profileRow(CENTRE_IDS.sever, SEVER_CUSTOMER_PROFILE)).toEqual({ reminderEmails: true })
+        expect(await profileRow(CENTRE_IDS.jih, WALK_IN_PROFILE)).toEqual({ reminderEmails: true })
+        const kept = await api().patch(jih(PROFILE)).set(header).send({ language: 'cs' }).expect(200)
+        expect(kept.body.reminderEmails).toBe(false)
+        const on = await api().patch(jih(PROFILE)).set(header).send({ reminderEmails: true }).expect(200)
+        expect(on.body.reminderEmails).toBe(true)
+      })
+
+      it('answers the centre’s current lead, 0 when the centre sends none', async () => {
+        const header = getAuthHeader('test-customer')
+        await inCentre(db, CENTRE_IDS.jih, (tx) =>
+          tx.centreSettings.update({ where: { centreId: CENTRE_IDS.jih }, data: { reminderLeadHours: 0 } }),
+        )
+        const me = await api().get(jih(ME_PATH)).set(header).expect(200)
+        expect(me.body.profile.reminderLeadHours).toBe(0)
+        expect((await api().get(sever(ME_PATH)).set(header).expect(200)).body.profile.reminderLeadHours).toBe(24)
+      })
+
+      it('400 on a toggle that is no boolean and on the centre’s lead, which a customer never writes', async () => {
+        const header = getAuthHeader('test-customer')
+        const wrong = await api().patch(jih(PROFILE)).set(header).send({ reminderEmails: 'no' }).expect(400)
+        expect(wrong.body.details).toEqual(['reminderEmails must be a boolean value'])
+        const lead = await api().patch(jih(PROFILE)).set(header).send({ reminderLeadHours: 1 }).expect(400)
+        expect(lead.body.details).toEqual(['property reminderLeadHours should not exist'])
+      })
     })
 
     it('rejects invalid values and unknown properties', async () => {

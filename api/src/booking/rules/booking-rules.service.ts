@@ -30,6 +30,7 @@ const SETTINGS_FIELDS = [
   'maxCourtsAtOnce',
   'checkInMode',
   'selfCheckInEnabled',
+  'reminderLeadHours',
 ] as const satisfies readonly (keyof BookingSettingsFields)[]
 
 /** The pay-later flag of the live items, by sort order (archived ones keep theirs for a restore). */

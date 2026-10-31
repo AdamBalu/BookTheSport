@@ -23,10 +23,11 @@ export type ProfileWithSelf = CustomerProfile & {
   groupMemberships: DocumentMembershipRow[]
 }
 
-/** The moment a profile is read at, for its document statuses: the instant and the centre's local date. */
+/** What a profile is read with: the moment, for its document statuses, and the centre's reminder lead. */
 export interface ProfileExtra {
   now: Date
   today: LocalDate
+  reminderLeadHours: number
 }
 interface MeExtra extends ProfileExtra {
   actor: ActorContext
@@ -72,6 +73,8 @@ export class MeMapper {
       marketingConsent: profile.consents[0]?.granted ?? false,
       preferredPickMode: profile.preferredPickMode === null ? null : PICK_MODES[profile.preferredPickMode],
       documentStatuses: documentStatuses(profile.groupMemberships, extra.today, extra.now),
+      reminderEmails: profile.reminderEmails,
+      reminderLeadHours: extra.reminderLeadHours,
     }
   }
 
@@ -88,6 +91,8 @@ export class MeMapper {
       marketingConsent: dto.marketingConsent,
       preferredPickMode: dto.preferredPickMode,
       documentStatuses: dto.documentStatuses,
+      reminderEmails: dto.reminderEmails,
+      reminderLeadHours: dto.reminderLeadHours,
       claimed: extra.claimed,
       deskProfileHint: extra.deskProfileHint,
     }

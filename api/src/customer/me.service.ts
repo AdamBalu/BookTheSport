@@ -102,7 +102,7 @@ export class MeService {
       await this.recordStaffSignIn(actor.staff.staffMemberId, user.authTime, accountId)
     const claimableProfile = !profile && (await this.findClaimable(user)) !== null
     const current = profile ? await this.findOwnProfile(accountId) : null
-    return this.mapper.mapMeToDto(account, current, { ...this.readAt(), actor, claimableProfile })
+    return this.mapper.mapMeToDto(account, current, { ...(await this.readAt()), actor, claimableProfile })
   }
 
   /**
@@ -164,7 +164,7 @@ export class MeService {
       include: PROFILE_INCLUDE,
     })
     return this.mapper.mapProfileCreatedToDto(profile, {
-      ...this.readAt(),
+      ...(await this.readAt()),
       claimed: claimable !== null,
       deskProfileHint,
     })
@@ -189,6 +189,7 @@ export class MeService {
         ...(body.preferredPickMode === undefined
           ? {}
           : { preferredPickMode: body.preferredPickMode === null ? null : PICK_MODES[body.preferredPickMode] }),
+        ...(body.reminderEmails === undefined ? {} : { reminderEmails: body.reminderEmails }),
         updatedBy: accountId,
       },
     })
@@ -206,7 +207,7 @@ export class MeService {
       where: { id: profile.id },
       include: PROFILE_INCLUDE,
     })
-    return this.mapper.mapProfileToDto(updated, this.readAt())
+    return this.mapper.mapProfileToDto(updated, await this.readAt())
   }
 
   async setMarketingConsent(user: AuthenticatedUser, granted: boolean): Promise<void> {
@@ -220,9 +221,14 @@ export class MeService {
     return centre
   }
 
-  private readAt(): ProfileExtra {
+  private async readAt(): Promise<ProfileExtra> {
+    const centre = this.centre()
     const now = new Date()
-    return { now, today: todayIn(this.centre().timezone, now) }
+    const { reminderLeadHours } = await this.txHost.tx.centreSettings.findUniqueOrThrow({
+      where: { centreId: centre.id },
+      select: { reminderLeadHours: true },
+    })
+    return { now, today: todayIn(centre.timezone, now), reminderLeadHours }
   }
 
   private findOwnProfile(userAccountId: string): Promise<ProfileWithSelf | null> {

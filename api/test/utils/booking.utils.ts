@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import { BookingStatus, Currency } from '../../generated/prisma'
+import { BookingOrigin, BookingStatus, Currency } from '../../generated/prisma'
 import { instantAt, LocalDate } from '../../src/catalogue/availability/local-time'
 import { OwnerTx } from './centre.utils'
 
@@ -24,6 +24,8 @@ export interface OwnerBookingInput {
   currency?: Currency
   /** Another court of this order (design §18.5); a new order when absent. */
   orderId?: string
+  origin?: BookingOrigin
+  createdAt?: Date
 }
 
 /**
@@ -56,6 +58,8 @@ export async function ownerBooking(
       endsAt: input.endsAt,
       holdExpiresAt: input.holdExpiresAt ?? null,
       qrToken: randomBytes(32).toString('base64url'),
+      ...(input.origin === undefined ? {} : { origin: input.origin }),
+      ...(input.createdAt === undefined ? {} : { createdAt: input.createdAt }),
     },
     select: { id: true },
   })

@@ -11138,6 +11138,11 @@
           },
           "checkIn": {
             "$ref": "#/components/schemas/BookingRulesCheckInDto"
+          },
+          "reminderLeadHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 168
           }
         },
         "required": [
@@ -11147,7 +11152,8 @@
           "cancellation",
           "lateCancel",
           "courtLimit",
-          "checkIn"
+          "checkIn",
+          "reminderLeadHours"
         ]
       },
       "SavePayLaterDto": {
@@ -11365,6 +11371,11 @@
           },
           "checkIn": {
             "$ref": "#/components/schemas/SaveCheckInDto"
+          },
+          "reminderLeadHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 168
           }
         },
         "required": [
@@ -15264,6 +15275,13 @@
             "items": {
               "$ref": "#/components/schemas/MyDocumentStatusDto"
             }
+          },
+          "reminderEmails": {
+            "type": "boolean"
+          },
+          "reminderLeadHours": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -15276,7 +15294,9 @@
           "language",
           "marketingConsent",
           "preferredPickMode",
-          "documentStatuses"
+          "documentStatuses",
+          "reminderEmails",
+          "reminderLeadHours"
         ]
       },
       "StaffRole": {
@@ -15474,6 +15494,13 @@
               "$ref": "#/components/schemas/MyDocumentStatusDto"
             }
           },
+          "reminderEmails": {
+            "type": "boolean"
+          },
+          "reminderLeadHours": {
+            "type": "integer",
+            "minimum": 0
+          },
           "claimed": {
             "type": "boolean"
           },
@@ -15492,6 +15519,8 @@
           "marketingConsent",
           "preferredPickMode",
           "documentStatuses",
+          "reminderEmails",
+          "reminderLeadHours",
           "claimed",
           "deskProfileHint"
         ]
@@ -15528,6 +15557,9 @@
                 "$ref": "#/components/schemas/BookingPickMode"
               }
             ]
+          },
+          "reminderEmails": {
+            "type": "boolean"
           }
         }
       },

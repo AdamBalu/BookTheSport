@@ -37,6 +37,8 @@ const TIERS_MAX = 10
 const BEFORE_START_MAX = 10_000
 const PAY_LATER_IDS_MAX = 50
 const COURT_LIMIT_GROUPS_MAX = 50
+/** Notifications design §2.6 (the `centre_settings_reminder_lead` CHECK): 0 turns reminders off. */
+const REMINDER_LEAD_HOURS_MAX = 168
 
 const lowerCase = (value: unknown): unknown => (typeof value === 'string' ? value.toLowerCase() : value)
 
@@ -210,6 +212,10 @@ export class BookingRulesDto {
 
   @ApiProperty({ type: BookingRulesCheckInDto })
   checkIn: BookingRulesCheckInDto
+
+  /** NOT-1: hours before the start that the reminder e-mail goes out; 0: no reminders. */
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: REMINDER_LEAD_HOURS_MAX })
+  reminderLeadHours: number
 }
 
 /** A tier to save; thresholds must be distinct after normalisation to minutes (400 INVALID_CANCELLATION_TIERS). */
@@ -390,4 +396,12 @@ export class SaveBookingRulesDto {
   @ValidateNested()
   @Type(() => SaveCheckInDto)
   checkIn?: SaveCheckInDto
+
+  /** Notifications design §4. Optional: absent leaves the reminder lead unchanged; 0 turns reminders off. */
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: REMINDER_LEAD_HOURS_MAX, required: false })
+  @NotRequired()
+  @IsInt()
+  @Min(0)
+  @Max(REMINDER_LEAD_HOURS_MAX)
+  reminderLeadHours?: number
 }

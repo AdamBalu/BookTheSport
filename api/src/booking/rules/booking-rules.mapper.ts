@@ -26,6 +26,7 @@ export type BookingSettingsFields = Pick<
   | 'maxCourtsAtOnce'
   | 'checkInMode'
   | 'selfCheckInEnabled'
+  | 'reminderLeadHours'
 >
 
 export type PolicyWithTiers = CancellationPolicy & { tiers: CancellationTier[] }
@@ -156,6 +157,7 @@ export class BookingRulesMapper {
         selfCheckIn: settings.selfCheckInEnabled,
         kiosks: extra.kiosks,
       },
+      reminderLeadHours: settings.reminderLeadHours,
     }
   }
 
@@ -199,7 +201,7 @@ export class BookingRulesMapper {
     }
   }
 
-  /** The saved form's settings; an absent `courtLimit` or `checkIn` keeps the current values of its fields. */
+  /** The saved form's settings; an absent `courtLimit`, `checkIn` or `reminderLeadHours` keeps the current values of its fields. */
   createBookingSettingsFromDto(dto: SaveBookingRulesDto, extra: BookingSettingsFields): BookingSettingsFields {
     return {
       holdMinutes: dto.holdMinutes,
@@ -209,6 +211,7 @@ export class BookingRulesMapper {
       maxCourtsAtOnce: dto.courtLimit?.centre ?? extra.maxCourtsAtOnce,
       checkInMode: dto.checkIn ? CHECK_IN_MODES_OF_DTO[dto.checkIn.mode] : extra.checkInMode,
       selfCheckInEnabled: dto.checkIn?.selfCheckIn ?? extra.selfCheckInEnabled,
+      reminderLeadHours: dto.reminderLeadHours ?? extra.reminderLeadHours,
     }
   }
 

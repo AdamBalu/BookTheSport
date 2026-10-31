@@ -700,6 +700,53 @@ describe('MergeController', () => {
       await walkIn('tomas.old@example.cz').expect(201)
     })
 
+    it('writes the survivor’s language on the pending e-mails it moves; a sent row and the survivor’s toggle stay', async () => {
+      const { survivor, duplicate } = await deskPair()
+      const row = (status: OutboxStatus, key: string) =>
+        onJih((tx) =>
+          tx.notificationOutbox.create({
+            data: {
+              centreId: JIH,
+              recipientProfileId: duplicate,
+              kind: 'booking_reminder',
+              language: 'cs',
+              dedupeKey: `booking_reminder:${key}`,
+              status,
+              sentAt: status === OutboxStatus.sent ? new Date(AT) : null,
+              payload: { orderId: key },
+              sendAfter: new Date(AT),
+            },
+            select: { id: true },
+          }),
+        )
+      const pending = await row(OutboxStatus.pending, randomUUID())
+      const sent = await row(OutboxStatus.sent, randomUUID())
+      await onJih(async (tx) => {
+        await tx.customerProfile.update({ where: { id: survivor }, data: { language: 'en' } })
+        await tx.customerProfile.update({ where: { id: duplicate }, data: { reminderEmails: false } })
+      })
+      await merge(survivor, duplicate).expect(200)
+      const after = await onJih(async (tx) => ({
+        pending: await tx.notificationOutbox.findUniqueOrThrow({
+          where: { id: pending.id },
+          select: { recipientProfileId: true, language: true, status: true },
+        }),
+        sent: await tx.notificationOutbox.findUniqueOrThrow({
+          where: { id: sent.id },
+          select: { recipientProfileId: true, language: true, status: true },
+        }),
+        survivor: await tx.customerProfile.findUniqueOrThrow({
+          where: { id: survivor },
+          select: { reminderEmails: true, language: true },
+        }),
+      }))
+      expect(after).toEqual({
+        pending: { recipientProfileId: survivor, language: 'en', status: OutboxStatus.pending },
+        sent: { recipientProfileId: duplicate, language: 'cs', status: OutboxStatus.sent },
+        survivor: { reminderEmails: true, language: 'en' },
+      })
+    })
+
     it('re-points live attendance to the survivor: a row the survivor already has and an undone row stay', async () => {
       const { survivor, duplicate } = await deskPair()
       const fx = await onJih(async (tx) => {

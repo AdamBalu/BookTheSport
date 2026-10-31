@@ -8,8 +8,10 @@ import { TenancyModule } from '../../tenancy/tenancy.module'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { CheckInReasonsModule } from '../check-in/check-in-reasons.module'
 import { BookingCompletionService } from '../completion/booking-completion.service'
+import { BookingReminders } from '../notifications/booking-reminders'
 import { BookingCompleteTask } from './booking-complete.task'
 import { BookingHoldsExpireTask } from './booking-holds-expire.task'
+import { BookingRemindersTask } from './booking-reminders.task'
 
 /**
  * The root module of the booking cron tasks (ADR draft F): booted by `runTask` instead of `AppModule`, like
@@ -26,6 +28,13 @@ import { BookingHoldsExpireTask } from './booking-holds-expire.task'
     TenancyModule,
     CheckInReasonsModule,
   ],
-  providers: [HoldExpiryService, BookingHoldsExpireTask, BookingCompletionService, BookingCompleteTask],
+  providers: [
+    HoldExpiryService,
+    BookingHoldsExpireTask,
+    BookingCompletionService,
+    BookingCompleteTask,
+    BookingReminders,
+    BookingRemindersTask,
+  ],
 })
 export class BookingCronModule {}

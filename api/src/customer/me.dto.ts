@@ -75,6 +75,14 @@ export class MyProfileDto {
   /** STU-2: one entry per desk-verified document group at this centre, in the groups' display order; may be empty. */
   @ApiProperty({ type: [MyDocumentStatusDto] })
   documentStatuses: MyDocumentStatusDto[]
+
+  /** NOT-1: the customer's reminder toggle at this centre. */
+  @ApiProperty()
+  reminderEmails: boolean
+
+  /** The centre's reminder lead, for the toggle's label; 0: the centre sends no reminders. */
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  reminderLeadHours: number
 }
 
 export class MyProfileCreatedDto extends MyProfileDto {
@@ -188,6 +196,12 @@ export class UpdateMyProfileDto {
   @ValidateIf((_dto: UpdateMyProfileDto, value: unknown) => value !== null)
   @IsEnum(PreferredPickModeEnum)
   preferredPickMode?: PreferredPickModeEnum | null
+
+  /** NOT-1: false turns off the reminder e-mails at this centre. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  reminderEmails?: boolean
 }
 
 export class MarketingConsentReqDto {

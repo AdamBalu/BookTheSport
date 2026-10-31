@@ -57,9 +57,14 @@ export class BookingProfileMerge implements ProfileMergeStep {
       where: { id: { in: await this.attendanceOf(tx, input) } },
       data: { personId: input.survivorPersonId, updatedBy },
     })
+    // Notifications design §7.4: a pending e-mail is written in the language of the profile that now receives it.
+    const { language } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: survivorId },
+      select: { language: true },
+    })
     await tx.notificationOutbox.updateMany({
       where: { recipientProfileId: duplicateId, status: OutboxStatus.pending },
-      data: { recipientProfileId: survivorId },
+      data: { recipientProfileId: survivorId, language },
     })
     return { bookings: bookings.count, orders: orders.count, watches: watches.count, attendance: attendance.count }
   }

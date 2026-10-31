@@ -92,6 +92,7 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T1: the watch key's version is a string in `dedupeIds` (`String(booking.version)`), as `booking_moved` does with its revision; `outboxRow` stays unchanged. A freed booking's `startsAt` and `endsAt` in the payload are ISO strings of the freed window. After an online confirm a booking's version is 1, so its first key ends in `:1`; a desk booking's ends in `:0`.
 - T1: `test/config/.env.test` points `SMTP_HOST` at `smtp.bookthesport.test`, which does not resolve, so a suite that forgets the fake sender fails instead of filling Mailpit. `SMTP_USER` and `SMTP_PASSWORD` treat an empty value as none, so `.example.env` can list them.
 - T6: the plain-text bodies keep the bare link on its own line, because `e2e/web/support/mailpit.ts` `actionLink` reads it from there. The theme also states `locales=cs,en`, as the login theme does. Invitations and every other Keycloak e-mail stay on the bundled copy through `parent=base` (checked: an `execute-actions-email` still renders).
+- T4: `alreadyTold` compares against the current lead, and each booking of an order is judged alone: one court made late does not cost the order's other court its reminder, and the row stays one per order and start. Only a booking's latest `moved` event counts. `reminderLeadHours` on `MyProfileDto` costs `/me` one extra read of `centre_settings` (in `MeService.readAt`), in the same tenant transaction.
 
 ### Deviations
 
@@ -101,10 +102,13 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T1: the mail config test is its own suite, `test/notifications/mail-config.e2e-spec.ts`. It validates `ConfigSchema` as boot does and reads `AppConfigService.mail`. The evidence ran on a throwaway database in the dev container, not the shared one, so other agents' trees keep working until the orchestrator migrates it.
 - T6: §2.7's "Pokud jste o to nežádali, e-mail ignorujte." is gendered, so the reset e-mail says "Pokud žádost nepochází od vás, e-mail ignorujte." (gender-neutral copy wins over the design's text, orchestrator decision 3). The en line matches it.
 - T6: no e2e spec changed. §11 expects the sign-up and reset specs to assert the subjects, but none does: they only read the action link. The evidence ran that same regex on the new e-mails and opened each link (verify returned to the app with `emailVerified` true, reset opened the new-password form).
+- T4: `BookingReminders.writeDue(tx, centre: { id; lead }, now)`, without §11's `timezone`: the sweep compares instants only, so nothing would read it.
+- T4: §11's evidence stops at the rows. `notifications-send` is T2 and T3 and was not on main, so the Czech and English e-mails in Mailpit are for T5 and QE. It ran on a throwaway database, because the seed has no Eva or John yet (T5): the Czech row is `test-customer` at jih (one booking moved into the window by SQL, there only), the English one `test-customer` at sever.
 
 ### Tradeoffs
 
 - T1: a move that shrinks a booking inside its old window frees two parts with one `<version>`, so a watch overlapping both gets one row, for the first part only (`skipDuplicates`). T3's truth rule then judges only that part: if it was rebooked and the other is free, the row ends `stale`. Rare (a desk move to a shorter time in the middle of the old one), and adding the window to the key would depart from §7.3.
+- T4: lowering the lead can start reminders for bookings the higher lead had skipped: a booking made 30 h before its start is "just booked" at lead 48 and due at lead 24 (seen in the evidence: 48 new rows on 48 → 24, 75 rows and 75 distinct keys). Correct by §2.6, and a start that already has a row never gets a second. A row older than 48 h or past the start is still the worker's to drop (§2.3).
 
 ### Open questions
 

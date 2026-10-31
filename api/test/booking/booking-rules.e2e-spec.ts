@@ -145,6 +145,7 @@ describe('BookingRulesController', () => {
     lateCancel: body.lateCancel,
     courtLimit: body.courtLimit,
     checkIn: DEFAULT_CHECK_IN,
+    reminderLeadHours: 24,
   })
 
   beforeAll(async () => {
@@ -182,6 +183,7 @@ describe('BookingRulesController', () => {
           maxCourtsAtOnce: 4,
           checkInMode: CheckInMode.when_needed,
           selfCheckInEnabled: false,
+          reminderLeadHours: 24,
         },
       })
       const centreId = JIH
@@ -881,6 +883,87 @@ describe('BookingRulesController', () => {
           tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH }, select: { checkInMode: true } }),
         )
         expect(stored.checkInMode).toBe('when_needed')
+      })
+    })
+
+    describe('reminder lead (notifications design §2.6, §4)', () => {
+      const withLead = (reminderLeadHours: unknown) => ({ ...DEFAULT_BODY, reminderLeadHours })
+      const storedLead = async () =>
+        (await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))).reminderLeadHours
+
+      it.each([0, 168])('accepts %i, answers it, stores it and audits the change', async (lead) => {
+        const res = await call('put', { body: withLead(lead) }).expect(200)
+        expect(res.body.reminderLeadHours).toBe(lead)
+        expect(await storedLead()).toBe(lead)
+        expect((await call('get', { identity: 'test-reception' }).expect(200)).body.reminderLeadHours).toBe(lead)
+        const settings = await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))
+        expect(await auditEntries()).toEqual([
+          {
+            actorAccountId: adminAccountId,
+            entityType: 'CentreSettings',
+            entityId: settings.id,
+            oldValues: { reminderLeadHours: 24 },
+            newValues: { reminderLeadHours: lead },
+          },
+        ])
+      })
+
+      it('keeps the lead when the form leaves it out, and audits nothing for the same value', async () => {
+        await call('put', { body: withLead(48) }).expect(200)
+        await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
+        const res = await call('put', { body: { ...DEFAULT_BODY, holdMinutes: 20 } }).expect(200)
+        expect(res.body.reminderLeadHours).toBe(48)
+        expect((await auditEntries()).map((entry) => entry.newValues)).toEqual([{ holdMinutes: 20 }])
+        await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
+        await call('put', { body: withLead(48) }).expect(200)
+        const again = await call('put', { body: { ...withLead(48), holdMinutes: 20 } }).expect(200)
+        expect(again.body.reminderLeadHours).toBe(48)
+        expect((await auditEntries()).map((entry) => entry.newValues)).toEqual([
+          { holdMinutes: 15 },
+          { holdMinutes: 20 },
+        ])
+      })
+
+      it.each([
+        [-1, ['reminderLeadHours must not be less than 0']],
+        [169, ['reminderLeadHours must not be greater than 168']],
+        [1.5, ['reminderLeadHours must be an integer number']],
+        [
+          '24',
+          [
+            'reminderLeadHours must not be greater than 168',
+            'reminderLeadHours must not be less than 0',
+            'reminderLeadHours must be an integer number',
+          ],
+        ],
+      ])('400 on %p, and nothing is written', async (lead, messages) => {
+        const res = await call('put', { body: withLead(lead) }).expect(400)
+        expect(res.body).toEqual(invalid(messages))
+        expect(await storedLead()).toBe(24)
+      })
+
+      it('400 on what the outbox owns: the whitelist holds', async () => {
+        const body = { ...DEFAULT_BODY, status: 'sent', attempts: 1, outcome: 'stale', sentAt: '2026-11-10T09:00:00Z' }
+        const res = await call('put', { body }).expect(400)
+        expect(res.body).toEqual(
+          invalid([
+            'property status should not exist',
+            'property attempts should not exist',
+            'property outcome should not exist',
+            'property sentAt should not exist',
+          ]),
+        )
+      })
+
+      it('reception reads the lead and may not save it; another centre keeps its own', async () => {
+        const reception = await call('put', { body: withLead(48), identity: 'test-reception' }).expect(403)
+        expect(reception.body.code).toBe('FORBIDDEN')
+        expect(await storedLead()).toBe(24)
+        await call('put', { body: withLead(48) }).expect(200)
+        const sever = await inCentre(db, CENTRE_IDS.sever, (tx) =>
+          tx.centreSettings.findUniqueOrThrow({ where: { centreId: CENTRE_IDS.sever } }),
+        )
+        expect(sever.reminderLeadHours).toBe(24)
       })
     })
 
