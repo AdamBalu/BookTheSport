@@ -202,9 +202,10 @@ export const shiftBooking = (id: string, startsAt: Date, endsAt: Date) => {
 }
 
 // One hour, on the nearest past day with nothing on Squash (a court is then certainly free there). Open past days
-// exist at any hour of the run, which makes it the time-independent way to a started booking.
+// exist at any hour of the run, which makes it the time-independent way to a started booking. Three days back at least:
+// the completion sweep closes a paid booking that ended in the last 48 h, and the dev loop runs it on the shared database.
 export const pastHour = async (client: CentreClient, hour: number) => {
-  for (let back = 2; back < 40; back += 1) {
+  for (let back = 3; back < 40; back += 1) {
     const day = await dayOf(client, addDays(centreToday(), -back))
     if (day.state === 'open' && day.bookings.length === 0) {
       const startsAt = new Date(slotAt(day, H(hour)))

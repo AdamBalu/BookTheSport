@@ -130,17 +130,11 @@ test('the now line and the faded past follow the server clock at any hour of the
 
 test('morning states carry their marks and theme tokens, light and dark (CAL-7, fidelity 4, 5, 8)', async ({
   page,
-  request,
 }) => {
-  const client = await centreClient(request, RECEPTION)
-  const today = centreToday()
-  const day = await dayOf(client, today)
-  const morning = day.bookings.filter((b) => b.status === 'confirmed_paid' && b.startMinute < H(12))
-  const [checked, noShow] = morning
-  if (!checked || !noShow) throw new Error('The seed writes the morning bookings at any hour')
-  // The seed writes these states only once the morning has passed; a status alone is enough for the look.
-  setStatus(checked.id, 'checked_in')
-  setStatus(noShow.id, 'no_show')
+  // By id (api/prisma/seed/reception.seed.ts, MORNING): the first court and the morning's own no-show. Their status now
+  // depends on the hour of the seed and on the completion sweep; a status alone is enough for the look.
+  setStatus('bec00000-0000-4000-8000-000000060000', 'checked_in')
+  setStatus('bec00000-0000-4000-8000-000000060002', 'no_show')
 
   await openCalendar(page, RECEPTION, { activity: SEED.squash })
   const grid = dayGrid(page)
