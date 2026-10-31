@@ -45,7 +45,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] "Přihlásit se" goes to the centre-styled Keycloak page. Try a wrong password, then the right one.
 - [ ] As `test-claimer`, signing in asks you to link the existing desk profile.
 - [ ] Profile shows name, phone and language, and editing saves with a toast. "← Domů" returns to the home page.
-- [ ] As `test-customer`, Profile shows "Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail exists, but the job that queues it doesn't run on this copy yet.
+- [ ] As `test-customer`, Profile shows "Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail goes out 14 days before a status ends.
 - [ ] Signing out, then opening `/profile`, goes back to sign-in.
 
 ### Staff area (`/admin`, as `test-centre-admin` with the app code)
@@ -254,7 +254,11 @@ Every e-mail lands in Mailpit, and none leaves this computer. It should appear w
 - [ ] **Moved:** as `test-reception` with the app code, move Eva's Padel booking in the calendar. "Rezervace přesunuta" shows "Nově" and "Původně", and its QR code is unchanged.
 - [ ] **Watch:** as `test-customer-trusted`, cancel the Squash evening two days from now. `test-customer-watch@example.com` gets an e-mail saying the time is free, and its link opens that day.
 
-Not automatic on this copy yet: "Rezervace vypršela" and the student status reminder. The jobs that queue them (`booking-holds-expire`, `student-status-expiry`) aren't scheduled here, so ask me to run them. An abandoned hold still shows the time as free once it runs out. `booking-complete` isn't scheduled either, so a booking whose time has passed stays as it was.
+Every background job runs by itself on this copy. `cd api && npm run seed` brings the seeded hold back.
+
+- [ ] **Expired hold:** an abandoned hold expires within a minute of running out, and "Rezervace vypršela" arrives soon after. The seeded one goes to `test-customer-trusted@example.com`.
+- [ ] **Student status:** the reminder goes out 14 days before a status ends. The job runs daily and once when the job loop restarts. The seeded one goes to `lucie.kralova@example.com`.
+- [ ] **Ended bookings:** within 5 minutes of its end, a paid booking reads "Proběhlo" in the panel and in "Moje rezervace". An unpaid one stays open for reception.
 
 - [ ] **Audit log** (`jih` as `test-centre-admin` with the app code, Nastavení › Audit log): newest first, "50 z … záznamů" and "Načíst další". "Peníze" narrows to fees and waivers; "Personál" has a search on top and lists deactivated people; "Zákazník" stays in the field with an × once picked, and "Zrušit filtry (2)" clears both. A price change reads "Změna ceníku", "Cena: 300 Kč → 350 Kč". A row opens its customer, booking, price list or staff page. An "Od" more than 92 days back marks "Do", says so, and leaves the last result. "Stáhnout" saves a CSV with no customer names. As `test-reception` there is no entry and the address says you have no access.
 
