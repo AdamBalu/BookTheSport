@@ -66,4 +66,10 @@ export const PERSONAL_DATA_MAP: readonly PersonalDataTable[] = [
   { table: 'centre_support_grant', inCopy: false, erasure: 'unreachable' },
   // A staff member's own row, not a customer's: a deactivated one keeps the stripped account as an anchor (design §2.4).
   { table: 'identity_staff_member', inCopy: false, erasure: 'kept' },
+  // Data migration design §10.3. The erasure step and the copy's sections land with the plan's task I12, which turns
+  // `inCopy` on; no import can write these rows before it. Staging is not in `public`, so it has no row here.
+  { table: 'import_external_ref', inCopy: false, erasure: 'deleted' },
+  { table: 'imported_payment', inCopy: false, erasure: 'anonymised' },
+  // Names the support grantee who ran the batch, never a customer.
+  { table: 'import_batch', inCopy: false, erasure: 'kept' },
 ]

@@ -132,6 +132,9 @@ const OUTSIDE_THE_COPY = [
   'audit_log_entry',
   'centre_support_grant',
   'identity_staff_member',
+  'import_external_ref',
+  'imported_payment',
+  'import_batch',
 ]
 
 /**

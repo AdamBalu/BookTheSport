@@ -3167,6 +3167,11 @@
         "changed": "Změna obnovení propadlého kreditu",
         "deleted": "Smazání obnovení propadlého kreditu"
       },
+      "ImportBatch": {
+        "created": "Zahájení importu dat",
+        "changed": "Průběh importu dat",
+        "deleted": "Smazání importu dat"
+      },
       "PaymentGatewayAccount": {
         "created": "Připojení platební brány",
         "changed": "Změna platební brány",

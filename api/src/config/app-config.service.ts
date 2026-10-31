@@ -257,6 +257,16 @@ export class AppConfigService {
     }
   }
 
+  /** Where the import tool keeps a batch's encrypted source files. */
+  get importStoreDir(): string {
+    return this.configService.getOrThrow<string>('IMPORT_STORE_DIR')
+  }
+
+  /** The HMAC key of the import tombstones, 32 bytes. */
+  get importTombstoneKey(): Buffer {
+    return Buffer.from(this.configService.getOrThrow<string>('IMPORT_TOMBSTONE_KEY'), 'base64')
+  }
+
   get mapTiles(): MapTilesConfigData {
     return {
       urlTemplate: this.configService.getOrThrow<string>('MAP_TILE_URL_TEMPLATE'),

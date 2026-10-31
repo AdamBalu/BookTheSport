@@ -40,6 +40,7 @@ export enum CheckInMethodEnum {
   DESK_SCAN = 'desk_scan',
   DESK_MANUAL = 'desk_manual',
   SELF_SERVICE = 'self_service',
+  IMPORTED = 'imported',
 }
 
 /** The rule's refusal as the api's enum: the check-in view and the calendar's previews answer the same value. */

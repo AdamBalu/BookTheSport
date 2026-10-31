@@ -21,7 +21,6 @@ interface ImportCoverageRow {
   until: string | null
 }
 
-const DATA_MIGRATION = 'data-migration'
 const LEDGER_ALSO = ['debts', 'gift_vouchers', 'bookings']
 
 const importable = (
@@ -104,7 +103,7 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
   importable('ledger_entry', 'credit_balances', null, LEDGER_ALSO),
   importable('billing_document', 'billing_documents'),
   importable('document', 'billing_documents'),
-  importable('imported_payment', 'past_payments', DATA_MIGRATION),
+  importable('imported_payment', 'past_payments'),
 
   // Importable: the passes card
   importable('product', 'products'),
@@ -118,10 +117,10 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
   importable('product_discount_code', 'discount_codes'),
 
   // Derived
-  derived('import_source', "The tool's own.", DATA_MIGRATION),
-  derived('import_batch', "The tool's own.", DATA_MIGRATION),
-  derived('import_external_ref', "The tool's own.", DATA_MIGRATION),
-  derived('import_tombstone', "The tool's own.", DATA_MIGRATION),
+  derived('import_source', "The tool's own."),
+  derived('import_batch', "The tool's own."),
+  derived('import_external_ref', "The tool's own."),
+  derived('import_tombstone', "The tool's own."),
   derived('audit_log_entry', 'Written per batch and step, counts only; audit history is not imported.'),
   derived('platform_centre_snapshot', 'Written by the snapshot services.'),
   derived('platform_centre_restore', 'Written by the snapshot services.'),

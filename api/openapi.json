@@ -14653,6 +14653,9 @@
           "CustomerProfile.created",
           "CustomerProfile.changed",
           "CustomerProfile.deleted",
+          "ImportBatch.created",
+          "ImportBatch.changed",
+          "ImportBatch.deleted",
           "NumberSeries.created",
           "NumberSeries.changed",
           "NumberSeries.deleted",
@@ -19066,7 +19069,8 @@
         "enum": [
           "desk_scan",
           "desk_manual",
-          "self_service"
+          "self_service",
+          "imported"
         ]
       },
       "BookingHistoryBenefitDto": {
@@ -25755,7 +25759,8 @@
         "type": "string",
         "enum": [
           "active",
-          "suspended"
+          "suspended",
+          "prelive"
         ]
       },
       "FontPair": {

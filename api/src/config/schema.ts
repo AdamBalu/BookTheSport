@@ -23,6 +23,8 @@ export const DEFAULT_DOCUMENT_STORE_DIR = './.data/documents'
 
 /** Dev and test (gitignored `.data/`): the encrypted single-centre snapshots (ADR-0034 draft). */
 const DEFAULT_SNAPSHOT_STORE_DIR = './.data/snapshots'
+/** Dev and test (gitignored `.data/`): the import tool's encrypted source files (data-migration design §12). */
+const DEFAULT_IMPORT_STORE_DIR = './.data/import'
 /** Standard base64 of exactly 32 bytes (44 characters, one `=` of padding): an AES-256 key. */
 const BASE64_KEY_32_BYTES = /^[A-Za-z0-9+/]{43}=$/
 /** .example.env's placeholder key (base64 of `DEV-ONLY-PLACEHOLDER-NOT-SECRET!`): never in stage or production. */
@@ -61,6 +63,11 @@ const TEST_PAYMENT_SECRET_KEYS = [
   'dGVzdC1vbGQtcGF5bWVudC1rZXktdGhyb3dhd2F5ISE=',
 ]
 const DEV_PAYMENT_EGRESS_IPS = '127.0.0.1'
+
+/** .example.env's placeholder key (base64 of `DEV-ONLY-TOMBSTONE-KEY-NOTSECRET`): never in stage or production. */
+const DEV_IMPORT_TOMBSTONE_KEY = 'REVWLU9OTFktVE9NQlNUT05FLUtFWS1OT1RTRUNSRVQ='
+/** test/config/.env.test's throwaway key (base64 of `test-only-tombstone-key-throwawa`): never in stage or production. */
+const TEST_IMPORT_TOMBSTONE_KEY = 'dGVzdC1vbmx5LXRvbWJzdG9uZS1rZXktdGhyb3dhd2E='
 
 /** `keyRef:base64`, comma separated, each key 32 bytes, each keyRef once. */
 const isPaymentKeyList = (list: string): boolean => {
@@ -267,4 +274,15 @@ export const ConfigSchema = Joi.object({
   ),
   // XC-23: turned on as the deployment step after the security review, so real money cannot start by accident.
   PAYMENTS_LIVE_ALLOWED: Joi.boolean().default(false),
+  // Data migration design §12: the encrypted source files, kept apart from documents and snapshots.
+  IMPORT_STORE_DIR: storeDirectory(DEFAULT_IMPORT_STORE_DIR),
+  // Data migration design §10.3: the HMAC key of the erased people's tombstones (base64 of 32 bytes), from the secret
+  // store. Changing it makes every tombstone miss. Dev values never leave dev.
+  IMPORT_TOMBSTONE_KEY: Joi.string()
+    .pattern(BASE64_KEY_32_BYTES, 'base64 of 32 bytes')
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.required().invalid(DEV_IMPORT_TOMBSTONE_KEY, TEST_IMPORT_TOMBSTONE_KEY),
+      otherwise: Joi.optional().default(DEV_IMPORT_TOMBSTONE_KEY),
+    }),
 })

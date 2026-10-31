@@ -110,6 +110,24 @@ describe('Tenancy invariants', () => {
     expect(platformTables).toEqual(expect.arrayContaining(['centre', 'identity_user_account']))
   })
 
+  it('forces row level security on the five import tables, and keeps staging out of the exporter (data-migration §4)', async () => {
+    const IMPORT_TABLES = [
+      'import_batch',
+      'import_external_ref',
+      'import_source',
+      'import_tombstone',
+      'imported_payment',
+    ]
+    const exported = (await tenantTableNames(db)).map((table) => table.name)
+    expect(exported.filter((name) => IMPORT_TABLES.includes(name))).toEqual(IMPORT_TABLES)
+    expect(exported.filter((name) => name === 'row' || name.includes('staging'))).toEqual([])
+    const [staging] = await db.$queryRaw<{ enabled: boolean; forced: boolean }[]>`
+      SELECT c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'import_staging' AND c.relname = 'row'`
+    expect(staging).toEqual({ enabled: true, forced: true })
+  })
+
   it('counts the eleven tables of the payments card among them (payments design §3.2)', () => {
     expect(tenantTables).toEqual(
       expect.arrayContaining([
@@ -242,12 +260,13 @@ describe('Tenancy invariants', () => {
     expect(rows.map((r) => r.table_name)).toEqual(PLATFORM_WRITE_ALLOWLIST)
   })
 
-  it('bts_app can read every public table except _prisma_migrations and the platform job tables', async () => {
+  it('bts_app can read every public table except _prisma_migrations, the platform job tables and import_batch', async () => {
     const rows = await db.$queryRaw<{ table_name: string }[]>`
       SELECT t.table_name FROM unnest(${[...tenantTables, ...platformTables]}::text[]) AS t(table_name)
       WHERE NOT has_table_privilege('bts_app', quote_ident(t.table_name), 'SELECT')
       ORDER BY t.table_name`
-    expect(rows.map((r) => r.table_name)).toEqual(BTS_APP_DENIED)
+    // Data-migration plan P4: a batch is the tool's record, read through the platform client only.
+    expect(rows.map((r) => r.table_name)).toEqual(['import_batch', ...BTS_APP_DENIED])
   })
 
   /** Design §6 "New invariants": what the catalog-driven snapshot export and restore rely on. */

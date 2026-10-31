@@ -36,6 +36,7 @@ interface CentreCreateExtra {
 const STATUSES: Record<CentreStatus, CentreStatusEnum> = {
   [CentreStatus.active]: CentreStatusEnum.ACTIVE,
   [CentreStatus.suspended]: CentreStatusEnum.SUSPENDED,
+  [CentreStatus.prelive]: CentreStatusEnum.PRELIVE,
 }
 const CURRENCY_DTOS: Record<Currency, CurrencyEnum> = {
   [Currency.CZK]: CurrencyEnum.CZK,
@@ -50,6 +51,7 @@ const LANGUAGES: Record<LanguageEnum, Language> = { [LanguageEnum.CS]: Language.
 const CENTRE_STATUSES: Record<CentreStatusEnum, CentreStatus> = {
   [CentreStatusEnum.ACTIVE]: CentreStatus.active,
   [CentreStatusEnum.SUSPENDED]: CentreStatus.suspended,
+  [CentreStatusEnum.PRELIVE]: CentreStatus.prelive,
 }
 
 /**

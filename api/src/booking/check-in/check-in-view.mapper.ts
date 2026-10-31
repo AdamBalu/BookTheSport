@@ -113,6 +113,7 @@ const METHODS: Record<CheckInMethod, CheckInMethodEnum> = {
   desk_scan: CheckInMethodEnum.DESK_SCAN,
   desk_manual: CheckInMethodEnum.DESK_MANUAL,
   self_service: CheckInMethodEnum.SELF_SERVICE,
+  imported: CheckInMethodEnum.IMPORTED,
 }
 
 /**

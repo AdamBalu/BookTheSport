@@ -634,6 +634,7 @@ const up = async (n, { preview, ttlMin }) => {
       SNAPSHOT_STORE_DIR: toPosix(join(dir, 'snapshots')),
       // Each stack has its own simulator: a shared one would push every notification to one api.
       COMGATE_API_URL: `http://127.0.0.1:${String(addresses.fakeComgatePort)}/v2.0`,
+      IMPORT_STORE_DIR: toPosix(join(dir, 'import')),
     }
     const apiEnvFile = join(dir, 'api.env')
     writeEnvFile(apiEnvFile, apiEnv)

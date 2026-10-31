@@ -224,6 +224,7 @@ const CHECK_IN_METHODS: Record<CheckInMethod, CheckInMethodEnum> = {
   desk_scan: CheckInMethodEnum.DESK_SCAN,
   desk_manual: CheckInMethodEnum.DESK_MANUAL,
   self_service: CheckInMethodEnum.SELF_SERVICE,
+  imported: CheckInMethodEnum.IMPORTED,
 }
 /** The amounts an event's details may carry (design §2.4, §2.5). */
 const AMOUNT_KEYS = ['feeMinor', 'refundMinor', 'waivedFeeMinor'] as const

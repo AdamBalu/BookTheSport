@@ -1,6 +1,7 @@
 export enum CentreStatusEnum {
   ACTIVE = 'active',
   SUSPENDED = 'suspended',
+  PRELIVE = 'prelive',
 }
 
 /** ISO 4217 codes, upper case by the standard. */

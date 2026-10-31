@@ -34,6 +34,7 @@ datasource db {
 enum CentreStatus {
   active
   suspended
+  prelive
 
   @@map("centre_status")
 }
@@ -128,12 +129,17 @@ model Centre {
   discountCodes           DiscountCode[]
   discountCodeRedemptions DiscountCodeRedemption[]
   codeAttempts            CodeAttempt[]
+  importSources           ImportSource[]
+  importBatches           ImportBatch[]
+  externalRefs            ExternalRef[]
+  importedPayments        ImportedPayment[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
-  updatedBy String?   @map("updated_by")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  deletedAt        DateTime?         @map("deleted_at")
+  updatedBy        String?           @map("updated_by")
+  importTombstones ImportTombstone[]
 
   @@map("centre")
 }
@@ -323,6 +329,7 @@ model Document {
   photos           CentrePhoto[]
   billingDocuments BillingDocument[]
   giftVouchers     GiftVoucher[]
+  importReportOf   ImportBatch?
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -425,6 +432,7 @@ model UserAccount {
   bookingEvents      BookingEvent[]
   dataAccesses       PersonalDataAccess[]
   supportGrants      SupportGrant[]
+  importBatches      ImportBatch[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -531,6 +539,7 @@ model CustomerProfile {
   purchasedVouchers       GiftVoucher[]
   discountCodeRedemptions DiscountCodeRedemption[]
   codeAttempts            CodeAttempt[]
+  importedPayments        ImportedPayment[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -639,18 +648,19 @@ model PersonalDataAccess {
 /// centre admin for at most 72 h (XC-20, ERD Choice 53). States are derived from the timestamps, never stored.
 /// granteeAccountId is a plain FK with SetNull (UserAccount is hard-deleted). Hand-SQL: CHECK centre_support_grant_shape.
 model SupportGrant {
-  id               String       @id @default(uuid(7)) @db.Uuid
-  centreId         String       @map("centre_id") @db.Uuid
-  granteeAccountId String?      @map("grantee_account_id") @db.Uuid
+  id               String        @id @default(uuid(7)) @db.Uuid
+  centreId         String        @map("centre_id") @db.Uuid
+  granteeAccountId String?       @map("grantee_account_id") @db.Uuid
   reason           String
-  approvedAt       DateTime?    @map("approved_at") @db.Timestamptz(3)
-  validUntil       DateTime?    @map("valid_until") @db.Timestamptz(3)
-  grantedByStaffId String?      @map("granted_by_staff_id") @db.Uuid
-  declinedAt       DateTime?    @map("declined_at") @db.Timestamptz(3)
-  revokedAt        DateTime?    @map("revoked_at") @db.Timestamptz(3)
-  centre           Centre       @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  granteeAccount   UserAccount? @relation(fields: [granteeAccountId], references: [id], onDelete: SetNull)
-  grantedByStaff   StaffMember? @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
+  approvedAt       DateTime?     @map("approved_at") @db.Timestamptz(3)
+  validUntil       DateTime?     @map("valid_until") @db.Timestamptz(3)
+  grantedByStaffId String?       @map("granted_by_staff_id") @db.Uuid
+  declinedAt       DateTime?     @map("declined_at") @db.Timestamptz(3)
+  revokedAt        DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  centre           Centre        @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  granteeAccount   UserAccount?  @relation(fields: [granteeAccountId], references: [id], onDelete: SetNull)
+  grantedByStaff   StaffMember?  @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
+  importBatches    ImportBatch[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -710,8 +720,10 @@ model ConsentRecord {
   source            ConsentSource
   termsVersion      Int?            @map("terms_version")
   givenAt           DateTime        @map("given_at") @db.Timestamptz(3)
+  importBatchId     String?         @map("import_batch_id") @db.Uuid
   centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
   profile           CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  importBatch       ImportBatch?    @relation(fields: [centreId, importBatchId], references: [centreId, id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -720,6 +732,7 @@ model ConsentRecord {
 
   @@unique([centreId, id])
   @@index([centreId, customerProfileId, kind, givenAt])
+  @@index([centreId, importBatchId])
   @@map("customer_consent")
 }
 
@@ -1308,6 +1321,7 @@ enum CheckInMethod {
   desk_scan
   desk_manual
   self_service
+  imported
 
   @@map("check_in_method")
 }
@@ -1496,6 +1510,7 @@ model Order {
   refunds                 Refund[]
   billingDocuments        BillingDocument[]
   discountCodeRedemptions DiscountCodeRedemption[]
+  importedPayments        ImportedPayment[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -2797,4 +2812,212 @@ model CodeAttempt {
   @@index([centreId, customerProfileId, createdAt])
   @@index([centreId, ipHash, createdAt])
   @@map("product_code_attempt")
+}
+
+// ---------------------------------------------------------------------------
+// Data migration (XC-27): the import tool's own tables. None is soft-deleted. import_staging.row is hand SQL, outside this
+// schema, the ERD and the snapshots. Grants: migration *_import_grants (data-migration plan P4).
+// ---------------------------------------------------------------------------
+
+enum ImportSystem {
+  clubspire
+  csv
+  other
+
+  @@map("import_system")
+}
+
+enum ImportBatchStatus {
+  staged
+  dry_run_reported
+  committing
+  committed
+  failed
+  reverted
+
+  @@map("import_batch_status")
+}
+
+enum ImportEntityType {
+  activity
+  resource
+  price_list
+  customer_group
+  customer_profile
+  person
+  group_membership
+  product
+  pass
+  membership
+  gift_voucher
+  booking
+  order
+  ledger_account
+  billing_document
+  add_on
+  opening_schedule
+  opening_exception
+  resource_closure
+  company
+  number_series
+  discount_code
+  visit
+  credit_balance
+  debt
+  past_payment
+  benefit_provider
+
+  @@map("import_entity_type")
+}
+
+enum ImportTombstoneKind {
+  external_id
+  email
+
+  @@map("import_tombstone_kind")
+}
+
+model ImportSource {
+  id         String            @id @default(uuid(7)) @db.Uuid
+  centreId   String            @map("centre_id") @db.Uuid
+  system     ImportSystem
+  label      String
+  archivedAt DateTime?         @map("archived_at") @db.Timestamptz(3)
+  centre     Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  batches    ImportBatch[]
+  refs       ExternalRef[]
+  tombstones ImportTombstone[]
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@unique([centreId, label])
+  @@map("import_source")
+}
+
+model ImportBatch {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  centreId            String            @map("centre_id") @db.Uuid
+  sourceId            String            @map("source_id") @db.Uuid
+  /// The support grant's grantee. Null only after that account was removed by its own erasure, as on `SupportGrant`.
+  startedByAccountId  String?           @map("started_by_account_id") @db.Uuid
+  supportGrantId      String            @map("support_grant_id") @db.Uuid
+  reportDocumentId    String?           @map("report_document_id") @db.Uuid
+  reportSha256        String?           @map("report_sha256")
+  /// No FK, ERD Choice 29: a snapshot row is a platform job row.
+  preImportSnapshotId String?           @map("pre_import_snapshot_id") @db.Uuid
+  status              ImportBatchStatus @default(staged)
+  /// The history boundary.
+  cutoverAt           DateTime          @map("cutover_at") @db.Timestamptz(3)
+  /// Per entity type: counts only, no personal value.
+  counts              Json              @default("{}")
+  progress            Json?
+  /// Source, expected and found totals: the record of why opening balances are what they are.
+  reconciliation      Json?
+  failureCode         String?           @map("failure_code")
+  checkedAt           DateTime?         @map("checked_at") @db.Timestamptz(3)
+  committedAt         DateTime?         @map("committed_at") @db.Timestamptz(3)
+  verifiedAt          DateTime?         @map("verified_at") @db.Timestamptz(3)
+  /// Set by `golive`. A written batch with this null holds the centre (data-migration plan P11).
+  wentLiveAt          DateTime?         @map("went_live_at") @db.Timestamptz(3)
+  purgedAt            DateTime?         @map("purged_at") @db.Timestamptz(3)
+  centre              Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  source              ImportSource      @relation(fields: [centreId, sourceId], references: [centreId, id], onDelete: Restrict)
+  startedBy           UserAccount?      @relation(fields: [startedByAccountId], references: [id], onDelete: SetNull)
+  supportGrant        SupportGrant      @relation(fields: [centreId, supportGrantId], references: [centreId, id], onDelete: Restrict)
+  reportDocument      Document?         @relation(fields: [centreId, reportDocumentId], references: [centreId, id], onDelete: Restrict)
+  refs                ExternalRef[]
+  payments            ImportedPayment[]
+  consents            ConsentRecord[]
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@unique([centreId, reportDocumentId])
+  @@index([centreId, sourceId])
+  @@index([centreId, status])
+  @@map("import_batch")
+}
+
+model ExternalRef {
+  id          BigInt           @id @default(autoincrement())
+  centreId    String           @map("centre_id") @db.Uuid
+  sourceId    String           @map("source_id") @db.Uuid
+  lastBatchId String           @map("last_batch_id") @db.Uuid
+  entityType  ImportEntityType @map("entity_type")
+  externalId  String           @map("external_id")
+  /// Our primary key as text: no FK, so the importer checks it (ERD Choice 13).
+  entityId    String           @map("entity_id")
+  /// sha256 of the normalised source row.
+  checksum    String
+  centre      Centre           @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  source      ImportSource     @relation(fields: [centreId, sourceId], references: [centreId, id], onDelete: Restrict)
+  lastBatch   ImportBatch      @relation(fields: [centreId, lastBatchId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@unique([sourceId, entityType, externalId])
+  @@index([centreId, entityType, entityId])
+  @@index([centreId, lastBatchId])
+  @@map("import_external_ref")
+}
+
+model ImportedPayment {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  centreId          String          @map("centre_id") @db.Uuid
+  customerProfileId String          @map("customer_profile_id") @db.Uuid
+  orderId           String?         @map("order_id") @db.Uuid
+  importBatchId     String          @map("import_batch_id") @db.Uuid
+  paidAt            DateTime        @map("paid_at") @db.Timestamptz(3)
+  /// Signed, the source's amount. Never a `Payment`, no ledger link, not refundable.
+  amountMinor       Int             @map("amount_minor")
+  currency          Currency
+  methodLabel       String?         @map("method_label")
+  reference         String?
+  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  customerProfile   CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  order             Order?          @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  importBatch       ImportBatch     @relation(fields: [centreId, importBatchId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@index([centreId, customerProfileId, paidAt])
+  @@index([centreId, orderId])
+  @@index([centreId, importBatchId])
+  @@map("imported_payment")
+}
+
+model ImportTombstone {
+  id       BigInt              @id @default(autoincrement())
+  centreId String              @map("centre_id") @db.Uuid
+  sourceId String              @map("source_id") @db.Uuid
+  /// HMAC-SHA256 under IMPORT_TOMBSTONE_KEY: names nobody without the key.
+  hash     String
+  kind     ImportTombstoneKind
+  centre   Centre              @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  source   ImportSource        @relation(fields: [centreId, sourceId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@unique([centreId, hash])
+  @@index([centreId, sourceId])
+  @@map("import_tombstone")
 }

@@ -3070,6 +3070,11 @@
         "changed": "Expired credit restore changed",
         "deleted": "Expired credit restore deleted"
       },
+      "ImportBatch": {
+        "created": "Data import started",
+        "changed": "Data import progress",
+        "deleted": "Data import deletion"
+      },
       "PaymentGatewayAccount": {
         "created": "Payment gateway connection",
         "changed": "Payment gateway change",

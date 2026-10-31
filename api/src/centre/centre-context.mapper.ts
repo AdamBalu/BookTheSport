@@ -8,6 +8,7 @@ import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from './centre-context.e
 const STATUSES: Record<CentreStatus, CentreStatusEnum> = {
   active: CentreStatusEnum.ACTIVE,
   suspended: CentreStatusEnum.SUSPENDED,
+  prelive: CentreStatusEnum.PRELIVE,
 }
 const CURRENCIES: Record<Currency, CurrencyEnum> = { CZK: CurrencyEnum.CZK, EUR: CurrencyEnum.EUR }
 const LANGUAGES: Record<Language, LanguageEnum> = { cs: LanguageEnum.CS, en: LanguageEnum.EN }

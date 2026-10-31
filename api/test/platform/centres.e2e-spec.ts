@@ -187,7 +187,7 @@ describe('PlatformCentresController', () => {
       expect(res.status).toBe(400)
       expect(res.body.details).toEqual([
         'property centreId should not exist',
-        'status must be one of the following values: active, suspended',
+        'status must be one of the following values: active, suspended, prelive',
       ])
     })
   })

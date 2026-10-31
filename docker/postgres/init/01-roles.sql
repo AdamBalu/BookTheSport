@@ -19,3 +19,12 @@ GRANT bts_customer_search TO CURRENT_USER;
 -- hand, as the owner: migration 20261031120000_customer_data refuses to run without them.
 CREATE ROLE bts_customer_erasure NOLOGIN BYPASSRLS;
 GRANT bts_customer_erasure TO CURRENT_USER;
+-- bts_import: what the import tool writes as (data-migration design §4, plan P3). NOLOGIN and no BYPASSRLS, so forced RLS
+-- binds every chunk. It inherits bts_app; bts_platform may only SET ROLE to it: with INHERIT it would regain through
+-- bts_app what it was denied (UPDATE on document, DELETE on the append-only tables). This role must exist on every
+-- cluster, before migration 20261101110100_import_tables, which refuses to run without it. This file only runs on a new
+-- volume, so any cluster already running (an older dev volume, stage, production) needs these three statements by hand,
+-- as the owner.
+CREATE ROLE bts_import NOLOGIN NOBYPASSRLS;
+GRANT bts_app TO bts_import;
+GRANT bts_import TO bts_platform WITH INHERIT FALSE, SET TRUE;

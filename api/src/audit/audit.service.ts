@@ -70,6 +70,8 @@ export type AuditedEntity =
   // a void (design §10): the voucher's id, last 4 and amount; the membership's id and amount.
   | 'GiftVoucher'
   | 'Membership'
+  // data migration (design §10.3): per batch and step, counts only, never a row of a source.
+  | 'ImportBatch'
 
 type AuditValues = Record<string, unknown>
 

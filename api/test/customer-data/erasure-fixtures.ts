@@ -26,7 +26,7 @@ import { cardBooking } from '../customer-desk/card-fixtures'
 import { customerUrl, deskUrl, jihStaffId } from '../customer-desk/desk-fixtures'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
-import { centreUrl, inCentre } from '../utils/centre.utils'
+import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { court, JIH } from '../utils/my-bookings.utils'
 import { moneyRows } from './money-fixtures'
@@ -285,6 +285,43 @@ interface OwnerRowsInput {
   fee: { orderId: string; bookingId: string }
 }
 
+/** What the import leaves on a profile (data-migration design §10.3): a batch, the profile's ref and a past payment. */
+async function importRows(tx: OwnerTx, startedByAccountId: string): Promise<void> {
+  const centreId = JIH
+  const source = await tx.importSource.create({ data: { centreId, system: 'csv', label: 'erasure fixture' } })
+  const grant = await tx.supportGrant.create({ data: { centreId, reason: 'erasure fixture' } })
+  const batch = await tx.importBatch.create({
+    data: {
+      centreId,
+      sourceId: source.id,
+      startedByAccountId,
+      supportGrantId: grant.id,
+      cutoverAt: new Date(BOOKING_NOW),
+    },
+  })
+  await tx.externalRef.create({
+    data: {
+      centreId,
+      sourceId: source.id,
+      lastBatchId: batch.id,
+      entityType: 'customer_profile',
+      externalId: 'erasure-fixture-1',
+      entityId: SURVIVOR,
+      checksum: 'a'.repeat(64),
+    },
+  })
+  await tx.importedPayment.create({
+    data: {
+      centreId,
+      customerProfileId: SURVIVOR,
+      importBatchId: batch.id,
+      paidAt: new Date(BOOKING_NOW),
+      amountMinor: 5_000,
+      currency: 'CZK',
+    },
+  })
+}
+
 /** What only the owner can plant here: rows whose own writers belong to other cards or to later states. */
 async function ownerRows(
   app: INestApplication,
@@ -300,6 +337,7 @@ async function ownerRows(
   }
   await store.put(keys.retainedStorageKey, Buffer.from('retained'))
   await store.put(keys.deletedStorageKey, Buffer.from('deleted'))
+  const importerId = await accountIdOf(db, 'test-platform-admin')
   const { voucherIds } = await inCentre(db, JIH, async (tx) => {
     const [self] = await tx.person.findMany({ where: { customerProfileId: SURVIVOR, relation: 'self' } })
     if (!self) throw new Error('The customer has no self person.')
@@ -370,6 +408,7 @@ async function ownerRows(
     })
     await tx.document.create({ data: { ...document, id: documentIds.deleted, storageKey: keys.deletedStorageKey } })
     await moneyRows(tx, { ...fee, profileId: SURVIVOR, staffId, updatedBy: accountId, note: CANARY.refundNote })
+    await importRows(tx, importerId)
     return productRows(tx, {
       profileId: SURVIVOR,
       duplicateId,

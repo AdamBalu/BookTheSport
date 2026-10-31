@@ -7,7 +7,14 @@ import { dropRunDatabases, onCluster, PG_SMOKE_ENV, PgSmokeRun, withDatabase } f
 
 const API_DIR = join(__dirname, '..', '..')
 /** The cluster-wide roles the migrations grant to (docker/postgres/init/01-roles.sql); no migration creates roles. */
-const ROLES = ['bts_app', 'bts_platform', 'bts_identity_writer', 'bts_customer_search', 'bts_customer_erasure']
+const ROLES = [
+  'bts_app',
+  'bts_platform',
+  'bts_identity_writer',
+  'bts_customer_search',
+  'bts_customer_erasure',
+  'bts_import',
+]
 
 /** The dev logins (api/.env, else the placeholders of api/.example.env): the owner migrates, the app roles run. */
 function devLogins(): Omit<PgSmokeRun, 'template'> {

@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-01 — payments-going-live-is-one-way
+Last updated: 2026-11-01 — data-migration
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -894,29 +894,55 @@ erDiagram
 erDiagram
   ImportSource ||--o{ ImportBatch : "is run as"
   ImportSource ||--o{ ExternalRef : "identifies"
+  ImportSource ||--o{ ImportTombstone : "remembers erasures of"
   ImportBatch ||--o{ ExternalRef : "created or updated"
+  ImportBatch ||--o{ ImportedPayment : "loaded"
   ImportBatch |o--o{ ConsentRecord : "imported"
   ImportBatch |o--o| Document : "reports in"
+  SupportGrant ||--o{ ImportBatch : "authorises"
+  UserAccount |o--o{ ImportBatch : "started"
   CustomerProfile ||--o{ ConsentRecord : "gives"
+  CustomerProfile ||--o{ ImportedPayment : "paid, before the move"
+  Order |o--o{ ImportedPayment : "was paid by"
 
   ImportSource {
     uuid id PK
     uuid centreId FK
     ImportSystem system
-    string label "e.g. CLUBSPIRE export 2027"
+    string label UK "per centre, e.g. CLUBSPIRE export 2027"
     timestamptz archivedAt
   }
   ImportBatch {
     uuid id PK
     uuid centreId FK
     uuid sourceId FK
-    uuid startedByAccountId FK
+    uuid startedByAccountId FK "nullable, the grantee; null once that account is removed"
+    uuid supportGrantId FK
     uuid reportDocumentId FK "nullable"
+    uuid preImportSnapshotId "no FK, ERD Choice 29"
     ImportBatchStatus status
-    bool dryRun
     timestamptz cutoverAt "history boundary"
-    jsonb counts "per entity type: created, updated, skipped, failed"
-    timestamptz finishedAt
+    jsonb counts "per entity type"
+    jsonb reconciliation "source, expected, found"
+    timestamptz verifiedAt
+    timestamptz wentLiveAt "set by golive; a written batch without it holds the centre"
+  }
+  ImportedPayment {
+    uuid id PK
+    uuid centreId FK
+    uuid customerProfileId FK
+    uuid orderId FK "nullable"
+    uuid importBatchId FK
+    int amountMinor "signed, source amount"
+    Currency currency
+    timestamptz paidAt
+  }
+  ImportTombstone {
+    bigint id PK
+    uuid centreId FK
+    uuid sourceId FK
+    string hash UK "keyed hash, with centreId"
+    ImportTombstoneKind kind
   }
   ExternalRef {
     bigint id PK
@@ -1015,13 +1041,15 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | DiscountCodeRedemption | `product_discount_code_redemption` | One use of a code on an order. Uses = count of rows. | VOU-2 |
 | CodeAttempt | `product_code_attempt` | A failed voucher or code attempt, per profile and address hash, written in its own transaction. Blocks guessing for a time. Pruned after an hour. | VOU-3 |
 | ImportSource | `import_source` | A system a centre's data comes from (CLUBSPIRE, another vendor, CSV). One centre can have several. Tenant-scoped. | PLT-4, XC-6 |
-| ImportBatch | `import_batch` | One staging → validate → dry-run → commit run. Holds status, cutover instant, per-type counts and the report Document. Tenant-scoped. | PLT-4, XC-6 |
+| ImportBatch | `import_batch` | One staging → validate → dry-run → commit run. Holds status, cutover instant, per-type counts and the report Document; authorised by a support grant; carries the reconciliation totals; progress per step. Tenant-scoped. | PLT-4, XC-6 |
 | ExternalRef | `import_external_ref` | Generic mapping from an external id to our row. Unique per (source, entity type, external id), so re-runs upsert. Several external ids can map to one row (merged duplicates). Every imported row is traceable. Tenant-scoped. | PLT-4, CUS-4 |
+| ImportedPayment | `imported_payment` | A read-only record of a payment made in the old system: never a `Payment`, no ledger link, not refundable. Anonymous through its profile after erasure. | XC-27, GDPR-1 |
+| ImportTombstone | `import_tombstone` | A keyed hash of an erased person's source id or e-mail, so a re-import does not bring them back. Removed when the source is archived. | XC-27, GDPR-1, GDPR-4 |
 | ConsentRecord | `customer_consent` | Append-only log of terms, privacy and marketing consents: granted or withdrawn, source (including imported, with the original date), terms version. The current consent is the latest record. Tenant-scoped. | GDPR-3, XC-17 |
 
 ## Enums
 
-- `CentreStatus`: `active`, `suspended`
+- `CentreStatus`: `active`, `suspended`, `prelive`
 - `Currency`: `CZK`, `EUR`
 - `Language`: `cs`, `en`
 - `SnapshotKind`: `manual`, `pre_restore`, `pre_import`
@@ -1054,7 +1082,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingSource`: `online`, `desk`
 - `BookingOrigin`: `native`, `imported`, `imported_history`
 - `BookingEventKind`: `created`, `status_changed`, `hold_released`, `moved`, `fee_waived`, `limit_lifted`
-- `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`
+- `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`, `imported`
 - `OrderStatus`: `open`, `settled`, `cancelled` (`settled` stays unused, Choice 96)
 - `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`, `reversal`, `credit_payout`
 - `DuePartPurpose`: `charge`, `fee`
@@ -1078,8 +1106,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `ConsentKind`: `terms`, `privacy`, `marketing`
 - `ConsentSource`: `sign_up`, `account_settings`, `desk`, `imported`, `checkout`
 - `ImportSystem`: `clubspire`, `csv`, `other`
-- `ImportBatchStatus`: `staged`, `validated`, `dry_run_reported`, `committing`, `committed`, `failed`, `reverted`
-- `ImportEntityType`: `activity`, `resource`, `price_list`, `customer_group`, `customer_profile`, `person`, `group_membership`, `product`, `pass`, `membership`, `gift_voucher`, `booking`, `order`, `ledger_account`, `billing_document`, `add_on`, `opening_schedule`, `opening_exception`, `resource_closure`
+- `ImportBatchStatus`: `staged`, `dry_run_reported`, `committing`, `committed`, `failed`, `reverted`
+- `ImportEntityType`: `activity`, `resource`, `price_list`, `customer_group`, `customer_profile`, `person`, `group_membership`, `product`, `pass`, `membership`, `gift_voucher`, `booking`, `order`, `ledger_account`, `billing_document`, `add_on`, `opening_schedule`, `opening_exception`, `resource_closure`, `company`, `number_series`, `discount_code`, `visit`, `credit_balance`, `debt`, `past_payment`, `benefit_provider`
+- `ImportTombstoneKind`: `external_id`, `email`
 
 ## Design choices
 
@@ -1199,10 +1228,15 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 112. **`PassUse.clientRequestId`, unique per centre, for a desk draw and an adjustment.** Alternative: read a replay from the audit values. Why: a free-time pass posts nothing, so no ledger row can hold the key, and `Payment`'s replay key is the same shape. A use from a booking leaves it null: the booking and the order's lock already make that exactly-once.
 113. **`Refund.testCreditVoidedAt`, stamped when the switch to live voids credit a test payment's refund left.** Alternative: read it from the entries, which would need every void to name its refund. Why: credit is one sum, so the stamp is what keeps a live, test, live switch from voiding the same refund twice. It sits beside `Payment.testCreditVoidedAt`, which now also marks a test payment the switch took back from a court or a debt.
 114. **`PaymentGatewayAccount.wentLiveAt`: going live is one-way, and this is the one fact that says it happened.** Alternative: derive it from any row with `testMode` false, which an archived row from before this rule would also answer, leaving a centre on test that reads as gone live. Why: a disconnect or another merchant must not bring test mode back, so the fact has to outlive the active row: a new account copies the time, and a CHECK keeps a row that went live from reading as test.
+115. **`CentreStatus.prelive`.** Alternative: go active unannounced. Why: every job already filters on `active`, and staff must see their data before customers or mail.
+116. **Open positions in the ledger, the past in `ImportedPayment`.** Alternative: post the past. Why: no millions of entries, and nothing past can reach a refund walk or the daily summary.
+117. **Tombstones beside `ExternalRef`.** Alternative: keep refs on anonymised targets. Why: a source id identifies a person, and GDPR §7.4 requires its removal.
+118. **No strikes on imported events.** Amends Choice 15. Why: rules a customer never agreed to here should not count against them (XC-26's spirit), and the old system's counts are unknowable.
+119. **`ImportBatch.startedByAccountId` is nullable, set to null when the account is removed.** Alternative: required with a restricting key, as the design's diagram reads. Why: the batch outlives its operator, and a restricting key would make that person's own erasure fail at its last step; `supportGrantId` still records who was let in.
 
 ## Notes for implementation
 
-- **RLS:** every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` with one policy, `centre_id = current_setting('app.centre_id')::uuid`, for both USING and WITH CHECK. The api connects as a non-owner role. Cross-centre jobs loop per centre and run `SET LOCAL app.centre_id` each time. Only the platform module uses a BYPASSRLS role, for `centre`, `identity_user_account`, per-centre export/restore and import staging. `@@unique([centreId, id])` on every tenant model backs the composite FKs. All of this is in the first migrations (ARC-5).
+- **RLS:** every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` with one policy, `centre_id = current_setting('app.centre_id')::uuid`, for both USING and WITH CHECK. The api connects as a non-owner role. Cross-centre jobs loop per centre and run `SET LOCAL app.centre_id` each time. Only the platform module uses a BYPASSRLS role, for `centre`, `identity_user_account`, per-centre export/restore and loading import staging; staging is read by `bts_import`. `@@unique([centreId, id])` on every tenant model backs the composite FKs. All of this is in the first migrations (ARC-5).
 - **XC-7:** hand-SQL `btree_gist` + `EXCLUDE USING gist (resource_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status NOT IN ('cancelled','expired') AND origin <> 'imported_history' AND deleted_at IS NULL)`.
   - Insert and move paths first expire stale holds in the same transaction.
   - A constraint violation (23P01) answers 409.
@@ -1228,7 +1262,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
   - Raw source files load into `import_staging.*` tables (a separate schema outside the ERD, every row tagged with `centre_id` and `batch_id`).
   - Normalisation (`phoneE164`, `emailNormalized`, status mapping, unit conversion) and validation run there, with duplicate detection on normalised contacts.
   - A dry run then writes the report Document: counts per type; conflicts such as overlapping future bookings, unknown statuses and duplicate e-mails; balances to be opened. Nothing touches live tables.
-  - Commit first takes a per-centre XC-6 export snapshot, then writes as the `import` actor with `SET LOCAL app.centre_id`, in dependency order:
+  - Commit first takes a per-centre XC-6 export snapshot, then writes as the `import` actor with `SET LOCAL app.centre_id`, under the `bts_import` role, no BYPASSRLS, in dependency order:
     1. config (activities, resources, groups, products; price lists as drafts)
     2. profiles, persons, consents
     3. group memberships
@@ -1236,7 +1270,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
     5. orders and bookings (past → `imported_history`, future → `imported`)
     6. opening-balance ledger transactions and opening pass uses
     7. billing documents, then the number-series start numbers.
-  - A small centre commits in one transaction. A large one commits in resumable chunks per entity type; each chunk is idempotent through the `ExternalRef` upsert (checksum skips unchanged rows) and records progress in `ImportBatch.counts`. A failed batch is undone by restoring the snapshot.
+  - Commit always runs in resumable chunks per entity type; each chunk is idempotent through the `ExternalRef` upsert (checksum skips unchanged rows) and records progress in `ImportBatch.counts`. A failed batch is undone by restoring the snapshot.
 - **Imported identity and GDPR:**
   - Passwords are never imported. Imported profiles have `userAccountId = null` and are claimed by sign-up with the same verified e-mail (Keycloak `email_verified`). A phone match is only offered, and reception confirms it (Choice 16).
   - Imported consents keep their source and original date.

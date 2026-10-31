@@ -50,6 +50,7 @@ export const AUDIT_CATEGORIES: Record<AuditedEntity, AuditCategoryEnum> = {
   Pass: MONEY,
   GiftVoucher: MONEY,
   Membership: MONEY,
+  ImportBatch: SETTINGS,
 }
 
 /** The entity types of one category, for the query's filter. */

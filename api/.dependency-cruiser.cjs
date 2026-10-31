@@ -559,6 +559,47 @@ module.exports = {
       from: { path: '^src/import/coverage\\.ts$' },
       to: { path: '^(src/|generated|node_modules/)' },
     },
+    {
+      name: 'import-no-mail-no-keycloak',
+      comment:
+        'data migration design §9, §15.5: nobody gets an e-mail because of the move and no account is created: the tool never reaches notifications, Keycloak, payments or the booking flows that send mail.',
+      severity: 'error',
+      from: { path: '^src/import/' },
+      to: {
+        path: '^src/(notifications/|apis/keycloak-admin/|payments/|booking/(bookings|cancellation|desk|watches)/)',
+      },
+    },
+    {
+      name: 'import-format-pure',
+      comment:
+        'data migration design §3, §15.5: the format declares every file once; it is plain data and pure functions: no Nest, no generated client, nothing outside itself.',
+      severity: 'error',
+      from: { path: '^src/import/format/' },
+      to: { path: '^(generated|node_modules/@nestjs|src/(?!import/format/))' },
+    },
+    {
+      name: 'import-module-leaf',
+      comment:
+        'data migration design §15.5, plan P17: the rest of the api never reaches the tool, except the purge entry point and the merge and erasure bindings.',
+      severity: 'error',
+      from: { path: '^src/(?!import/|cron/|customer-desk/merge/profile-merge\\.module\\.ts$|customer-data/)' },
+      to: { path: '^src/import/' },
+    },
+    {
+      name: 'import-not-in-api',
+      comment: 'data migration design §2.1, §15.5: no route accepts an import: the app module never loads the CLI.',
+      severity: 'error',
+      from: { path: '^src/app\\.module\\.ts$' },
+      to: { path: '^src/import/cli/' },
+    },
+    {
+      name: 'import-db-private',
+      comment:
+        'data migration design §4, §15.5: only the tool opens a transaction as bts_import, through its own ImportDb.',
+      severity: 'error',
+      from: { path: '^src/(?!import/)' },
+      to: { path: '^src/import/db/' },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules', '^generated/'] },
