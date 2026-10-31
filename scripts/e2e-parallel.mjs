@@ -3,7 +3,7 @@
 // The Playwright suite in parallel: each shard has its own stack (scripts/test-stack.mjs) and one worker.
 //
 //   node scripts/e2e-parallel.mjs [--shards 4] [--first-n 41] [--specs a.spec.ts,b.spec.ts] [--dev] [--report-dir <dir>]
-//                                 [--record-durations]
+//                                 [--record-durations] [--force]
 //
 // Specs go to shards by the durations in e2e/spec-durations.json, longest first; specs that must not run at the same time
 // stay together ("sameShard" in e2e/spec-map.json). Stacks serve the production build unless --dev is given. Each run
@@ -235,10 +235,11 @@ const main = async () => {
     console.log(`shard ${String(shard.index)}: ${minutes(shard.ms)} recorded, ${shard.specs.join(' ')}`)
   }
   const free = freemem() / GB
-  if (free < shards.length * MEMORY_PER_SHARD_GB) {
-    console.warn(
-      `WARNING: ${free.toFixed(1)} GB free for ${String(shards.length)} shards: expect timeouts from an overloaded machine.`,
+  if (free < shards.length * MEMORY_PER_SHARD_GB && !args.includes('--force')) {
+    console.error(
+      `Only ${free.toFixed(1)} GB of memory is available for ${String(shards.length)} shards: tests would time out. Wait, use fewer --shards, or pass --force.`,
     )
+    process.exit(1)
   }
 
   const started = Date.now()

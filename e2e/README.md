@@ -38,7 +38,7 @@ Pick a number from 1 to 199 that `status` does not show. `up` fails rather than 
 - `up` builds only what changed. The stamps are per checkout: Prisma client, `nest build`, `generate-api`, and `vite build` for `--preview`.
 - `.example.env` of the checkout is the api's configuration, so a stale `api/.env` does not matter.
 - `DOTENV_CONFIG_PATH` and `E2E_API_ENV_FILE` send a spec's own seed and cron runs to the stack, so sourcing `env.sh` also points `npm run seed` in that shell at the stack.
-- A stale `node_modules/.vite` or `.vite-temp` is never written: the cache is per stack, and the config loads through `--configLoader runner`.
+- Nothing is written into a shared `node_modules`: Vite's cache is per stack, its config loads through `--configLoader runner`, and the Prisma client goes to the checkout's `api/generated`.
 - While a stack from a checkout is running, a source change plus another `up` from that checkout rebuilds `api/dist` under it. Bring it down first.
 
 ## The template
@@ -79,4 +79,4 @@ The sameShard groups are in `spec-map.json`. To keep balance current, run `--rec
 
 ## Reports
 
-`e2e-parallel` writes `summary.txt`, `merged.json`, `shard-<i>.log`, `shard-<i>.json` and `shard-<i>-results/` (traces) to `~/.bts-test-stack/runs/<time>/`, or `--report-dir`. It exits 0 only if every test passed. Stacks come down on failure and on Ctrl+C; after a hard kill, their time to live stops them.
+`e2e-parallel` writes `summary.txt`, `merged.json`, `shard-<i>.log`, `shard-<i>.json` and `shard-<i>-results/` (traces) to `~/.bts-test-stack/runs/<time>/`, or `--report-dir`. It exits 0 only if every test passed. It refuses to start when less than 1.5 GB of memory per shard is available, unless `--force` is passed. Stacks come down on failure and on Ctrl+C; after a hard kill, their time to live stops them.
