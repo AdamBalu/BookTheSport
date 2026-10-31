@@ -3,7 +3,7 @@ import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
-import { StackCard } from 'src/components/StackCard'
+import { plainCard, StackCard } from 'src/components/StackCard'
 
 const { checkout, space } = mockupTokens
 
@@ -132,10 +132,8 @@ export const Section = styled('section')(({ theme }) => ({
 // The order summary: a card on the phone (mockup .card.stack), plain rows in the desktop order card.
 export const Summary = styled(StackCard)(({ theme }) => ({
   [theme.breakpoints.up('md')]: {
+    ...plainCard,
     gap: theme.spacing(layout.section),
-    padding: 0,
-    backgroundColor: 'transparent',
-    boxShadow: 'none',
   },
 }))
 

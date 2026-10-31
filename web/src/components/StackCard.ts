@@ -10,3 +10,7 @@ export const StackCard = styled(Card)(({ theme }) => ({
   gap: theme.spacing(layout.gap),
   minWidth: 0,
 })) as typeof Card
+
+// A card dropping its surface (inside the desktop's own card). The clip goes with it: with no padding left, the card's
+// rounded corners would cut the glyphs of the first and last lines, which now reach them.
+export const plainCard = { padding: 0, overflow: 'visible', backgroundColor: 'transparent', boxShadow: 'none' }

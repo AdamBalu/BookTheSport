@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 
+import { releaseHold } from '../support/benefit.ts'
 import {
   blocksParam,
   bookUrl,
@@ -111,6 +112,28 @@ test("the browser's back button from checkout releases the held courts (T7 fix H
   } finally {
     const customer = await centreClient(request, CUSTOMER, 'jih', options)
     await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)
+  }
+})
+
+test("the order card's first line is not clipped by a card corner on the desktop", async ({ page, request }) => {
+  const blocks = blocksParam([[squashKurt(2), H(10), 60]])
+  await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, day(10), 'calendar', blocks))
+  await page.getByRole('button', { name: 'Pokračovat' }).click()
+  await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+  const orderId = page.url().split('/').pop() ?? ''
+  try {
+    const clippedBy = await page.getByText(/^Kurt 2 · 60 min$/).evaluate((line) => {
+      const clips: string[] = []
+      for (let box = line.parentElement; box; box = box.parentElement) {
+        const style = getComputedStyle(box)
+        const reaches = box.getBoundingClientRect().left === line.getBoundingClientRect().left
+        if (reaches && style.overflow !== 'visible' && style.borderTopLeftRadius !== '0px') clips.push(box.tagName)
+      }
+      return clips
+    })
+    expect(clippedBy).toEqual([])
+  } finally {
+    await releaseHold(request, CUSTOMER, orderId)
   }
 })
 
