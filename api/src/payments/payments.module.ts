@@ -34,6 +34,10 @@ import { GatewayCredentialsModule } from './gateway-account/gateway-credentials.
 import { PaymentGatewayController } from './gateway-account/payment-gateway.controller'
 import { PaymentGatewayMapper } from './gateway-account/payment-gateway.mapper'
 import { PaymentGatewayService } from './gateway-account/payment-gateway.service'
+import { PaymentMapper } from './payment.mapper'
+import { PaymentConfirmer } from './payment-confirmer'
+import { MyPaymentsController, OrderPaymentsController } from './payments.controller'
+import { PaymentsService } from './payments.service'
 import { ManualRefundsService } from './refunds/manual-refunds.service'
 import { RefundMapper } from './refunds/refund.mapper'
 import { RefundsController } from './refunds/refunds.controller'
@@ -63,6 +67,8 @@ import { RefundsController } from './refunds/refunds.controller'
     DeskPaymentsController,
     DuePartsController,
     MyBillingDocumentsController,
+    MyPaymentsController,
+    OrderPaymentsController,
     PaymentGatewayController,
     RefundsController,
     ReceptionBillingDocumentsController,
@@ -82,8 +88,11 @@ import { RefundsController } from './refunds/refunds.controller'
     DeskPaymentsMapper,
     DeskPaymentsService,
     ManualRefundsService,
+    PaymentConfirmer,
     PaymentGatewayMapper,
     PaymentGatewayService,
+    PaymentMapper,
+    PaymentsService,
     RefundMapper,
     WalletService,
     WriteOffService,

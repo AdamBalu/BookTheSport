@@ -11,8 +11,6 @@ import {
   BookingStatus,
   ConsentSource,
   DuePartPurpose,
-  Language,
-  NotificationKind,
   PersonRelation,
   Prisma,
 } from '../../../generated/prisma'
@@ -24,24 +22,26 @@ import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ConsentService } from '../../customer/consent.service'
-import { outboxRow } from '../../notifications/outbox'
 import type { Quote } from '../../pricing/engine/pricing.types'
 import { orderFingerprint, PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { DuePartDraft, linesFromQuote, OrdersService } from '../../sales/orders/orders.service'
+import { DuePartDraft, linesFromQuote, LIVE_PAYMENT_STATUSES, OrdersService } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { RemainderMethodEnum } from '../availability/booking-availability.enum'
 import { MyOrderDto } from '../me/my-bookings.dto'
 import { orderNotFound } from '../me/my-bookings.service'
 import { BY_COURT_DISPLAY_ORDER, MyOrdersService } from '../me/my-orders.service'
 import { rethrowBookingOverlap, slotTaken } from './booking-overlap'
 import { effectiveStatus, INACTIVE_STATUSES } from './booking-status'
-import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto } from './bookings.dto'
+import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto, PendingPaymentDto } from './bookings.dto'
 import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.mapper'
-import { BookingCheckoutService, CheckoutOptions, withCards } from './checkout.service'
+import { BookingCheckoutService, CheckoutOptions, forAmount, withCards } from './checkout.service'
+import { CheckoutCourt, CheckoutSnapshot, pricedFromSnapshot } from './checkout-snapshot'
 import { buildCoverageCourts } from './coverage-courts'
 import { BookingEligibilityService } from './eligibility.service'
 import { HoldEnd, HoldExpiryService } from './hold-expiry.service'
+import { bookingConfirmedRow, confirmedEvent } from './order-confirmed'
 
 const MINUTE_MS = 60_000
 
@@ -50,6 +50,11 @@ const MINUTE_MS = 60_000
  * on a bad connection, short enough that a closed tab gives the time back soon. Never lengthens a hold.
  */
 export const DEFERRED_RELEASE_MS = 30_000
+
+/** A payment starting grows the hold past the gateway's own 30-minute expiry (payments design §2.5). */
+const PAYMENT_HOLD_MS = 35 * MINUTE_MS
+/** Payments design §2.5: attempts per order, failed and cancelled ones included. */
+const MAX_PAYMENT_ATTEMPTS = 3
 
 /** The caller's profile at this centre, as the booking rules read it. */
 const PROFILE_SELECT = {
@@ -86,6 +91,28 @@ interface PricedBooking {
   quote: Quote
 }
 
+/** What a confirmation or a payment found true under its checks: the caller only writes. */
+interface CheckedOrder {
+  rows: OrderBooking[]
+  priced: PricedBooking[]
+  totalMinor: number
+  coverage: OrderCoverage | null
+}
+
+/** A confirmation's body without its method: what the checks need of it. */
+type OrderChoices = Omit<ConfirmOrderDto, 'remainder'>
+
+/** What a payment start takes from the booking side (payments design §2.5 step 1). */
+export interface PaymentDraft {
+  profileId: string
+  accountId: string
+  duePartId: string
+  /** The latest expiry of the order's holds. */
+  holdExpiresAt: Date
+  courts: CheckoutCourt[]
+  snapshot: CheckoutSnapshot
+}
+
 const conflict = (code: ErrorCodeEnum, message: string, details?: string[]) =>
   new AppException(HttpStatus.CONFLICT, code, message, details)
 const bookingNotFound = () =>
@@ -99,6 +126,11 @@ const archived = (message: string) => conflict(ErrorCodeEnum.CATALOGUE_ITEM_ARCH
 const profileNotFound = () => conflict(ErrorCodeEnum.PROFILE_NOT_FOUND, 'You have no profile at this centre yet.')
 const methodUnavailable = () =>
   conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This payment method is not available for this booking.')
+const prepayOnly = () =>
+  conflict(
+    ErrorCodeEnum.ONLINE_PAYMENT_UNAVAILABLE,
+    'This booking must be paid in advance, and online payment is not available yet; book at the reception.',
+  )
 const holdExpired = () =>
   conflict(ErrorCodeEnum.HOLD_EXPIRED, 'The time held for this booking ran out; choose the time again.')
 
@@ -109,6 +141,9 @@ const holdExpired = () =>
 const isLostRace = (error: unknown): boolean =>
   (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') ||
   (error instanceof AppException && error.code === ErrorCodeEnum.BOOKING_NOT_HELD)
+
+const totalOf = (priced: readonly { quote: { totalMinor: number } }[]): number =>
+  priced.reduce((total, { quote }) => total + quote.totalMinor, 0)
 
 const byDisplayOrder = (a: { id: string; sortOrder: number }, b: { id: string; sortOrder: number }): number =>
   a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -202,11 +237,7 @@ export class BookingsService {
     const courtMinutes = courts.map((court) => court.minutes)
     const checkout = await this.checkoutOf(caller.profile, body.activityId, first.startsAt, courtMinutes, now)
     // A customer who must prepay can still finish with cards (benefit-cards design §2.4).
-    if (checkout.remainderMethods.length === 0 && checkout.benefitOffers.length === 0)
-      throw conflict(
-        ErrorCodeEnum.ONLINE_PAYMENT_UNAVAILABLE,
-        'This booking must be paid in advance, and online payment is not available yet; book at the reception.',
-      )
+    if (checkout.remainderMethods.length === 0 && checkout.benefitOffers.length === 0) throw prepayOnly()
     await this.assertCourtsLeft(caller, courts.length, first.startsAt, now)
 
     for (const court of courts) await this.holds.expireStale(tx, court, now)
@@ -248,6 +279,8 @@ export class BookingsService {
     const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { archivedAt: null }, select: { id: true } })
     const holdExpiresAt = new Date(now.getTime() + settings.holdMinutes * MINUTE_MS)
     const totalMinor = quotes.reduce((total, { quote }) => total + quote.totalMinor, 0)
+    const payable = forAmount(checkout, totalMinor)
+    if (payable.remainderMethods.length === 0 && payable.benefitOffers.length === 0) throw prepayOnly()
     const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: holdExpiresAt }
     const updatedBy = caller.accountId
     const order = await this.orders.createDraft(tx, {
@@ -302,12 +335,20 @@ export class BookingsService {
       updatedBy,
       now,
     })
-    return this.heldOrder(order.id, priced, { caller, checkout, activityId: body.activityId, holdExpiresAt, now })
+    return this.heldOrder(order.id, priced, {
+      caller,
+      checkout: payable,
+      activityId: body.activityId,
+      holdExpiresAt,
+      pendingPayment: null,
+      now,
+    })
   }
 
   /**
    * `GET /bookings/orders/:orderId`: the held order as the checkout reloads it, re-quoted without add-ons. The page is
-   * back, so a deferred release is off and the hold keeps its original expiry.
+   * back, so a deferred release is off and the hold keeps its original expiry. While a payment is live the answer is its
+   * stored draft, so a reload resumes it at the price it is paying (payments design §2.5).
    */
   @Transactional()
   async getOrder(orderId: string): Promise<HeldOrderDto> {
@@ -316,12 +357,18 @@ export class BookingsService {
     const held = await this.heldOrderBookings(caller, orderId, now)
     const { first, rows } = await this.pageIsBack(orderId, held, caller.accountId, now)
     const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
-    const priced = await this.quoteEach(caller, rows, [], now)
+    const live = await this.txHost.tx.payment.findFirst({
+      where: { heldOrderId: orderId, status: { in: [...LIVE_PAYMENT_STATUSES] } },
+      select: { id: true, redirectUrl: true, checkoutSnapshot: true },
+    })
+    const priced =
+      live === null ? await this.quoteEach(caller, rows, [], now) : pricedFromSnapshot(rows, live.checkoutSnapshot)
     return this.heldOrder(orderId, priced, {
       caller,
-      checkout,
+      checkout: forAmount(checkout, totalOf(priced)),
       activityId: first.activityId,
       holdExpiresAt: first.holdExpiresAt ?? now,
+      pendingPayment: live === null ? null : { paymentId: live.id, redirectUrl: live.redirectUrl },
       now,
     })
   }
@@ -331,27 +378,10 @@ export class BookingsService {
   async confirm(orderId: string, body: ConfirmOrderDto): Promise<MyOrderDto> {
     const tx = this.txHost.tx
     const now = new Date()
+    // Paying has its own route, because it leaves the order held (payments design §4).
+    if (body.remainder === RemainderMethodEnum.GATEWAY) throw methodUnavailable()
     const caller = await this.requireCaller()
-    const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
-    await this.eligibility.assertCanBook(tx, caller.profile.id, now)
-    await this.assertWindowsBookable(first.activityId, rows, now)
-    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
-    // With cards the method depends on what they leave to pay, known only once re-quoted below.
-    if (body.benefitCards === undefined && !checkout.remainderMethods.includes(body.remainder))
-      throw methodUnavailable()
-    await this.acceptTerms(caller.profile, body.acceptTermsVersion)
-    const ids = new Set(rows.map((row) => row.id))
-    if (body.addOns.some((addOn) => !ids.has(addOn.bookingId.toLowerCase()))) throw bookingNotFound()
-
-    const priced = await this.quoteEach(caller, rows, body.addOns, now)
-    const totalMinor = priced.reduce((total, { quote }) => total + quote.totalMinor, 0)
-    const fingerprint = fingerprintOf(priced)
-    if (fingerprint !== body.expectedFingerprint)
-      throw conflict(ErrorCodeEnum.PRICE_CHANGED, 'The price has changed since it was shown.', [
-        String(totalMinor),
-        fingerprint,
-      ])
-    const coverage = await this.coverageConfirmed(first.activityId, priced, checkout, body)
+    const { rows, priced, totalMinor, coverage } = await this.checkedOrder(caller, orderId, body, body.remainder, now)
 
     const updatedBy = caller.accountId
     const part = { purpose: DuePartPurpose.charge, amountMinor: totalMinor, dueAt: lastEndOf(rows) }
@@ -369,23 +399,131 @@ export class BookingsService {
         data: {
           centreId: caller.profile.centreId,
           bookingId: row.id,
-          kind: BookingEventKind.status_changed,
-          fromStatus: BookingStatus.held,
-          toStatus: BookingStatus.confirmed_unpaid,
+          ...confirmedEvent(coverage?.providerId ?? null, cards),
           actorKind: ActorKind.customer,
           actorAccountId: caller.accountId,
-          ...(coverage !== null && cards > 0
-            ? { details: { benefit: { providerId: coverage.providerId, cards } } }
-            : {}),
         },
       })
     }
     await tx.notificationOutbox.createMany({
-      data: [this.confirmedRow(caller.profile, orderId, now)],
+      data: [bookingConfirmedRow(caller.profile, orderId, now)],
       skipDuplicates: true,
     })
     await this.settlement.bookingConfirmed(tx, { orderId, totalMinor })
     return this.myOrders.toDto(orderId, caller.profile.id, now)
+  }
+
+  /**
+   * Step 1 of a payment start (payments design §2.5, plan P5), in the caller's tenant transaction: every check a
+   * confirmation runs, the order locked, then the draft with the chosen add-ons, due at the last end, and the hold grown
+   * past the gateway's expiry. A deferred release is taken back for good: the longer of the original expiry and the new
+   * one, and `originalHoldExpiresAt` cleared, so no later read can shorten it and the hold never reads as left.
+   */
+  async draftForPayment(orderId: string, body: OrderChoices, now: Date): Promise<PaymentDraft> {
+    const caller = await this.requireCaller()
+    const checked = await this.checkedOrder(caller, orderId, body, RemainderMethodEnum.GATEWAY, now)
+    const tx = this.txHost.tx
+    const attempts = await tx.payment.count({ where: { heldOrderId: orderId } })
+    if (attempts >= MAX_PAYMENT_ATTEMPTS)
+      throw conflict(ErrorCodeEnum.PAYMENT_ATTEMPTS_EXCEEDED, 'This order has had too many payment attempts.')
+    const { rows, priced, coverage } = checked
+    const updatedBy = caller.accountId
+    const part = { purpose: DuePartPurpose.charge, amountMinor: checked.totalMinor, dueAt: lastEndOf(rows) }
+    let holdExpiresAt = new Date(now.getTime() + PAYMENT_HOLD_MS)
+    try {
+      await this.orders.replaceDraft(tx, orderId, {
+        lines: priced.flatMap(({ row, quote }) => linesFromQuote(quote, row.id)),
+        part,
+        updatedBy,
+        now,
+      })
+      const grown = new Date(now.getTime() + PAYMENT_HOLD_MS)
+      for (const { row, quote } of priced) {
+        const current = rows.find((booking) => booking.id === row.id)
+        const held = current?.originalHoldExpiresAt ?? current?.holdExpiresAt ?? now
+        const expiresAt = held > grown ? held : grown
+        if (expiresAt > holdExpiresAt) holdExpiresAt = expiresAt
+        await tx.booking.update({
+          where: { id: row.id, version: current?.version ?? -1, status: BookingStatus.held },
+          data: {
+            holdExpiresAt: expiresAt,
+            originalHoldExpiresAt: null,
+            version: { increment: 1 },
+            pricingTrace: quote.trace as unknown as Prisma.InputJsonValue,
+            updatedBy,
+          },
+          select: { id: true },
+        })
+      }
+    } catch (err: unknown) {
+      if (isLostRace(err)) throw await this.whyOrderNotHeld(rows, now)
+      throw err
+    }
+    const { id: duePartId } = await tx.orderDuePart.findFirstOrThrow({
+      where: { orderId, purpose: DuePartPurpose.charge },
+      select: { id: true },
+    })
+    const courts = priced.map(({ row, quote }): CheckoutCourt => {
+      const covered = coverage?.courts.find((court) => court.bookingId === row.id)
+      return { bookingId: row.id, cards: covered?.cards ?? 0, coveredMinor: covered?.coveredMinor ?? 0, quote }
+    })
+    return {
+      profileId: caller.profile.id,
+      accountId: caller.accountId,
+      duePartId,
+      holdExpiresAt,
+      courts,
+      snapshot: {
+        totalMinor: checked.totalMinor,
+        benefit:
+          coverage === null ? null : { providerId: coverage.providerId, minutesPerCard: coverage.minutesPerCard },
+        courts: courts.map(({ quote: { trace: _trace, ...quote }, ...court }) => ({ ...court, quote })),
+      },
+    }
+  }
+
+  /**
+   * What a confirmation and a payment start both check (payments design §2.5), reading the order under its lock with no
+   * live payment on it. Nothing here writes but the accepted terms.
+   */
+  private async checkedOrder(
+    caller: Caller,
+    orderId: string,
+    body: OrderChoices,
+    remainder: RemainderMethodEnum,
+    now: Date,
+  ): Promise<CheckedOrder> {
+    const tx = this.txHost.tx
+    await this.assertNoPaymentInFlight(caller, orderId)
+    const { first, rows } = await this.heldOrderBookings(caller, orderId, now)
+    await this.eligibility.assertCanBook(tx, caller.profile.id, now)
+    await this.assertWindowsBookable(first.activityId, rows, now)
+    const checkout = await this.checkoutOf(caller.profile, first.activityId, first.startsAt, rows.map(minutesOf), now)
+    // With cards the method depends on what they leave to pay, known only once re-quoted below.
+    if (body.benefitCards === undefined && !checkout.remainderMethods.includes(remainder)) throw methodUnavailable()
+    await this.acceptTerms(caller.profile, body.acceptTermsVersion)
+    const ids = new Set(rows.map((row) => row.id))
+    if (body.addOns.some((addOn) => !ids.has(addOn.bookingId.toLowerCase()))) throw bookingNotFound()
+
+    const priced = await this.quoteEach(caller, rows, body.addOns, now)
+    const totalMinor = totalOf(priced)
+    const fingerprint = fingerprintOf(priced)
+    if (fingerprint !== body.expectedFingerprint)
+      throw conflict(ErrorCodeEnum.PRICE_CHANGED, 'The price has changed since it was shown.', [
+        String(totalMinor),
+        fingerprint,
+      ])
+    if (body.benefitCards === undefined && !forAmount(checkout, totalMinor).remainderMethods.includes(remainder))
+      throw methodUnavailable()
+    const coverage = await this.coverageConfirmed(first.activityId, priced, checkout, body, remainder)
+    return { rows, priced, totalMinor, coverage }
+  }
+
+  /** The caller's own order (404 otherwise), locked, with no payment on its way (plan P5). */
+  private async assertNoPaymentInFlight(caller: Caller, orderId: string): Promise<void> {
+    await this.ownOrder(caller, orderId)
+    await this.lockOrder(orderId)
+    await this.orders.assertNoLivePayment(this.txHost.tx, orderId)
   }
 
   /**
@@ -397,7 +535,8 @@ export class BookingsService {
     activityId: string,
     priced: readonly PricedBooking[],
     checkout: CheckoutOptions,
-    body: ConfirmOrderDto,
+    body: OrderChoices,
+    remainder: RemainderMethodEnum,
   ): Promise<OrderCoverage | null> {
     if (body.benefitCards === undefined) return null
     const coverage = await this.benefitCards.coverageToDeclare(this.txHost.tx, {
@@ -417,8 +556,7 @@ export class BookingsService {
       throw conflict(ErrorCodeEnum.BENEFIT_COVERAGE_CHANGED, 'What the cards cover has changed since it was shown.', [
         String(coverage.remainderMinor),
       ])
-    if (!withCards(checkout, coverage.remainderMinor).remainderMethods.includes(body.remainder))
-      throw methodUnavailable()
+    if (!withCards(checkout, coverage.remainderMinor).remainderMethods.includes(remainder)) throw methodUnavailable()
     return coverage
   }
 
@@ -548,6 +686,7 @@ export class BookingsService {
     const tx = this.txHost.tx
     const now = new Date()
     const caller = await this.requireCaller()
+    await this.assertNoPaymentInFlight(caller, orderId)
     const rows = await this.ownOrder(caller, orderId)
     if (rows.some((row) => row.status !== BookingStatus.held && row.status !== BookingStatus.expired)) throw notHeld()
     for (const row of rows.filter((booking) => booking.status === BookingStatus.held)) {
@@ -573,6 +712,7 @@ export class BookingsService {
     if (rows.some((row) => row.status !== BookingStatus.held && row.status !== BookingStatus.expired)) throw notHeld()
     const latest = now.getTime() + DEFERRED_RELEASE_MS
     await this.lockOrder(orderId)
+    await this.orders.assertNoLivePayment(tx, orderId)
     for (const { id, holdExpiresAt } of rows) {
       if (holdExpiresAt === null) continue
       await tx.booking.updateMany({
@@ -786,7 +926,14 @@ export class BookingsService {
   private async heldOrder(
     orderId: string,
     priced: readonly PricedBooking[],
-    ctx: { caller: Caller; checkout: CheckoutOptions; activityId: string; holdExpiresAt: Date; now: Date },
+    ctx: {
+      caller: Caller
+      checkout: CheckoutOptions
+      activityId: string
+      holdExpiresAt: Date
+      pendingPayment: PendingPaymentDto | null
+      now: Date
+    },
   ): Promise<HeldOrderDto> {
     const addOns = await this.txHost.tx.addOn.findMany({
       where: { activityId: ctx.activityId, onlineEnabled: true, archivedAt: null, deletedAt: null },
@@ -804,21 +951,9 @@ export class BookingsService {
         addOns,
         termsVersion: await this.termsToAccept(ctx.caller.profile.id),
         serverNow: ctx.now,
+        pendingPayment: ctx.pendingPayment,
       },
     )
-  }
-
-  /** The order's one `booking_confirmed` e-mail (design §18.4): notifications renders every court in one message. */
-  private confirmedRow(profile: { id: string; centreId: string; language: Language }, orderId: string, now: Date) {
-    return outboxRow({
-      centreId: profile.centreId,
-      recipientProfileId: profile.id,
-      language: profile.language,
-      kind: NotificationKind.booking_confirmed,
-      dedupeIds: [orderId],
-      payload: { orderId },
-      sendAfter: now,
-    })
   }
 
   private selfPersonId(profile: CallerProfile): string {

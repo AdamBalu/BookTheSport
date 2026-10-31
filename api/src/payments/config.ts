@@ -27,6 +27,15 @@ export const RECEPTION_CUSTOMERS_PATH = 'reception/customers'
 export const CREDIT_TOP_UPS_PATH = `${CUSTOMER_CREDIT_PATH}/top-ups`
 export const CUSTOMER_CREDIT_RESTORE_PATH = `${CUSTOMER_CREDIT_PATH}/restore-expired`
 
+// Online payments (payments design §4).
+export const PAY_ORDERS_PATH = 'bookings/orders'
+export const ORDER_PAY_PATH = 'pay'
+export const MY_PAYMENTS_PATH = 'me/payments'
+export const PAYMENT_REFRESH_PATH = 'refresh'
+export const PAYMENT_CANCEL_PATH = 'cancel'
+/** The web's page the gateway sends the customer back to. It carries no authority: it reads our api, signed in. */
+export const PAYMENT_RETURN_PATH = 'payment/return'
+
 // Refunds (payments design §4).
 export const PAYMENTS_PATH = 'payments'
 export const PAYMENT_REFUNDS_PATH = 'refunds'

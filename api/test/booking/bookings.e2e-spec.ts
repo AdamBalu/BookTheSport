@@ -293,6 +293,7 @@ describe('BookingsController', () => {
           { addOnId: MICE, name: 'Míče', unit: 'per_booking', priceMinor: 3000 },
         ],
         termsConsent: null,
+        pendingPayment: null,
       })
       const accountId = await accountIdOf(db, 'test-customer')
       const self = await onJih((tx) =>
@@ -823,8 +824,10 @@ describe('BookingsController', () => {
           'expectedFingerprint must be 64 lower-case hex digits.',
         ]),
       )
+      // Paying has its own route (payments design §4).
       const method = await confirm('test-customer', UNKNOWN_ID, confirmBody('0'.repeat(64), { remainder: 'gateway' }))
-      expect(method.status).toBe(400)
+      expect(method.status).toBe(409)
+      expect((method.body as { code: string }).code).toBe('PAYMENT_METHOD_UNAVAILABLE')
     })
 
     it('answers 409 HOLD_EXPIRED once the hold ran out, even before the sweep', async () => {

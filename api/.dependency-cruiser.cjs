@@ -316,7 +316,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|bookings/booking-payment\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
       },
     },
     {

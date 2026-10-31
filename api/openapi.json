@@ -5413,6 +5413,160 @@
         ]
       }
     },
+    "/company": {
+      "get": {
+        "operationId": "Company_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      },
+      "patch": {
+        "operationId": "Company_patch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCompanyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      }
+    },
+    "/number-series": {
+      "get": {
+        "operationId": "Company_getNumberSeries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumberSeriesDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      }
+    },
+    "/number-series/{kind}": {
+      "patch": {
+        "operationId": "Company_patchNumberSeries",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/BillingDocumentKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchNumberSeriesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberSeriesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      }
+    },
     "/me": {
       "get": {
         "operationId": "Me_get",
@@ -6768,160 +6922,6 @@
         ]
       }
     },
-    "/company": {
-      "get": {
-        "operationId": "Company_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompanyDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "centre-company"
-        ]
-      },
-      "patch": {
-        "operationId": "Company_patch",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PatchCompanyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompanyDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "centre-company"
-        ]
-      }
-    },
-    "/number-series": {
-      "get": {
-        "operationId": "Company_getNumberSeries",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NumberSeriesDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "centre-company"
-        ]
-      }
-    },
-    "/number-series/{kind}": {
-      "patch": {
-        "operationId": "Company_patchNumberSeries",
-        "parameters": [
-          {
-            "name": "kind",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/BillingDocumentKind"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PatchNumberSeriesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NumberSeriesDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "centre-company"
-        ]
-      }
-    },
     "/credit-settings": {
       "get": {
         "operationId": "CreditSettings_get",
@@ -7781,6 +7781,309 @@
             "description": "",
             "content": {
               "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/me/payments": {
+      "get": {
+        "operationId": "MyPayments_getAll",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentPage"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/me/payments/{paymentId}": {
+      "get": {
+        "operationId": "MyPayments_get",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/me/payments/{paymentId}/refresh": {
+      "post": {
+        "operationId": "MyPayments_refresh",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/me/payments/{paymentId}/cancel": {
+      "post": {
+        "operationId": "MyPayments_cancel",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/me/payments/{paymentId}/invoice": {
+      "post": {
+        "operationId": "MyPayments_issueInvoice",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingDocumentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/bookings/orders/{orderId}/pay": {
+      "post": {
+        "operationId": "OrderPayments_pay",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStartDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorDto"
                 }
@@ -12814,6 +13117,8 @@
           "COMPANY_INCOMPLETE",
           "GATEWAY_CREDENTIALS_REJECTED",
           "GATEWAY_UNAVAILABLE",
+          "PAYMENT_IN_PROGRESS",
+          "PAYMENT_ATTEMPTS_EXCEEDED",
           "LIVE_PAYMENTS_DISABLED",
           "NOTHING_DUE",
           "PAYMENT_AMOUNT_MISMATCH",
@@ -14088,7 +14393,8 @@
       "RemainderMethod": {
         "type": "string",
         "enum": [
-          "pay_later"
+          "pay_later",
+          "gateway"
         ]
       },
       "PayLaterReason": {
@@ -14489,6 +14795,23 @@
           "version"
         ]
       },
+      "PendingPaymentDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paymentId",
+          "redirectUrl"
+        ]
+      },
       "HeldOrderDto": {
         "type": "object",
         "properties": {
@@ -14557,6 +14880,15 @@
                 "$ref": "#/components/schemas/TermsConsentDto"
               }
             ]
+          },
+          "pendingPayment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PendingPaymentDto"
+              }
+            ]
           }
         },
         "required": [
@@ -14574,7 +14906,8 @@
           "serverNow",
           "price",
           "addOns",
-          "termsConsent"
+          "termsConsent",
+          "pendingPayment"
         ]
       },
       "OrderAddOnReqDto": {
@@ -19836,6 +20169,151 @@
           "exceptions"
         ]
       },
+      "Country": {
+        "type": "string",
+        "enum": [
+          "CZ",
+          "SK"
+        ]
+      },
+      "CompanyDto": {
+        "type": "object",
+        "properties": {
+          "legalName": {
+            "type": "string"
+          },
+          "ico": {
+            "type": "string",
+            "nullable": true
+          },
+          "dic": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressLines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "country": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "vatPayer": {
+            "type": "boolean"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "legalName",
+          "ico",
+          "dic",
+          "addressLines",
+          "country",
+          "vatPayer",
+          "currency",
+          "complete"
+        ]
+      },
+      "PatchCompanyDto": {
+        "type": "object",
+        "properties": {
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "ico": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{8}$"
+          },
+          "dic": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z]{2}\\d{8,12}$"
+          },
+          "addressLines": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "country": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "vatPayer": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BillingDocumentKind": {
+        "type": "string",
+        "enum": [
+          "receipt",
+          "invoice",
+          "credit_note"
+        ]
+      },
+      "NumberSeriesDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentKind"
+              }
+            ]
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "nextNumber": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "pattern",
+          "year",
+          "nextNumber"
+        ]
+      },
+      "PatchNumberSeriesDto": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "nextNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000000000
+          }
+        }
+      },
       "MeAccountDto": {
         "type": "object",
         "properties": {
@@ -21985,151 +22463,6 @@
           "look"
         ]
       },
-      "Country": {
-        "type": "string",
-        "enum": [
-          "CZ",
-          "SK"
-        ]
-      },
-      "CompanyDto": {
-        "type": "object",
-        "properties": {
-          "legalName": {
-            "type": "string"
-          },
-          "ico": {
-            "type": "string",
-            "nullable": true
-          },
-          "dic": {
-            "type": "string",
-            "nullable": true
-          },
-          "addressLines": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "country": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Country"
-              }
-            ]
-          },
-          "vatPayer": {
-            "type": "boolean"
-          },
-          "currency": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Currency"
-              }
-            ]
-          },
-          "complete": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "legalName",
-          "ico",
-          "dic",
-          "addressLines",
-          "country",
-          "vatPayer",
-          "currency",
-          "complete"
-        ]
-      },
-      "PatchCompanyDto": {
-        "type": "object",
-        "properties": {
-          "legalName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "ico": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\d{8}$"
-          },
-          "dic": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^[A-Z]{2}\\d{8,12}$"
-          },
-          "addressLines": {
-            "minItems": 1,
-            "maxItems": 4,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "country": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Country"
-              }
-            ]
-          },
-          "vatPayer": {
-            "type": "boolean"
-          }
-        }
-      },
-      "BillingDocumentKind": {
-        "type": "string",
-        "enum": [
-          "receipt",
-          "invoice",
-          "credit_note"
-        ]
-      },
-      "NumberSeriesDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BillingDocumentKind"
-              }
-            ]
-          },
-          "pattern": {
-            "type": "string"
-          },
-          "year": {
-            "type": "integer"
-          },
-          "nextNumber": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "pattern",
-          "year",
-          "nextNumber"
-        ]
-      },
-      "PatchNumberSeriesDto": {
-        "type": "object",
-        "properties": {
-          "pattern": {
-            "type": "string"
-          },
-          "nextNumber": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2000000000
-          }
-        }
-      },
       "CreditSettingsDto": {
         "type": "object",
         "properties": {
@@ -23561,6 +23894,227 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "PaymentOutcome": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "paid",
+          "cancelled",
+          "failed",
+          "returned"
+        ]
+      },
+      "MyPaymentRefundDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "integer"
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amountMinor",
+          "target",
+          "status"
+        ]
+      },
+      "MyPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentStatus"
+              }
+            ]
+          },
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentOutcome"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "orderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bookingIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "heldOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingDocumentDto"
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentRefundDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "outcome",
+          "amountMinor",
+          "currency",
+          "createdAt",
+          "paidAt",
+          "orderIds",
+          "bookingIds",
+          "heldOrderId",
+          "holdExpiresAt",
+          "documents",
+          "refunds"
+        ]
+      },
+      "MyPaymentPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "PaymentChannel": {
+        "type": "string",
+        "enum": [
+          "all",
+          "apple_pay",
+          "google_pay"
+        ]
+      },
+      "PayOrderDto": {
+        "type": "object",
+        "properties": {
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderAddOnReqDto"
+            }
+          },
+          "expectedFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "acceptTermsVersion": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1
+          },
+          "benefitCards": {
+            "$ref": "#/components/schemas/ConfirmBenefitCardsReqDto"
+          },
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentChannel"
+              }
+            ]
+          }
+        },
+        "required": [
+          "addOns",
+          "expectedFingerprint",
+          "acceptTermsVersion",
+          "channel"
+        ]
+      },
+      "PaymentStartDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "redirectUrl": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "paymentId",
+          "redirectUrl",
+          "holdExpiresAt"
         ]
       },
       "PaymentProvider": {

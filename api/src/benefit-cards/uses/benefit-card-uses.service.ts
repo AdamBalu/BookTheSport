@@ -164,7 +164,17 @@ export class BenefitCardUsesService {
    */
   async declare(
     tx: TenantTx,
-    { order, centreId, updatedBy }: { order: OrderCoverage; centreId: string; updatedBy: string },
+    {
+      order,
+      centreId,
+      updatedBy,
+    }: {
+      order: Pick<OrderCoverage, 'providerId' | 'minutesPerCard'> & {
+        courts: readonly { bookingId: string | null; cards: number }[]
+      }
+      centreId: string
+      updatedBy: string | null
+    },
   ): Promise<void> {
     await tx.benefitCardUse.createMany({
       data: order.courts.flatMap((court) =>

@@ -337,6 +337,8 @@
     "COMPANY_INCOMPLETE": "Fill in the company details and the number series. Without them, payments and documents are not possible.",
     "GATEWAY_CREDENTIALS_REJECTED": "Comgate refused the keys. Check them, and our server’s IP address in the portal too.",
     "GATEWAY_UNAVAILABLE": "The payment gateway is not answering right now. Try again in a moment.",
+    "PAYMENT_IN_PROGRESS": "A payment for this booking is in progress. Finish it or cancel it first.",
+    "PAYMENT_ATTEMPTS_EXCEEDED": "There have been too many payment attempts. Choose another way to pay, or book again.",
     "LIVE_PAYMENTS_DISABLED": "Live payments are not allowed yet.",
     "NOTHING_DUE": "This is more than is outstanding. It may have been paid in the meantime.",
     "CREDIT_NOTHING_EXPIRED": "There is no expired credit to restore.",

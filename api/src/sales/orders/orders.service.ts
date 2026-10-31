@@ -1,6 +1,14 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
-import { BookingStatus, Currency, DuePartPurpose, OrderLineKind, OrderStatus, Prisma } from '../../../generated/prisma'
+import {
+  BookingStatus,
+  Currency,
+  DuePartPurpose,
+  OrderLineKind,
+  OrderStatus,
+  PaymentStatus,
+  Prisma,
+} from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { TenantTx } from '../settlement/settlement.port'
@@ -36,6 +44,22 @@ export const endedOrderWhere = (orderId: string): Prisma.OrderWhereInput => ({
   dueParts: { none: { purpose: DuePartPurpose.fee } },
 })
 
+/** A gateway payment still on its way (payments design §2.5). */
+export const LIVE_PAYMENT_STATUSES: readonly PaymentStatus[] = [PaymentStatus.created, PaymentStatus.pending]
+
+/** How long reconcile keeps asking about a payment (payments design §5.5). */
+const RECONCILE_DAYS = 8
+const DAY_MS = 86_400_000
+
+/**
+ * The payments that protect a stale hold from the sweep (plan P5): live, and young enough for reconcile to still settle
+ * them, so a payment it has given up on cannot pin a hold forever.
+ */
+export const protectingPaymentWhere = (now: Date): Prisma.PaymentWhereInput => ({
+  status: { in: [...LIVE_PAYMENT_STATUSES] },
+  createdAt: { gte: new Date(now.getTime() - RECONCILE_DAYS * DAY_MS) },
+})
+
 /** The actor's `UserAccount` id for the audit column; null for the system (the hold sweep). */
 type UpdatedBy = string | null
 
@@ -56,6 +80,20 @@ export class OrdersService {
   async lockOrders(tx: TenantTx, orderIds: readonly string[]): Promise<void> {
     for (const orderId of [...new Set(orderIds)].sort())
       await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+  }
+
+  /**
+   * A live gateway payment freezes its order's draft (plan P5): 409 `PAYMENT_IN_PROGRESS`. The caller took the order
+   * lock first, because the check holds only under it.
+   */
+  async assertNoLivePayment(tx: TenantTx, orderId: string): Promise<void> {
+    const live = await tx.payment.count({ where: { heldOrderId: orderId, status: { in: [...LIVE_PAYMENT_STATUSES] } } })
+    if (live > 0)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PAYMENT_IN_PROGRESS,
+        'A payment for this order is in progress: finish or cancel it first.',
+      )
   }
 
   /** A new `open` order with one due part (seq 1). */
@@ -97,6 +135,8 @@ export class OrdersService {
     orderId: string,
     input: { lines: readonly OrderLineDraft[]; part: DuePartDraft; updatedBy: UpdatedBy; now: Date },
   ): Promise<void> {
+    await this.lockOrders(tx, [orderId])
+    await this.assertNoLivePayment(tx, orderId)
     const order = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
       select: { centreId: true, bookings: { select: { status: true, holdExpiresAt: true } } },
@@ -113,9 +153,9 @@ export class OrdersService {
     const { centreId } = order
     const { updatedBy } = input
     await tx.orderLine.deleteMany({ where: { orderId } })
-    await tx.orderDuePart.deleteMany({ where: { orderId } })
     await tx.orderLine.createMany({ data: input.lines.map((line) => ({ ...line, centreId, orderId, updatedBy })) })
-    await tx.orderDuePart.create({ data: { ...input.part, centreId, orderId, seq: 1, updatedBy } })
+    // In place: an earlier payment attempt's parts still name this row (payments design §2.5, a retry after a cancel).
+    await tx.orderDuePart.updateMany({ where: { orderId, seq: 1 }, data: { ...input.part, updatedBy } })
   }
 
   /**

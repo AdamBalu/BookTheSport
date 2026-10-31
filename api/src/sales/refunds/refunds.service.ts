@@ -154,6 +154,33 @@ export class RefundsService {
     return { refunds, reopenedBookingIds: [...reopenedBookingIds] }
   }
 
+  /**
+   * Online money that found nothing left to settle goes back (§2.5, `payment_too_late`; T5c's `surplus`): by the payment,
+   * since no booking is left to walk, the way it came, with no write-down because no charge stands against it. The
+   * caller locked the payment's orders.
+   */
+  async requestSystemForPayment(
+    tx: TenantTx,
+    req: { paymentId: string; amountMinor: number; reason: RefundReason },
+    now: Date,
+  ): Promise<void> {
+    const { slices } = walkParts(await this.remainingOf(tx, { paymentId: req.paymentId }), req.amountMinor)
+    const context: RefundContext = {
+      target: RefundTarget.original_method,
+      reason: req.reason,
+      note: null,
+      staffId: null,
+      updatedBy: null,
+      actor: { kind: ActorKind.system, staffId: null },
+      now,
+    }
+    for (const slice of slices) {
+      const destination = await this.destinationOf(tx, slice.orderId, context.target)
+      if (destination === null) throw new Error('A payment was taken, so its centre has a company to refund from.')
+      await this.write(tx, slice, destination, context, null)
+    }
+  }
+
   /** The credit notes of what a booking's refunds handed back at once; last in the transaction (§6). */
   async issueDocuments(tx: TenantTx, e: { orderId: string; bookingId: string }): Promise<void> {
     await this.issueDocumentsOf(

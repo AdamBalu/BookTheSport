@@ -1,0 +1,193 @@
+import { Inject, Injectable } from '@nestjs/common'
+
+import { ActorKind, GatewayEventOutcome, PaymentStatus, Prisma, RefundReason } from '../../generated/prisma'
+import { BookingPaymentService } from '../booking/bookings/booking-payment.service'
+import { BookingSettlementService } from '../booking/settlement/booking-settlement.service'
+import { CustomLogger } from '../logging/logger.service'
+import { BillingService } from '../sales/billing/billing.service'
+import { OrdersService } from '../sales/orders/orders.service'
+import { PaymentPostingService } from '../sales/payments/payment-posting.service'
+import { RefundsService } from '../sales/refunds/refunds.service'
+import { TenantTx } from '../sales/settlement/settlement.port'
+import { TenantDb } from '../tenancy/tenant-db.service'
+import { gatewayOf, GatewayPaymentState, PAYMENT_GATEWAYS, PaymentGateways } from './gateway/payment-gateway.port'
+import { GatewayCredentialsService } from './gateway-account/gateway-credentials.service'
+
+const PAYMENT_SELECT = {
+  id: true,
+  customerProfileId: true,
+  tender: true,
+  provider: true,
+  gatewayAccountId: true,
+  providerTransactionId: true,
+  status: true,
+  amountMinor: true,
+  roundingMinor: true,
+  currency: true,
+  testMode: true,
+  heldOrderId: true,
+  checkoutSnapshot: true,
+  updatedBy: true,
+  parts: {
+    select: { orderId: true, orderDuePartId: true, bookingId: true, amountMinor: true },
+    orderBy: { id: 'asc' },
+  },
+} satisfies Prisma.PaymentSelect
+
+type ConfirmablePayment = Prisma.PaymentGetPayload<{ select: typeof PAYMENT_SELECT }>
+
+/** Who applied the gateway's answer: nobody in person. */
+const SYSTEM = { kind: ActorKind.system, staffId: null }
+
+/** Statuses `PAID` may still land on: the gateway's answer wins over a local `cancelled` or `failed` (§5.3). */
+const PAYABLE: PaymentStatus[] = [
+  PaymentStatus.created,
+  PaymentStatus.pending,
+  PaymentStatus.cancelled,
+  PaymentStatus.failed,
+]
+
+/** Who asked the gateway; the log names it, nothing else depends on it. */
+export type SyncSource = 'notification' | 'reconcile' | 'return'
+
+/**
+ * Turns the gateway's status answer into money (payments design §5.3). Three callers, one path: the notification, the
+ * reconcile task and the return page's refresh. A notification decides nothing: only this status answer does, and it is
+ * read outside any transaction.
+ */
+@Injectable()
+export class PaymentConfirmer {
+  constructor(
+    private readonly tenantDb: TenantDb,
+    private readonly credentials: GatewayCredentialsService,
+    private readonly bookingPayments: BookingPaymentService,
+    private readonly orders: OrdersService,
+    private readonly posting: PaymentPostingService,
+    private readonly refunds: RefundsService,
+    private readonly billing: BillingService,
+    private readonly settlement: BookingSettlementService,
+    private readonly logger: CustomLogger,
+    @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
+  ) {}
+
+  /** Rejects when the gateway could not be asked; the caller decides what that means. */
+  async sync(centreId: string, paymentId: string, source: SyncSource): Promise<GatewayEventOutcome> {
+    const found = await this.tenantDb.run(centreId, async (tx) => {
+      const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: PAYMENT_SELECT })
+      if (!payment?.provider || !payment.gatewayAccountId || !payment.providerTransactionId) return null
+      const credentials = await this.credentials.forAccount(tx, payment.gatewayAccountId)
+      return {
+        payment,
+        provider: payment.provider,
+        transactionId: payment.providerTransactionId,
+        // `forAccount`'s mode is the row's current one; a payment keeps the mode it was born in.
+        credentials: { ...credentials, testMode: payment.testMode },
+      }
+    })
+    if (found === null) return GatewayEventOutcome.ignored_unknown
+    const gateway = gatewayOf(this.gateways, found.provider)
+    const state = await gateway.status(found.credentials, found.transactionId)
+    return this.tenantDb.run(centreId, (tx) => this.applyState(tx, found.payment, state, source))
+  }
+
+  /**
+   * One transaction. The status was asked for by the stored transaction id, so the reference is matched by that; amount,
+   * currency and above all `test` must equal the payment's, because a test payment must never confirm a live booking.
+   */
+  async applyState(
+    tx: TenantTx,
+    payment: ConfirmablePayment,
+    state: GatewayPaymentState,
+    source: SyncSource,
+  ): Promise<GatewayEventOutcome> {
+    if (
+      state.amountMinor !== payment.amountMinor ||
+      state.currency !== payment.currency ||
+      state.testMode !== payment.testMode
+    ) {
+      this.logger.errorWithCapture({
+        message: 'The gateway answered other figures than the payment has. Nothing was applied.',
+        code: 'PAYMENT_MISMATCH',
+        paymentId: payment.id,
+        source,
+      })
+      return GatewayEventOutcome.mismatch
+    }
+    if (state.status === 'pending') return GatewayEventOutcome.processed
+    await this.orders.lockOrders(tx, this.orderIdsOf(payment))
+    return state.status === 'paid' ? this.applyPaid(tx, payment) : this.applyCancelled(tx, payment, source)
+  }
+
+  /** The customer's cancel, when the gateway said it is cancelled or was never reached. */
+  cancelled(centreId: string, paymentId: string): Promise<GatewayEventOutcome> {
+    return this.tenantDb.run(centreId, async (tx) => {
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: PAYMENT_SELECT })
+      await this.orders.lockOrders(tx, this.orderIdsOf(payment))
+      return this.applyCancelled(tx, payment, 'return')
+    })
+  }
+
+  private orderIdsOf(payment: ConfirmablePayment): string[] {
+    return [
+      ...(payment.heldOrderId === null ? [] : [payment.heldOrderId]),
+      ...payment.parts.map((part) => part.orderId),
+    ]
+  }
+
+  /** Exactly once: the guarded update lets one caller through; the unique keys behind it are the second guard. */
+  private async applyPaid(tx: TenantTx, payment: ConfirmablePayment): Promise<GatewayEventOutcome> {
+    const now = new Date()
+    const { count } = await tx.payment.updateMany({
+      where: { id: payment.id, status: { in: PAYABLE } },
+      data: { status: PaymentStatus.paid, paidAt: now },
+    })
+    if (count === 0) return GatewayEventOutcome.duplicate
+    // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
+    // the money is allocated goes here: a top-up's charge, a product's fulfilment.
+    const outcome =
+      payment.heldOrderId === null
+        ? 'confirmed'
+        : await this.bookingPayments.confirmPaid(tx, { ...payment, heldOrderId: payment.heldOrderId }, now)
+    await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
+    if (outcome === 'too_late')
+      await this.refunds.requestSystemForPayment(
+        tx,
+        { paymentId: payment.id, amountMinor: payment.amountMinor, reason: RefundReason.payment_too_late },
+        now,
+      )
+    else
+      await this.settlement.syncPaid(
+        tx,
+        payment.parts.flatMap((part) => (part.bookingId === null ? [] : [part.bookingId])),
+        { kind: ActorKind.system, accountId: null },
+        now,
+      )
+    await this.billing.issueReceipt(tx, payment)
+    return GatewayEventOutcome.processed
+  }
+
+  /** `PAID` is final at the gateway, so a `cancelled` after it changes nothing and is logged (§5.3). */
+  private async applyCancelled(
+    tx: TenantTx,
+    payment: ConfirmablePayment,
+    source: SyncSource,
+  ): Promise<GatewayEventOutcome> {
+    const { count } = await tx.payment.updateMany({
+      where: { id: payment.id, status: { in: [PaymentStatus.created, PaymentStatus.pending] } },
+      data: { status: PaymentStatus.cancelled },
+    })
+    if (count === 0) {
+      const { status } = await tx.payment.findUniqueOrThrow({ where: { id: payment.id }, select: { status: true } })
+      if (status !== PaymentStatus.paid) return GatewayEventOutcome.duplicate
+      this.logger.errorWithCapture({
+        message: 'The gateway reads a paid payment as cancelled. Nothing was changed.',
+        code: 'PAYMENT_CANCELLED_AFTER_PAID',
+        paymentId: payment.id,
+        source,
+      })
+      return GatewayEventOutcome.mismatch
+    }
+    if (payment.heldOrderId !== null) await this.bookingPayments.shortenHold(tx, payment.heldOrderId, new Date())
+    return GatewayEventOutcome.processed
+  }
+}

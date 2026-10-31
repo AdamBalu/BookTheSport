@@ -5,7 +5,7 @@ import { localPartsOf } from '../../catalogue/availability/local-time'
 import type { Quote } from '../../pricing/engine/pricing.types'
 import { BookingSurfaceEnum } from '../availability/booking-availability.enum'
 import { BookingAvailabilityMapper, CourtQuote } from '../availability/booking-availability.mapper'
-import { BookingResourceRefDto, BookingSpanDto, BookingWhenDto, HeldOrderDto } from './bookings.dto'
+import { BookingResourceRefDto, BookingSpanDto, BookingWhenDto, HeldOrderDto, PendingPaymentDto } from './bookings.dto'
 import { BookingChargeUnitEnum, BookingStatusEnum } from './bookings.enum'
 import { CheckoutOptions } from './checkout.service'
 
@@ -52,6 +52,7 @@ export interface HeldExtra {
   /** The centre's terms version when the caller must accept it at confirmation; null otherwise. */
   termsVersion: number | null
   serverNow: Date
+  pendingPayment: PendingPaymentDto | null
 }
 
 @Injectable()
@@ -98,6 +99,7 @@ export class BookingsMapper {
         priceMinor: addOn.priceMinor,
       })),
       termsConsent: extra.termsVersion === null ? null : { version: extra.termsVersion },
+      pendingPayment: extra.pendingPayment,
     }
   }
 

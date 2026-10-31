@@ -23,7 +23,7 @@ import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { blocksTime, INACTIVE_STATUSES } from '../bookings/booking-status'
-import { BookingCheckoutService, withCards } from '../bookings/checkout.service'
+import { BookingCheckoutService, forAmount, withCards } from '../bookings/checkout.service'
 import { buildCoverageCourts } from '../bookings/coverage-courts'
 import { BookingEligibilityService } from '../bookings/eligibility.service'
 import { nearestStartsOf, spaceOf } from './alternatives'
@@ -261,7 +261,10 @@ export class BookingAvailabilityService {
       now: calendar.now,
       courtMinutes: quotes.map((court) => court.minutes),
     })
-    if (body.benefitCards === undefined) return this.mapper.mapPriceToDto(quotes, { checkout, benefit: null })
+    if (body.benefitCards === undefined) {
+      const totalMinor = quotes.reduce((total, court) => total + court.quote.totalMinor, 0)
+      return this.mapper.mapPriceToDto(quotes, { checkout: forAmount(checkout, totalMinor), benefit: null })
+    }
     const benefit = await this.benefitCards.coverageOfOrder(tx, {
       activityId: body.activityId,
       providerId: body.benefitCards.providerId,

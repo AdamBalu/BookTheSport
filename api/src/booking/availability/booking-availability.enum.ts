@@ -60,7 +60,8 @@ export enum BookingLineKindEnum {
   NO_SHOW_FEE = 'no_show_fee',
 }
 
-/** How the rest of a booking is paid after its tenders (design §7.2): pay later in v1; Payments adds `gateway`. */
+/** How the rest of a booking is paid after its tenders (design §7.2). */
 export enum RemainderMethodEnum {
   PAY_LATER = 'pay_later',
+  GATEWAY = 'gateway',
 }

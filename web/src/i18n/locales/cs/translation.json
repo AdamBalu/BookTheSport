@@ -339,6 +339,8 @@
     "COMPANY_INCOMPLETE": "Doplňte firemní údaje a číselné řady. Bez nich nejde přijímat platby ani vystavovat doklady.",
     "GATEWAY_CREDENTIALS_REJECTED": "Comgate klíče odmítl. Zkontrolujte je a v portálu i IP adresu našeho serveru.",
     "GATEWAY_UNAVAILABLE": "Platební brána teď neodpovídá. Zkuste to za chvíli.",
+    "PAYMENT_IN_PROGRESS": "Platba za tuto rezervaci právě probíhá. Dokončete ji, nebo ji zrušte.",
+    "PAYMENT_ATTEMPTS_EXCEEDED": "Pokusů o platbu bylo příliš mnoho. Zvolte jiný způsob platby, nebo rezervujte znovu.",
     "LIVE_PAYMENTS_DISABLED": "Ostrý provoz zatím není povolen.",
     "NOTHING_DUE": "To je víc, než je k zaplacení. Možná to mezitím někdo zaplatil.",
     "CREDIT_NOTHING_EXPIRED": "Žádný propadlý kredit tu není, není co obnovit.",

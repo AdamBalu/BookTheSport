@@ -4,6 +4,7 @@ import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
 import { BenefitCardsModule } from '../benefit-cards/benefit-cards.module'
 import { CatalogueModule } from '../catalogue/catalogue.module'
+import { CompanyModule } from '../centre/company/company.module'
 import { CustomerModule } from '../customer/customer.module'
 import { PricingModule } from '../pricing/pricing.module'
 import { SalesModule } from '../sales/sales.module'
@@ -14,6 +15,7 @@ import { BookingAvailabilityMapper } from './availability/booking-availability.m
 import { BookingAvailabilityService } from './availability/booking-availability.service'
 import { BenefitUseMapper } from './bookings/benefit-use.mapper'
 import { BookingDepositService } from './bookings/booking-deposit.service'
+import { BookingPaymentService } from './bookings/booking-payment.service'
 import { BookingsController } from './bookings/bookings.controller'
 import { BookingsMapper } from './bookings/bookings.mapper'
 import { BookingsService } from './bookings/bookings.service'
@@ -78,6 +80,7 @@ import { WatchesService } from './watches/watches.service'
     BenefitCardsModule,
     CatalogueModule,
     CheckInReasonsModule,
+    CompanyModule,
     CustomerModule,
     PricingModule,
     SalesModule,
@@ -100,6 +103,7 @@ import { WatchesService } from './watches/watches.service'
   providers: [
     BookingCompletionService,
     BookingDepositService,
+    BookingPaymentService,
     BookingEligibilityService,
     CustomerBookingsReader,
     BookingCheckoutService,
@@ -146,6 +150,7 @@ import { WatchesService } from './watches/watches.service'
   // calendar's touch rule for the cards that change a booking's look (reception-calendar design §2.7).
   exports: [
     BookingDepositService,
+    BookingPaymentService,
     CustomerBookingsReader,
     BookingTouch,
     BookingCompletionService,

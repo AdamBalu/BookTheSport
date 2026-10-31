@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common'
-import { ApiProperty } from '@nestjs/swagger'
+import { ApiProperty, OmitType } from '@nestjs/swagger'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -186,6 +186,20 @@ export class ConfirmOrderDto {
   benefitCards?: ConfirmBenefitCardsReqDto
 }
 
+/** Which of the gateway's tiles the customer chose (payments design §2.5). */
+export enum PaymentChannelEnum {
+  ALL = 'all',
+  APPLE_PAY = 'apple_pay',
+  GOOGLE_PAY = 'google_pay',
+}
+
+/** `POST /bookings/orders/:orderId/pay` (payments design §4): what a confirmation sends, the method being this route. */
+export class PayOrderDto extends OmitType(ConfirmOrderDto, ['remainder'] as const) {
+  @ApiProperty({ enum: PaymentChannelEnum, enumName: 'PaymentChannel' })
+  @IsEnum(PaymentChannelEnum)
+  channel: PaymentChannelEnum
+}
+
 /** A booking's cards (benefit-cards design §4.2); `coveredMinor` is the confirmed amount, else that of the declared cards. */
 export class BookingBenefitDto {
   /** Raw text (XC-19). */
@@ -287,6 +301,16 @@ export class BookingWhenDto extends BookingSpanDto {
   resource: BookingResourceRefDto
 }
 
+/** A payment of this order still on its way: a reload resumes it (payments design §2.5). */
+export class PendingPaymentDto {
+  @ApiProperty({ format: 'uuid' })
+  paymentId: string
+
+  /** null only in the moment before the gateway answered. */
+  @ApiProperty({ type: String, nullable: true })
+  redirectUrl: string | null
+}
+
 /**
  * `POST /bookings`, `GET /bookings/orders/:orderId`: the held order and what the checkout needs (design §18.3). The span
  * fields are the first court's (display order); with times per court, read each booking's own.
@@ -319,4 +343,8 @@ export class HeldOrderDto extends BookingSpanDto {
   /** Set when the caller's latest terms consent is older than the centre's terms; null otherwise. */
   @ApiProperty({ type: TermsConsentDto, nullable: true })
   termsConsent: TermsConsentDto | null
+
+  /** Set while a payment is live: `price` is then the stored draft, not a new quote. */
+  @ApiProperty({ type: PendingPaymentDto, nullable: true })
+  pendingPayment: PendingPaymentDto | null
 }

@@ -132,6 +132,7 @@ export const heldOrder = (resourceIds: string[] = [KURT_2_ID], change: Partial<H
     { addOnId: BALLS_ID, name: 'Balls', unit: 'per_booking', priceMinor: 2000 },
   ],
   termsConsent: null,
+  pendingPayment: null,
   ...change,
 })
 

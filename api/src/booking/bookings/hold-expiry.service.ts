@@ -11,7 +11,7 @@ import {
 } from '../../../generated/prisma'
 import { fromLocalDate, localPartsOf } from '../../catalogue/availability/local-time'
 import { outboxRow } from '../../notifications/outbox'
-import { endedOrderWhere } from '../../sales/orders/orders.service'
+import { endedOrderWhere, protectingPaymentWhere } from '../../sales/orders/orders.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { watchSlotFreeRows } from '../watches/watch-notify'
 
@@ -87,11 +87,17 @@ export class HoldExpiryService {
   /**
    * The sweep's step in one centre (design §5.2): up to `limit` stale holds, oldest first, each expired with its event,
    * order, `booking_expired` e-mail and the watch rows of the freed time. Returns how many it found, so the task loops
-   * until a batch is short.
+   * until a batch is short. A hold with a payment in flight is left for that payment's outcome (plan P5): the filter is in
+   * the query, so the loop cannot spin on rows it skips.
    */
   async expireBatch(tx: TenantTx, centre: { id: string; timezone: string }, now: Date, limit: number): Promise<number> {
     const stale = await tx.booking.findMany({
-      where: { status: BookingStatus.held, holdExpiresAt: { lte: now }, deletedAt: null },
+      where: {
+        status: BookingStatus.held,
+        holdExpiresAt: { lte: now },
+        deletedAt: null,
+        order: { heldPayments: { none: protectingPaymentWhere(now) } },
+      },
       select: HOLD_SELECT,
       orderBy: [{ holdExpiresAt: 'asc' }, { id: 'asc' }],
       take: limit,

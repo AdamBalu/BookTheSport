@@ -1,0 +1,106 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseInterceptors } from '@nestjs/common'
+import {
+  ApiBadGatewayResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger'
+
+import { Access } from '../auth/authorization/access.decorator'
+import { PayOrderDto } from '../booking/bookings/booking-payment.service'
+import { ErrorDto } from '../common/dto/error.dto'
+import { GetPaginatedDto, PaginatedQuery, Paginator } from '../common/dto/paginator.dto'
+import { NoStoreInterceptor } from '../common/interceptors/no-store.interceptor'
+import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
+import { createPaginatedDto } from '../utils/paginator.utils'
+import {
+  MY_PAYMENTS_PATH,
+  ORDER_PAY_PATH,
+  PAY_ORDERS_PATH,
+  PAYMENT_CANCEL_PATH,
+  PAYMENT_INVOICE_PATH,
+  PAYMENT_REFRESH_PATH,
+  PAYMENTS_TAG,
+} from './config'
+import { BillingDocumentDto, InvoiceRequestDto } from './desk/desk-payments.dto'
+import { MyPaymentDto, PaymentStartDto } from './payments.dto'
+import { PaymentsService } from './payments.service'
+
+/**
+ * Paying a held order (payments design §2.5). It lives here and not with the order routes, because booking must not
+ * import payments. No request transaction: the gateway is called with no connection held.
+ */
+@Access.signedIn()
+@ApiTags(PAYMENTS_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Controller(PAY_ORDERS_PATH)
+export class OrderPaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Post(`:orderId/${ORDER_PAY_PATH}`)
+  @ManualTenantTransaction()
+  @ApiCreatedResponse({ type: PaymentStartDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiBadGatewayResponse({ type: ErrorDto })
+  @HttpCode(201)
+  pay(@Param('orderId', ParseUUIDPipe) orderId: string, @Body() body: PayOrderDto): Promise<PaymentStartDto> {
+    return this.payments.startForHeldOrder(orderId, body)
+  }
+}
+
+/** The customer's own payments (payments design §4): another customer's is 404. */
+@Access.signedIn()
+@ApiTags(PAYMENTS_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Controller(MY_PAYMENTS_PATH)
+export class MyPaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Get()
+  @ApiOkResponse({ type: GetPaginatedDto(MyPaymentDto) })
+  async getAll(@Query() query: PaginatedQuery): Promise<Paginator<MyPaymentDto>> {
+    const { data, total } = await this.payments.getAll(query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
+  }
+
+  @Get(':paymentId')
+  @ApiOkResponse({ type: MyPaymentDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  get(@Param('paymentId', ParseUUIDPipe) paymentId: string): Promise<MyPaymentDto> {
+    return this.payments.get(paymentId)
+  }
+
+  @Post(`:paymentId/${PAYMENT_REFRESH_PATH}`)
+  @ManualTenantTransaction()
+  @ApiOkResponse({ type: MyPaymentDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @HttpCode(200)
+  refresh(@Param('paymentId', ParseUUIDPipe) paymentId: string): Promise<MyPaymentDto> {
+    return this.payments.refresh(paymentId)
+  }
+
+  @Post(`:paymentId/${PAYMENT_CANCEL_PATH}`)
+  @ManualTenantTransaction()
+  @ApiOkResponse({ type: MyPaymentDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiBadGatewayResponse({ type: ErrorDto })
+  @HttpCode(200)
+  cancel(@Param('paymentId', ParseUUIDPipe) paymentId: string): Promise<MyPaymentDto> {
+    return this.payments.cancel(paymentId)
+  }
+
+  @Post(`:paymentId/${PAYMENT_INVOICE_PATH}`)
+  @ApiCreatedResponse({ type: BillingDocumentDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @HttpCode(201)
+  issueInvoice(
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Body() body: InvoiceRequestDto,
+  ): Promise<BillingDocumentDto> {
+    return this.payments.issueInvoice(paymentId, body)
+  }
+}
