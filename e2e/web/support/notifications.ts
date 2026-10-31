@@ -162,16 +162,17 @@ export const keycloakAdmin = async (request: APIRequestContext) => {
   return { authorization: `Bearer ${token}` }
 }
 
-export const uniqueAddress = (label: string) =>
-  `${USER_PREFIX}${label}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}@example.com`
+export const uniqueAddress = (label: string, prefix = USER_PREFIX) =>
+  `${prefix}${label}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}@example.com`
 
-type NewCustomer = { slug?: string; language?: 'cs' | 'en'; label?: string }
+// `prefix`: another spec's own account, out of reach of `deleteCustomers` in a shard running the notifications specs.
+type NewCustomer = { slug?: string; language?: 'cs' | 'en'; label?: string; prefix?: string }
 
 export const newCustomer = async (
   request: APIRequestContext,
-  { slug = 'jih', language = 'cs', label = 'c' }: NewCustomer = {},
+  { slug = 'jih', language = 'cs', label = 'c', prefix }: NewCustomer = {},
 ): Promise<Customer> => {
-  const email = uniqueAddress(label)
+  const email = uniqueAddress(label, prefix)
   const password = `Qe-${email}-1`
   const created = await request.post(`${ADMIN_URL}/users`, {
     headers: await keycloakAdmin(request),
@@ -203,6 +204,15 @@ export const newCustomer = async (
   // Pay later is the only way to confirm online until payments exist; the desk's trusted flag, as a spec's shortcut.
   psqlOwner(`UPDATE customer_profile SET trusted_pay_later = true WHERE id = '${me.id}'`)
   return { email, password, profileId: me.id, client }
+}
+
+// Removes one account a spec made with `newCustomer`.
+export const deleteAccount = async (request: APIRequestContext, email: string) => {
+  const headers = await keycloakAdmin(request)
+  const list = await request.get(`${ADMIN_URL}/users`, { headers, params: { email, exact: 'true' } })
+  for (const { id } of (await list.json()) as { id: string }[]) {
+    await request.delete(`${ADMIN_URL}/users/${id}`, { headers })
+  }
 }
 
 // Removes the Keycloak accounts of this and of an interrupted run (the realm is shared), and frees the courts the specs

@@ -131,7 +131,8 @@
     "benefit-cards.spec.ts": [
       "web/src/features/benefit-cards/**",
       "api/src/benefit-cards/**",
-      "e2e/web/support/benefit.ts"
+      "e2e/web/support/benefit.ts",
+      "e2e/web/support/notifications.ts"
     ],
     "booking-checkout.spec.ts": [
       "web/src/features/checkout/**",

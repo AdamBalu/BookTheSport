@@ -49,6 +49,7 @@ import {
 } from '../support/catalogue.ts'
 import { qeLastName } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
+import { deleteAccount, newCustomer } from '../support/notifications.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 import {
   bookingPanel,
@@ -66,7 +67,7 @@ import {
   shiftBooking,
   slotAt,
 } from '../support/reception.ts'
-import { centreUrl, hostApi, signInStaff } from '../support/stack.ts'
+import { centreUrl, hostApi, signInStaff, signInThroughKeycloak } from '../support/stack.ts'
 
 // Benefit cards (BEN-1–BEN-5, BKG-13, CAL-7, CHK-0, XC-3, XC-8; docs/superpowers/specs/2026-10-31-benefit-cards-design.md,
 // plan docs/superpowers/plans/2026-10-31-benefit-cards.md, frames G-B1–G-B13) on the real stack, with real sign-ins, over
@@ -941,6 +942,81 @@ test.describe('Cards that never reached the desk (BEN-4, BKG-13, G-B12)', () => 
       restore()
     }
     await cancelDesk(desk, [booked.id])
+  })
+
+  // A customer of its own: this fee stays, and a debt on a seeded account would block the other specs' bookings.
+  test('the fee of a no-show blocks online booking, and the card counts the strike (BEN-4, BKG-7, BKG-13)', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000)
+    const desk = await centreClient(request, RECEPTION)
+    const provider = await multiSport(await centreClient(request, ADMIN))
+    const customer = await newCustomer(request, { prefix: 'qe-ben-' })
+    const date = day(9)
+    const blockOf = async () =>
+      (
+        await customer.client.json<{ me: { blocked: { reason: string; owedMinor?: number } | null } | null }>(
+          'GET',
+          `/booking/day?activityId=${SQUASH}&date=${date}`,
+          200,
+        )
+      ).me?.blocked ?? null
+    const cardOf = () =>
+      desk.json<{ limit: { limited: boolean; strikes: number }; debt: { owedMinor: number } }>(
+        'GET',
+        `/customers/${customer.profileId}/card`,
+        200,
+      )
+    expect(await blockOf()).toBeNull()
+    expect(await cardOf()).toMatchObject({ limit: { limited: false, strikes: 0 }, debt: { owedMinor: 0 } })
+
+    const quiet = await quietWeekday(desk, 8)
+    const booked = await deskBook(desk, {
+      day: quiet,
+      minute: H(9),
+      courts: [squashKurt(6)],
+      customerProfileId: customer.profileId,
+    })
+    declareCards(booked.id, provider.id, 2, 30)
+    const past = await pastHour(desk, 9)
+    const restore = shiftBooking(booked.id, past.startsAt, past.endsAt)
+    try {
+      const { version, actions } = await panelOf(desk, booked.id)
+      const { feeMinor, strike } = actions.noShow
+      expect(feeMinor).toBeGreaterThan(0)
+      await desk.json('POST', `/reception/bookings/${booked.id}/no-show`, 200, {
+        expectedFeeMinor: feeMinor,
+        expectedVersion: version,
+      })
+
+      // The strike and the debt as the desk reads them afterwards, not as the preview promised them.
+      const card = await cardOf()
+      expect(card.limit).toMatchObject({ limited: false, strikes: 1 })
+      expect(card.limit.strikes).toBe(strike.strikesAfter)
+      expect(card.debt.owedMinor).toBe(feeMinor)
+
+      // One strike is under the limit: the debt is what blocks.
+      expect(await blockOf()).toMatchObject({ reason: 'debt', owedMinor: feeMinor })
+      const refused = await customer.client.send('POST', '/bookings', {
+        activityId: SQUASH,
+        items: [{ resourceId: squashKurt(5), startsAt: centreInstant(date, H(9)), minutes: 60 }],
+      })
+      expect(refused.status()).toBe(409)
+      expect(await refused.json()).toMatchObject({ code: 'BOOKING_BLOCKED_DEBT', details: [String(feeMinor)] })
+
+      await page.goto(centreUrl('jih', '/bookings'))
+      await signInThroughKeycloak(page, customer.email, { password: customer.password })
+      await page.waitForURL(/\/bookings$/)
+      await page.goto(bookUrl(SQUASH, date, 'calendar'))
+      await expect(
+        page.getByText(`Dlužíte ${money(feeMinor)}. Online rezervovat můžete po zaplacení na recepci.`),
+      ).toBeVisible()
+    } finally {
+      restore()
+      await cancelDesk(desk, [booked.id])
+      await deleteAccount(request, customer.email)
+    }
   })
 })
 
