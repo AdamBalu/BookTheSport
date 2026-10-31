@@ -287,17 +287,35 @@ export const bookSomewhere = async (customer: Customer, where: Where = {}) => {
 }
 
 // A booking inside the fee window: no api puts one at a chosen near time, and the hour of a run decides what is open.
+// The new time must be inside the centre's hours: a booking outside them is free to cancel (RES-7). The seed fills
+// Kurt 5 and 6 on some evenings, so any Squash court will do.
+const SQUASH_COURTS = [1, 2, 3, 5, 6].map((n) => `ca7a0000-0000-4000-8000-00000002${String(n).padStart(4, '0')}`)
+
 export const shiftIntoFeeWindow = (bookingId: string) => {
   for (let hours = 3; hours < 22; hours += 1) {
-    try {
-      psqlOwner(`UPDATE booking SET starts_at = date_trunc('hour', now()) + interval '${String(hours)} hours',
-        ends_at = date_trunc('hour', now()) + interval '${String(hours + 1)} hours' WHERE id = '${bookingId}'`)
-      return
-    } catch {
-      // Taken by another booking, as the exclusion constraint says. The next hour.
+    const starts = `date_trunc('hour', now()) + interval '${String(hours)} hours'`
+    const ends = `date_trunc('hour', now()) + interval '${String(hours + 1)} hours'`
+    const local = (at: string) => `(${at}) AT TIME ZONE 'Europe/Prague'`
+    const hour = (at: string) => `extract(hour FROM ${local(at)})`
+    for (const court of SQUASH_COURTS) {
+      try {
+        const moved = psqlOwner(`UPDATE booking SET starts_at = ${starts}, ends_at = ${ends}, resource_id = '${court}'
+          WHERE id = '${bookingId}' AND EXISTS (
+            SELECT 1 FROM catalogue_opening_hours h
+            JOIN catalogue_opening_schedule s ON s.id = h.schedule_id
+            WHERE s.centre_id = booking.centre_id AND s.resource_id IS NULL AND h.deleted_at IS NULL
+              AND h.weekday = extract(isodow FROM ${local(starts)})
+              AND h.opens_minute <= ${hour(starts)} * 60 AND h.closes_minute >= ${hour(ends)} * 60
+              AND ${hour(ends)} > ${hour(starts)}
+          ) RETURNING id`)
+        if (moved.includes(bookingId)) return
+        break // Closed at this hour on every court.
+      } catch {
+        // Taken by another booking, as the exclusion constraint says. The next court.
+      }
     }
   }
-  throw new Error('No free near hour on the court.')
+  throw new Error('No free near hour inside opening hours.')
 }
 
 type MyBooking = { id: string; qrToken: string | null; cancellation: { allowed: boolean; feeMinor: number } | null }
