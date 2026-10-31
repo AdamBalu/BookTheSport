@@ -13,7 +13,6 @@ const COLUMNS = {
   value: `minmax(0, 1fr) ${px(bookingRules.valueColumn)}`,
   stepper: 'minmax(0, 1fr) auto',
   wide: `minmax(0, 1fr) ${px(bookingRules.wideValueColumn)}`,
-  reminder: `minmax(0, 1fr) ${px(bookingRules.reminderColumn)}`,
   tier: `minmax(0, 1fr) ${px(bookingRules.valueColumn)} ${px(bookingRules.valueColumn)} ${px(bookingRules.actionColumn)}`,
 } as const
 
@@ -28,11 +27,6 @@ export const RuleRow = styled('div', { shouldForwardProp: (prop) => prop !== 'co
   gap: theme.spacing(layout.gap),
   // The row dims as a whole; its disabled cell does not dim a second time.
   ...(off && { opacity: space.disabledOpacity, '& .Mui-disabled': { opacity: 1 } }),
-}))
-
-// G-N1-phone: the label takes its own line above the cell, which then fills the row.
-export const ReminderRow = styled(RuleRow)(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }))
 
 // Mockup .ad-rg.cap: the tier table's column names.

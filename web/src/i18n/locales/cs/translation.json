@@ -1582,7 +1582,6 @@
     "unit": {
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
-      "hoursBefore": "{{count}} h před začátkem",
       "days_one": "{{count}} den",
       "days_few": "{{count}} dny",
       "days_many": "{{count}} dne",
@@ -1601,7 +1600,7 @@
     },
     "reminder": {
       "title": "Připomenutí",
-      "label": "Poslat připomínku",
+      "label": "Připomenout před začátkem",
       "cellLabel": "Připomenutí, hodin před začátkem",
       "caption": "0 = bez připomínky. Připomínky si každý může vypnout v profilu."
     },

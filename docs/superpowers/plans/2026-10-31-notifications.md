@@ -135,6 +135,7 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - QE fixes, against §14.1 call 5 (orchestrator's decision): **a watch e-mail inside the 15 minutes is deferred, not dropped.** The row goes back to `pending` with `sendAfter` at the end of the limit, uses no attempt, and its truth is read again at that send, because a dropped row left the watcher unheard when the first time was retaken meanwhile. Still at most one e-mail per 15 minutes per watch; a time retaken meanwhile ends `stale` as before. The port gains `MailDeferred` (`{ deferUntil }`) as a third answer of `load`, and the run's log line gains `deferred`.
 - QE fixes: `SEQUENCE` in the `.ics` is the booking's highest order line revision (`icsSequenceOf`), the number a move already increments and writes to its event, not `booking.version`, which also moves on check-in and is already 1 after an online confirm.
 - QE fixes: `pastHour` (`e2e/web/support/reception.ts`) now starts three days back, outside the completion sweep's 48 h, which fixes every spec using it, not only the paid no-show.
+- Owner's copy tweak (strict, no redraw): the G-N1 row reads "Připomenout před začátkem" with "24 h" in a cell sized as "15 min", because "24 h před začátkem" was too long for one input; the mockup still draws "Poslat připomínku" and the long value.
 
 ### Tradeoffs
 

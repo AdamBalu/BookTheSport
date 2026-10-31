@@ -79,7 +79,7 @@ export const bookingRulesSchema = (codecs: RuleCodecs) =>
       problem(
         ['reminderLeadHours'],
         inRange(
-          codecs.hoursBefore.parse(form.reminderLeadHours),
+          codecs.hours.parse(form.reminderLeadHours),
           bookingRulesSaveBodyReminderLeadHoursMin,
           bookingRulesSaveBodyReminderLeadHoursMax,
         )
@@ -124,7 +124,7 @@ export type BookingRulesValues = z.infer<ReturnType<typeof bookingRulesSchema>>
 // The server's rules as the cells show them; the keys follow the server's order, so equal rules give equal values.
 export const toRulesValues = (rules: BookingRulesDto, codecs: RuleCodecs): BookingRulesValues => ({
   holdMinutes: codecs.minutes.format(rules.holdMinutes),
-  reminderLeadHours: codecs.hoursBefore.format(rules.reminderLeadHours),
+  reminderLeadHours: codecs.hours.format(rules.reminderLeadHours),
   activityIds: rules.payLater.activityIds,
   groupIds: rules.payLater.groupIds,
   refundTarget: rules.cancellation.refundTarget,

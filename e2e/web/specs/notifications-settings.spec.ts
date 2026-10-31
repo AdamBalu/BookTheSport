@@ -42,8 +42,8 @@ test('G-N1: the card under the hold card, autosaved, kept after a reload, refuse
   try {
     // Composition: the card's title, the row, the cell at rest, the caption; no save button anywhere.
     await expect(page.getByText('Připomenutí', { exact: true })).toBeVisible()
-    await expect(page.getByText('Poslat připomínku', { exact: true })).toBeVisible()
-    await expect(leadCell(page)).toHaveValue('24 h před začátkem')
+    await expect(page.getByText('Připomenout před začátkem', { exact: true })).toBeVisible()
+    await expect(leadCell(page)).toHaveValue('24 h')
     await expect(page.getByText('0 = bez připomínky. Připomínky si každý může vypnout v profilu.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Uložit změny' })).toHaveCount(0)
 
@@ -55,20 +55,20 @@ test('G-N1: the card under the hold card, autosaved, kept after a reload, refuse
     // Touch target, typography and colour from the theme (checklist 4, 5, 8).
     await expectMinTarget(leadCell(page).locator('xpath=ancestor::*[contains(@class,"MuiInputBase-root")][1]'))
     expect(await cssVar(page, '--mui-palette-primary-main')).not.toBe('')
-    await expect(page.getByText('Poslat připomínku', { exact: true })).toHaveCSS('font-weight', '600')
+    await expect(page.getByText('Připomenout před začátkem', { exact: true })).toHaveCSS('font-weight', '600')
 
     // Saves on its own: the loader goes to the check, and the value is on the server.
     await leadCell(page).fill('48')
     await leadCell(page).press('Tab')
     await expect(page.getByRole('status').filter({ hasText: 'Uloženo' }).first()).toBeAttached()
-    await expect(leadCell(page)).toHaveValue('48 h před začátkem')
+    await expect(leadCell(page)).toHaveValue('48 h')
     await expect
       .poll(
         async () => (await admin.json<{ reminderLeadHours: number }>('GET', '/booking/rules', 200)).reminderLeadHours,
       )
       .toBe(48)
     await page.reload()
-    await expect(leadCell(page)).toHaveValue('48 h před začátkem')
+    await expect(leadCell(page)).toHaveValue('48 h')
 
     // Out of range: the X with its tooltip, nothing saved.
     await leadCell(page).fill('169')

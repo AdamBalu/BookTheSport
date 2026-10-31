@@ -1553,7 +1553,6 @@
     "unit": {
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
-      "hoursBefore": "{{count}} h before the start",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days"
     },
@@ -1570,7 +1569,7 @@
     },
     "reminder": {
       "title": "Reminder",
-      "label": "Send a reminder",
+      "label": "Remind before the start",
       "cellLabel": "Reminder, hours before the start",
       "caption": "0 = no reminder. Anyone can turn reminders off in their profile."
     },

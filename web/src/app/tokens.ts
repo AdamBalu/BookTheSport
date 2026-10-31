@@ -387,7 +387,6 @@ export const mockupTokens = {
   bookingRules: {
     valueColumn: 96,
     wideValueColumn: 120,
-    reminderColumn: 180,
     actionColumn: 44,
     dialogWidth: 520,
     courtDialogWidth: 560,

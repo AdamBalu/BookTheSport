@@ -305,19 +305,19 @@ describe('BookingRulesView', () => {
       renderRules()
       await page()
 
-      expect(cell(LEAD)).toHaveValue('24 h before the start')
+      expect(cell(LEAD)).toHaveValue('24 h')
       const reminder = card('Reminder')
-      expect(reminder.getByText('Send a reminder')).toBeInTheDocument()
+      expect(reminder.getByText('Remind before the start')).toBeInTheDocument()
       expect(reminder.getByText('0 = no reminder. Anyone can turn reminders off in their profile.')).toBeInTheDocument()
       const unpaid = screen.getByRole('region', { name: 'Unpaid booking' })
       expect(unpaid.nextElementSibling).toBe(screen.getByRole('region', { name: 'Reminder' }))
     })
 
     it.each([
-      ['0', 0, '0 h before the start'],
-      ['168', 168, '168 h before the start'],
-      ['48 h', 48, '48 h before the start'],
-      ['72 h before the start', 72, '72 h before the start'],
+      ['0', 0, '0 h'],
+      ['168', 168, '168 h'],
+      ['48 h', 48, '48 h'],
+      ['72 h', 72, '72 h'],
     ])('saves %s as the saved rules plus the lead', async (typed, hours, shown) => {
       const { user, store } = renderRules()
       await page()

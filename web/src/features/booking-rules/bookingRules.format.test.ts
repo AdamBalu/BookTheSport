@@ -6,15 +6,13 @@ import type { BookingRulesDto } from 'src/api/model'
 const SUFFIXES = {
   minutes: ['min'],
   hours: ['h'],
-  hoursBefore: ['h před začátkem'],
   days: ['den', 'dny', 'dne', 'dní', 'day', 'days'],
 } as const
 const codecs = rulesCodecs({
   locale: 'cs',
   currency: 'CZK',
   suffixes: SUFFIXES,
-  unitText: (unit, count) =>
-    `${String(count)} ${{ minutes: 'min', hours: 'h', hoursBefore: 'h před začátkem', days: 'dny' }[unit]}`,
+  unitText: (unit, count) => `${String(count)} ${{ minutes: 'min', hours: 'h', days: 'dny' }[unit]}`,
 })
 
 const tier = (key: string, beforeStart: string, unit: TierValues['unit'] = 'hours'): TierValues => ({
