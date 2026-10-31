@@ -365,17 +365,25 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B): outside src/sales/ only the module, OrdersService, the settlement port and its module, and (payments plan P6) the number series and its defaults are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding and the number series and its defaults are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|billing/(number-series\\.service|default-number-series))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding)|billing/(number-series\\.service|default-number-series))\\.ts$)',
       },
+    },
+    {
+      name: 'ledger-private',
+      comment:
+        'payments design §8, plan P6: outside src/sales/ the ledger is its service and the pure cash rounding; balances and the posting stay inside.',
+      severity: 'error',
+      from: { path: '^src/(?!sales/)' },
+      to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding)\\.ts$)' },
     },
     {
       name: 'sales-not-to-booking',
       comment:
-        'customer-booking design §8 (ADR draft B): sales never depends on booking code; the interim settlement reads booking tables through Prisma only.',
+        'customer-booking design §8 (ADR draft B): sales never depends on booking code; the ledger settlement reads booking tables through Prisma only.',
       severity: 'error',
       from: { path: '^src/sales/' },
       to: { path: '^src/booking/' },

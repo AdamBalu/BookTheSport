@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { Prisma } from '../../generated/prisma'
 import { OwnerTx } from '../utils/centre.utils'
 import { JIH } from '../utils/my-bookings.utils'
 
@@ -24,11 +25,16 @@ export async function moneyRows(tx: OwnerTx, input: MoneyRowsInput): Promise<voi
   const { profileId, orderId, bookingId, staffId, updatedBy, note } = input
   const base = { centreId: JIH, currency: 'CZK' as const }
   const part = await tx.orderDuePart.findFirstOrThrow({ where: { orderId }, select: { id: true } })
-  const orderAccount = await tx.ledgerAccount.create({ data: { ...base, kind: 'order', orderId } })
+  // The order's charge may have opened its account already, and an earlier call the centre's cash.
+  const accountOf = async (owner: Prisma.LedgerAccountUncheckedCreateInput) =>
+    (await tx.ledgerAccount.findFirst({
+      where: { centreId: JIH, kind: owner.kind, orderId: owner.orderId ?? null },
+    })) ?? tx.ledgerAccount.create({ data: owner })
+  const orderAccount = await accountOf({ ...base, kind: 'order', orderId })
   const credit = await tx.ledgerAccount.create({
     data: { ...base, kind: 'customer_credit', customerProfileId: profileId },
   })
-  const cash = await tx.ledgerAccount.create({ data: { ...base, kind: 'cash' } })
+  const cash = await accountOf({ ...base, kind: 'cash' })
   const posting = async (
     kind: 'payment' | 'refund' | 'credit_payout',
     debit: { accountId: string; onOrder?: boolean },

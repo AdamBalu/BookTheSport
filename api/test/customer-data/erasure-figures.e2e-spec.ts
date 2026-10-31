@@ -139,8 +139,9 @@ describe('Figures across an erasure', () => {
   })
 
   it('compares real figures: a debt, a confirmed benefit visit, bookings in every view', () => {
-    expect(before.settlement.owedPastDue).toBe(15_000)
-    expect(before.settlement.outstanding).toHaveLength(1)
+    // A played unpaid charge is debt too since the ledger (payments design §2.2): the erased figures stay equal all the same.
+    expect(before.settlement.owedPastDue).toBe(15_000 + 66_000)
+    expect(before.settlement.outstanding.length).toBeGreaterThan(1)
     expect(JSON.stringify(before.views.report)).toContain('"visits":1')
     expect(before.views.visitsCsv.split('\n').length).toBeGreaterThan(1)
     expect((before.views.history as { total: number }).total).toBeGreaterThan(2)

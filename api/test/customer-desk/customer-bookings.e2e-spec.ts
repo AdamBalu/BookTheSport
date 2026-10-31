@@ -120,7 +120,11 @@ describe('CustomerBookingsController', () => {
       expect(res.body).toEqual({
         data: [
           row(past[0] ?? '', day(-1), 'completed'),
-          row(past[1] ?? '', day(-2), 'no_show'),
+          // A no-show's charge is written down: nothing is left to pay (payments design §2.2).
+          {
+            ...row(past[1] ?? '', day(-2), 'no_show'),
+            payment: { state: 'unpaid', payLater: false, outstandingMinor: 0 },
+          },
           row(past[2] ?? '', day(-3), 'completed'),
         ],
         pageSize: 100,

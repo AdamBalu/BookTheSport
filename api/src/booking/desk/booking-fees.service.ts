@@ -105,7 +105,13 @@ export class BookingFeesService {
         details: { feeMinor, refundMinor },
       },
     })
-    await this.settlement.bookingNoShow(tx, { orderId: row.orderId, feeMinor, refundMinor, feeDuePartId })
+    await this.settlement.bookingNoShow(tx, {
+      orderId: row.orderId,
+      bookingId: row.id,
+      feeMinor,
+      refundMinor,
+      feeDuePartId,
+    })
     return this.panels.panel(tx, bookingId, now)
   }
 

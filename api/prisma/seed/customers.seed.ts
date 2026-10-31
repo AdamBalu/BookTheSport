@@ -18,6 +18,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { restoreErasedProfile, TEST_IDENTITIES, TestUsername } from './identities.seed'
+import { clearSeededLedger, postSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
 import { CUSTOMER_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -500,6 +501,7 @@ async function seedCustomerBookings(tx: Tx, ctx: Context): Promise<void> {
     })
     for (const clash of clashes) {
       await tx.booking.update({ where: { id: clash.id }, data: { status: BookingStatus.cancelled } })
+      await writeDownCancelledLeftover(tx, clash.id, ctx.now)
       await tx.order.updateMany({ where: { id: clash.orderId }, data: { status: OrderStatus.cancelled } })
       await tx.bookingEvent.create({
         data: {
@@ -516,6 +518,7 @@ async function seedCustomerBookings(tx: Tx, ctx: Context): Promise<void> {
       process.stderr.write(`Seed: cancelled booking ${clash.id}, which overlapped a seeded customer booking.\n`)
     }
   }
+  await clearSeededLedger(tx, ORDER_IDS, BOOKING_IDS)
   await tx.attendance.deleteMany({ where: { bookingId: { in: [...BOOKING_IDS] } } })
   await tx.bookingEvent.deleteMany({ where: { bookingId: { in: [...BOOKING_IDS] } } })
   await tx.bookingParticipant.deleteMany({ where: { bookingId: { in: [...BOOKING_IDS] } } })
@@ -538,6 +541,7 @@ async function seedCustomerBookings(tx: Tx, ctx: Context): Promise<void> {
     data: rows.map((r) => ({ centreId: ctx.centreId, bookingId: r.booking.id, personId: r.personId })),
   })
   await tx.bookingEvent.createMany({ data: rows.flatMap((r) => r.events) })
+  await postSeededLedger(tx, ctx.centreId, rows)
 }
 
 /**

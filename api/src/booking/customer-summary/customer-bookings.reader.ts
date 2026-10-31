@@ -6,7 +6,7 @@ import { roundHalfUp } from '../../pricing/engine/money'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
-import { effectiveStatus } from '../bookings/booking-status'
+import { effectiveStatus, isEnded } from '../bookings/booking-status'
 import { lateCancelRule, limitApplies, strikesByProfile, strikesOf, strikesSince } from '../bookings/strikes'
 import {
   CustomerBookingRow,
@@ -254,6 +254,10 @@ export class CustomerBookingsReader {
       tx,
       rows.map((row) => row.id),
     )
+    const endedOutstanding = await this.settlement.outstandingByBooking(
+      tx,
+      rows.filter((row) => isEnded(row, now)).map((row) => row.id),
+    )
     return rows.map((row) => {
       const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
       const settledMinor = Math.min(settled.get(row.id) ?? 0, totalMinor)
@@ -271,13 +275,17 @@ export class CustomerBookingsReader {
         activityName: row.activity.name,
         resourceName: row.resource.name,
         status: effectiveStatus(row, now),
-        payment: { state, payLater: row.payLater, outstandingMinor: totalMinor - settledMinor },
+        payment: {
+          state,
+          payLater: row.payLater,
+          outstandingMinor: endedOutstanding.get(row.id) ?? totalMinor - settledMinor,
+        },
         feeMinor: fees.length === 0 ? null : sum(fees),
       }
     })
   }
 
-  /** `SETTLEMENT.outstandingPastDue` with each part's fee line and booking, oldest due first. */
+  /** `SETTLEMENT.outstandingPastDue` with each part's fee line, if any, and booking, oldest due first. */
   private async debtItems(tx: TenantTx, profileId: string, timezone: string, now: Date): Promise<CustomerDebtItem[]> {
     const outstanding = await this.settlement.outstandingPastDue(tx, profileId, now)
     if (outstanding.length === 0) return []
@@ -286,9 +294,10 @@ export class CustomerBookingsReader {
       select: DUE_PART_SELECT,
       orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
     })
-    const outstandingOf = new Map(outstanding.map((part) => [part.duePartId, part.outstandingMinor]))
+    const outstandingOf = new Map(outstanding.map((part) => [part.duePartId, part]))
     return parts.map((part) => {
-      const { kind, bookingId, line } = this.originOf(part)
+      const owed = outstandingOf.get(part.id)
+      const { kind, bookingId, line } = this.originOf(part, owed?.bookingId ?? null)
       const booking = part.order.bookings.find((b) => b.id === bookingId) ?? null
       const start = booking === null ? null : localPartsOf(booking.startsAt, timezone)
       return {
@@ -296,7 +305,7 @@ export class CustomerBookingsReader {
         bookingId,
         kind,
         amountMinor: part.amountMinor,
-        outstandingMinor: outstandingOf.get(part.id) ?? 0,
+        outstandingMinor: owed?.outstandingMinor ?? 0,
         dueAt: part.dueAt,
         booking:
           booking === null || start === null
@@ -315,16 +324,21 @@ export class CustomerBookingsReader {
 
   /**
    * What a due part is for. A fee part has no line reference (ERD Choice 45): the n-th fee part of an order is its n-th
-   * fee line (both are written together, one per fee), else its last. A charge is the order's booking when it has one.
+   * fee line (both are written together, one per fee), else its last. A charge is the booking the ledger says owes it
+   * (`owingBookingId`), else the order's only booking.
    */
-  private originOf(part: DuePartModel): {
+  private originOf(
+    part: DuePartModel,
+    owingBookingId: string | null,
+  ): {
     kind: CustomerDebtItem['kind']
     bookingId: string | null
     line: DuePartModel['order']['lines'][number] | null
   } {
     if (part.purpose === DuePartPurpose.charge) {
       const [only, ...others] = part.order.bookings
-      return { kind: 'charge', bookingId: only !== undefined && others.length === 0 ? only.id : null, line: null }
+      const onlyId = only !== undefined && others.length === 0 ? only.id : null
+      return { kind: 'charge', bookingId: owingBookingId ?? onlyId, line: null }
     }
     const index = part.order.dueParts.findIndex((p) => p.id === part.id)
     const line = part.order.lines[index] ?? part.order.lines.at(-1) ?? null

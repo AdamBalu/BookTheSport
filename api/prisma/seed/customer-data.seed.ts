@@ -36,6 +36,7 @@ import {
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { postSeededBenefitUse } from './ledger.seed'
 import { CUSTOMER_DATA_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 import { resetDeskProfiles } from './reception.seed'
@@ -257,6 +258,14 @@ async function seedErikaVisit(tx: Tx, ctx: Context, rows: BookingRows, actors: A
       updatedBy: accountId,
     },
   })
+  if (coverage.coveredMinor > 0)
+    await postSeededBenefitUse(tx, {
+      bookingId,
+      providerId,
+      coveredMinor: coverage.coveredMinor,
+      at: checkedInAt,
+      staffId,
+    })
 }
 
 /**

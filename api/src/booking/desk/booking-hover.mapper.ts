@@ -66,6 +66,8 @@ export interface BookingHoverExtra {
   noteCount: number
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** `SETTLEMENT.outstandingByBooking` of an ended booking; null while it is active (payments design §7.3). */
+  endedOutstandingMinor: number | null
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
@@ -90,7 +92,12 @@ export class BookingHoverMapper {
 
   mapBookingHoverToDto(row: HoverBookingRow, extra: BookingHoverExtra): BookingHoverDto {
     const totalMinor = bookingTotalOf(row.orderLines)
-    const { state, settledMinor, outstandingMinor } = paymentOf(totalMinor, extra.settledMinor, row.payLater)
+    const { state, settledMinor, outstandingMinor } = paymentOf(
+      totalMinor,
+      extra.settledMinor,
+      row.payLater,
+      extra.endedOutstandingMinor,
+    )
     const start = localPartsOf(row.startsAt, extra.timezone)
     const end = localPartsOf(row.endsAt, extra.timezone)
     const profile = row.bookerProfile

@@ -30,6 +30,7 @@ import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { invalid, RECORD_NOT_FOUND, UNKNOWN_ID } from '../utils/catalogue-items.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { clearCentreLedger, postFixtureDebt } from '../utils/ledger.utils'
 import { defaultGroupIdOf } from '../utils/pricing.utils'
 import { expectSignedIn } from '../utils/security.utils'
 
@@ -531,16 +532,20 @@ describe('BookingsController', () => {
           endsAt: jihAt('2026-11-05', '08:30'),
           status: 'no_show',
         })
-        await tx.orderDuePart.create({
-          data: {
-            centreId: JIH,
-            orderId: debt.orderId,
-            seq: 1,
-            purpose: 'fee',
-            amountMinor: 15000,
-            dueAt: jihAt('2026-11-05', '08:30'),
-          },
-        })
+        await postFixtureDebt(
+          tx,
+          await tx.orderDuePart.create({
+            data: {
+              centreId: JIH,
+              orderId: debt.orderId,
+              seq: 1,
+              purpose: 'fee',
+              amountMinor: 15000,
+              dueAt: jihAt('2026-11-05', '08:30'),
+            },
+          }),
+          debt.bookingId,
+        )
         await tx.centreSettings.updateMany({ data: { lateCancelLimitCount: 2, lateCancelDepositMinor: 100000 } })
         for (const day of ['2026-10-20', '2026-09-30']) {
           const late = await ownerBooking(tx, {
@@ -577,6 +582,7 @@ describe('BookingsController', () => {
       } finally {
         await onJih(async (tx) => {
           await tx.centreSettings.updateMany({ data: { lateCancelLimitCount: 0, lateCancelDepositMinor: 0 } })
+          await clearCentreLedger(tx, JIH)
           await tx.orderDuePart.deleteMany({ where: { purpose: 'fee' } })
         })
       }
@@ -1485,6 +1491,35 @@ describe('BookingsController', () => {
         .set(as('test-customer'))
         .expect(200)
       expect(page.body).toEqual(res.body)
+    })
+
+    it('posts the order charge at confirmation, per court, with no account of the customer on the row', async () => {
+      const held = await hold('test-customer', squashOn([4, 5], '20:00')).expect(201)
+      const orderId = held.body.orderId as string
+      const before = await onJih((tx) => tx.ledgerEntry.count({ where: { account: { orderId } } }))
+      expect(before).toBe(0) // A hold posts nothing: the charge is written only at confirmation.
+      await request(app.getHttpServer())
+        .post(centreUrl('jih', `/${BOOKINGS_PATH}/${ORDERS_PATH}/${orderId}/${CONFIRM_PATH}`))
+        .set(getAuthHeader('test-customer'))
+        .send({
+          remainder: 'pay_later',
+          addOns: [],
+          expectedFingerprint: held.body.price.fingerprint,
+          acceptTermsVersion: null,
+        })
+        .expect(200)
+      const entries = await onJih((tx) =>
+        tx.ledgerEntry.findMany({
+          where: { account: { orderId } },
+          select: {
+            amountMinor: true,
+            transaction: { select: { kind: true, actorKind: true, actorStaffId: true } },
+          },
+        }),
+      )
+      expect(entries).toHaveLength(2)
+      expect(entries.reduce((sum, entry) => sum + Number(entry.amountMinor), 0)).toBe(held.body.price.totalMinor)
+      expect(entries[0]?.transaction).toEqual({ kind: 'order_charge', actorKind: 'customer', actorStaffId: null })
     })
 
     it('answers 409 SLOT_UNAVAILABLE naming the court that a closure took since the hold, and confirms nothing', async () => {

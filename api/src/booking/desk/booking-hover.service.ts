@@ -9,6 +9,7 @@ import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { isEnded } from '../bookings/booking-status'
 import { validMembershipsOn } from '../bookings/pay-later'
 import { CustomerBookingsReader } from '../customer-summary/customer-bookings.reader'
 import { BookingHoverDto } from './booking-hover.dto'
@@ -107,6 +108,9 @@ export class BookingHoverService {
       notes,
       noteCount,
       settledMinor,
+      endedOutstandingMinor: isEnded(row, now)
+        ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
+        : null,
       use,
       owedMinor,
       limited,

@@ -85,6 +85,8 @@ export interface MyBookingSummaryExtra {
   timezone: string
   /** `SETTLEMENT.settled` of the booking's order. */
   settledMinor: number
+  /** `SETTLEMENT.outstandingByBooking` of an ended booking; null while it is active (payments design §2.2). */
+  endedOutstandingMinor: number | null
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
   now: Date
@@ -156,7 +158,12 @@ interface Money {
 const ENDED_STATUSES: readonly BookingStatusEnum[] = [BookingStatusEnum.CANCELLED, BookingStatusEnum.EXPIRED]
 
 /** What is settled of a price; a total of 0 is `paid`: nothing is owed (settled 0 ≥ total 0). */
-export const paymentOf = (totalMinor: number, settled: number, payLater: boolean): BookingPaymentDto => {
+export const paymentOf = (
+  totalMinor: number,
+  settled: number,
+  payLater: boolean,
+  endedOutstandingMinor: number | null = null,
+): BookingPaymentDto => {
   const settledMinor = Math.min(settled, totalMinor)
   return {
     state:
@@ -167,7 +174,7 @@ export const paymentOf = (totalMinor: number, settled: number, payLater: boolean
           : PaymentStateEnum.UNPAID,
     payLater,
     settledMinor,
-    outstandingMinor: totalMinor - settledMinor,
+    outstandingMinor: endedOutstandingMinor ?? totalMinor - settledMinor,
   }
 }
 
@@ -183,15 +190,16 @@ export class MyBookingsMapper {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
       status: STATUSES[effectiveStatus(row, extra.now)],
       ...this.orderOf(row, extra.now),
-      ...this.moneyOf(row, extra.settledMinor),
+      ...this.moneyOf(row, extra.settledMinor, extra.endedOutstandingMinor),
       benefit: this.benefitOf(row, extra),
     }
   }
 
   mapArrayMyBookingSummaryToDto(
     rows: readonly MyBookingSummaryRow[],
-    extra: Omit<MyBookingSummaryExtra, 'settledMinor' | 'use'> & {
+    extra: Omit<MyBookingSummaryExtra, 'settledMinor' | 'endedOutstandingMinor' | 'use'> & {
       settledByBooking: ReadonlyMap<string, number>
+      endedOutstanding: ReadonlyMap<string, number>
       uses: ReadonlyMap<string, BenefitUse>
     },
   ): MyBookingSummaryDto[] {
@@ -199,6 +207,7 @@ export class MyBookingsMapper {
       this.mapMyBookingSummaryToDto(row, {
         ...extra,
         settledMinor: extra.settledByBooking.get(row.id) ?? 0,
+        endedOutstandingMinor: extra.endedOutstanding.get(row.id) ?? null,
         use: extra.uses.get(row.id) ?? null,
       }),
     )
@@ -212,7 +221,7 @@ export class MyBookingsMapper {
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),
-      ...this.moneyOf(row, extra.settledMinor),
+      ...this.moneyOf(row, extra.settledMinor, extra.endedOutstandingMinor),
       benefit: this.benefitOf(row, extra),
       qrToken: QR_STATUSES.includes(status) && row.endsAt > extra.now ? row.qrToken : null,
       cancellation: extra.preview === null ? null : this.mapPreviewToDto(extra.preview),
@@ -231,7 +240,7 @@ export class MyBookingsMapper {
    * The booking's own money (`settledByBooking`): what was settled of its price, and of its fees what the settlement
    * does not cover (a fee taken from a payment is not owed).
    */
-  private moneyOf(row: MyBookingSummaryRow, settled: number): Money {
+  private moneyOf(row: MyBookingSummaryRow, settled: number, endedOutstandingMinor: number | null): Money {
     // Σ every revision's price lines and their reversals = the current revision's (reception-calendar design §7.2).
     const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
     const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
@@ -241,7 +250,7 @@ export class MyBookingsMapper {
     const feeOutstandingMinor = Math.max(0, sum(fees) - settled)
     return {
       totalMinor,
-      payment: paymentOf(totalMinor, settledMinor, row.payLater),
+      payment: paymentOf(totalMinor, settledMinor, row.payLater, endedOutstandingMinor),
       fee: fees.length === 0 ? null : { amountMinor: sum(fees), outstandingMinor: feeOutstandingMinor },
     }
   }

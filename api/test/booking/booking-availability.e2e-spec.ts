@@ -17,6 +17,7 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { invalid, RECORD_NOT_FOUND, UNKNOWN_ID } from '../utils/catalogue-items.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { postFixtureDebt } from '../utils/ledger.utils'
 import { expectForeignCentre404, expectOptionalSignIn } from '../utils/security.utils'
 
 const ACTIVITIES = `/${BOOKING_PATH}/${ACTIVITIES_PATH}`
@@ -179,16 +180,19 @@ describe('BookingAvailabilityController', () => {
       const debtOrder = await tx.order.create({
         data: { centreId: JIH, customerProfileId: PEOPLE_IDS.jihDebt, currency: 'CZK' },
       })
-      await tx.orderDuePart.create({
-        data: {
-          centreId: JIH,
-          orderId: debtOrder.id,
-          seq: 1,
-          purpose: 'fee',
-          amountMinor: 15_000,
-          dueAt: new Date(now.getTime() - 86_400_000),
-        },
-      })
+      await postFixtureDebt(
+        tx,
+        await tx.orderDuePart.create({
+          data: {
+            centreId: JIH,
+            orderId: debtOrder.id,
+            seq: 1,
+            purpose: 'fee',
+            amountMinor: 15_000,
+            dueAt: new Date(now.getTime() - 86_400_000),
+          },
+        }),
+      )
       // BKG-7: two late cancellations 20 and 40 days ago.
       for (const daysAgo of [20, 40]) {
         const cancelled = await book(tx, KURT_2, ['2026-09-01', '10:00', '11:00'], {

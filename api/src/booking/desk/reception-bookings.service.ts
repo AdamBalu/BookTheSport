@@ -13,7 +13,7 @@ import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
-import { effectiveStatus } from '../bookings/booking-status'
+import { effectiveStatus, isEnded } from '../bookings/booking-status'
 import { Attention, attentionOf, paymentOf } from '../calendar/attention'
 import { CustomerBookingsReader } from '../customer-summary/customer-bookings.reader'
 import { moveBlockOf } from './desk-rules'
@@ -94,6 +94,9 @@ export class ReceptionBookingsService {
     const extra: ReceptionBookingExtra = {
       timezone: centre.timezone,
       settledMinor,
+      endedOutstandingMinor: isEnded(row, now)
+        ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
+        : null,
       use,
       owedMinor: await this.settlement.owedPastDue(tx, row.bookerProfileId, now),
       attention,

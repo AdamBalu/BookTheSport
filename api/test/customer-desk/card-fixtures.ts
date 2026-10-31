@@ -16,6 +16,7 @@ import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createCustomerTestApp } from '../customer/customer-app'
 import { inCentre, OwnerTx } from '../utils/centre.utils'
+import { postFixtureLedger } from '../utils/ledger.utils'
 
 export const JIH = CENTRE_IDS.jih
 const SQUASH = CATALOGUE_IDS.activities.squash
@@ -62,7 +63,7 @@ export interface CardBookingInput {
   payLater?: boolean
   origin?: BookingOrigin
   holdExpiresAt?: Date | null
-  /** It reached `confirmed_paid` once: the interim settlement then counts its price as settled. */
+  /** It reached `confirmed_paid` once: its price is settled by a real payment. */
   paid?: boolean
   /** A cancellation or no-show fee (a strike at `at`); `due` writes its `fee` due part for the part not settled. */
   fee?: { kind: 'cancellation_fee' | 'no_show_fee'; amountMinor: number; dueMinor: number | null; at: Date }
@@ -70,7 +71,7 @@ export interface CardBookingInput {
 
 /**
  * A Squash booking on Kurt 4 as the booking code leaves it: its order, the court-time line, the charge due at the end,
- * the `created` event, `confirmed_paid` when paid, and a fee with its line, due part and strike event.
+ * the `created` event, `confirmed_paid` when paid, a fee with its line, due part and strike event, and its postings.
  */
 export async function cardBooking(
   tx: OwnerTx,
@@ -148,6 +149,7 @@ export async function cardBooking(
       },
     })
   }
+  await postFixtureLedger(tx, [booking.id])
   return { bookingId: booking.id, orderId: order.id }
 }
 

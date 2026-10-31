@@ -9,6 +9,7 @@ import { readPgSmokeRun } from '../pg-db'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt, PRAGUE } from '../utils/booking.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
+import { clearCentreLedger } from '../utils/ledger.utils'
 import { bookingSpecApp, freeTheCourts, JIH, JIH_TIERS, ownerOrder, setJihTiers } from '../utils/my-bookings.utils'
 
 const ROUNDS = 3
@@ -67,6 +68,7 @@ describe('Cancellation concurrency on real PostgreSQL (§18.5)', () => {
   afterEach(async () => {
     await onJih(async (tx) => {
       await freeTheCourts(tx)
+      await clearCentreLedger(tx, JIH)
       await tx.orderDuePart.deleteMany({ where: { centreId: JIH, purpose: 'fee' } })
     })
   })

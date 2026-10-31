@@ -25,6 +25,7 @@ import {
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { postSeededBenefitUse } from './ledger.seed'
 import { BENEFIT_IDS } from './people.ids'
 import { resetDeskProfiles } from './reception.seed'
 
@@ -357,6 +358,15 @@ async function writeCards(tx: Tx, ctx: Context, all: readonly CardRows[], actors
           }),
     })),
   })
+  for (const { seed, rows, coverage } of all)
+    if (coverage !== null && coverage.coveredMinor > 0)
+      await postSeededBenefitUse(tx, {
+        bookingId: seed.id,
+        providerId: seed.providerId,
+        coveredMinor: coverage.coveredMinor,
+        at: checkedInAt(rows),
+        staffId,
+      })
   await tx.attendance.createMany({
     data: all.flatMap(({ rows, coverage }) =>
       coverage === null

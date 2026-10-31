@@ -23,6 +23,11 @@ export function effectiveStatus(row: StatusRow, now: Date): BookingStatusValue {
   return row.status === 'held' && row.holdExpiresAt !== null && row.holdExpiresAt <= now ? 'expired' : row.status
 }
 
+/** Whether a booking no longer takes place: its money is read from the ledger, not from its total (payments design §2.2). */
+export function isEnded(row: StatusRow, now: Date): boolean {
+  return (ENDED_STATUSES as readonly BookingStatusValue[]).includes(effectiveStatus(row, now))
+}
+
 /**
  * Whether a row blocks its time (XC-7, design §2.1 "active"): not cancelled or expired, effectively included (a stale
  * hold is free), not imported history. The database's `booking_no_overlap` predicate, minus the stale holds it cannot

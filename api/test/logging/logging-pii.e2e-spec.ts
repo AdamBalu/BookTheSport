@@ -305,7 +305,12 @@ describe('LoggingInterceptor (NFR-11)', () => {
         where: { centreId: CENTRE_IDS.jih, name: 'MultiSport' },
       })
       const order = await tx.order.create({
-        data: { centreId: CENTRE_IDS.jih, customerProfileId: profileId, currency: 'CZK' },
+        data: {
+          centreId: CENTRE_IDS.jih,
+          customerProfileId: profileId,
+          currency: 'CZK',
+          dueParts: { create: [{ seq: 1, purpose: 'charge', amountMinor: 30_000, dueAt: startsAt }] },
+        },
       })
       const booking = await tx.booking.create({
         data: {

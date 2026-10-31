@@ -3,6 +3,7 @@ import { CHECK_INS_PATH, RECEPTION_PATH } from '../../src/booking/config'
 import { fromLocalDate, LocalDate } from '../../src/catalogue/availability/local-time'
 import { deskProfile, JIH } from '../customer-desk/card-fixtures'
 import { OwnerTx } from '../utils/centre.utils'
+import { postFixtureLedger } from '../utils/ledger.utils'
 import { ownerOrder } from '../utils/my-bookings.utils'
 
 export const CHECK_INS = `/${RECEPTION_PATH}/${CHECK_INS_PATH}`
@@ -42,7 +43,7 @@ export async function participate(tx: OwnerTx, bookingId: string, profileId: str
 
 /**
  * One order of a fresh desk profile with an hour on each of `courts`, the self person taking part: every court paid
- * (the interim settlement counts it through its event) except those in `unpaid`, which owe their line.
+ * except those in `unpaid`, which owe their line.
  */
 export async function paidOrder(
   tx: OwnerTx,
@@ -67,5 +68,6 @@ export async function paidOrder(
       },
     })
   }
+  await postFixtureLedger(tx, order.bookingIds)
   return order
 }

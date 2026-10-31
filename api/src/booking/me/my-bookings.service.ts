@@ -8,6 +8,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
+import { isEnded } from '../bookings/booking-status'
 import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
 import { BookingCaller, BookingCallerService } from './booking-caller.service'
 import { bookingsIcs, ICS_SEQUENCE_SELECT, icsSequenceOf } from './ics'
@@ -89,9 +90,22 @@ export class MyBookingsService {
     const total = await tx.booking.count({ where })
     const ids = rows.map((row) => row.id)
     const settledByBooking = await this.settlement.settledByBooking(tx, ids)
+    const endedOutstanding = await this.settlement.outstandingByBooking(
+      tx,
+      rows.filter((row) => isEnded(row, now)).map((row) => row.id),
+    )
     const uses = await this.benefitCards.usesOf(tx, ids)
     const timezone = this.callers.centre().timezone
-    return { data: this.mapper.mapArrayMyBookingSummaryToDto(rows, { timezone, settledByBooking, uses, now }), total }
+    return {
+      data: this.mapper.mapArrayMyBookingSummaryToDto(rows, {
+        timezone,
+        settledByBooking,
+        endedOutstanding,
+        uses,
+        now,
+      }),
+      total,
+    }
   }
 
   /** `GET /me/bookings/:bookingId`: the detail with its effective status and cancellation preview. */
@@ -196,6 +210,9 @@ export class MyBookingsService {
     return this.mapper.mapMyBookingToDto(row, {
       timezone: this.callers.centre().timezone,
       settledMinor,
+      endedOutstandingMinor: isEnded(row, now)
+        ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
+        : null,
       use,
       preview: await this.cancellation.preview(tx, row, settledMinor, now),
       emailQueued: emailQueued > 0,

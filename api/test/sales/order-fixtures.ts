@@ -10,6 +10,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { OrderLineDraft, OrdersService } from '../../src/sales/orders/orders.service'
 import { createTestApp } from '../create-app'
 import { inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
+import { postFixtureLedger } from '../utils/ledger.utils'
 
 export const JIH = CENTRE_IDS.jih
 const CUSTOMER = PEOPLE_IDS.jihCustomer
@@ -47,13 +48,13 @@ export interface OrderFixtures {
   /**
    * A booking created confirmed, as the desk writes it (reception-calendar design §8.2): `createDraft` with one charge
    * part due at the end, the Squash Kurt 4 booking on March `day` from `hour` for an hour, then `writeConfirmed` with
-   * its revision-0 lines. `paid` adds the `confirmed_paid` event the interim settlement reads (as the seed does).
+   * its revision-0 lines, and the charge posted. `paid` adds the `confirmed_paid` event and a real payment (as the seed).
    */
   confirmedBooking: (
     day: number,
     hour: number,
     lines: (bookingId: string) => OrderLineDraft[],
-    options?: { status?: BookingStatus; paid?: boolean },
+    options?: { status?: BookingStatus; paid?: boolean; endStatus?: BookingStatus },
   ) => Promise<{ orderId: string; bookingId: string }>
 }
 
@@ -100,6 +101,11 @@ export async function orderFixtures(): Promise<OrderFixtures> {
         select: { id: true },
       })
       await orders.writeConfirmed(tx, order.id, { lines: lines(booking.id), updatedBy: null })
+      if (options.endStatus)
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: { status: options.endStatus, holdExpiresAt: options.endStatus === BookingStatus.held ? endsAt : null },
+        })
       if (options.paid)
         await tx.bookingEvent.create({
           data: {
@@ -111,6 +117,7 @@ export async function orderFixtures(): Promise<OrderFixtures> {
             actorKind: 'system',
           },
         })
+      await postFixtureLedger(tx, [booking.id])
       return { orderId: order.id, bookingId: booking.id }
     })
 

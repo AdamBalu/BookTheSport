@@ -12,13 +12,11 @@ import { outboxRow } from '../../src/notifications/outbox'
 import { Quote, QuoteLine, QuoteSlot } from '../../src/pricing/engine/pricing.types'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { linesFromQuote, OrderLineDraft, OrdersService } from '../../src/sales/orders/orders.service'
-import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { createTestApp } from '../create-app'
 import { inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 
 const JIH = CENTRE_IDS.jih
 const CUSTOMER = PEOPLE_IDS.jihCustomer
-const DEBT = PEOPLE_IDS.jihDebt
 const SQUASH = CATALOGUE_IDS.activities.squash
 const KURT_4 = CATALOGUE_IDS.resources.squashKurt4
 const LIST = '00000000-0000-4000-8000-00000000a001'
@@ -73,14 +71,13 @@ const slot = (startsAt: Date, minutes: number, amountMinor: number): QuoteSlot =
 
 /**
  * Customer-booking T1 foundations (design §2.3, §7.1): the order lines a quote becomes (pricing design §6.4), the
- * draft order's life (create, replace while held, fee, cancel), the interim settlement's v1 answers, the outbox row
+ * draft order's life (create, replace while held, fee, cancel), the outbox row
  * and a new centre's default rules. Run against the real AppModule on PGlite.
  */
 describe('Booking foundations (customer-booking T1)', () => {
   let app: INestApplication
   let db: ExtendedPrismaClient
   let orders: OrdersService
-  let settlement: Settlement
   let policyId: string
 
   const inJih = <T>(fn: (tx: OwnerTx) => Promise<T>): Promise<T> => inCentre(db, JIH, fn)
@@ -91,7 +88,6 @@ describe('Booking foundations (customer-booking T1)', () => {
     await seedIdentities(db)
     await seedCatalogue(db)
     orders = app.get(OrdersService)
-    settlement = app.get<Settlement>(SETTLEMENT)
     policyId = await inJih(async (tx) => {
       const policy = await tx.cancellationPolicy.findFirstOrThrow({
         where: { centreId: JIH, archivedAt: null },
@@ -480,101 +476,6 @@ describe('Booking foundations (customer-booking T1)', () => {
       await inJih((tx) => tx.booking.update({ where: { id: open.bookingId }, data: { status: 'expired' } }))
       await inJih((tx) => orders.cancel(tx, open.orderId, 'actor-account'))
       expect(await orderOf(open.orderId)).toEqual({ status: 'cancelled', updatedBy: 'actor-account' })
-    })
-  })
-
-  describe('InterimSettlement (design §7.1, v1)', () => {
-    it('settles only a booking that reached confirmed_paid, by its own price lines (fees excluded)', async () => {
-      const [unpaid, paid] = await inJih(async (tx) => [
-        await bookingOrder(tx, CUSTOMER, [at('06T10:00'), at('06T11:00')], (id) => [courtLine(id, 40_000)]),
-        await bookingOrder(tx, CUSTOMER, [at('06T12:00'), at('06T13:00')], (id) => [
-          courtLine(id, 40_000),
-          { ...courtLine(id, 5_000), kind: 'surcharge', quantity: 60 },
-        ]),
-      ])
-      await inJih(async (tx) => {
-        await confirm(tx, unpaid.bookingId, 'confirmed_unpaid')
-        await confirm(tx, paid.bookingId, 'confirmed_paid')
-        await orders.addFee(tx, paid.orderId, { line: feeLine(paid.bookingId, 10_000), part: null, updatedBy: null })
-      })
-      const settled = await inJih((tx) => settlement.settled(tx, [unpaid.orderId, paid.orderId, LIST]))
-      expect([...settled.entries()]).toEqual([
-        [unpaid.orderId, 0],
-        [paid.orderId, 45_000],
-        [LIST, 0],
-      ])
-      expect(await inJih((tx) => settlement.settled(tx, []))).toEqual(new Map())
-      // Design §18.5: per booking, the same rule (a booking's own price lines once it reached confirmed_paid).
-      const byBooking = await inJih((tx) => settlement.settledByBooking(tx, [unpaid.bookingId, paid.bookingId]))
-      expect([...byBooking.entries()]).toEqual([
-        [unpaid.bookingId, 0],
-        [paid.bookingId, 45_000],
-      ])
-      expect(await inJih((tx) => settlement.settledByBooking(tx, []))).toEqual(new Map())
-    })
-
-    it('owes only fee due parts past due, less what their order settled; charge parts never count', async () => {
-      const owed = () => inJih((tx) => settlement.owedPastDue(tx, DEBT, NOW))
-      expect(await owed()).toBe(0)
-      const late = await inJih(async (tx) => {
-        const created = await bookingOrder(tx, DEBT, [at('01T08:00'), at('01T08:30')], (id) => [courtLine(id, 15_000)])
-        await confirm(tx, created.bookingId, 'confirmed_unpaid')
-        return created
-      })
-      expect(await owed()).toBe(0) // a played pay-later charge is not debt before desk payments (§1.1)
-      await inJih((tx) =>
-        orders.addFee(tx, late.orderId, {
-          line: { ...feeLine(late.bookingId, 15_000), kind: 'no_show_fee' },
-          part: fee(15_000, at('01T08:30')),
-          updatedBy: null,
-        }),
-      )
-      expect(await owed()).toBe(15_000)
-      await inJih(async (tx) => {
-        const future = await bookingOrder(tx, DEBT, [at('09T08:00'), at('09T09:00')], (id) => [courtLine(id, 30_000)])
-        await confirm(tx, future.bookingId, 'confirmed_unpaid')
-        await orders.addFee(tx, future.orderId, {
-          line: feeLine(future.bookingId, 7_500),
-          part: fee(7_500, at('09T09:00')),
-          updatedBy: null,
-        })
-        // A paid booking's fee is covered by what it settled: no debt (the seeded paid no-show).
-        const paid = await bookingOrder(tx, DEBT, [at('01T10:00'), at('01T11:00')], (id) => [courtLine(id, 40_000)])
-        await confirm(tx, paid.bookingId, 'confirmed_paid')
-        await orders.addFee(tx, paid.orderId, {
-          line: { ...feeLine(paid.bookingId, 40_000), kind: 'no_show_fee' },
-          part: fee(40_000, at('01T11:00')),
-          updatedBy: null,
-        })
-      })
-      expect(await owed()).toBe(15_000) // the future fee is not due yet; the paid one is covered
-      // The test customer owes the unpaid late-cancellation fee of the addFee case only (its 1 000 fee had no part).
-      expect(await inJih((tx) => settlement.owedPastDue(tx, CUSTOMER, NOW))).toBe(20_000)
-    })
-
-    it('holds no credit, refuses every refund of money and posts nothing', async () => {
-      await inJih(async (tx) => {
-        expect(await settlement.creditBalance(tx, CUSTOMER)).toBe(0)
-        expect(await settlement.refund(tx, { orderId: LIST, bookingId: LIST, amountMinor: 1, target: 'credit' })).toBe(
-          'unsupported',
-        )
-        expect(await settlement.refund(tx, { orderId: LIST, bookingId: LIST, amountMinor: 0, target: 'credit' })).toBe(
-          'done',
-        )
-        const ask = (amountMinor: number) =>
-          settlement.canRefund(tx, { orderId: LIST, bookingId: LIST, amountMinor, target: 'credit' })
-        expect([await ask(1), await ask(0)]).toEqual([false, true])
-        await expect(settlement.bookingConfirmed(tx, { orderId: LIST, totalMinor: 1 })).resolves.toBeUndefined()
-        await expect(
-          settlement.bookingCancelled(tx, {
-            orderId: LIST,
-            bookingId: LIST,
-            feeMinor: 0,
-            refundMinor: 0,
-            feeDuePartId: null,
-          }),
-        ).resolves.toBeUndefined()
-      })
     })
   })
 

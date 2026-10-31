@@ -259,7 +259,8 @@ describe('DeskBookingsController', () => {
         totalMinor: 40000,
         payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 40000 },
         benefit: null,
-        customerDebtMinor: 0,
+        // A walk-in's "Zaplatit teď" is due at once and unpaid: a debt from the first moment (payments design §13.10).
+        customerDebtMinor: 40_000,
         // The panel's previews (T4): a booking ahead moves, is not yet a no-show and cancels free (no tiers here).
         actions: {
           move: { allowed: true, reason: null },
@@ -337,6 +338,37 @@ describe('DeskBookingsController', () => {
       expect(await outboxOf(customer.id)).toEqual([
         { kind: 'booking_confirmed', dedupeKey: `booking_confirmed:${orderId}`, payload: { orderId } },
       ])
+    })
+
+    it('posts the order charge of a desk booking, one entry per court, with the staff member as the actor (M12)', async () => {
+      const res = await create(
+        await bodyFor(squashCourts([1, 2]), { customerProfileId: PEOPLE_IDS.jihTrusted }, { payment: 'pay_later' }),
+      )
+      expect(res.status).toBe(201)
+      const orderId = res.body.orderId as string
+      const rows = await onJih(async (tx) => ({
+        entries: await tx.ledgerEntry.findMany({
+          where: { account: { orderId } },
+          select: {
+            bookingId: true,
+            amountMinor: true,
+            orderDuePart: { select: { purpose: true } },
+            transaction: { select: { kind: true, actorKind: true, actorStaffId: true } },
+          },
+        }),
+        total: await tx.orderLine.aggregate({ where: { orderId }, _sum: { amountMinor: true } }),
+      }))
+      expect(rows.entries).toHaveLength(2)
+      expect(rows.entries.reduce((sum, entry) => sum + Number(entry.amountMinor), 0)).toBe(rows.total._sum.amountMinor)
+      expect(new Set(rows.entries.map((entry) => entry.bookingId)).size).toBe(2)
+      for (const entry of rows.entries) {
+        expect(entry.orderDuePart?.purpose).toBe('charge')
+        expect(entry.transaction).toEqual({
+          kind: 'order_charge',
+          actorKind: 'staff',
+          actorStaffId: expect.any(String),
+        })
+      }
     })
 
     it('books a customer with the group price and pay later due at the end; the same window again is SLOT_TAKEN', async () => {

@@ -14,6 +14,7 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt } from '../utils/booking.utils'
 import { inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { postFixtureLedger } from '../utils/ledger.utils'
 import { court, ownerOrder, UNKNOWN_BOOKING } from '../utils/my-bookings.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
 import { createSupportGrant, deleteSupportGrants } from '../utils/support.utils'
@@ -343,8 +344,8 @@ describe('CheckInController', () => {
           })
         })
         const [paid, unpaid] = bookingIds as [string, string]
-        await onJih((tx) =>
-          tx.bookingEvent.create({
+        await onJih(async (tx) => {
+          await tx.bookingEvent.create({
             data: {
               centreId: JIH,
               bookingId: paid,
@@ -352,8 +353,9 @@ describe('CheckInController', () => {
               toStatus: 'confirmed_paid',
               actorKind: 'system',
             },
-          }),
-        )
+          })
+          await postFixtureLedger(tx, bookingIds)
+        })
         expect((await reasonsOf(paid)).reasons).toEqual([])
         expect((await reasonsOf(unpaid)).reasons).toEqual([
           {

@@ -272,6 +272,7 @@ export class BookingMoveService {
     await this.notifyFreed(tx, row, window, now)
     await this.settlement.bookingMoved(tx, {
       orderId: row.orderId,
+      bookingId: row.id,
       fromTotalMinor,
       toTotalMinor: quote.totalMinor,
       chargeDuePartId: duePartId,

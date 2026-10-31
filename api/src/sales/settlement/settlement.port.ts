@@ -9,14 +9,23 @@ export type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrisma
 
 /**
  * ADR draft B (customer-booking design §7.1): whether money was settled, is owed, is held as credit or was refunded is
- * answered here and nowhere else. Bound in `settlement.module.ts`: the interim binding until the ledger core (ADR-0005)
- * lands with the first card that posts money, which swaps `useClass` there and honours the design's posting contract.
+ * answered here and nowhere else. Bound in `settlement.module.ts` to the ledger (ADR-0005, payments design §2.2, §2.3).
  */
 export const SETTLEMENT = Symbol('SETTLEMENT')
 
 /** A due part with an outstanding amount: what of it the settlements do not cover. */
 export interface OutstandingDuePart {
   duePartId: string
+  /** The booking, when one booking is all that is owed of the part; null otherwise. */
+  bookingId: string | null
+  outstandingMinor: number
+}
+
+/** What is outstanding of one booking's share of a due part: the ledger's order entries, grouped. */
+export interface OutstandingRow {
+  orderId: string
+  duePartId: string
+  bookingId: string | null
   outstandingMinor: number
 }
 
@@ -25,17 +34,22 @@ export interface Settlement {
   settled(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>>
   /**
    * Minor units settled per booking of a multi-court order (design §18.5): an order's settlements are allocated to its
-   * bookings in display order, each up to its own line sum. Every requested id is a key.
+   * bookings in display order, each up to its own line sum, once at posting. A cancelled booking with a kept fee reads
+   * the fee. Every requested id is a key.
    */
   settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
-  /** Σ outstanding due parts past their due time of the profile's orders (BKG-13 debt). */
+  /**
+   * What a booking still owes (payments design §2.2): max(0, Σ all its entries), so exact after a write-down. Only for
+   * ended bookings; an active booking's outstanding is total − settled, which equals it. Every requested id is a key.
+   */
+  outstandingByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
+  /** Σ what is owed of due parts past their due time, charges and fees, of the profile's orders (BKG-13 debt). */
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** `owedPastDue` for many profiles in a fixed number of reads (search hits, list rows); every id is a key. */
   owedPastDueOf(tx: TenantTx, profileIds: readonly string[], now: Date): Promise<Map<string, number>>
   /**
    * Per booking: what its booker owes past due on anything except this booking's own share (CHK-2 "debt", check-in
-   * design §7.2); every booking id is a key. Posting contract for the ledger binding: `owedPastDue(profile)` minus the
-   * booking's own outstanding share counted in it (§18.5 allocation), never below 0.
+   * design §7.2): `owedPastDue`'s rows without the booking's own; every booking id is a key.
    */
   otherDebtMany(
     tx: TenantTx,
@@ -60,9 +74,8 @@ export interface Settlement {
     req: { orderId: string; bookingId: string; amountMinor: number; target: RefundTarget },
   ): Promise<boolean>
   /**
-   * Hooks in the booking's transaction: the ledger binding posts here (design §18.5 posting contract: a cancelled
-   * booking writes the order's charge part down by its outstanding share; `owedPastDue` never counts the share of a
-   * cancelled or expired booking).
+   * Hooks in the booking's transaction: the ledger binding posts here (payments design §2.3: a cancelled booking writes
+   * its charge share down, so `owedPastDue` never counts the share of a cancelled or expired booking).
    */
   bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void>
   bookingCancelled(
@@ -76,7 +89,7 @@ export interface Settlement {
    */
   bookingMoved(
     tx: TenantTx,
-    e: { orderId: string; fromTotalMinor: number; toTotalMinor: number; chargeDuePartId: string },
+    e: { orderId: string; bookingId: string; fromTotalMinor: number; toTotalMinor: number; chargeDuePartId: string },
   ): Promise<void>
   /**
    * A no-show ended the booking (reception-calendar design §2.5, §7.1): posted like a cancellation without a refund
@@ -84,7 +97,7 @@ export interface Settlement {
    */
   bookingNoShow(
     tx: TenantTx,
-    e: { orderId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
+    e: { orderId: string; bookingId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
   ): Promise<void>
   /**
    * Cards confirmed at check-in (benefit-cards design §5.4, §7.1). Posting contract for the ledger binding: posts

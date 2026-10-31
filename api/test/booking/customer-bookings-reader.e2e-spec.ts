@@ -35,7 +35,7 @@ const unpaid = (payLater = false) => ({ state: 'unpaid', payLater, outstandingMi
 
 /**
  * Customers design §2.3, §7.2: booking's reader of a customer's bookings for the desk. Upcoming (today first, at most
- * 5), the history count (ever confirmed), the unpaid items exactly as the interim `SETTLEMENT` counts them (fee parts
+ * 5), the history count (ever confirmed), the unpaid items exactly as `SETTLEMENT` counts them (fee parts
  * only, less what was settled), the strikes and the BKG-7 rule with and without a lift, and the history pages.
  */
 describe('CustomerBookingsReader', () => {
@@ -190,11 +190,12 @@ describe('CustomerBookingsReader', () => {
       expect(card.historyCount).toBe(7)
     })
 
-    it('lists the unpaid fee with its booking and tier, as the interim settlement owes it', async () => {
+    it('lists the unpaid fee with its booking and tier, and the played charge, as the ledger owes them', async () => {
       const card = await read((reader, tx) => reader.card(tx, EVA, NOW))
-      // The paid no-show's fee came out of the payment (no due part); played and upcoming charges are not debt yet.
+      // The paid no-show's fee came out of the payment (no due part); an upcoming charge is not due; imported history
+      // holds no money. A played unpaid charge is debt (payments design §2.2, it was "fees only" under the interim).
       expect(card.debt).toEqual({
-        owedMinor: 15_000,
+        owedMinor: 45_000,
         items: [
           {
             orderId: ids.lateCancelOrder,
@@ -212,13 +213,29 @@ describe('CustomerBookingsReader', () => {
             },
             feeRateBp: 5000,
           },
+          {
+            orderId: expect.any(String),
+            bookingId: ids.played,
+            kind: 'charge',
+            amountMinor: 30_000,
+            outstandingMinor: 30_000,
+            dueAt: jihAt(TODAY, '09:00'),
+            booking: {
+              date: TODAY,
+              startMinute: 8 * 60,
+              activityName: 'Squash',
+              resourceName: 'Kurt 4',
+              payLater: false,
+            },
+            feeRateBp: null,
+          },
         ],
       })
     })
 
     it('lists a fee part only for what the settlement does not cover, and a fixed fee without a rate', async () => {
       const card = await read((reader, tx) => reader.card(tx, PARTLY, NOW))
-      expect(card.debt.owedMinor).toBe(10_000 + 12_300)
+      expect(card.debt.owedMinor).toBe(10_000 + 12_300 + 30_000)
       expect(
         card.debt.items.map(({ amountMinor, outstandingMinor, feeRateBp, kind }) => ({
           amountMinor,
@@ -227,14 +244,15 @@ describe('CustomerBookingsReader', () => {
           kind,
         })),
       ).toEqual([
-        // Oldest due first: the 123 Kč fee (no 41 % tier on a 300 Kč booking), then the 400 Kč one less the 300 Kč paid.
+        // Oldest due first: the played pay-later charge, which counts now (payments design §2.2), the 123 Kč fee (no 41 %
+        // tier on a 300 Kč booking), then the 400 Kč one less the 300 Kč paid.
+        { kind: 'charge', amountMinor: 30_000, outstandingMinor: 30_000, feeRateBp: null },
         { kind: 'cancellation_fee', amountMinor: 12_300, outstandingMinor: 12_300, feeRateBp: null },
         { kind: 'cancellation_fee', amountMinor: 40_000, outstandingMinor: 10_000, feeRateBp: null },
       ])
       const parts = await read((_reader, tx) =>
         tx.orderDuePart.count({ where: { order: { customerProfileId: PARTLY } } }),
       )
-      // The played pay-later charge is a due part too, but the interim settlement does not count charges (design §7.1).
       expect(parts).toBe(5)
     })
 
@@ -317,7 +335,13 @@ describe('CustomerBookingsReader', () => {
         ids: [ids.played, ids.freeCancel, ids.lateCancel, ids.noShow, ids.history],
       })
       expect(page.data[2]).toEqual(
-        squashRow(day(-10), 18 * 60, { id: ids.lateCancel, status: 'cancelled', payment: unpaid(), feeMinor: 15_000 }),
+        // An ended booking owes what its entries say: the written-down charge is gone, the fee is left.
+        squashRow(day(-10), 18 * 60, {
+          id: ids.lateCancel,
+          status: 'cancelled',
+          payment: { state: 'unpaid', payLater: false, outstandingMinor: 15_000 },
+          feeMinor: 15_000,
+        }),
       )
     })
   })
@@ -337,7 +361,7 @@ describe('CustomerBookingsReader', () => {
               nextBooking: { date: TODAY, startMinute: 18 * 60, activityName: 'Squash', resourceName: 'Kurt 4' },
               lastVisitDate: TODAY,
               bookingCount: 8,
-              owedMinor: 15_000,
+              owedMinor: 45_000,
               limited: true,
             },
           ],
@@ -354,7 +378,13 @@ describe('CustomerBookingsReader', () => {
           [
             PARTLY,
             // Two late cancellations with a fee in the window: limited as well.
-            { nextBooking: null, lastVisitDate: day(-7), bookingCount: 3, owedMinor: 10_000 + 12_300, limited: true },
+            {
+              nextBooking: null,
+              lastVisitDate: day(-7),
+              bookingCount: 3,
+              owedMinor: 10_000 + 12_300 + 30_000,
+              limited: true,
+            },
           ],
           [NONE, { nextBooking: null, lastVisitDate: null, bookingCount: 0, owedMinor: 0, limited: false }],
         ]),

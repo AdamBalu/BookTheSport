@@ -31,6 +31,7 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { invalid } from '../utils/catalogue-items.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { postFixtureLedger } from '../utils/ledger.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
 import { createSupportGrant, deleteSupportGrants } from '../utils/support.utils'
 
@@ -84,7 +85,7 @@ interface BookInput {
   deletedAt?: Date | null
   /** The court-time line of revision 0; null writes no line. */
   priceMinor?: number | null
-  /** It reached `confirmed_paid` once: the interim settlement counts its revision-0 price as settled. */
+  /** It reached `confirmed_paid` once: a real payment settles its revision-0 price. */
   paid?: boolean
 }
 
@@ -124,7 +125,7 @@ describe('CalendarController', () => {
       select: { id: true },
     })
     const priceMinor = input.priceMinor === undefined ? 30_000 : input.priceMinor
-    if (priceMinor !== null)
+    if (priceMinor !== null) {
       await tx.orderLine.create({
         data: {
           centreId: JIH,
@@ -137,12 +138,24 @@ describe('CalendarController', () => {
           vatRateBp: 2100,
         },
       })
+      await tx.orderDuePart.create({
+        data: {
+          centreId: JIH,
+          orderId: order.id,
+          seq: 1,
+          purpose: 'charge',
+          amountMinor: priceMinor,
+          dueAt: at(input.date, input.to),
+        },
+      })
+    }
     const event = { centreId: JIH, bookingId: booking.id, actorKind: 'system' as const }
     await tx.bookingEvent.create({ data: { ...event, kind: BookingEventKind.created, toStatus: status } })
     if (input.paid)
       await tx.bookingEvent.create({
         data: { ...event, kind: BookingEventKind.status_changed, toStatus: BookingStatus.confirmed_paid },
       })
+    await postFixtureLedger(tx, [booking.id])
     return booking.id
   }
 

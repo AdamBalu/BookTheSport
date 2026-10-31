@@ -127,6 +127,8 @@ export interface ReceptionBookingExtra {
   timezone: string
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** `SETTLEMENT.outstandingByBooking` of an ended booking; null while it is active (payments design §7.3). */
+  endedOutstandingMinor: number | null
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
@@ -242,7 +244,12 @@ export class ReceptionBookingMapper {
 
   mapReceptionBookingToDto(row: ReceptionBookingRow, extra: ReceptionBookingExtra): ReceptionBookingDto {
     const totalMinor = bookingTotalOf(row.orderLines)
-    const { state, settledMinor, outstandingMinor } = paymentOf(totalMinor, extra.settledMinor, row.payLater)
+    const { state, settledMinor, outstandingMinor } = paymentOf(
+      totalMinor,
+      extra.settledMinor,
+      row.payLater,
+      extra.endedOutstandingMinor,
+    )
     const { previews, closure, use } = extra
     const checkIn = checkInState(row, extra.checkInMode, extra.now)
     return {

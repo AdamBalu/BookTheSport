@@ -12,6 +12,7 @@ import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { invalid } from '../utils/catalogue-items.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { clearCentreLedger, postFixtureLedger } from '../utils/ledger.utils'
 import {
   bookingSpecApp,
   bookViaApi,
@@ -128,6 +129,7 @@ describe('MyBookingsController — cancellation', () => {
     await onJih(async (tx) => {
       await freeTheCourts(tx)
       // A late cancellation leaves a fee due part (BKG-13): the next test starts without debt.
+      await clearCentreLedger(tx, JIH)
       await tx.orderDuePart.deleteMany({ where: { centreId: JIH, purpose: 'fee' } })
       await tx.notificationOutbox.deleteMany({ where: { centreId: JIH } })
       await tx.bookingWatch.deleteMany({ where: { centreId: JIH } })
@@ -176,7 +178,8 @@ describe('MyBookingsController — cancellation', () => {
         id,
         status: 'cancelled',
         totalMinor: 32000,
-        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 32000 },
+        // The write-down leaves nothing to pay on a cancelled booking (payments design §2.2).
+        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 0 },
         fee: null,
         qrToken: null,
         cancellation: null,
@@ -362,6 +365,17 @@ describe('MyBookingsController — cancellation', () => {
           vatRateBp: 2100,
         },
       })
+      await tx.orderDuePart.create({
+        data: {
+          centreId: JIH,
+          orderId: paid.orderId,
+          seq: 1,
+          purpose: 'charge',
+          amountMinor: 40000,
+          dueAt: new Date(),
+        },
+      })
+      await postFixtureLedger(tx, [paid.bookingId])
       return paid
     })
     const res = await detail('test-customer', bookingId).expect(200)
@@ -553,6 +567,7 @@ describe('MyBookingsController — cancellation', () => {
         },
       })
       await tx.booking.update({ where: { id: paid }, data: { status: 'confirmed_paid' } })
+      await postFixtureLedger(tx, order.bookingIds)
       return order
     })
     freezeDate(before(10))

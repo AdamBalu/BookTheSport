@@ -6,6 +6,7 @@ import {
   BookingOrigin,
   BookingSource,
   BookingStatus,
+  Currency,
   DuePartPurpose,
   FeeKind,
   GroupJoinRule,
@@ -39,6 +40,7 @@ import { linesFromQuote, OrderLineDraft } from '../../src/sales/orders/order-lin
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { TEST_IDENTITIES, TestUsername } from './identities.seed'
+import { clearSeededLedger, postSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
 import { PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -719,7 +721,7 @@ export interface BookingRows {
     startsAt: Date
     endsAt: Date
   }
-  order: Prisma.OrderUncheckedCreateInput
+  order: Prisma.OrderUncheckedCreateInput & { currency: Currency }
   lines: Prisma.OrderLineCreateManyInput[]
   parts: Prisma.OrderDuePartCreateManyInput[]
   events: Prisma.BookingEventCreateManyInput[]
@@ -1008,6 +1010,7 @@ export async function cancelOverlapping(
   )
   for (const booking of clashing) {
     await tx.booking.update({ where: { id: booking.id }, data: { status: BookingStatus.cancelled } })
+    await writeDownCancelledLeftover(tx, booking.id, now)
     await tx.bookingEvent.create({
       data: {
         centreId,
@@ -1083,6 +1086,7 @@ export async function writeBookings(
   now: Date,
 ): Promise<void> {
   await tx.booking.updateMany({ where: { id: { in: [...owned] } }, data: { status: BookingStatus.cancelled } })
+  await clearSeededLedger(tx, owned.map(orderIdOf), owned)
   const active = all.map((rows) => rows.booking).filter((b) => !INACTIVE.includes(b.status))
   const cancelled = await cancelOverlapping(tx, centreId, active, owned, now)
   if (cancelled > 0)
@@ -1120,6 +1124,7 @@ export async function writeBookings(
   await tx.orderDuePart.createMany({ data: all.flatMap((rows) => rows.parts) })
   await tx.bookingParticipant.createMany({ data: all.map((rows) => rows.participant) })
   await tx.bookingEvent.createMany({ data: all.flatMap((rows) => rows.events) })
+  await postSeededLedger(tx, centreId, all)
 }
 
 async function seedJihBookings(

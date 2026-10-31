@@ -4,6 +4,7 @@ import request from 'supertest'
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
+import { postSeededBenefitUse } from '../../prisma/seed/ledger.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS } from '../../prisma/seed/pricing.seed'
 import { coverageCourtOf } from '../../src/booking/bookings/coverage-courts'
@@ -684,12 +685,19 @@ describe('Benefit cards at checkout', () => {
       const order = await held('test-customer', squash(1))
       const [booking] = order.bookings
       await confirm('test-customer', order.orderId, confirmBody(order.price.fingerprint, cardsOf(2, 0))).expect(200)
-      await onJih((tx) =>
-        tx.benefitCardUse.update({
+      await onJih(async (tx) => {
+        const use = await tx.benefitCardUse.update({
           where: { centreId_bookingId: { centreId: JIH, bookingId: booking?.id ?? '' } },
           data: { cardsUsed: 1, coveredMinutes: 30, coveredMinor: 11000, confirmedAt: new Date(NOW) },
-        }),
-      )
+        })
+        await postSeededBenefitUse(tx, {
+          bookingId: use.bookingId,
+          providerId: use.providerId,
+          coveredMinor: 11000,
+          at: new Date(NOW),
+          staffId: null,
+        })
+      })
       const detail = await request(server())
         .get(url(myBookingOf(booking?.id ?? '')))
         .set(as('test-customer'))
