@@ -5,7 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { BookingPickMode, ConsentKind, Language, PersonRelation, Prisma } from '../../generated/prisma'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
-import { todayIn } from '../catalogue/availability/local-time'
+import { instantAt, todayIn } from '../catalogue/availability/local-time'
 import { LanguageEnum } from '../centre/centre-context.enum'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -98,6 +98,7 @@ export class MeService {
     const account = await this.txHost.tx.userAccount.findUniqueOrThrow({ where: { id: accountId } })
     const profile = await this.findOwnProfile(accountId)
     if (profile) await this.syncProfileEmail(profile, user, accountId)
+    if (profile) await this.recordActivity(profile)
     if (actor.staff && actor.twoFactor)
       await this.recordStaffSignIn(actor.staff.staffMemberId, user.authTime, accountId)
     const claimableProfile = !profile && (await this.findClaimable(user)) !== null
@@ -331,6 +332,21 @@ export class MeService {
     await this.txHost.tx.customerProfile.update({
       where: { id: profile.id },
       data: { emailNormalized: email, updatedBy: accountId },
+    })
+  }
+
+  /**
+   * GDPR-2 (customer-data-gdpr design §5.6): a sign-in here counts as activity here, at most once per centre-local day. A
+   * racing erasure wins: the update finds no live row.
+   */
+  private async recordActivity(profile: ProfileWithSelf): Promise<void> {
+    const { timezone } = this.centre()
+    const now = new Date()
+    const startOfToday = instantAt(todayIn(timezone, now), 0, timezone)
+    if (profile.lastActivityAt !== null && profile.lastActivityAt >= startOfToday) return
+    await this.txHost.tx.customerProfile.updateMany({
+      where: { id: profile.id, ...LIVE_PROFILE },
+      data: { lastActivityAt: now },
     })
   }
 

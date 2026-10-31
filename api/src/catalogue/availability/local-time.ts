@@ -77,6 +77,17 @@ export function addDays(date: LocalDate, n: number): LocalDate {
   return formatWallDate(wallMidnight(date) + n * DAY_MS)
 }
 
+/**
+ * `date` minus `n` calendar months. A day the target month does not have clamps to its last (31 May − 3 months = 28 or
+ * 29 February).
+ */
+export function subtractMonths(date: LocalDate, n: number): LocalDate {
+  const day = new Date(wallMidnight(date))
+  const [year, month] = [day.getUTCFullYear(), day.getUTCMonth() - n]
+  const lastOfTarget = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return formatWallDate(Date.UTC(year, month, Math.min(day.getUTCDate(), lastOfTarget)))
+}
+
 /** Calendar days from `from` to `to` (negative when `to` is earlier), by arithmetic: no list is built. */
 export function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((wallMidnight(to) - wallMidnight(from)) / DAY_MS)

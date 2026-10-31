@@ -117,6 +117,13 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T4: the canary's exclusion of `identity_user_account` by name is gone. The scan now skips only the one row of a login kept for another centre (`keptAccountId`), and `account-erasure.e2e-spec.ts` scans with nothing skipped after the 24 h removal.
 - T4: orchestrator decision 6: `PATCH /staff/:id` on a member whose account is in erasure answers 409 `ACCOUNT_ERASURE_PENDING`, any field, not only reactivation. An invitation that finds an account in erasure answers the same.
 - T4: `accountErased` follows `erasureRequestedAt`, not the strip, so a member between request and strip already shows no e-mail or name.
+- T5: `ProfileErasureService.eraseInactive(tx, id, now, stillInactive)` shares `erase`'s locks and runs the fragment under them (§6). `erase`'s signature is unchanged. A mutation run without the check fails the spec.
+- T5: the fragment reads a merged duplicate's creation, sign-in and its own person's check-ins as the survivor's activity. Bookings need no such step, because a merge moves them all.
+- T5: `created_at` is a `timestamp` holding UTC, while the other instants are `timestamptz`. The fragment converts the cutoff for it, so the session's zone never matters.
+- T5: a run walks each centre by id, so a profile the re-check keeps cannot loop it. Each batch reads the centre's status and period again, so a suspension or a longer period stops the next batch.
+- T5: `customer-anonymise` stays out of `notifications-loop.mjs`, with a comment there and a pin in `inactivity.e2e-spec.ts`. The loop runs on the shared database, and an erasure is final.
+- T5: what a run by hand does on a fresh seed: nothing. Measured on a throwaway database: 0 of 43 profiles at the default 36 months. `anonymise-seeded.e2e-spec.ts` also holds it at the shortest period, 12 months. Every seeded profile was created by the seed, and a creation counts as activity. So nothing seeded can qualify for at least 12 months after seeding, whatever the period.
+- T5, binding for T7: T7's backdated people change this on purpose. At 36 months a run anonymises Karel only (a rerun of the seed restores him); a period of 12 takes Marie too. T7 names them in `anonymise-seeded.e2e-spec.ts`, adds its seed to that spec's list, and must keep every other seeded person's `createdAt` undated.
 
 ### Deviations
 
@@ -141,6 +148,10 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T4: `resume` also holds an account with an active membership, which §2.4 does not name: an invitation could slip in between the request and the check. It logs `ACCOUNT_ERASURE_HELD` and deletes nothing.
 - T4: outside §11's list: `src/identity/user-account.service.ts` (`isErasurePending` exported), `src/staff/staff.service.ts` (decision 6), `src/customer-data/erasure/no-body.interceptor.ts`, `test/customer-data/erasure-{canary,fixtures}`, `test/pg/customer-erasure-concurrency.e2e-spec.ts`, `test/platform/staff-role-reconcile.e2e-spec.ts`, `test/staff/staff.e2e-spec.ts`, `test/config/jest-e2e-pg.json`.
 - T4: `StaffMemberDto.email` is nullable and `accountErased` required. T9 owns the web side.
+- T5: the job calls `afterProfileErasedOrLog`, T4's wrapper of `afterProfileErased`, not `afterProfileErased` directly. A throw after the commit would fail the centre and lose the other accounts of that batch, whose links are already null. The wrapper logs the account id and the hourly task finishes the request.
+- T5: a profile batch runs with a 60 s transaction timeout, not the default 10 s. 200 erasures measured 4.0–5.4 s on real PostgreSQL, and a batch over the limit would fail that centre again every night.
+- T5: the retention routes' specs are in their own `retention.e2e-spec.ts`, with `retention-fixtures.ts`, `anonymise-seeded.e2e-spec.ts` and `test/pg/customer-anonymise.e2e-spec.ts` added; §11 names only the inactivity spec. Outside §11's list: `src/catalogue/availability/local-time.ts` (`subtractMonths`, the one month helper of §13.13), `src/customer-data/erasure/profile-erasure.service.ts`, `scripts/notifications-loop.mjs` (a comment), `test/audit/audit-coverage.e2e-spec.ts`. `src/audit/audit.service.ts` needed no change.
+- T5: evidence on a throwaway database with T5's own SQL fixtures, as T7's Karel and Marie do not exist yet (P2). The login's removal used a fresh Keycloak user (P3).
 
 ### Tradeoffs
 
@@ -155,6 +166,10 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T4: if Keycloak cannot answer the role check after a staff or job erasure, the rule makes the request anyway so the hourly task can finish. If that person is in fact a platform admin, the task never strips or deletes them, but `GET /me` answers 409 until an operator clears `erasure_requested_at`, and every run logs `ACCOUNT_ERASURE_HELD` to Sentry. `app_account_erasure` has no cancel step, and adding one needs a migration for a case this rare. Self-service and "everywhere" check first and answer 503, so they cannot reach this.
 - T4: a booking made between the "everywhere" preflight and its erasure is anonymised with the rest (§13.10: the request was accepted). The `request` step narrows the window but a hold does not sync, so it does not close it.
 - T4: the hourly task's failure reason logs the error's name only, because a Prisma message can carry values.
+- T5: a period extended while a batch is running applies from the next batch, so that one batch can still take someone the new period would keep. Taking the configuration lock for a batch would stall the centre's settings for seconds, for a window this small at night.
+- T5: one profile that always fails holds back its whole centre, including the document sweep, because its batch rolls back each night. The run exits non-zero every time, so it is seen, not silent.
+- T5: an unswept `held` booking counts as activity until the hold sweep marks it `expired`: this keeps a person a little longer, never the reverse.
+- T5: T2's erasure deletes a document whose `retainUntil` is today; the sweep waits until the day after (§5.4's `retainUntil < today`). Both are as designed, and only that one day differs.
 
 ### Open questions
 
@@ -167,3 +182,5 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T2 (orchestrator decision 7): a debt on an anonymised card is read-only in v1. Owner: payments: settling by order must still work on an anonymised profile.
 - T4: with `LOG_BODY_ENABLED=true` a request body is logged as sent, so `POST /me/profile` logs the name, and the test env has it on. Off in `.example.env`; not new here, and no T4 route takes a body. Owner: hosting: it must stay off in production.
 - T4: should the hourly task join the dev loop? P8 keeps it away from the live copy, and `notifications-loop.mjs` is what the live copy runs. It stays out for now; the line is in the report.
+- T5: `docs/testing-guide.md` says "Every background job runs by itself on this copy", which is no longer true now that `customer-anonymise` exists and stays out of the loop. Owner: the orchestrator; §11 gives no task that line.
+- T5: `customer-anonymise` has no schedule yet. Owner: hosting (daily, §16).

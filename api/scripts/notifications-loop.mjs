@@ -15,6 +15,7 @@ const MINUTE_MS = 60_000
 const DUE_SLACK_MS = 1_000
 // Tasks run one at a time, so a task that hangs would stop the rest.
 const TASK_LIMIT_MS = 5 * MINUTE_MS
+// customer-anonymise is deliberately absent: its erasures are final, and this loop runs on the shared dev database.
 // The order a round runs its due tasks in: the send worker last, so what the others queue goes out in the same round.
 const TASKS = [
   { name: 'booking-holds-expire', everyMs: MINUTE_MS },

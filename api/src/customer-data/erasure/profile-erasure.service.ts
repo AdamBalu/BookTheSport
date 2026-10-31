@@ -75,6 +75,27 @@ export class ProfileErasureService {
    * and then finds the profile anonymised.
    */
   async erase(tx: TenantTx, profileId: string, mode: ErasureMode, now: Date): Promise<ErasedProfile | null> {
+    const profile = await this.lockSubject(tx, profileId)
+    return profile && this.eraseLocked(tx, profile, mode, now)
+  }
+
+  /**
+   * The nightly job's `erase` (design §2.6, §6): `stillInactive` runs under the same locks, so a booking or a sign-in that
+   * committed after the job listed this profile keeps it. Null when it did, or when already anonymised.
+   */
+  async eraseInactive(
+    tx: TenantTx,
+    profileId: string,
+    now: Date,
+    stillInactive: () => Promise<boolean>,
+  ): Promise<ErasedProfile | null> {
+    const profile = await this.lockSubject(tx, profileId)
+    if (!profile || !(await stillInactive())) return null
+    return this.eraseLocked(tx, profile, { kind: 'inactivity' }, now)
+  }
+
+  /** §2.3 steps 1–3: the survivor as it is under its locks; null when already anonymised. */
+  private async lockSubject(tx: TenantTx, profileId: string) {
     const { id } = await this.readSurvivor(tx, profileId)
     const locked = [id, ...(await mergedProfileIds(tx, id))]
     await this.lock.exclusive(tx, locked)
@@ -86,7 +107,16 @@ export class ProfileErasureService {
       tx,
       (await mergedProfileIds(tx, id)).filter((merged) => !locked.includes(merged)),
     )
+    return profile
+  }
 
+  /** §2.3 steps 4–5. */
+  private async eraseLocked(
+    tx: TenantTx,
+    profile: { id: string; centreId: string; userAccountId: string | null },
+    mode: ErasureMode,
+    now: Date,
+  ): Promise<ErasedProfile> {
     const subject = await this.subjectOf(tx, profile, now)
     await this.assertAllowed(tx, subject, mode)
     const counts: Record<string, number> = {}

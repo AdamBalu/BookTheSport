@@ -91,6 +91,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /support-grants/:grantId/revoke': 'audit',
   'PUT /benefit-providers/:providerId/coverage/:activityId': 'audit',
   'PUT /booking/rules': 'audit',
+  'PUT /customer-data/retention': 'audit',
   'PUT /customers/:customerId/block': 'audit',
   'PUT /customers/:customerId/pay-later': 'audit',
   'PUT /opening-hours/schedules': 'audit',

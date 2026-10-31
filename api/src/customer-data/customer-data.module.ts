@@ -8,6 +8,7 @@ import { DocumentsModule } from '../documents/documents.module'
 import { IdentityModule } from '../identity/identity.module'
 import { LoggingModule } from '../logging/logging.module'
 import { SettlementModule } from '../sales/settlement/settlement.module'
+import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { AccountErasureService } from './erasure/account-erasure.service'
 import { CustomerErasureController } from './erasure/customer-erasure.controller'
@@ -22,6 +23,9 @@ import { CustomerListExportService } from './export/customer-list-export.service
 import { MeDataController } from './export/me-data.controller'
 import { PersonalDataExportService } from './export/personal-data-export.service'
 import { PersonalDataStepsModule } from './personal-data-steps.module'
+import { RetentionController } from './retention/retention.controller'
+import { RetentionMapper } from './retention/retention.mapper'
+import { RetentionService } from './retention/retention.service'
 
 /** GDPR-1, GDPR-2, GDPR-4, XC-16 (customer-data-gdpr design §4): the erasure core, the export and the retention job. */
 @Module({
@@ -37,7 +41,13 @@ import { PersonalDataStepsModule } from './personal-data-steps.module'
     SettlementModule,
     TenancyModule,
   ],
-  controllers: [MeDataController, MeErasureController, CustomerExportController, CustomerErasureController],
+  controllers: [
+    MeDataController,
+    MeErasureController,
+    CustomerExportController,
+    CustomerErasureController,
+    RetentionController,
+  ],
   providers: [
     PersonalDataExportService,
     CustomerListExportService,
@@ -47,8 +57,11 @@ import { PersonalDataStepsModule } from './personal-data-steps.module'
     ErasureMapper,
     ErasureReapplyService,
     ProfileErasureService,
+    ConfigScope,
+    RetentionService,
+    RetentionMapper,
   ],
   // The hourly task finishes a login's removal (design §2.4), and the job and a restore run the login rule.
-  exports: [AccountErasureService],
+  exports: [AccountErasureService, ProfileErasureService],
 })
 export class CustomerDataModule {}

@@ -7035,6 +7035,108 @@
         ]
       }
     },
+    "/customer-data/retention": {
+      "get": {
+        "operationId": "Retention_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      },
+      "put": {
+        "operationId": "Retention_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRetentionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      }
+    },
+    "/customer-data/retention/impact": {
+      "get": {
+        "operationId": "Retention_impact",
+        "parameters": [
+          {
+            "name": "months",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 12,
+              "maximum": 120,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionImpactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      }
+    },
     "/customers/{customerId}/card": {
       "get": {
         "operationId": "CustomerCard_get",
@@ -19692,6 +19794,51 @@
         },
         "required": [
           "anonymisedAt"
+        ]
+      },
+      "RetentionDto": {
+        "type": "object",
+        "properties": {
+          "anonymiseAfterMonths": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 120
+          },
+          "nextRunCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "anonymiseAfterMonths",
+          "nextRunCount"
+        ]
+      },
+      "RetentionImpactDto": {
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "integer"
+          },
+          "affected": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months",
+          "affected"
+        ]
+      },
+      "SaveRetentionDto": {
+        "type": "object",
+        "properties": {
+          "anonymiseAfterMonths": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 120
+          }
+        },
+        "required": [
+          "anonymiseAfterMonths"
         ]
       },
       "CustomerBlockDto": {
