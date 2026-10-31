@@ -166,7 +166,7 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
 - [ ] **Several courts:** in "Časy" tap 18:00 on Kurt 2 and 18:00 on Kurt 3, then "Pokračovat". Each court can also have its own time. Another time on the same court moves its selection, and a tap on the chosen time removes it. At the limit the other courts' times are disabled and the summary says why. In the calendar, tap a second court the same way.
   - `test-customer-trusted` is capped at 2 courts. `test-customer` (Členové) can take up to 4.
 - [ ] **Checkout:**
-  - a countdown for how long the courts are held;
+  - a countdown for how long the courts are held; reloading the page keeps the courts and the countdown, while closing the tab or leaving gives the courts back;
   - extras per court (try "Zapůjčení rakety");
   - only "Na recepci" as payment;
   - "Potvrdit rezervaci" gives one QR code per court and a calendar file.

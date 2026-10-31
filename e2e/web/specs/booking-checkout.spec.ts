@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 
 import {
   blocksParam,
@@ -112,6 +112,92 @@ test("the browser's back button from checkout releases the held courts (T7 fix H
     const customer = await centreClient(request, CUSTOMER, 'jih', options)
     await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)
   }
+})
+
+test.describe('A reload is not leaving checkout', () => {
+  const HELD = /^Kurt držíme ještě (\d+):(\d\d)$/
+  // A little past the release worker's wait (public/hold-release-worker.js).
+  const PAST_THE_WAIT_MS = 6000
+
+  const open = async (page: Page, kurt: number) => {
+    await signInCustomerAt(
+      page,
+      CUSTOMER,
+      bookUrl(SQUASH, day(10), 'calendar', blocksParam([[squashKurt(kurt), H(12), 60]])),
+    )
+    await page.getByRole('button', { name: 'Pokračovat' }).click()
+    await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+    await expect(page.getByText(HELD)).toBeVisible()
+    return page.url().split('/').pop() ?? ''
+  }
+  const statusOf = (orderId: string) => psql(`SELECT status FROM booking WHERE order_id = '${orderId}'`)
+  const secondsLeft = async (page: Page) => {
+    const [, minutes = '0', seconds = '0'] = HELD.exec((await page.getByText(HELD).textContent()) ?? '') ?? []
+    return Number(minutes) * 60 + Number(seconds)
+  }
+  const release = async (request: APIRequestContext, orderId: string) => {
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)
+  }
+
+  test('a reload keeps the hold and the countdown, also when the page comes back slowly (XC-12)', async ({
+    page,
+    request,
+  }) => {
+    const orderId = await open(page, 5)
+    try {
+      await page.reload()
+      await expect(page.getByText(HELD)).toBeVisible()
+      const left = await secondsLeft(page)
+      expect(left).toBeGreaterThan(60)
+      await page.waitForTimeout(PAST_THE_WAIT_MS)
+      expect(statusOf(orderId)).toBe('held')
+      await expect(page.getByRole('heading', { name: 'Čas na dokončení vypršel' })).toHaveCount(0)
+      expect(await secondsLeft(page)).toBeLessThan(left)
+
+      // The document itself comes back slowly, as on a bad connection.
+      await page.route(`**/book/checkout/${orderId}`, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        await route.continue()
+      })
+      await page.reload()
+      await expect(page.getByText(HELD)).toBeVisible()
+      await page.waitForTimeout(PAST_THE_WAIT_MS)
+      expect(statusOf(orderId)).toBe('held')
+    } finally {
+      await release(request, orderId)
+    }
+  })
+
+  test('closing the tab still releases, a moment later', async ({ page, request }) => {
+    const orderId = await open(page, 6)
+    // The context stays open without the tab, as the browser does when one tab of many closes.
+    const other = await page.context().newPage()
+    try {
+      await page.close({ runBeforeUnload: true })
+      await expect.poll(() => statusOf(orderId), { timeout: 15_000 }).toBe('expired')
+    } finally {
+      await other.close()
+      await release(request, orderId)
+    }
+  })
+
+  test('navigating away to another page of the site still releases', async ({ page, request }) => {
+    const orderId = await open(page, 5)
+    try {
+      await page.goto(new URL('/', page.url()).href)
+      await expect.poll(() => statusOf(orderId), { timeout: 15_000 }).toBe('expired')
+    } finally {
+      await release(request, orderId)
+    }
+  })
+
+  test('a hold that really was released still says so after a reload', async ({ page, request }) => {
+    const orderId = await open(page, 6)
+    await release(request, orderId)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Čas na dokončení vypršel' })).toBeVisible()
+  })
 })
 
 test('ten parallel holds of one court and time end with one winner (XC-7)', async ({ request }) => {

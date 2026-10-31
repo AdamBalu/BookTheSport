@@ -339,5 +339,28 @@ describe('CheckoutView', () => {
         }),
       )
     })
+
+    it('hands the release to the worker, which can still tell a reload from a closed tab', async () => {
+      const postMessage = vi.fn()
+      const register = vi.fn().mockResolvedValue({ active: { postMessage } })
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register } })
+      try {
+        server.use(orderHandler(heldOrder()))
+        const send = vi.spyOn(globalThis, 'fetch')
+        renderCheckout({ route: checkoutPath(ORDER_ID) })
+        await confirmButton()
+        send.mockClear()
+        window.dispatchEvent(new Event('pagehide'))
+        expect(postMessage).toHaveBeenCalledWith({
+          method: 'DELETE',
+          url: `http://localhost/api/bookings/orders/${ORDER_ID}/hold`,
+          token: 'test-access-token',
+          unlessOpen: window.location.pathname,
+        })
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        Reflect.deleteProperty(navigator, 'serviceWorker')
+      }
+    })
   })
 })

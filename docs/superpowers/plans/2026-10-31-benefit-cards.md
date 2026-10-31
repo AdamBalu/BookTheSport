@@ -122,6 +122,7 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T9: the no-show action shows when the booking has ended, its cards are unconfirmed and check-in is allowed, which is exactly what makes it an item of the unresolved list. So it needs no state and also appears when the same booking is opened from the calendar's dialog or a scan.
 - T9: `NoShowDialog`, `FeeDialogParts`, `useFeeWrite`, `usePanelCopy`, `usePanelRefresh` and `useDeskBookingRefresh` moved to `components/booking-fees/`, because the check-in screen is the second feature to need the no-show and depcruise `features-not-to-each-other` keeps it out of the calendar's folder (second occurrence promotes).
 - T9: `hoverRows` is now a function of the summary, since the label is the provider's name, and renders above the money as G-B13 draws. It was empty before.
+- QE fixes: a page cannot tell a reload from a closed tab during `pagehide`, so a small service worker (`web/public/hold-release-worker.js`, a scope with no pages, so it sees no traffic) sends the release 5 s later unless a window is back on that checkout's path. It holds the bearer in memory for those 5 s. No worker yet or none supported: the keepalive release goes at once as before, and a reload there still gives the hold up. A reload whose document takes over 5 s to arrive also loses the hold, and then shows the expired message.
 
 ### Deviations
 

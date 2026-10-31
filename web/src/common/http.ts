@@ -64,5 +64,11 @@ export const sendOnLeave = (method: 'DELETE', url: string) => {
   }).catch(() => undefined)
 }
 
+// The same request handed to a service worker, which outlives the page and sends it a moment later, unless a window on
+// the path `unlessOpen` is there by then: only that tells a reload from a closed tab.
+export const sendAfterLeaving = (worker: ServiceWorker, method: 'DELETE', url: string, unlessOpen: string) => {
+  worker.postMessage({ method, url: `${env.API_URL}${url}`, token: accessTokenProvider(), unlessOpen })
+}
+
 export const customInstance = <T>(config: AxiosRequestConfig): Promise<T> =>
   http.request<T>(config).then(({ data }) => data)
