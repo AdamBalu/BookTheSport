@@ -37,7 +37,12 @@ export const Controls = styled('div')(({ theme }) => ({
 }))
 
 // Mockup h1.bk-sport: the heading holds the sport's dropdown, which truncates a long name.
-export const SportHeading = styled(Typography)({ display: 'flex', minWidth: 0 })
+export const SportHeading = styled(Typography)(({ theme }) => ({
+  display: 'flex',
+  minWidth: 0,
+  // Added to the Controls gap: the dropdown stands as far from the days as the days from the calendar.
+  marginBottom: theme.spacing(layout.section - layout.gap),
+}))
 
 // Mockup .row.between.wrap: the chips and the mode toggle.
 export const Between = styled('div')(({ theme }) => ({
