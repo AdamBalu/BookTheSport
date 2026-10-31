@@ -124,6 +124,10 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T5: `customer-anonymise` stays out of `notifications-loop.mjs`, with a comment there and a pin in `inactivity.e2e-spec.ts`. The loop runs on the shared database, and an erasure is final.
 - T5: what a run by hand does on a fresh seed: nothing. Measured on a throwaway database: 0 of 43 profiles at the default 36 months. `anonymise-seeded.e2e-spec.ts` also holds it at the shortest period, 12 months. Every seeded profile was created by the seed, and a creation counts as activity. So nothing seeded can qualify for at least 12 months after seeding, whatever the period.
 - T5, binding for T7: T7's backdated people change this on purpose. At 36 months a run anonymises Karel only (a rerun of the seed restores him); a period of 12 takes Marie too. T7 names them in `anonymise-seeded.e2e-spec.ts`, adds its seed to that spec's list, and must keep every other seeded person's `createdAt` undated.
+- T7: a rerun un-erases through `restoreErasedProfile` (`identities.seed.ts`), called first by `seedProfile`, `seedDeskProfile` and pricing's Eva writer, so any seeded person comes back, not only §9's. It is a no-op on a live row. An `anon-…` number takes a new one from the sequence. `seedIdentities` clears the account's erasure columns.
+- T7: calm for the notifications seed: Erika's upcoming bookings are 10 days out, past the largest lead (168 h), so `markOtherReminders` has no need to cover them although this seed runs after it. Her pending row is the reminder the sweep would write, due the day before the booking, and the seed writes it again after `closeEarlierRows` and `markOtherReminders` have closed or deleted it.
+- T7: the audit log and the benefit report keep their figures: her past bookings are 70 or more days back (last month reaches 62 at most), the online ones write only customer events, the old desk ones are years outside the log's window, and the anonymised profile has no `CustomerErasure` entry. The spec holds both.
+- T7: Erika's card use is confirmed on a paid, checked-in Squash visit. Only fee parts are debt (`owedPastDueOf`), so her one blocker of that kind is the no-show's fee, 300 Kč on the seeded list, not §10's 150 Kč example.
 
 ### Deviations
 
@@ -152,6 +156,9 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T5: a profile batch runs with a 60 s transaction timeout, not the default 10 s. 200 erasures measured 4.0–5.4 s on real PostgreSQL, and a batch over the limit would fail that centre again every night.
 - T5: the retention routes' specs are in their own `retention.e2e-spec.ts`, with `retention-fixtures.ts`, `anonymise-seeded.e2e-spec.ts` and `test/pg/customer-anonymise.e2e-spec.ts` added; §11 names only the inactivity spec. Outside §11's list: `src/catalogue/availability/local-time.ts` (`subtractMonths`, the one month helper of §13.13), `src/customer-data/erasure/profile-erasure.service.ts`, `scripts/notifications-loop.mjs` (a comment), `test/audit/audit-coverage.e2e-spec.ts`. `src/audit/audit.service.ts` needed no change.
 - T5: evidence on a throwaway database with T5's own SQL fixtures, as T7's Karel and Marie do not exist yet (P2). The login's removal used a fresh Keycloak user (P3).
+- T7: outside §11's list: `test/utils/auth.utils.ts` (the new user's realm roles), `prisma/seed/{customers,pricing}.seed.ts` (`restoreErasedProfile`), `test/customer-data/anonymise-seeded.e2e-spec.ts` (T5's binding), `docs/testing-guide.md` (the owner's line).
+- T7: evidence on a throwaway database (P2; the seed archives a hand-made price list on the shared one). v1 has no route that settles a fee, so the `$ERASE` run removed the no-show's fee part with SQL there to reach the delete; the seed's rerun put it back.
+- T7: the realm stores `test-customer-erase@example.com` as the username, as it does for every test user (e-mail as username); signing in as `test-customer-erase` works like the others.
 
 ### Tradeoffs
 
@@ -168,6 +175,9 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T4: the hourly task's failure reason logs the error's name only, because a Prisma message can carry values.
 - T5: a period extended while a batch is running applies from the next batch, so that one batch can still take someone the new period would keep. Taking the configuration lock for a batch would stall the centre's settings for seconds, for a window this small at night.
 - T5: one profile that always fails holds back its whole centre, including the document sweep, because its batch rolls back each night. The run exits non-zero every time, so it is seen, not silent.
+- T7: `CustomerErasure` entries survive a rerun, because the log keeps what happened: a seeded person erased and restored leaves an entry, so a snapshot restore on that database would erase them again. Accepted for dev data.
+- T7: the seed cannot restore a Keycloak user. "Delete everywhere" as `test-customer-erase` would need another users-only `partialImport`, which is why §9 sends that flow to a fresh user.
+- T7: Erika's sever booking has no reminder row, so it mails once when it comes within sever's lead, 9 days after a seed run if nothing reseeds first. One mail to Mailpit.
 - T5: an unswept `held` booking counts as activity until the hold sweep marks it `expired`: this keeps a person a little longer, never the reverse.
 - T5: T2's erasure deletes a document whose `retainUntil` is today; the sweep waits until the day after (§5.4's `retainUntil < today`). Both are as designed, and only that one day differs.
 

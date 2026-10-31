@@ -254,7 +254,7 @@ Every e-mail lands in Mailpit, and none leaves this computer. It should appear w
 - [ ] **Moved:** as `test-reception` with the app code, move Eva's Padel booking in the calendar. "Rezervace přesunuta" shows "Nově" and "Původně", and its QR code is unchanged.
 - [ ] **Watch:** as `test-customer-trusted`, cancel the Squash evening two days from now. `test-customer-watch@example.com` gets an e-mail saying the time is free, and its link opens that day.
 
-Every background job runs by itself on this copy. `cd api && npm run seed` brings the seeded hold back.
+Every background job runs by itself on this copy, except the anonymisation of inactive customers: its erasures are final, so it runs only by hand. `cd api && npm run seed` brings the seeded hold back.
 
 - [ ] **Expired hold:** an abandoned hold expires within a minute of running out, and "Rezervace vypršela" arrives soon after. The seeded one goes to `test-customer-trusted@example.com`.
 - [ ] **Student status:** the reminder goes out 14 days before a status ends. The job runs daily and once when the job loop restarts. The seeded one goes to `lucie.kralova@example.com`.

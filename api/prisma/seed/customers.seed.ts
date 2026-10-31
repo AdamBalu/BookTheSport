@@ -17,7 +17,7 @@ import { addDays, fromLocalDate, instantAt, LocalDate, todayIn } from '../../src
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { TEST_IDENTITIES, TestUsername } from './identities.seed'
+import { restoreErasedProfile, TEST_IDENTITIES, TestUsername } from './identities.seed'
 import { CUSTOMER_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -262,6 +262,7 @@ export async function seedDeskProfile(tx: Tx, centreId: string, profile: DeskPro
     phoneRaw: profile.phoneE164 === null ? null : formatPhone(profile.phoneE164),
     language: profile.language,
   }
+  await restoreErasedProfile(tx, profile.id)
   await tx.customerProfile.upsert({
     where: { id: profile.id },
     create: { id: profile.id, centreId, ...contact },

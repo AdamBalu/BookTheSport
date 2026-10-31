@@ -1290,6 +1290,26 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-000000000109",
+      "username": "test-customer-erase",
+      "enabled": true,
+      "email": "test-customer-erase@example.com",
+      "emailVerified": true,
+      "firstName": "Erika",
+      "lastName": "Mazalová",
+      "realmRoles": [
+        "default-roles-bookthesport"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "dev",
+          "secretData": "{\"value\": \"HOf/X7X6/fcaCig3N7azr1pgA6XH7HOeXz0+lZj9zBYNabc66jDniiG0u7JU9AcLrZM7hvVuuK96C1OkAY1iMQ==\", \"salt\": \"sN7K7cq1d63nW2c2uOUOng==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 27500, \"algorithm\": \"pbkdf2-sha512\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
       "id": "00000000-0000-4000-8000-000000000201",
       "username": "test-reception",
       "enabled": true,

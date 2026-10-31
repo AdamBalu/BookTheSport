@@ -28,6 +28,8 @@ const IDENTITY_PROFILES: Readonly<
   jihBlocked: 'test-customer-blocked',
   severBlocked: 'test-customer-blocked',
   jihDup: 'test-customer-dup',
+  jihErase: 'test-customer-erase',
+  severErase: 'test-customer-erase',
   walkIn: null,
   claimFixture: null,
   martinKratky: null,

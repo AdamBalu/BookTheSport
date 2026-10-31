@@ -23,6 +23,9 @@ export const PEOPLE_IDS = {
   severBlocked: 'c2000000-0000-4000-8000-000000000109',
   // notifications design §9: the English desk customer of the e-mail scenarios (written by `customers.seed.ts`).
   johnSmith: 'c2000000-0000-4000-8000-000000000205',
+  // customer-data-gdpr design §9 (ADR draft G): Erika Mazalová's two profiles (written by `identities.seed.ts`).
+  jihErase: 'c2000000-0000-4000-8000-000000000110',
+  severErase: 'c2000000-0000-4000-8000-000000000111',
 } as const
 
 /**
@@ -133,4 +136,29 @@ export const AUDIT_LOG_IDS = {
   moved: 'bec40000-0000-4000-8000-000000000003',
   byJakub: 'bec40000-0000-4000-8000-000000000004',
   jakubSubject: '00000000-0000-4000-8000-000000000207',
+} as const
+
+/**
+ * Fixed ids of the customer-data scenarios (customer-data-gdpr design §9, written by `customer-data.seed.ts`): Erika
+ * Mazalová's merged duplicate, notes, watches and bookings, the three old desk customers and the anonymised profile, whose
+ * nine past bookings are `bec50000-…` by position.
+ */
+export const CUSTOMER_DATA_IDS = {
+  erikaDuplicate: 'c2000000-0000-4000-8000-000000000901',
+  karelStary: 'c2000000-0000-4000-8000-000000000902',
+  marieStala: 'c2000000-0000-4000-8000-000000000903',
+  pavelPrihlaseny: 'c2000000-0000-4000-8000-000000000904',
+  anonymised: 'c2000000-0000-4000-8000-000000000905',
+  erikaNote: 'c4000000-0000-4000-8000-000000000003',
+  erikaDeletedNote: 'c4000000-0000-4000-8000-000000000004',
+  erikaWatch: 'bf000000-0000-4000-8000-000000000001',
+  erikaDeletedWatch: 'bf000000-0000-4000-8000-000000000002',
+  erikaCheckedIn: 'bec50000-0000-4000-8000-000000000001',
+  erikaPlayed: 'bec50000-0000-4000-8000-000000000002',
+  erikaNoShow: 'bec50000-0000-4000-8000-000000000003',
+  erikaUpcoming: 'bec50000-0000-4000-8000-000000000004',
+  erikaSever: 'bec50000-0000-4000-8000-000000000005',
+  karelBooking: 'bec50000-0000-4000-8000-000000000006',
+  marieBooking: 'bec50000-0000-4000-8000-000000000007',
+  pavelBooking: 'bec50000-0000-4000-8000-000000000008',
 } as const

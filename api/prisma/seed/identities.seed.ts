@@ -14,6 +14,7 @@ export type TestUsername =
   | 'test-customer-watch'
   | 'test-customer-blocked'
   | 'test-customer-dup'
+  | 'test-customer-erase'
   | 'test-reception'
   | 'test-reception-refund'
   | 'test-centre-admin'
@@ -43,6 +44,7 @@ export const TEST_IDENTITIES: Readonly<Record<TestUsername, TestIdentity>> = {
   'test-customer-watch': identity('test-customer-watch', '106'),
   'test-customer-blocked': identity('test-customer-blocked', '107'),
   'test-customer-dup': identity('test-customer-dup', '108'),
+  'test-customer-erase': identity('test-customer-erase', '109'),
   'test-reception': identity('test-reception', '201'),
   'test-reception-refund': identity('test-reception-refund', '202'),
   'test-centre-admin': identity('test-centre-admin', '203'),
@@ -62,6 +64,7 @@ const ACCOUNT_NAMES: Readonly<Record<TestUsername, { firstName: string; lastName
   'test-customer-watch': { firstName: 'Lucie', lastName: 'Malá' },
   'test-customer-blocked': { firstName: 'Petr', lastName: 'Dvořák' },
   'test-customer-dup': { firstName: 'Tomas', lastName: 'Cerny' },
+  'test-customer-erase': { firstName: 'Erika', lastName: 'Mazalová' },
   'test-reception': { firstName: 'Test', lastName: 'Reception' },
   'test-reception-refund': { firstName: 'Test', lastName: 'ReceptionRefund' },
   'test-centre-admin': { firstName: 'Test', lastName: 'CentreAdmin' },
@@ -255,6 +258,20 @@ const PROFILES: readonly ProfileSeed[] = [
     signUpConsents: true,
   },
   bookingCustomer(PEOPLE_IDS.jihDup, 'test-customer-dup', '+420731222333'),
+  // customer-data-gdpr design §9 (ADR draft G): profiles at two centres, so deleting one keeps the login. The rest of her
+  // story is written by customer-data.seed.ts.
+  bookingCustomer(PEOPLE_IDS.jihErase, 'test-customer-erase', '+420604200109'),
+  {
+    id: PEOPLE_IDS.severErase,
+    centreId: CENTRE_IDS.sever,
+    username: 'test-customer-erase',
+    emailNormalized: TEST_IDENTITIES['test-customer-erase'].email,
+    phoneE164: '+421905200109',
+    phoneRaw: '+421 905 200 109',
+    language: Language.en,
+    person: ACCOUNT_NAMES['test-customer-erase'],
+    signUpConsents: true,
+  },
   {
     // A desk profile without an account: the filler bookings of the booking seed.
     id: PEOPLE_IDS.martinKratky,
@@ -277,8 +294,22 @@ const inCentre = <T>(client: ExtendedPrismaClient, centreId: string, fn: (tx: Tx
     return fn(tx)
   })
 
+/**
+ * A rerun un-erases a seeded person (customer-data-gdpr design §9): the row becomes live again, and each seed writes its
+ * contacts, name and rows back. It runs before the seed's own write, which the `customer_profile_anonymised` CHECK would
+ * refuse on a row still anonymised. The `anon-…` number gets a new one from the sequence. Raw SQL, so it sets `updated_at`.
+ */
+export async function restoreErasedProfile(tx: Tx, profileId: string): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE customer_profile
+    SET anonymised_at = NULL, deleted_at = NULL, reminder_emails = true,
+        customer_number = nextval('customer_number_seq')::text, updated_at = now() AT TIME ZONE 'UTC'
+    WHERE id = ${profileId}::uuid AND anonymised_at IS NOT NULL`
+}
+
 async function seedProfile(tx: Tx, profile: ProfileSeed, accountIds: Record<TestUsername, string>): Promise<void> {
   const { id, centreId, username, person, signUpConsents, ...contact } = profile
+  await restoreErasedProfile(tx, id)
   const data = { ...contact, userAccountId: username ? accountIds[username] : null }
   await tx.customerProfile.upsert({
     where: { centreId_id: { centreId, id } },
@@ -319,7 +350,8 @@ export async function seedIdentities(client: ExtendedPrismaClient): Promise<void
     const account = await client.userAccount.upsert({
       where: { keycloakSubject: subject },
       create: { keycloakSubject: subject, ...data },
-      update: data,
+      // A login in erasure comes back too. A row already removed is created again; the Keycloak user is another matter.
+      update: { ...data, erasureRequestedAt: null, erasedAt: null },
       select: { id: true },
     })
     accountIds[username] = account.id

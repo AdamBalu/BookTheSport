@@ -11,6 +11,7 @@ import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedCheckIn } from './check-in.seed'
+import { seedCustomerData } from './customer-data.seed'
 import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
 import { seedNotifications } from './notifications.seed'
@@ -75,6 +76,7 @@ async function seed(): Promise<void> {
     await seedBenefitCards(client)
     await seedNotifications(client)
     await seedAuditLog(client)
+    await seedCustomerData(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -90,6 +92,9 @@ async function seed(): Promise<void> {
       ),
       customer_profile_merged: await countPerCentre(client, (tx, centreId) =>
         tx.customerProfile.count({ where: { centreId, mergedIntoId: { not: null } } }),
+      ),
+      customer_profile_anonymised: await countPerCentre(client, (tx, centreId) =>
+        tx.customerProfile.count({ where: { centreId, anonymisedAt: { not: null } } }),
       ),
       customer_note: await countPerCentre(client, (tx, centreId) => tx.customerNote.count({ where: { centreId } })),
       customer_duplicate_dismissal: await countPerCentre(client, (tx, centreId) =>

@@ -13,6 +13,7 @@ import { defaultGroupRow } from '../../src/pricing/customer-groups/default-group
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
+import { restoreErasedProfile } from './identities.seed'
 import { PEOPLE_IDS } from './people.ids'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
@@ -322,6 +323,7 @@ async function seedDefaultGroup(tx: Tx, centreId: string, language: Language): P
 async function seedDeskProfile(tx: Tx): Promise<void> {
   const profileId = PEOPLE_IDS.evaSvobodova
   const contact = { phoneE164: '+420605987654', phoneRaw: '+420 605 987 654', language: Language.cs }
+  await restoreErasedProfile(tx, profileId)
   await tx.customerProfile.upsert({
     where: { id: profileId },
     create: { id: profileId, centreId: CENTRE_IDS.jih, ...contact },
