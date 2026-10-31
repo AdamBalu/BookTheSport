@@ -4,7 +4,9 @@ import { BookingPickMode, ConsentRecord, CustomerProfile, Language, Person, User
 import { ActorContext } from '../auth/authorization/actor-context.store'
 import { StaffAccess } from '../auth/authorization/staff-access.reader'
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
+import { LocalDate } from '../catalogue/availability/local-time'
 import { LanguageEnum } from '../centre/centre-context.enum'
+import { DocumentMembershipRow, documentStatuses } from './document-status'
 import { MeDto, MeStaffDto, MyProfileCreatedDto, MyProfileDto } from './me.dto'
 import { PreferredPickModeEnum } from './me.enum'
 
@@ -18,13 +20,19 @@ const PICK_MODES: Record<BookingPickMode, PreferredPickModeEnum> = {
 export type ProfileWithSelf = CustomerProfile & {
   people: Pick<Person, 'firstName' | 'lastName'>[]
   consents: Pick<ConsentRecord, 'granted'>[]
+  groupMemberships: DocumentMembershipRow[]
 }
 
-interface MeExtra {
+/** The moment a profile is read at, for its document statuses: the instant and the centre's local date. */
+export interface ProfileExtra {
+  now: Date
+  today: LocalDate
+}
+interface MeExtra extends ProfileExtra {
   actor: ActorContext
   claimableProfile: boolean
 }
-interface ProfileCreatedExtra {
+interface ProfileCreatedExtra extends ProfileExtra {
   claimed: boolean
   deskProfileHint: boolean
 }
@@ -40,7 +48,7 @@ export class MeMapper {
         firstName: account.firstName,
         lastName: account.lastName,
       },
-      profile: profile ? this.mapProfileToDto(profile) : null,
+      profile: profile ? this.mapProfileToDto(profile, extra) : null,
       claimableProfile: extra.claimableProfile,
       staff: extra.actor.staff ? this.mapStaffToDto(extra.actor.staff) : null,
       platformAdmin: extra.actor.platformAdmin,
@@ -51,7 +59,7 @@ export class MeMapper {
     }
   }
 
-  mapProfileToDto(profile: ProfileWithSelf): MyProfileDto {
+  mapProfileToDto(profile: ProfileWithSelf, extra: ProfileExtra): MyProfileDto {
     const self = profile.people[0]
     return {
       id: profile.id,
@@ -63,11 +71,12 @@ export class MeMapper {
       language: LANGUAGES[profile.language],
       marketingConsent: profile.consents[0]?.granted ?? false,
       preferredPickMode: profile.preferredPickMode === null ? null : PICK_MODES[profile.preferredPickMode],
+      documentStatuses: documentStatuses(profile.groupMemberships, extra.today, extra.now),
     }
   }
 
   mapProfileCreatedToDto(profile: ProfileWithSelf, extra: ProfileCreatedExtra): MyProfileCreatedDto {
-    const dto = this.mapProfileToDto(profile)
+    const dto = this.mapProfileToDto(profile, extra)
     return {
       id: dto.id,
       customerNumber: dto.customerNumber,
@@ -78,6 +87,7 @@ export class MeMapper {
       language: dto.language,
       marketingConsent: dto.marketingConsent,
       preferredPickMode: dto.preferredPickMode,
+      documentStatuses: dto.documentStatuses,
       claimed: extra.claimed,
       deskProfileHint: extra.deskProfileHint,
     }

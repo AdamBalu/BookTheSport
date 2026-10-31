@@ -25,6 +25,23 @@ export class MeAccountDto {
   lastName: string | null
 }
 
+/** STU-2: the customer's desk-verified status in one document group (e.g. "Student do 30. 9. 2027"). */
+export class MyDocumentStatusDto {
+  @ApiProperty({ format: 'uuid' })
+  groupId: string
+
+  @ApiProperty()
+  groupName: string
+
+  /** Centre-local date, inclusive; null: no end date. */
+  @ApiProperty({ type: String, nullable: true, format: 'date' })
+  validUntil: string | null
+
+  /** Past `validUntil`; listed for 365 days after it, then the status is gone. */
+  @ApiProperty()
+  expired: boolean
+}
+
 export class MyProfileDto {
   @ApiProperty()
   id: string
@@ -54,6 +71,10 @@ export class MyProfileDto {
   /** BKG-14: the picker's mode remembered for the account across devices; null until the customer switches. */
   @ApiProperty({ enum: PreferredPickModeEnum, enumName: 'BookingPickMode', nullable: true })
   preferredPickMode: PreferredPickModeEnum | null
+
+  /** STU-2: one entry per desk-verified document group at this centre, in the groups' display order; may be empty. */
+  @ApiProperty({ type: [MyDocumentStatusDto] })
+  documentStatuses: MyDocumentStatusDto[]
 }
 
 export class MyProfileCreatedDto extends MyProfileDto {

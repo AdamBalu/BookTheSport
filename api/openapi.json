@@ -14759,6 +14759,32 @@
           "en"
         ]
       },
+      "MyDocumentStatusDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "expired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "groupId",
+          "groupName",
+          "validUntil",
+          "expired"
+        ]
+      },
       "MyProfileDto": {
         "type": "object",
         "properties": {
@@ -14799,6 +14825,12 @@
                 "$ref": "#/components/schemas/BookingPickMode"
               }
             ]
+          },
+          "documentStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyDocumentStatusDto"
+            }
           }
         },
         "required": [
@@ -14810,7 +14842,8 @@
           "phone",
           "language",
           "marketingConsent",
-          "preferredPickMode"
+          "preferredPickMode",
+          "documentStatuses"
         ]
       },
       "StaffRole": {
@@ -15002,6 +15035,12 @@
               }
             ]
           },
+          "documentStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyDocumentStatusDto"
+            }
+          },
           "claimed": {
             "type": "boolean"
           },
@@ -15019,6 +15058,7 @@
           "language",
           "marketingConsent",
           "preferredPickMode",
+          "documentStatuses",
           "claimed",
           "deskProfileHint"
         ]

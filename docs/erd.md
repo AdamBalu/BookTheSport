@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — check-in
+Last updated: 2026-10-31 — student-status
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -332,7 +332,6 @@ erDiagram
     uuid grantedByStaffId FK "nullable; staff who granted or verified at the desk"
     uuid membershipId FK "nullable, pending: passes"
     GroupMembershipSource source
-    StudentCardType cardType "nullable, pending: student-status"
     date validFrom
     date validUntil "nullable = permanent; no overlap per profile and group"
     timestamptz revokedAt
@@ -972,7 +971,6 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `GroupJoinRule`: `automatic`, `manual`, `desk_verified`
 - `GroupValidityKind`: `permanent`, `until_date`, `yearly`, `months`, `document`
 - `GroupMembershipSource`: `manual`, `desk_verified`, `customer_claimed`, `membership`, `imported`
-- `StudentCardType`: `isic`, `school_card`, `other`
 - `DiscountKind`: `percent`, `amount`
 - `CheckInMode`: `when_needed`, `off`, `everyone`
 - `RefundTarget`: `credit`, `original_method`
@@ -1079,6 +1077,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 67. **`checked_in` is final; `completed` is a presumption a no-show may overrule.** Alternative: complete checked-in bookings too; or a grace period before completion. Why: "who came" stays provable, and a forgotten no-show can still be marked the next day (calendar call 9).
 68. **Attendance is soft-deleted on undo**, with a partial unique among live rows. Why: who undid what stays visible (`updatedBy`), and a re-check-in writes a fresh row.
 69. **Self check-in uses paired device tokens** (`CheckInKiosk`), not a staff session on an unattended tablet or the customer's QR alone. Why: an unattended staff session exposes customer data; a QR-only public route would let anyone record attendance from home.
+70. **`CustomerGroupMembership.cardType` and `StudentCardType` are dropped**, closing the pending column of Choice 40. Alternative: store the card type at verification. Why: STU-1 needs only the status and its expiry, so XC-14's data minimisation leaves nothing the type would be stored for.
 
 ## Notes for implementation
 

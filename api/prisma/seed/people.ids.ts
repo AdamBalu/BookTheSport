@@ -87,3 +87,8 @@ export const CHECK_IN_IDS = {
   s3: 'bec10000-0000-4000-8000-000000000103',
   kiosk: 'ce000000-0000-4000-8000-000000000001',
 } as const
+
+/** Fixed ids of the student-status seed (written by `student-status.seed.ts`). */
+export const STUDENT_STATUS_IDS = {
+  lucieKralova: 'c2000000-0000-4000-8000-000000000601',
+} as const

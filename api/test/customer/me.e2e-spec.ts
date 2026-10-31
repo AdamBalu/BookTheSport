@@ -2,14 +2,16 @@ import { INestApplication } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
+import { GroupJoinRule, GroupMembershipSource, GroupValidityKind } from '../../generated/prisma'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
+import { addDays, fromLocalDate, todayIn } from '../../src/catalogue/availability/local-time'
 import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from '../../src/customer/config'
 import { CustomerProfileLock } from '../../src/customer/profile-lock'
 import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { getAuthHeader } from '../utils/auth.utils'
-import { centreUrl } from '../utils/centre.utils'
+import { centreUrl, inCentre } from '../utils/centre.utils'
 import { expectSignedIn } from '../utils/security.utils'
 import { createCustomerTestApp } from './customer-app'
 
@@ -87,6 +89,7 @@ describe('MeController', () => {
           language: 'cs',
           marketingConsent: false,
           preferredPickMode: null,
+          documentStatuses: [],
         },
         claimableProfile: false,
         staff: null,
@@ -106,6 +109,7 @@ describe('MeController', () => {
         language: 'en',
         marketingConsent: false,
         preferredPickMode: null,
+        documentStatuses: [],
       })
     })
 
@@ -207,6 +211,152 @@ describe('MeController', () => {
         .set(getAuthHeader('test-reception', { authTime: null }))
         .expect(200)
       expect(await lastSignIn()).toEqual(new Date(now * 1_000))
+    })
+
+    describe('document statuses (STU-2)', () => {
+      const STUDENTI = 'd0000000-0000-4000-8000-000000000011'
+      const ZTP = 'd0000000-0000-4000-8000-000000000012'
+      const MEMBERS = 'd0000000-0000-4000-8000-000000000013'
+      const STUDENTS_SEVER = 'd0000000-0000-4000-8000-000000000014'
+      const JIH = CENTRE_IDS.jih
+      const SEVER = CENTRE_IDS.sever
+      const today = todayIn('Europe/Prague')
+
+      const statuses = async () => {
+        const res = await api().get(jih(ME_PATH)).set(getAuthHeader('test-customer')).expect(200)
+        return res.body.profile.documentStatuses
+      }
+      const member = (
+        groupId: string,
+        validUntil: string | null,
+        extra: {
+          centreId?: string
+          profileId?: string
+          source?: GroupMembershipSource
+          validFrom?: string
+          revokedAt?: Date
+        } = {},
+      ) => {
+        const { centreId = JIH, profileId = JIH_CUSTOMER_PROFILE, validFrom, ...rest } = extra
+        return inCentre(db, centreId, (tx) =>
+          tx.customerGroupMembership.create({
+            data: {
+              centreId,
+              groupId,
+              customerProfileId: profileId,
+              source: GroupMembershipSource.desk_verified,
+              validFrom: fromLocalDate(validFrom ?? addDays(today, -500)),
+              validUntil: validUntil === null ? null : fromLocalDate(validUntil),
+              ...rest,
+            },
+          }),
+        )
+      }
+
+      beforeAll(async () => {
+        const document = { joinRule: GroupJoinRule.desk_verified, validityKind: GroupValidityKind.document }
+        await inCentre(db, JIH, (tx) =>
+          tx.customerGroup.createMany({
+            data: [
+              { id: STUDENTI, centreId: JIH, name: 'Studenti', sortOrder: 2, ...document },
+              { id: ZTP, centreId: JIH, name: 'ZTP', sortOrder: 1, ...document },
+              {
+                id: MEMBERS,
+                centreId: JIH,
+                name: 'Členové',
+                sortOrder: 3,
+                joinRule: GroupJoinRule.manual,
+                validityKind: GroupValidityKind.permanent,
+              },
+            ],
+          }),
+        )
+        await inCentre(db, SEVER, (tx) =>
+          tx.customerGroup.create({
+            data: { id: STUDENTS_SEVER, centreId: SEVER, name: 'Students', sortOrder: 1, ...document },
+          }),
+        )
+      })
+
+      afterEach(async () => {
+        for (const centreId of [JIH, SEVER])
+          await inCentre(db, centreId, (tx) => tx.customerGroupMembership.deleteMany({ where: { centreId } }))
+      })
+
+      afterAll(async () => {
+        await inCentre(db, JIH, (tx) =>
+          tx.customerGroup.deleteMany({ where: { id: { in: [STUDENTI, ZTP, MEMBERS] } } }),
+        )
+        await inCentre(db, SEVER, (tx) => tx.customerGroup.deleteMany({ where: { id: STUDENTS_SEVER } }))
+      })
+
+      it("lists a valid status with its date, in the groups' display order", async () => {
+        const until = addDays(today, 200)
+        await member(STUDENTI, until)
+        await member(ZTP, null)
+
+        expect(await statuses()).toEqual([
+          { groupId: ZTP, groupName: 'ZTP', validUntil: null, expired: false },
+          { groupId: STUDENTI, groupName: 'Studenti', validUntil: until, expired: false },
+        ])
+      })
+
+      it('a status ending today is still valid', async () => {
+        await member(STUDENTI, today)
+
+        expect(await statuses()).toEqual([
+          { groupId: STUDENTI, groupName: 'Studenti', validUntil: today, expired: false },
+        ])
+      })
+
+      it('an expired status is marked for 365 days, then it is gone', async () => {
+        const until = addDays(today, -365)
+        await member(STUDENTI, until)
+        await member(ZTP, addDays(today, -366))
+
+        expect(await statuses()).toEqual([
+          { groupId: STUDENTI, groupName: 'Studenti', validUntil: until, expired: true },
+        ])
+      })
+
+      it('a renewal by a later row shows the later date, not the expired one', async () => {
+        const until = addDays(today, 90)
+        await member(STUDENTI, addDays(today, -10))
+        await member(STUDENTI, until, { validFrom: addDays(today, -5) })
+
+        expect(await statuses()).toEqual([
+          { groupId: STUDENTI, groupName: 'Studenti', validUntil: until, expired: false },
+        ])
+      })
+
+      it('leaves out a claim, a revoked status, a status not begun and any other kind of group', async () => {
+        await member(STUDENTI, addDays(today, 30), { source: GroupMembershipSource.customer_claimed })
+        await member(ZTP, addDays(today, 30), { revokedAt: new Date() })
+        await member(MEMBERS, null, { source: GroupMembershipSource.manual })
+
+        expect(await statuses()).toEqual([])
+
+        await member(ZTP, addDays(today, 60), { validFrom: addDays(today, 31) })
+        expect(await statuses()).toEqual([])
+      })
+
+      it('shows only this customer at this centre', async () => {
+        await member(STUDENTI, addDays(today, 30), { profileId: CLAIM_PROFILE })
+        await member(STUDENTS_SEVER, addDays(today, 30), { centreId: SEVER, profileId: SEVER_CUSTOMER_PROFILE })
+
+        expect(await statuses()).toEqual([])
+      })
+
+      it('PATCH answers with the status too', async () => {
+        const until = addDays(today, 30)
+        await member(STUDENTI, until)
+
+        const res = await api().patch(jih(PROFILE)).set(getAuthHeader('test-customer')).send({}).expect(200)
+
+        expect(res.body.documentStatuses).toEqual([
+          { groupId: STUDENTI, groupName: 'Studenti', validUntil: until, expired: false },
+        ])
+      })
     })
 
     describe('profile e-mail sync', () => {
@@ -338,6 +488,7 @@ describe('MeController', () => {
         language: 'en',
         marketingConsent: true,
         preferredPickMode: null,
+        documentStatuses: [],
         claimed: false,
         deskProfileHint: false,
       })
@@ -406,6 +557,7 @@ describe('MeController', () => {
         language: 'cs',
         marketingConsent: false,
         preferredPickMode: null,
+        documentStatuses: [],
         claimed: true,
         deskProfileHint: false,
       })

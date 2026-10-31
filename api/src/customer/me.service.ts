@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { BookingPickMode, ConsentKind, Language, PersonRelation, Prisma } from '../../generated/prisma'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
+import { todayIn } from '../catalogue/availability/local-time'
 import { LanguageEnum } from '../centre/centre-context.enum'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -15,10 +16,11 @@ import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
 import { ConsentService } from './consent.service'
+import { VERIFIED_DOCUMENT_MEMBERSHIP } from './document-status'
 import { LIVE_PROFILE } from './live-profile'
 import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyProfileDto } from './me.dto'
 import { PreferredPickModeEnum } from './me.enum'
-import { MeMapper, ProfileWithSelf } from './me.mapper'
+import { MeMapper, ProfileExtra, ProfileWithSelf } from './me.mapper'
 import { normalizePhone, phoneRegionFor } from './phone'
 import { CustomerProfileLock } from './profile-lock'
 
@@ -28,7 +30,7 @@ const PICK_MODES: Record<PreferredPickModeEnum, BookingPickMode> = {
   [PreferredPickModeEnum.TIME_SLOTS]: BookingPickMode.time_slots,
 }
 
-/** The `self` person and the latest marketing consent: what `MyProfileDto` shows. */
+/** The `self` person, the latest marketing consent and the verified document groups: what `MyProfileDto` shows. */
 const PROFILE_INCLUDE = {
   people: { where: { relation: PersonRelation.self }, select: { firstName: true, lastName: true }, take: 1 },
   consents: {
@@ -36,6 +38,11 @@ const PROFILE_INCLUDE = {
     orderBy: [{ givenAt: 'desc' }, { id: 'desc' }],
     select: { granted: true },
     take: 1,
+  },
+  groupMemberships: {
+    where: VERIFIED_DOCUMENT_MEMBERSHIP,
+    select: { groupId: true, validFrom: true, validUntil: true, revokedAt: true, group: { select: { name: true } } },
+    orderBy: [{ group: { sortOrder: 'asc' } }, { id: 'asc' }],
   },
 } satisfies Prisma.CustomerProfileInclude
 
@@ -95,7 +102,7 @@ export class MeService {
       await this.recordStaffSignIn(actor.staff.staffMemberId, user.authTime, accountId)
     const claimableProfile = !profile && (await this.findClaimable(user)) !== null
     const current = profile ? await this.findOwnProfile(accountId) : null
-    return this.mapper.mapMeToDto(account, current, { actor, claimableProfile })
+    return this.mapper.mapMeToDto(account, current, { ...this.readAt(), actor, claimableProfile })
   }
 
   /**
@@ -156,7 +163,11 @@ export class MeService {
       where: { id: profileId },
       include: PROFILE_INCLUDE,
     })
-    return this.mapper.mapProfileCreatedToDto(profile, { claimed: claimable !== null, deskProfileHint })
+    return this.mapper.mapProfileCreatedToDto(profile, {
+      ...this.readAt(),
+      claimed: claimable !== null,
+      deskProfileHint,
+    })
   }
 
   /** Names go to the `self` person; the e-mail is not editable here (it follows the sign-in). */
@@ -195,7 +206,7 @@ export class MeService {
       where: { id: profile.id },
       include: PROFILE_INCLUDE,
     })
-    return this.mapper.mapProfileToDto(updated)
+    return this.mapper.mapProfileToDto(updated, this.readAt())
   }
 
   async setMarketingConsent(user: AuthenticatedUser, granted: boolean): Promise<void> {
@@ -207,6 +218,11 @@ export class MeService {
     const centre = this.centres.get()
     if (!centre) throw new Error('A /me route ran without a resolved centre.')
     return centre
+  }
+
+  private readAt(): ProfileExtra {
+    const now = new Date()
+    return { now, today: todayIn(this.centre().timezone, now) }
   }
 
   private findOwnProfile(userAccountId: string): Promise<ProfileWithSelf | null> {
