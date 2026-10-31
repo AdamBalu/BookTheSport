@@ -2291,7 +2291,6 @@
       "added": "přidáno {{date}}",
       "fromMembership": "z členství",
       "imported": "z dřívějšího systému",
-      "verify": "Ověřit studenta",
       "menu": "Další akce · {{name}}",
       "revoke": "Odebrat ze skupiny",
       "revokeTitle": "Odebrat ze skupiny {{name}}?",
@@ -2311,13 +2310,6 @@
       "validUntil": "Platí do {{date}}",
       "permanent": "Trvale",
       "rule": "Pravidlo skupiny: {{rule}}"
-    },
-    "verify": {
-      "title": "Ověřit studenta",
-      "check": "Zkontrolujte fotku a jméno na kartě ISIC",
-      "until": "Karta platí do",
-      "note": "Studentská cena platí ihned. Znovu se ptát nebudeme do {{date}}.",
-      "submit": "Uložit studenta"
     },
     "limit": {
       "title": "Pozdní storna a nedostavení",

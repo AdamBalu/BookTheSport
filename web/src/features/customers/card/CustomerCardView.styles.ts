@@ -187,7 +187,7 @@ export const DangerItem = styled('span')(({ theme }) => ({
   color: theme.vars.palette.error.main,
 }))
 
-// Mockup "margin:4px 0 -6px -12px": "Ověřit studenta" under a group row's caption, its text on the caption's edge.
+// Mockup "margin:4px 0 -6px -12px": "Ověřit: {group}" under a group row's caption, its text on the caption's edge.
 export const InlineTextButton = styled(Button)(({ theme }) => ({
   alignSelf: 'flex-start',
   margin: theme.spacing(2, 0, -3, -6),

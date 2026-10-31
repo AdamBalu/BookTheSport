@@ -103,7 +103,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
   - the late-cancel card "2 z 2" and the note "Preferuje kurt 6".
 - [ ] On Eva's card, try:
   - "Přidat" a note: it shows your name and today; its ⋯ deletes it after a confirm;
-  - "Ověřit studenta" with a new expiry date: the Studenti row and badge update;
+  - "Ověřit: Studenti" with a new expiry date: the Studenti row and badge update;
   - "Přidat do skupiny": Senioři 65+ says "Trvale";
   - "Zrušit omezení": the card then reads "Omezení zrušeno …";
   - the pencil edits name, phone and e-mail.

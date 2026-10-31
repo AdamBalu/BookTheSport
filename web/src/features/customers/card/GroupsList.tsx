@@ -48,7 +48,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
               key={membership.id}
               card={card}
               membership={membership}
-              student={isDocumentGroup(card, membership.groupId)}
+              documentGroup={isDocumentGroup(card, membership.groupId)}
               onVerify={() => {
                 setVerifying(membership)
               }}
@@ -73,7 +73,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
       )}
       <VerifyDocumentDialog
         customer={{ id: card.id, name: `${card.firstName} ${card.lastName}` }}
-        group={verifying}
+        group={verifying && { groupId: verifying.groupId, validUntil: verifying.validUntil, name: verifying.groupName }}
         onSettled={refresh}
         onClose={() => {
           setVerifying(null)

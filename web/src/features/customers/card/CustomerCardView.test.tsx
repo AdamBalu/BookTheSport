@@ -221,13 +221,24 @@ describe('CustomerCardView', () => {
     expect(await screen.findByText('Customer list page')).toBeInTheDocument()
   })
 
+  it('words the document check after the group: the row and its dialog', async () => {
+    server.use(cardHandler(() => evaCard()))
+    const { user } = renderCard()
+
+    await user.click(await screen.findByRole('button', { name: 'Verify: Studenti' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Verify: Studenti' }))
+    expect(dialog.getByText('Check the photo and the name on the document')).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Save the check' })).toBeInTheDocument()
+    expect(dialog.getByText(/^The Studenti price applies at once/)).toBeInTheDocument()
+  })
+
   it('shows support a read-only card', async () => {
     server.use(cardHandler(() => evaCard('reception', { viewer: { support: true, role: null }, grantableGroups: [] })))
     renderCard()
 
     expect(await screen.findByRole('heading', { name: 'Eva Svobodová', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('Preferuje kurt 6')).toBeInTheDocument()
-    for (const name of ['Edit contact', 'More actions', 'Add to group', 'Add', 'Lift the limit', 'Verify student']) {
+    for (const name of ['Edit contact', 'More actions', 'Add to group', 'Add', 'Lift the limit', 'Verify: Studenti']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
     expect(screen.getByRole('button', { name: 'Booking history (46)' })).toBeInTheDocument()

@@ -142,7 +142,7 @@ test('request, approve, read-only reads with the log, revoke, the ended state (X
   for (const name of [
     'Upravit kontakt',
     'Přidat do skupiny',
-    'Ověřit studenta',
+    'Ověřit: Studenti',
     'Zrušit omezení',
     'Přidat',
     'Další akce',

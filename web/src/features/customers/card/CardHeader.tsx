@@ -31,7 +31,7 @@ export const CardHeader = ({ card, onEditContact, onBlock, onMerge, onAnonymise 
   const [year = '', month = ''] = card.customerSince.split('-')
   const groupBadges = card.groups.map((membership) => ({
     membership,
-    student: isDocumentGroup(card, membership.groupId),
+    documentGroup: isDocumentGroup(card, membership.groupId),
   }))
   return (
     <HeaderCard>
@@ -70,9 +70,9 @@ export const CardHeader = ({ card, onEditContact, onBlock, onMerge, onAnonymise 
           {(card.blocked !== null || card.debt.owedMinor > 0 || card.groups.length > 0) && (
             <Badges>
               {card.blocked && <StatusBadge tone="danger">{t('customers.badge.blocked')}</StatusBadge>}
-              {groupBadges.map(({ membership, student }) => (
+              {groupBadges.map(({ membership, documentGroup }) => (
                 <StatusBadge key={membership.id} tone="accent">
-                  {student && <StudentIcon />}
+                  {documentGroup && <StudentIcon />}
                   {membership.validUntil
                     ? t('customers.badge.groupUntil', {
                         name: membership.groupName,

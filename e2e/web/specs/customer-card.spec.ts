@@ -78,7 +78,7 @@ test("Eva's card shows what the seed gave her: groups, debt, limit, bookings, no
 
   // Groups: Studenti with the verify action, Členové permanent.
   await expect(page.getByText(/^do 31\. 12\. 2026 · ověřeno/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ověřit studenta' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ověřit: Studenti' })).toBeVisible()
   await expect(page.getByText(/^trvale · přidáno/)).toBeVisible()
 
   // BKG-7: limited, in the no-credit copy.
@@ -167,16 +167,16 @@ test('notes: add through the composer, shown as plain text with author and date,
   await expect(page.getByText(text, { exact: true })).toHaveCount(0)
 })
 
-test('"Ověřit studenta" renews Studenti to the entered card expiry (STU-1, D4, renew)', async ({ page, request }) => {
+test('"Ověřit: Studenti" renews Studenti to the entered card expiry (STU-1, D4, renew)', async ({ page, request }) => {
   await openCardSignedIn(page, RECEPTION, PEOPLE.eva)
-  await page.getByRole('button', { name: 'Ověřit studenta' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Ověřit studenta' })
-  await expect(dialog.getByText('Zkontrolujte fotku a jméno na kartě ISIC')).toBeVisible()
-  await pickDate(page, dialog, 'Karta platí do', '2027-06-30')
+  await page.getByRole('button', { name: 'Ověřit: Studenti' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Ověřit: Studenti' })
+  await expect(dialog.getByText('Zkontrolujte fotku a jméno na dokladu')).toBeVisible()
+  await pickDate(page, dialog, 'Doklad platí do', '2027-06-30')
   await expect(
-    dialog.getByText(/Studentská cena platí ihned\. Znovu se ptát nebudeme do 30\. 6\. 2027\./),
+    dialog.getByText(/Cena skupiny Studenti platí ihned\. Znovu se ptát nebudeme do 30\. 6\. 2027\./),
   ).toBeVisible()
-  await dialog.getByRole('button', { name: 'Uložit studenta' }).click()
+  await dialog.getByRole('button', { name: 'Uložit ověření' }).click()
   await expect(page.getByText('Skupina Studenti platí do 30. 6. 2027.')).toBeVisible()
   await expect(page.getByText(/^do 30\. 6\. 2027 · ověřeno/)).toBeVisible()
   await expect(page.getByText('Studenti do 30. 6. 2027')).toBeVisible()

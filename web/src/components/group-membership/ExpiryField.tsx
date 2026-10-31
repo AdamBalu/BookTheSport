@@ -8,7 +8,7 @@ import type { GrantValues } from './grant.schema'
 
 type ExpiryFieldProps = { control: Control<GrantValues>; label: string; today: string }
 
-// The document's expiry of a grant (G-C6 "Doklad platí do", "Prodloužit do"; VerifyDocumentDialog "Karta platí do"): a
+// The document's expiry of a grant (G-C6 "Doklad platí do", "Prodloužit do"; VerifyDocumentDialog "Doklad platí do"): a
 // day from the centre's today on.
 export const ExpiryField = ({ control, label, today }: ExpiryFieldProps) => {
   const { t } = useTranslation()

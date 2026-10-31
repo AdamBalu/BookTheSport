@@ -2,8 +2,8 @@ import { addDays, isoOf } from 'src/utils/localTime'
 
 import type { CardGroupValidityDto, CustomerCardDto, CustomerMembershipDto } from 'src/api/model'
 
-// A desk-verified group whose validity is the document's expiry is the student group of the mockup ("Student",
-// "Ověřit studenta"). The membership carries no rule, so it is read from the grantable group (empty for support).
+// A desk-verified group whose validity is the document's expiry (the mockup's "Student", "Ověřit: {group}"). The
+// membership carries no rule, so it is read from the grantable group (empty for support).
 export const isDocumentGroup = (card: CustomerCardDto, groupId: string) =>
   card.grantableGroups.some(
     (group) => group.groupId === groupId && group.joinRule === 'desk_verified' && group.validity.kind === 'document',

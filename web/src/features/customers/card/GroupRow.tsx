@@ -17,13 +17,13 @@ import type { CustomerCardDto, CustomerMembershipDto } from 'src/api/model'
 type GroupRowProps = {
   card: CustomerCardDto
   membership: CustomerMembershipDto
-  student: boolean
+  documentGroup: boolean
   onVerify: () => void
 }
 
-// One membership (G-C6): the group, until when and who added or verified it; "Ověřit studenta" on the student group,
+// One membership (G-C6): the group, until when and who added or verified it; "Ověřit: {group}" on a document group,
 // "Odebrat ze skupiny" behind ⋯ where the viewer may revoke it, confirmed first.
-export const GroupRow = ({ card, membership, student, onVerify }: GroupRowProps) => {
+export const GroupRow = ({ card, membership, documentGroup, onVerify }: GroupRowProps) => {
   const copy = useCardCopy()
   const { t } = copy
   const feedback = useCardFeedback(card.id)
@@ -47,7 +47,7 @@ export const GroupRow = ({ card, membership, student, onVerify }: GroupRowProps)
     origin,
     byStaff && copy.staff(membership.grantedByName),
   )
-  const Icon = membership.source === 'membership' ? ShieldIcon : student ? StudentIcon : UsersIcon
+  const Icon = membership.source === 'membership' ? ShieldIcon : documentGroup ? StudentIcon : UsersIcon
   const confirmRevoke = () => {
     revoke.mutate(
       { customerId: card.id, membershipId: membership.id },
@@ -64,9 +64,9 @@ export const GroupRow = ({ card, membership, student, onVerify }: GroupRowProps)
         <Typography variant="caption" component="p">
           {caption}
         </Typography>
-        {staff && student && (
+        {staff && documentGroup && (
           <InlineTextButton variant="text" size="small" onClick={onVerify}>
-            {t('customerCard.groups.verify')}
+            {t('checkIn.verify.title', { group: name })}
           </InlineTextButton>
         )}
       </Grow>

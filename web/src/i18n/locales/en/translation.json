@@ -2223,7 +2223,6 @@
       "added": "added {{date}}",
       "fromMembership": "from a membership",
       "imported": "from the previous system",
-      "verify": "Verify student",
       "menu": "More actions · {{name}}",
       "revoke": "Remove from group",
       "revokeTitle": "Remove from {{name}}?",
@@ -2243,13 +2242,6 @@
       "validUntil": "Valid until {{date}}",
       "permanent": "Permanent",
       "rule": "Group rule: {{rule}}"
-    },
-    "verify": {
-      "title": "Verify student",
-      "check": "Check the photo and the name on the ISIC card",
-      "until": "Card valid until",
-      "note": "The student price applies at once. We will not ask again until {{date}}.",
-      "submit": "Save student"
     },
     "limit": {
       "title": "Late cancellations and no-shows",
