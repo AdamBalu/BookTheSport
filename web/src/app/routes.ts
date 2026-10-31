@@ -26,6 +26,7 @@ export const ADMIN_BENEFIT_CARDS_ROUTE = '/admin/benefit-cards'
 export const ADMIN_LOOK_ROUTE = '/admin/look'
 export const ADMIN_LOOK_DETAILS_ROUTE = '/admin/look/details'
 export const ADMIN_SUPPORT_ACCESS_ROUTE = '/admin/support-access'
+export const ADMIN_AUDIT_LOG_ROUTE = '/admin/audit-log'
 // The reception calendar; its state (view, date, activity, resource, booking) is in the query, ids and dates only.
 export const RECEPTION_CALENDAR_ROUTE = '/calendar'
 // Staff customer desk; a search query reaches the list through router state, never the URL.

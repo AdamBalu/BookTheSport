@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Button, Card, Skeleton, Typography } from '@mui/material'
 
+import { Pager } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { CardPaperButton } from 'src/components/PaperButton'
@@ -9,7 +10,7 @@ import { TableSkeleton } from 'src/components/TableSkeleton'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { errorMessageKey } from 'src/utils/apiError'
 
-import { Pager, Table } from './CustomersListView.styles'
+import { Table } from './CustomersListView.styles'
 import { CustomersTable } from './CustomersTable'
 
 import type { useCustomerRows } from './customersList.queries'

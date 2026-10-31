@@ -137,3 +137,21 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 
 - T3: the logout ends Keycloak's sessions, but the api validates access tokens locally, so one already issued keeps working until it expires (`accessTokenLifespan` is 1800 s in the dev realm). Is up to 30 minutes acceptable for "a lost phone may be a stolen one"? Nothing here depends on the answer; shortening the lifespan or checking the user's not-before would be a separate change.
 - T2: should the file say when it was cut at 50 000 rows? Owner: design, when a centre gets near it.
+- T5: after opening a row and going back, the filters and "Načíst další" start over, because they live in the page's state, not the URL (a customer's id in a URL is not personal, but nothing asked for it). Say so if an admin working through a list finds that tiresome.
+- T5: a row shows its first change and "a další N" as drawn, and the rest is only in the CSV. Does an admin need them on screen (the row's detail is not drawn)?
+
+### T5 notes
+
+- Design decision: `AppSelect` gains `alwaysSearch` (the "Personál" search field on top with a short list) and `note` on an option ("· deaktivováno" on the label's line, as drawn; `caption` sits under it).
+- Design decision: "Zrušit filtry (n)" counts the period as one filter, once it differs from the default. Filters live in `useAuditFilters`; a refused period stays in the fields, marked, while the list and the file keep the last one that stood.
+- Design decision: the file's cap needs no api change. The client counts the records of the blob it just saved (quote-aware) and at 50 000 shows a persistent warning toast with the decided copy. The owner's decision closes T2's open question for the screen; the file itself still says nothing.
+- Design decision: a list change restarts by query key, with no `keepPreviousData`, unlike the customer list: old rows must never stand under a new filter in a log. An export invalidates the list, since its own entry joins it.
+- Design decision: changes whose field ends in `Id`/`Ids` or whose value is a uuid are not shown or counted (`activityId`, `supersedesId`, `noteId`…): T2 strips only the anchors, and a uuid says nothing on a row.
+- Design decision: `tapRows`, `RowLink` and `Pager` moved from the customer list's styles to `DataTable.styles.ts` (second occurrence). `SurfaceTrigger` now marks `aria-invalid`, which it passed along unstyled; a date field with an error gets the drawn ring everywhere.
+- Deviation D1: actions read as nouns (owner's rule), as G-A1 draws.
+- Deviation D2: no refund rows; "Peníze" holds fees and waivers.
+- Deviation D3: the filter row per G-A1 replaces the first frame's search box and period control.
+- Deviation D4: "Smazaný účet" and a deactivated member's rows per G-A1.
+- Deviation: G-A1's "Squash, 60 min: 300 Kč → 350 Kč" reads "Cena: 300 Kč → 350 Kč". A change's field is `rows.0.…`; the row's activity and length are not on the wire, and the task's evidence asks only for the amounts.
+- Deviation: §11 T5 says the route redirects reception. `RequireStaff` shows "K této stránce nemáte přístup" in the shell, as on every admin route; the entry is gone and the api answers 403.
+- Tradeoff: the `Personál` sheet on a phone has the shared `AppSelect` confirm footer, which G-A1's sheet does not draw; it is the component's standard behaviour.

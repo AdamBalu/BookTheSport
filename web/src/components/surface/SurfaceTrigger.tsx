@@ -31,6 +31,8 @@ const TriggerRoot = styled(ButtonBase, {
     outlineOffset: px(space.focusRing),
   },
   ...pressableField(),
+  // Mockup .input.gd-err: a value that cannot stand.
+  '&[aria-invalid="true"]': { boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.error.main}` },
   // Mockup .ad-sel: a full-width input-sized field, the value left (after its icon, mockup .select-btn) and the
   // chevron at the end.
   ...(field && {

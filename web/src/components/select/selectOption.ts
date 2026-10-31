@@ -4,6 +4,8 @@ export type AppSelectOption<V extends string = string> = {
   value: V
   label: string
   caption?: string
+  // A word beside the label, on its line ("· deaktivováno"); `caption` sits under it.
+  note?: string
   disabledReason?: string
   icon?: ReactNode
   adornment?: ReactNode

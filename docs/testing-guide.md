@@ -256,6 +256,8 @@ Every e-mail lands in Mailpit, and none leaves this computer. It should appear w
 
 Not automatic on this copy yet: "Rezervace vypršela" and the student status reminder. The jobs that queue them (`booking-holds-expire`, `student-status-expiry`) aren't scheduled here, so ask me to run them. An abandoned hold still shows the time as free once it runs out. `booking-complete` isn't scheduled either, so a booking whose time has passed stays as it was.
 
+- [ ] **Audit log** (`jih` as `test-centre-admin` with the app code, Nastavení › Audit log): newest first, "50 z … záznamů" and "Načíst další". "Peníze" narrows to fees and waivers; "Personál" has a search on top and lists deactivated people; "Zákazník" stays in the field with an × once picked, and "Zrušit filtry (2)" clears both. A price change reads "Změna ceníku", "Cena: 300 Kč → 350 Kč". A row opens its customer, booking, price list or staff page. An "Od" more than 92 days back marks "Do", says so, and leaves the last result. "Stáhnout" saves a CSV with no customer names. As `test-reception` there is no entry and the address says you have no access.
+
 ### Platform console (`http://platform.localhost:4173`, as `test-platform-admin` with the app code)
 
 - [ ] List of centres, suspend and reactivate a centre, create a centre.

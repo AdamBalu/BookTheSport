@@ -449,6 +449,12 @@ export const mockupTokens = {
   },
   // The customers list (screen-admin-customers) and MergeDialog (G-M1): the list's search field, the name column
   // before the table scrolls in its frame, and the dialog's two widths.
+  // The audit log's filter row (screen-admin-audit-log, G-A1): the two dates, "Personál", and the customer's least width.
+  auditLog: {
+    dateField: 172,
+    staffField: 220,
+    customerMinWidth: 240,
+  },
   customersList: {
     fieldMaxWidth: 480,
     nameColumn: 240,

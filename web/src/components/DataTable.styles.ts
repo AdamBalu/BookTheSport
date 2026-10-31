@@ -1,6 +1,7 @@
-import { styled } from '@mui/material/styles'
+import { Link } from 'react-router'
+import { styled, type Theme } from '@mui/material/styles'
 
-import { px } from 'src/app/theme'
+import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 const { space } = mockupTokens
@@ -40,3 +41,34 @@ export const DataTable = styled('table')(({ theme }) => ({
 
 // A cell of free text (a reason, a note) that wraps, where the table's other cells stay on one line.
 export const WrapCell = styled('td')({ '&&': { whiteSpace: 'normal' } })
+
+// Mockup tr.tap: a row with a link opens it, the link stretched over the row (RowLink).
+export const tapRows = (theme: Theme) =>
+  ({
+    '& tbody tr': {
+      position: 'relative',
+      transition: `background-color ${String(tokens.motion.state)}ms ${tokens.motion.ease}`,
+    },
+    '& tbody tr:has(a):hover': { backgroundColor: theme.vars.palette.accentTint },
+    '& tbody tr:has(a:focus-visible)': {
+      outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
+      outlineOffset: px(-space.focusRing),
+    },
+  }) as const
+
+export const RowLink = styled(Link)(({ theme }) => ({
+  ...theme.typography.subtitle1,
+  color: theme.vars.palette.text.primary,
+  textDecoration: 'none',
+  outline: 'none',
+  '&::after': { content: '""', position: 'absolute', inset: 0 },
+}))
+
+// Mockup .row under the table: "Zobrazeno 50 z 4 812" and "Načíst další".
+export const Pager = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  '& > p': { flex: 1, fontVariantNumeric: 'tabular-nums' },
+}))

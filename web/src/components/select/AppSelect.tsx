@@ -24,6 +24,8 @@ type AppSelectProps<V extends string> = {
   sheetSubtitle?: string
   field?: boolean
   onSurface?: boolean
+  // The search field on top however short the list is (a list of people grows: mockup screen-component-dropdown).
+  alwaysSearch?: boolean
 }
 
 const chosenValues = <V extends string>(value: V | null) => (value === null ? [] : [value])
@@ -50,6 +52,7 @@ export const AppSelect = <V extends string>({
   sheetSubtitle,
   field = false,
   onSurface = false,
+  alwaysSearch = false,
 }: AppSelectProps<V>) => {
   const { t } = useTranslation()
   const listboxId = useId()
@@ -57,7 +60,7 @@ export const AppSelect = <V extends string>({
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const [query, setQuery] = useState('')
   const [pending, setPending] = useState<V | null>(value)
-  const searchable = options.length > SEARCH_THRESHOLD
+  const searchable = alwaysSearch || options.length > SEARCH_THRESHOLD
   const visible = filterOptions(options, query)
   const current = options.find((option) => option.value === value)
   const pendingOption = options.find((option) => option.value === pending)

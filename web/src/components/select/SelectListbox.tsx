@@ -91,6 +91,12 @@ export const SelectListbox = <V extends string>({
               <Reason>· {option.disabledReason}</Reason>
             </>
           )}
+          {option.note && (
+            <>
+              {' '}
+              <Reason>· {option.note}</Reason>
+            </>
+          )}
           {option.caption && <OptionCaption>{option.caption}</OptionCaption>}
         </OptionLabel>
         {option.adornment}

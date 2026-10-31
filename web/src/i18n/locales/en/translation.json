@@ -21,6 +21,7 @@
     "desk": "Front desk",
     "customers": "Customers",
     "supportAccess": "Support access",
+    "auditLog": "Audit log",
     "calendar": "Calendar",
     "checkIn": "Check-in"
   },
@@ -2259,6 +2260,312 @@
     },
     "done": "{{duplicate}} is merged into {{survivor}}.",
     "loadError": "The merge preview could not be loaded."
+  },
+  "auditLog": {
+    "title": "Audit log",
+    "caption": "Records cannot be edited or deleted",
+    "download": {
+      "action": "Download",
+      "done": "Downloaded",
+      "failed": "The download failed. Please try again.",
+      "capped": "The file holds the first 50,000 records. Narrow the period."
+    },
+    "filter": {
+      "from": "From",
+      "to": "To",
+      "staff": "Staff",
+      "customer": "Customer",
+      "customerPlaceholder": "Search for a customer",
+      "clearCustomer": "Clear the customer",
+      "allStaff": "Everyone",
+      "deactivated": "deactivated",
+      "categories": "Category",
+      "clear": "Clear filters ({{count}})",
+      "windowTooLong": "Choose a period of at most 92 days.",
+      "toBeforeFrom": "\"To\" cannot be before \"From\"."
+    },
+    "category": {
+      "all": "All",
+      "bookings": "Bookings",
+      "money": "Money",
+      "customers": "Customers",
+      "settings": "Settings"
+    },
+    "column": {
+      "time": "Time",
+      "staff": "Staff",
+      "action": "Action",
+      "object": "Object"
+    },
+    "loading": "Loading records",
+    "loadError": "The records could not be loaded",
+    "retry": "Try again",
+    "empty": {
+      "filtered": "No record matches the filters",
+      "none": "There are no records in this period",
+      "clear": "Clear filters"
+    },
+    "shown_one": "{{shown}} of {{count}} record",
+    "shown_other": "{{shown}} of {{count}} records",
+    "more": "Load more",
+    "actor": {
+      "deleted": "Deleted account",
+      "platform_admin": "BookTheSport support",
+      "system": "System",
+      "import": "Import",
+      "customer": "Customer"
+    },
+    "object": {
+      "deleted": "Deleted record",
+      "anonymised": "Anonymised profile",
+      "booking": "{{name}} · booking",
+      "bookingOnly": "Booking",
+      "customers": "Customers"
+    },
+    "detail": {
+      "supportAccess": "Support access",
+      "changed": "Changed: {{fields}}",
+      "filled": "Filled in: {{fields}}",
+      "moreChanges": "{{text}} · and {{count}} more",
+      "change": "{{label}}: {{from}} → {{to}}",
+      "value": "{{label}}: {{value}}",
+      "move": "{{from}} → {{to}}",
+      "moveAt": "{{from}} → {{to}}, {{at}}",
+      "yes": "yes",
+      "no": "no",
+      "none": "—"
+    },
+    "action": {
+      "Activity": {
+        "created": "Sport created",
+        "changed": "Sport change",
+        "deleted": "Sport deletion"
+      },
+      "AddOn": {
+        "created": "Add-on created",
+        "changed": "Add-on change",
+        "deleted": "Add-on deletion"
+      },
+      "AuditLogExport": {
+        "created": "Audit log download",
+        "changed": "Audit log download change",
+        "deleted": "Audit log download deletion"
+      },
+      "BenefitCoverage": {
+        "created": "Benefit card coverage created",
+        "changed": "Benefit card coverage change",
+        "deleted": "Benefit card coverage deletion"
+      },
+      "BenefitProvider": {
+        "created": "Benefit card added",
+        "changed": "Benefit card change",
+        "deleted": "Benefit card deletion"
+      },
+      "CancellationPolicy": {
+        "created": "Cancellation terms created",
+        "changed": "Cancellation terms change",
+        "deleted": "Cancellation terms deletion"
+      },
+      "Centre": {
+        "created": "Centre created",
+        "changed": "Centre change",
+        "deleted": "Centre deletion"
+      },
+      "CentrePhoto": {
+        "created": "Centre photo added",
+        "changed": "Centre photo change",
+        "deleted": "Centre photo deletion"
+      },
+      "CentreRestore": {
+        "created": "Restore from a backup",
+        "changed": "Restore change",
+        "deleted": "Restore deletion"
+      },
+      "CentreSettings": {
+        "created": "Centre settings created",
+        "changed": "Centre settings change",
+        "deleted": "Centre settings deletion"
+      },
+      "CentreSite": {
+        "created": "Centre look created",
+        "changed": "Centre look change",
+        "deleted": "Centre look deletion"
+      },
+      "CentreSnapshot": {
+        "created": "Centre backup",
+        "changed": "Centre backup change",
+        "deleted": "Centre backup deletion"
+      },
+      "CheckInKiosk": {
+        "created": "Check-in tablet added",
+        "changed": "Check-in tablet change",
+        "deleted": "Check-in tablet deletion"
+      },
+      "CustomerDuplicateDismissal": {
+        "created": "Customer duplicate dismissed",
+        "changed": "Duplicate dismissal change",
+        "deleted": "Duplicate dismissal deletion"
+      },
+      "CustomerErasure": {
+        "created": "Customer anonymisation",
+        "changed": "Customer anonymisation change",
+        "deleted": "Customer anonymisation deletion"
+      },
+      "CustomerExport": {
+        "created": "Customer export",
+        "changed": "Customer export change",
+        "deleted": "Customer export deletion"
+      },
+      "CustomerGroup": {
+        "created": "Customer group created",
+        "changed": "Customer group change",
+        "deleted": "Customer group deletion"
+      },
+      "CustomerGroupMembership": {
+        "created": "Added to a group",
+        "changed": "Group membership change",
+        "deleted": "Removed from a group"
+      },
+      "CustomerNote": {
+        "created": "Note added",
+        "changed": "Note edit",
+        "deleted": "Note deletion"
+      },
+      "CustomerProfile": {
+        "created": "Customer created",
+        "changed": "Customer edit",
+        "deleted": "Customer deletion"
+      },
+      "OpeningException": {
+        "created": "Opening exception added",
+        "changed": "Opening exception change",
+        "deleted": "Opening exception deletion"
+      },
+      "OpeningSchedule": {
+        "created": "Opening hours created",
+        "changed": "Opening hours change",
+        "deleted": "Opening hours deletion"
+      },
+      "PriceList": {
+        "created": "Price list created",
+        "changed": "Price list change",
+        "deleted": "Price list deletion"
+      },
+      "Resource": {
+        "created": "Court created",
+        "changed": "Court change",
+        "deleted": "Court deletion"
+      },
+      "ResourceClosure": {
+        "created": "Court closure added",
+        "changed": "Court closure change",
+        "deleted": "Court closure deletion"
+      },
+      "StaffMember": {
+        "created": "Staff member invited",
+        "changed": "Staff member change",
+        "deleted": "Staff member deletion"
+      },
+      "SupportGrant": {
+        "created": "Support access request",
+        "changed": "Support access change",
+        "deleted": "Support access deletion"
+      },
+      "Booking": {
+        "created": "Booking created",
+        "moved": "Booking move",
+        "cancelled": "Booking cancellation",
+        "no_show": "No-show",
+        "checked_in": "Check-in",
+        "check_in_undone": "Check-in undone",
+        "completed": "Booking completed",
+        "expired": "Booking expired",
+        "status_changed": "Booking status change",
+        "fee_waived": "Fee waived",
+        "limit_lifted": "Booking limit lifted",
+        "hold_released": "Hold released"
+      },
+      "View": {
+        "card_view": "Customer card view",
+        "hover_view": "Customer card preview",
+        "booking_view": "Booking view",
+        "support_view": "Customer card view",
+        "export": "Customer export",
+        "document_download": "Document download"
+      }
+    },
+    "field": {
+      "priceMinor": "Price",
+      "amountMinor": "Price",
+      "notes": "Notes",
+      "totalMinor": "Total",
+      "feeMinor": "Fee",
+      "name": "Name",
+      "role": "Role",
+      "status": "Status",
+      "state": "State",
+      "phone": "Phone",
+      "email": "E-mail",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "address": "Address",
+      "language": "Language",
+      "note": "Note",
+      "resource": "Court",
+      "startsAt": "Start",
+      "endsAt": "End",
+      "reason": "Reason",
+      "kind": "Kind",
+      "unit": "Unit",
+      "sortOrder": "Order",
+      "archivedAt": "Archived",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "validUntil": "Valid until",
+      "validUntilDate": "Valid until",
+      "dateFrom": "From",
+      "dateTo": "To",
+      "from": "From",
+      "to": "To",
+      "category": "Category",
+      "rowCount": "Rows",
+      "enabled": "On",
+      "deactivated": "Deactivated",
+      "canExport": "Data export",
+      "canRefund": "Refunds",
+      "invitationResent": "Invitation resent",
+      "twoFactorReset": "Two-factor sign-in reset",
+      "blocked": "Blocked",
+      "blockedAt": "Blocked at",
+      "trustedPayLater": "Pay later",
+      "source": "Source",
+      "revokedAt": "Removed",
+      "vatRateBp": "VAT rate",
+      "days": "Days",
+      "opensMinute": "Opens",
+      "closesMinute": "Closes",
+      "horizonDays": "Bookable ahead (days)",
+      "minMinutes": "Shortest (min)",
+      "maxMinutes": "Longest (min)",
+      "slotMinutes": "Slot length (min)",
+      "payLaterAllowed": "Pay later allowed",
+      "holdMinutes": "Booking hold (min)",
+      "reminderLeadHours": "Reminder ahead (h)",
+      "maxCourtsAtOnce": "Courts at once",
+      "lateCancelLimitCount": "Late cancellation limit",
+      "selfCheckInEnabled": "Self check-in",
+      "accentColor": "Main colour",
+      "secondaryColor": "Second colour",
+      "fontPairKey": "Font",
+      "tagline": "Tagline",
+      "termsText": "Terms",
+      "termsVersion": "Terms version",
+      "surface": "Surface",
+      "indoor": "Indoor",
+      "floodlights": "Floodlights",
+      "minutesPerCard": "Minutes per card",
+      "onlineEnabled": "Online"
+    }
   },
   "supportAccess": {
     "title": "Support access",

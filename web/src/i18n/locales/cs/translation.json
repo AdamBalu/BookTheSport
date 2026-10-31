@@ -21,6 +21,7 @@
     "desk": "Recepce",
     "customers": "Zákazníci",
     "supportAccess": "Přístup podpory",
+    "auditLog": "Audit log",
     "calendar": "Kalendář",
     "checkIn": "Check-in"
   },
@@ -2327,6 +2328,314 @@
     },
     "done": "Profil {{duplicate}} je sloučený do profilu {{survivor}}.",
     "loadError": "Náhled sloučení se nepodařilo načíst."
+  },
+  "auditLog": {
+    "title": "Audit log",
+    "caption": "Záznamy nelze upravit ani smazat",
+    "download": {
+      "action": "Stáhnout",
+      "done": "Staženo",
+      "failed": "Stažení se nepovedlo. Zkuste to znovu.",
+      "capped": "Soubor obsahuje prvních 50 000 záznamů. Zužte období."
+    },
+    "filter": {
+      "from": "Od",
+      "to": "Do",
+      "staff": "Personál",
+      "customer": "Zákazník",
+      "customerPlaceholder": "Hledat zákazníka",
+      "clearCustomer": "Zrušit výběr zákazníka",
+      "allStaff": "Všichni",
+      "deactivated": "deaktivováno",
+      "categories": "Kategorie",
+      "clear": "Zrušit filtry ({{count}})",
+      "windowTooLong": "Vyberte období nejvýše 92 dní.",
+      "toBeforeFrom": "Datum „Do“ nesmí být před datem „Od“."
+    },
+    "category": {
+      "all": "Vše",
+      "bookings": "Rezervace",
+      "money": "Peníze",
+      "customers": "Zákazníci",
+      "settings": "Nastavení"
+    },
+    "column": {
+      "time": "Čas",
+      "staff": "Personál",
+      "action": "Akce",
+      "object": "Objekt"
+    },
+    "loading": "Načítám záznamy",
+    "loadError": "Záznamy se nepodařilo načíst",
+    "retry": "Zkusit znovu",
+    "empty": {
+      "filtered": "Filtrům neodpovídá žádný záznam",
+      "none": "V tomto období nejsou žádné záznamy",
+      "clear": "Zrušit filtry"
+    },
+    "shown_one": "{{shown}} z {{count}} záznamu",
+    "shown_few": "{{shown}} z {{count}} záznamů",
+    "shown_many": "{{shown}} z {{count}} záznamů",
+    "shown_other": "{{shown}} z {{count}} záznamů",
+    "more": "Načíst další",
+    "actor": {
+      "deleted": "Smazaný účet",
+      "platform_admin": "Podpora BookTheSport",
+      "system": "Systém",
+      "import": "Import",
+      "customer": "Zákazník"
+    },
+    "object": {
+      "deleted": "Smazaný záznam",
+      "anonymised": "Anonymizovaný profil",
+      "booking": "{{name}} · rezervace",
+      "bookingOnly": "Rezervace",
+      "customers": "Zákazníci"
+    },
+    "detail": {
+      "supportAccess": "Přístup podpory",
+      "changed": "Změněno: {{fields}}",
+      "filled": "Doplněno: {{fields}}",
+      "moreChanges": "{{text}} · a další {{count}}",
+      "change": "{{label}}: {{from}} → {{to}}",
+      "value": "{{label}}: {{value}}",
+      "move": "{{from}} → {{to}}",
+      "moveAt": "{{from}} → {{to}}, {{at}}",
+      "yes": "ano",
+      "no": "ne",
+      "none": "—"
+    },
+    "action": {
+      "Activity": {
+        "created": "Vytvoření sportu",
+        "changed": "Změna sportu",
+        "deleted": "Smazání sportu"
+      },
+      "AddOn": {
+        "created": "Vytvoření doplňku",
+        "changed": "Změna doplňku",
+        "deleted": "Smazání doplňku"
+      },
+      "AuditLogExport": {
+        "created": "Stažení audit logu",
+        "changed": "Změna stažení audit logu",
+        "deleted": "Smazání stažení audit logu"
+      },
+      "BenefitCoverage": {
+        "created": "Vytvoření pokrytí benefitní kartou",
+        "changed": "Změna pokrytí benefitní kartou",
+        "deleted": "Smazání pokrytí benefitní kartou"
+      },
+      "BenefitProvider": {
+        "created": "Přidání benefitní karty",
+        "changed": "Změna benefitní karty",
+        "deleted": "Smazání benefitní karty"
+      },
+      "CancellationPolicy": {
+        "created": "Vytvoření storno podmínek",
+        "changed": "Změna storno podmínek",
+        "deleted": "Smazání storno podmínek"
+      },
+      "Centre": {
+        "created": "Vytvoření centra",
+        "changed": "Změna centra",
+        "deleted": "Smazání centra"
+      },
+      "CentrePhoto": {
+        "created": "Přidání fotky centra",
+        "changed": "Změna fotky centra",
+        "deleted": "Smazání fotky centra"
+      },
+      "CentreRestore": {
+        "created": "Obnovení ze zálohy",
+        "changed": "Změna obnovení ze zálohy",
+        "deleted": "Smazání obnovení ze zálohy"
+      },
+      "CentreSettings": {
+        "created": "Vytvoření nastavení centra",
+        "changed": "Změna nastavení centra",
+        "deleted": "Smazání nastavení centra"
+      },
+      "CentreSite": {
+        "created": "Vytvoření vzhledu centra",
+        "changed": "Změna vzhledu centra",
+        "deleted": "Smazání vzhledu centra"
+      },
+      "CentreSnapshot": {
+        "created": "Záloha centra",
+        "changed": "Změna zálohy centra",
+        "deleted": "Smazání zálohy centra"
+      },
+      "CheckInKiosk": {
+        "created": "Přidání tabletu pro check-in",
+        "changed": "Změna tabletu pro check-in",
+        "deleted": "Smazání tabletu pro check-in"
+      },
+      "CustomerDuplicateDismissal": {
+        "created": "Zamítnutí duplicity zákazníků",
+        "changed": "Změna zamítnutí duplicity",
+        "deleted": "Smazání zamítnutí duplicity"
+      },
+      "CustomerErasure": {
+        "created": "Anonymizace zákazníka",
+        "changed": "Změna anonymizace zákazníka",
+        "deleted": "Smazání anonymizace zákazníka"
+      },
+      "CustomerExport": {
+        "created": "Export zákazníků",
+        "changed": "Změna exportu zákazníků",
+        "deleted": "Smazání exportu zákazníků"
+      },
+      "CustomerGroup": {
+        "created": "Vytvoření skupiny zákazníků",
+        "changed": "Změna skupiny zákazníků",
+        "deleted": "Smazání skupiny zákazníků"
+      },
+      "CustomerGroupMembership": {
+        "created": "Přidání do skupiny",
+        "changed": "Změna členství ve skupině",
+        "deleted": "Odebrání ze skupiny"
+      },
+      "CustomerNote": {
+        "created": "Přidání poznámky",
+        "changed": "Úprava poznámky",
+        "deleted": "Smazání poznámky"
+      },
+      "CustomerProfile": {
+        "created": "Vytvoření zákazníka",
+        "changed": "Úprava zákazníka",
+        "deleted": "Smazání zákazníka"
+      },
+      "OpeningException": {
+        "created": "Přidání výjimky v otevírací době",
+        "changed": "Změna výjimky v otevírací době",
+        "deleted": "Smazání výjimky v otevírací době"
+      },
+      "OpeningSchedule": {
+        "created": "Vytvoření otevírací doby",
+        "changed": "Změna otevírací doby",
+        "deleted": "Smazání otevírací doby"
+      },
+      "PriceList": {
+        "created": "Vytvoření ceníku",
+        "changed": "Změna ceníku",
+        "deleted": "Smazání ceníku"
+      },
+      "Resource": {
+        "created": "Vytvoření kurtu",
+        "changed": "Změna kurtu",
+        "deleted": "Smazání kurtu"
+      },
+      "ResourceClosure": {
+        "created": "Přidání uzavírky kurtu",
+        "changed": "Změna uzavírky kurtu",
+        "deleted": "Smazání uzavírky kurtu"
+      },
+      "StaffMember": {
+        "created": "Pozvání člena personálu",
+        "changed": "Změna člena personálu",
+        "deleted": "Smazání člena personálu"
+      },
+      "SupportGrant": {
+        "created": "Žádost o přístup podpory",
+        "changed": "Změna přístupu podpory",
+        "deleted": "Smazání přístupu podpory"
+      },
+      "Booking": {
+        "created": "Vytvoření rezervace",
+        "moved": "Přesun rezervace",
+        "cancelled": "Zrušení rezervace",
+        "no_show": "Nedostavení se",
+        "checked_in": "Check-in",
+        "check_in_undone": "Zrušení check-inu",
+        "completed": "Dokončení rezervace",
+        "expired": "Vypršení rezervace",
+        "status_changed": "Změna stavu rezervace",
+        "fee_waived": "Prominutí poplatku",
+        "limit_lifted": "Zrušení limitu rezervací",
+        "hold_released": "Uvolnění držené rezervace"
+      },
+      "View": {
+        "card_view": "Zobrazení karty zákazníka",
+        "hover_view": "Náhled karty zákazníka",
+        "booking_view": "Zobrazení rezervace",
+        "support_view": "Zobrazení karty zákazníka",
+        "export": "Export zákazníka",
+        "document_download": "Stažení dokumentu"
+      }
+    },
+    "field": {
+      "priceMinor": "Cena",
+      "amountMinor": "Cena",
+      "notes": "Poznámky",
+      "totalMinor": "Celkem",
+      "feeMinor": "Poplatek",
+      "name": "Název",
+      "role": "Role",
+      "status": "Stav",
+      "state": "Stav",
+      "phone": "Telefon",
+      "email": "E-mail",
+      "firstName": "Jméno",
+      "lastName": "Příjmení",
+      "address": "Adresa",
+      "language": "Jazyk",
+      "note": "Poznámka",
+      "resource": "Kurt",
+      "startsAt": "Začátek",
+      "endsAt": "Konec",
+      "reason": "Důvod",
+      "kind": "Druh",
+      "unit": "Jednotka",
+      "sortOrder": "Pořadí",
+      "archivedAt": "Archivováno",
+      "validFrom": "Platí od",
+      "validTo": "Platí do",
+      "validUntil": "Platí do",
+      "validUntilDate": "Platí do",
+      "dateFrom": "Od",
+      "dateTo": "Do",
+      "from": "Od",
+      "to": "Do",
+      "category": "Kategorie",
+      "rowCount": "Počet řádků",
+      "enabled": "Zapnuto",
+      "deactivated": "Deaktivováno",
+      "canExport": "Export dat",
+      "canRefund": "Refundace",
+      "invitationResent": "Pozvánka znovu odeslána",
+      "twoFactorReset": "Obnova dvoufázového přihlášení",
+      "blocked": "Blokace",
+      "blockedAt": "Blokováno",
+      "trustedPayLater": "Platba později",
+      "source": "Zdroj",
+      "revokedAt": "Odebráno",
+      "vatRateBp": "Sazba DPH",
+      "days": "Dny",
+      "opensMinute": "Otevírá",
+      "closesMinute": "Zavírá",
+      "horizonDays": "Rezervace dopředu (dny)",
+      "minMinutes": "Nejkratší délka (min)",
+      "maxMinutes": "Nejdelší délka (min)",
+      "slotMinutes": "Délka slotu (min)",
+      "payLaterAllowed": "Platba později povolena",
+      "holdMinutes": "Držení rezervace (min)",
+      "reminderLeadHours": "Připomínka předem (h)",
+      "maxCourtsAtOnce": "Kurtů najednou",
+      "lateCancelLimitCount": "Limit pozdních zrušení",
+      "selfCheckInEnabled": "Samoobslužný check-in",
+      "accentColor": "Hlavní barva",
+      "secondaryColor": "Doplňková barva",
+      "fontPairKey": "Písmo",
+      "tagline": "Podtitul",
+      "termsText": "Obchodní podmínky",
+      "termsVersion": "Verze podmínek",
+      "surface": "Povrch",
+      "indoor": "Hala",
+      "floodlights": "Osvětlení",
+      "minutesPerCard": "Minut na kartu",
+      "onlineEnabled": "Online"
+    }
   },
   "supportAccess": {
     "title": "Přístup podpory",

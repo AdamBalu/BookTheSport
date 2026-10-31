@@ -12,6 +12,7 @@ import { server } from 'src/test/server'
 import { signOutAndExpectCleared } from 'src/test/signOut'
 
 import {
+  ADMIN_AUDIT_LOG_ROUTE,
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
@@ -34,6 +35,7 @@ describe('StaffLayout', () => {
     expect(screen.getByText('Centre admin')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Staff' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Support access' })).toHaveAttribute('href', ADMIN_SUPPORT_ACCESS_ROUTE)
+    expect(screen.getByRole('link', { name: 'Audit log' })).toHaveAttribute('href', ADMIN_AUDIT_LOG_ROUTE)
     expect(screen.getByRole('link', { name: 'Look' })).toHaveAttribute('href', '/admin/look')
     expect(screen.getByRole('link', { name: 'Sports and courts' })).toHaveAttribute('href', '/admin/resources')
     expect(screen.getByRole('link', { name: 'Customer groups' })).toHaveAttribute('href', ADMIN_CUSTOMER_GROUPS_ROUTE)
@@ -56,6 +58,7 @@ describe('StaffLayout', () => {
     expect(screen.queryByRole('link', { name: 'Booking rules' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Benefit cards' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Support access' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Audit log' })).not.toBeInTheDocument()
   })
 
   it('opens the customer search with "/" from a screen without one, and focuses it where it is mounted', async () => {

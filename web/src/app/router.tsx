@@ -8,6 +8,7 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { AuditLogView } from 'src/features/audit-log/AuditLogView'
 import { BenefitCardsView } from 'src/features/benefit-cards/BenefitCardsView'
 import { BookingView } from 'src/features/booking/BookingView'
 import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
@@ -38,6 +39,7 @@ import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
+  ADMIN_AUDIT_LOG_ROUTE,
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
@@ -267,6 +269,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <SupportAccessView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_AUDIT_LOG_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <AuditLogView />
               </RequireStaff>
             ),
           },

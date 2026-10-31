@@ -6,13 +6,13 @@ import { CUSTOMER_ROUTE } from 'src/app/routes'
 import { useCentre } from 'src/centre/useCentre'
 import { HitBadges } from 'src/components/customer-search/HitBadges'
 import { useHitBadges } from 'src/components/customer-search/useHitBadges'
-import { TableFrame } from 'src/components/DataTable.styles'
+import { RowLink, TableFrame } from 'src/components/DataTable.styles'
 import { ChevronRightIcon } from 'src/components/icons/icons'
 import { formatCustomerNumber } from 'src/utils/customerNumber'
 import { addDays, centreToday, formatLocalDate } from 'src/utils/localTime'
 import { formatPhone } from 'src/utils/phone'
 
-import { RowLink, Table } from './CustomersListView.styles'
+import { Table } from './CustomersListView.styles'
 
 import type { CustomerRowDto } from 'src/api/model'
 

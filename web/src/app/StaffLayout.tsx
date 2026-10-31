@@ -12,6 +12,7 @@ import {
   CalendarIcon,
   ClockIcon,
   CourtIcon,
+  HistoryIcon,
   ListIcon,
   PaletteIcon,
   ScanIcon,
@@ -29,6 +30,7 @@ import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
 import {
+  ADMIN_AUDIT_LOG_ROUTE,
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
@@ -122,6 +124,10 @@ export const StaffLayout = () => {
             <SideNavLink to={ADMIN_SUPPORT_ACCESS_ROUTE}>
               <ShieldIcon />
               {t('nav.supportAccess')}
+            </SideNavLink>
+            <SideNavLink to={ADMIN_AUDIT_LOG_ROUTE}>
+              <HistoryIcon />
+              {t('nav.auditLog')}
             </SideNavLink>
           </SideNav>
         )}
