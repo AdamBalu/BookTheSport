@@ -7,6 +7,7 @@ import { ADMIN_BOOKING_RULES_ROUTE } from 'src/app/routes'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
+import { AutosaveCell } from 'src/components/form/AutosaveCell'
 import { BenefitCardIcon } from 'src/components/icons/icons'
 import { StackCard } from 'src/components/StackCard'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
@@ -15,7 +16,6 @@ import { apiErrorCode } from 'src/utils/apiError'
 import { CellRow, ProviderAccept, ProviderHead, ProviderName, WideCell } from './BenefitCardsView.styles'
 import { CoverageCell } from './CoverageCell'
 import { providerMarkSchema, providerNameSchema } from './provider.schema'
-import { ProviderCell } from './ProviderCell'
 import { useProviderWrites } from './useProviderWrites'
 
 import type { BenefitActivityDto, BenefitProviderDto } from 'src/api/model'
@@ -89,7 +89,7 @@ export const ProviderCard = ({ provider, activities, checkInOff }: ProviderCardP
       )}
       <CellRow wide>
         <Typography variant="subtitle1">{t('benefitCards.provider.name')}</Typography>
-        <ProviderCell
+        <AutosaveCell
           label={t('benefitCards.provider.name')}
           initial={provider.name}
           schema={providerNameSchema}
@@ -102,7 +102,7 @@ export const ProviderCard = ({ provider, activities, checkInOff }: ProviderCardP
       </CellRow>
       <CellRow>
         <Typography variant="subtitle1">{t('benefitCards.provider.mark')}</Typography>
-        <ProviderCell
+        <AutosaveCell
           label={t('benefitCards.provider.mark')}
           initial={provider.mark}
           schema={providerMarkSchema}

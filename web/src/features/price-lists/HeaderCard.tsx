@@ -10,9 +10,9 @@ import { Grid2 } from 'src/components/Grid2'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { StackCard } from 'src/components/StackCard'
 import { formatLocalDate } from 'src/utils/localTime'
+import { formatVatRate, vatRatesOf } from 'src/utils/vatRates'
 
 import { CourtFilterFields } from './CourtFilterFields'
-import { formatVatRate, vatRatesOf } from './priceLists.format'
 import { FieldStack, ValueRow } from './PriceListsView.styles'
 
 import type { PriceListValues } from './priceList.schema'

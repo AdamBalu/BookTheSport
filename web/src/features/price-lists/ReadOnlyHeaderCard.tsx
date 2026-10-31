@@ -5,8 +5,9 @@ import { Field, Label } from 'src/components/form/FormTextField.styles'
 import { Grid2 } from 'src/components/Grid2'
 import { StackCard } from 'src/components/StackCard'
 import { formatLocalDate } from 'src/utils/localTime'
+import { formatVatRate } from 'src/utils/vatRates'
 
-import { formatVatRate, surfaceLabel } from './priceLists.format'
+import { surfaceLabel } from './priceLists.format'
 import { ValueRow, ValueText } from './PriceListsView.styles'
 
 import type { PriceListDto } from 'src/api/model'

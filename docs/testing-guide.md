@@ -219,6 +219,21 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 - [ ] "Vypnuto" dims the "Samoobslužný check-in" toggle, turns it off and says why; the tablets stay listed. "Check-in" leaves the staff menu. Reload: the choice is still there. Choose another mode and turn the toggle back on yourself.
 - [ ] "Spárované tablety" lists each tablet with its date, who paired it and when it was last used. "Odpojit" asks first.
 
+### Firma a platby (`/admin/company`, as `test-centre-admin` with the app code)
+
+The gateway here is the local simulator of Comgate, with its own page instead of a real payment; no real money and no live account exist.
+
+- [ ] Every field saves on its own when you leave it: a loader after a moment, then a check at the end of the label's line. There is no "Uložit změny".
+- [ ] IČO takes 8 digits and DIČ a country code with 8 to 12 digits: anything else shows an X, and its tooltip says why. Nothing is saved until it is right.
+- [ ] Empty "IČO" brings the banner "Doplňte IČO…"; fill it in and the banner goes.
+- [ ] "Číselné řady" has three series. Change a pattern or raise a next number and "Další:" follows. A lower number shows an X with the reason, and a pattern without `{N…}` is refused too.
+- [ ] "Plátce DPH" off hides the rates; the rates themselves can't be edited.
+- [ ] "Platební brána Comgate" on `jih` reads "Testovací režim" with a masked merchant id, and "Přepnout na ostrý provoz" is off with "Ostrý provoz zatím není povolen".
+- [ ] "Změnit klíče": a wrong secret keeps the old keys and says Comgate refused them. `fake-merchant-2` with `fake-secret-2-not-real` is accepted; after a reload only the mask shows.
+- [ ] "Odpojit" asks once. The portal block with the address and IP stays, with copy buttons, and "Nabízené platební metody" waits for the next connection. `sever` starts this way.
+- [ ] "Nabízené platební metody" has no switches: it reads Comgate's answer, and "Ověřit znovu" asks again.
+- [ ] In "Sporty a kurty", "Platba online" saves on its own beside the sport's other settings; with no gateway its caption says it is offered after connecting. An add-on's "Sazba DPH" is "Podle ceníku" unless you pick a rate, and saves with the dialog.
+
 ### Benefit cards at the centre (`/admin/benefit-cards`, as `test-centre-admin` with the app code)
 
 - [ ] "Benefitní karty" sits in the staff menu after "Pravidla rezervací". MultiSport covers Squash 30 min and Padel 15 min; Firemní benefit covers Badminton 30 min. An empty cell reads "nepokryto".

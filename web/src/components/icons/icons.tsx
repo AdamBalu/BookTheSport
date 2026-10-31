@@ -120,6 +120,13 @@ export const PaletteIcon = createOutlineIcon(
   </>,
   'PaletteIcon',
 )
+export const CopyIcon = createOutlineIcon(
+  <>
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M15 9V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4" />
+  </>,
+  'CopyIcon',
+)
 export const DownloadIcon = createOutlineIcon(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />, 'DownloadIcon')
 export const BuildingIcon = createOutlineIcon(
   <>

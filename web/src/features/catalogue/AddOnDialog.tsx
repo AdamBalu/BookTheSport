@@ -12,14 +12,16 @@ import {
 import { useCentre } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormSegmentField } from 'src/components/form/FormSegmentField'
+import { FormSelectField } from 'src/components/form/FormSelectField'
 import { FormSwitchRow } from 'src/components/form/FormSwitchRow'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { currencySymbol } from 'src/utils/money'
+import { formatVatRate, vatRatesOf } from 'src/utils/vatRates'
 
-import { addOnBody, addOnSchema, type AddOnValues, toAddOnValues } from './addOn.schema'
+import { addOnBody, addOnSchema, type AddOnValues, toAddOnValues, VAT_FROM_PRICE_LIST } from './addOn.schema'
 import { ArchiveButton } from './ArchiveButton'
 import { useCatalogueRefresh } from './useCatalogueRefresh'
 
@@ -27,8 +29,8 @@ import type { ActivityDto, AddOnDto } from 'src/api/model'
 
 type AddOnDialogProps = { open: boolean; addOn: AddOnDto | null; activity: ActivityDto; onClose: () => void }
 
-// G4 "Přidat / Upravit doplněk" (RES-5): name, price in the centre currency, per booking or per hour, offered
-// online; Archivovat or Obnovit on an existing add-on.
+// G4 "Přidat / Upravit doplněk" (RES-5, G-P10): name, price in the centre currency, per booking or per hour, its VAT
+// rate ("Podle ceníku" by default), offered online; Archivovat or Obnovit on an existing add-on.
 export const AddOnDialog = ({ open, addOn, activity, onClose }: AddOnDialogProps) => {
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
@@ -108,6 +110,16 @@ export const AddOnDialog = ({ open, addOn, activity, onClose }: AddOnDialogProps
           onSurface
         />
       </Grid2>
+      <FormSelectField
+        control={control}
+        name="vatRate"
+        label={t('catalogue.addOn.vat')}
+        options={[
+          { value: VAT_FROM_PRICE_LIST, label: t('catalogue.addOn.vatFromPriceList') },
+          ...vatRatesOf(currency).map((rate) => ({ value: String(rate), label: formatVatRate(rate, i18n.language) })),
+        ]}
+        onSurface
+      />
       <ListSurface>
         <FormSwitchRow
           control={control}

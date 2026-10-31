@@ -5,6 +5,7 @@ import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import {
   BenefitCardIcon,
+  BuildingIcon,
   CalendarIcon,
   ClockIcon,
   CourtIcon,
@@ -24,6 +25,7 @@ import {
   ADMIN_AUDIT_LOG_ROUTE,
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
+  ADMIN_COMPANY_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
@@ -45,6 +47,7 @@ const ADMIN_LINKS = [
   { to: ADMIN_BOOKING_RULES_ROUTE, Icon: ListIcon, label: 'nav.bookingRules' },
   { to: ADMIN_BENEFIT_CARDS_ROUTE, Icon: BenefitCardIcon, label: 'nav.benefitCards' },
   { to: ADMIN_LOOK_ROUTE, Icon: PaletteIcon, label: 'nav.look' },
+  { to: ADMIN_COMPANY_ROUTE, Icon: BuildingIcon, label: 'nav.company' },
   { to: ADMIN_STAFF_ROUTE, Icon: UserIcon, label: 'nav.staff' },
   { to: ADMIN_SUPPORT_ACCESS_ROUTE, Icon: ShieldIcon, label: 'nav.supportAccess' },
   { to: ADMIN_AUDIT_LOG_ROUTE, Icon: HistoryIcon, label: 'nav.auditLog' },

@@ -1,7 +1,6 @@
 import { formatDaySet, shortBand } from 'src/utils/daySet'
 import { addDays, formatLocalDate, formatMinute } from 'src/utils/localTime'
-
-import { formatVatRate } from './priceLists.format'
+import { formatVatRate } from 'src/utils/vatRates'
 
 import type { TFunction } from 'i18next'
 import type { PricePreviewDto } from 'src/api/model'

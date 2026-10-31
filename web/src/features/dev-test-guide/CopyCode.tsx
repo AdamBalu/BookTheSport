@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { CheckIcon } from 'src/components/icons/icons'
+import { CheckIcon, CopyIcon } from 'src/components/icons/icons'
 
 import { CopyButton, InlineCode } from './TestGuide.styles'
-import { CopyIcon } from './testGuideIcons'
 
 export const CopyCode = ({ value }: { value: string }) => {
   const { t } = useTranslation()

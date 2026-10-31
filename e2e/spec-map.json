@@ -149,6 +149,7 @@
     ],
     "centre-administration.spec.ts": [
       "web/src/features/audit-log/**",
+      "web/src/features/company/**",
       "web/src/features/staff/**",
       "web/src/features/price-lists/**",
       "api/src/audit/**",

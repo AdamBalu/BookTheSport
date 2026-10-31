@@ -20,9 +20,9 @@ import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
 import { errorMessageKey } from 'src/utils/apiError'
 import { centreToday } from 'src/utils/localTime'
+import { formatVatRate, vatRatesOf } from 'src/utils/vatRates'
 
 import { newListBody, newListSchema, type NewListValues } from './newList.schema'
-import { formatVatRate, vatRatesOf } from './priceLists.format'
 
 import type { ActivityDto, CustomerGroupDto, PriceListSummaryDto } from 'src/api/model'
 

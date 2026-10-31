@@ -24,7 +24,8 @@
     "supportAccess": "Support access",
     "auditLog": "Audit log",
     "calendar": "Calendar",
-    "checkIn": "Check-in"
+    "checkIn": "Check-in",
+    "company": "Company and payments"
   },
   "languages": {
     "cs": "Čeština",
@@ -863,7 +864,16 @@
       "created": "{{name}} is added.",
       "saved": "{{name}} is saved.",
       "archived": "{{name}} is archived.",
-      "restored": "{{name}} is restored."
+      "restored": "{{name}} is restored.",
+      "vat": "VAT rate",
+      "vatFromPriceList": "As the price list"
+    },
+    "payment": {
+      "title": "Payment",
+      "online": "Online payment",
+      "withGateway": "Customers can pay by card through Comgate.",
+      "atDesk": "Customers pay at reception.",
+      "noGateway": "Offered once the gateway is connected in Company and payments."
     }
   },
   "platform": {
@@ -1548,6 +1558,106 @@
       "loading": "Loading the report…",
       "loadError": "The report could not be loaded",
       "retry": "Try again"
+    }
+  },
+  "company": {
+    "title": "Company and payments",
+    "caption": "What documents print, and the payment gateway",
+    "loadError": "The company details could not be loaded.",
+    "incomplete": "Add the {{fields}}. Without them, payments cannot be taken and documents cannot be issued.",
+    "incompleteOne": "Add the {{fields}}. Without it, payments cannot be taken and documents cannot be issued.",
+    "missing": {
+      "legalName": "legal name",
+      "ico": "company ID",
+      "address": "registered address"
+    },
+    "details": {
+      "title": "Company details",
+      "legalName": "Legal name",
+      "legalNameRequired": "Add the legal name.",
+      "ico": "Company ID",
+      "icoInvalid": "A company ID has 8 digits.",
+      "dic": "VAT ID",
+      "dicInvalid": "A VAT ID is a country code and 8 to 12 digits, such as CZ12345678.",
+      "street": "Street and number",
+      "streetRequired": "Add the street and number.",
+      "streetFirst": "Add the street and number first.",
+      "city": "Postcode and city",
+      "country": "Country",
+      "countries": {
+        "CZ": "Czechia",
+        "SK": "Slovakia"
+      }
+    },
+    "vat": {
+      "title": "VAT payer",
+      "captionPayer": "Prices include VAT · currency {{currency}}",
+      "captionNonPayer": "Currency {{currency}}",
+      "sport": "Sports services",
+      "goods": "Add-ons and goods",
+      "rates": "Rates",
+      "perList": "Choose the rate of each price list in Price lists."
+    },
+    "series": {
+      "title": "Number series",
+      "receipt": "Payment receipts",
+      "invoice": "Invoices",
+      "credit_note": "Credit notes",
+      "next": "Next: {{number}}",
+      "pattern": "{{series}}: pattern",
+      "number": "{{series}}: next number",
+      "numberInvalid": "Enter a whole number from 1."
+    },
+    "gateway": {
+      "title": "Comgate payment gateway",
+      "disconnected": "Not connected",
+      "testMode": "Test mode",
+      "liveMode": "Live",
+      "noGateway": "Without a gateway, customers cannot pay online.",
+      "afterCompany": "It can be connected once the company details are complete.",
+      "connect": "Connect Comgate",
+      "merchantId": "Merchant ID",
+      "secret": "Secret key",
+      "secretChanged": "changed {{date}}",
+      "mode": "Mode",
+      "liveNotAllowed": "Live payments are not allowed yet",
+      "toLive": "Switch to live",
+      "toTest": "Switch to test",
+      "changeKeys": "Change keys",
+      "disconnect": "Disconnect",
+      "disconnectDialog": {
+        "title": "Disconnect Comgate?",
+        "body": "Online payment stops being offered. Payments and refunds already under way will finish.",
+        "done": "Disconnected"
+      },
+      "credentials": {
+        "changeTitle": "Change Comgate keys",
+        "connectTitle": "Connect Comgate",
+        "caption": "You will find them in the Comgate portal. We store them encrypted and never show them again. We verify them right away.",
+        "submit": "Verify and save",
+        "verifying": "Verifying…",
+        "saved": "The keys are verified and saved.",
+        "merchantIdInvalid": "Enter the Merchant ID from the Comgate portal.",
+        "secretRequired": "Enter the secret key."
+      }
+    },
+    "setup": {
+      "title": "Settings in the Comgate portal",
+      "caption": "Enter these in the Comgate portal. Online payments do not work without them.",
+      "notifyUrl": "Payment notification address",
+      "serverIp": "Our server’s IP address",
+      "copy": "Copy: {{label}}",
+      "copied": "Copied: {{label}}"
+    },
+    "methods": {
+      "title": "Payment methods offered",
+      "afterConnect": "They appear once the gateway is connected.",
+      "verifyAgain": "Verify again",
+      "caption": "The Comgate portal decides the methods. Here we only read them.",
+      "card": "Payment cards",
+      "googlePay": "Google Pay",
+      "applePay": "Apple Pay",
+      "bank": "Bank transfer"
     }
   },
   "bookingRules": {

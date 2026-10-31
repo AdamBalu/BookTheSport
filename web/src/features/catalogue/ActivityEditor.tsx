@@ -25,6 +25,7 @@ import { CatalogueHeader } from './CatalogueHeader'
 import { CourtsCard } from './CourtsCard'
 import { GranularityCard } from './GranularityCard'
 import { NewActivityDialog } from './NewActivityDialog'
+import { PaymentCard } from './PaymentCard'
 import { PickModeCard } from './PickModeCard'
 import { ResourceDialog } from './ResourceDialog'
 import { Split } from './ResourcesView.styles'
@@ -159,6 +160,7 @@ export const ActivityEditor = ({
           <GranularityCard control={control} onLengthsChange={adjustLengths} />
           <PickModeCard control={control} />
           <AddOnsCard activity={selected} onOpen={addOnDialog.show} />
+          <PaymentCard key={selected.id} activity={selected} />
         </SectionColumn>
       </Split>
       <NewActivityDialog

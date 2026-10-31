@@ -178,7 +178,7 @@ describe('the add-ons', () => {
     expect(await screen.findByText('Ručník is added.')).toBeInTheDocument()
     await dialogClosed()
     expect(store.writes('POST', `/api/catalogue/activities/${SQUASH}/add-ons`)).toEqual([
-      { name: 'Ručník', priceMinor: 3000, unit: 'per_booking', onlineEnabled: false },
+      { name: 'Ručník', priceMinor: 3000, unit: 'per_booking', onlineEnabled: false, vatRateBp: null },
     ])
     expect(
       await card('Add-ons').findByRole('button', { name: /^Ručník At reception only CZK\s?30/ }),
@@ -197,9 +197,31 @@ describe('the add-ons', () => {
     expect(await screen.findByText('Zapůjčení rakety is saved.')).toBeInTheDocument()
     await dialogClosed()
     expect(store.writes('PATCH', `/api/catalogue/add-ons/${RACKET}`)).toEqual([
-      { name: 'Zapůjčení rakety', priceMinor: 5000, unit: 'per_hour', onlineEnabled: true },
+      { name: 'Zapůjčení rakety', priceMinor: 5000, unit: 'per_hour', onlineEnabled: true, vatRateBp: null },
     ])
     expect(await card('Add-ons').findByText('Online and at reception · per hour')).toBeInTheDocument()
+  })
+
+  it('takes the rate of the price list by default and saves a chosen one with the dialog', async () => {
+    const { user, store } = await renderResources()
+
+    await user.click(await card('Add-ons').findByRole('button', { name: /^Zapůjčení rakety/ }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit add-on · Squash' }))
+    const rate = dialog.getByRole('button', { name: /^VAT rate/ })
+    expect(rate).toHaveTextContent('As the price list')
+
+    await user.click(rate)
+    expect(await screen.findByRole('option', { name: '12%' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '21%' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '0%' })).toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: '21%' }))
+    expect(store.writes('PATCH', `/api/catalogue/add-ons/${RACKET}`)).toEqual([])
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await dialogClosed()
+    expect(store.writes('PATCH', `/api/catalogue/add-ons/${RACKET}`)).toEqual([
+      expect.objectContaining({ vatRateBp: 2100 }),
+    ])
   })
 
   it('maps a taken add-on name to the name field', async () => {

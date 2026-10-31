@@ -16,6 +16,7 @@ import {
   ADMIN_AUDIT_LOG_ROUTE,
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
+  ADMIN_COMPANY_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
   CHECK_IN_ROUTE,
@@ -46,6 +47,7 @@ describe('StaffLayout', () => {
     expect(screen.getByRole('link', { name: 'Customer groups' })).toHaveAttribute('href', ADMIN_CUSTOMER_GROUPS_ROUTE)
     expect(screen.getByRole('link', { name: 'Booking rules' })).toHaveAttribute('href', ADMIN_BOOKING_RULES_ROUTE)
     expect(screen.getByRole('link', { name: 'Benefit cards' })).toHaveAttribute('href', ADMIN_BENEFIT_CARDS_ROUTE)
+    expect(screen.getByRole('link', { name: 'Company and payments' })).toHaveAttribute('href', ADMIN_COMPANY_ROUTE)
     await signOutAndExpectCleared(user, auth, queryClient)
   })
 

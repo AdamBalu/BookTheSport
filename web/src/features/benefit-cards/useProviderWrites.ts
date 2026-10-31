@@ -12,9 +12,8 @@ import {
   getCalendarGetDayQueryKey,
   getCalendarGetWeekQueryKey,
 } from 'src/api/endpoints/reception-calendar/reception-calendar'
-import { apiErrorCode, errorMessageKey, isTransientError } from 'src/utils/apiError'
-
-import { RefusedValue } from './refusedValue'
+import { describeSaveError } from 'src/components/fieldSave/describeSaveError'
+import { apiErrorCode } from 'src/utils/apiError'
 
 import type { BenefitProviderDto, BenefitProvidersDto, UpdateBenefitProviderDto } from 'src/api/model'
 import type { FieldSaveError } from 'src/components/fieldSave/fieldSave'
@@ -56,16 +55,10 @@ export const useProviderWrites = (providerId: string) => {
     update: (data: UpdateBenefitProviderDto) => update.mutateAsync({ providerId, data }),
     setCoverage: (activityId: string, minutesPerCard: number | null) =>
       coverage.mutateAsync({ providerId, activityId, data: { minutesPerCard } }),
-    // The X of a failed save: a network or server failure is tried again; what the client or the api refused returns
-    // to its field with its copy.
-    describe: (error: unknown): FieldSaveError => {
-      if (error instanceof RefusedValue) return { message: t(error.message), action: 'fix' }
-      if (apiErrorCode(error) === 'BENEFIT_NEEDS_CHECK_IN') {
-        return { message: t('benefitCards.provider.needsCheckIn'), action: 'fix' }
-      }
-      if (isTransientError(error)) return { message: t('components.fieldSave.failed'), action: 'retry' }
-      return { message: t(errorMessageKey(error)), action: 'fix' }
-    },
+    describe: (error: unknown): FieldSaveError =>
+      apiErrorCode(error) === 'BENEFIT_NEEDS_CHECK_IN'
+        ? { message: t('benefitCards.provider.needsCheckIn'), action: 'fix' }
+        : describeSaveError(t, error),
   }
 }
 export type ProviderWrites = ReturnType<typeof useProviderWrites>

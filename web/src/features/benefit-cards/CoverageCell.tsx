@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { AutosaveCell } from 'src/components/form/AutosaveCell'
+
 import { CellRow } from './BenefitCardsView.styles'
 import { coverageSchema } from './provider.schema'
-import { ProviderCell } from './ProviderCell'
 
 import type { ProviderWrites } from './useProviderWrites'
 import type { BenefitActivityDto } from 'src/api/model'
@@ -19,7 +20,7 @@ export const CoverageCell = ({ activity, minutes, writes }: CoverageCellProps) =
       <Typography variant="subtitle1" color={minutes === null ? 'textSecondary' : undefined}>
         {activity.name}
       </Typography>
-      <ProviderCell
+      <AutosaveCell
         label={t('benefitCards.coverage.label', { activity: activity.name })}
         initial={format(minutes)}
         schema={coverageSchema}

@@ -14,20 +14,10 @@ import type {
 
 const SEPARATOR = ' · '
 const MINUTES_PER_DAY = 1440
-const BP_PER_WHOLE = 10_000
-
 // One page holds every list of a sport and every group (the api: 30 open lists per sport, 20 groups; ADR-0022).
 export const PAGE_SIZE = 200
 export const GROUP_LIST = { includeArchived: true, pageSize: PAGE_SIZE }
 export const CATALOGUE_LIST = { includeArchived: true, pageSize: PAGE_SIZE }
-
-// The curated VAT rates of the centre currency (api `vat-rates.ts`, D7); no rate is preselected.
-const VAT_RATES_BP: Record<string, readonly number[]> = { CZK: [2100, 1200, 0], EUR: [2300, 1900, 500, 0] }
-
-export const vatRatesOf = (currency: string) => VAT_RATES_BP[currency] ?? []
-
-export const formatVatRate = (rateBp: number, locale: string) =>
-  new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(rateBp / BP_PER_WHOLE)
 
 // The badge of the list on screen: a draft (or a published list being edited) with unsaved changes says so.
 export type ListState = 'draft' | 'dirty' | 'published' | 'archived'

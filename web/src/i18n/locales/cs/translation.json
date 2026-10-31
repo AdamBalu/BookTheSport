@@ -24,7 +24,8 @@
     "supportAccess": "Přístup podpory",
     "auditLog": "Audit log",
     "calendar": "Kalendář",
-    "checkIn": "Check-in"
+    "checkIn": "Check-in",
+    "company": "Firma a platby"
   },
   "languages": {
     "cs": "Čeština",
@@ -876,7 +877,16 @@
       "created": "Doplněk {{name}} je přidaný.",
       "saved": "Doplněk {{name}} je uložený.",
       "archived": "Doplněk {{name}} je archivovaný.",
-      "restored": "Doplněk {{name}} je obnovený."
+      "restored": "Doplněk {{name}} je obnovený.",
+      "vat": "Sazba DPH",
+      "vatFromPriceList": "Podle ceníku"
+    },
+    "payment": {
+      "title": "Platba",
+      "online": "Platba online",
+      "withGateway": "Zákazník může zaplatit kartou přes Comgate.",
+      "atDesk": "Zákazník zaplatí na recepci.",
+      "noGateway": "Bude se nabízet po připojení brány ve Firmě a platbách."
     }
   },
   "platform": {
@@ -1577,6 +1587,106 @@
       "loading": "Načítám přehled…",
       "loadError": "Přehled se nepodařilo načíst",
       "retry": "Zkusit znovu"
+    }
+  },
+  "company": {
+    "title": "Firma a platby",
+    "caption": "Údaje na dokladech a platební brána",
+    "loadError": "Firemní údaje se nepodařilo načíst.",
+    "incomplete": "Doplňte {{fields}}. Bez nich nejde přijímat platby ani vystavovat doklady.",
+    "incompleteOne": "Doplňte {{fields}}. Bez toho nejde přijímat platby ani vystavovat doklady.",
+    "missing": {
+      "legalName": "obchodní název",
+      "ico": "IČO",
+      "address": "sídlo"
+    },
+    "details": {
+      "title": "Firemní údaje",
+      "legalName": "Obchodní název",
+      "legalNameRequired": "Doplňte obchodní název.",
+      "ico": "IČO",
+      "icoInvalid": "IČO má 8 číslic.",
+      "dic": "DIČ",
+      "dicInvalid": "DIČ je kód země a 8 až 12 číslic, třeba CZ12345678.",
+      "street": "Ulice a číslo",
+      "streetRequired": "Doplňte ulici a číslo.",
+      "streetFirst": "Nejdřív doplňte ulici a číslo.",
+      "city": "PSČ a město",
+      "country": "Země",
+      "countries": {
+        "CZ": "Česko",
+        "SK": "Slovensko"
+      }
+    },
+    "vat": {
+      "title": "Plátce DPH",
+      "captionPayer": "Ceny jsou včetně DPH · měna {{currency}}",
+      "captionNonPayer": "Měna {{currency}}",
+      "sport": "Sportovní služby",
+      "goods": "Doplňky a zboží",
+      "rates": "Sazby",
+      "perList": "Sazbu jednotlivého ceníku zvolíte v Cenících."
+    },
+    "series": {
+      "title": "Číselné řady",
+      "receipt": "Doklady o platbě",
+      "invoice": "Faktury",
+      "credit_note": "Opravné doklady",
+      "next": "Další: {{number}}",
+      "pattern": "{{series}}: řada",
+      "number": "{{series}}: další číslo",
+      "numberInvalid": "Zadejte celé číslo od 1."
+    },
+    "gateway": {
+      "title": "Platební brána Comgate",
+      "disconnected": "Nepřipojeno",
+      "testMode": "Testovací režim",
+      "liveMode": "Ostrý provoz",
+      "noGateway": "Bez brány zákazníci online nezaplatí.",
+      "afterCompany": "Připojit ji půjde po doplnění firemních údajů.",
+      "connect": "Připojit Comgate",
+      "merchantId": "Merchant ID",
+      "secret": "Tajný klíč",
+      "secretChanged": "změněn {{date}}",
+      "mode": "Režim",
+      "liveNotAllowed": "Ostrý provoz zatím není povolen",
+      "toLive": "Přepnout na ostrý provoz",
+      "toTest": "Přepnout na test",
+      "changeKeys": "Změnit klíče",
+      "disconnect": "Odpojit",
+      "disconnectDialog": {
+        "title": "Odpojit Comgate?",
+        "body": "Platba online se přestane nabízet. Platby a vrácení, které už běží, doběhnou.",
+        "done": "Odpojeno"
+      },
+      "credentials": {
+        "changeTitle": "Změnit klíče Comgate",
+        "connectTitle": "Připojit Comgate",
+        "caption": "Najdete je v portálu Comgate. Uložíme je šifrovaně a zpět už se nezobrazí. Ověříme je hned.",
+        "submit": "Ověřit a uložit",
+        "verifying": "Ověřujeme…",
+        "saved": "Klíče jsou ověřené a uložené.",
+        "merchantIdInvalid": "Zadejte Merchant ID z portálu Comgate.",
+        "secretRequired": "Zadejte tajný klíč."
+      }
+    },
+    "setup": {
+      "title": "Nastavení v portálu Comgate",
+      "caption": "Tyto údaje zadejte v portálu Comgate. Bez nich platby online nefungují.",
+      "notifyUrl": "Adresa pro oznámení o platbách",
+      "serverIp": "IP adresa našeho serveru",
+      "copy": "Kopírovat: {{label}}",
+      "copied": "Zkopírováno: {{label}}"
+    },
+    "methods": {
+      "title": "Nabízené platební metody",
+      "afterConnect": "Ukážou se po připojení brány.",
+      "verifyAgain": "Ověřit znovu",
+      "caption": "Metody určuje nastavení v portálu Comgate. Tady je jen čteme.",
+      "card": "Platební karty",
+      "googlePay": "Google Pay",
+      "applePay": "Apple Pay",
+      "bank": "Bankovní převod"
     }
   },
   "bookingRules": {
