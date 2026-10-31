@@ -1,7 +1,7 @@
 import { Card } from '@mui/material'
 import { styled, type Theme } from '@mui/material/styles'
 
-import { layout, px } from 'src/app/theme'
+import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { StaggerGroup } from 'src/components/motion/StaggerGroup'
 import { TapCardLink } from 'src/components/TapCardLink'
@@ -10,7 +10,7 @@ import { desktopUp, tabletUp, wideUp } from './publicHome.media'
 
 const { publicHome, space } = mockupTokens
 
-const muted = { shouldForwardProp: (prop: string) => prop !== 'muted' }
+const muted = { shouldForwardProp: (prop: string) => prop !== 'muted' && prop !== 'roomy' }
 
 // Mockup .ph-booking: "Rezervovat" and the tiles, a gap under the description from 1280 px.
 export const Section = styled('section')(({ theme }) => ({
@@ -34,33 +34,35 @@ export const Tiles = styled(StaggerGroup)(({ theme }) => ({
   gap: theme.spacing(layout.gap),
   gridTemplateColumns: 'minmax(0, 1fr)',
   [tabletUp]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-  [desktopUp]: { gap: theme.spacing(layout.section) },
+  [desktopUp]: { flex: '1 1 auto', gap: theme.spacing(layout.section) },
 }))
 
 // Mockup .ph-sport: the icon, the name with its courts over today's availability, and the chevron; taller per size.
 const tileLayout = (theme: Theme) =>
   ({
     display: 'grid',
-    gridTemplateColumns: `${px(publicHome.tileIcon)} minmax(0, 1fr) auto`,
+    gridTemplateColumns: 'auto minmax(0, 1fr) auto',
     alignItems: 'center',
     columnGap: theme.spacing(layout.card),
     minHeight: publicHome.tileHeight,
     [desktopUp]: {
-      gridTemplateColumns: `${px(publicHome.tileIconDesktop)} minmax(0, 1fr) auto`,
       minHeight: publicHome.tileHeightDesktop,
       padding: theme.spacing(10),
     },
     [wideUp]: {
-      gridTemplateColumns: `${px(publicHome.tileIconWide)} minmax(0, 1fr) auto`,
       minHeight: publicHome.tileHeightWide,
       padding: theme.spacing(12),
     },
   }) as const
 
-export const Tile = styled(TapCardLink)(({ theme }) => ({
-  ...tileLayout(theme),
-  '& > svg': { color: theme.vars.palette.text.secondary },
-}))
+// The odd count's last tile takes the whole row, so no half row stays empty; one sport is that tile alone.
+export const Tile = styled(TapCardLink, { shouldForwardProp: (prop) => prop !== 'wide' })<{ wide: boolean }>(
+  ({ theme, wide }) => ({
+    ...tileLayout(theme),
+    ...(wide && { gridColumn: '1 / -1' }),
+    '& > svg': { color: theme.vars.palette.text.secondary },
+  }),
+)
 
 export const SkeletonTile = styled(Card)(({ theme }) => tileLayout(theme))
 
@@ -76,11 +78,25 @@ const iconBox = {
   },
 } as const
 
+// One or two sports fill the height beside the photo, so their tiles carry a larger icon.
+const roomyIconBox = {
+  [desktopUp]: { width: publicHome.tileIconRoomy, height: publicHome.tileIconRoomy },
+  [wideUp]: {
+    width: publicHome.tileIconRoomyWide,
+    height: publicHome.tileIconRoomyWide,
+    borderRadius: publicHome.tileIconRadiusWide,
+  },
+  '& > svg': {
+    [desktopUp]: { fontSize: publicHome.tileGlyphRoomy },
+    [wideUp]: { fontSize: publicHome.tileGlyphRoomyWide },
+  },
+} as const
+
 // Mockup .ph-ico: the accent on its tint; muted (.off) when the sport is full or closed today.
 export const TileIcon = styled(
   'span',
   muted,
-)<{ muted: boolean }>(({ theme, muted: off }) => ({
+)<{ muted: boolean; roomy: boolean }>(({ theme, muted: off, roomy }) => ({
   ...iconBox,
   display: 'flex',
   alignItems: 'center',
@@ -88,6 +104,7 @@ export const TileIcon = styled(
   backgroundColor: off ? theme.vars.palette.stripe : theme.vars.palette.accentTint,
   color: off ? theme.vars.palette.text.secondary : theme.vars.palette.accentStrong,
   '& > svg': { fontSize: publicHome.tileGlyph, [wideUp]: { fontSize: publicHome.tileGlyphWide } },
+  ...(roomy && roomyIconBox),
 }))
 
 export const SkeletonIcon = styled('span')({ ...iconBox, display: 'flex', '& > *': { borderRadius: 'inherit' } })

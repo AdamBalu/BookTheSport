@@ -38,7 +38,8 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] The home page puts booking first. Check:
   - the centre's name and tagline, then "Rezervovat" with one tile per sport: "6 kurtů" and "● Dnes N volných", or a muted "Dnes plno" / "Dnes zavřeno";
   - a whole tile, a muted one too, opens that sport's picker;
-  - on a phone the photo comes after the tiles; on a wide screen it sits beside them;
+  - on a phone the photo comes after the tiles; on a wide screen it sits beside them and ends on the same line, up to 660 px tall;
+  - an odd number of sports leaves no half row empty: the last tile takes the whole row;
   - on a very wide screen (2560 px) the page stops at the calendar's width and is centred, while the top bar stays full width.
 - [ ] Photos: the "1 / 3" counter and the arrows in the corner move the photos, and the press effect is subtle.
 - [ ] One info card holds hours, address and contact (three columns on a wide screen). "Celý týden" opens with an animation, and "Navigovat" beside the map thumbnail opens directions.

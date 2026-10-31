@@ -6,6 +6,7 @@ import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { ActivityCards } from './ActivityCards'
+import { activityTileLayout } from './activityTile.layout'
 
 describe('ActivityCards', () => {
   it("links each bookable activity to its picker with its courts and today's free count (H1)", async () => {
@@ -36,5 +37,20 @@ describe('ActivityCards', () => {
     expect(await screen.findByRole('status', { name: 'Loading sports…' })).toHaveAttribute('aria-busy', 'true')
     await screen.findByText(() => true).catch(() => null)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+})
+
+describe('activityTileLayout', () => {
+  it.each([
+    [1, [true], true],
+    [2, [false, false], true],
+    [3, [false, false, true], false],
+    [6, [false, false, false, false, false, false], false],
+    [7, [false, false, false, false, false, false, true], false],
+  ])('leaves no half row empty with %i sports', (count, wide, roomy) => {
+    const tiles = Array.from({ length: count }, (_, index) => activityTileLayout(index, count))
+
+    expect(tiles.map((tile) => tile.wide)).toEqual(wide)
+    expect(tiles.every((tile) => tile.roomy === roomy)).toBe(true)
   })
 })

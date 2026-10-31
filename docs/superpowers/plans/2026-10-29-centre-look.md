@@ -239,6 +239,7 @@ _Implementers append Design decisions / Deviations / Tradeoffs / Open questions 
 - W5: the text dialog's "Zrušit" is the shared `AppDialog` secondary button (the mockup draws a text button), as in every other dialog of the app.
 - W3 owner review (desktop): the details row is two columns (address card, contacts) until the opening-hours card exists, instead of the mockup's three with an empty one; the photo box shows one photo at a time without a native scrollbar, with previous/next buttons (44 px, disabled at the ends) and dots when there is more than one photo (approved strip, design §1).
 - W2 review M6: the "Veřejné údaje centra" row links to `/admin/look/details`, which W5 (68e4bee) now serves. The look editor's file input now uses W5's promoted `components/form/HiddenFileInput`.
+- Owner request (2026-10-31), no redraw of `screen-public-home`: from 1280 px one or two sports fill the height beside the photo with a larger icon, an odd count's last tile takes the whole row, and from about nine sports the photo stops at 660 px at the top of the band; 4 and 6 sports are unchanged.
 
 ### Tradeoffs
 

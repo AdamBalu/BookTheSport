@@ -17,6 +17,7 @@ import {
   TileText,
   TileTop,
 } from './ActivityCards.styles'
+import { activityTileLayout } from './activityTile.layout'
 import { ActivityTilesSkeleton } from './ActivityTilesSkeleton'
 
 import type { BookingActivityDto } from 'src/api/model'
@@ -36,17 +37,19 @@ export const ActivityCards = () => {
       <Heading id={headingId}>{t('publicHome.activities.title')}</Heading>
       {activities.data ? (
         <Tiles>
-          {activities.data.map((activity) => {
+          {activities.data.map((activity, index, all) => {
             const off = activity.today.state !== 'free'
             const infoId = `${headingId}-${activity.id}`
+            const { wide, roomy } = activityTileLayout(index, all.length)
             return (
               <Tile
                 key={activity.id}
+                wide={wide}
                 to={pickerPath(activity.id)}
                 aria-label={t('publicHome.activities.book', { name: activity.name })}
                 aria-describedby={infoId}
               >
-                <TileIcon muted={off}>
+                <TileIcon muted={off} roomy={roomy}>
                   <CourtIcon />
                 </TileIcon>
                 <TileText id={infoId}>

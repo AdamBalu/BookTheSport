@@ -9,7 +9,7 @@ import { desktopUp, tabletUp } from './publicHome.media'
 const { publicHome, space } = mockupTokens
 
 // Mockup .ph-photo: one photo at a time, 200 px on the phone, 280 px on a tablet; from 1280 px it spans the booking
-// column's height, at least 360 px.
+// column's height, 360 to 660 px, and stays at the top beside a longer list of sports.
 export const PhotoBox = styled('div')(({ theme }) => ({
   gridArea: 'photos',
   position: 'relative',
@@ -18,7 +18,7 @@ export const PhotoBox = styled('div')(({ theme }) => ({
   overflow: 'hidden',
   backgroundColor: theme.vars.palette.stripe,
   [tabletUp]: { height: publicHome.photoTablet },
-  [desktopUp]: { height: 'auto', minHeight: publicHome.photoDesktopMin },
+  [desktopUp]: { height: 'auto', minHeight: publicHome.photoDesktopMin, maxHeight: publicHome.photoDesktopMax },
 }))
 
 // Scroll-snap for touch and trackpads, without a native scrollbar cutting the photo.
