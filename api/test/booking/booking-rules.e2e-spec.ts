@@ -202,7 +202,6 @@ describe('BookingRulesController', () => {
         data: { payLaterAllowed: false, maxCourtsAtOnce: null, archivedAt: null },
       })
       await tx.customerProfile.updateMany({ where: { centreId }, data: { trustedPayLater: false } })
-      await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihLimited }, data: { deletedAt: null } })
       await tx.auditLogEntry.deleteMany({ where: { centreId } })
     })
   })
@@ -222,9 +221,9 @@ describe('BookingRulesController', () => {
       await onJih(async (tx) => {
         await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihTrusted }, data: { trustedPayLater: true } })
         // A deleted profile keeps its trust flag but is not counted.
-        await tx.customerProfile.update({
-          where: { id: PEOPLE_IDS.jihLimited },
-          data: { trustedPayLater: true, deletedAt: new Date() },
+        const at = new Date()
+        await tx.customerProfile.create({
+          data: { centreId: CENTRE_IDS.jih, language: 'cs', trustedPayLater: true, deletedAt: at, anonymisedAt: at },
         })
         // An archived activity keeps its flag for a restore, but is not listed.
         await tx.activity.update({ where: { id: ACT.padel }, data: { payLaterAllowed: true, archivedAt: new Date() } })

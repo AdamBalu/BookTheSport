@@ -57,8 +57,21 @@ export class BookingEligibilityService {
     return { reason: BookingBlockReasonEnum.LIMIT, strikes, depositMinor: rule.depositMinor }
   }
 
-  /** `blockOf` as the 409 a hold or a confirmation answers. */
+  /**
+   * `blockOf` as the 409 a hold or a confirmation answers. The profile is re-read first: the caller's own read came before
+   * the hold's row lock, so an erasure that held the lock may have anonymised it since (customer-data-gdpr design §5.5).
+   */
   async assertCanBook(tx: TenantTx, profileId: string, now: Date): Promise<void> {
+    const { anonymisedAt } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { anonymisedAt: true },
+    })
+    if (anonymisedAt !== null)
+      throw new AppException(
+        HttpStatus.NOT_FOUND,
+        ErrorCodeEnum.PROFILE_NOT_FOUND,
+        'You have no profile at this centre yet.',
+      )
     const block = await this.blockOf(tx, profileId, now)
     if (block === null) return
     if (block.reason === BookingBlockReasonEnum.STAFF_BLOCK)

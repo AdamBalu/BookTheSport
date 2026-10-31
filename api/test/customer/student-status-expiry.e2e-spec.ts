@@ -9,6 +9,7 @@ import { CustomerCronModule } from '../../src/customer/cron/customer-cron.module
 import { StudentStatusExpiryTask } from '../../src/customer/cron/student-status-expiry.task'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestTaskContext } from '../create-app'
+import { anonymisedColumns } from '../utils/anonymised.utils'
 import { inCentre } from '../utils/centre.utils'
 
 const JIH = CENTRE_IDS.jih
@@ -107,7 +108,7 @@ describe('StudentStatusExpiryTask', () => {
         await tx.customerGroupMembership.deleteMany({ where: { centreId } })
         await tx.customerProfile.updateMany({
           where: { id: { in: [JANA, WALK_IN] } },
-          data: { mergedIntoId: null, mergedAt: null, deletedAt: null },
+          data: { mergedIntoId: null, mergedAt: null },
         })
       })
   })
@@ -223,8 +224,13 @@ describe('StudentStatusExpiryTask', () => {
     })
 
     it('a deleted profile gets nothing', async () => {
-      await member(D14, { profileId: WALK_IN })
-      await inCentre(db, JIH, (tx) => tx.customerProfile.update({ where: { id: WALK_IN }, data: { deletedAt: NOW } }))
+      const gone = await inCentre(db, JIH, (tx) =>
+        tx.customerProfile.create({
+          data: { centreId: JIH, language: 'cs', ...anonymisedColumns(NOW) },
+          select: { id: true },
+        }),
+      )
+      await member(D14, { profileId: gone.id })
 
       await task.run(NOW)
 

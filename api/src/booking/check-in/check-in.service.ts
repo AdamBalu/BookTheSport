@@ -124,7 +124,9 @@ export class CheckInService {
   /**
    * The one write path of the desk and the kiosk (§5.5): the given bookings of one order, which share a booker, become
    * `checked_in`, each with its attendance and its event. The shared profile lock comes before the participants are
-   * read, so attendance never lands on a person being merged away. The caller checked the rules and evaluated `findings`.
+   * read, so attendance never lands on a person being merged away. An anonymised booker does not refuse (customer-data-gdpr
+   * design §2.2): a benefit booking left unresolved must still reach the provider's statement. The caller checked the
+   * rules and evaluated `findings`.
    */
   async checkInCore(
     tx: TenantTx,
@@ -136,7 +138,7 @@ export class CheckInService {
     const [first] = rows
     if (first === undefined) return
     const timezone = this.timezone()
-    await this.profileLock.share(tx, first.bookerProfileId)
+    await this.profileLock.share(tx, first.bookerProfileId, { allowAnonymised: true })
     const participants = await tx.bookingParticipant.findMany({
       where: { bookingId: { in: rows.map((row) => row.id) } },
       select: { bookingId: true, personId: true },

@@ -386,6 +386,10 @@ model UserAccount {
   email            String               @unique
   firstName        String?              @map("first_name")
   lastName         String?              @map("last_name")
+  /// GDPR-4 (customer-data-gdpr design §2.4): from here on `app_sync_user_account` refuses this subject. Hand-SQL CHECK identity_user_account_erasure.
+  erasureRequestedAt DateTime?            @map("erasure_requested_at") @db.Timestamptz(3)
+  /// GDPR-4: the Keycloak user is gone; `app_account_erasure` removes the row 24 h later, or keeps it as a nameless anchor.
+  erasedAt         DateTime?            @map("erased_at") @db.Timestamptz(3)
   staffMemberships StaffMember[]
   customerProfiles CustomerProfile[]
   auditLogEntries  AuditLogEntry[]
@@ -468,6 +472,10 @@ model CustomerProfile {
   blockedAt            DateTime?                    @map("blocked_at") @db.Timestamptz(3)
   blockReason          String?                      @map("block_reason")
   blockedByStaffId     String?                      @map("blocked_by_staff_id") @db.Uuid
+  /// GDPR-2 (customer-data-gdpr design §2.6): the last sign-in here, or the source's last visit; bookings are not mirrored.
+  lastActivityAt       DateTime?                    @map("last_activity_at") @db.Timestamptz(3)
+  /// GDPR-1: set with deletedAt, contacts and links null. Hand-SQL CHECK customer_profile_anonymised.
+  anonymisedAt         DateTime?                    @map("anonymised_at") @db.Timestamptz(3)
   centre               Centre                       @relation(fields: [centreId], references: [id], onDelete: Restrict)
   userAccount          UserAccount?                 @relation(fields: [userAccountId], references: [id], onDelete: SetNull)
   mergedInto           CustomerProfile?             @relation("ProfileMerge", fields: [centreId, mergedIntoId], references: [centreId, id], onDelete: Restrict)
@@ -1332,6 +1340,8 @@ model CentreSettings {
   selfCheckInEnabled     Boolean     @default(false) @map("self_check_in_enabled")
   /// NOT-1: hours before the start; 0 = no reminders. Hand-SQL CHECK centre_settings_reminder_lead.
   reminderLeadHours      Int         @default(24) @map("reminder_lead_hours")
+  /// GDPR-2: months of inactivity before the job anonymises a profile. Hand-SQL CHECK centre_settings_anonymise_range.
+  anonymiseAfterMonths   Int         @default(36) @map("anonymise_after_months")
   centre                 Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)

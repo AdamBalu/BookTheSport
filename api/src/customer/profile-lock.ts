@@ -13,6 +13,11 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 /** A profile that is not merged, read after its shared lock was granted. */
 export type LiveProfile = CustomerProfile & { mergedIntoId: null }
 
+interface ShareOptions {
+  /** Only check-in: a benefit booking must stay resolvable after its booker was anonymised (customer-data-gdpr §2.2). */
+  allowAnonymised?: boolean
+}
+
 /** A uuid's text in one case: `ParseUUIDPipe` accepts upper case, and an upper-case id must lock the same key. */
 const lockKey = (profileId: string) => `customer:${profileId.toLowerCase()}`
 /** The distinct ids in the one order every caller locks them in (lower case, sorted), so no two callers cross. */
@@ -37,11 +42,11 @@ export class CustomerProfileLock {
 
   /**
    * The shared lock, then the profile as it is now: gone or foreign → 404 (P2025 through the global filter); merged →
-   * 409 `CUSTOMER_MERGED` with the survivor's id.
+   * 409 `CUSTOMER_MERGED` with the survivor's id; anonymised → 409 `CUSTOMER_ANONYMISED`.
    */
-  async share(tx: TenantTx, profileId: string): Promise<LiveProfile> {
+  async share(tx: TenantTx, profileId: string, options: ShareOptions = {}): Promise<LiveProfile> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey(profileId)}, 0))`
-    return this.readLive(tx, profileId)
+    return this.readLive(tx, profileId, options)
   }
 
   /**
@@ -58,7 +63,7 @@ export class CustomerProfileLock {
     return profiles
   }
 
-  private async readLive(tx: TenantTx, profileId: string): Promise<LiveProfile> {
+  private async readLive(tx: TenantTx, profileId: string, options: ShareOptions = {}): Promise<LiveProfile> {
     const profile = await tx.customerProfile.findUniqueOrThrow({ where: { id: profileId } })
     if (profile.mergedIntoId !== null) {
       throw new AppException(
@@ -67,6 +72,9 @@ export class CustomerProfileLock {
         'This customer was merged into another profile.',
         [profile.mergedIntoId],
       )
+    }
+    if (profile.anonymisedAt !== null && options.allowAnonymised !== true) {
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CUSTOMER_ANONYMISED, 'This customer was anonymised.')
     }
     return { ...profile, mergedIntoId: null }
   }

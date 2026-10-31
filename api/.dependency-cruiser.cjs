@@ -68,10 +68,54 @@ module.exports = {
     {
       name: 'keycloak-admin-only-from-staff',
       comment:
-        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror has its own, narrower rule below.',
+        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror and customer data have their own, narrower rules below.',
       severity: 'error',
-      from: { path: '^src/', pathNot: '^src/(staff|identity|apis/keycloak-admin)/' },
+      from: { path: '^src/', pathNot: '^src/(staff|identity|customer-data|apis/keycloak-admin)/' },
       to: { path: '^src/apis/keycloak-admin/' },
+    },
+    {
+      name: 'customer-data-deletes-keycloak-users-only',
+      comment:
+        'customer-data-gdpr design §8 (ADR draft C): customer data reaches Keycloak only through the user eraser and the read-only reader (their module and DTO types too), never the admin service.',
+      severity: 'error',
+      from: { path: '^src/customer-data/' },
+      to: {
+        path: '^src/apis/keycloak-admin/',
+        pathNot:
+          '^src/apis/keycloak-admin/(keycloak-user\\.eraser|keycloak-user\\.reader|keycloak-admin\\.dto|keycloak-admin\\.module)\\.ts$',
+      },
+    },
+    {
+      name: 'customer-data-public-surface',
+      comment:
+        'customer-data-gdpr design §8: outside src/customer-data/ only the steps port and the module are reachable; the app module, the cron entries and the platform (restore, the hourly task) reach what they need.',
+      severity: 'error',
+      from: { path: '^src/(?!customer-data/|app\\.module\\.ts$|cron/|platform/)' },
+      to: { path: '^src/customer-data/(?!(personal-data\\.port|customer-data\\.module)\\.ts$)' },
+    },
+    {
+      name: 'personal-data-steps-inject-nothing',
+      comment:
+        'customer-data-gdpr design §7.1 (as merge-steps-inject-nothing): a personal-data step injects nothing, the transaction is an argument, so the binding module imports its class file only and no module cycle forms.',
+      severity: 'error',
+      from: { path: '^src/(booking/personal-data|customer-data/steps)/' },
+      to: { path: '^node_modules/@nestjs/' },
+    },
+    {
+      name: 'personal-data-map-pure',
+      comment:
+        'customer-data-gdpr design §2.1, §8: PERSONAL_DATA_MAP is plain data the catalog spec reads; it imports nothing of the app, the client or the frameworks.',
+      severity: 'error',
+      from: { path: '^src/customer-data/personal-data-map\\.ts$' },
+      to: { path: '^(src/|generated|node_modules/@nestjs|node_modules/@prisma)' },
+    },
+    {
+      name: 'booking-personal-data-step-binding',
+      comment:
+        'customer-data-gdpr design §7.1, §8 (as booking-merge-step-binding): the booking step is listed in the one fixed PERSONAL_DATA_STEPS array of personal-data-steps.module.ts, which imports its class file only.',
+      severity: 'error',
+      from: { path: '^src/(?!booking/|customer-data/personal-data-steps\\.module\\.ts$)' },
+      to: { path: '^src/booking/personal-data/booking-personal-data\\.ts$' },
     },
     {
       name: 'identity-reads-keycloak-users-only',
@@ -267,11 +311,11 @@ module.exports = {
     {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8), the personal-data step (customer-data-gdpr design §8; only from its binding, booking-personal-data-step-binding) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|notifications/booking-mail\\.source)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
       },
     },
     {

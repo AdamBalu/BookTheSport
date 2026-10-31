@@ -385,7 +385,7 @@ describe('Tenancy invariants', () => {
       expect(grantees.map((g) => g.grantee)).toEqual(['bts_app', 'bts_platform'])
     })
 
-    it('app_sync_user_account is owned by bts_identity_writer, which may only read and upsert accounts', async () => {
+    it('app_sync_user_account is owned by bts_identity_writer, which may only read, upsert and delete accounts', async () => {
       const owners = await db.$queryRaw<{ owner: string; superuser: boolean; bypassRls: boolean; login: boolean }[]>`
         SELECT r.rolname::text AS owner, r.rolsuper AS superuser, r.rolbypassrls AS "bypassRls", r.rolcanlogin AS login
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles r ON r.oid = p.proowner
@@ -401,6 +401,7 @@ describe('Tenancy invariants', () => {
         WHERE has_table_privilege('bts_identity_writer', quote_ident(t.table_name), p.privilege)
         ORDER BY t.table_name, p.privilege`
       expect(grants).toEqual([
+        { table_name: 'identity_user_account', privilege: 'DELETE' }, // app_account_erasure's remove (GDPR-4)
         { table_name: 'identity_user_account', privilege: 'INSERT' },
         { table_name: 'identity_user_account', privilege: 'SELECT' },
         { table_name: 'identity_user_account', privilege: 'UPDATE' },

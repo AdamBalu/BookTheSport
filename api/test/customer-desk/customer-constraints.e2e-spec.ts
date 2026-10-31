@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
 
+import { Prisma } from '../../generated/prisma'
 import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
@@ -174,6 +175,49 @@ describe('Customer constraints (customers)', () => {
       )
       const { id } = await inJih((tx) => deskProfile(tx, {}))
       await inJih(merge(id, { mergedIntoId: PEOPLE_IDS.walkIn, mergedAt: at }))
+    })
+
+    it('customer_profile_anonymised: anonymisedAt with deletedAt, every contact and link null', async () => {
+      const at = new Date()
+      const update = (id: string, data: Prisma.CustomerProfileUncheckedUpdateInput) => (tx: OwnerTx) =>
+        tx.customerProfile.update({ where: { id }, data })
+      const { id } = await inJih((tx) => deskProfile(tx, { email: 'anonymised-check@example.com' }))
+      const rejected = 'customer_profile_anonymised'
+      await expectRejected(update(id, { anonymisedAt: at }), rejected)
+      await expectRejected(update(id, { deletedAt: at }), rejected)
+      await expectRejected(update(id, { anonymisedAt: at, deletedAt: at }), rejected) // the e-mail is still there
+      await inJih(update(id, { emailNormalized: null, phoneE164: '+420777000111' }))
+      await expectRejected(update(id, { anonymisedAt: at, deletedAt: at }), rejected)
+      await inJih(update(id, { phoneE164: null, phoneRaw: '777 000 111' }))
+      await expectRejected(update(id, { anonymisedAt: at, deletedAt: at }), rejected)
+      await inJih(update(id, { phoneRaw: null, userAccountId: platformAdminId }))
+      await expectRejected(update(id, { anonymisedAt: at, deletedAt: at }), rejected)
+      await inJih(update(id, { userAccountId: null, blockedAt: at, blockReason: 'Důvod', blockedByStaffId: staffId }))
+      await expectRejected(update(id, { anonymisedAt: at, deletedAt: at }), rejected)
+      await inJih(update(id, { blockedAt: null, blockReason: null, blockedByStaffId: null }))
+      await inJih(update(id, { anonymisedAt: at, deletedAt: at }))
+      await expectRejected(update(id, { emailNormalized: 'back@example.com' }), rejected)
+      await expectRejected(update(id, { anonymisedAt: null }), rejected)
+    })
+
+    it('centre_settings_anonymise_range: 12 to 120 months, 36 by default', async () => {
+      const update = (anonymiseAfterMonths: number) => (tx: OwnerTx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data: { anonymiseAfterMonths } })
+      const settings = await inJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))
+      expect(settings.anonymiseAfterMonths).toBe(36)
+      await expectRejected(update(11), 'centre_settings_anonymise_range')
+      await expectRejected(update(121), 'centre_settings_anonymise_range')
+      await inJih(update(12))
+      await inJih(update(120))
+      await inJih(update(36))
+    })
+
+    it('identity_user_account_erasure: erasedAt only after erasureRequestedAt', async () => {
+      const id = await accountId('test-customer-dup')
+      await expectRejected(
+        (tx) => tx.userAccount.update({ where: { id }, data: { erasedAt: new Date() } }),
+        'identity_user_account_erasure',
+      )
     })
 
     it('customer_note_text: 1 to 500 characters', async () => {
@@ -463,7 +507,7 @@ describe('Customer constraints (customers)', () => {
       expect(await asApp(db, JIH, (tx) => search(tx, { names: ['severov'] }))).toEqual([])
       expect(await asApp(db, SEVER, (tx) => search(tx, { names: ['SEVEROV'] }))).toEqual([{ id: sever.id, total: 1n }])
       const everyone = await asApp(db, JIH, (tx) => search(tx, { limit: 100 }))
-      const live = await db.customerProfile.count({ where: { centreId: JIH, mergedIntoId: null } })
+      const live = await db.customerProfile.count({ where: { centreId: JIH, mergedIntoId: null, anonymisedAt: null } })
       expect(everyone).toHaveLength(live)
       expect(everyone.every((row) => row.total === BigInt(live))).toBe(true)
     })
@@ -528,7 +572,7 @@ describe('Customer constraints (customers)', () => {
 
     it('skips soft-deleted profiles, persons and group memberships', async () => {
       const gone = await inJih((tx) => deskProfile(tx, { first: 'Smazaná', last: 'Mazáková' }))
-      await db.$executeRaw`UPDATE customer_profile SET deleted_at = now() WHERE id = ${gone.id}::uuid`
+      await db.$executeRaw`UPDATE customer_profile SET deleted_at = now(), anonymised_at = now() WHERE id = ${gone.id}::uuid`
       const noPerson = await inJih((tx) => deskProfile(tx, { first: 'Bezosobá', last: 'Mazáková' }))
       await db.$executeRaw`UPDATE customer_person SET deleted_at = now() WHERE customer_profile_id = ${noPerson.id}::uuid`
       const member = await inJih((tx) => deskProfile(tx, { first: 'Členka', last: 'Mazáková' }))

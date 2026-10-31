@@ -19,7 +19,7 @@ const MIGRATIONS_DIR = join(__dirname, '..', 'prisma', 'migrations')
  */
 const PROVISION_ROLES =
   'CREATE ROLE bts_app NOLOGIN; CREATE ROLE bts_platform NOLOGIN BYPASSRLS; CREATE ROLE bts_identity_writer NOLOGIN; ' +
-  'CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS;'
+  'CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS; CREATE ROLE bts_customer_erasure NOLOGIN BYPASSRLS;'
 
 /** Applies every committed migration.sql in order — tests always run on the exact schema prod will get. */
 async function applyMigrations(db: PGlite): Promise<void> {

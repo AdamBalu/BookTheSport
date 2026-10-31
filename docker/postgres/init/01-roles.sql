@@ -14,3 +14,8 @@ CREATE ROLE bts_identity_writer NOLOGIN NOBYPASSRLS;
 -- both statements by hand, as the owner: migration 20261030134620_customers refuses to run without them.
 CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS;
 GRANT bts_customer_search TO CURRENT_USER;
+-- bts_customer_erasure: owner of the SECURITY DEFINER app_account_erasure_state and app_detach_customer_booking_events
+-- (customer-data-gdpr design §3.3); never logs in, holds column grants only. An older volume needs both statements by
+-- hand, as the owner: migration 20261031120000_customer_data refuses to run without them.
+CREATE ROLE bts_customer_erasure NOLOGIN BYPASSRLS;
+GRANT bts_customer_erasure TO CURRENT_USER;

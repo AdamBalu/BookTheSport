@@ -13,6 +13,8 @@ import { ExtendedPrismaClient } from '../prisma/prisma.client'
 type Tx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
 const UNIQUE_VIOLATION = '23505'
+/** What `app_sync_user_account` raises for a subject whose erasure was requested (customer-data-gdpr design §3.3). */
+const ERASURE_PENDING = 'BTS01'
 
 /**
  * The e-mail a mirror of a deleted Keycloak user is released to: unique per account, and never a real address (the
@@ -46,6 +48,9 @@ export type AccountStep = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>
 export const isAccountConflict = (err: unknown): boolean =>
   err instanceof AppException && err.code === ErrorCodeEnum.ACCOUNT_CONFLICT
 
+const isErasurePending = (err: unknown): boolean =>
+  err instanceof AppException && err.code === ErrorCodeEnum.ACCOUNT_ERASURE_PENDING
+
 /** The platform-level identity mirror (ADR-0018 draft): written only through `app_sync_user_account`. */
 @Injectable()
 export class UserAccountService {
@@ -56,7 +61,8 @@ export class UserAccountService {
 
   /**
    * Upserts the UserAccount of the token's subject (e-mail and name mirrored) and returns its id. A token without an
-   * e-mail is refused; an e-mail another subject holds answers 409 ACCOUNT_CONFLICT.
+   * e-mail is refused; an e-mail another subject holds answers 409 ACCOUNT_CONFLICT; a subject in erasure answers 409
+   * ACCOUNT_ERASURE_PENDING, so a still-valid token can neither re-create the mirror nor onboard again.
    */
   sync(tx: Tx, token: AuthenticatedUser): Promise<string> {
     const email = normalizeEmail(token.email)
@@ -85,11 +91,19 @@ export class UserAccountService {
       if (!row?.id) throw new Error('app_sync_user_account returned no account id.')
       return row.id
     } catch (err: unknown) {
-      if (rawQuerySqlState(err) === UNIQUE_VIOLATION) {
+      const sqlState = rawQuerySqlState(err)
+      if (sqlState === UNIQUE_VIOLATION) {
         throw new AppException(
           HttpStatus.CONFLICT,
           ErrorCodeEnum.ACCOUNT_CONFLICT,
           'Another account already uses this e-mail address.',
+        )
+      }
+      if (sqlState === ERASURE_PENDING) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCodeEnum.ACCOUNT_ERASURE_PENDING,
+          'This account is being deleted.',
         )
       }
       throw err
@@ -134,8 +148,9 @@ export class UserAccountService {
     try {
       await step((tx) => this.syncIdentity(tx, repair))
     } catch (err: unknown) {
-      // The holder's new e-mail is held by yet another stale mirror: one repair per request, never a chain.
-      if (isAccountConflict(err)) return false
+      // The holder's new e-mail is held by yet another stale mirror: one repair per request, never a chain. A holder in
+      // erasure gives its e-mail up through the erasure's own strip step, never here.
+      if (isAccountConflict(err) || isErasurePending(err)) return false
       throw err
     }
     this.logger.log({ message: 'Stale account mirror repaired', code, userAccountId: holder.id })

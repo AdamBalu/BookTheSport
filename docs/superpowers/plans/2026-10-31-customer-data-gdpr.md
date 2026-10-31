@@ -91,8 +91,27 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 
 ### Design decisions
 
+- T1: `app_sync_user_account`'s first check reads the row `FOR NO KEY UPDATE`, with no filter on `erasure_requested_at` in its `WHERE`. A sync racing the request waits and sees it, and a sync already in flight cannot write the old e-mail back over a strip. The upsert below already held the same lock, so nothing new contends.
+- T1: `app_account_erasure` enforces the order: `strip` and later need the request, `erased` and `remove` need the strip. Each step is safe to repeat. An unknown account raises.
+- T1: `releaseStaleEmail` answers false for a holder in erasure, so a stranger with that e-mail gets `ACCOUNT_CONFLICT`, not `ACCOUNT_ERASURE_PENDING`.
+- T1: T1 needed importers for `personal-data-map.ts` and `config.ts`, or `no-orphans` and knip fail. So the catalog spec `test/customer-data/personal-data-map.e2e-spec.ts` landed here complete; T2 keeps it. `test/utils/anonymised.utils.ts` is a fixture for later readers, using `ANONYMISED_NAME`.
+- T1: `PERSONAL_DATA_MAP` also lists `identity_staff_member` (kept), which §2.1 does not name: it is a tenant table with a foreign key to the account, so the catalog needs it.
+- T1: `PersonalDataInput` and `StepBlocker` are not exported yet, because knip refuses an export nobody imports. T2 adds `export` when the steps use them. The step list is empty until T2.
+- T1: added rule `booking-personal-data-step-binding` (as `booking-merge-step-binding`), since `booking-public-surface` now admits the step.
+
 ### Deviations
+
+- T1: `bts_customer_erasure` also holds `SELECT (actor_account_id)` on `booking_event`, one column beyond §3.3. The detach filters on `actor_account_id IS NOT NULL`, so a retry neither rewrites rows nor miscounts.
+- T1: `remove` catches `restrict_violation` as well as `foreign_key_violation`. PGlite raises 23001 for the `Restrict` FK from `identity_staff_member`; §3.3 names only the latter.
+- T1: touched `src/customer-desk/merge/profile-merge.service.ts`, not in §11's list: the merge reads profiles itself rather than through `readLive`, and an anonymised survivor would otherwise reach the CHECK as a 500. It now answers 409 `CUSTOMER_ANONYMISED`.
+- T1: a hold after anonymisation, in sequence, answers the existing **409** `PROFILE_NOT_FOUND` from `requireCaller` (the link is null by then). Only the raced path reaches `assertCanBook` and answers §5.5's **404**. The route cannot reach it in sequence, so the spec calls the service directly; T2's pg concurrency spec covers the race.
+- T1: three existing specs soft-deleted a profile, which the CHECK now refuses: `booking-rules`, `student-status-expiry` and `customer-constraints` now use an anonymised row, with their assertions unchanged.
 
 ### Tradeoffs
 
+- T1: `allowAnonymised` is passed for every `checkInCore` call, not only for ended bookings. A live booking of an anonymised profile cannot normally exist (upcoming bookings block), and the time rules of check-in still apply.
+
 ### Open questions
+
+- T1: `WatchesService` takes the same profile row lock as a hold but has no re-check, so a watch racing an erasure can land on an anonymised profile. No personal data, and §5.5 names only the hold. T2 to decide.
+- T1: `CustomerCardDto.anonymisedAt` (§4.2) is in no task's file list (§7.2 names `src/customer-desk/card/*`). T9 needs it, so T2 should add it.

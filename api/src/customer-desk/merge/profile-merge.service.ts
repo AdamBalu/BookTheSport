@@ -26,6 +26,7 @@ const PARTY_SELECT = {
   blockedAt: true,
   blockReason: true,
   blockedByStaffId: true,
+  anonymisedAt: true,
 } satisfies Prisma.CustomerProfileSelect
 
 type Party = Prisma.CustomerProfileGetPayload<{ select: typeof PARTY_SELECT }>
@@ -208,6 +209,7 @@ async function readLive(tx: TenantTx, id: string): Promise<Party> {
     throw conflict(ErrorCodeEnum.CUSTOMER_MERGED, 'This customer was merged into another profile.', [
       profile.mergedIntoId,
     ])
+  if (profile.anonymisedAt !== null) throw conflict(ErrorCodeEnum.CUSTOMER_ANONYMISED, 'This customer was anonymised.')
   return profile
 }
 

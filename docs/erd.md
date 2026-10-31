@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — benefit-cards
+Last updated: 2026-10-31 — customer-data-gdpr
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -96,7 +96,7 @@ erDiagram
     int reminderLeadHours "0 = off, default 24"
     int creditExpiryMonths "nullable; pending: credit"
     bool creditPayoutAllowed "pending: credit"
-    int anonymiseAfterMonths "default 36; pending: customer-data-gdpr"
+    int anonymiseAfterMonths "default 36; 12–120"
   }
   CentreCompany {
     uuid id PK
@@ -119,10 +119,12 @@ erDiagram
   }
   UserAccount {
     uuid id PK
-    string keycloakSubject UK
-    string email UK "lower-cased, CHECK"
+    string keycloakSubject UK "deleted:<id> on a nameless anchor"
+    string email UK "lower-cased, CHECK; deleted+<id>@invalid once stripped"
     string firstName "nullable, mirrored from Keycloak"
     string lastName "nullable, mirrored"
+    timestamptz erasureRequestedAt "nullable; sign-ins refused from here"
+    timestamptz erasedAt "nullable; removed 24 h later unless a deactivated membership holds it"
   }
   StaffMember {
     uuid id PK
@@ -154,8 +156,8 @@ erDiagram
     uuid blockedByStaffId FK "nullable"
     timestamptz blockedAt "manual block, nullable"
     string blockReason "staff-internal"
-    timestamptz lastActivityAt "pending: customer-data-gdpr"
-    timestamptz anonymisedAt "pending: customer-data-gdpr"
+    timestamptz lastActivityAt "last sign-in here or the source's last visit; bookings are not mirrored"
+    timestamptz anonymisedAt "set with deletedAt; contacts null"
   }
   Person {
     uuid id PK
@@ -889,9 +891,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit, courts at once); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12, customer-booking §18.2 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
-| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted when no profile is left or on "delete everywhere"; profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
+| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted 24 h after its Keycloak user is gone; a deactivated staff membership keeps it as a nameless anchor (Choice 83). Profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
 | StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Invitation, activation (first 2FA sign-in) and last sign-in for the staff screen (Choice 23). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
-| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
+| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place: an anonymised profile keeps its row and id, with a fixed label as the person's name and every contact and link null. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
 | Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
 | CustomerNote | `customer_note` | Staff notes on the customer card: plain text, author, date. Soft-deleted. | CUS-2 |
 | PersonalDataAccess | `audit_personal_data_access` | Append-only log of staff and support views of a customer's personal data: card opens (once per actor and profile per 5 minutes), every support read with its grant; hover cards and booking panels of the reception calendar (hover_view, booking_view, coalesced like card opens); later exports and document downloads. | XC-16, CUS-5, CAL-2, XC-20, XC-25 |
@@ -935,7 +937,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | PaymentGatewayEvent | `payment_gateway_event` | Every received notification, unique per (provider, event key). For Comgate the key is the transId plus status. Processed exactly once, after the status-API confirmation. Received on the centre's own address, so the tenant is known. | XC-9 |
 | Refund | `payment_refund` | Money back to the original method (through the gateway) or to credit. Records the amount, the reason, and the staff member holding the Refund permission. | PAY-3, XC-11, BKG-6, RES-7 |
 | NumberSeries | `billing_number_series` | The centre's number pattern per document kind. The number is taken by an atomic UPDATE … RETURNING. `startNumber`, `pattern` and `year` continue the source series after migration; `nextNumber` starts at `startNumber` and a trigger only lets it go up. | PAY-4, ADM-4, PLT-4 |
-| BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number, buyer details (company and DIČ for invoices), VAT breakdown, and a rendered PDF Document. An imported document has no number series or order, keeps its source number as-is (still unique per centre) and the source PDF when supplied, retained for the accounting period. Kept through GDPR anonymisation (the name is anonymised). | PAY-4, GDPR-1, TEN-5, PLT-4 |
+| BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number, buyer details (company and DIČ for invoices), VAT breakdown, and a rendered PDF Document. An imported document has no number series or order, keeps its source number as-is (still unique per centre) and the source PDF when supplied, retained for the accounting period. Kept through GDPR anonymisation. An issued invoice stays as issued until `retainUntil` (customer-data-gdpr design §2.7); pending: payments. | PAY-4, GDPR-1, TEN-5, PLT-4 |
 | Document | `document` | A stored file: kind, sensitivity class, optional encryption key reference, retention date, checksum; bytes in the document store (filesystem driver in v1); images re-encoded on upload, with pixel size; immutable. Access to non-public files is logged. | XC-25, PAY-4, VOU-1, TEN-6, GDPR-1 |
 | Product | `product` | A sellable product: pass, membership or gift voucher, with kind-specific columns guarded by CHECK constraints. Edits affect future sales only. Archived when sold. | PAS-1, MEM-1, VOU-1, XC-26 |
 | ProductPassItem | `product_pass_item` | The services in a pass product: activity × uses × minutes per use. | PAS-1, PAS-2 |
@@ -1095,6 +1097,11 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 78. **`BenefitProvider.maxCourtsAtOnce` is dropped** (Choice 59 "later"). Alternative: a card raises the court limit. Why: a card is only a claim until the desk verifies it, and the limit is an abuse cap decided before checkout; a self-declared claim must not raise it.
 79. **Coverage is a settlement, not a discount line** (benefit-cards design §2.2). Alternative: a negative line. Why: the fee base stays the full price at the group rate (BKG-13) without a special case, the fingerprint stays, and undo needs no line reversal.
 80. **The report's CSV carries no customer names.** Alternative: names, with a personal-data log entry per customer per export. Why: date, time and court identify a visit; a month's export would otherwise write hundreds of log rows.
+81. **Anonymisation in place with a fixed label, `anonymisedAt` set with `deletedAt`.** Alternative: null names, or a tombstone table. Why: every reader of a name, the search function and the e-mail unique keep working with no change, and a CHECK refuses a half-done row.
+82. **`lastActivityAt` holds only what bookings cannot say** (last sign-in here, the source's last visit); activity is otherwise derived. Alternative: maintain it on every booking write. Why: Choice 57 stands, and import needs the column anyway.
+83. **A deactivated staff membership keeps the account as a nameless anchor.** Alternative: `StaffMember.userAccountId` nullable. Why: every staff history read stays valid with no null handling; a stripped row holds no personal data.
+84. **The copy is a direct download, never a stored `Document`.** Alternative: a job with a link. Why: no second copy to retain or erase; `DocumentKind.data_export` stays unused.
+85. **`CustomerErasure` audit entries are the erasure log a restore re-applies.** Alternative: a new table. Why: the table is append-only and already survives a restore.
 
 ## Notes for implementation
 

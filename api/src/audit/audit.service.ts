@@ -42,6 +42,9 @@ type AuditedEntity =
   // centre administration (design §2.3, §5.2): roles, permissions and ids only, never a name or an e-mail.
   | 'StaffMember'
   | 'CustomerDuplicateDismissal'
+  // customer-data-gdpr (design §6): ids, enums and counts only, never personal values.
+  | 'CustomerErasure'
+  | 'CustomerExport'
 
 type AuditValues = Record<string, unknown>
 

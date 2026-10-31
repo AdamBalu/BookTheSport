@@ -9521,7 +9521,11 @@
           "BENEFIT_CARDS_TOO_MANY",
           "BENEFIT_CARDS_UNCONFIRMED",
           "BENEFIT_NOT_APPLICABLE",
-          "BENEFIT_NEEDS_CHECK_IN"
+          "BENEFIT_NEEDS_CHECK_IN",
+          "CUSTOMER_ANONYMISED",
+          "ERASURE_BLOCKED",
+          "REAUTH_REQUIRED",
+          "ACCOUNT_ERASURE_PENDING"
         ]
       },
       "ErrorDto": {
