@@ -1,0 +1,254 @@
+{
+  "smoke": [
+    "accounts-sign-in.spec.ts",
+    "my-bookings.spec.ts",
+    "public-opening-hours.spec.ts",
+    "centre-suspended.spec.ts",
+    "staff-phone-nav.spec.ts",
+    "platform-foundation.spec.ts",
+    "reception-new-booking.spec.ts"
+  ],
+  "foundations": [
+    "api/src/app.module.ts",
+    "api/src/app.setup.ts",
+    "api/src/main.ts",
+    "api/src/auth/**",
+    "api/src/common/**",
+    "api/src/config/**",
+    "api/src/prisma/**",
+    "api/src/tenancy/**",
+    "api/src/throttling/**",
+    "api/src/logging/**",
+    "api/src/identity/**",
+    "api/src/utils/**",
+    "api/src/health/**",
+    "api/src/openapi.ts",
+    "api/.example.env",
+    "api/nest-cli.json",
+    "api/prisma.config.ts",
+    "api/tsconfig.json",
+    "api/prisma/schema.prisma",
+    "api/prisma/migrations/**",
+    "api/prisma/seed/**",
+    "api/openapi.json",
+    "api/package.json",
+    "api/package-lock.json",
+    "web/src/main.tsx",
+    "web/src/app/**",
+    "web/src/auth/**",
+    "web/src/centre/**",
+    "web/src/common/**",
+    "web/src/components/**",
+    "web/src/config/**",
+    "web/src/i18n/**",
+    "web/src/utils/**",
+    "web/index.html",
+    "web/public/**",
+    "web/scripts/**",
+    "web/orval.config.ts",
+    "web/tsconfig*.json",
+    "web/vite.config.ts",
+    "web/package.json",
+    "web/package-lock.json",
+    "keycloak/**",
+    "docker-compose.yml",
+    "docker/**",
+    "e2e/playwright.config.ts",
+    "e2e/package.json",
+    "e2e/package-lock.json",
+    "e2e/support/**",
+    "e2e/web/support/stack.ts",
+    "e2e/web/support/keycloak-turn.ts",
+    "e2e/web/support/page.ts",
+    "e2e/web/support/db.ts",
+    "e2e/web/support/catalogue.ts",
+    "e2e/web/support/mailpit.ts",
+    "e2e/web/support/platform.ts",
+    "e2e/scripts/**",
+    "e2e/web/fixtures/**",
+    "scripts/test-stack.mjs",
+    "scripts/e2e-parallel.mjs"
+  ],
+  "ignored": [
+    "docs/**",
+    ".wiki/**",
+    ".github/**",
+    ".githooks/**",
+    ".claude/**",
+    "mobile/**",
+    "CLAUDE.md",
+    ".gitignore",
+    "**/*.md",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/.dependency-cruiser.cjs",
+    "**/.jscpd.json",
+    "**/eslint.config.mjs",
+    "**/knip.json",
+    "**/prettier.config.mjs",
+    "**/.gitignore",
+    "**/.dockerignore",
+    "**/Dockerfile",
+    "web/nginx.conf",
+    "api/scripts/**",
+    "e2e/mobile/**",
+    "api/test/**",
+    "web/src/test/**",
+    "web/src/features/dev-showcase/**",
+    "web/src/features/dev-test-guide/**",
+    "e2e/spec-map.json",
+    "e2e/spec-durations.json",
+    "e2e/eslint.scripts.config.mjs",
+    "scripts/e2e-affected.mjs",
+    "scripts/check-jscpd-config.mjs",
+    "scripts/enable-git-hooks.mjs",
+    "scripts/verify.mjs",
+    "scripts/*.test.mjs"
+  ],
+  "sameShard": [
+    {
+      "specs": [
+        "notifications-delivery.spec.ts",
+        "notifications-keycloak.spec.ts",
+        "notifications-kinds.spec.ts",
+        "notifications-look.spec.ts",
+        "notifications-settings.spec.ts"
+      ],
+      "why": "deleteCustomers sweeps every qe-nt-* account of the shared realm after each file, and these specs count mail by address in the shared Mailpit."
+    },
+    {
+      "specs": ["platform-centres.spec.ts", "platform-snapshots.spec.ts"],
+      "why": "Creating a centre rewrites the Keycloak client's redirect URIs read-modify-write, so two at once could lose a host."
+    }
+  ],
+  "specs": {
+    "accounts-sign-in.spec.ts": ["web/src/features/account/**"],
+    "admin-booking-rules.spec.ts": ["web/src/features/booking-rules/**", "api/src/booking/**"],
+    "admin-customer-groups.spec.ts": ["web/src/features/customer-groups/**", "api/src/pricing/**"],
+    "admin-opening-hours.spec.ts": ["web/src/features/opening-hours/**", "api/src/catalogue/**"],
+    "admin-price-lists.spec.ts": ["web/src/features/price-lists/**", "api/src/pricing/**", "e2e/web/support/pricing.ts"],
+    "admin-resources.spec.ts": ["web/src/features/catalogue/**", "api/src/catalogue/**"],
+    "benefit-cards.spec.ts": [
+      "web/src/features/benefit-cards/**",
+      "api/src/benefit-cards/**",
+      "e2e/web/support/benefit.ts"
+    ],
+    "booking-checkout.spec.ts": [
+      "web/src/features/checkout/**",
+      "web/src/features/booking/**",
+      "api/src/booking/**",
+      "api/src/sales/**",
+      "e2e/web/support/booking.ts"
+    ],
+    "booking-picker.spec.ts": [
+      "web/src/features/booking/**",
+      "api/src/booking/**",
+      "api/src/catalogue/**",
+      "e2e/web/support/booking.ts"
+    ],
+    "centre-administration.spec.ts": [
+      "web/src/features/audit-log/**",
+      "web/src/features/staff/**",
+      "api/src/audit/**",
+      "api/src/staff/**",
+      "api/src/apis/keycloak-admin/**"
+    ],
+    "centre-look.spec.ts": [
+      "web/src/features/site-look/**",
+      "web/src/features/site-details/**",
+      "web/src/features/public-site/**",
+      "api/src/site/**",
+      "api/src/documents/**",
+      "api/src/files/**",
+      "api/src/apis/map-tiles/**"
+    ],
+    "centre-suspended.spec.ts": ["web/src/features/platform-centres/**", "api/src/centre/**"],
+    "check-in-desk.spec.ts": [
+      "web/src/features/check-in/**",
+      "api/src/booking/**",
+      "e2e/web/support/check-in.ts",
+      "e2e/web/support/qrVideo.ts"
+    ],
+    "check-in-entries.spec.ts": ["web/src/features/check-in/**", "api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "check-in-fidelity.spec.ts": [
+      "web/src/features/check-in/**",
+      "web/src/features/self-check-in/**",
+      "e2e/web/support/check-in.ts"
+    ],
+    "check-in-modes.spec.ts": [
+      "web/src/features/check-in/**",
+      "api/src/booking/**",
+      "api/src/cron/**",
+      "e2e/web/support/check-in.ts"
+    ],
+    "check-in-panel.spec.ts": ["web/src/features/check-in/**", "e2e/web/support/check-in.ts"],
+    "check-in-rules.spec.ts": [
+      "web/src/features/booking-rules/**",
+      "web/src/features/check-in/**",
+      "e2e/web/support/check-in.ts"
+    ],
+    "check-in-security.spec.ts": ["api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "customer-card.spec.ts": [
+      "web/src/features/customers/**",
+      "api/src/customer/**",
+      "api/src/customer-desk/**",
+      "e2e/web/support/customers.ts"
+    ],
+    "customer-data.spec.ts": [
+      "web/src/features/customers/**",
+      "web/src/features/account/**",
+      "api/src/customer-data/**",
+      "e2e/web/support/customer-data.ts"
+    ],
+    "customer-search.spec.ts": [
+      "web/src/features/customers/**",
+      "api/src/customer-desk/**",
+      "e2e/web/support/customers.ts"
+    ],
+    "customers-list.spec.ts": [
+      "web/src/features/customers/**",
+      "api/src/customer-desk/**",
+      "e2e/web/support/customers.ts"
+    ],
+    "my-bookings.spec.ts": ["web/src/features/my-bookings/**", "api/src/booking/**"],
+    "notifications-delivery.spec.ts": ["api/src/notifications/**", "api/src/cron/**", "e2e/web/support/notifications.ts"],
+    "notifications-keycloak.spec.ts": [
+      "api/src/notifications/**",
+      "api/src/apis/keycloak-admin/**",
+      "e2e/web/support/notifications.ts"
+    ],
+    "notifications-kinds.spec.ts": ["api/src/notifications/**", "e2e/web/support/notifications.ts"],
+    "notifications-look.spec.ts": ["api/src/notifications/**", "e2e/web/support/notifications.ts"],
+    "notifications-settings.spec.ts": [
+      "web/src/features/account/**",
+      "web/src/features/site-details/**",
+      "api/src/notifications/**",
+      "e2e/web/support/notifications.ts"
+    ],
+    "platform-centres.spec.ts": ["web/src/platform/**", "web/src/features/platform-centres/**", "api/src/platform/**", "api/src/centre/**"],
+    "platform-foundation.spec.ts": ["web/src/platform/**", "api/src/platform/**"],
+    "platform-snapshots.spec.ts": ["web/src/platform/**", "api/src/platform/**"],
+    "pricing-api.spec.ts": ["api/src/pricing/**", "e2e/web/support/pricing.ts"],
+    "public-opening-hours.spec.ts": [
+      "web/src/features/public-site/**",
+      "web/src/features/opening-hours/**",
+      "api/src/catalogue/**"
+    ],
+    "reception-calendar.spec.ts": [
+      "web/src/features/reception-calendar/**",
+      "api/src/booking/**",
+      "e2e/web/support/reception.ts"
+    ],
+    "reception-fees.spec.ts": ["web/src/features/reception-calendar/**", "api/src/sales/**", "e2e/web/support/reception.ts"],
+    "reception-move.spec.ts": ["web/src/features/reception-calendar/**", "api/src/booking/**", "e2e/web/support/reception.ts"],
+    "reception-new-booking.spec.ts": [
+      "web/src/features/reception-calendar/**",
+      "api/src/booking/**",
+      "e2e/web/support/reception.ts"
+    ],
+    "self-check-in.spec.ts": ["web/src/features/self-check-in/**", "api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "staff-phone-nav.spec.ts": ["web/src/features/staff/**"],
+    "staff.spec.ts": ["web/src/features/staff/**", "api/src/staff/**", "api/src/apis/keycloak-admin/**"],
+    "support-access.spec.ts": ["web/src/features/support-access/**", "api/src/platform/**"]
+  }
+}
