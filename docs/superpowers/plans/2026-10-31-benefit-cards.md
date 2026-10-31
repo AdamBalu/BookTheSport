@@ -97,6 +97,7 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T1: `src/benefit-cards/config.ts` (§11 T1) is not created. Nothing uses its constants yet, so knip and depcruise `no-orphans` would refuse it; T2 and T5 add it with their controllers, with the §4 values.
 - T1: beyond §11's file list, `platform-centres.service.ts` and `prisma/seed/booking.seed.ts` write the new `defaultBookingRows.benefitProvider`, and `test/platform/centres.e2e-spec.ts` asserts it. Without them a new centre, or a seeded fresh database, has no MultiSport row (§3.2).
 - T1: `PayLaterReasonEnum.BENEFIT_CARD` (§3.1) is left to T3, which owns `pay-later.ts` and is its first user.
+- T1: the root `.gitignore`'s `coverage/` hid `src/benefit-cards/coverage/`, so the foundations commit left `card-coverage.ts` out and main did not compile until the fix right after it. `.gitignore` now un-ignores that one folder. jscpd's frozen `**/coverage/**` ignore still skips it; that is not changed, since a frozen option needs an ADR, and the file is small and pure. Staging by directory hides this: check the staged list against the files you wrote.
 
 ### Tradeoffs
 
