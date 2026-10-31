@@ -5,6 +5,7 @@ import type { ErrorCode, StaffMemberDto, StaffMemberPage } from 'src/api/model'
 const STAFF_URL = 'http://localhost/api/staff'
 const MEMBER_URL = `${STAFF_URL}/:staffMemberId`
 const INVITATION_URL = `${MEMBER_URL}/invitation`
+const TWO_FACTOR_RESET_URL = `${MEMBER_URL}/two-factor-reset`
 
 const member = (id: string, fields: Partial<StaffMemberDto>): StaffMemberDto => ({
   id: `d0000000-0000-4000-8000-000000000${id}`,
@@ -97,6 +98,17 @@ export const inviteHandler = (onBody: (body: unknown) => void, mailed = true) =>
       { status: 201 },
     )
   })
+
+/** POST /staff/:id/two-factor-reset hands the id to `onReset`. */
+export const resetTwoFactorHandler = (onReset: (id: string) => void) =>
+  http.post(TWO_FACTOR_RESET_URL, ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onReset(String(params.staffMemberId))
+    return new HttpResponse(null, { status: 204 })
+  })
+
+export const resetTwoFactorFailsHandler = (status: number, code: ErrorCode) =>
+  http.post(TWO_FACTOR_RESET_URL, () => failure(status, code))
 
 /** PATCH /staff/:id hands the id and body to `onPatch`. */
 export const updateHandler = (onPatch: (id: string, body: unknown) => void) =>

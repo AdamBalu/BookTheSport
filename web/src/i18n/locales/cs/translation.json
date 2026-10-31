@@ -142,6 +142,7 @@
       "label": "Další akce: {{name}}",
       "edit": "Upravit",
       "resend": "Poslat znovu pozvánku",
+      "resetTwoFactor": "Obnovit dvoufázové přihlášení",
       "deactivate": "Deaktivovat",
       "reactivate": "Znovu aktivovat"
     },
@@ -162,6 +163,16 @@
       "resent": "Pozvánku jsme poslali znovu.",
       "deactivated": "Přístup je deaktivovaný.",
       "reactivated": "Přístup je znovu aktivní."
+    },
+    "resetTwoFactor": {
+      "title": "Obnovit dvoufázové přihlášení?",
+      "body": "Zruší se současný ověřovací kód a všechna přihlášení. Na e-mail přijde odkaz pro nové nastavení. Platí to ve všech centrech.",
+      "submit": "Obnovit",
+      "done": "Odesláno",
+      "sent": "Odkaz pro nové nastavení jsme poslali na {{email}}.",
+      "rateLimited": "Odkaz jsme právě poslali. Další můžete poslat za minutu.",
+      "failed": "Přihlašovací služba teď neodpovídá. Zkuste to prosím znovu.",
+      "accountDisabled": "K tomuto e-mailu patří zablokovaný účet, přihlášení obnovit nelze."
     },
     "shown": "Zobrazeno {{shown}} z {{total}}."
   },
@@ -232,6 +243,8 @@
     "STAFF_ALREADY_ACTIVE": "Tento člen personálu už má přihlášení nastavené.",
     "IDENTITY_UNAVAILABLE": "Přihlašovací služba teď neodpovídá. Zkuste to prosím za chvíli.",
     "STAFF_ACCOUNT_DISABLED": "K tomuto e-mailu patří zablokovaný účet, pozvat ho nelze.",
+    "STAFF_NOT_ACTIVATED": "Tento člen personálu ještě nemá přihlášení nastavené. Použijte „Poslat znovu pozvánku“.",
+    "STAFF_TWO_FACTOR_RESET_REFUSED": "U tohoto účtu nelze dvoufázové přihlášení obnovit.",
     "BRAND_COLOUR_UNREADABLE": "Tuto barvu nelze použít, text na ní by nebyl čitelný.",
     "INVALID_LOGO": "Logo už neplatí. Nahrajte ho prosím znovu.",
     "FILE_TYPE_NOT_ALLOWED": "Tento typ souboru nahrát nelze.",
@@ -830,7 +843,8 @@
         "restore": "Obnovit ze zálohy",
         "restoreHint": "Nejprve pozastavte centrum",
         "invite": "Pozvat správce",
-        "requestSupport": "Požádat o přístup k zákazníkům"
+        "requestSupport": "Požádat o přístup k zákazníkům",
+        "resetAdmin": "Obnovit dvoufázové přihlášení správce"
       },
       "toast": {
         "suspended": "Centrum {{name}} je pozastavené.",
@@ -877,6 +891,12 @@
       "email": "E-mail správce",
       "submit": "Poslat pozvánku",
       "note": "Správce si při prvním přihlášení nastaví dvoufázové ověření."
+    },
+    "resetAdmin": {
+      "title": "Obnovit dvoufázové přihlášení správce",
+      "email": "E-mail správce",
+      "unknownEmail": "V tomto centru není aktivní správce s tímto e-mailem.",
+      "note": "Totožnost správce ověřte předem mimo systém, například telefonem."
     },
     "restore": {
       "title": "Obnovit ze zálohy · {{name}}",

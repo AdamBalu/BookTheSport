@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { MenuItem, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
-import { DownloadIcon, HistoryIcon, MailIcon, ShieldIcon } from 'src/components/icons/icons'
+import { DownloadIcon, HistoryIcon, LockIcon, MailIcon, ShieldIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
@@ -17,12 +17,20 @@ type CentreRowMenuProps = {
   onRestore?: () => void
   onInvite: () => void
   onRequestSupport?: () => void
+  onResetAdmin: () => void
 }
 
 // The ⋯ menu of a centre row (design §9): export, restore (a suspended centre only), while the centre has no active
-// administrator an invitation, and the support request (G-S2) when the table offers one. An export or restore
-// without its handler renders disabled.
-export const CentreRowMenu = ({ centre, onExport, onRestore, onInvite, onRequestSupport }: CentreRowMenuProps) => {
+// administrator an invitation, the support request (G-S2) when the table offers one, and the administrator's
+// two-factor reset (G-A2). An export or restore without its handler renders disabled.
+export const CentreRowMenu = ({
+  centre,
+  onExport,
+  onRestore,
+  onInvite,
+  onRequestSupport,
+  onResetAdmin,
+}: CentreRowMenuProps) => {
   const { t } = useTranslation()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const menuId = useId()
@@ -74,6 +82,10 @@ export const CentreRowMenu = ({ centre, onExport, onRestore, onInvite, onRequest
             {t('platform.centres.menu.requestSupport')}
           </MenuItem>
         )}
+        <MenuItem onClick={pick(onResetAdmin)}>
+          <LockIcon />
+          {t('platform.centres.menu.resetAdmin')}
+        </MenuItem>
       </ListMenu>
     </>
   )

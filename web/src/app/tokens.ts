@@ -186,7 +186,10 @@ export const mockupTokens = {
     subdomainMaxWidth: 260,
     restoreDialogWidth: 560,
     requestDialogWidth: 560,
+    resetDialogWidth: 560,
   },
+  // The staff list (screen-admin-staff, G-A2): the row menu and the two-factor reset dialog.
+  staff: { menuWidth: 320, resetDialogWidth: 520 },
   // The centre home (screen-public-home H1–H11): the sport tiles per size (phone, from 1280 px, from 1800 px; the
   // calendar's breakpoints), the photo per size, its counter, the map thumbnails and the info rows; tablets from 768 px.
   publicHome: {

@@ -186,6 +186,17 @@ export const inviteAdminHandler = (onInvite: (id: string, body: unknown) => void
 export const inviteAdminFailsHandler = (status: number, code: ErrorCode) =>
   http.post(`${CENTRE_URL}/admin-invitation`, () => failure(status, code))
 
+/** POST /platform/centres/:id/admin-two-factor-reset hands the id and body to `onReset`. */
+export const resetAdminTwoFactorHandler = (onReset: (id: string, body: unknown) => void) =>
+  http.post(`${CENTRE_URL}/admin-two-factor-reset`, async ({ request, params }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onReset(String(params.centreId), await request.json())
+    return new HttpResponse(null, { status: 204 })
+  })
+
+export const resetAdminTwoFactorFailsHandler = (status: number, code: ErrorCode) =>
+  http.post(`${CENTRE_URL}/admin-two-factor-reset`, () => failure(status, code))
+
 const snapshot = (id: string, fields: Partial<CentreSnapshotDto>): CentreSnapshotDto => ({
   id: `b2c3d4e5-0000-4000-8000-00000000000${id}`,
   kind: 'manual',

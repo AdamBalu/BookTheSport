@@ -19,6 +19,7 @@ type CentresTableProps = {
   onInvite: (centre: PlatformCentreDto) => void
   onRestore: (centre: PlatformCentreDto) => void
   onRequestSupport: (centre: PlatformCentreDto) => void
+  onResetAdmin: (centre: PlatformCentreDto) => void
   // Centres where the caller already has a pending request or an active grant: no second request (409).
   openRequestCentreIds: ReadonlySet<string>
 }
@@ -48,6 +49,7 @@ export const CentresTable = ({
   onInvite,
   onRestore,
   onRequestSupport,
+  onResetAdmin,
   openRequestCentreIds,
 }: CentresTableProps) => {
   const { t } = useTranslation()
@@ -105,6 +107,9 @@ export const CentresTable = ({
                           }
                         : undefined
                     }
+                    onResetAdmin={() => {
+                      onResetAdmin(centre)
+                    }}
                   />
                 </RowActions>
               </td>

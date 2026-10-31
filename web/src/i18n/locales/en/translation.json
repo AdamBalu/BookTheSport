@@ -140,6 +140,7 @@
       "label": "More actions: {{name}}",
       "edit": "Edit",
       "resend": "Send the invitation again",
+      "resetTwoFactor": "Reset two-factor sign-in",
       "deactivate": "Deactivate",
       "reactivate": "Reactivate"
     },
@@ -160,6 +161,16 @@
       "resent": "We sent the invitation again.",
       "deactivated": "Access is deactivated.",
       "reactivated": "Access is active again."
+    },
+    "resetTwoFactor": {
+      "title": "Reset two-factor sign-in?",
+      "body": "This cancels the current verification code and every sign-in. A link to set it up again arrives by e-mail. It applies at every centre.",
+      "submit": "Reset",
+      "done": "Sent",
+      "sent": "We sent the link to set it up again to {{email}}.",
+      "rateLimited": "We have just sent the link. You can send another in a minute.",
+      "failed": "The sign-in service is not responding. Please try again.",
+      "accountDisabled": "This e-mail belongs to a disabled account, so its sign-in cannot be reset."
     },
     "shown": "Showing {{shown}} of {{total}}."
   },
@@ -230,6 +241,8 @@
     "STAFF_ALREADY_ACTIVE": "This staff member has already set up their sign-in.",
     "IDENTITY_UNAVAILABLE": "The sign-in service is not responding. Please try again in a moment.",
     "STAFF_ACCOUNT_DISABLED": "This e-mail belongs to a disabled account and cannot be invited.",
+    "STAFF_NOT_ACTIVATED": "This staff member has not set up sign-in yet. Use \"Send the invitation again\".",
+    "STAFF_TWO_FACTOR_RESET_REFUSED": "Two-factor sign-in cannot be reset for this account.",
     "BRAND_COLOUR_UNREADABLE": "This colour cannot be used: text on it would not be readable.",
     "INVALID_LOGO": "This logo is no longer valid. Please upload it again.",
     "FILE_TYPE_NOT_ALLOWED": "This file type cannot be uploaded.",
@@ -813,7 +826,8 @@
         "restore": "Restore from backup",
         "restoreHint": "Suspend the centre first",
         "invite": "Invite an administrator",
-        "requestSupport": "Request access to customers"
+        "requestSupport": "Request access to customers",
+        "resetAdmin": "Reset the administrator's two-factor sign-in"
       },
       "toast": {
         "suspended": "{{name}} is suspended.",
@@ -860,6 +874,12 @@
       "email": "Administrator's e-mail",
       "submit": "Send invitation",
       "note": "The administrator sets up two-factor sign-in on first sign-in."
+    },
+    "resetAdmin": {
+      "title": "Reset the administrator's two-factor sign-in",
+      "email": "Administrator e-mail",
+      "unknownEmail": "This centre has no active administrator with this e-mail.",
+      "note": "Verify the administrator's identity first, outside the system, for example by phone."
     },
     "restore": {
       "title": "Restore from backup · {{name}}",

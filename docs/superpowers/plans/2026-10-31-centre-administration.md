@@ -107,6 +107,8 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T2: an action name no enum value matches throws, so a new audited entity must extend `AuditActionEnum`; the enum's spec fails first, listing it.
 - T2: `csvFile` in `src/common/csv/csv-cell.ts` holds the BOM, separator and CRLF beside `textCell`, and `visits-csv.ts` uses both. GDPR's T3 reuses them.
 - T2: GDPR's T1 landed first, so `CustomerExport` and `CustomerErasure` are in the map and the enum. An erasure is found by `entityId`; GDPR's T2 must write the profile id there, or the customer filter misses it.
+- T6: the console's row action shows on every centre, whatever its `adminStatus`, as G-A2 draws it beside "Pozvat správce". A centre with no active admin answers the drawn "no active admin with that e-mail" state.
+- T6: `STAFF_ACCOUNT_DISABLED` gets its own copy in the reset's dialogs, because `errors.STAFF_ACCOUNT_DISABLED` speaks of inviting. The mapping is `utils/resetTwoFactorError.ts`, shared by both features.
 
 ### Deviations
 
@@ -120,6 +122,9 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T2: the spec is `test/audit/audit-log-read.e2e-spec.ts`, because §11's `audit-log.e2e-spec.ts` already holds the write side's tests.
 - T2: `shortStaffName` is copied into the service: `src/booking/staff-name.ts` is behind `booking-public-surface`, and widening a boundary for four lines is not worth it.
 - T2: the evidence ran before T4's seed, so `total 40+` and Jakub Bývalý's rows are not shown. The throwaway database had the seed's staff booking events, real writes, and stand-in rows for the price cell and the waiver. T4 owns the seed's shapes.
+- T6 (strict): the failed state in G-A2 reads "Nic se nezměnilo. Zkuste to prosím za chvíli." The code renders "Přihlašovací služba teď neodpovídá. Zkuste to prosím znovu." A 503 can come after the OTP was deleted (T3's tradeoff), so "nothing changed" would be false, and an immediate retry is what finishes the job. The state stays inline in the dialog as drawn, not a toast, so the retry is one press.
+- T6 (strict): Zrušit and the close button are disabled while the request runs; the "Sending" frame draws them enabled. A dialog closed mid-request would lose the failed state of an action that may already have deleted the OTP.
+- T6 (strict): "Znovu aktivovat" is not drawn in G-A2's menu; it takes "Deaktivovat"'s lock icon.
 
 ### Tradeoffs
 

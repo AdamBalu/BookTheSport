@@ -20,6 +20,7 @@ import { CentresTableSkeleton } from './CentresTableSkeleton'
 import { SearchField, Toolbar } from './CentresView.styles'
 import { CreateCentreDialog } from './CreateCentreDialog'
 import { InviteAdminDialog } from './InviteAdminDialog'
+import { ResetAdminTwoFactorDialog } from './ResetAdminTwoFactorDialog'
 import { RestoreDialog } from './RestoreDialog'
 import { SupportRequestDialog } from './SupportRequestDialog'
 
@@ -41,6 +42,7 @@ export const CentresView = () => {
   const [inviting, setInviting] = useState<PlatformCentreDto | null>(null)
   const [restoring, setRestoring] = useState<PlatformCentreDto | null>(null)
   const [requesting, setRequesting] = useState<PlatformCentreDto | null>(null)
+  const [resettingAdmin, setResettingAdmin] = useState<PlatformCentreDto | null>(null)
   const query = search.trim()
   const centres = usePlatformCentresGetAll(
     {
@@ -148,6 +150,7 @@ export const CentresView = () => {
             onInvite={setInviting}
             onRestore={setRestoring}
             onRequestSupport={setRequesting}
+            onResetAdmin={setResettingAdmin}
             openRequestCentreIds={openRequestCentreIds}
           />
         ))}
@@ -173,6 +176,12 @@ export const CentresView = () => {
         centre={requesting}
         onClose={() => {
           setRequesting(null)
+        }}
+      />
+      <ResetAdminTwoFactorDialog
+        centre={resettingAdmin}
+        onClose={() => {
+          setResettingAdmin(null)
         }}
       />
     </>
