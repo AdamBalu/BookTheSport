@@ -35,3 +35,7 @@ export const PAYMENT_REFUNDS_PATH = 'refunds'
 export const BILLING_DOCUMENTS_PATH = 'billing-documents'
 export const RECEPTION_BILLING_DOCUMENTS_PATH = 'reception/billing-documents'
 export const BILLING_DOCUMENT_PDF_PATH = 'pdf'
+
+// The daily summary (payments design §2.14), under `RECEPTION_PAYMENTS_PATH`.
+export const DAILY_PATH = 'daily'
+export const DAILY_EXPORT_PATH = 'daily/export'

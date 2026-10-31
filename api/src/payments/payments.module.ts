@@ -17,6 +17,9 @@ import { CreditMapper } from './credit/credit.mapper'
 import { CreditRestoreController, DeskCreditController } from './credit/desk-credit.controller'
 import { CustomerCreditController, WalletController } from './credit/wallet.controller'
 import { WalletService } from './credit/wallet.service'
+import { DailyPaymentsController } from './daily/daily-payments.controller'
+import { DailyPaymentsMapper } from './daily/daily-payments.mapper'
+import { DailyPaymentsService } from './daily/daily-payments.service'
 import { DeskPaymentsController, DuePartsController } from './desk/desk-payments.controller'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import { DeskPaymentsService } from './desk/desk-payments.service'
@@ -55,6 +58,8 @@ import { RefundsController } from './refunds/refunds.controller'
     CustomerCreditController,
     CreditRestoreController,
     DeskCreditController,
+    // Before the desk's `:paymentId` (plan P17).
+    DailyPaymentsController,
     DeskPaymentsController,
     DuePartsController,
     MyBillingDocumentsController,
@@ -72,6 +77,8 @@ import { RefundsController } from './refunds/refunds.controller'
     BillingDocumentsService,
     ConfigScope,
     CreditMapper,
+    DailyPaymentsMapper,
+    DailyPaymentsService,
     DeskPaymentsMapper,
     DeskPaymentsService,
     ManualRefundsService,

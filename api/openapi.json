@@ -7243,6 +7243,118 @@
         ]
       }
     },
+    "/reception/payments/daily": {
+      "get": {
+        "operationId": "DailyPayments_get",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "staffMemberId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyPaymentsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/payments/daily/export": {
+      "post": {
+        "operationId": "DailyPayments_export",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyPaymentsExportReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/reception/payments/due": {
       "get": {
         "operationId": "DeskPayments_getDue",
@@ -22701,6 +22813,313 @@
         "required": [
           "payment",
           "balanceMinor"
+        ]
+      },
+      "DailyRowKind": {
+        "type": "string",
+        "enum": [
+          "payment",
+          "refund"
+        ]
+      },
+      "DailyItemKind": {
+        "type": "string",
+        "enum": [
+          "booking",
+          "fee",
+          "product",
+          "credit_top_up",
+          "credit_payout",
+          "other"
+        ]
+      },
+      "DailyItemDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DailyItemKind"
+              }
+            ]
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "withFee": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "names",
+          "withFee"
+        ]
+      },
+      "DailyMethod": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "card_terminal",
+          "online"
+        ]
+      },
+      "DailyRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DailyRowKind"
+              }
+            ]
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/DeskCustomerDto"
+          },
+          "item": {
+            "$ref": "#/components/schemas/DailyItemDto"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DailyMethod"
+              }
+            ]
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "documentNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "testMode": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "paymentId",
+          "at",
+          "customer",
+          "item",
+          "method",
+          "staffName",
+          "amountMinor",
+          "documentNumber",
+          "testMode"
+        ]
+      },
+      "DailyRowPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyRowDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
+      "DailyMethodSumDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DailyMethod"
+              }
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "refundCount": {
+            "type": "integer"
+          },
+          "testCount": {
+            "type": "integer"
+          },
+          "sumMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "method",
+          "count",
+          "refundCount",
+          "testCount",
+          "sumMinor"
+        ]
+      },
+      "DailyStaffSumDto": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer"
+          },
+          "refundCount": {
+            "type": "integer"
+          },
+          "sumMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staffMemberId",
+          "name",
+          "count",
+          "refundCount",
+          "sumMinor"
+        ]
+      },
+      "DailyStaffOptionDto": {
+        "type": "object",
+        "properties": {
+          "staffMemberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "staffMemberId",
+          "name"
+        ]
+      },
+      "DailyDrawerDto": {
+        "type": "object",
+        "properties": {
+          "cashInMinor": {
+            "type": "integer"
+          },
+          "cashOutMinor": {
+            "type": "integer"
+          },
+          "cashNetMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cashInMinor",
+          "cashOutMinor",
+          "cashNetMinor"
+        ]
+      },
+      "DailyPaymentsDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "rows": {
+            "$ref": "#/components/schemas/DailyRowPage"
+          },
+          "byMethod": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyMethodSumDto"
+            }
+          },
+          "byStaff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyStaffSumDto"
+            }
+          },
+          "staffOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyStaffOptionDto"
+            }
+          },
+          "drawer": {
+            "$ref": "#/components/schemas/DailyDrawerDto"
+          }
+        },
+        "required": [
+          "date",
+          "currency",
+          "rows",
+          "byMethod",
+          "byStaff",
+          "staffOptions",
+          "drawer"
+        ]
+      },
+      "DailyPaymentsExportReqDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "staffMemberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "date"
         ]
       },
       "DueKind": {

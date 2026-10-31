@@ -2355,6 +2355,8 @@ model Refund {
   @@unique([centreId, reversalTransactionId])
   @@index([centreId, status])
   @@index([centreId, paymentId])
+  // The daily summary reads a day of acceptances (payments design §2.14).
+  @@index([centreId, acceptedAt])
   @@map("payment_refund")
 }
 
