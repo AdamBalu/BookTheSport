@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, DuePartPurpose, Prisma, Tender } from '../../../generated/prisma'
+import { ActorKind, DuePartPurpose, Payment, Prisma, Tender } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -14,6 +14,8 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { CustomerProfileLock } from '../../customer/profile-lock'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CodeGate } from '../../products/codes/code-gate.service'
+import { VoucherSpendService } from '../../products/vouchers/voucher-spend'
 import { BillingService } from '../../sales/billing/billing.service'
 import { CreditService } from '../../sales/credit/credit.service'
 import { validTopUpAmount } from '../../sales/credit/credit-rules'
@@ -23,7 +25,7 @@ import { roundCash } from '../../sales/ledger/cash-rounding'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { OrdersService } from '../../sales/orders/orders.service'
 import { AllocatedPart, allocateItems, OutstandingShare, splitAcrossTenders } from '../../sales/payments/allocation'
-import { PaymentPostingService } from '../../sales/payments/payment-posting.service'
+import { PaidPayment, PaymentPostingService } from '../../sales/payments/payment-posting.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import {
@@ -33,6 +35,7 @@ import {
   DeskPaymentDto,
   DeskPaymentPreviewDto,
   DeskPaymentPreviewReqDto,
+  DeskPreviewTenderReqDto,
   DeskTopUpDto,
   DeskTopUpReqDto,
   InvoiceRequestDto,
@@ -40,7 +43,6 @@ import {
   OpenItemsQuery,
   RecordedPaymentsDto,
   RecordPaymentsDto,
-  RecordPaymentTenderDto,
 } from './desk-payments.dto'
 import { DeskTenderEnum, DeskTopUpTenderEnum } from './desk-payments.enum'
 import {
@@ -72,6 +74,7 @@ const DESK_TENDERS: Record<DeskTenderEnum, Tender> = {
   [DeskTenderEnum.CASH]: Tender.cash,
   [DeskTenderEnum.CARD_TERMINAL]: Tender.card_terminal,
   [DeskTenderEnum.CREDIT]: Tender.credit,
+  [DeskTenderEnum.VOUCHER]: Tender.voucher,
 }
 
 const sumOf = (rows: readonly { amountMinor: number }[]): number => rows.reduce((sum, row) => sum + row.amountMinor, 0)
@@ -108,6 +111,8 @@ export class DeskPaymentsService {
     private readonly credit: CreditService,
     private readonly creditSpend: CreditSpendService,
     private readonly topUps: CreditTopUpsService,
+    private readonly codes: CodeGate,
+    private readonly vouchers: VoucherSpendService,
     private readonly mapper: DeskPaymentsMapper,
   ) {}
 
@@ -179,9 +184,11 @@ export class DeskPaymentsService {
    * `POST /reception/payments`: the orders locked in id order, a double tap answered with the first answer, each item's
    * outstanding re-read under the lock (above it 409 `NOTHING_DUE`), one `Payment` per tender with its parts and posting,
    * the status following the money, the audit, and the receipts last, because a number holds its row until commit (§6).
+   * A voucher's code goes through the gate after the replay, so a double tap on a voucher just emptied answers the first
+   * answer, and a wrong code is counted by `CodeRoute` once this has rolled back.
    */
   @Transactional()
-  async record(body: RecordPaymentsDto): Promise<RecordedPaymentsDto> {
+  async record(body: RecordPaymentsDto, ip: string): Promise<RecordedPaymentsDto> {
     const tx = this.txHost.tx
     const staff = this.staff()
     const tenders = this.roundedTenders(body)
@@ -201,6 +208,7 @@ export class DeskPaymentsService {
     await this.assertCompanyComplete(tx)
     const payerId = await this.onePayer(tx, orderIds)
     if (tenders.some((tender) => tender.tender === Tender.credit)) await this.assertCreditUsable(tx, payerId)
+    const voucherId = await this.voucherOf(tx, body, ip)
     const allocated = allocateItems(body.items, await this.sharesInDisplayOrder(tx, orderIds))
     if (!allocated) throw nothingDue()
     const now = new Date()
@@ -221,15 +229,7 @@ export class DeskPaymentsService {
         testMode: false,
         paidAt: now,
       }
-      const payment =
-        tender.tender === Tender.credit
-          ? await this.creditSpend.spend(tx, taken)
-          : await this.posting.recordPaid(tx, {
-              ...taken,
-              tender: tender.tender,
-              roundingMinor: tender.roundingMinor,
-              tenderedMinor: tender.tenderedMinor,
-            })
+      const payment = await this.take(tx, tender, taken, voucherId)
       await this.auditCreated(tx, payment, paymentParts)
       payments.push(payment)
     }
@@ -324,6 +324,36 @@ export class DeskPaymentsService {
     return this.mapper.mapDocumentToDto(document)
   }
 
+  /** The voucher a payment names, through the gate; a code on any other tender, or none on a voucher, is 400. */
+  private async voucherOf(tx: TenantTx, body: RecordPaymentsDto, ip: string): Promise<string | null> {
+    if (body.tenders.some((tender) => tender.tender !== DeskTenderEnum.VOUCHER && tender.code !== undefined))
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.VALIDATION_FAILED, 'Only a voucher takes a code.')
+    const tender = body.tenders.find((row) => row.tender === DeskTenderEnum.VOUCHER)
+    if (!tender) return null
+    if (tender.code === undefined)
+      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.VALIDATION_FAILED, 'A voucher needs its code.')
+    return (await this.codes.voucherFor(tx, tender.code, { customerProfileId: null, ip })).id
+  }
+
+  private async take(
+    tx: TenantTx,
+    tender: RoundedTender,
+    taken: Omit<PaidPayment, 'tender' | 'roundingMinor' | 'tenderedMinor'>,
+    voucherId: string | null,
+  ): Promise<Payment> {
+    if (tender.tender === Tender.credit) return this.creditSpend.spend(tx, taken)
+    if (tender.tender === Tender.voucher) {
+      if (voucherId === null) throw new Error('A voucher tender passed the gate first.')
+      return this.vouchers.spend(tx, voucherId, taken)
+    }
+    return this.posting.recordPaid(tx, {
+      ...taken,
+      tender: tender.tender,
+      roundingMinor: tender.roundingMinor,
+      tenderedMinor: tender.tenderedMinor,
+    })
+  }
+
   private staff(): StaffAccess {
     const { staff } = this.actors.get()
     if (!staff) throw new Error('A desk payment needs a staff actor (Access.staff).')
@@ -351,7 +381,7 @@ export class DeskPaymentsService {
       )
   }
 
-  private async assertCompanyComplete(tx: TenantTx): Promise<void> {
+  async assertCompanyComplete(tx: TenantTx): Promise<void> {
     if (!(await this.company.isComplete(tx)))
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -407,7 +437,7 @@ export class DeskPaymentsService {
     return body.tenders.map((tender) => this.rounded(tender))
   }
 
-  private rounded(tender: RecordPaymentTenderDto): RoundedTender {
+  private rounded(tender: DeskPreviewTenderReqDto): RoundedTender {
     const cash = tender.tender === DeskTenderEnum.CASH
     if (!cash && tender.tenderedMinor !== undefined) throw amountMismatch('Only cash can be tendered above the sum.')
     const figures = cash
@@ -424,7 +454,7 @@ export class DeskPaymentsService {
   }
 
   /** The first answer of this request id, whole, whatever this repeat's body says. */
-  private async replayOf(tx: TenantTx, clientRequestId: string): Promise<RecordedPaymentsDto | null> {
+  async replayOf(tx: TenantTx, clientRequestId: string): Promise<RecordedPaymentsDto | null> {
     const rows = await tx.payment.findMany({
       where: { clientRequestId },
       orderBy: { id: 'asc' },

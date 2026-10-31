@@ -46,6 +46,8 @@ export const AUDIT_CATEGORIES: Record<AuditedEntity, AuditCategoryEnum> = {
   CreditExpiryRestore: MONEY,
   Product: SETTINGS,
   DiscountCode: SETTINGS,
+  ProductSale: MONEY,
+  Pass: MONEY,
 }
 
 /** The entity types of one category, for the query's filter. */

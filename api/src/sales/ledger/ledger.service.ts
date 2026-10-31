@@ -10,8 +10,10 @@ import {
   owedRows,
   passBalances,
   payableRows,
+  reservedUsesOf,
   TenderEntries,
   tenderEntriesOf,
+  voucherAvailable,
   voucherBalances,
 } from './balances'
 import { LedgerActor, LedgerPosting, postLedger, writeOffEntries } from './posting'
@@ -75,6 +77,16 @@ export class LedgerService {
   /** What each voucher still holds, positive, before any live reservation. */
   voucherBalances(tx: TenantTx, voucherIds: readonly string[]): Promise<Map<string, number>> {
     return voucherBalances(tx, voucherIds)
+  }
+
+  /** What a voucher can spend now: its balance less live gateway reservations. */
+  voucherAvailable(tx: TenantTx, voucherId: string, now: Date): Promise<number> {
+    return voucherAvailable(tx, voucherId, now)
+  }
+
+  /** The uses live gateway payments reserve, per allowance; an allowance with none has no key. */
+  reservedUsesOf(tx: TenantTx, allowanceIds: readonly string[], now: Date): Promise<Map<string, number>> {
+    return reservedUsesOf(tx, allowanceIds, now)
   }
 
   /** What a booking's pass and voucher stand at, read back from its entries: cancel and move reverse this. */

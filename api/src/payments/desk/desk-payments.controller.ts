@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Ip, Param, Post, Query, UseInterceptors } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -14,6 +14,7 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CodeRoute } from '../../products/codes/code-route'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   DUE_PARTS_PATH,
@@ -74,14 +75,16 @@ export class DeskPaymentsController {
     return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
   }
 
+  // A voucher's code may be in the body (passes design §4.2).
+  @CodeRoute()
   @Post()
   @ApiCreatedResponse({ type: RecordedPaymentsDto })
   @ApiBadRequestResponse({ type: ErrorDto })
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(201)
-  record(@Body() body: RecordPaymentsDto): Promise<RecordedPaymentsDto> {
-    return this.deskPayments.record(body)
+  record(@Body() body: RecordPaymentsDto, @Ip() ip: string): Promise<RecordedPaymentsDto> {
+    return this.deskPayments.record(body, ip)
   }
 
   @Get(':paymentId')

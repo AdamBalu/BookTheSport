@@ -90,6 +90,7 @@ export const BILLING_PDF_COPY: Readonly<Record<LanguageKey, BillingPdfCopy>> = {
       card_terminal: 'kartou na terminálu',
       gateway: 'online přes Comgate',
       credit: 'kreditem',
+      voucher: 'poukazem',
     },
     refundTo: {
       credit: 'na kredit',
@@ -153,6 +154,7 @@ export const BILLING_PDF_COPY: Readonly<Record<LanguageKey, BillingPdfCopy>> = {
       card_terminal: 'by card terminal',
       gateway: 'online via Comgate',
       credit: 'with credit',
+      voucher: 'by voucher',
     },
     refundTo: {
       credit: 'to credit',

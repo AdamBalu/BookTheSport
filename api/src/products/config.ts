@@ -21,3 +21,9 @@ export const VOUCHER_PDF_PATH = `vouchers/:${VOUCHER_PARAM}/pdf`
 // One field takes both kinds of code, so one gate does (passes design §2.6).
 export const CODES_PATH = 'codes'
 export const CHECK_PATH = 'check'
+
+// The desk's writes on a pass (passes design §7).
+export const RECEPTION_PASSES_PATH = 'reception/passes'
+export const PASS_PARAM = 'passId'
+export const DRAW_PATH = 'draw'
+export const ADJUST_PATH = 'adjust'

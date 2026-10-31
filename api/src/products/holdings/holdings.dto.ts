@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { IsEnum, IsInt, IsUUID, Max, Min, NotEquals } from 'class-validator'
 
+import { PassAdjustReason } from '../../../generated/prisma'
 import { ProductItemDto } from '../catalogue/products.dto'
 import { ProductKindEnum } from '../catalogue/products.enum'
 import { HoldingMembershipStateEnum, HoldingPassStateEnum, HoldingVoucherStateEnum } from './holdings.enum'
@@ -51,6 +53,47 @@ export class HoldingPassDto {
 
   @ApiProperty({ type: [HoldingAllowanceDto] })
   allowances: HoldingAllowanceDto[]
+}
+
+/** Far beyond any pass; the columns are int4. */
+const PASS_USES_MAX = 1000
+
+export class DrawPassReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  allowanceId: string
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: PASS_USES_MAX })
+  @IsInt()
+  @Min(1)
+  @Max(PASS_USES_MAX)
+  uses: number
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  clientRequestId: string
+}
+
+export class AdjustPassReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  allowanceId: string
+
+  /** Minus takes uses off, plus gives them back. */
+  @ApiProperty({ type: 'integer', minimum: -PASS_USES_MAX, maximum: PASS_USES_MAX })
+  @IsInt()
+  @NotEquals(0)
+  @Min(-PASS_USES_MAX)
+  @Max(PASS_USES_MAX)
+  delta: number
+
+  @ApiProperty({ enum: PassAdjustReason, enumName: 'PassAdjustReason' })
+  @IsEnum(PassAdjustReason)
+  reason: PassAdjustReason
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  clientRequestId: string
 }
 
 export class HoldingMembershipDto {

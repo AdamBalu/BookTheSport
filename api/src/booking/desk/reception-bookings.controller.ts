@@ -2,6 +2,7 @@ import {
   applyDecorators,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -30,6 +31,8 @@ import {
   MOVE_PATH,
   MOVE_PREVIEW_PATH,
   NO_SHOW_PATH,
+  PASS_OPTIONS_PATH,
+  PASS_PATH,
   RECEPTION_BOOKINGS_TAG,
   RECEPTION_PATH,
   SUMMARIES_PATH,
@@ -41,6 +44,8 @@ import { BookingHoverDto, BookingSummariesDto } from './booking-hover.dto'
 import { BookingHoverService } from './booking-hover.service'
 import { MoveBookingDto, MovePreviewDto, MoveTargetDto } from './booking-move.dto'
 import { BookingMoveService } from './booking-move.service'
+import { ApplyPassReqDto, PassOfferDto } from './booking-pass.dto'
+import { BookingPassService } from './booking-pass.service'
 import { ReceptionBookingDto } from './reception-booking.dto'
 import { ReceptionBookingsService } from './reception-bookings.service'
 
@@ -72,6 +77,7 @@ export class ReceptionBookingsController {
     private readonly hover: BookingHoverService,
     private readonly fees: BookingFeesService,
     private readonly moves: BookingMoveService,
+    private readonly passes: BookingPassService,
   ) {}
 
   @Get(BOOKING_ID_PATH)
@@ -135,6 +141,31 @@ export class ReceptionBookingsController {
     @Body() body: NoShowBookingDto,
   ): Promise<ReceptionBookingDto> {
     return this.fees.noShow(bookingId, body)
+  }
+
+  @Get(`${BOOKING_ID_PATH}/${PASS_OPTIONS_PATH}`)
+  @ApiOkResponse({ type: [PassOfferDto] })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  passOptions(@Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string): Promise<PassOfferDto[]> {
+    return this.passes.options(bookingId)
+  }
+
+  @Post(`${BOOKING_ID_PATH}/${PASS_PATH}`)
+  @DeskActionResponses()
+  @HttpCode(200)
+  applyPass(
+    @Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string,
+    @Body() body: ApplyPassReqDto,
+  ): Promise<ReceptionBookingDto> {
+    return this.passes.apply(bookingId, body)
+  }
+
+  @Delete(`${BOOKING_ID_PATH}/${PASS_PATH}`)
+  @DeskActionResponses()
+  @HttpCode(200)
+  returnPass(@Param(BOOKING_PARAM, ParseUUIDPipe) bookingId: string): Promise<ReceptionBookingDto> {
+    return this.passes.remove(bookingId)
   }
 
   // `waiveFee: true` is the centre admin's (403 FORBIDDEN for reception), checked by the service: one route for both.

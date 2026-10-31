@@ -469,7 +469,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!products/)' },
       to: {
-        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|cron/products-cron\\.module|cron/products-work\\.task)\\.ts$)',
+        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.(service|dto|enum)|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|vouchers/voucher-spend|cron/products-cron\\.module|cron/products-work\\.task)\\.ts$)',
       },
     },
     {

@@ -330,6 +330,11 @@
     "ACTIVITY_HAS_RESOURCES": "Remove the courts first.",
     "ACTIVITY_NOT_BOOKABLE": "This service is not booked, so courts and discount codes do not apply to it.",
     "PRODUCT_INVALID": "These details do not fit this product.",
+    "PRODUCT_NOT_ON_SALE": "This product is not on sale right now.",
+    "PASS_NOT_APPLICABLE": "This pass cannot be used for this booking.",
+    "PASS_USE_NEEDS_BOOKING": "A use of this service is drawn through a booking.",
+    "HOLDING_VOID": "This item has been cancelled.",
+    "TENDERS_CHANGED": "The amounts have changed. Check them and confirm again.",
     "ACTIVITY_NAME_TAKEN": "The centre already has a sport with this name.",
     "RESOURCE_NAME_TAKEN": "One of the chosen sports already has a court with this name.",
     "NUMBER_SERIES_INVALID": "A number pattern needs one {N…}, at most one {YYYY} and at most 32 characters: letters, digits and - _ . / . Two series cannot share a pattern.",
@@ -2583,6 +2588,16 @@
         "created": "New product",
         "changed": "Product changed",
         "deleted": "Product deleted"
+      },
+      "ProductSale": {
+        "created": "Sale at reception",
+        "changed": "Sale changed",
+        "deleted": "Sale deleted"
+      },
+      "Pass": {
+        "created": "New pass",
+        "changed": "Pass changed",
+        "deleted": "Pass deleted"
       },
       "DiscountCode": {
         "created": "New discount code",

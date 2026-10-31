@@ -64,6 +64,9 @@ export type AuditedEntity =
   // passes (design §10): a product's fields, old and new; a code's ids, validity, limits and last 4, never the code.
   | 'Product'
   | 'DiscountCode'
+  // a sale at the desk (product, kind, price, order) and what moved on a pass (ids, uses, reason), never a code or a name.
+  | 'ProductSale'
+  | 'Pass'
 
 type AuditValues = Record<string, unknown>
 

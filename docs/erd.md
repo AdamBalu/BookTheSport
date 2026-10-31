@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — payments
+Last updated: 2026-10-31 — passes-memberships-vouchers
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -831,6 +831,7 @@ erDiagram
     int delta "minus n use, plus n return"
     ActorKind actorKind
     PassAdjustReason reason "adjustment only"
+    string clientRequestId UK "nullable, a desk write's replay key"
   }
   Membership {
     uuid id PK
@@ -1194,6 +1195,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 109. **Sale lines are `product` lines outside `TOTAL_LINE_KINDS`, and `discount` is inside.** Why: a booking's total is its own lines; a product line has no booking.
 110. **`bookable` lands now, as approved.**
 111. **A holding references `OrderLine.uid`, and `PassAllowance` has a uuid key.** Alternative: the integer keys first drawn. Why: a restore re-keys every sequence-backed primary key, so no foreign key may point at one (snapshot invariant 2); `OrderLine.id` stays, because its order is what lines are read in.
+112. **`PassUse.clientRequestId`, unique per centre, for a desk draw and an adjustment.** Alternative: read a replay from the audit values. Why: a free-time pass posts nothing, so no ledger row can hold the key, and `Payment`'s replay key is the same shape. A use from a booking leaves it null: the booking and the order's lock already make that exactly-once.
 
 ## Notes for implementation
 

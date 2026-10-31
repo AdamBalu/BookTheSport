@@ -235,9 +235,10 @@ describe('Payment e-mails', () => {
     })
 
     it('receiptMailWanted is the one predicate', () => {
-      expect(receiptMailWanted({ refunds: [] })).toBe(true)
-      expect(receiptMailWanted({ refunds: [{ reason: 'surplus' }] })).toBe(true)
-      expect(receiptMailWanted({ refunds: [{ reason: 'payment_too_late' }] })).toBe(false)
+      expect(receiptMailWanted({ tender: 'cash', refunds: [] })).toBe(true)
+      expect(receiptMailWanted({ tender: 'voucher', refunds: [] })).toBe(false)
+      expect(receiptMailWanted({ tender: 'cash', refunds: [{ reason: 'surplus' }] })).toBe(true)
+      expect(receiptMailWanted({ tender: 'cash', refunds: [{ reason: 'payment_too_late' }] })).toBe(false)
     })
 
     it('waits for the receipt: a mail never goes out without its PDF', async () => {

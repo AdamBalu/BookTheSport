@@ -16,6 +16,9 @@ export const PAYMENT_INVOICE_PATH = 'invoice'
 export const DUE_PARTS_PATH = 'due-parts'
 export const WRITE_OFF_PATH = 'write-off'
 
+// A sale at the desk (passes design §8.3).
+export const RECEPTION_PRODUCT_SALES_PATH = 'reception/product-sales'
+
 // Credit (credit design §4). The customer's wallet, and the same account as the reception reads it.
 export const CREDIT_TAG = 'credit'
 export const WALLET_PATH = 'me/wallet'

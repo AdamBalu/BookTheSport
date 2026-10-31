@@ -34,6 +34,13 @@ export class ProductSalesService {
     private readonly groups: GroupMembershipsService,
   ) {}
 
+  /** The product a channel sells, by id. Off this channel reads like any product not on sale; `createOrder` checks the rest. */
+  async sellable(tx: TenantTx, productId: string, channel: 'soldOnline' | 'soldAtDesk'): Promise<Product> {
+    const product = await tx.product.findUniqueOrThrow({ where: { id: productId } })
+    if (!product[channel]) throw notOnSale()
+    return product
+  }
+
   /**
    * The order, one `product` line named and priced as sold, one `charge` part due now. Refused with 409
    * `PRODUCT_NOT_ON_SALE` when it can't be sold today. Which channel sells it is the caller's check.

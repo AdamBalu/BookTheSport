@@ -62,7 +62,7 @@ const clock = (at: Date, timezone: string): string => {
 /**
  * PAY-5 (payments design §2.14): a query over `Payment` and `Refund`, never stored; writes nothing. A fixed number of
  * reads whatever the day holds: one group-by that every figure folds from, the page, its rows and one read per label
- * type. Only money that moved is here: a draw on credit or a voucher, and a refund to credit, are in no row and no sum.
+ * type. A draw on credit and a refund to credit are in no row and no sum; a voucher's is, on its own method and outside the drawer.
  */
 @Injectable()
 export class DailyPaymentsService {

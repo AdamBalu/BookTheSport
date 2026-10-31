@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { CustomerModule } from '../customer/customer.module'
 import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
 import { PricingModule } from '../pricing/pricing.module'
@@ -22,10 +23,15 @@ import { DiscountCodesService } from './discounts/discount-codes.service'
 import { HoldingsMapper } from './holdings/holdings.mapper'
 import { HoldingsService } from './holdings/holdings.service'
 import { MyHoldingsController } from './holdings/my-holdings.controller'
+import { PassDeskService } from './holdings/pass-desk.service'
 import { ReceptionHoldingsController } from './holdings/reception-holdings.controller'
+import { ReceptionPassesController } from './holdings/reception-passes.controller'
+import { PassUsesService } from './passes/pass-uses.service'
 import { ProductSalesService } from './sales/product-sales.service'
+import { ProductsTenders } from './tenders/products-tenders.service'
 import { VoucherFilesService } from './vouchers/voucher-files.service'
 import { VoucherIssuer } from './vouchers/voucher-issuer.service'
+import { VoucherSpendService } from './vouchers/voucher-spend'
 
 /**
  * Passes, memberships, gift vouchers and discount codes (passes design §8.1). Booking calls this module and keeps every
@@ -35,6 +41,7 @@ import { VoucherIssuer } from './vouchers/voucher-issuer.service'
   imports: [
     AuditModule,
     AuthModule,
+    CustomerModule,
     DocumentsModule,
     LoggingModule,
     PricingModule,
@@ -47,6 +54,7 @@ import { VoucherIssuer } from './vouchers/voucher-issuer.service'
     DiscountCodesController,
     MyHoldingsController,
     ReceptionHoldingsController,
+    ReceptionPassesController,
     CodesController,
   ],
   providers: [
@@ -63,7 +71,19 @@ import { VoucherIssuer } from './vouchers/voucher-issuer.service'
     CodesService,
     VoucherFilesService,
     VoucherIssuer,
+    PassDeskService,
+    PassUsesService,
+    ProductsTenders,
+    VoucherSpendService,
   ],
-  exports: [HoldingsService, ProductSalesService, CodeAttemptsService, CodeGate, VoucherIssuer],
+  exports: [
+    HoldingsService,
+    ProductSalesService,
+    CodeAttemptsService,
+    CodeGate,
+    VoucherIssuer,
+    ProductsTenders,
+    VoucherSpendService,
+  ],
 })
 export class ProductsModule {}

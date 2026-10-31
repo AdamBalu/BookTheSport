@@ -154,7 +154,7 @@ export class DailyPaymentsDto {
   @ApiProperty({ type: DailyRowPage })
   rows: Paginator<DailyRowDto>
 
-  /** Always the three methods, also at 0. */
+  /** Always the four methods, also at 0. */
   @ApiProperty({ type: [DailyMethodSumDto] })
   byMethod: DailyMethodSumDto[]
 

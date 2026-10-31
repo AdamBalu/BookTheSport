@@ -34,6 +34,7 @@ const COPY: Record<DailyCsvLanguage, DailyCsvCopy> = {
       [DailyMethodEnum.CASH]: 'Hotově',
       [DailyMethodEnum.CARD_TERMINAL]: 'Terminál',
       [DailyMethodEnum.ONLINE]: 'Online',
+      [DailyMethodEnum.VOUCHER]: 'Poukaz',
     },
     items: {
       [DailyItemKindEnum.BOOKING]: 'Rezervace',
@@ -52,6 +53,7 @@ const COPY: Record<DailyCsvLanguage, DailyCsvCopy> = {
       [DailyMethodEnum.CASH]: 'Cash',
       [DailyMethodEnum.CARD_TERMINAL]: 'Terminal',
       [DailyMethodEnum.ONLINE]: 'Online',
+      [DailyMethodEnum.VOUCHER]: 'Voucher',
     },
     items: {
       [DailyItemKindEnum.BOOKING]: 'Booking',

@@ -1,0 +1,226 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+
+import { LedgerTransactionKind, PassUseKind, PaymentMethod } from '../../../generated/prisma'
+import { fromLocalDate, LocalDate, toLocalDate } from '../../catalogue/availability/local-time'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { LedgerService } from '../../sales/ledger/ledger.service'
+import { passSettlementEntries, reversalEntries } from '../../sales/ledger/product-postings'
+import { TenantTx } from '../../sales/settlement/settlement.port'
+import { CoverageCourt, drawValue, PassCoverage, passCoverage } from '../passes/pass-coverage'
+import { LockedPass, passNotApplicable, PassUsesService, remainingOf, validOn } from '../passes/pass-uses.service'
+
+type LedgerActor = Parameters<LedgerService['post']>[1]['actor']
+
+/** Whose passes count, and for what play (passes design §2.2): the holder or a profile merged into them. */
+interface PassContext {
+  holderIds: readonly string[]
+  activityId: string
+  date: LocalDate
+}
+
+/** One pass that can cover at least one of the courts. */
+export interface PassOffer extends PassCoverage {
+  passId: string
+  name: string
+  validUntil: string | null
+  usesGranted: number
+  remaining: number
+}
+
+const usableAllowance = (pass: LockedPass, activityId: string) => {
+  const allowance = pass.allowances.find((row) => row.activityId === activityId)
+  return allowance?.activity.paymentMethods.includes(PaymentMethod.pass) ? allowance : null
+}
+
+/**
+ * What booking asks of a pass (passes design §8.1): booking keeps every booking write and calls this in its transaction,
+ * with the order locked. It posts and records uses; `syncPaid` and the audit stay with the caller. A court's `key` is its
+ * booking.
+ */
+@Injectable()
+export class ProductsTenders {
+  constructor(
+    private readonly ledger: LedgerService,
+    private readonly uses: PassUsesService,
+  ) {}
+
+  /** The passes that can cover at least one of these courts, soonest to expire first, less live reservations. */
+  async offers(tx: TenantTx, context: PassContext, courts: readonly CoverageCourt[], now: Date): Promise<PassOffer[]> {
+    const date = fromLocalDate(context.date)
+    const rows = await tx.pass.findMany({
+      where: {
+        holderProfileId: { in: [...context.holderIds] },
+        voidedAt: null,
+        validFrom: { lte: date },
+        OR: [{ validUntil: null }, { validUntil: { gte: date } }],
+        allowances: { some: { activityId: context.activityId } },
+      },
+      orderBy: [{ validUntil: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+      select: {
+        id: true,
+        validUntil: true,
+        product: { select: { name: true } },
+        orderLine: { select: { label: true } },
+        allowances: {
+          where: { activityId: context.activityId },
+          select: {
+            id: true,
+            usesGranted: true,
+            minutesPerUse: true,
+            activity: { select: { paymentMethods: true } },
+            uses: { select: { delta: true } },
+          },
+        },
+      },
+    })
+    const reserved = await this.ledger.reservedUsesOf(
+      tx,
+      rows.flatMap((row) => row.allowances.map((allowance) => allowance.id)),
+      now,
+    )
+    return rows.flatMap((row): PassOffer[] => {
+      const [allowance] = row.allowances
+      if (!allowance?.activity.paymentMethods.includes(PaymentMethod.pass)) return []
+      const usesLeft = Math.max(0, remainingOf(allowance) - (reserved.get(allowance.id) ?? 0))
+      const coverage = passCoverage(courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
+      if (coverage.courts.length === 0) return []
+      return [
+        {
+          ...coverage,
+          passId: row.id,
+          name: row.orderLine?.label ?? row.product.name,
+          validUntil: row.validUntil === null ? null : toLocalDate(row.validUntil),
+          usesGranted: allowance.usesGranted,
+          remaining: usesLeft,
+        },
+      ]
+    })
+  }
+
+  /**
+   * Covers what fits (E2–E5): one `pass_settlement` and one `PassUse` per court, re-read under the pass's lock. Anyone
+   * else's pass, or one that does not apply, reads the same (passes design §8.6). A figure that moved since the screen
+   * asked is 409 `TENDERS_CHANGED`.
+   */
+  async apply(
+    tx: TenantTx,
+    plan: PassContext & {
+      passId: string
+      expectedUses: number
+      orderId: string
+      duePartId: string
+      centreId: string
+      courts: readonly CoverageCourt[]
+    },
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<PassCoverage> {
+    const pass = await this.uses.lock(tx, plan.passId)
+    const allowance = usableAllowance(pass, plan.activityId)
+    if (
+      allowance === null ||
+      pass.voidedAt !== null ||
+      !plan.holderIds.includes(pass.holderProfileId) ||
+      !validOn(pass, plan.date)
+    )
+      throw passNotApplicable('This pass does not apply to this booking.')
+    const usesLeft = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
+    const coverage = passCoverage(plan.courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
+    if (coverage.courts.length === 0) throw passNotApplicable('This pass has too few uses for this booking.')
+    if (coverage.usesNeeded !== plan.expectedUses)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.TENDERS_CHANGED, 'The figures have changed.', [
+        String(coverage.usesNeeded),
+      ])
+    let balanceMinor = (await this.ledger.passBalances(tx, [pass.id])).get(pass.id) ?? 0
+    let wholePassLeft = pass.allowances.reduce((sum, row) => sum + remainingOf(row), 0)
+    let version = allowance.version
+    for (const court of coverage.courts) {
+      wholePassLeft -= court.uses
+      const valueMinor = drawValue({
+        uses: court.uses,
+        valuePerUseMinor: allowance.valuePerUseMinor,
+        usesLeftAfter: wholePassLeft,
+        balanceMinor,
+      })
+      balanceMinor -= valueMinor
+      await this.ledger.post(tx, {
+        kind: LedgerTransactionKind.pass_settlement,
+        actor,
+        occurredAt: now,
+        entries: passSettlementEntries({
+          orderId: plan.orderId,
+          duePart: { orderDuePartId: plan.duePartId, bookingId: court.key },
+          passId: pass.id,
+          coveredMinor: court.coveredMinor,
+          valueMinor,
+        }),
+      })
+      await this.uses.write(
+        tx,
+        { id: allowance.id, version },
+        {
+          kind: PassUseKind.booking,
+          delta: 0 - court.uses,
+          bookingId: court.key,
+          reason: null,
+          clientRequestId: null,
+        },
+        actor,
+        plan.centreId,
+      )
+      version += 1
+    }
+    return coverage
+  }
+
+  /** The pass and uses a booking stands on now, or null: uses drawn less uses returned. */
+  async heldByBooking(tx: TenantTx, bookingId: string): Promise<{ passId: string; uses: number } | null> {
+    const rows = await tx.passUse.findMany({
+      where: { bookingId },
+      select: { delta: true, allowance: { select: { passId: true } } },
+    })
+    const drawn = new Map<string, number>()
+    for (const { delta, allowance } of rows) drawn.set(allowance.passId, (drawn.get(allowance.passId) ?? 0) - delta)
+    const standing = [...drawn].find(([, uses]) => uses > 0)
+    return standing ? { passId: standing[0], uses: standing[1] } : null
+  }
+
+  /**
+   * "Vrátit vstupy": the pass settlement reversed as it stands (§3: read back, never recomputed) and the uses returned.
+   * Null when the booking stands on no pass.
+   */
+  async returnUses(
+    tx: TenantTx,
+    plan: { bookingId: string; centreId: string },
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<{ passId: string; uses: number } | null> {
+    const { bookingId, centreId } = plan
+    const held = await this.heldByBooking(tx, bookingId)
+    if (held === null) return null
+    const pass = await this.uses.lock(tx, held.passId)
+    const drawn = await tx.passUse.findFirstOrThrow({
+      where: { bookingId, kind: PassUseKind.booking },
+      orderBy: { id: 'desc' },
+      select: { allowanceId: true },
+    })
+    const allowance = pass.allowances.find((row) => row.id === drawn.allowanceId)
+    if (!allowance) throw new Error('A use names an allowance of its pass.')
+    const { entries } = await this.ledger.tenderEntriesOf(tx, bookingId)
+    await this.ledger.post(tx, {
+      kind: LedgerTransactionKind.pass_settlement,
+      actor,
+      occurredAt: now,
+      entries: reversalEntries(entries),
+    })
+    await this.uses.write(
+      tx,
+      allowance,
+      { kind: PassUseKind.return, delta: held.uses, bookingId, reason: null, clientRequestId: null },
+      actor,
+      centreId,
+    )
+    return held
+  }
+}

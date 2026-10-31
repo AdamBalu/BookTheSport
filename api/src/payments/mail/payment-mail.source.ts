@@ -93,10 +93,11 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
 /**
  * Whether a paid payment gets its receipt mail. One predicate, because later tenders add their cases here. Late money is
  * refunded at once, so its one mail is the refund's, with both documents attached (G-P9); "Platbu jsme přijali" moments
- * before "Celou ji vracíme" would only confuse.
+ * before "Celou ji vracíme" would only confuse. A voucher's draw has a receipt and no mail: the customer is at the desk or
+ * has the booking's own confirmation, and no outside money moved (passes design §3).
  */
-export const receiptMailWanted = (payment: { refunds: readonly { reason: RefundReason }[] }): boolean =>
-  !payment.refunds.some(({ reason }) => reason === RefundReason.payment_too_late)
+export const receiptMailWanted = (payment: { tender: Tender; refunds: readonly { reason: RefundReason }[] }): boolean =>
+  payment.tender !== Tender.voucher && !payment.refunds.some(({ reason }) => reason === RefundReason.payment_too_late)
 
 const DOCUMENT_SELECT = { id: true, number: true, documentId: true } as const
 

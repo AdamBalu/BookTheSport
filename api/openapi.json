@@ -2981,6 +2981,227 @@
         ]
       }
     },
+    "/reception/bookings/{bookingId}/pass-options": {
+      "get": {
+        "operationId": "ReceptionBookings_passOptions",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PassOfferDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      }
+    },
+    "/reception/bookings/{bookingId}/pass": {
+      "post": {
+        "operationId": "ReceptionBookings_applyPass",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyPassReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      },
+      "delete": {
+        "operationId": "ReceptionBookings_returnPass",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reception-bookings"
+        ]
+      }
+    },
     "/reception/bookings/{bookingId}/cancel": {
       "post": {
         "operationId": "ReceptionBookings_cancel",
@@ -7646,6 +7867,156 @@
         ]
       }
     },
+    "/reception/passes/{passId}/draw": {
+      "post": {
+        "operationId": "ReceptionPasses_draw",
+        "parameters": [
+          {
+            "name": "passId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawPassReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingPassDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
+    "/reception/passes/{passId}/adjust": {
+      "post": {
+        "operationId": "ReceptionPasses_adjust",
+        "parameters": [
+          {
+            "name": "passId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustPassReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingPassDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
     "/codes/check": {
       "post": {
         "operationId": "Codes_check",
@@ -9365,6 +9736,67 @@
         },
         "tags": [
           "payment-gateway"
+        ]
+      }
+    },
+    "/reception/product-sales": {
+      "post": {
+        "operationId": "ProductSales_sell",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordProductSaleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSaleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
         ]
       }
     },
@@ -13417,6 +13849,12 @@
           "DiscountCode.created",
           "DiscountCode.changed",
           "DiscountCode.deleted",
+          "ProductSale.created",
+          "ProductSale.changed",
+          "ProductSale.deleted",
+          "Pass.created",
+          "Pass.changed",
+          "Pass.deleted",
           "OpeningException.created",
           "OpeningException.changed",
           "OpeningException.deleted",
@@ -13824,6 +14262,10 @@
           "INVOICE_EXISTS",
           "PRODUCT_INVALID",
           "PRODUCT_NOT_ON_SALE",
+          "PASS_NOT_APPLICABLE",
+          "PASS_USE_NEEDS_BOOKING",
+          "HOLDING_VOID",
+          "TENDERS_CHANGED",
           "ACTIVITY_HAS_RESOURCES",
           "ACTIVITY_NOT_BOOKABLE",
           "CODE_NOT_VALID",
@@ -18826,6 +19268,93 @@
           "expectedVersion"
         ]
       },
+      "PassOfferCourtDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uses": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookingId",
+          "uses",
+          "coveredMinor"
+        ]
+      },
+      "PassOfferDto": {
+        "type": "object",
+        "properties": {
+          "passId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-05-01"
+          },
+          "usesGranted": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "usesNeeded": {
+            "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
+          },
+          "remainderMinor": {
+            "type": "integer"
+          },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassOfferCourtDto"
+            }
+          }
+        },
+        "required": [
+          "passId",
+          "name",
+          "validUntil",
+          "usesGranted",
+          "remaining",
+          "usesNeeded",
+          "coveredMinor",
+          "remainderMinor",
+          "courts"
+        ]
+      },
+      "ApplyPassReqDto": {
+        "type": "object",
+        "properties": {
+          "passId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedUses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "passId",
+          "expectedUses"
+        ]
+      },
       "StaffCancelDto": {
         "type": "object",
         "properties": {
@@ -23823,6 +24352,68 @@
           "vouchers"
         ]
       },
+      "DrawPassReqDto": {
+        "type": "object",
+        "properties": {
+          "allowanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "allowanceId",
+          "uses",
+          "clientRequestId"
+        ]
+      },
+      "PassAdjustReason": {
+        "type": "string",
+        "enum": [
+          "recording_error",
+          "goodwill",
+          "other"
+        ]
+      },
+      "AdjustPassReqDto": {
+        "type": "object",
+        "properties": {
+          "allowanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delta": {
+            "type": "integer",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PassAdjustReason"
+              }
+            ]
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "allowanceId",
+          "delta",
+          "reason",
+          "clientRequestId"
+        ]
+      },
       "CodeCheckReqDto": {
         "type": "object",
         "properties": {
@@ -24923,7 +25514,8 @@
         "enum": [
           "cash",
           "card_terminal",
-          "online"
+          "online",
+          "voucher"
         ]
       },
       "DailyRowDto": {
@@ -25294,10 +25886,11 @@
         "enum": [
           "cash",
           "card_terminal",
-          "credit"
+          "credit",
+          "voucher"
         ]
       },
-      "RecordPaymentTenderDto": {
+      "DeskPreviewTenderReqDto": {
         "type": "object",
         "properties": {
           "tender": {
@@ -25333,7 +25926,7 @@
           "tenders": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RecordPaymentTenderDto"
+              "$ref": "#/components/schemas/DeskPreviewTenderReqDto"
             }
           }
         },
@@ -25480,6 +26073,34 @@
           "pageNumber",
           "pageCount",
           "total"
+        ]
+      },
+      "RecordPaymentTenderDto": {
+        "type": "object",
+        "properties": {
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskTender"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tenderedMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "tender",
+          "amountMinor"
         ]
       },
       "RecordPaymentsDto": {
@@ -25971,6 +26592,112 @@
         "required": [
           "ok",
           "methods"
+        ]
+      },
+      "ProductSaleTender": {
+        "type": "string",
+        "enum": [
+          "cash",
+          "card_terminal"
+        ]
+      },
+      "ProductSaleTenderDto": {
+        "type": "object",
+        "properties": {
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductSaleTender"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tenderedMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "tender",
+          "amountMinor"
+        ]
+      },
+      "RecordProductSaleDto": {
+        "type": "object",
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSaleTenderDto"
+            }
+          }
+        },
+        "required": [
+          "clientRequestId",
+          "customerId",
+          "productId",
+          "tenders"
+        ]
+      },
+      "ProductSaleDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payments": {
+            "$ref": "#/components/schemas/RecordedPaymentsDto"
+          },
+          "pass": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HoldingPassDto"
+              }
+            ]
+          },
+          "membership": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HoldingMembershipDto"
+              }
+            ]
+          },
+          "voucher": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HoldingVoucherDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "payments",
+          "pass",
+          "membership",
+          "voucher"
         ]
       },
       "CreateRefundDto": {

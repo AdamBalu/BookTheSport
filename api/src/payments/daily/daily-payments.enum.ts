@@ -4,11 +4,15 @@ export enum DailyRowKindEnum {
   REFUND = 'refund',
 }
 
-/** Where the money came in (payments design §2.14). Credit and vouchers are not money coming in, so neither is here. */
+/**
+ * How the day was paid (payments design §2.14). Credit is not money coming in, so it is not here. A voucher is its own row,
+ * outside the drawer and "online": value that was sold earlier, shown so the day adds up (passes design §7).
+ */
 export enum DailyMethodEnum {
   CASH = 'cash',
   CARD_TERMINAL = 'card_terminal',
   ONLINE = 'online',
+  VOUCHER = 'voucher',
 }
 
 /** What a row was for: facts, so the screen words them in the viewer's language. */

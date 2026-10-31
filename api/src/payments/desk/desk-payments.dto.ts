@@ -25,7 +25,8 @@ import { RefundDto } from '../refunds/refunds.dto'
 import { DeskTenderEnum, DeskTopUpTenderEnum, DueKindEnum, WriteOffReasonEnum } from './desk-payments.enum'
 
 const ITEMS_MAX = 50
-const TENDERS_MAX = 3
+const TENDERS_MAX = 4
+const CODE_MAX = 64
 /** Beyond any desk sum, and well inside the columns' int4. */
 const AMOUNT_MAX = 100_000_000
 const WRITE_OFF_NOTE_MAX = 200
@@ -50,7 +51,7 @@ export class RecordPaymentItemDto {
   amountMinor: number
 }
 
-export class RecordPaymentTenderDto {
+export class DeskPreviewTenderReqDto {
   @ApiProperty({ enum: DeskTenderEnum, enumName: 'DeskTender' })
   @IsEnum(DeskTenderEnum)
   tender: DeskTenderEnum
@@ -70,6 +71,16 @@ export class RecordPaymentTenderDto {
   tenderedMinor?: number
 }
 
+export class RecordPaymentTenderDto extends DeskPreviewTenderReqDto {
+  /** A voucher's code (`DeskTenderEnum.VOUCHER` only). Goes through `CodeGate`; never logged, stored or answered. */
+  @ApiProperty({ required: false, maxLength: CODE_MAX })
+  @NotRequired()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(CODE_MAX)
+  code?: string
+}
+
 /** What the dialog has before it records; the client computes nothing that counts (XC-8). */
 export class DeskPaymentPreviewReqDto {
   @ApiProperty({ type: [RecordPaymentItemDto] })
@@ -80,19 +91,24 @@ export class DeskPaymentPreviewReqDto {
   @Type(() => RecordPaymentItemDto)
   items: RecordPaymentItemDto[]
 
-  @ApiProperty({ type: [RecordPaymentTenderDto] })
+  @ApiProperty({ type: [DeskPreviewTenderReqDto] })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(TENDERS_MAX)
   @ValidateNested({ each: true })
-  @Type(() => RecordPaymentTenderDto)
-  tenders: RecordPaymentTenderDto[]
+  @Type(() => DeskPreviewTenderReqDto)
+  tenders: DeskPreviewTenderReqDto[]
 }
 
 export class RecordPaymentsDto extends DeskPaymentPreviewReqDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   clientRequestId: string
+
+  @ApiProperty({ type: [RecordPaymentTenderDto] })
+  @ValidateNested({ each: true })
+  @Type(() => RecordPaymentTenderDto)
+  declare tenders: RecordPaymentTenderDto[]
 }
 
 export class DeskPaymentPreviewTenderDto {

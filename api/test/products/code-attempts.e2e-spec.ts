@@ -84,14 +84,24 @@ describe('Code attempts', () => {
     it('every field that can hold a code is on a route that goes through the gate', () => {
       const document = SwaggerModule.createDocument(app, new DocumentBuilder().build())
       const routes: string[] = []
+      const schemaOf = (ref: string | undefined) =>
+        ref === undefined
+          ? null
+          : (document.components?.schemas?.[ref.split('/').pop() ?? ''] as {
+              properties?: Record<string, { $ref?: string; items?: { $ref?: string } }>
+            })
+      /** Its own fields and those of the objects it nests: a voucher's code sits in `tenders[]`. */
+      const fieldsOf = (ref: string | undefined): string[] =>
+        Object.entries(schemaOf(ref)?.properties ?? {}).flatMap(([field, property]) => [
+          field,
+          ...fieldsOf(property.$ref ?? property.items?.$ref),
+        ])
       for (const [path, item] of Object.entries(document.paths))
         for (const [method, operation] of Object.entries(item)) {
           const body = (operation as { requestBody?: { content?: Record<string, { schema?: { $ref?: string } }> } })
             .requestBody
-          const name = body?.content?.['application/json']?.schema?.$ref?.split('/').pop()
-          const properties = name ? (document.components?.schemas?.[name] as { properties?: object }).properties : null
           if (
-            Object.keys(properties ?? {}).some(
+            fieldsOf(body?.content?.['application/json']?.schema?.$ref).some(
               (field) => !NOT_A_CODE.includes(field) && (field === 'code' || field.endsWith('Code')),
             )
           )
@@ -103,6 +113,7 @@ describe('Code attempts', () => {
         'POST /bookings/orders/{orderId}/confirm',
         'POST /codes/check',
         'POST /reception/codes/check',
+        'POST /reception/payments',
       ])
     })
   })

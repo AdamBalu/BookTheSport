@@ -332,6 +332,11 @@
     "ACTIVITY_HAS_RESOURCES": "Nejdřív odeberte kurty.",
     "ACTIVITY_NOT_BOOKABLE": "Tato služba se nerezervuje, kurty ani slevové kódy k ní nepatří.",
     "PRODUCT_INVALID": "Tato kombinace údajů se k produktu nehodí.",
+    "PRODUCT_NOT_ON_SALE": "Tento produkt se teď neprodává.",
+    "PASS_NOT_APPLICABLE": "Tuto permanentku na tuto rezervaci použít nejde.",
+    "PASS_USE_NEEDS_BOOKING": "Na tuto službu se vstup odečítá přes rezervaci.",
+    "HOLDING_VOID": "Tato položka je zrušená.",
+    "TENDERS_CHANGED": "Částky se změnily. Zkontrolujte je a potvrďte znovu.",
     "ACTIVITY_NAME_TAKEN": "Sport s tímto názvem už v centru je.",
     "RESOURCE_NAME_TAKEN": "Kurt s tímto názvem už u některého z vybraných sportů je.",
     "NUMBER_SERIES_INVALID": "Šablona čísla potřebuje jedno {N…}, nejvýš jedno {YYYY} a nejvýš 32 znaků: písmena, číslice a - _ . / . Dvě řady nemůžou mít stejnou šablonu.",
@@ -2667,6 +2672,16 @@
         "created": "Nový produkt",
         "changed": "Změna produktu",
         "deleted": "Smazání produktu"
+      },
+      "ProductSale": {
+        "created": "Prodej na recepci",
+        "changed": "Prodej změněn",
+        "deleted": "Prodej smazán"
+      },
+      "Pass": {
+        "created": "Nová permanentka",
+        "changed": "Permanentka změněna",
+        "deleted": "Permanentka smazána"
       },
       "DiscountCode": {
         "created": "Nový slevový kód",

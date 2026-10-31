@@ -15,7 +15,7 @@ import { LedgerService } from '../../sales/ledger/ledger.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { membershipDates } from '../memberships/membership-dates'
 import { isOnSale, SOLD_PRODUCT, SoldProduct } from '../sales/sold-product'
-import { HoldingsDto, ShopProductDto } from './holdings.dto'
+import { HoldingMembershipDto, HoldingPassDto, HoldingsDto, HoldingVoucherDto, ShopProductDto } from './holdings.dto'
 import { HELD_MEMBERSHIP, HELD_PASS, HELD_VOUCHER, HoldingsMapper } from './holdings.mapper'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -59,6 +59,36 @@ export class HoldingsService {
         [profile.mergedIntoId],
       )
     return this.holdingsOf(customerId, 'soldAtDesk')
+  }
+
+  /** One pass as the card shows it, after a write on it. */
+  async getPass(passId: string): Promise<HoldingPassDto> {
+    const pass = await this.txHost.tx.pass.findUniqueOrThrow({ where: { id: passId }, include: HELD_PASS })
+    return this.mapper.mapPassToDto(pass, { today: this.today(), tz: this.timezone() })
+  }
+
+  /** What a sale's order delivered: one of the three (`ProductSaleDto`). The answer offers no renewal. */
+  async ofOrder(orderId: string): Promise<{
+    pass: HoldingPassDto | null
+    membership: HoldingMembershipDto | null
+    voucher: HoldingVoucherDto | null
+  }> {
+    const tx = this.txHost.tx
+    const where = { orderLine: { orderId } }
+    const clock = { today: this.today(), tz: this.timezone() }
+    const pass = await tx.pass.findFirst({ where, include: HELD_PASS })
+    const membership = await tx.membership.findFirst({ where, include: HELD_MEMBERSHIP })
+    const voucher = await tx.giftVoucher.findFirst({ where, include: HELD_VOUCHER })
+    return {
+      pass: pass && this.mapper.mapPassToDto(pass, clock),
+      membership: membership && this.mapper.mapMembershipToDto(membership, clock),
+      voucher:
+        voucher &&
+        this.mapper.mapVoucherToDto(voucher, {
+          ...clock,
+          balances: await this.ledger.voucherBalances(tx, [voucher.id]),
+        }),
+    }
   }
 
   /** `GET /me/products`: what the caller can buy online, with a membership's dates if bought today. */

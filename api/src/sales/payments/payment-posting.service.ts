@@ -2,13 +2,23 @@ import { Injectable } from '@nestjs/common'
 
 import { Payment, PaymentStatus, Tender } from '../../../generated/prisma'
 import { LedgerService } from '../ledger/ledger.service'
-import { creditSpendEntries, currentCentre, LedgerActor, paymentEntries, tenderPosting } from '../ledger/posting'
+import {
+  creditSpendEntries,
+  currentCentre,
+  EntryDraft,
+  LedgerActor,
+  paymentEntries,
+  tenderPosting,
+} from '../ledger/posting'
+import { voucherRedeemEntries } from '../ledger/product-postings'
 import { TenantTx } from '../settlement/settlement.port'
 import { AllocatedPart } from './allocation'
 
 /** A sum taken and paid at once, at the desk or from credit. */
 export interface PaidPayment {
   tender: Tender
+  /** Set for `Tender.voucher`, and only then: the voucher it draws on. */
+  giftVoucherId?: string
   profileId: string
   parts: readonly AllocatedPart[]
   amountMinor: number
@@ -48,6 +58,7 @@ export class PaymentPostingService {
         currency,
         testMode: input.testMode,
         clientRequestId: input.clientRequestId,
+        ...(input.giftVoucherId === undefined ? {} : { giftVoucherId: input.giftVoucherId }),
         paidAt: input.paidAt,
         updatedBy: input.updatedBy,
       },
@@ -68,7 +79,14 @@ export class PaymentPostingService {
 
   async settle(
     tx: TenantTx,
-    payment: { id: string; tender: Tender; customerProfileId: string; amountMinor: number; roundingMinor: number },
+    payment: {
+      id: string
+      tender: Tender
+      customerProfileId: string
+      amountMinor: number
+      roundingMinor: number
+      giftVoucherId?: string | null
+    },
     parts: readonly AllocatedPart[],
     actor: LedgerActor,
     paidAt: Date,
@@ -77,15 +95,22 @@ export class PaymentPostingService {
       kind: tenderPosting(payment.tender).kind,
       actor,
       occurredAt: paidAt,
-      entries:
-        payment.tender === Tender.credit
-          ? creditSpendEntries(payment.customerProfileId, parts)
-          : paymentEntries(payment, parts),
+      entries: this.entriesOf(payment, parts),
     })
     if (posted === null) throw new Error('A paid payment posts an amount.')
     await tx.payment.update({
       where: { id: payment.id },
       data: { status: PaymentStatus.paid, paidAt, ledgerTransactionId: posted.transactionId },
     })
+  }
+
+  private entriesOf(
+    payment: Parameters<PaymentPostingService['settle']>[1],
+    parts: readonly AllocatedPart[],
+  ): EntryDraft[] {
+    if (payment.tender === Tender.credit) return creditSpendEntries(payment.customerProfileId, parts)
+    if (payment.tender !== Tender.voucher) return paymentEntries(payment, parts)
+    if (!payment.giftVoucherId) throw new Error('A voucher payment names its voucher.')
+    return voucherRedeemEntries(payment.giftVoucherId, parts)
   }
 }

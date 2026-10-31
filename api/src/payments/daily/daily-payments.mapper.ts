@@ -16,7 +16,7 @@ import { DailyItemKindEnum, DailyMethodEnum, DailyRowKindEnum } from './daily-pa
 
 /**
  * The method is a function of the tender alone (credit design §8.1). Null means no outside money moved, so the row is
- * not on this list and in no sum: a draw on credit or a voucher, and a refund to credit, whose `tender` is null.
+ * not on this list and in no sum: a draw on credit, and a refund to credit, whose `tender` is null.
  */
 export function methodOf(tender: Tender | null): DailyMethodEnum | null {
   switch (tender) {
@@ -26,8 +26,9 @@ export function methodOf(tender: Tender | null): DailyMethodEnum | null {
       return DailyMethodEnum.CARD_TERMINAL
     case Tender.gateway:
       return DailyMethodEnum.ONLINE
-    case Tender.credit:
     case Tender.voucher:
+      return DailyMethodEnum.VOUCHER
+    case Tender.credit:
     case null:
       return null
   }
@@ -40,6 +41,7 @@ const METHODS: readonly DailyMethodEnum[] = [
   DailyMethodEnum.CASH,
   DailyMethodEnum.CARD_TERMINAL,
   DailyMethodEnum.ONLINE,
+  DailyMethodEnum.VOUCHER,
 ]
 
 export const DAILY_CUSTOMER_SELECT = {

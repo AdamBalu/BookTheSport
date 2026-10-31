@@ -272,6 +272,37 @@ export function voucherBalances(tx: TenantTx, voucherIds: readonly string[]): Pr
   return holdingBalances(tx, Prisma.sql`a.gift_voucher_id`, voucherIds)
 }
 
+/** What a voucher can spend now (passes design §4.1): its balance less what live gateway payments reserve, never below 0. */
+export async function voucherAvailable(tx: TenantTx, voucherId: string, now: Date): Promise<number> {
+  const liveSince = new Date(now.getTime() - RESERVATION_WINDOW_MS)
+  const [row] = await tx.$queryRaw<{ reserved: bigint | null }[]>`
+    SELECT SUM(p.reserved_voucher_minor)::bigint AS reserved
+    FROM payment p
+    WHERE p.centre_id = app_current_centre_id() AND p.reserved_voucher_id = ${voucherId}::uuid
+      AND p.status IN ('created', 'pending')
+      AND p.created_at > (${liveSince}::timestamptz AT TIME ZONE 'UTC')`
+  const balance = (await voucherBalances(tx, [voucherId])).get(voucherId) ?? 0
+  return Math.max(0, balance - minorOf(row?.reserved ?? null))
+}
+
+/** The uses live gateway payments reserve, per allowance (passes design §4.1): what a pass has less these is available. */
+export async function reservedUsesOf(
+  tx: TenantTx,
+  allowanceIds: readonly string[],
+  now: Date,
+): Promise<Map<string, number>> {
+  if (allowanceIds.length === 0) return new Map()
+  const liveSince = new Date(now.getTime() - RESERVATION_WINDOW_MS)
+  const rows = await tx.$queryRaw<{ id: string; sum: bigint | null }[]>`
+    SELECT p.reserved_allowance_id AS id, SUM(p.reserved_uses)::bigint AS sum
+    FROM payment p
+    WHERE p.centre_id = app_current_centre_id() AND p.reserved_allowance_id = ANY(${[...allowanceIds]}::uuid[])
+      AND p.status IN ('created', 'pending')
+      AND p.created_at > (${liveSince}::timestamptz AT TIME ZONE 'UTC')
+    GROUP BY p.reserved_allowance_id`
+  return new Map(rows.map((row) => [row.id, minorOf(row.sum)]))
+}
+
 /** What a booking's pass and voucher stand at, read back from its entries (passes design §5). */
 export interface TenderEntries {
   /** Every `pass_settlement` of the booking, reversals included, oldest first. */

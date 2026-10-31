@@ -42,6 +42,9 @@ export const RECEPTION_CALENDAR_TAG = 'reception-calendar'
 export const RECEPTION_CALENDAR_PATH = 'calendar'
 export const WEEK_PATH = 'week'
 export const STAMP_PATH = 'stamp'
+// A pass at the desk (passes design §7).
+export const PASS_OPTIONS_PATH = 'pass-options'
+export const PASS_PATH = 'pass'
 // The booking panel's hover card (reception-calendar T4).
 export const SUMMARY_PATH = 'summary'
 export const SUMMARIES_PATH = 'summaries'

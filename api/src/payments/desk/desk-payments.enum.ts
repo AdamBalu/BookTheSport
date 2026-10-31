@@ -4,6 +4,8 @@ export enum DeskTenderEnum {
   CARD_TERMINAL = 'card_terminal',
   /** The customer's own credit (credit design §2.4): never rounds and takes nothing tendered. */
   CREDIT = 'credit',
+  /** A gift voucher (passes design §4.2): named by its code, at most one per payment, takes nothing tendered. */
+  VOUCHER = 'voucher',
 }
 
 /** What a desk top-up can be paid with (credit design §4): outside money, so never credit. */

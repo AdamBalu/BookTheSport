@@ -119,10 +119,10 @@ export function benefitEntries(
 
 /**
  * Which account a tender debits and which kind of transaction it writes. Exhaustive: a new tender does not compile.
- * Credit is the one that debits the payer's own account (credit design §2.1), not one of the centre's.
+ * Credit debits the payer's own account (credit design §2.1) and a voucher its own (passes design §3), not the centre's.
  */
 export function tenderPosting(tender: Tender): {
-  account: SystemAccountKind | typeof LedgerAccountKind.customer_credit
+  account: SystemAccountKind | typeof LedgerAccountKind.customer_credit | typeof LedgerAccountKind.gift_voucher
   kind: LedgerTransactionKind
 } {
   switch (tender) {
@@ -135,14 +135,15 @@ export function tenderPosting(tender: Tender): {
     case Tender.credit:
       return { account: LedgerAccountKind.customer_credit, kind: LedgerTransactionKind.credit_spend }
     case Tender.voucher:
-      throw new Error('A voucher is not posted as a payment yet: the passes card adds it here.')
+      return { account: LedgerAccountKind.gift_voucher, kind: LedgerTransactionKind.voucher_redeem }
   }
 }
 
-/** The centre's account behind a tender. Credit has none: credit money is posted to its payer, never to a tender. */
+/** The centre's account behind a tender. Credit and a voucher have none: they are posted to their owner, never to a tender. */
 function outsideAccount(tender: Tender): SystemAccountKind {
   const { account } = tenderPosting(tender)
   if (account === LedgerAccountKind.customer_credit) throw new Error('Credit is posted to its payer, not to a tender.')
+  if (account === LedgerAccountKind.gift_voucher) throw new Error('A voucher is posted to itself, not to a tender.')
   return account
 }
 

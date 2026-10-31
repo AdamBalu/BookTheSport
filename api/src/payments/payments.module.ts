@@ -10,6 +10,7 @@ import { AppConfigModule } from '../config/app-config.module'
 import { CustomerModule } from '../customer/customer.module'
 import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
+import { ProductsModule } from '../products/products.module'
 import { SalesModule } from '../sales/sales.module'
 import { ConfigScope } from '../tenancy/config-scope'
 import { TenancyModule } from '../tenancy/tenancy.module'
@@ -41,6 +42,8 @@ import { PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
 import { MyPaymentsController, OrderPaymentsController, PayLaterController } from './payments.controller'
 import { PaymentsService } from './payments.service'
+import { ProductSalesController } from './products/product-sales.controller'
+import { DeskProductSalesService } from './products/product-sales.service'
 import { ManualRefundsService } from './refunds/manual-refunds.service'
 import { RefundMapper } from './refunds/refund.mapper'
 import { RefundOutcomes } from './refunds/refund-outcomes'
@@ -60,6 +63,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DocumentsModule,
     GatewayCredentialsModule,
     LoggingModule,
+    ProductsModule,
     SalesModule,
     TenancyModule,
   ],
@@ -77,6 +81,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     OrderPaymentsController,
     PayLaterController,
     PaymentGatewayController,
+    ProductSalesController,
     RefundsController,
     RefundsQueueController,
     ReceptionBillingDocumentsController,
@@ -97,6 +102,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DeskPaymentsMapper,
     DeskPaymentsService,
     DeskPayoutsService,
+    DeskProductSalesService,
     ManualRefundsService,
     PaymentConfirmer,
     PaymentGatewayMapper,

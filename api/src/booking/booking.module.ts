@@ -42,6 +42,7 @@ import { BookingFeesService } from './desk/booking-fees.service'
 import { BookingHoverMapper } from './desk/booking-hover.mapper'
 import { BookingHoverService } from './desk/booking-hover.service'
 import { BookingMoveService } from './desk/booking-move.service'
+import { BookingPassService } from './desk/booking-pass.service'
 import { DeskBookingsController } from './desk/desk-bookings.controller'
 import { DeskBookingsService } from './desk/desk-bookings.service'
 import { ReceptionBookingMapper } from './desk/reception-booking.mapper'
@@ -103,6 +104,7 @@ import { WatchesService } from './watches/watches.service'
     CheckInController,
   ],
   providers: [
+    BookingPassService,
     BookingCompletionService,
     BookingDepositService,
     BookingPaymentService,

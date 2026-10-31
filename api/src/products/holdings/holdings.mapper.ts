@@ -93,6 +93,18 @@ export class HoldingsMapper {
     }
   }
 
+  mapPassToDto(pass: HeldPass, clock: HoldingsClock): HoldingPassDto {
+    return this.placePass(pass, clock).dto
+  }
+
+  mapMembershipToDto(membership: HeldMembership, clock: HoldingsClock): HoldingMembershipDto {
+    return this.placeMembership(membership, { ...clock, renewable: () => false }).dto
+  }
+
+  mapVoucherToDto(voucher: HeldVoucher, clock: HoldingsClock & { balances: Map<string, number> }): HoldingVoucherDto {
+    return this.placeVoucher(voucher, clock).dto
+  }
+
   mapShopProductToDto(
     product: SoldProduct,
     extra: { renewsMembershipId: string | null; dates: { startsOn: LocalDate; endsOn: LocalDate } | null },

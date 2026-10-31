@@ -454,7 +454,7 @@ describe('DeskPaymentsController', () => {
       const res = await record([item(fixture, 20000)], [{ tender: Tender.gateway, amountMinor: 20000 }]).expect(400)
       expect(res.body.code).toBe('VALIDATION_FAILED')
       expect(res.body.details).toEqual([
-        'tenders.0.tender must be one of the following values: cash, card_terminal, credit',
+        'tenders.0.tender must be one of the following values: cash, card_terminal, credit, voucher',
       ])
       const extra = await request(app.getHttpServer())
         .post(PAYMENTS)

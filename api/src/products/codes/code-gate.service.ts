@@ -111,8 +111,8 @@ export class CodeGate {
     const validUntil = voucher.validUntil === null ? null : toLocalDate(voucher.validUntil)
     if (validUntil !== null && today > validUntil)
       return { kind: 'refused', reason: CodeReasonEnum.EXPIRED, of: 'voucher' }
-    const balances = await this.ledger.voucherBalances(tx, [voucher.id])
-    const remainingMinor = voucher.voidedAt === null ? (balances.get(voucher.id) ?? 0) : 0
+    // What it can spend: a live gateway payment's reservation is already gone, wherever the code is read (§4.1).
+    const remainingMinor = voucher.voidedAt === null ? await this.ledger.voucherAvailable(tx, voucher.id, now) : 0
     if (remainingMinor <= 0) return { kind: 'refused', reason: CodeReasonEnum.EMPTY, of: 'voucher' }
     return { kind: 'voucher', voucher: { id: voucher.id, last4: voucher.codeLast4, remainingMinor, validUntil } }
   }
@@ -165,6 +165,17 @@ export class CodeGate {
     const { id, version, maxUses, maxUsesPerCustomer, discountRule } = resolved.code
     const { activityId: _activityId, ...rule } = discountRule
     return { id, version, limited: maxUses !== null || maxUsesPerCustomer !== null, rule }
+  }
+
+  /**
+   * The voucher of the desk's payment, usable now, or the refusal. A discount code is no guess and does not apply here
+   * (D6), so it is refused without being counted, as a voucher's code in the discount field is.
+   */
+  async voucherFor(tx: TenantTx, code: string, actor: CodeActor, now: Date = new Date()): Promise<GatedVoucher> {
+    const resolved = await this.resolve(tx, code, actor, now)
+    if (resolved.kind === 'voucher') return resolved.voucher
+    if (resolved.kind === 'refused' && resolved.of === null) throw new WrongCodeException(actor)
+    throw refusal(resolved.kind === 'refused' ? resolved.reason : CodeReasonEnum.NOT_VALID)
   }
 
   /**

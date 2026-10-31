@@ -198,7 +198,7 @@ describe('DailyPaymentsController', () => {
       expect(ids).not.toEqual(expect.arrayContaining([before, after]))
     })
 
-    it('an empty day answers empty lists, and all three methods at 0', async () => {
+    it('an empty day answers empty lists, and all four methods at 0', async () => {
       const date = '2031-04-15'
       const body = await daily(date)
       const zero = { count: 0, refundCount: 0, testCount: 0, sumMinor: 0 }
@@ -210,6 +210,7 @@ describe('DailyPaymentsController', () => {
           { method: 'cash', ...zero },
           { method: 'card_terminal', ...zero },
           { method: 'online', ...zero },
+          { method: 'voucher', ...zero },
         ],
         byStaff: [],
         staffOptions: expect.arrayContaining([
@@ -244,6 +245,7 @@ describe('DailyPaymentsController', () => {
         { method: 'cash', count: 1, refundCount: 1, testCount: 0, sumMinor: 43500 },
         { method: 'card_terminal', count: 1, refundCount: 0, testCount: 0, sumMinor: 40000 },
         { method: 'online', count: 1, refundCount: 0, testCount: 0, sumMinor: 37000 },
+        { method: 'voucher', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
       ])
       expect(body.byStaff).toEqual([
         { staffMemberId: reception, name: 'Test R.', count: 2, refundCount: 0, sumMinor: 95500 },
@@ -350,12 +352,12 @@ describe('DailyPaymentsController', () => {
   })
 
   describe('money that did not come in or go out', () => {
-    it('the method is a function of the tender: credit, a voucher and a null tender count in none', () => {
+    it('the method is a function of the tender: credit and a null tender count in none, a voucher in its own', () => {
       expect(methodOf('cash')).toBe(DailyMethodEnum.CASH)
       expect(methodOf('card_terminal')).toBe(DailyMethodEnum.CARD_TERMINAL)
       expect(methodOf('gateway')).toBe(DailyMethodEnum.ONLINE)
       expect(methodOf('credit')).toBeNull()
-      expect(methodOf('voucher')).toBeNull()
+      expect(methodOf('voucher')).toBe(DailyMethodEnum.VOUCHER)
       expect(methodOf(null)).toBeNull()
     })
 
