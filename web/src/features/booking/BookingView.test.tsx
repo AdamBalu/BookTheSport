@@ -15,6 +15,7 @@ import {
   priceHandler,
   releaseHandler,
   slotsOf,
+  squash,
   SQUASH_ID,
   watchHandler,
   watchStopHandler,
@@ -103,6 +104,23 @@ describe('BookingView', () => {
     expect(cell).not.toHaveAttribute('title')
     expect(screen.getByRole('heading', { name: 'Squash' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Calendar' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('makes the sport the heading and its dropdown, and goes to the chosen sport', async () => {
+    renderPicker({ route: BOOK_ROUTE })
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Squash' })
+    await userEvent.click(within(heading).getByRole('button', { name: 'Sport: Squash' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Badminton' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm Badminton' }))
+    expect(await screen.findByRole('button', { name: 'Sport: Badminton' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  it('keeps a plain heading when the centre has one sport', async () => {
+    server.use(...bookingHandlers({ activities: [squash], day: (date) => dayOf(date) }))
+    renderPicker({ route: BOOK_ROUTE })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Squash' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Sport/ })).not.toBeInTheDocument()
   })
 
   it('lets a guest pick, shows the default price and signs in back to the same selection (G1)', async () => {

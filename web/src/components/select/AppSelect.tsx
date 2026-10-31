@@ -24,6 +24,7 @@ type AppSelectProps<V extends string> = {
   sheetSubtitle?: string
   field?: boolean
   onSurface?: boolean
+  large?: boolean
   // The search field on top however short the list is (a list of people grows: mockup screen-component-dropdown).
   alwaysSearch?: boolean
 }
@@ -52,6 +53,7 @@ export const AppSelect = <V extends string>({
   sheetSubtitle,
   field = false,
   onSurface = false,
+  large = false,
   alwaysSearch = false,
 }: AppSelectProps<V>) => {
   const { t } = useTranslation()
@@ -147,6 +149,7 @@ export const AppSelect = <V extends string>({
         expanded={anchorEl !== null}
         field={field}
         onSurface={onSurface}
+        large={large}
         icon={icon}
         text={current?.label ?? placeholder}
         onClick={open}

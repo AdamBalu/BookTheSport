@@ -1,4 +1,4 @@
-import { Card } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -34,7 +34,10 @@ export const Controls = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// Mockup .row.between.wrap: the activity name and its dropdown; the chips and the mode toggle.
+// Mockup h1.bk-sport: the heading holds the sport's dropdown, which truncates a long name.
+export const SportHeading = styled(Typography)({ display: 'flex', minWidth: 0 })
+
+// Mockup .row.between.wrap: the chips and the mode toggle.
 export const Between = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',

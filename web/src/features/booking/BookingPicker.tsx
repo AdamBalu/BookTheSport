@@ -13,7 +13,7 @@ import { addDays, centreToday } from 'src/utils/localTime'
 
 import { applyChange } from './booking.params'
 import { storeLastActivity } from './booking.storage'
-import { Between, ModeRow, ToggleBox } from './BookingView.styles'
+import { ModeRow, SportHeading, ToggleBox } from './BookingView.styles'
 import { CalendarPanel } from './CalendarPanel'
 import { CourtMap } from './CourtMap'
 import { DateChips } from './DateChips'
@@ -65,21 +65,25 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
     updateLink({ restored: null })
   }, [params.restored, enqueueSnackbar, t, updateLink])
 
-  const title = (
-    <Between>
+  // The sport is the page's title and its main choice; with one sport there is nothing to choose.
+  const title =
+    activities.length > 1 ? (
+      <SportHeading variant="h1" aria-label={activity.name}>
+        <AppSelect
+          large
+          label={t('booking.activity')}
+          sheetTitle={t('booking.activity')}
+          icon={<CourtIcon />}
+          value={activity.id}
+          options={activities.map(({ id, name }) => ({ value: id, label: name, icon: <CourtIcon /> }))}
+          onChange={(activityId) => {
+            void navigate(pickerPath(activityId, date, mode === activity.defaultPickMode ? {} : { mode }))
+          }}
+        />
+      </SportHeading>
+    ) : (
       <Typography variant="h1">{activity.name}</Typography>
-      <AppSelect
-        label={t('booking.activity')}
-        sheetTitle={t('booking.activity')}
-        icon={<CourtIcon />}
-        value={activity.id}
-        options={activities.map(({ id, name }) => ({ value: id, label: name, icon: <CourtIcon /> }))}
-        onChange={(activityId) => {
-          void navigate(pickerPath(activityId, date, mode === activity.defaultPickMode ? {} : { mode }))
-        }}
-      />
-    </Between>
-  )
+    )
   const chips = (
     <DateChips
       activity={activity}

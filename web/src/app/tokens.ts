@@ -109,6 +109,8 @@ export const mockupTokens = {
     dotRadius: 3,
     listItemHeight: 56,
     controlHeight: 44,
+    largeTriggerHeight: 60,
+    largeTriggerIcon: 24,
     surfaceRise: 8,
     staggerCap: 8,
     ring: 1.5,

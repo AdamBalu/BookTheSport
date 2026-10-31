@@ -11,8 +11,8 @@ import type { ReactNode } from 'react'
 const { space } = mockupTokens
 
 const TriggerRoot = styled(ButtonBase, {
-  shouldForwardProp: (prop) => prop !== 'field' && prop !== 'onSurface',
-})<{ field: boolean; onSurface: boolean }>(({ theme, field, onSurface }) => ({
+  shouldForwardProp: (prop) => prop !== 'field' && prop !== 'onSurface' && prop !== 'large',
+})<{ field: boolean; onSurface: boolean; large: boolean }>(({ theme, field, onSurface, large }) => ({
   // As wide as its text whatever the parent (owner's call, though the mockup's .main stretches its .select-btn); a
   // value too long for the parent truncates.
   width: 'fit-content',
@@ -50,6 +50,15 @@ const TriggerRoot = styled(ButtonBase, {
     ...theme.typography.body1,
     [theme.breakpoints.up('xl')]: { maxWidth: space.fieldMaxWidth },
   }),
+  // Mockup .select-btn.big: the page's title as the page's main choice.
+  ...(large && {
+    height: space.largeTriggerHeight,
+    padding: theme.spacing(0, 7, 0, 8),
+    borderRadius: tokens.space.radius,
+    gap: theme.spacing(5),
+    ...theme.typography.h1,
+    '& .lead svg, & .chevron': { fontSize: space.largeTriggerIcon },
+  }),
   // Mockup .dialog .input: on a white surface the field takes the canvas fill.
   ...(onSurface && { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' }),
 }))
@@ -61,6 +70,7 @@ type SurfaceTriggerProps = Omit<ButtonBaseProps, 'children'> & {
   expanded: boolean
   field?: boolean
   onSurface?: boolean
+  large?: boolean
 }
 
 export const SurfaceTrigger = ({
@@ -70,9 +80,10 @@ export const SurfaceTrigger = ({
   expanded,
   field = false,
   onSurface = false,
+  large = false,
   ...props
 }: SurfaceTriggerProps) => (
-  <TriggerRoot aria-expanded={expanded} field={field} onSurface={onSurface} {...props}>
+  <TriggerRoot aria-expanded={expanded} field={field} onSurface={onSurface} large={large} {...props}>
     {icon && <span className="lead">{icon}</span>}
     <span className="text">{text}</span>
     {endIcon ? <span className="end">{endIcon}</span> : <ChevronDownIcon className="chevron" />}
