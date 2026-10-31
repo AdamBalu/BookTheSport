@@ -46,8 +46,6 @@ export interface MailFacts {
     watch: { date: string; today: string; blockedOnline: boolean } | null
     /** The freed windows; `taken` when another active booking overlaps one on its resource. */
     windows: readonly { endsAt: Date; taken: boolean }[]
-    /** The same watch's latest `sent` e-mail. */
-    lastSentAt: Date | null
   }
 }
 
@@ -70,12 +68,21 @@ const RULES: { [K in BookingMailKind]: (facts: MailFacts[K], now: Date) => boole
     CONFIRMED.includes(booking.status) &&
     booking.endsAt > now &&
     overlapOnResource(closure, booking),
-  watch_slot_free: ({ watch, windows, lastSentAt }, now) =>
+  watch_slot_free: ({ watch, windows }, now) =>
     watch !== null &&
     watch.date >= watch.today &&
     !watch.blockedOnline &&
-    windows.some(({ endsAt, taken }) => endsAt > now && !taken) &&
-    (lastSentAt === null || now.getTime() - lastSentAt.getTime() >= FIFTEEN_MINUTES_MS),
+    windows.some(({ endsAt, taken }) => endsAt > now && !taken),
+}
+
+/**
+ * Design §14.1 call 5: a watch gets at most one e-mail per 15 minutes. A true e-mail inside the limit waits rather than
+ * ends, or a second time freed would go unheard once the first is retaken. When it may go, or null when it may go now.
+ */
+export const watchMailDueAt = (lastSentAt: Date | null, now: Date): Date | null => {
+  if (lastSentAt === null) return null
+  const dueAt = new Date(lastSentAt.getTime() + FIFTEEN_MINUTES_MS)
+  return dueAt > now ? dueAt : null
 }
 
 /** Design §2.3: whether an e-mail still says something true at send time. A false one ends `skipped` / `stale`. Pure. */

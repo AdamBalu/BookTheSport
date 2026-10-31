@@ -11,6 +11,7 @@ import { mailDay, mailMoney, mailPhone } from '../../notifications/mail/mail-for
 import {
   MailCentre,
   MailContent,
+  MailDeferred,
   NotificationSource,
   OutboxRowView,
   TenantTx,
@@ -20,7 +21,7 @@ import { ENDED_STATUSES, INACTIVE_STATUSES } from '../bookings/booking-status'
 import { bookingsIcs, ICS_SEQUENCE_SELECT, icsSequenceOf } from '../me/ics'
 import { BOOKING_MAIL_COPY } from './booking-mail.copy'
 import { mailSpan, mailStart } from './booking-mail-format'
-import { isCurrent, isLive, isStillTrue, occupies, startsThen } from './booking-mail-rules'
+import { isCurrent, isLive, isStillTrue, occupies, startsThen, watchMailDueAt } from './booking-mail-rules'
 
 const ICS_TYPE = 'text/calendar; charset=utf-8'
 
@@ -142,7 +143,7 @@ export class BookingMailSource implements NotificationSource {
     NotificationKind.watch_slot_free,
   ]
 
-  load(tx: TenantTx, row: OutboxRowView, centre: MailCentre, now: Date): Promise<MailContent | null> {
+  load(tx: TenantTx, row: OutboxRowView, centre: MailCentre, now: Date): Promise<MailContent | MailDeferred | null> {
     switch (row.kind) {
       case NotificationKind.booking_confirmed:
         return this.confirmed(tx, row, centre, now)
@@ -424,7 +425,12 @@ export class BookingMailSource implements NotificationSource {
     }
   }
 
-  private async watch(tx: TenantTx, row: OutboxRowView, centre: MailCentre, now: Date): Promise<MailContent | null> {
+  private async watch(
+    tx: TenantTx,
+    row: OutboxRowView,
+    centre: MailCentre,
+    now: Date,
+  ): Promise<MailContent | MailDeferred | null> {
     const { language, payload } = row
     const watchId = textOf(payload, 'watchId')
     if (watchId === null) return null
@@ -444,6 +450,12 @@ export class BookingMailSource implements NotificationSource {
     const windows = await Promise.all(
       freed.map(async (window) => ({ endsAt: window.endsAt, taken: await this.isTaken(tx, window, now) })),
     )
+    const date = toLocalDate(watch.date)
+    const facts = {
+      watch: { date, today: todayIn(centre.timezone, now), blockedOnline: watch.profile.blockedAt !== null },
+      windows,
+    }
+    if (!isStillTrue('watch_slot_free', facts, now)) return null
     const lastSent = await tx.notificationOutbox.findFirst({
       where: {
         kind: NotificationKind.watch_slot_free,
@@ -453,13 +465,8 @@ export class BookingMailSource implements NotificationSource {
       select: { sentAt: true },
       orderBy: { sentAt: 'desc' },
     })
-    const date = toLocalDate(watch.date)
-    const facts = {
-      watch: { date, today: todayIn(centre.timezone, now), blockedOnline: watch.profile.blockedAt !== null },
-      windows,
-      lastSentAt: lastSent?.sentAt ?? null,
-    }
-    if (!isStillTrue('watch_slot_free', facts, now)) return null
+    const deferUntil = watchMailDueAt(lastSent?.sentAt ?? null, now)
+    if (deferUntil !== null) return { deferUntil }
     const copy = BOOKING_MAIL_COPY[language]
     const day = `${watch.activity.name}, ${mailDay(date, language)}`
     return {

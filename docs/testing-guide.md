@@ -252,7 +252,7 @@ Every e-mail lands in Mailpit, and none leaves this computer. It should appear w
 - [ ] **Reminder settings:** as `test-centre-admin` with the app code, Pravidla rezervací → "Poslat připomínku" takes 0 to 168 hours and saves by itself; 0 turns reminders off, and 169 shows "Zadejte 0 až 168 hodin." As `test-customer`, Profile has the "Připomenutí … h před rezervací" switch, hidden when the centre has set 0.
 - [ ] **Cancelled:** as `test-customer`, cancel a booking in "Moje rezervace". "Rezervace zrušena" arrives at `test-customer@example.com`.
 - [ ] **Moved:** as `test-reception` with the app code, move Eva's Padel booking in the calendar. "Rezervace přesunuta" shows "Nově" and "Původně", and its QR code is unchanged.
-- [ ] **Watch:** as `test-customer-trusted`, cancel the Squash evening two days from now. `test-customer-watch@example.com` gets an e-mail saying the time is free, and its link opens that day.
+- [ ] **Watch:** as `test-customer-trusted`, cancel the Squash evening two days from now. `test-customer-watch@example.com` gets an e-mail saying the time is free, and its link opens that day. Cancel another time on that day within 15 minutes: if it is still free when the 15 minutes end, a second e-mail arrives then; if someone has taken it, none does.
 
 Every background job runs by itself on this copy, except the anonymisation of inactive customers: its erasures are final, so it runs only by hand. `cd api && npm run seed` brings the seeded hold back.
 

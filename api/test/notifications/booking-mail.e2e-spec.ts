@@ -17,7 +17,12 @@ import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { mailSpan, mailStart } from '../../src/booking/notifications/booking-mail-format'
-import { BookingMailKind, isStillTrue, MailFacts } from '../../src/booking/notifications/booking-mail-rules'
+import {
+  BookingMailKind,
+  isStillTrue,
+  MailFacts,
+  watchMailDueAt,
+} from '../../src/booking/notifications/booking-mail-rules'
 import { addDays, fromLocalDate } from '../../src/catalogue/availability/local-time'
 import { NotificationsCronModule } from '../../src/notifications/cron/notifications-cron.module'
 import { NotificationsSendTask } from '../../src/notifications/cron/notifications-send.task'
@@ -745,29 +750,96 @@ describe('Booking e-mails', () => {
       )
     })
 
-    it('a second row of the same watch within 15 minutes is skipped; at 16 it is sent', async () => {
-      const date = freshDay()
-      const watchId = await watchOn(date)
-      const first = await freed(date, watchId, 'cs', 6)
-      await sentOf(first.id)
+    describe('at most one e-mail per 15 minutes per watch (design §14.1 call 5, deferred)', () => {
+      const sentAgo = (id: string, minutes: number) =>
+        inCentre(db, JIH, (tx) =>
+          tx.notificationOutbox.update({ where: { id }, data: { sentAt: after(-minutes * MINUTE) } }),
+        )
+      const deferredOf = (id: string) =>
+        inCentre(db, JIH, (tx) =>
+          tx.notificationOutbox.findUniqueOrThrow({
+            where: { id },
+            select: { status: true, outcome: true, attempts: true, sendAfter: true, claimedAt: true },
+          }),
+        )
+      /** The first e-mail went out 14 minutes ago, and a second time was freed since: it waits for the last minute. */
+      const waiting = async () => {
+        const date = freshDay()
+        const watchId = await watchOn(date)
+        const first = await freed(date, watchId, 'cs', 6)
+        await sentOf(first.id)
+        await sentAgo(first.id, 14)
+        const second = await freed(date, watchId, 'cs', 7)
+        sender.reset()
+        await task.run(NOW)
+        expect(sender.attempts).toEqual([])
+        return { date, watchId, first, second }
+      }
 
-      const second = await freed(date, watchId, 'cs', 7)
-      await inCentre(db, JIH, (tx) =>
-        tx.notificationOutbox.update({
-          where: { id: first.id },
-          data: { sentAt: after(-14 * MINUTE) },
-        }),
-      )
-      await expectStale(second.id)
+      it('inside the limit: back to pending until the limit ends, no attempt used; then it is sent', async () => {
+        const { second } = await waiting()
+        expect(await deferredOf(second.id)).toEqual({
+          status: OutboxStatus.pending,
+          outcome: null,
+          attempts: 0,
+          sendAfter: after(MINUTE),
+          claimedAt: null,
+        })
 
-      const third = await freed(date, watchId, 'cs', 8)
-      await inCentre(db, JIH, (tx) =>
-        tx.notificationOutbox.update({
-          where: { id: first.id },
-          data: { sentAt: after(-16 * MINUTE) },
-        }),
-      )
-      expect((await sentOf(third.id)).subject).toContain('Uvolnil se čas')
+        sender.reset()
+        await task.run(after(MINUTE - 1))
+        expect(sender.attempts).toEqual([])
+
+        expect((await sentOf(second.id, after(MINUTE))).subject).toContain('Uvolnil se čas')
+      })
+
+      it('the first time retaken meanwhile, the second still free: the watcher still hears of it', async () => {
+        const { date, second } = await waiting()
+        await booking({ date, resource: 6 })
+        expect((await sentOf(second.id, after(MINUTE))).subject).toContain('Uvolnil se čas')
+      })
+
+      it('the time retaken while it waited: stale, nothing sent', async () => {
+        const { date, second } = await waiting()
+        await booking({ date, resource: 7 })
+        await expectStale(second.id, after(MINUTE))
+      })
+
+      it('already taken inside the limit: stale at once, not deferred', async () => {
+        const date = freshDay()
+        const watchId = await watchOn(date)
+        const first = await freed(date, watchId, 'cs', 6)
+        await sentOf(first.id)
+        const second = await freed(date, watchId, 'cs', 7)
+        await booking({ date, resource: 7 })
+        await expectStale(second.id)
+      })
+
+      it('past the limit: sent at once', async () => {
+        const date = freshDay()
+        const watchId = await watchOn(date)
+        const first = await freed(date, watchId, 'cs', 6)
+        await sentOf(first.id)
+        await sentAgo(first.id, 16)
+        const second = await freed(date, watchId, 'cs', 7)
+        expect((await sentOf(second.id)).subject).toContain('Uvolnil se čas')
+      })
+
+      it('three rows due together: one e-mail per 15 minutes, none lost while the times stay free', async () => {
+        const date = freshDay()
+        const watchId = await watchOn(date)
+        for (const resource of [6, 7, 8]) await freed(date, watchId, 'cs', resource)
+        const sentAt = async (now: Date) => {
+          sender.reset()
+          await task.run(now)
+          return sender.sent.length
+        }
+        expect(await sentAt(NOW)).toBe(1)
+        expect(await sentAt(after(14 * MINUTE))).toBe(0)
+        expect(await sentAt(after(15 * MINUTE))).toBe(1)
+        expect(await sentAt(after(30 * MINUTE))).toBe(1)
+        expect(await sentAt(after(45 * MINUTE))).toBe(0)
+      })
     })
 
     it('another watch of the same customer does not count against the 15 minutes', async () => {
@@ -1169,54 +1241,36 @@ describe('Booking e-mails', () => {
         },
         false,
       ],
-      ['watch_slot_free', 'free, today', { watch: WATCH, windows: [FREE], lastSentAt: null }, true],
-      ['watch_slot_free', 'watch deleted', { watch: null, windows: [FREE], lastSentAt: null }, false],
-      [
-        'watch_slot_free',
-        'the date has passed',
-        { watch: { ...WATCH, date: '2026-11-09' }, windows: [FREE], lastSentAt: null },
-        false,
-      ],
-      [
-        'watch_slot_free',
-        'blocked online',
-        { watch: { ...WATCH, blockedOnline: true }, windows: [FREE], lastSentAt: null },
-        false,
-      ],
+      ['watch_slot_free', 'free, today', { watch: WATCH, windows: [FREE] }, true],
+      ['watch_slot_free', 'watch deleted', { watch: null, windows: [FREE] }, false],
+      ['watch_slot_free', 'the date has passed', { watch: { ...WATCH, date: '2026-11-09' }, windows: [FREE] }, false],
+      ['watch_slot_free', 'blocked online', { watch: { ...WATCH, blockedOnline: true }, windows: [FREE] }, false],
       [
         'watch_slot_free',
         'the window has ended',
-        { watch: WATCH, windows: [{ endsAt: EARLIER, taken: false }], lastSentAt: null },
+        { watch: WATCH, windows: [{ endsAt: EARLIER, taken: false }] },
         false,
       ],
-      [
-        'watch_slot_free',
-        'taken',
-        { watch: WATCH, windows: [{ endsAt: LATER, taken: true }], lastSentAt: null },
-        false,
-      ],
+      ['watch_slot_free', 'taken', { watch: WATCH, windows: [{ endsAt: LATER, taken: true }] }, false],
       [
         'watch_slot_free',
         'one of two windows still free',
-        { watch: WATCH, windows: [{ endsAt: LATER, taken: true }, FREE], lastSentAt: null },
-        true,
-      ],
-      [
-        'watch_slot_free',
-        'sent 14 minutes ago',
-        { watch: WATCH, windows: [FREE], lastSentAt: after(-14 * MINUTE) },
-        false,
-      ],
-      [
-        'watch_slot_free',
-        'sent 16 minutes ago',
-        { watch: WATCH, windows: [FREE], lastSentAt: after(-16 * MINUTE) },
+        { watch: WATCH, windows: [{ endsAt: LATER, taken: true }, FREE] },
         true,
       ],
     ]
 
     it.each(cases)('%s: %s', (kind, _name, facts, expected) => {
       expect(isStillTrue(kind as 'booking_cancelled', facts as MailFacts['booking_cancelled'], NOW)).toBe(expected)
+    })
+
+    it.each([
+      ['never sent', null, null],
+      ['sent 14 minutes ago', after(-14 * MINUTE), after(MINUTE)],
+      ['sent exactly 15 minutes ago', after(-15 * MINUTE), null],
+      ['sent 16 minutes ago', after(-16 * MINUTE), null],
+    ])('watchMailDueAt: %s', (_name, lastSentAt, expected) => {
+      expect(watchMailDueAt(lastSentAt, NOW)).toEqual(expected)
     })
   })
 })

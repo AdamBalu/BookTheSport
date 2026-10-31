@@ -486,6 +486,32 @@ describe('NotificationsSendTask', () => {
       expect(logs().map(({ code }) => code)).toEqual(['NOTIFICATIONS_SENT'])
     })
 
+    it('a source that defers: pending until its time, no attempt used, no failure logged, then sent', async () => {
+      const [id] = await queueRows(db, JIH, [due()])
+      load.mockResolvedValueOnce({ deferUntil: later(MINUTE) })
+      const logs = spyLogs()
+
+      await task.run(NOW)
+
+      expect(await jihState(id)).toEqual({
+        status: 'pending',
+        attempts: 0,
+        sendAfter: later(MINUTE),
+        sentAt: null,
+        outcome: null,
+        claimedAt: null,
+      })
+      expect(sender.attempts).toEqual([])
+      expect(logs()).toEqual([
+        expect.objectContaining({ code: 'NOTIFICATIONS_SENT', deferred: 1, retried: 0, failed: 0 }),
+      ])
+
+      await task.run(later(MINUTE - 1))
+      expect(sender.attempts).toEqual([])
+      await task.run(later(MINUTE))
+      expect(await jihState(id)).toMatchObject({ status: 'sent', attempts: 1 })
+    })
+
     it('goes to the address on the profile at send time (Review Focus 1)', async () => {
       await queueRows(db, JIH, [due({ recipientProfileId: PEOPLE_IDS.claimFixture })])
       const original = 'test-claimer@example.com'
@@ -587,6 +613,7 @@ describe('NotificationsSendTask', () => {
           sent: 1,
           skipped: 0,
           retried: 1,
+          deferred: 0,
           failed: 1,
         },
         { ...failure, outboxId: rejected, kind: 'booking_confirmed', outcome: 'rejected', responseCode: 550 },

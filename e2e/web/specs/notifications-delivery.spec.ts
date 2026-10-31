@@ -494,29 +494,97 @@ test.describe('the watch e-mail (BKG-16, design §7.3, call 5)', () => {
       WHERE recipient_profile_id = '${profileId}' AND kind = 'watch_slot_free' AND status = 'sent'`)
   }
 
-  test('a second time freed within 15 minutes is skipped; after 15 it is sent', async ({ request }) => {
-    const { reception, watcher, bookingIds } = await watching(request)
-    const [first, second, third] = bookingIds
-    await cancelDesk(reception, [first ?? ''])
+  // The limit has ended for the waiting row, without waiting for it.
+  const limitEnds = (profileId: string) => {
+    ageSent(profileId, 16)
+    psqlOwner(`UPDATE notification_outbox SET send_after = now()
+      WHERE recipient_profile_id = '${profileId}' AND kind = 'watch_slot_free' AND status = 'pending'`)
+  }
+
+  // A first time told 14 minutes ago and a second freed since: its row is waiting. Answers how to retake either.
+  const secondWaiting = async (request: APIRequestContext) => {
+    const { reception, watcher, day, courtId, bookingIds } = await watching(request)
+    const [first, second] = bookingIds as [string, string]
+    const panels = [await panelOf(reception, first), await panelOf(reception, second)] as const
+    await cancelDesk(reception, [first])
     await sendMail()
     expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(1)
-
-    // Inside the limit: the row ends stale, for good.
     ageSent(watcher.profileId, 14)
-    await cancelDesk(reception, [second ?? ''])
+    await cancelDesk(reception, [second])
     await sendMail()
-    const rows = rowsOf(watcher.profileId, 'watch_slot_free')
-    expect(rows).toHaveLength(2)
-    expectRow(rows[1] ?? ({} as never), 'skipped', 'stale')
+    const retake = (panel: (typeof panels)[number]) =>
+      deskBook(reception, {
+        activityId: NOHEJBAL,
+        day,
+        minute: panel.startMinute,
+        minutes: panel.endMinute - panel.startMinute,
+        courts: [courtId],
+      })
+    return {
+      reception,
+      watcher,
+      bookingIds,
+      retakeFirst: () => retake(panels[0]),
+      retakeSecond: () => retake(panels[1]),
+    }
+  }
+
+  const waitingRow = (profileId: string) => {
+    const row = rowsOf(profileId, 'watch_slot_free')[1]
+    if (!row) throw new Error('No second watch row')
+    return row
+  }
+
+  test('a second time freed within 15 minutes waits for the limit, then is sent; past it, at once', async ({
+    request,
+  }) => {
+    const { reception, watcher, bookingIds } = await secondWaiting(request)
+    const waiting = waitingRow(watcher.profileId)
+    expectRow(waiting, 'pending')
+    expect(waiting.attempts, 'waiting uses no attempt').toBe(0)
+    const left = new Date(waiting.sendAfter).getTime() - Date.now()
+    expect(left).toBeGreaterThan(0)
+    expect(left, 'until the limit ends: about a minute').toBeLessThanOrEqual(60_000)
     expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(1)
 
-    // Past the limit: the next one goes.
+    await sendMail()
+    expectRow(waitingRow(watcher.profileId), 'pending')
+    expect(await countTo(request, watcher.email, 'Uvolnil se čas'), 'not before its time').toBe(1)
+
+    limitEnds(watcher.profileId)
+    await sendMail()
+    expectRow(waitingRow(watcher.profileId), 'sent')
+    expect(waitingRow(watcher.profileId).attempts).toBe(1)
+    expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(2)
+
+    // Past the limit: the next one goes at once.
     ageSent(watcher.profileId, 16)
+    const third = bookingIds[2]
     if (third) {
       await cancelDesk(reception, [third])
       await sendMail()
-      expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(2)
+      expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(3)
     }
+  })
+
+  test('the first time retaken meanwhile, the second still free: the watcher still hears of it', async ({
+    request,
+  }) => {
+    const { watcher, retakeFirst } = await secondWaiting(request)
+    await retakeFirst()
+    limitEnds(watcher.profileId)
+    await sendMail()
+    expectRow(waitingRow(watcher.profileId), 'sent')
+    expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(2)
+  })
+
+  test('the waiting time retaken before the limit ends: stale, nothing more is sent', async ({ request }) => {
+    const { watcher, retakeSecond } = await secondWaiting(request)
+    await retakeSecond()
+    limitEnds(watcher.profileId)
+    await sendMail()
+    expectRow(waitingRow(watcher.profileId), 'skipped', 'stale')
+    expect(await countTo(request, watcher.email, 'Uvolnil se čas')).toBe(1)
   })
 
   test('a time taken again before the worker ran is stale; a removed watch is stale', async ({ request }) => {

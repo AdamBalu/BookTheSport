@@ -17,6 +17,7 @@ import {
   afterTemporaryFailure,
   claimBatch,
   ClaimedRow,
+  deferClaimed,
   leaseLapsed,
   releaseClaimed,
   settle,
@@ -34,11 +35,12 @@ interface Tally {
   sent: number
   skipped: number
   retried: number
+  deferred: number
   failed: number
 }
 
-/** What the read step of a row decided: it ended there, or this goes out. */
-type Prepared = { result: SettleResult } | { to: string; content: MailContent }
+/** What the read step of a row decided: it ended there, it waits, or this goes out. */
+type Prepared = { result: SettleResult } | { deferred: true } | { to: string; content: MailContent }
 
 /** The only failure details a log line may carry (design §6). */
 interface FailureDetail {
@@ -80,7 +82,7 @@ export class NotificationsSendTask {
       select: { id: true },
       orderBy: { slug: 'asc' },
     })
-    const tally: Tally = { sent: 0, skipped: 0, retried: 0, failed: 0 }
+    const tally: Tally = { sent: 0, skipped: 0, retried: 0, deferred: 0, failed: 0 }
     let failedCentres = 0
     let unavailable = false
     let queue = centres.map(({ id }) => id)
@@ -144,6 +146,10 @@ export class NotificationsSendTask {
         this.record(centre.id, row, prepared.result, tally)
         return false
       }
+      if ('deferred' in prepared) {
+        tally.deferred += 1
+        return false
+      }
       message = composeMail({
         row,
         to: prepared.to,
@@ -188,6 +194,10 @@ export class NotificationsSendTask {
     if (!source) return end({ status: OutboxStatus.failed, outcome: NotificationOutcome.no_source })
     const content = await source.load(tx, row, centre, now)
     if (content === null) return end({ status: OutboxStatus.skipped, outcome: NotificationOutcome.stale })
+    if ('deferUntil' in content) {
+      await deferClaimed(tx, row.id, content.deferUntil)
+      return { deferred: true }
+    }
     return { to, content }
   }
 

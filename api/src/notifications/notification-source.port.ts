@@ -48,8 +48,13 @@ export interface MailContent {
   caption: string | null
 }
 
+/** True, but not yet: the row goes back to `pending` until then, with no attempt used, and is read again at that send. */
+export interface MailDeferred {
+  deferUntil: Date
+}
+
 export interface NotificationSource {
   readonly kinds: readonly NotificationKind[]
   /** Reads under the tenant transaction. null = no longer true (§2.3): the row ends `skipped` / `stale`. Injects nothing. */
-  load(tx: TenantTx, row: OutboxRowView, centre: MailCentre, now: Date): Promise<MailContent | null>
+  load(tx: TenantTx, row: OutboxRowView, centre: MailCentre, now: Date): Promise<MailContent | MailDeferred | null>
 }

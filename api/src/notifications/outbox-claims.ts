@@ -99,15 +99,17 @@ export async function settle(tx: TenantTx, id: string, result: SettleResult, now
   await tx.notificationOutbox.updateMany({ where: { id, status: OutboxStatus.sending }, data: dataOf(result, now) })
 }
 
-/** Design §5.2: the mail server is unavailable. These rows go back as they were: an outage burns no attempts. */
-export async function releaseClaimed(tx: TenantTx, ids: readonly string[], now: Date): Promise<void> {
+/** Claimed rows go back as they were, due at `sendAfter`: the attempt the claim counted did not happen. */
+async function unclaim(tx: TenantTx, ids: readonly string[], sendAfter: Date): Promise<void> {
   await tx.notificationOutbox.updateMany({
     where: { id: { in: [...ids] }, status: OutboxStatus.sending },
-    data: {
-      status: OutboxStatus.pending,
-      attempts: { decrement: 1 },
-      claimedAt: null,
-      sendAfter: new Date(now.getTime() + UNAVAILABLE_RETRY_MS),
-    },
+    data: { status: OutboxStatus.pending, attempts: { decrement: 1 }, claimedAt: null, sendAfter },
   })
 }
+
+/** Design §5.2: the mail server is unavailable. These rows go back as they were: an outage burns no attempts. */
+export const releaseClaimed = (tx: TenantTx, ids: readonly string[], now: Date): Promise<void> =>
+  unclaim(tx, ids, new Date(now.getTime() + UNAVAILABLE_RETRY_MS))
+
+/** A source said not yet (`MailDeferred`): nothing failed, so it burns no attempt either. */
+export const deferClaimed = (tx: TenantTx, id: string, until: Date): Promise<void> => unclaim(tx, [id], until)
