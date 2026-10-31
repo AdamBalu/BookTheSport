@@ -475,6 +475,7 @@ export const mockupTokens = {
     windowMorph: 180,
     fabHeight: 64,
     fabIcon: 24,
+    fabHoverMix: 6,
     stripHeight: 50,
     stripLayer: 3,
     stripCheck: 12,

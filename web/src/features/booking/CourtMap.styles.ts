@@ -134,7 +134,10 @@ export const MapFab = styled(ButtonBase)(({ theme }) => ({
   backgroundColor: theme.vars.palette.primary.main,
   ...pressable(),
   ...fadeEnter(courtMap.windowMorph),
-  '&:hover': { backgroundColor: theme.vars.palette.primary.dark },
+  // Towards its own label, which keeps the contrast whatever the centre's accent; primary.dark loses it on a yellow one.
+  '&:hover': {
+    backgroundColor: `color-mix(in srgb, ${theme.vars.palette.primary.main}, ${theme.vars.palette.primary.contrastText} ${String(courtMap.fabHoverMix)}%)`,
+  },
   '& svg': { fontSize: courtMap.fabIcon },
   '&.Mui-focusVisible, &:focus-visible': {
     outline: `${px(space.focusRing)} solid ${theme.vars.palette.primary.contrastText}`,
