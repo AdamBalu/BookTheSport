@@ -20,6 +20,7 @@ const JOIN_RULES: Record<GroupJoinRule, DeskJoinRuleEnum> = {
   automatic: DeskJoinRuleEnum.AUTOMATIC,
   manual: DeskJoinRuleEnum.MANUAL,
   desk_verified: DeskJoinRuleEnum.DESK_VERIFIED,
+  membership: DeskJoinRuleEnum.MEMBERSHIP,
 }
 
 /** A matched profile as the search re-reads it under RLS: contact, account link, block and the self person's name. */

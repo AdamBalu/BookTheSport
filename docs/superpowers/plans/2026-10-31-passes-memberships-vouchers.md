@@ -297,6 +297,9 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - DV2: an editor ends with one caption, "Změny platí jen pro další prodeje." (XC-26), and "Archivovat". Archiving asks once, with a dialog. Restoring does not. A product with both sale switches off reads "Neprodává se · 41 prodaných".
 - DV2 (G-V3): a code is read-only apart from what `PATCH /discount-codes/:id` allows, `validTo` and `maxUses`, so its editor shows the rest as plain rows. Empty limits mean no limit. The code has its copy button in the editor and in the dialog that shows it once created.
 - DV2 (G-V12): with "Rezervuje se" off, the activity editor shows only that switch; courts, lengths, payment switches and add-ons go. In the group dialog "Členstvím" is a third choice card and validity fields go, because the membership sets it.
+- V0: two migrations, `*_products` and `*_products_checks`, because PostgreSQL refuses a new enum value in the transaction that adds it and the payment CHECKs name `voucher`.
+- V0: beyond §6.2, CHECKs on `vat_rate_bp >= 0`, a membership's free activity and minutes set together, `uses_granted >= 0`, the allowance's `minutes_per_use > 0` and `value_per_use_minor >= 0`, `reason` only on an adjustment (loose, so V10's void may leave it null), every date window, and two partial indexes for the live reservations, as credit has.
+- V0: `citext` is a new extension: the migration creates it (trusted), and `test/pglite-db.ts` loads it. A code looked up in any case is found through Prisma on PGlite and on real PostgreSQL; `product-guards` asserts both and joins the pg suite.
 
 ### Deviations
 
@@ -305,8 +308,15 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - D1 drawn (G-V2): one "Hodnota" field per voucher product, no range. D3 drawn (G-V3): no example placeholder for a code, and the prefix field is the only typed part. D5 drawn (G-V4): validity without "vlastní".
 - DV2 adds "DPH" (`vatRateBp`, §2.1) to the pass editor, which the first mock frame lacks; nothing preselected in the dialog (ADR-0046).
 - DV2 adds a new icon, `i-copy`, to the sprite for the copy button: the set has none.
+- V0 departs from §6.1 and §6.3: `Pass`, `Membership` and `GiftVoucher.orderLineId` are uuids referencing a new `OrderLine.uid`, and `PassAllowance.id` is a uuid, so `PassUse.allowanceId` and `Payment.reservedAllowanceId` are too. A restore re-keys every sequence-backed primary key and `tenancy-invariants` refuses a foreign key to one, so the integer keys of the design cannot hold. `OrderLine.id` stays, because lines are read in its order and Payments tasks use it. The unique line is still what makes a fulfilment exactly-once (§8.2). ERD Choice 111.
+- V0 departs from §6.2: the default and the backfill are `{gateway,credit,pass,voucher}`, because credit landed its value first.
+- V0 departs from §6.2: `bts_app` keeps `UPDATE (customer_profile_id, updated_at)` on `product_discount_code_redemption`, because §9.3 moves a redemption on a merge. Nothing else on the row can change.
+- V0: ERD Choices landed as 103–111, after credit's 98–102.
 
 ### Tradeoffs
+
+- V0 widens the `GroupJoinRule` enum in the four DTO enums that share its schema name, because their exhaustive maps do not compile otherwise, and re-dumps `openapi.json` (`membership`, `voucher` on `Tender`). `web` compiles unchanged. `CREATABLE_JOIN_RULES` is untouched, so no route can create such a group yet. The label `customerGroups.joinRule.membership` is V2's and W1's.
+- V0: `tenderPosting` throws on `voucher`, as it does on `credit`, until V5 gives it its posting.
 
 ### Open questions
 

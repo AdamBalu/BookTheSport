@@ -3,6 +3,7 @@ export enum GroupJoinRuleEnum {
   AUTOMATIC = 'automatic',
   MANUAL = 'manual',
   DESK_VERIFIED = 'desk_verified',
+  MEMBERSHIP = 'membership',
 }
 
 /** XC-26: the rule a new membership's `validUntil` is copied from; mirrors the Prisma enum `GroupValidityKind`. */

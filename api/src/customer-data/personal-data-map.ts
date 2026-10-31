@@ -51,6 +51,15 @@ export const PERSONAL_DATA_MAP: readonly PersonalDataTable[] = [
   { table: 'ledger_entry', inCopy: true, erasure: 'kept' },
   { table: 'ledger_transaction', inCopy: false, erasure: 'kept' },
   { table: 'document', inCopy: true, erasure: 'deleted_unless_retained' },
+  // Passes design §9.1: holdings are kept and identify nobody once the holder is anonymised. A voucher stays valid, because
+  // someone else may hold it, and loses only its purchaser. Failed attempts are pruned within the hour.
+  { table: 'product_pass', inCopy: true, erasure: 'kept' },
+  { table: 'product_pass_allowance', inCopy: true, erasure: 'kept' },
+  { table: 'product_pass_use', inCopy: true, erasure: 'kept' },
+  { table: 'product_membership', inCopy: true, erasure: 'kept' },
+  { table: 'product_gift_voucher', inCopy: true, erasure: 'anonymised' },
+  { table: 'product_discount_code_redemption', inCopy: true, erasure: 'kept' },
+  { table: 'product_code_attempt', inCopy: false, erasure: 'deleted' },
   { table: 'audit_personal_data_access', inCopy: true, erasure: 'kept' },
   { table: 'audit_log_entry', inCopy: false, erasure: 'kept' },
   { table: 'identity_user_account', inCopy: true, erasure: 'anonymised' },

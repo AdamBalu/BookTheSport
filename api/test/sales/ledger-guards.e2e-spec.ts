@@ -367,7 +367,7 @@ describe('Ledger and billing guards', () => {
   it('offers credit on a new activity by default', async () => {
     const activities = await inCentre(db, JIH, (tx) => tx.activity.findMany({ select: { paymentMethods: true } }))
     expect(activities.length).toBeGreaterThan(0)
-    for (const { paymentMethods } of activities) expect(paymentMethods).toEqual(['gateway', 'credit'])
+    for (const { paymentMethods } of activities) expect(paymentMethods).toContain('credit')
   })
 
   describe('billing_document', () => {

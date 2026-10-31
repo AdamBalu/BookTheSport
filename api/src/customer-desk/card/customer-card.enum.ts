@@ -25,6 +25,7 @@ export enum DeskGroupJoinRuleEnum {
   AUTOMATIC = 'automatic',
   MANUAL = 'manual',
   DESK_VERIFIED = 'desk_verified',
+  MEMBERSHIP = 'membership',
 }
 
 /** XC-26; mirrors the Prisma enum `GroupValidityKind`. */

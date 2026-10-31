@@ -84,6 +84,7 @@ const JOIN_RULES: Record<GroupJoinRule, HoverJoinRuleEnum> = {
   automatic: HoverJoinRuleEnum.AUTOMATIC,
   manual: HoverJoinRuleEnum.MANUAL,
   desk_verified: HoverJoinRuleEnum.DESK_VERIFIED,
+  membership: HoverJoinRuleEnum.MEMBERSHIP,
 }
 
 @Injectable()

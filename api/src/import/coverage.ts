@@ -22,7 +22,6 @@ interface ImportCoverageRow {
 }
 
 const DATA_MIGRATION = 'data-migration'
-const PASSES = 'passes-memberships-vouchers'
 const LEDGER_ALSO = ['debts', 'gift_vouchers', 'bookings']
 
 const importable = (
@@ -108,15 +107,15 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
   importable('imported_payment', 'past_payments', DATA_MIGRATION),
 
   // Importable: the passes card
-  importable('product', 'products', PASSES),
-  importable('product_pass_item', 'products', PASSES),
-  importable('product_pass', 'passes', PASSES),
-  importable('product_pass_allowance', 'passes', PASSES),
-  importable('product_pass_use', 'passes', PASSES),
-  importable('product_membership', 'memberships', PASSES),
-  importable('product_gift_voucher', 'gift_vouchers', PASSES),
-  importable('pricing_discount_rule', 'discount_codes', PASSES),
-  importable('product_discount_code', 'discount_codes', PASSES),
+  importable('product', 'products'),
+  importable('product_pass_item', 'products'),
+  importable('product_pass', 'passes'),
+  importable('product_pass_allowance', 'passes'),
+  importable('product_pass_use', 'passes'),
+  importable('product_membership', 'memberships'),
+  importable('product_gift_voucher', 'gift_vouchers'),
+  importable('pricing_discount_rule', 'discount_codes'),
+  importable('product_discount_code', 'discount_codes'),
 
   // Derived
   derived('import_source', "The tool's own.", DATA_MIGRATION),
@@ -152,7 +151,6 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
   excluded(
     'product_discount_code_redemption',
     'History of a code; the code loads with its remaining uses reduced by what was used.',
-    PASSES,
   ),
-  excluded('product_code_attempt', 'Pruned brute-force counter.', PASSES),
+  excluded('product_code_attempt', 'Pruned brute-force counter.'),
 ]

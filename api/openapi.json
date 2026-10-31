@@ -15955,7 +15955,8 @@
         "enum": [
           "automatic",
           "manual",
-          "desk_verified"
+          "desk_verified",
+          "membership"
         ]
       },
       "HoverGroupDto": {
@@ -21057,7 +21058,8 @@
           "gateway",
           "cash",
           "card_terminal",
-          "credit"
+          "credit",
+          "voucher"
         ]
       },
       "BillingDocumentDto": {

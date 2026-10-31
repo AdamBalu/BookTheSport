@@ -128,6 +128,24 @@ describe('Tenancy invariants', () => {
     )
   })
 
+  it('counts the eleven tables of the passes card among them (passes design §6.2)', () => {
+    expect(tenantTables).toEqual(
+      expect.arrayContaining([
+        'pricing_discount_rule',
+        'product',
+        'product_code_attempt',
+        'product_discount_code',
+        'product_discount_code_redemption',
+        'product_gift_voucher',
+        'product_membership',
+        'product_pass',
+        'product_pass_allowance',
+        'product_pass_item',
+        'product_pass_use',
+      ]),
+    )
+  })
+
   it('every tenant table has ENABLE + FORCE row level security', async () => {
     const rows = await db.$queryRaw<{ table_name: string; rls: boolean; forced: boolean }[]>`
       SELECT c.relname::text AS table_name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced

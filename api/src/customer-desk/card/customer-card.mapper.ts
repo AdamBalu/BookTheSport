@@ -147,6 +147,7 @@ const JOIN_RULES: Record<GroupJoinRule, DeskGroupJoinRuleEnum> = {
   automatic: DeskGroupJoinRuleEnum.AUTOMATIC,
   manual: DeskGroupJoinRuleEnum.MANUAL,
   desk_verified: DeskGroupJoinRuleEnum.DESK_VERIFIED,
+  membership: DeskGroupJoinRuleEnum.MEMBERSHIP,
 }
 const VALIDITY_KINDS: Record<GroupValidityKind, DeskGroupValidityKindEnum> = {
   permanent: DeskGroupValidityKindEnum.PERMANENT,

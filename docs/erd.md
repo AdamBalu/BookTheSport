@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — credit
+Last updated: 2026-10-31 — passes-memberships-vouchers
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -259,7 +259,7 @@ erDiagram
     bool timeSlotsModeEnabled
     PaymentMethod[] paymentMethods "default gateway, credit (BKG-3)"
     bool payLaterAllowed
-    bool bookable "pending: passes"
+    bool bookable "false = no resources, desk draw only"
     timestamptz archivedAt
   }
   Resource {
@@ -343,7 +343,7 @@ erDiagram
     uuid groupId FK
     uuid customerProfileId FK
     uuid grantedByStaffId FK "nullable; staff who granted or verified at the desk"
-    uuid membershipId FK "nullable, pending: passes"
+    uuid membershipId FK "nullable; the sold membership that grants this row"
     GroupMembershipSource source
     date validFrom
     date validUntil "nullable = permanent; no overlap per profile and group"
@@ -397,7 +397,7 @@ erDiagram
   DiscountRule {
     uuid id PK
     uuid centreId FK
-    uuid activityId FK "nullable = all; pending: passes (VOU-2)"
+    uuid activityId FK "nullable = all"
     DiscountKind kind
     int value "bp or minor"
     bool stackable
@@ -584,15 +584,16 @@ erDiagram
   }
   OrderLine {
     int id PK
+    uuid uid UK "what a holding references; a restore re-keys id"
     uuid centreId FK
     uuid orderId FK
     uuid bookingId FK "nullable"
     uuid addOnId FK "nullable"
-    uuid productId FK "nullable, pending: passes (P3)"
+    uuid productId FK "nullable"
     uuid priceListId FK "nullable"
     uuid priceRowId FK "nullable"
     uuid customerGroupId FK "nullable"
-    uuid discountRuleId FK "nullable, pending: passes (VOU-2)"
+    uuid discountRuleId FK "nullable"
     OrderLineKind kind "reversal negates a moved revision; imported = source amount as-is"
     string label "the quoted name of a surcharge or add-on"
     int revision "the booking's price revision; a move adds one"
@@ -616,8 +617,8 @@ erDiagram
     LedgerAccountKind kind
     uuid customerProfileId FK "nullable, one per owner"
     uuid orderId FK "nullable, one per owner"
-    uuid giftVoucherId FK "nullable, UK; pending: passes"
-    uuid passId FK "nullable, UK; pending: passes"
+    uuid giftVoucherId FK "nullable, UK"
+    uuid passId FK "nullable, UK"
     uuid benefitProviderId FK "nullable, one per owner"
     Currency currency
     int version "owner accounts only"
@@ -648,7 +649,7 @@ erDiagram
     uuid gatewayAccountId FK "nullable"
     uuid ledgerTransactionId FK "UK, null until paid"
     uuid recordedByStaffId FK "nullable"
-    Tender tender "credit = drawn from customer_credit"
+    Tender tender "credit = drawn from customer_credit; voucher = redeemed from gift_voucher"
     PaymentProvider provider "nullable"
     string providerTransactionId "UK with centre and provider"
     PaymentStatus status
@@ -660,6 +661,11 @@ erDiagram
     timestamptz paidAt
     int creditReservedMinor "gateway only; counted while the payment is live"
     timestamptz testCreditVoidedAt "nullable"
+    uuid giftVoucherId FK "voucher tender only"
+    uuid reservedVoucherId FK "gateway only; counted while live"
+    int reservedVoucherMinor
+    uuid reservedAllowanceId FK "gateway only; counted while live"
+    int reservedUses
   }
   PaymentPart {
     uuid id PK
@@ -760,8 +766,12 @@ erDiagram
   PassAllowance ||--o{ PassUse : "is drawn by"
   Product ||--o{ Membership : "is sold as"
   Membership |o--o{ Pass : "issues free hours as"
+  Membership |o--o{ CustomerGroupMembership : grants
   Product ||--o{ GiftVoucher : "is sold as"
+  DiscountRule ||--o{ DiscountCode : "is offered by"
   DiscountCode ||--o{ DiscountCodeRedemption : "is redeemed by"
+  Pass |o--o| LedgerAccount : "holds value in"
+  GiftVoucher |o--o| LedgerAccount : "holds value in"
 
   Product {
     uuid id PK
@@ -770,13 +780,15 @@ erDiagram
     uuid freeTimeActivityId FK "membership only"
     ProductKind kind
     ProductStatus status
+    string name
     int priceMinor
     int vatRateBp
-    int validityDays "nullable = unlimited"
-    int periodMonths "membership"
+    int validityMonths "1, 3, 6, 12; nullable"
+    date validUntilDate "nullable; not with validityMonths"
+    int periodMonths "membership: 1 or 12"
     int horizonDays "membership, nullable"
     int freeMinutesPerPeriod "membership, nullable"
-    int voucherValueMinor "gift voucher"
+    int voucherValueMinor "gift voucher; equals priceMinor"
     bool soldOnline
     bool soldAtDesk
   }
@@ -793,13 +805,14 @@ erDiagram
     uuid centreId FK
     uuid productId FK
     uuid holderProfileId FK
-    int orderLineId FK "nullable when issued by membership or imported"
+    uuid orderLineId FK "OrderLine.uid; nullable, UK; null when issued by membership or imported"
     uuid membershipId FK "nullable"
     date validFrom
     date validUntil "nullable"
+    timestamptz voidedAt
   }
   PassAllowance {
-    int id PK
+    uuid id PK
     uuid centreId FK
     uuid passId FK
     uuid activityId FK "UK with passId"
@@ -811,46 +824,49 @@ erDiagram
   PassUse {
     bigint id PK
     uuid centreId FK
-    int allowanceId FK
+    uuid allowanceId FK
     uuid bookingId FK "nullable"
-    uuid actorAccountId FK "nullable"
+    uuid actorStaffId FK "nullable"
     PassUseKind kind
     int delta "minus n use, plus n return"
     ActorKind actorKind
+    PassAdjustReason reason "adjustment only"
   }
   Membership {
     uuid id PK
     uuid centreId FK
     uuid productId FK
     uuid customerProfileId FK
-    int orderLineId FK "nullable = imported"
+    uuid orderLineId FK "OrderLine.uid; nullable, UK; null = imported"
     date startsOn
     date endsOn
     int horizonDays "copied"
     int freeMinutesPerPeriod "copied"
     timestamptz reminderSentAt
+    timestamptz voidedAt
   }
   GiftVoucher {
     uuid id PK
     uuid centreId FK
     uuid productId FK
-    int orderLineId FK "nullable = imported"
-    uuid purchaserProfileId FK "nullable = imported"
-    uuid documentId FK "PDF, nullable = imported"
-    string codeHash UK "sha256, imported legacy codes too"
-    string codeLast4
+    uuid orderLineId FK "OrderLine.uid; nullable, UK; null = imported"
+    uuid purchaserProfileId FK "nullable = imported or erased"
+    uuid documentId FK "PDF, nullable until prepared or imported"
+    string codeHash "UK when set; sha256; null until prepared"
+    string codeLast4 "null until prepared"
     int faceValueMinor
     Currency currency
-    date validUntil
+    date validUntil "nullable"
+    timestamptz voidedAt
   }
   DiscountCode {
     uuid id PK
     uuid centreId FK
     uuid discountRuleId FK
-    string code "UK per centre, citext"
+    string code "UK per centre, citext; generated"
     date validFrom
     date validTo
-    int maxUses
+    int maxUses "nullable"
     int maxUsesPerCustomer "nullable"
     int version
     timestamptz archivedAt
@@ -865,10 +881,8 @@ erDiagram
   CodeAttempt {
     bigint id PK
     uuid centreId FK
-    uuid customerProfileId FK "nullable"
+    uuid customerProfileId FK "nullable; failures only"
     string ipHash
-    CodeAttemptKind kind
-    bool succeeded
   }
 ```
 
@@ -975,12 +989,12 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity. No row: not covered. Applies to new bookings; a use keeps its own snapshot. | BEN-1, XC-26 |
 | BenefitCardUse | `benefit_card_use` | One booking's cards: declared at checkout or first shown at the desk, confirmed at check-in. The confirmed covered amount counts as settled; the row drives the remainder and the monthly report (a query). | BEN-2–5 |
 | Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. A credit top-up or payout is an order with no booking. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
-| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move appends `reversal` lines for the previous revision and the new revision's lines; a fee adds one line. Replaced only while the booking is held. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
+| OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move appends `reversal` lines for the previous revision and the new revision's lines; a fee adds one line. Replaced only while the booking is held. A holding sold on a line references its `uid`, which a restore keeps; `id` is re-keyed. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
 | OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). A move re-plans the booking's charge part (amount, and the due time when paid later) in place; fee parts never change. | XC-25, BKG-5, BKG-8, BKG-13 |
-| LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off, cash rounding, migration equity). Owner accounts bump an optimistic `version`; system accounts have one row per centre and are never locked. A customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
+| LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off, cash rounding, migration equity). Owner accounts bump an optimistic `version`; system accounts have one row per centre and are never locked. A customer-credit balance is never negative, and `pass` and `gift_voucher` accounts never go past zero. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
 | LedgerTransaction | `ledger_transaction` | One atomic posting (kind, actor, time), written in the same DB transaction as its cause. Its entries sum to zero. At cutover one `opening_balance` transaction per account (remaining customer credit, remaining voucher value, amount owed on an imported debt order) is posted against the centre's `migration_equity` account. | XC-10, XC-11, CRD-2, CRD-5, PLT-4 |
 | LedgerEntry | `ledger_entry` | An append-only signed amount on one account, carrying the due part and booking it was allocated to at posting. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
-| Payment | `payment` | One sum by one tender: gateway, cash, terminal (with the staff member), or credit drawn. Goes to due parts through `PaymentPart`. Unique per (centre, provider, transaction). A live gateway payment reserves credit by a column, drawn only when it is paid. Pinned to its gateway account and test mode. The daily summary is a query over it. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13, CRD-2 |
+| Payment | `payment` | One sum by one tender: gateway, cash, terminal (with the staff member), credit drawn, or a voucher redeemed. Goes to due parts through `PaymentPart`. Unique per (centre, provider, transaction). A live gateway payment reserves credit, voucher value and uses by columns, drawn only when it is paid. Pinned to its gateway account and test mode. The daily summary is a query over it. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13, CRD-2 |
 | PaymentPart | `payment_part` | Where a payment goes: a due part and, for a charge, a booking. The ledger entries are written from these rows. | PAY-2, BKG-13, XC-25 |
 | PaymentGatewayAccount | `payment_gateway_account` | The centre's merchant connection, with the secret stored as ciphertext plus a key reference. Replaceable: the old row is archived. | PAY-1, ADM-4, XC-18 |
 | PaymentGatewayEvent | `payment_gateway_event` | Every received notification, unique per (centre, provider, event key); holds no payload. For Comgate the key is the transId plus status. Processed exactly once, after the status-API confirmation. Received on the centre's own address, so the tenant is known. | XC-9 |
@@ -988,16 +1002,16 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | NumberSeries | `billing_number_series` | The centre's number pattern per document kind. The number is taken by an atomic UPDATE … RETURNING. `startNumber`, `pattern` and `year` continue the source series after migration; `nextNumber` starts at `startNumber` and a trigger only lets it go up. | PAY-4, ADM-4, PLT-4 |
 | BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number and a full snapshot. Immutable. A receipt holds no customer name. An issued invoice keeps its buyer through GDPR anonymisation until `retainUntil`, when buyer and PDF are removed and number and amounts stay. | PAY-4, GDPR-1, TEN-5, PLT-4 |
 | Document | `document` | A stored file: kind, sensitivity class, optional encryption key reference, retention date, checksum; bytes in the document store (filesystem driver in v1); images re-encoded on upload, with pixel size; immutable. Access to non-public files is logged. | XC-25, PAY-4, VOU-1, TEN-6, GDPR-1 |
-| Product | `product` | A sellable product: pass, membership or gift voucher, with kind-specific columns guarded by CHECK constraints. Edits affect future sales only. Archived when sold. | PAS-1, MEM-1, VOU-1, XC-26 |
+| Product | `product` | A sellable product: pass, membership or gift voucher, with kind-specific columns guarded by CHECK constraints. Edits affect future sales only. Archived, never deleted. | PAS-1, MEM-1, VOU-1, XC-26 |
 | ProductPassItem | `product_pass_item` | The services in a pass product: activity × uses × minutes per use. | PAS-1, PAS-2 |
-| Pass | `product_pass` | A sold (or membership-issued) pass with its own validity copied at sale. | PAS-1–3, MEM-1, XC-26 |
-| PassAllowance | `product_pass_allowance` | Per-activity uses granted and value per use, copied from the product at sale (`valuePerUseMinor` pins the `pass_settlement` amount; source value or 0 when imported). An imported pass grants the source total, or the remaining uses when the total is unknown. Remaining = granted + Σ PassUse.delta. | PAS-2, PAS-3, XC-10, PLT-4 |
-| PassUse | `product_pass_use` | Append-only usage ledger with a `kind`: −n uses for a booking (ceil(length / minutesPerUse)), +n on cancellation, adjustments, and one `opening_balance` use for uses already spent in the source system. | PAS-2, XC-10, PLT-4 |
-| Membership | `product_membership` | A sold membership period. It grants a CustomerGroupMembership (source membership, until endsOn), copies the horizon and free time, and issues free hours as a Pass per period. Manual renewal with a reminder. | MEM-1, MEM-2, PRC-3 |
-| GiftVoucher | `product_gift_voucher` | A gift voucher with its face value. Its balance is its ledger account, so partial redemption keeps the rest. The code is stored hashed; the printable PDF is a Document. | VOU-1, VOU-3, XC-10 |
-| DiscountCode | `product_discount_code` | A code (unique per centre, case-insensitive) pointing at a DiscountRule, with validity, a use limit and an optimistic `version`. | VOU-2, VOU-3 |
+| Pass | `product_pass` | A sold (or membership-issued) pass with its own validity copied at sale; voidable with a refund. One per order line. | PAS-1–3, MEM-1, XC-26 |
+| PassAllowance | `product_pass_allowance` | Per-activity uses granted and value per use, copied from the product at sale (`valuePerUseMinor` pins the `pass_settlement` amount; source value or 0 when imported). An imported pass grants the source total, or the remaining uses when the total is unknown. Remaining = granted + Σ PassUse.delta, never below 0 (trigger). | PAS-2, PAS-3, XC-10, PLT-4 |
+| PassUse | `product_pass_use` | Append-only usage record with a `kind`: −n for a booking (ceil(length / minutesPerUse)), +n when returned, a desk visit to a non-bookable service, an admin's adjustment with a reason code, and one `opening_balance` for uses spent in the source system. | PAS-2, XC-10, PLT-4 |
+| Membership | `product_membership` | A sold membership period. It grants a CustomerGroupMembership (source membership, until endsOn), copies the horizon and free time, and issues free hours as a Pass per period. Manual renewal with a reminder. Voidable with a refund; one per order line. | MEM-1, MEM-2, PRC-3 |
+| GiftVoucher | `product_gift_voucher` | A bearer voucher with its face value. Its balance is its ledger account, so a partial redemption keeps the rest. The code is generated when the PDF is rendered and stored only as a hash; until then it cannot be redeemed. The purchaser link is cleared on erasure; the voucher stays valid. | VOU-1, VOU-3, XC-10 |
+| DiscountCode | `product_discount_code` | A generated code (optional prefix plus 12 random characters; imported ones as they were; unique per centre, case-insensitive) pointing at a DiscountRule, with validity, a use limit and an optimistic `version`. | VOU-2, VOU-3 |
 | DiscountCodeRedemption | `product_discount_code_redemption` | One use of a code on an order. Uses = count of rows. | VOU-2 |
-| CodeAttempt | `product_code_attempt` | Voucher and code redemption attempts per profile and per IP hash, used to block guessing for a time. Pruned after the window. | VOU-3 |
+| CodeAttempt | `product_code_attempt` | A failed voucher or code attempt, per profile and address hash, written in its own transaction. Blocks guessing for a time. Pruned after an hour. | VOU-3 |
 | ImportSource | `import_source` | A system a centre's data comes from (CLUBSPIRE, another vendor, CSV). One centre can have several. Tenant-scoped. | PLT-4, XC-6 |
 | ImportBatch | `import_batch` | One staging → validate → dry-run → commit run. Holds status, cutover instant, per-type counts and the report Document. Tenant-scoped. | PLT-4, XC-6 |
 | ExternalRef | `import_external_ref` | Generic mapping from an external id to our row. Unique per (source, entity type, external id), so re-runs upsert. Several external ids can map to one row (merged duplicates). Every imported row is traceable. Tenant-scoped. | PLT-4, CUS-4 |
@@ -1026,7 +1040,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `ChargeUnit`: `per_booking`, `per_hour`
 - `PriceUnit`: `per_hour`, `per_slot`
 - `PriceListStatus`: `draft`, `published`, `archived`
-- `GroupJoinRule`: `automatic`, `manual`, `desk_verified`
+- `GroupJoinRule`: `automatic`, `manual`, `desk_verified`, `membership`
 - `GroupValidityKind`: `permanent`, `until_date`, `yearly`, `months`, `document`
 - `GroupMembershipSource`: `manual`, `desk_verified`, `customer_claimed`, `membership`, `imported`
 - `DiscountKind`: `percent`, `amount`
@@ -1045,7 +1059,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `WatchPart`: `all_day`, `afternoon`, `evening`
 - `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `cash_rounding`, `migration_equity`
 - `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`, `order_adjustment`, `imported_settlement`
-- `Tender`: `gateway`, `cash`, `card_terminal`, `credit`
+- `Tender`: `gateway`, `cash`, `card_terminal`, `credit`, `voucher`
 - `PaymentProvider`: `comgate`, `stripe`
 - `PaymentStatus`: `created`, `pending`, `paid`, `cancelled`, `failed`
 - `RefundStatus`: `pending`, `sending`, `accepted`, `needs_check`, `failed`
@@ -1056,9 +1070,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `DocumentKind`: `centre_logo`, `centre_photo`, `centre_map`, `receipt_pdf`, `invoice_pdf`, `credit_note_pdf`, `voucher_pdf`, `data_export`, `import_report`
 - `DocumentSensitivity`: `public`, `internal`, `personal`, `special_category`
 - `ProductKind`: `pass`, `membership`, `gift_voucher`
-- `ProductStatus`: `draft`, `active`, `archived`
-- `CodeAttemptKind`: `gift_voucher`, `discount_code`
-- `PassUseKind`: `booking`, `return`, `adjustment`, `opening_balance`
+- `ProductStatus`: `active`, `archived`
+- `PassUseKind`: `booking`, `return`, `desk_visit`, `adjustment`, `opening_balance`
+- `PassAdjustReason`: `recording_error`, `goodwill`, `other`
 - `ConsentKind`: `terms`, `privacy`, `marketing`
 - `ConsentSource`: `sign_up`, `account_settings`, `desk`, `imported`, `checkout`
 - `ImportSystem`: `clubspire`, `csv`, `other`
@@ -1171,6 +1185,15 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 100. **A live gateway payment reserves credit by a column.** Alternative: post at prepare and reverse on every exit. Why: a reservation that lapses by itself has no exit to forget.
 101. **One expiry date per customer, from a composite anchor, only after a sent warning.** Alternative: lots per top-up. Why: the spec's rule runs from the last visit; lots would add allocation and nothing a customer asked for.
 102. **`Refund` carries a payout as `reason: credit_payout`, `paymentId` null.** Alternative: a new table. Why: the credit note, the drawer and the audit already read `Refund`.
+103. **Redeeming a voucher is a `Payment` with `Tender.voucher`.** Alternative: a bare `voucher_redeem` transaction. Why: the reasons of Choice 98, and a receipt at redemption is the safe default for VAT.
+104. **A live gateway payment reserves voucher value and uses by columns.** Alternative: no reservation, and a whole refund on a shortfall. Why: the reasons of Choice 100; refusing after the money moved is the worst moment.
+105. **`PassUse.actorStaffId`, not `actorAccountId`.** Why: as Choice 95, no erasure step on an append-only table.
+106. **A voucher's code is born with its PDF.** Alternative: generate in the sale's transaction and hold it in a column until rendered. Why: Choice 12 keeps; the code is never at rest in a column, and a rendering failure has nothing to clean up.
+107. **`validityMonths` or `validUntilDate`, replacing `validityDays`.** Why: the drawn dropdown is in months and "do data"; a sum of days cannot state "6 months from the sale".
+108. **`CodeAttempt` holds failures, no `kind`.** Why: one field takes both kinds.
+109. **Sale lines are `product` lines outside `TOTAL_LINE_KINDS`, and `discount` is inside.** Why: a booking's total is its own lines; a product line has no booking.
+110. **`bookable` lands now, as approved.**
+111. **A holding references `OrderLine.uid`, and `PassAllowance` has a uuid key.** Alternative: the integer keys first drawn. Why: a restore re-keys every sequence-backed primary key, so no foreign key may point at one (snapshot invariant 2); `OrderLine.id` stays, because its order is what lines are read in.
 
 ## Notes for implementation
 
@@ -1184,8 +1207,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
   - CHECK constraints: Product kind columns; ledger account owner per kind; `cardsUsed <= cardsDeclared`; every window has start before end.
   - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up (a decrease only with a higher `year`); `BillingDocument` is immutable (`documentId`, `renderedAt` set once; after `retainUntil`, `buyer` and `documentId` may go to null). Only a platform restore passes the last two.
   - Payments: RLS on all eleven tables; `bts_app` has no UPDATE or DELETE on `payment_part`, no DELETE on `payment`, `payment_refund`, `billing_document`, `payment_gateway_event`, `ledger_account`, and updates `billing_document` by column. Partial uniques: one active gateway account per `(centre, provider)`; one system account per `(centre, kind)`; one account per owner; one live payment per `held_order_id`; one receipt and one invoice per `payment_id`; one credit note per `refund_id`; `clientRequestId` per centre (with the tender on `payment`). CHECKs: account owner per kind; `ledger_entry.amount_minor <> 0`; `amount_minor > 0` on money rows; `tender = 'gateway'` iff `provider` and `gateway_account_id` are set.
+  - Products: RLS on all eleven tables. `bts_app` has no UPDATE or DELETE on `product_pass_use`, and on `product_discount_code_redemption` only moves `customer_profile_id` for a merge; no DELETE on `product`, `product_pass`, `product_pass_allowance`, `product_membership`, `product_gift_voucher`, `product_discount_code`, `pricing_discount_rule`; updates `product_gift_voucher` by column. Partial uniques: one account per pass and per voucher; `code_hash` per centre when set. Triggers: `product_pass_allowance_not_overdrawn` (deferred), `product_gift_voucher_code_once`; only a platform restore passes them. CHECKs: each product kind's columns; `tender = 'voucher'` iff `gift_voucher_id` is set; reservations only on a gateway payment, each pair set together; `delta <> 0`; percent at most 10000. `citext` is installed for discount codes.
   - Search: `pg_trgm` + `unaccent` indexes on Person names, plus `phoneE164`, `emailNormalized` and customer number (CUS-1).
-- **Ledger:** double entry, amounts `BigInt`, debit positive, written in the same database transaction as the cause. Deferred triggers refuse a transaction that does not sum to zero and a `customer_credit` account whose sum goes above 0; `bts_app` has no UPDATE or DELETE on `ledger_transaction` or `ledger_entry`, and `bts_platform` keeps its rights because a restore brings orders and ledger back as one unit. Only owner accounts bump `ledger_account.version` with an optimistic check (P2025 → 409), which also serialises the BKG-7 deposit. Every balance (credit, order outstanding, due part, voucher, pass uses) is a view or query, never a column. PassAllowance and DiscountCode use the same optimistic `version`.
+- **Ledger:** double entry, amounts `BigInt`, debit positive, written in the same database transaction as the cause. Deferred triggers refuse a transaction that does not sum to zero and a `customer_credit`, `gift_voucher` or `pass` account whose sum goes above 0; `bts_app` has no UPDATE or DELETE on `ledger_transaction` or `ledger_entry`, and `bts_platform` keeps its rights because a restore brings orders and ledger back as one unit. Only owner accounts bump `ledger_account.version` with an optimistic check (P2025 → 409), which also serialises the BKG-7 deposit. Every balance (credit, order outstanding, due part, voucher, pass uses) is a view or query, never a column. PassAllowance and DiscountCode use the same optimistic `version`.
 - **XC-25 and XC-26 mechanics:**
   - XC-25: the booker is on Booking and attendees go through BookingParticipant → Person; attendance is per person per day; orders can have N due parts; cancellation tiers take any unit; DiscountRule results are snapshotted as `discount` lines; Documents carry sensitivity, encryption, retention and logged access. P4 adds rows and enum values, not columns.
   - XC-26: editing a used PriceList or CancellationPolicy inserts a superseding row with its children and closes the old one. Group validity changes apply to new members unless the admin explicitly applies them to existing members, after seeing the impact count. Every config write is audited with old and new values.

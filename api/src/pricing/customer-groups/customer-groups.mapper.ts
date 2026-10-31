@@ -34,12 +34,14 @@ const JOIN_RULES: Record<GroupJoinRule, GroupJoinRuleEnum> = {
   [GroupJoinRule.automatic]: GroupJoinRuleEnum.AUTOMATIC,
   [GroupJoinRule.manual]: GroupJoinRuleEnum.MANUAL,
   [GroupJoinRule.desk_verified]: GroupJoinRuleEnum.DESK_VERIFIED,
+  [GroupJoinRule.membership]: GroupJoinRuleEnum.MEMBERSHIP,
 }
 
 const GROUP_JOIN_RULES: Record<GroupJoinRuleEnum, GroupJoinRule> = {
   [GroupJoinRuleEnum.AUTOMATIC]: GroupJoinRule.automatic,
   [GroupJoinRuleEnum.MANUAL]: GroupJoinRule.manual,
   [GroupJoinRuleEnum.DESK_VERIFIED]: GroupJoinRule.desk_verified,
+  [GroupJoinRuleEnum.MEMBERSHIP]: GroupJoinRule.membership,
 }
 
 const VALIDITY_KINDS: Record<GroupValidityKind, GroupValidityKindEnum> = {

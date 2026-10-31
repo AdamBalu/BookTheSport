@@ -21,4 +21,5 @@ export enum DeskJoinRuleEnum {
   AUTOMATIC = 'automatic',
   MANUAL = 'manual',
   DESK_VERIFIED = 'desk_verified',
+  MEMBERSHIP = 'membership',
 }

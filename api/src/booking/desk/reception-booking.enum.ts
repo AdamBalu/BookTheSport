@@ -56,4 +56,5 @@ export enum HoverJoinRuleEnum {
   AUTOMATIC = 'automatic',
   MANUAL = 'manual',
   DESK_VERIFIED = 'desk_verified',
+  MEMBERSHIP = 'membership',
 }
