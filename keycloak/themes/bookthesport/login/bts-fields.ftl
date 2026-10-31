@@ -23,3 +23,25 @@
         </#if>
     </div>
 </#macro>
+
+<#-- The six-digit authenticator code (screen-sign-in): one real input, painted by js/code-field.js as two groups of three
+     cells; without the script it stays this plain input. auto submits on the sixth digit. -->
+<#macro code name label autofocus=false auto=false errorFields=[]>
+    <#local e1 = errorFields[0]!"">
+    <#local showError = e1?has_content && messagesPerField.existsError(e1)>
+    <div class="bts-field">
+        <label for="${name}" class="bts-label">${label}</label>
+        <div class="bts-code" data-bts-code<#if auto> data-bts-code-auto</#if>>
+            <input id="${name}" name="${name}" type="text" value="" dir="ltr" class="bts-input bts-code-input"
+                   autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" spellcheck="false"<#if autofocus> autofocus</#if><#if showError> aria-invalid="true" aria-describedby="input-error-${name}"</#if>/>
+            <div class="bts-code-cells" aria-hidden="true">
+                <#list 1..2 as group>
+                    <div class="bts-code-group"><#list 1..3 as cell><span class="bts-code-cell" data-bts-code-cell></span></#list></div>
+                </#list>
+            </div>
+        </div>
+        <#if showError>
+            <span id="input-error-${name}" class="bts-error" aria-live="polite">${kcSanitize(messagesPerField.getFirstError(e1))?no_esc}</span>
+        </#if>
+    </div>
+</#macro>

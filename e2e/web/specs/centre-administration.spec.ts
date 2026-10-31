@@ -59,7 +59,7 @@ const chip = (page: Page, name: string) =>
 const staffSelect = (page: Page) => page.getByRole('button', { name: /^Personál:/ })
 const clearFilters = (page: Page) => page.getByRole('button', { name: /^Zrušit filtry \(\d+\)$/ })
 
-// Keycloak refuses a second sign-in of one account within the same second, as "Neplatný kód ověřování", and the test
+// Keycloak refuses a second sign-in of one account within the same second, as "Kód nesouhlasí", and the test
 // users are shared with other runs: the code is entered again after the short lock.
 const signInAt = async (page: Page, url: string, user: string) => {
   await page.goto(url)
@@ -74,7 +74,6 @@ const signInAt = async (page: Page, url: string, user: string) => {
       return
     await page.waitForTimeout(SIGN_IN_LOCK_MS)
     await page.locator('#otp').fill(totp(devTotpSecret(user)))
-    await page.locator('#kc-login').click()
   }
   await page.waitForURL(url)
 }

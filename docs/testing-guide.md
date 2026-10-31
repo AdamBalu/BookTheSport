@@ -11,7 +11,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - **Staff sign-in needs a code from an authenticator app.** This is a one-time setup:
   1. In Google Authenticator, Microsoft Authenticator or 1Password, choose "Add account → Enter a setup key".
   2. Choose type **time-based**, then enter the key for each staff user below. The name can be anything.
-  3. When Keycloak asks for a code, type the 6 digits the app shows.
+  3. When Keycloak asks for a code, type or paste the 6 digits the app shows. The sixth digit signs in by itself; the Verify button appears only if that hangs.
 
   | User | Setup key (test value, dev only) |
   |---|---|

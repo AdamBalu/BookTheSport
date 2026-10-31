@@ -237,10 +237,9 @@ export const signInDesk = async (page: Page, user: string) => {
   await signInStaff(page, user)
   const otp = page.locator('#otp')
   await expect(async () => {
-    if (!(await otp.isVisible()) || !(await page.getByText('Neplatný kód ověřování.').isVisible())) return
+    if (!(await otp.isVisible()) || !(await page.getByText('Kód nesouhlasí.').isVisible())) return
     await page.waitForTimeout(OTP_STEP_MS - (Date.now() % OTP_STEP_MS) + QUICK_LOGIN_WAIT_MS)
     await otp.fill(totp(devTotpSecret(user)))
-    await page.locator('#kc-login').click()
   }).toPass()
   await page.waitForURL((url) => !KEYCLOAK_AUTH_URL.test(url.href) && !url.pathname.includes('login-actions'))
 }

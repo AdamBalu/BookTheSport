@@ -168,6 +168,8 @@ Depends on all tasks.
 
 ## Implementation notes (running)
 
+- Code entry (owner 2026-10-31, drawn in `screen-sign-in`, block `sign-in-code`): six painted cells over one real input on `login-otp` and `login-config-totp`. `login-otp` submits on the sixth digit and hides its button until a submit hangs about 2 s or the field was filled without an input event; `login-config-totp` keeps its button and takes focus only after a wrong code, because the device name follows the code and the QR comes before it.
+
 _Implementers append Design decisions / Deviations / Tradeoffs / Open questions here as they work._
 
 ### Design decisions

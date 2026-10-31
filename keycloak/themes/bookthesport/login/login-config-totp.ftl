@@ -34,8 +34,8 @@
 
         <form id="kc-totp-settings-form" class="bts-form" action="${url.loginAction}" method="post" data-bts-submit-once="saveTOTPBtn">
             <div class="bts-stack">
-                <@fields.input name="totp" label=msg("authenticatorCode") inputmode="numeric" autocomplete="one-time-code"
-                    errorFields=['totp']/>
+                <#-- Focus only after a wrong code: on load it would pull a phone past the QR, under the keyboard. No auto-submit: the device name follows. -->
+                <@fields.code name="totp" label=msg("authenticatorCode") autofocus=messagesPerField.existsError('totp') errorFields=['totp']/>
                 <@fields.input name="userLabel" label=msg("loginTotpDeviceName")
                     hint=(totp.otpCredentials?size gte 1)?then('', msg("btsTotpDeviceHint")) errorFields=['userLabel']/>
                 <input type="hidden" id="totpSecret" name="totpSecret" value="${totp.totpSecret}"/>

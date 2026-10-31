@@ -1062,6 +1062,161 @@ input {
   opacity: var(--bts-disabled-opacity);
 }
 
+/* The six-cell code field (screen-sign-in, js/code-field.js): the real input lies transparent over two painted groups of
+   three cells. .bts-js exists only when the script runs; without it this is the plain input above and the button stays. */
+.bts-code {
+  position: relative;
+}
+
+.bts-code-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.bts-code-cells {
+  display: none;
+}
+
+.bts-js .bts-code-cells {
+  display: flex;
+  gap: var(--bts-section);
+}
+
+.bts-js .bts-code .bts-input.bts-code-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  caret-color: transparent;
+  -webkit-text-fill-color: transparent;
+  cursor: text;
+  transition: none;
+}
+
+/* Stays focusable while the centre's look keeps the page hidden (at most 1.5 s), so focus is there the moment it shows
+   and digits typed meanwhile count; it paints nothing itself. */
+.bts-look-pending .bts-code .bts-input.bts-code-input {
+  visibility: visible;
+}
+
+.bts-js .bts-code .bts-input.bts-code-input::selection {
+  background: transparent;
+  color: transparent;
+}
+
+/* Keeps the browser's auto-fill tint off the cells. */
+.bts-js .bts-code .bts-input.bts-code-input:-webkit-autofill {
+  transition: background-color 86400s;
+}
+
+.bts-code-group {
+  flex: 1 1 0;
+  display: flex;
+  border-radius: var(--bts-radius);
+  background: var(--bts-surface);
+  box-shadow: var(--bts-shadow-card);
+}
+
+.bts-code-cell {
+  flex: 1 1 0;
+  min-width: var(--bts-min-target);
+  height: var(--bts-list-item-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--bts-figure-size);
+  font-weight: var(--bts-figure-weight);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.bts-code-cell + .bts-code-cell {
+  border-left: var(--bts-hairline) solid var(--bts-border);
+}
+
+.bts-code-cell:first-child {
+  border-radius: var(--bts-radius) 0 0 var(--bts-radius);
+}
+
+.bts-code-cell:last-child {
+  border-radius: 0 var(--bts-radius) var(--bts-radius) 0;
+}
+
+.bts-code-input[aria-invalid='true'] ~ .bts-code-cells .bts-code-group {
+  outline: var(--bts-ring) solid var(--bts-danger);
+  outline-offset: calc(-1 * var(--bts-ring));
+}
+
+.bts-code-cell.bts-code-cell-active {
+  position: relative;
+  border-radius: var(--bts-option-radius);
+  outline: var(--bts-ring) solid var(--bts-accent-ink);
+  outline-offset: calc(-1 * var(--bts-ring));
+}
+
+.bts-code-cell.bts-code-cell-active:first-child {
+  border-radius: var(--bts-radius) var(--bts-option-radius) var(--bts-option-radius) var(--bts-radius);
+}
+
+.bts-code-cell.bts-code-cell-active:last-child {
+  border-radius: var(--bts-option-radius) var(--bts-radius) var(--bts-radius) var(--bts-option-radius);
+}
+
+.bts-code-cell-active:empty::after {
+  content: "";
+  width: var(--bts-focus-ring);
+  height: var(--bts-card-title-size);
+  background: var(--bts-accent-ink);
+  animation: bts-code-caret 1s step-end infinite;
+}
+
+@keyframes bts-code-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The button only for a submit that can have failed. Hidden means gone: not focusable, no gap. Enter still submits
+   through it. */
+.bts-js .bts-code-fallback:not(.bts-code-fallback-on) {
+  display: none;
+}
+
+.bts-code-fallback-on {
+  animation: bts-code-fallback-in var(--bts-state) var(--bts-ease);
+}
+
+@keyframes bts-code-fallback-in {
+  from {
+    height: 0;
+    margin-top: calc(-1 * var(--bts-section));
+    opacity: 0;
+    overflow: hidden;
+  }
+
+  to {
+    height: var(--bts-button-height);
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bts-code-cell-active:empty::after,
+  .bts-code-fallback-on {
+    animation: none;
+  }
+}
+
+@media (min-width: 600px) {
+  .bts-card .bts-code-group {
+    background: var(--bts-canvas);
+    box-shadow: none;
+  }
+}
+
 .bts-account {
   display: flex;
   align-items: center;

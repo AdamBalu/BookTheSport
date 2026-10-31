@@ -20,10 +20,9 @@
                         </#list>
                     </fieldset>
                 </#if>
-                <@fields.input name="otp" label=msg("loginOtpOneTime") icon="lock" inputmode="numeric" autocomplete="one-time-code"
-                    autofocus=true errorFields=['totp']/>
+                <@fields.code name="otp" label=msg("loginOtpOneTime") autofocus=true auto=true errorFields=['totp']/>
             </div>
-            <div class="bts-stack">
+            <div class="bts-stack bts-code-fallback" data-bts-code-fallback>
                 <button class="bts-btn bts-btn-block" name="login" id="kc-login" type="submit">${msg("btsVerify")}</button>
             </div>
         </form>

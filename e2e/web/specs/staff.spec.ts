@@ -72,7 +72,6 @@ test.describe('staff sign-in (AUTH-4, XC-15)', () => {
     await expect(page.locator('#otp')).toBeVisible()
     expect(new URL(page.url()).host).toBe('localhost:8180')
     await page.locator('#otp').fill(totp(devTotpSecret('test-centre-admin')))
-    await page.locator('#kc-login').click()
     await page.waitForURL(centreUrl('jih', '/admin/staff'))
 
     // screen-admin-staff: header, table, role cards; Refund and Export as grants on a reception row (§2.2).
@@ -242,7 +241,6 @@ test.describe('staff invitation (ADM-2, AUTH-4, §2.2)', () => {
     await resetPage.goto(actionLink(await waitForMail(resetPage.request, email, resetSince)))
     await expect(resetPage.locator('#otp')).toBeVisible()
     await resetPage.locator('#otp').fill(totpWith(secret, { encoding: 'base32' }))
-    await resetPage.locator('#kc-login').click()
     const newPassword = 'Recepce-e2e-2027'
     await resetPage.locator('#password-new').fill(newPassword)
     await resetPage.locator('#password-confirm').fill(newPassword)

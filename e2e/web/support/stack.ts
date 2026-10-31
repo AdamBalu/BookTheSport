@@ -37,8 +37,8 @@ export const signInThroughKeycloak = async (
   await page.locator('#kc-login').click()
   if (otp) {
     await expect(page.locator('#otp')).toBeVisible()
+    // The sixth digit submits (keycloak/.../code-field.js); the button shows only for a submit that hangs.
     await page.locator('#otp').fill(otpCode(otp))
-    await page.locator('#kc-login').click()
   }
 }
 
