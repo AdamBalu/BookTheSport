@@ -226,7 +226,8 @@ export class SnapshotService {
       if (record.kind === 'centre') centre = record.row
       if (record.kind === 'account') accounts.push(record.row)
       if (record.kind === 'row' && record.table === 'document') documentKeys.add(record.row.storage_key)
-      if (record.kind === 'row' && record.table === GATEWAY_ACCOUNT_TABLE) gatewayKeyRefs.push(String(record.row.key_ref))
+      if (record.kind === 'row' && record.table === GATEWAY_ACCOUNT_TABLE)
+        gatewayKeyRefs.push(String(record.row.key_ref))
       if (record.kind === 'document_bytes') documents.set(record.storageKey, sha256(record.data))
       const centreId = record.kind === 'row' ? record.row.centre_id : record.kind === 'centre' ? record.row.id : null
       if (centreId !== null && centreId !== meta.centreId) throw invalid('The archive holds a row of another centre.')

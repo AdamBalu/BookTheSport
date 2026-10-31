@@ -1041,6 +1041,31 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       expect(await jihState()).toEqual(before)
     })
 
+    it('every foreign key from a parent that grows with the customers has an index on its columns', async () => {
+      // Deleting a parent row looks it up in every referencing table. Unindexed, a restore's delete scans the child once
+      // per parent row (300 000 orders against 500 000 bookings: over two hours). A parent listed here stays small: a
+      // centre's own configuration, tens or hundreds of rows. A new parent that is not, needs the index.
+      // A partial index does not count: the lookup carries no predicate that implies it.
+      const smallParents =
+        /^(benefit_provider|billing_number_series|booking_cancellation_policy|catalogue_.*|checkin_kiosk|identity_staff_member|payment_gateway_account|pricing_.*|product)$/
+      const oneRowPerCentre = 'centre_site'
+      const unindexed = await db.$queryRaw<{ child: string; parent: string; columns: string }[]>`
+        SELECT ch.relname::text AS child, pa.relname::text AS parent,
+          (SELECT string_agg(a.attname::text, ',' ORDER BY k.i) FROM unnest(c.conkey) WITH ORDINALITY k(att, i)
+           JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.att) AS columns
+        FROM pg_constraint c
+        JOIN pg_class ch ON ch.oid = c.conrelid
+        JOIN pg_class pa ON pa.oid = c.confrelid
+        WHERE c.contype = 'f' AND ch.relforcerowsecurity AND pa.relforcerowsecurity
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_index i
+            WHERE i.indrelid = c.conrelid AND i.indpred IS NULL
+              AND (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] @> c.conkey
+              AND (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] <@ c.conkey)
+        ORDER BY 1, 2, 3`
+      expect(unindexed.filter((fk) => !smallParents.test(fk.parent) && fk.child !== oneRowPerCentre)).toEqual([])
+    })
+
     it('a failed export leaves no archive behind, whatever failed', async () => {
       const files = async () => (await readdir(storeDir())).sort()
       const before = await files()

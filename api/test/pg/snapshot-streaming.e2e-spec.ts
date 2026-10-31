@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 import { performance } from 'node:perf_hooks'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
@@ -20,14 +22,26 @@ const SMALL = 30_000
 const LARGE = 300_000
 /** Each note holds this many characters: the large run's rows alone are about 200 MB of text, the small one's about 20 MB. */
 const NOTE_CHARS = 500
-/** Above the process's memory after boot, at either size. Held in memory, the large centre alone would pass this. */
-const PEAK_GROWTH_LIMIT_MB = 300
-/** The large run may peak this much above the small run, with ten times the rows. */
-const SIZE_GROWTH_LIMIT_MB = 100
+/**
+ * Live memory above the state after boot, at either size, sampled right after a forced collection: what the job holds on
+ * to, whatever V8's lazy heap does. In a jest worker plain RSS moved by 600 MB between two runs of the same code. The code
+ * that held a centre in memory reached 1 752 MB of RSS exporting the large centre and 3 029 MB restoring it, in the api
+ * alone; the streaming code peaked at 704 MB of RSS in the api with 3 million rows (plan, running notes).
+ */
+const LIVE_GROWTH_LIMIT_MB = 200
+/** The large run may hold this much more than the small run, with ten times the rows. */
+const SIZE_GROWTH_LIMIT_MB = 150
 const BULK_TX = { maxWait: 10_000, timeout: 600_000 }
-const SAMPLE_MS = 25
+const SAMPLE_MS = 2_000
 const NOTES_PROFILE = '0190b5a0-0000-7000-8000-00000000abcd'
 const MB = 1024 * 1024
+
+setFlagsFromString('--expose-gc')
+const collect = runInNewContext('gc') as () => void
+const liveBytes = () => {
+  const { heapUsed, external } = process.memoryUsage()
+  return heapUsed + external
+}
 
 /** Real PostgreSQL only: PGlite's single session would answer a held advisory lock, and it holds the rows in memory. */
 describe('Snapshot streaming on real PostgreSQL (data migration plan P5, P6)', () => {
@@ -161,11 +175,12 @@ describe('Snapshot streaming on real PostgreSQL (data migration plan P5, P6)', (
           FROM generate_series(1, ${rows}::int) g`
       }, BULK_TX)
 
-    /** One export, and one restore (which takes a pre-restore export too), through the routes: the peak of the process. */
+    /** One export, and one restore (which takes a pre-restore export too), through the routes: the peak of live memory. */
     const exportAndRestore = async (expectedNotes: number): Promise<number> => {
-      let peak = process.memoryUsage().rss
+      let peak = 0
       const sampler = setInterval(() => {
-        peak = Math.max(peak, process.memoryUsage().rss)
+        collect()
+        peak = Math.max(peak, liveBytes())
       }, SAMPLE_MS)
       try {
         const created = await api().post(snapshotsUrl(jih)).set(asPlatform).expect(202)
@@ -189,7 +204,8 @@ describe('Snapshot streaming on real PostgreSQL (data migration plan P5, P6)', (
     }
 
     it('export and restore stay bounded in memory', async () => {
-      const baseline = process.memoryUsage().rss
+      collect()
+      const baseline = liveBytes()
       await setNotes(SMALL)
       const small = await exportAndRestore(SMALL)
       await setNotes(LARGE)
@@ -201,8 +217,8 @@ describe('Snapshot streaming on real PostgreSQL (data migration plan P5, P6)', (
         largePeakMb: Math.round(large / MB),
       }
       process.stdout.write(`\n  snapshot memory: ${JSON.stringify(report)}\n`)
-      expect((small - baseline) / MB).toBeLessThan(PEAK_GROWTH_LIMIT_MB)
-      expect((large - baseline) / MB).toBeLessThan(PEAK_GROWTH_LIMIT_MB)
+      expect((small - baseline) / MB).toBeLessThan(LIVE_GROWTH_LIMIT_MB)
+      expect((large - baseline) / MB).toBeLessThan(LIVE_GROWTH_LIMIT_MB)
       expect((large - small) / MB).toBeLessThan(SIZE_GROWTH_LIMIT_MB)
     }, 900_000)
   })

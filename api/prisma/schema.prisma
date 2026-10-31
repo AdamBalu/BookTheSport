@@ -330,6 +330,7 @@ model Document {
   deletedAt DateTime? @map("deleted_at")
 
   @@unique([centreId, id])
+  @@index([centreId, subjectProfileId])
   @@map("document")
 }
 
@@ -593,6 +594,7 @@ model CustomerDuplicateDismissal {
 
   @@unique([centreId, id])
   @@unique([centreId, profileAId, profileBId])
+  @@index([centreId, profileBId])
   @@map("customer_duplicate_dismissal")
 }
 
@@ -1103,6 +1105,7 @@ model CustomerGroupMembership {
   @@unique([centreId, id])
   @@index([centreId, customerProfileId])
   @@index([centreId, groupId])
+  @@index([centreId, membershipId])
   @@map("pricing_group_membership")
 }
 
@@ -1640,6 +1643,7 @@ model Booking {
   @@index([centreId, status, endsAt])
   // The customer search's today and last-90-days bookings (customers design §3.2).
   @@index([centreId, startsAt], map: "booking_centre_starts")
+  @@index([centreId, orderId])
   @@map("booking")
 }
 
@@ -1662,6 +1666,7 @@ model BookingParticipant {
 
   @@unique([centreId, id])
   @@unique([centreId, bookingId, personId])
+  @@index([centreId, personId])
   @@map("booking_participant")
 }
 
@@ -1717,6 +1722,7 @@ model BookingWatch {
 
   @@unique([centreId, id])
   @@index([centreId, activityId, date])
+  @@index([centreId, customerProfileId])
   @@map("booking_watch")
 }
 
@@ -1887,6 +1893,7 @@ model NotificationOutbox {
   @@unique([centreId, dedupeKey])
   // The worker always reads one centre under RLS.
   @@index([centreId, status, sendAfter])
+  @@index([centreId, recipientProfileId])
   @@map("notification_outbox")
 }
 
@@ -2125,6 +2132,10 @@ model LedgerAccount {
   deletedAt DateTime? @map("deleted_at")
 
   @@unique([centreId, id])
+  @@index([centreId, customerProfileId])
+  @@index([centreId, giftVoucherId])
+  @@index([centreId, passId])
+  @@index([centreId, orderId])
   @@map("ledger_account")
 }
 
@@ -2256,6 +2267,8 @@ model Payment {
   // The hold sweep's "no live payment" filter (plan P5).
   @@index([centreId, heldOrderId])
   @@index([centreId, giftVoucherId])
+  @@index([centreId, reservedVoucherId])
+  @@index([centreId, reservedAllowanceId])
   @@map("payment")
 }
 
@@ -2283,6 +2296,8 @@ model PaymentPart {
   @@unique([centreId, id])
   @@index([centreId, paymentId])
   @@index([centreId, orderId])
+  @@index([centreId, bookingId])
+  @@index([centreId, orderDuePartId])
   @@map("payment_part")
 }
 
@@ -2307,6 +2322,7 @@ model PaymentGatewayEvent {
 
   @@unique([centreId, id])
   @@unique([centreId, provider, providerEventKey])
+  @@index([centreId, paymentId])
   @@map("payment_gateway_event")
 }
 
@@ -2357,6 +2373,8 @@ model Refund {
   @@index([centreId, paymentId])
   // The daily summary reads a day of acceptances (payments design §2.14).
   @@index([centreId, acceptedAt])
+  @@index([centreId, bookingId])
+  @@index([centreId, orderId])
   @@map("payment_refund")
 }
 
@@ -2404,6 +2422,11 @@ model BillingDocument {
   @@unique([centreId, id])
   @@unique([centreId, number])
   @@index([centreId, subjectProfileId])
+  @@index([centreId, originalDocumentId])
+  @@index([centreId, documentId])
+  @@index([centreId, orderId])
+  @@index([centreId, paymentId])
+  @@index([centreId, refundId])
   @@map("billing_document")
 }
 
@@ -2540,6 +2563,7 @@ model Pass {
   @@unique([centreId, id])
   @@unique([centreId, orderLineId])
   @@index([centreId, holderProfileId])
+  @@index([centreId, membershipId])
   @@map("product_pass")
 }
 
@@ -2666,6 +2690,8 @@ model GiftVoucher {
 
   @@unique([centreId, id])
   @@unique([centreId, orderLineId])
+  @@index([centreId, purchaserProfileId])
+  @@index([centreId, documentId])
   @@map("product_gift_voucher")
 }
 
@@ -2743,6 +2769,8 @@ model DiscountCodeRedemption {
   @@unique([centreId, id])
   @@unique([centreId, discountCodeId, orderId])
   @@index([centreId, discountCodeId, customerProfileId])
+  @@index([centreId, customerProfileId])
+  @@index([centreId, orderId])
   @@map("product_discount_code_redemption")
 }
 
