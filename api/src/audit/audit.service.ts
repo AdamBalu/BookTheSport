@@ -39,6 +39,9 @@ type AuditedEntity =
   // benefit-cards (design §5.1): provider fields and minutes per card, no personal data.
   | 'BenefitProvider'
   | 'BenefitCoverage'
+  // centre administration (design §2.3, §5.2): roles, permissions and ids only, never a name or an e-mail.
+  | 'StaffMember'
+  | 'CustomerDuplicateDismissal'
 
 type AuditValues = Record<string, unknown>
 
@@ -49,6 +52,11 @@ interface AuditChange {
   oldValues: AuditValues | null
   /** null: the entity was deleted. */
   newValues: AuditValues | null
+  /**
+   * Ids a reader filters by (the log's customer filter, design §2.2): stored on each side that has values, even though
+   * they did not change. They alone never make an entry.
+   */
+  anchors?: AuditValues
 }
 
 /** JSON-safe: dates as ISO strings, bigints as strings, `undefined` as null. */
@@ -99,10 +107,27 @@ export class AuditService {
     await this.write(tx, change, { centreId: null, actorAccountId, actorKind: ActorKind.platform_admin })
   }
 
+  /**
+   * An entry of one centre with no staff actor of that centre: the platform's first admin invitation (design §2.3), so
+   * the centre sees who created its admin. In the caller's tenant transaction.
+   */
+  async recordAs(
+    tx: AuditTx,
+    centreId: string,
+    change: AuditChange,
+    actorKind: ActorKind,
+    actorAccountId: string | null = null,
+  ): Promise<void> {
+    // Fail closed, as `recordPlatform`.
+    if (actorKind === ActorKind.platform_admin && !this.actors.find()?.platformAdmin)
+      throw new Error('A platform audit entry needs a platform admin actor.')
+    await this.write(tx, change, { centreId, actorAccountId, actorKind })
+  }
+
   private async write(
     tx: AuditTx,
     change: AuditChange,
-    actor: { centreId: string | null; actorAccountId: string; actorKind: ActorKind },
+    actor: { centreId: string | null; actorAccountId: string | null; actorKind: ActorKind },
   ): Promise<void> {
     let oldValues = change.oldValues ? toJsonObject(change.oldValues) : null
     let newValues = change.newValues ? toJsonObject(change.newValues) : null
@@ -116,6 +141,9 @@ export class AuditService {
       oldValues = Object.fromEntries(changed.map((key) => [key, before[key] ?? null]))
       newValues = Object.fromEntries(changed.map((key) => [key, after[key] ?? null]))
     }
+    const anchors = change.anchors ? toJsonObject(change.anchors) : {}
+    if (oldValues) oldValues = { ...oldValues, ...anchors }
+    if (newValues) newValues = { ...newValues, ...anchors }
     await tx.auditLogEntry.create({
       data: {
         ...actor,

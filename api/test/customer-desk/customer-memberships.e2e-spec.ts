@@ -211,6 +211,7 @@ describe('CustomerMembershipsController', () => {
           entityId: String(created.body.id),
           oldValues: null,
           newValues: {
+            customerProfileId: EVA,
             groupId: G.seniori,
             source: 'desk_verified',
             validFrom: TODAY,
@@ -243,8 +244,8 @@ describe('CustomerMembershipsController', () => {
           actorAccountId: accounts.reception,
           entityId: String(before.id),
           // An update keeps the changed fields only.
-          oldValues: { validUntil: '2026-12-31' },
-          newValues: { validUntil: '2027-06-30' },
+          oldValues: { validUntil: '2026-12-31', customerProfileId: EVA },
+          newValues: { validUntil: '2027-06-30', customerProfileId: EVA },
         },
       ])
     })
@@ -405,8 +406,8 @@ describe('CustomerMembershipsController', () => {
         {
           actorAccountId: accounts.reception,
           entityId: String(id),
-          oldValues: { revokedAt: null },
-          newValues: { revokedAt: AT },
+          oldValues: { revokedAt: null, customerProfileId: EVA },
+          newValues: { revokedAt: AT, customerProfileId: EVA },
         },
       ])
     })

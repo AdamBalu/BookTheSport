@@ -150,14 +150,14 @@ export class GroupMembershipsService {
             validFrom: fromLocalDate(today),
           },
         })
-        await this.record(tx, created.id, null, audited(created))
+        await this.record(tx, created, null, audited(created))
         return { membershipId: created.id, renewed: false }
       }
       const before = audited(current)
       if (before.validUntil === validUntil && before.source === source && current.grantedByStaffId === input.staffId)
         return { membershipId: current.id, renewed: true }
       const renewed = await tx.customerGroupMembership.update({ where: { id: current.id }, data })
-      await this.record(tx, current.id, before, audited(renewed))
+      await this.record(tx, current, before, audited(renewed))
       return { membershipId: current.id, renewed: true }
     })
   }
@@ -179,7 +179,7 @@ export class GroupMembershipsService {
       where: { id: membership.id },
       data: { revokedAt: now, updatedBy: this.config.updatedBy() },
     })
-    await this.record(tx, membership.id, { revokedAt: membership.revokedAt }, { revokedAt: revoked.revokedAt })
+    await this.record(tx, membership, { revokedAt: membership.revokedAt }, { revokedAt: revoked.revokedAt })
     return membership.id
   }
 
@@ -210,15 +210,16 @@ export class GroupMembershipsService {
 
   private record(
     tx: TenantTx,
-    membershipId: number,
+    membership: Pick<CustomerGroupMembership, 'id' | 'customerProfileId'>,
     oldValues: Record<string, unknown> | null,
     newValues: Record<string, unknown>,
   ): Promise<void> {
     return this.audit.record(tx, {
       entityType: 'CustomerGroupMembership',
-      entityId: String(membershipId),
+      entityId: String(membership.id),
       oldValues,
       newValues,
+      anchors: { customerProfileId: membership.customerProfileId },
     })
   }
 

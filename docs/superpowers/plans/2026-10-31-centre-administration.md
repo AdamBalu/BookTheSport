@@ -86,7 +86,19 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 
 ### Design decisions
 
+- T1: an action that is not a change of state (`invitationResent`, and T3's `twoFactorReset`) passes `oldValues: {}`, never `null`, which means "created". The entry stores `invitationResent: null → true`. T2's action mapping and `flattenChanges` read it that way.
+- T1: `AuditChange.anchors` holds ids a reader filters by. They are stored on each side that has values, although unchanged, and alone never make an entry. A membership's renewal and revocation would otherwise lose `customerProfileId` to the changed-fields-only rule, and T2's customer filter reads it.
+- T1: a dismissal's `entityId` is the row's id, and its values hold `profileAId` and `profileBId`. T2's customer filter reads those two for `CustomerDuplicateDismissal`; §2.2 does not list them.
+- T1: a walk-in's entry is `oldValues: null` with `{ customerProfileId, source: 'walk_in' }`, so T2 finds it by `entityId` as §2.2 says.
+- T1: a reactivation's values add `deactivated`, because a reactivation with the same grant would otherwise diff to nothing and leave no entry.
+- T1: `AUDITED_WRITES` also covers `Access.kiosk()` routes (`POST /self-check-in`), and fails on a line whose route is gone. To add a route: one line `'<METHOD> /<path>': 'audit' | 'booking_event' | 'read' | 'none: <why>'` in `api/test/audit/audit-coverage.e2e-spec.ts`.
+- T1: `recordAs(tx, centreId, change, actorKind, actorAccountId = null)` fails closed for `platform_admin` without a platform actor. `StaffService.recordChange` picks `record` for a staff actor and `recordAs` otherwise, so GDPR's T1 merges with it, not beside it.
+
 ### Deviations
+
+- T1: §2.3 says each entry is written in the same database step as the change. The resend's entry has its own step after Keycloak succeeded, as §2.4 has for the reset, because an append-only row must not claim a mail a failed send never delivered. If that step fails, the mail has gone and the request answers 500.
+- T1: a repeated dismissal writes no second entry, so `upsert` became `createManyAndReturn` with `skipDuplicates`. The answer stays 204.
+- T1: the evidence ran on a throwaway database (P7), which was dropped afterwards, so restoring the flag was not needed on the shared one. It was still restored there.
 
 ### Tradeoffs
 

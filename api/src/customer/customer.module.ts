@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 
+import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
 import { IdentityModule } from '../identity/identity.module'
 import { LoggingModule } from '../logging/logging.module'
@@ -15,7 +16,7 @@ import { WalkInMapper } from './walk-in.mapper'
 import { WalkInService } from './walk-in.service'
 
 @Module({
-  imports: [AuthModule, IdentityModule, LoggingModule, TenancyModule],
+  imports: [AuditModule, AuthModule, IdentityModule, LoggingModule, TenancyModule],
   controllers: [MeController, WalkInController],
   providers: [
     MeService,

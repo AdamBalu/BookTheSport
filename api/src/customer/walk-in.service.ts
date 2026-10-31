@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { AuditService } from '../audit/audit.service'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -24,6 +25,7 @@ export class WalkInService {
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly actors: ActorContextStore,
     private readonly centres: CentreContextStore,
+    private readonly audit: AuditService,
     private readonly mapper: WalkInMapper,
   ) {}
 
@@ -69,6 +71,12 @@ export class WalkInService {
           updatedBy: actor.id,
         },
         select: { firstName: true, lastName: true },
+      })
+      await this.audit.record(this.txHost.tx, {
+        entityType: 'CustomerProfile',
+        entityId: profile.id,
+        oldValues: null,
+        newValues: { customerProfileId: profile.id, source: 'walk_in' },
       })
       return this.mapper.mapWalkInToDto({ ...profile, phoneE164 }, person)
     } catch (err: unknown) {

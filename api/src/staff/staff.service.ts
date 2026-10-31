@@ -2,13 +2,14 @@ import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestj
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { Prisma, StaffRole } from '../../generated/prisma'
+import { ActorKind, Prisma, StaffMember, StaffRole } from '../../generated/prisma'
 import {
   KeycloakRequiredActionEnum,
   KeycloakUser,
   StaffRoleOutcomeEnum,
 } from '../apis/keycloak-admin/keycloak-admin.dto'
 import { KeycloakAdminService } from '../apis/keycloak-admin/keycloak-admin.service'
+import { AuditService } from '../audit/audit.service'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { StaffAccess } from '../auth/authorization/staff-access.reader'
 import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
@@ -67,6 +68,20 @@ const MS_PER_HOUR = 3_600_000
 
 const WITH_ACCOUNT = { userAccount: true } as const
 
+const AUDITED_ENTITY = 'StaffMember'
+
+/** What a membership grants, as the audit stores it (design §2.3): never a name or an e-mail. */
+const auditedGrant = (member: Pick<StaffMember, 'role' | 'canRefund' | 'canExport'>) => ({
+  role: member.role,
+  canRefund: member.canRefund,
+  canExport: member.canExport,
+})
+
+const auditedMember = (member: Pick<StaffMember, 'role' | 'canRefund' | 'canExport' | 'deactivatedAt'>) => ({
+  ...auditedGrant(member),
+  deactivated: member.deactivatedAt !== null,
+})
+
 /** By e-mail: names of members who have not signed in here yet are not shown, so they must not order the list. */
 const ORDER_BY: Prisma.StaffMemberOrderByWithRelationInput[] = [{ userAccount: { email: 'asc' } }, { id: 'asc' }]
 
@@ -91,6 +106,7 @@ export class StaffService {
     private readonly tenantDb: TenantDb,
     private readonly centres: CentreContextStore,
     private readonly actors: ActorContextStore,
+    private readonly audit: AuditService,
     private readonly keycloak: KeycloakAdminService,
     private readonly userAccounts: UserAccountService,
     private readonly mapper: StaffMapper,
@@ -247,6 +263,16 @@ export class StaffService {
       )
       throw err
     }
+    // Its own step after Keycloak: an append-only entry must not claim a mail that a failed send never delivered.
+    await this.tenantDb.run(centreId, async (tx) =>
+      this.recordChange(tx, centreId, await this.accountIdOf(tx, subject), {
+        entityType: AUDITED_ENTITY,
+        entityId: staffMemberId,
+        // Not `null`, which reads as "created": the entry stores `invitationResent: null → true`.
+        oldValues: {},
+        newValues: { invitationResent: true },
+      }),
+    )
   }
 
   /**
@@ -311,6 +337,12 @@ export class StaffService {
 
     const data = this.mapper.patchStaffMemberFromDto(dto, member, { updatedBy: acting.userAccountId, now: new Date() })
     const updated = await this.txHost.tx.staffMember.update({ where, data, include: WITH_ACCOUNT })
+    await this.audit.record(this.txHost.tx, {
+      entityType: AUDITED_ENTITY,
+      entityId: member.id,
+      oldValues: auditedMember(member),
+      newValues: auditedMember(updated),
+    })
     const reactivated =
       member.deactivatedAt !== null && updated.deactivatedAt === null && this.qualifiesForStaff(updated)
     return {
@@ -344,20 +376,30 @@ export class StaffService {
     const updatedBy = await this.accountIdOf(tx, input.actorSubject)
     const existing = await tx.staffMember.findUnique({
       where: { centreId_userAccountId: { centreId, userAccountId } },
-      select: { id: true, deactivatedAt: true },
     })
     if (existing?.deactivatedAt === null) throw staffExists()
     if (existing) {
-      await tx.staffMember.update({
+      const reactivated = await tx.staffMember.update({
         where: { centreId_id: { centreId, id: existing.id } },
         data: this.mapper.reactivateStaffMemberFromDto(input.staff, { updatedBy }),
+      })
+      await this.recordChange(tx, centreId, updatedBy, {
+        entityType: AUDITED_ENTITY,
+        entityId: existing.id,
+        oldValues: auditedMember(existing),
+        newValues: auditedMember(reactivated),
       })
       return existing.id
     }
     try {
       const created = await tx.staffMember.create({
         data: this.mapper.createStaffMemberFromDto(input.staff, { centreId, userAccountId, updatedBy }),
-        select: { id: true },
+      })
+      await this.recordChange(tx, centreId, updatedBy, {
+        entityType: AUDITED_ENTITY,
+        entityId: created.id,
+        oldValues: null,
+        newValues: auditedGrant(created),
       })
       return created.id
     } catch (err: unknown) {
@@ -477,6 +519,20 @@ export class StaffService {
         'You cannot change your own role or deactivate yourself.',
       )
     }
+  }
+
+  /**
+   * The centre's own admin, or the platform on its first-admin path (PLT-1), which has no staff actor here (design §2.3).
+   * In the invitation's own tenant step.
+   */
+  private recordChange(
+    tx: Tx,
+    centreId: string,
+    actorAccountId: string | null,
+    change: Parameters<AuditService['record']>[1],
+  ): Promise<void> {
+    if (this.actors.get().staff) return this.audit.record(tx, change)
+    return this.audit.recordAs(tx, centreId, change, ActorKind.platform_admin, actorAccountId)
   }
 
   private actingStaff(): StaffAccess {

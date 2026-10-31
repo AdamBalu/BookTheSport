@@ -3,6 +3,7 @@ import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { Prisma } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { CustomerBookingsReader } from '../../booking/customer-summary/customer-bookings.reader'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -39,6 +40,7 @@ export class CustomerDuplicatesService {
     private readonly lock: CustomerProfileLock,
     private readonly actors: ActorContextStore,
     private readonly centres: CentreContextStore,
+    private readonly audit: AuditService,
     private readonly mapper: DuplicatesMapper,
   ) {}
 
@@ -66,7 +68,7 @@ export class CustomerDuplicatesService {
   /**
    * `POST /customers/duplicates/dismissals`: both live here (404 / 409 `CUSTOMER_MERGED`, under the shared profile
    * lock, so a dismissal never lands on a profile a racing merge just merged), the same phone (400
-   * `NOT_A_DUPLICATE_PAIR`); stored once per ordered pair.
+   * `NOT_A_DUPLICATE_PAIR`); stored once per ordered pair and audited once, by the request that stored it.
    */
   @Transactional()
   async dismiss(body: DismissDuplicateReqDto): Promise<void> {
@@ -88,10 +90,17 @@ export class CustomerDuplicatesService {
     const staff = this.actors.get().staff
     if (!centre || !staff) throw new Error('A dismissal needs a resolved centre and a staff actor.')
     const pair = { centreId: centre.id, profileAId: a.id, profileBId: b.id }
-    await tx.customerDuplicateDismissal.upsert({
-      where: { centreId_profileAId_profileBId: pair },
-      create: { ...pair, dismissedByStaffId: staff.staffMemberId, updatedBy: staff.userAccountId },
-      update: {},
+    const [stored] = await tx.customerDuplicateDismissal.createManyAndReturn({
+      data: { ...pair, dismissedByStaffId: staff.staffMemberId, updatedBy: staff.userAccountId },
+      skipDuplicates: true,
+      select: { id: true },
     })
+    if (stored)
+      await this.audit.record(tx, {
+        entityType: 'CustomerDuplicateDismissal',
+        entityId: String(stored.id),
+        oldValues: null,
+        newValues: { profileAId: a.id, profileBId: b.id },
+      })
   }
 }

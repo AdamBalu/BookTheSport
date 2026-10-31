@@ -5,6 +5,7 @@ import { ClsService } from 'nestjs-cls'
 import { RestoreStatus, SnapshotStatus, StaffRole } from '../../generated/prisma'
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
+import { ActorContextStore } from '../../src/auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { PlatformCronModule } from '../../src/platform/cron/platform-cron.module'
 import { StaffRoleReconcileTask } from '../../src/platform/cron/staff-role-reconcile.task'
@@ -258,8 +259,18 @@ describe('StaffRoleReconcileTask (ADR-0035 draft, design §10 T6)', () => {
       // The nightly run lands right after invite's grant, before its membership step commits.
       await run()
     }
-    await context.get(ClsService).run(() =>
-      context.get(StaffService).invite(CENTRE_IDS.jih, {
+    await context.get(ClsService).run(() => {
+      // As on the platform's first-admin route: the invitation's audit entry needs a platform admin actor.
+      context.get(ActorContextStore, { strict: false }).set({
+        subject: TEST_IDENTITIES['test-platform-admin'].subject,
+        email: TEST_IDENTITIES['test-platform-admin'].email,
+        emailVerified: true,
+        twoFactor: true,
+        platformAdmin: true,
+        staff: null,
+        support: null,
+      })
+      return context.get(StaffService).invite(CENTRE_IDS.jih, {
         staff: {
           email: TEST_IDENTITIES['test-reception'].email,
           role: StaffRoleEnum.RECEPTION,
@@ -269,9 +280,9 @@ describe('StaffRoleReconcileTask (ADR-0035 draft, design §10 T6)', () => {
           lastName: 'Reception',
         },
         redirectUri: 'http://jih.bookthesport.test/',
-        actorSubject: TEST_IDENTITIES['test-centre-admin'].subject,
-      }),
-    )
+        actorSubject: TEST_IDENTITIES['test-platform-admin'].subject,
+      })
+    })
     expect(raced).toBe(true)
     // The racing run revoked it; the grant after the commit restored it.
     expect(revoked()).toEqual([revocationOf('test-reception')])

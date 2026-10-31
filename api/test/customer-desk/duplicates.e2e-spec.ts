@@ -209,6 +209,27 @@ describe('CustomerDuplicatesController', () => {
         shareMany.mockRestore()
       }
       const [profileAId, profileBId] = [ids.middle, ids.newest].sort()
+      // The second request stored nothing, so it logged nothing; the entry holds the two ids only.
+      const stored = await onJih((tx) =>
+        tx.customerDuplicateDismissal.findFirstOrThrow({
+          where: { profileAId, profileBId },
+          select: { id: true },
+        }),
+      )
+      const entries = await onJih((tx) =>
+        tx.auditLogEntry.findMany({
+          where: { entityType: 'CustomerDuplicateDismissal', entityId: String(stored.id) },
+          select: { actorKind: true, actorAccountId: true, oldValues: true, newValues: true },
+        }),
+      )
+      expect(entries).toEqual([
+        {
+          actorKind: 'staff',
+          actorAccountId: await accountIdOf(db, 'test-reception'),
+          oldValues: null,
+          newValues: { profileAId, profileBId },
+        },
+      ])
       const rows = await onJih((tx) =>
         tx.customerDuplicateDismissal.findMany({
           select: { profileAId: true, profileBId: true, dismissedByStaffId: true, updatedBy: true },

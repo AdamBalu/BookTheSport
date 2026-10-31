@@ -8,7 +8,7 @@ import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { CUSTOMERS_TAG, WALK_IN_PATH } from '../../src/customer/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { getAuthHeader } from '../utils/auth.utils'
-import { centreUrl } from '../utils/centre.utils'
+import { centreUrl, inCentre } from '../utils/centre.utils'
 import { expectStaffProtected } from '../utils/security.utils'
 import { createCustomerTestApp } from './customer-app'
 
@@ -73,6 +73,42 @@ describe('WalkInController', () => {
           people: [expect.objectContaining({ relation: 'self', firstName: 'Eva', lastName: 'Malá' })],
         }),
       )
+    })
+
+    it('writes an audit entry with ids only, in the same transaction as the profile', async () => {
+      const res = await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Vít', lastName: 'Audit', phone: '777 999 222', email: 'vit.audit@example.com' })
+      expect(res.status).toBe(201)
+      const reception = await db.userAccount.findUniqueOrThrow({
+        where: { keycloakSubject: TEST_IDENTITIES['test-reception'].subject },
+      })
+      const entries = await inCentre(db, CENTRE_IDS.jih, (tx) =>
+        tx.auditLogEntry.findMany({
+          where: { entityType: 'CustomerProfile', entityId: res.body.id },
+          select: { actorKind: true, actorAccountId: true, oldValues: true, newValues: true },
+        }),
+      )
+      expect(entries).toEqual([
+        {
+          actorKind: 'staff',
+          actorAccountId: reception.id,
+          oldValues: null,
+          newValues: { customerProfileId: res.body.id, source: 'walk_in' },
+        },
+      ])
+    })
+
+    it('writes no entry for a refused walk-in', async () => {
+      const count = () => inCentre(db, CENTRE_IDS.jih, (tx) => tx.auditLogEntry.count())
+      const before = await count()
+      await api()
+        .post(jih)
+        .set(getAuthHeader('test-reception'))
+        .send({ firstName: 'Eva', lastName: 'Malá', phone: '12' })
+        .expect(400)
+      expect(await count()).toBe(before)
     })
 
     it('lets a centre admin create one with a normalised e-mail', async () => {
