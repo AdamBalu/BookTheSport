@@ -8,7 +8,8 @@ import { TOAST_FLOOR } from 'src/components/toastFloor'
 
 const { space } = mockupTokens
 
-// Bottom right: toasts take the bottom left, and it rides above whatever docks at the bottom (the phone tab bar).
+// Bottom right: toasts take the bottom left, and it rides above whatever docks at the bottom (the phone tab bar). Where
+// the booking summary docks across the bottom, with its action at the right, it waits halfway up the left edge instead.
 export const LauncherButton = styled(IconButton)(({ theme }) => ({
   position: 'fixed',
   right: theme.spacing(layout.card),
@@ -20,6 +21,11 @@ export const LauncherButton = styled(IconButton)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.paper,
   boxShadow: theme.vars.palette.shadow.popover,
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  [`@media (max-width: ${px(mockupTokens.calendar.horizontalFrom - 1)}), (pointer: coarse)`]: {
+    right: 'auto',
+    left: theme.spacing(layout.gap),
+    bottom: '50%',
+  },
 }))
 
 export const GuideDrawer = styled(Drawer)(({ theme }) => ({
