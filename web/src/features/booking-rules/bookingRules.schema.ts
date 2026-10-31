@@ -17,6 +17,7 @@ import type { BookingRulesDto, FeeKind } from 'src/api/model'
 
 const CANCELLATION = BookingRulesSaveBody.shape.cancellation.shape
 const TIER = CANCELLATION.tiers.element.shape
+const CHECK_IN = BookingRulesSaveBody.shape.checkIn.unwrap().shape
 
 const inRange = (value: number | null, min: number, max: number) => value !== null && value >= min && value <= max
 
@@ -58,6 +59,8 @@ export const bookingRulesSchema = (codecs: RuleCodecs) =>
       count: z.string(),
       periodDays: z.string(),
       deposit: z.string(),
+      checkInMode: CHECK_IN.mode,
+      selfCheckIn: CHECK_IN.selfCheckIn,
     })
     .superRefine((form, context) => {
       const problem = (path: (string | number)[], message: string | null) => {
@@ -123,6 +126,8 @@ export const toRulesValues = (rules: BookingRulesDto, codecs: RuleCodecs): Booki
   count: codecs.count.format(rules.lateCancel.count),
   periodDays: codecs.days.format(rules.lateCancel.periodDays),
   deposit: codecs.money.format(rules.lateCancel.depositMinor),
+  checkInMode: rules.checkIn.mode,
+  selfCheckIn: rules.checkIn.selfCheckIn,
 })
 
 // The tiers by threshold, longest first (the mockup's order); while a row is still being typed nothing moves.

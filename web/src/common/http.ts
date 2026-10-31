@@ -10,15 +10,17 @@ let sessionRecovery: SessionRecovery = { renew: () => Promise.resolve(null), end
 export const setSessionRecovery = (recovery: SessionRecovery) => (sessionRecovery = recovery)
 
 const UNAUTHORIZED = 401
+const KIOSK_TOKEN_HEADER = 'X-Kiosk-Token'
 
 // axios keeps unknown config keys when it re-sends a request, so the retry carries the mark.
 type RenewableConfig = AxiosRequestConfig & { sessionRenewed?: boolean }
 
 export const http = axios.create({ baseURL: env.API_URL })
 
+// A tablet's request carries its kiosk token and nothing else, even when someone is signed in on the device.
 http.interceptors.request.use((config) => {
   const token = accessTokenProvider()
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token && !config.headers.has(KIOSK_TOKEN_HEADER)) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 

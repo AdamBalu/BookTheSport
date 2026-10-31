@@ -173,6 +173,27 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 - [ ] **On the phone:** the result opens as a sheet over the page. It closes after "Odbavit", by dragging it down, or by tapping beside it.
 - [ ] **From the calendar:** the hover card and the side panel have "Check-in", which opens the same result in a dialog. A checked-in booking offers "Vrátit check-in" and says the no-show has to wait for it. The history shows who checked in and how.
 - [ ] **From the customer card:** "Check-in 18:00" for one booking today. With several, "Check-in" lists today's bookings to pick from.
+- [ ] **Moje rezervace** (as a customer whose booking was checked in): "Odbaveno" sits before the payment badge while the booking runs, and stands alone once it has ended. A booking that closed by itself says "Proběhlo".
+
+### Check-in rules (`/admin/booking-rules`, as `test-centre-admin` with the app code)
+
+- [ ] The "Check-in" card sits after "Platba později". Each choice and the toggle save on their own: a loader, then a check beside them. There is no save button.
+- [ ] "Vypnuto" dims the "Samoobslužný check-in" toggle, turns it off and says why; the tablets stay listed. "Check-in" leaves the staff menu. Reload: the choice is still there. Choose another mode and turn the toggle back on yourself.
+- [ ] "Spárované tablety" lists each tablet with its date, who paired it and when it was last used. "Odpojit" asks first.
+
+### Self check-in on a tablet (`http://jih.localhost:4173/self-check-in`, no sign-in once paired)
+
+A real tablet needs https for its camera, and the live copy runs on http. On this computer `jih.localhost` counts as secure, so use a webcam and a QR code on your phone.
+
+- [ ] **Pairing:** as `test-reception` with the app code, on `/check-in`, the avatar menu has "Samoobslužný režim na tomto zařízení" while self check-in is on. The dialog says what happens. "Přepnout tablet" signs you out and lands on the tablet screen, in the centre's logo and colours. Opening `/calendar` now asks for sign-in.
+- [ ] **A scan:** a QR code from "Moje rezervace" of a booking with nothing to settle says "Vítejte!", the first name, the sport, the court and the time. Below it a bar empties and "Skenovat další za 6 s" counts down, then the scanner is back.
+- [ ] **Scanning again:** "Check-in už proběhl", with the same details.
+- [ ] **Something to settle** (unpaid, a debt, an expired student): "Zastavte se prosím na recepci", and nothing says why.
+- [ ] **Other answers:** more than an hour before the start, "Check-in začne v 17:00". After the end, "Rezervace už skončila". Any other QR code, "Tento kód tu neznáme".
+- [ ] **No network:** turn the api or the Wi-Fi off and scan. "Spojení se nezdařilo", the scanner returns, and the tablet stays paired.
+- [ ] **Turned off:** switch the toggle off in the rules and scan. "Samoobslužný check-in je teď vypnutý". Switch it on: the next scan works without pairing again.
+- [ ] **Camera refused:** block the camera in the browser and reload. "Kamera nefunguje · Zavolejte prosím recepci".
+- [ ] **Disconnected:** "Odpojit" in the rules, then scan. "Tento tablet není spárovaný.", with "Přihlášení personálu" leading to the staff sign-in and Check-in to pair again.
 
 ### Platform console (`http://platform.localhost:4173`, as `test-platform-admin` with the app code)
 
@@ -186,7 +207,7 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 
 ## 3. Coming next (not testable yet)
 
-- **Self check-in** on an entrance tablet.
+- **Benefit cards** at the desk and on the tablet.
 
 ## 4. If something looks wrong
 

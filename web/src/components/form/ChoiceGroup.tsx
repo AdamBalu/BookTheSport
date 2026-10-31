@@ -10,7 +10,7 @@ import { Card, Check, HiddenInput } from './SelectableCard.styles'
 
 import type { ReactNode } from 'react'
 
-export type ChoiceOption = { value: string; title: string; caption: ReactNode; icon?: ReactNode; disabled?: boolean }
+export type ChoiceOption = { value: string; title: ReactNode; caption: ReactNode; icon?: ReactNode; disabled?: boolean }
 
 type ChoiceGroupProps = {
   name: string

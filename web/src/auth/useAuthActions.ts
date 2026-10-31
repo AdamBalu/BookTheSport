@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from 'react-oidc-context'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { START_ROUTE } from 'src/app/routes'
+import { HOME_ROUTE, START_ROUTE } from 'src/app/routes'
 
 export const useAuthActions = () => {
   const auth = useAuth()
@@ -14,9 +14,9 @@ export const useAuthActions = () => {
       auth.signinRedirect({ prompt: 'create', ui_locales: i18n.language, state: { returnTo } }),
     reauthenticate: (returnTo = START_ROUTE) =>
       auth.signinRedirect({ prompt: 'login', ui_locales: i18n.language, state: { returnTo } }),
-    signOut: async () => {
+    signOut: async (returnTo = HOME_ROUTE) => {
       queryClient.clear()
-      await auth.signoutRedirect({ post_logout_redirect_uri: `${window.location.origin}/` })
+      await auth.signoutRedirect({ post_logout_redirect_uri: `${window.location.origin}${returnTo}` })
     },
   }
 }

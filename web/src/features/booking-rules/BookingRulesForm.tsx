@@ -10,6 +10,7 @@ import { SectionColumn } from 'src/components/SectionColumn'
 
 import { AutosaveCell } from './AutosaveCell'
 import { RuleRow } from './BookingRulesView.styles'
+import { CheckInCard } from './CheckInCard'
 import { CourtLimitCard } from './CourtLimitCard'
 import { LateCancelCard } from './LateCancelCard'
 import { PayLaterCard } from './PayLaterCard'
@@ -73,6 +74,7 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
             groupOptions={groupOptions}
             trustedProfileCount={rules.payLater.trustedProfileCount}
           />
+          <CheckInCard form={form} kiosks={rules.checkIn.kiosks} />
           <RefundTargetCard form={form} refundTargets={rules.cancellation.refundTargets} />
         </SectionColumn>
         <SectionColumn>

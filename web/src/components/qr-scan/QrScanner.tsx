@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
@@ -7,51 +6,18 @@ import { StateIcon } from 'src/components/StateIcon'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { CameraBody, CameraCard, Caption, Frame, HitMark } from './QrScanner.styles'
-import { useCameraState } from './useCameraState'
+import { useQrScan } from './useQrScan'
 
 type QrScannerProps = {
   caption: string
-  // A code read while paused does nothing (a result sheet lies over the scanner); the camera keeps running, so the next
-  // scan starts at once.
   paused?: boolean
   onCode: (code: string) => void
 }
 
-const REPEAT_IGNORED_MS = 3000
-
-// G-K1: the camera with its frame and each state it can be in. The same code is ignored for 3 s, also from the end of a
-// pause, then read again; another code is handed over at once.
+// G-K1: the camera with its frame and each state it can be in.
 export const QrScanner = ({ caption, paused = false, onCode }: QrScannerProps) => {
   const { t } = useTranslation()
-  const video = useRef<HTMLVideoElement>(null)
-  const last = useRef<{ code: string; at: number } | null>(null)
-  const hitTimer = useRef<number | undefined>(undefined)
-  const [hit, setHit] = useState(false)
-
-  const onDecoded = (code: string) => {
-    const now = Date.now()
-    const seen = last.current?.code === code ? last.current : null
-    if (paused) {
-      if (seen) last.current = { code, at: now }
-      return
-    }
-    if (seen && now - seen.at < REPEAT_IGNORED_MS) return
-    last.current = { code, at: now }
-    setHit(true)
-    window.clearTimeout(hitTimer.current)
-    hitTimer.current = window.setTimeout(() => {
-      setHit(false)
-    }, REPEAT_IGNORED_MS)
-    onCode(code)
-  }
-
-  const { state, retry } = useCameraState(video, onDecoded)
-  useEffect(
-    () => () => {
-      window.clearTimeout(hitTimer.current)
-    },
-    [],
-  )
+  const { video, state, retry, hit } = useQrScan({ paused, onCode })
   const { showLoader: asking } = useLoaderVisibility(state === 'asking')
   const failed = state === 'denied' || state === 'none' || state === 'insecure'
 

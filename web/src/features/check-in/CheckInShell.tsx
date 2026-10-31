@@ -1,32 +1,37 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { IconButton, MenuItem, Typography } from '@mui/material'
+import { Divider, IconButton, MenuItem, Typography } from '@mui/material'
 
+import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
 import { mockupTokens } from 'src/app/tokens'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
 import { CentreLogo } from 'src/components/CentreLogo'
-import { CalendarIcon, LogoutIcon } from 'src/components/icons/icons'
+import { CalendarIcon, LogoutIcon, ScanIcon } from 'src/components/icons/icons'
 import { ListMenu, ListMenuHead } from 'src/components/ListMenu.styles'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
 import { AppBar, Grow, Page, ScreenName, Title } from './CheckInView.styles'
+import { StartKioskDialog } from './kiosk/StartKioskDialog'
 
 import type { ReactNode } from 'react'
 
 // G-K12: the drawn appbar at every width (architect's call 8): the logo with the screen's name, the calendar, the avatar
-// with who is signed in and sign-out.
+// with who is signed in, the switch to self check-in while the centre has it on, and sign-out.
 export const CheckInShell = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
   const me = useMe().data
   useApplyProfileLanguage(me?.profile?.language)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const [kioskOpen, setKioskOpen] = useState(false)
+  const [kioskOpenings, setKioskOpenings] = useState(0)
+  const selfCheckIn = useBookingRulesGet({ query: { retry: false } }).data?.checkIn.selfCheckIn === true
   const account = me?.account
   const name = account ? shortName(account.firstName, account.lastName, account.email) : ''
   const close = () => {
@@ -66,6 +71,19 @@ export const CheckInShell = ({ children }: { children: ReactNode }) => {
               {me?.staff ? `${name} · ${t(`staff.role.${me.staff.role}`)}` : name}
             </Typography>
           </ListMenuHead>
+          {selfCheckIn && (
+            <MenuItem
+              onClick={() => {
+                close()
+                setKioskOpenings(kioskOpenings + 1)
+                setKioskOpen(true)
+              }}
+            >
+              <ScanIcon />
+              {t('selfCheckIn.start.menu')}
+            </MenuItem>
+          )}
+          {selfCheckIn && <Divider />}
           <MenuItem
             onClick={() => {
               close()
@@ -77,6 +95,15 @@ export const CheckInShell = ({ children }: { children: ReactNode }) => {
           </MenuItem>
         </ListMenu>
       </AppBar>
+      {kioskOpenings > 0 && (
+        <StartKioskDialog
+          key={kioskOpenings}
+          open={kioskOpen}
+          onClose={() => {
+            setKioskOpen(false)
+          }}
+        />
+      )}
       {children}
     </Page>
   )

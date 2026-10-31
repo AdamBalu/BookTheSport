@@ -358,6 +358,26 @@ export const mockupTokens = {
   },
   // The booking rules screen (screen-admin-booking-rules): the .ad-rg value columns (tiers, counts; hold, deposit), the
   // remove column, the pay-later dialog (G27) and the court-limit dialog (G45).
+  // The tablet by the entrance (screen-kiosk-self-check-in, G-K12, G-K16–G-K20): .chk-kbody, .chk-kres, .chk-count, .cu-ok;
+  // a result's seconds, how long "off" stays before the scanner returns, the drawn dialogs' widths.
+  kiosk: {
+    headPaddingY: 20,
+    headPaddingX: 28,
+    bodyPaddingX: 32,
+    bodyPaddingEnd: 40,
+    scanWidth: 420,
+    resultWidth: 520,
+    resultPaddingY: 36,
+    resultPaddingX: 24,
+    target: 64,
+    countHeight: 6,
+    okMark: 64,
+    okIcon: 32,
+    resultSeconds: 6,
+    offShownMs: 60_000,
+    startDialogWidth: 480,
+    revokeDialogWidth: 380,
+  },
   bookingRules: { valueColumn: 96, wideValueColumn: 120, actionColumn: 44, dialogWidth: 520, courtDialogWidth: 560 },
   // The field save status (screen-component-field-save): the slot after a control, its title-row height, the ring,
   // the 44 px target's bleed, the tooltip's width, how long the check stays and the ring's turn (× enter).

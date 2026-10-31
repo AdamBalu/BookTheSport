@@ -201,6 +201,9 @@
     }
   },
   "errors": {
+    "KIOSK_LIMIT_REACHED": "At most 10 tablets can be paired. Disconnect one in Booking rules first.",
+    "SELF_CHECK_IN_OFF": "Self check-in is turned off at this centre.",
+    "SELF_CHECK_IN_NEEDS_DESK": "Please stop by the reception.",
     "NOT_FOUND": "We could not find what you were looking for.",
     "CENTRE_NOT_FOUND": "This centre does not exist.",
     "CONFLICT": "Someone else changed this in the meantime. Reload and try again.",
@@ -1329,7 +1332,84 @@
       "open": "Open {{name}}"
     }
   },
+  "selfCheckIn": {
+    "scan": "Scan the QR code from the e-mail or the app",
+    "countdown": "Next scan in {{seconds}} s",
+    "result": {
+      "welcome": "Welcome!",
+      "already": "Check-in is already done",
+      "desk": "Please stop by the reception",
+      "tooEarly": "Check-in opens at {{time}}",
+      "tooEarlyNote": "One hour before the booking starts.",
+      "ended": "The booking has ended",
+      "endedNote": "The reception will help you with the check-in.",
+      "unknown": "We do not know this code",
+      "unknownNote": "Scan the QR code from the confirmation e-mail or the app.",
+      "failed": "The connection failed",
+      "failedNote": "Try scanning the code again, or stop by the reception."
+    },
+    "off": {
+      "title": "Self check-in is turned off for now",
+      "body": "Please stop by the reception."
+    },
+    "unpaired": {
+      "title": "This tablet is not paired.",
+      "body": "The reception pairs it in Check-in.",
+      "staff": "Staff sign-in"
+    },
+    "camera": {
+      "title": "The camera is not working",
+      "body": "Please call the reception"
+    },
+    "start": {
+      "menu": "Self check-in mode on this device",
+      "title": "Self check-in mode",
+      "body": "This tablet will serve customers at the entrance: they scan their QR code and check in without the reception. We will then sign you out.",
+      "note": "The tablet sends bookings with something to settle to the reception. A centre admin can disconnect it in Booking rules.",
+      "action": "Switch the tablet",
+      "storageFailed": "This browser cannot store the pairing. Check its settings and try again."
+    }
+  },
   "bookingRules": {
+    "checkIn": {
+      "title": "Check-in",
+      "caption": "When the reception has to confirm an arrival. Other bookings close by themselves once they end.",
+      "recommended": "recommended",
+      "mode": {
+        "when_needed": {
+          "title": "Only when there is something to settle",
+          "caption": "Unpaid or a debt, an unverified or expired student"
+        },
+        "off": {
+          "title": "Off",
+          "caption": "Nothing is confirmed, no-shows are marked by hand"
+        },
+        "everyone": {
+          "title": "Everyone",
+          "caption": "Attendance of every booking"
+        }
+      },
+      "self": {
+        "title": "Self check-in",
+        "caption": "A tablet at the entrance, the customer scans their QR code",
+        "needsMode": "Self check-in needs check-in turned on. The tablets stay paired."
+      },
+      "kiosks": {
+        "title": "Paired tablets",
+        "empty": "No paired tablet. Pair one on the tablet in Check-in.",
+        "paired": "Paired {{date}}",
+        "lastUsed": "last used {{when}}",
+        "neverUsed": "not used yet",
+        "revoke": "Disconnect",
+        "revokeLabel": "Disconnect the tablet paired {{date}}",
+        "confirm": {
+          "title": "Disconnect the tablet?",
+          "bodyBy": "The tablet paired {{date}} ({{name}}) stops working and shows that it is not paired. The reception pairs it again in Check-in.",
+          "body": "The tablet paired {{date}} stops working and shows that it is not paired. The reception pairs it again in Check-in.",
+          "done": "The tablet is disconnected."
+        }
+      }
+    },
     "title": "Booking rules",
     "caption": "Apply to every sport",
     "loadError": "The booking rules could not be loaded.",
@@ -1523,6 +1603,7 @@
     "booking": "{{activity}} · {{resource}}",
     "with": "with {{courts}}",
     "badge": {
+      "checkedIn": "Checked in",
       "paid": "Paid",
       "unpaid": "Unpaid · {{price}}",
       "completed": "Played",

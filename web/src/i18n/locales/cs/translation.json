@@ -203,6 +203,9 @@
     }
   },
   "errors": {
+    "KIOSK_LIMIT_REACHED": "Spárovat lze nejvýš 10 tabletů. Nejdřív některý odpojte v Pravidlech rezervací.",
+    "SELF_CHECK_IN_OFF": "Samoobslužný check-in je v tomto centru vypnutý.",
+    "SELF_CHECK_IN_NEEDS_DESK": "Zastavte se prosím na recepci.",
     "NOT_FOUND": "Hledanou položku jsme nenašli.",
     "CENTRE_NOT_FOUND": "Toto centrum neexistuje.",
     "CONFLICT": "Mezitím to změnil někdo jiný. Načtěte stránku znovu a zkuste to ještě jednou.",
@@ -1358,7 +1361,84 @@
       "open": "Otevřít {{name}}"
     }
   },
+  "selfCheckIn": {
+    "scan": "Naskenujte QR kód z e-mailu nebo z aplikace",
+    "countdown": "Skenovat další za {{seconds}} s",
+    "result": {
+      "welcome": "Vítejte!",
+      "already": "Check-in už proběhl",
+      "desk": "Zastavte se prosím na recepci",
+      "tooEarly": "Check-in začne v {{time}}",
+      "tooEarlyNote": "Hodinu před začátkem rezervace.",
+      "ended": "Rezervace už skončila",
+      "endedNote": "S check-inem vám pomůže recepce.",
+      "unknown": "Tento kód tu neznáme",
+      "unknownNote": "Naskenujte QR kód z potvrzovacího e-mailu nebo z aplikace.",
+      "failed": "Spojení se nezdařilo",
+      "failedNote": "Zkuste kód naskenovat znovu, nebo se zastavte na recepci."
+    },
+    "off": {
+      "title": "Samoobslužný check-in je teď vypnutý",
+      "body": "Zastavte se prosím na recepci."
+    },
+    "unpaired": {
+      "title": "Tento tablet není spárovaný.",
+      "body": "Spáruje ho recepce v Check-inu.",
+      "staff": "Přihlášení personálu"
+    },
+    "camera": {
+      "title": "Kamera nefunguje",
+      "body": "Zavolejte prosím recepci"
+    },
+    "start": {
+      "menu": "Samoobslužný režim na tomto zařízení",
+      "title": "Samoobslužný režim",
+      "body": "Tento tablet bude u vstupu sloužit zákazníkům: naskenují svůj QR kód a check-in proběhne bez recepce. Potom vás odhlásíme.",
+      "note": "Rezervace, u kterých je co řešit, tablet pošle na recepci. Odpojit tablet může správce centra v Pravidlech rezervací.",
+      "action": "Přepnout tablet",
+      "storageFailed": "Tento prohlížeč si spárování nemůže uložit. Zkontrolujte jeho nastavení a zkuste to znovu."
+    }
+  },
   "bookingRules": {
+    "checkIn": {
+      "title": "Check-in",
+      "caption": "Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.",
+      "recommended": "doporučeno",
+      "mode": {
+        "when_needed": {
+          "title": "Jen když je co řešit",
+          "caption": "Nezaplaceno nebo dluh, neověřený nebo propadlý student"
+        },
+        "off": {
+          "title": "Vypnuto",
+          "caption": "Nic se nepotvrzuje, nedostavení se značí ručně"
+        },
+        "everyone": {
+          "title": "Všichni",
+          "caption": "Docházka každé rezervace"
+        }
+      },
+      "self": {
+        "title": "Samoobslužný check-in",
+        "caption": "Tablet u vstupu, zákazník naskenuje svůj QR kód",
+        "needsMode": "Samoobslužný check-in potřebuje zapnutý check-in. Tablety zůstanou spárované."
+      },
+      "kiosks": {
+        "title": "Spárované tablety",
+        "empty": "Žádný spárovaný tablet. Spárujte ho na tabletu v Check-inu.",
+        "paired": "Spárováno {{date}}",
+        "lastUsed": "naposledy {{when}}",
+        "neverUsed": "zatím nepoužitý",
+        "revoke": "Odpojit",
+        "revokeLabel": "Odpojit tablet spárovaný {{date}}",
+        "confirm": {
+          "title": "Odpojit tablet?",
+          "bodyBy": "Tablet spárovaný {{date}} ({{name}}) přestane fungovat a ukáže, že není spárovaný. Znovu ho spáruje recepce v Check-inu.",
+          "body": "Tablet spárovaný {{date}} přestane fungovat a ukáže, že není spárovaný. Znovu ho spáruje recepce v Check-inu.",
+          "done": "Tablet je odpojený."
+        }
+      }
+    },
     "title": "Pravidla rezervací",
     "caption": "Platí pro všechny sporty",
     "loadError": "Pravidla rezervací se nepodařilo načíst.",
@@ -1562,6 +1642,7 @@
     "booking": "{{activity}} · {{resource}}",
     "with": "spolu s {{courts}}",
     "badge": {
+      "checkedIn": "Odbaveno",
       "paid": "Zaplaceno",
       "unpaid": "Nezaplaceno · {{price}}",
       "completed": "Proběhlo",

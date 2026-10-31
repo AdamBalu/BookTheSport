@@ -3,7 +3,9 @@ import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { CaptionError } from 'src/components/CaptionError'
 import { ListRow } from 'src/components/ListSurface.styles'
+import { StatusBadge } from 'src/components/StatusBadge'
 
 const { bookingRules, fieldSave, space } = mockupTokens
 const slot = px(fieldSave.slotWidth)
@@ -40,17 +42,6 @@ export const NoThreshold = styled('span')(({ theme }) => ({
   color: theme.vars.palette.text.secondary,
 }))
 
-// Mockup .cap.ad-err: one line under the tiers with its alert icon.
-export const TierError = styled('p')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(3),
-  margin: 0,
-  ...theme.typography.caption,
-  color: theme.vars.palette.error.main,
-  '& > svg': { width: space.checkIcon, height: space.checkIcon, flexShrink: 0 },
-}))
-
 // Mockup .row.wrap (6 px apart, 6 px under the label): the chosen sports or groups.
 export const ChosenBadges = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -65,7 +56,7 @@ export const GrowText = styled(Typography)({ flex: 1, minWidth: 0 }) as typeof T
 export const PayLaterRow = styled(ListRow)(({ theme }) => ({ padding: theme.spacing(7, layout.card) }))
 
 // A dialog row's own message (G45): the row wraps and the line takes its full width.
-export const RowError = styled(TierError)({ flexBasis: '100%' })
+export const RowError = styled(CaptionError)({ flexBasis: '100%' })
 
 export const WrapRow = styled(PayLaterRow)({ flexWrap: 'wrap' })
 
@@ -75,4 +66,31 @@ export const StepValue = styled('span')(({ theme }) => ({
   minWidth: tokens.space.minTarget,
   textAlign: 'center',
   fontVariantNumeric: 'tabular-nums',
+}))
+
+// Mockup .badge beside its option's title, 6 px off it.
+export const RecommendedBadge = styled(StatusBadge)(({ theme }) => ({ marginLeft: theme.spacing(3) }))
+
+// Mockup .stack: the title of the paired tablets and their list.
+export const KioskStack = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+}))
+
+// Mockup .lbl.tnum: the date a tablet was paired.
+export const KioskDate = styled('p')(({ theme }) => ({
+  ...theme.typography.subtitle1,
+  margin: 0,
+  fontVariantNumeric: 'tabular-nums',
+}))
+
+// Mockup .card.flat with a caption: no tablet paired yet.
+export const EmptyKiosks = styled('p')(({ theme }) => ({
+  ...theme.typography.caption,
+  margin: 0,
+  padding: theme.spacing(layout.card),
+  borderRadius: tokens.space.radius,
+  backgroundColor: theme.vars.palette.background.default,
+  color: theme.vars.palette.text.secondary,
 }))

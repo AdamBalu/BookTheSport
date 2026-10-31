@@ -20,6 +20,14 @@ export const Header = styled('div')(({ theme }) => ({
   margin: theme.spacing(-3, -3, 0, 0),
 }))
 
+// The title with the icon a dialog may lead with (mockup .dialog > .row > .ti).
+export const TitleRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  minWidth: 0,
+}))
+
 // The confirm interaction's done state: the button calms into the success tint and takes no second press.
 export const confirmed = (theme: Theme) => ({
   backgroundColor: theme.vars.palette.successTint,

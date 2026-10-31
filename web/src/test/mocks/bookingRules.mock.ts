@@ -5,6 +5,7 @@ import { failure, isAuthorized, unauthorized } from './respond'
 import type { BookingRulesDto, ErrorCode, SaveBookingRulesDto } from 'src/api/model'
 
 const RULES_URL = 'http://localhost/api/booking/rules'
+const KIOSKS_URL = 'http://localhost/api/reception/check-in/kiosks'
 
 // Mirrors screen-admin-booking-rules and the api seed for jih (pay later on Tenis and Beach volejbal, Členové and VŠ
 // liga; three tiers and a 100 % no-show; two late cancels in 90 days, then 1 000 Kč; two courts at once, more for the
@@ -42,7 +43,16 @@ type Failure = { status: number; code: ErrorCode; details?: string[] }
 export const rulesStore = (seed: BookingRulesDto) => {
   const state: { rules: BookingRulesDto; failNext?: Failure; hold?: Promise<unknown> } = { rules: seed }
   const saved: SaveBookingRulesDto[] = []
+  const revoked: string[] = []
   const handlers = [
+    http.delete(`${KIOSKS_URL}/:kioskId`, ({ request, params }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      revoked.push(String(params.kioskId))
+      const { rules } = state
+      const kiosks = rules.checkIn.kiosks.filter((kiosk) => kiosk.id !== params.kioskId)
+      state.rules = { ...rules, checkIn: { ...rules.checkIn, kiosks } }
+      return new HttpResponse(null, { status: 204 })
+    }),
     http.get(RULES_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(state.rules) : unauthorized())),
     http.put(RULES_URL, async ({ request }) => {
       if (!isAuthorized(request)) return unauthorized()
@@ -62,11 +72,12 @@ export const rulesStore = (seed: BookingRulesDto) => {
         cancellation: { ...rules.cancellation, ...body.cancellation },
         lateCancel: body.lateCancel,
         courtLimit: body.courtLimit ?? rules.courtLimit,
+        checkIn: { ...rules.checkIn, ...body.checkIn },
       }
       return HttpResponse.json(state.rules)
     }),
   ]
-  return { state, saved, handlers }
+  return { state, saved, revoked, handlers }
 }
 
 // The staff shell reads the mode for its navigation.

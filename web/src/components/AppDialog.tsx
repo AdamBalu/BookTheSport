@@ -4,7 +4,16 @@ import { Button, IconButton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
-import { Actions, DangerButton, ExtraAction, Frame, Header, SecondaryButton, Surface } from './AppDialog.styles'
+import {
+  Actions,
+  DangerButton,
+  ExtraAction,
+  Frame,
+  Header,
+  SecondaryButton,
+  Surface,
+  TitleRow,
+} from './AppDialog.styles'
 import { ConfirmLabel } from './ConfirmLabel'
 import { CloseIcon } from './icons/icons'
 
@@ -14,6 +23,7 @@ type AppDialogProps = {
   open: boolean
   onClose: () => void
   title: string
+  titleIcon?: ReactNode
   onSubmit: SubmitEventHandler<HTMLFormElement>
   submitLabel: string
   submitting: boolean
@@ -40,6 +50,7 @@ export const AppDialog = ({
   open,
   onClose,
   title,
+  titleIcon,
   onSubmit,
   submitLabel,
   submitting,
@@ -67,9 +78,12 @@ export const AppDialog = ({
     <Frame open={open} onClose={close} aria-labelledby={titleId} fullWidth paperWidth={paperWidth}>
       <Surface noValidate onSubmit={onSubmit}>
         <Header>
-          <Typography id={titleId} variant="h2" component="h2">
-            {title}
-          </Typography>
+          <TitleRow>
+            {titleIcon}
+            <Typography id={titleId} variant="h2" component="h2">
+              {title}
+            </Typography>
+          </TitleRow>
           <IconButton aria-label={t('common.action.close')} onClick={onClose} disabled={closeDisabled}>
             <CloseIcon />
           </IconButton>

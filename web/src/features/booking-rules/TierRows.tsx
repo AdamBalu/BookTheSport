@@ -5,13 +5,14 @@ import { useSnackbar } from 'notistack'
 import { Button, Typography } from '@mui/material'
 
 import { bookingRulesSaveBodyCancellationTiersMax } from 'src/api/zod/booking-rules/booking-rules.zod'
+import { CaptionError } from 'src/components/CaptionError'
 import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
 import { SectionCard } from 'src/components/SectionCard'
 
 import { AutosaveCell } from './AutosaveCell'
 import { savedTier, withoutTier } from './bookingRules.saved'
 import { sortedTiers } from './bookingRules.schema'
-import { NoThreshold, RuleRow, TierError, TierHead } from './BookingRulesView.styles'
+import { NoThreshold, RuleRow, TierHead } from './BookingRulesView.styles'
 import { TIER_ROW, TierRow } from './TierRow'
 
 import type { RulesForm } from './useRulesForm'
@@ -111,10 +112,10 @@ export const TierRows = ({ form }: { form: RulesForm }) => {
         />
       ))}
       {problem && (
-        <TierError id={errorId} role="alert">
+        <CaptionError id={errorId} role="alert">
           <AlertIcon />
           {t(problem)}
-        </TierError>
+        </CaptionError>
       )}
       <RuleRow columns="tier">
         <Typography variant="subtitle1">{t('bookingRules.tiers.noShow')}</Typography>

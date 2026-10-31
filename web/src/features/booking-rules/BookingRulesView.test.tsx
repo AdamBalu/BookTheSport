@@ -9,8 +9,11 @@ import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
+import { formatLocalDate } from 'src/utils/localTime'
 
 import { BookingRulesView } from './BookingRulesView'
+
+import type { BookingRulesDto } from 'src/api/model'
 
 const BEACH = uuidOf(1, 5)
 const PADEL = uuidOf(1, 3)
@@ -371,5 +374,150 @@ describe('BookingRulesView', () => {
 
     renderRules()
     expect(await page()).toBeInTheDocument()
+  })
+
+  describe('the check-in card (G-K20)', () => {
+    const KIOSK_A = 'b00c0000-0000-4000-8000-000000090001'
+    const KIOSK_B = 'b00c0000-0000-4000-8000-000000090002'
+    const PAIRED_A = formatLocalDate('2026-10-30', 'en', true)
+    const PAIRED_B = formatLocalDate('2026-10-12', 'en', true)
+    const withCheckIn = (checkIn: Partial<BookingRulesDto['checkIn']>) => {
+      const rules = jihRules([TENIS], [clenove.id])
+      return rulesStore({ ...rules, checkIn: { ...rules.checkIn, ...checkIn } })
+    }
+    const mode = (name: RegExp) => card('Check-in').getByRole('radio', { name })
+    const selfCheckIn = () => card('Check-in').getByRole('switch', { name: 'Self check-in' })
+
+    it('shows the mode as drawn, without promises v1 does not keep', async () => {
+      renderRules(withCheckIn({ mode: 'when_needed' }))
+      await page()
+
+      expect(mode(/Only when there is something to settle/)).toBeChecked()
+      expect(card('Check-in').getByText('recommended')).toBeInTheDocument()
+      expect(card('Check-in').getByText('Unpaid or a debt, an unverified or expired student')).toBeInTheDocument()
+      expect(card('Check-in').getByText('Attendance of every booking')).toBeInTheDocument()
+      expect(card('Check-in').queryByText(/MultiSport|turnstile/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument()
+    })
+
+    it('saves the mode when it is chosen, keeping the toggle', async () => {
+      const { user, store } = renderRules(withCheckIn({ mode: 'when_needed', selfCheckIn: true }))
+      await page()
+
+      await user.click(mode(/Everyone/))
+
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(1)
+      })
+      expect(store.saved[0]?.checkIn).toEqual({ mode: 'everyone', selfCheckIn: true })
+      expect(mode(/Everyone/)).toBeChecked()
+    })
+
+    it('saves the toggle when it changes, and lists the tablets once it is on', async () => {
+      const { user, store } = renderRules(withCheckIn({ mode: 'when_needed', selfCheckIn: false }))
+      await page()
+      expect(card('Check-in').queryByText('Paired tablets')).not.toBeInTheDocument()
+
+      await user.click(selfCheckIn())
+
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(1)
+      })
+      expect(store.saved[0]?.checkIn).toEqual({ mode: 'when_needed', selfCheckIn: true })
+      expect(card('Check-in').getByText('Paired tablets')).toBeInTheDocument()
+      expect(card('Check-in').getByText('No paired tablet. Pair one on the tablet in Check-in.')).toBeInTheDocument()
+    })
+
+    it('"Off" turns self check-in off with it, disables the toggle and keeps the tablets', async () => {
+      const { user, store } = renderRules(
+        withCheckIn({
+          mode: 'when_needed',
+          selfCheckIn: true,
+          kiosks: [{ id: KIOSK_A, createdAt: '2026-10-30T17:00:00.000Z', createdByName: 'Petra K.', lastUsedAt: null }],
+        }),
+      )
+      await page()
+
+      await user.click(mode(/^Off/))
+
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(1)
+      })
+      expect(store.saved[0]?.checkIn).toEqual({ mode: 'off', selfCheckIn: false })
+      expect(selfCheckIn()).toBeDisabled()
+      expect(selfCheckIn()).not.toBeChecked()
+      expect(card('Check-in').getByText(/Self check-in needs check-in turned on/)).toBeInTheDocument()
+      expect(card('Check-in').getByText(`Paired ${PAIRED_A}`)).toBeInTheDocument()
+    })
+
+    it('turns the toggle back on after "Off" with a save of its own', async () => {
+      const { user, store } = renderRules(withCheckIn({ mode: 'when_needed', selfCheckIn: true }))
+      await page()
+
+      await user.click(mode(/^Off/))
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(1)
+      })
+      await user.click(mode(/Everyone/))
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(2)
+      })
+      await user.click(selfCheckIn())
+
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(3)
+      })
+      expect(store.saved[2]?.checkIn).toEqual({ mode: 'everyone', selfCheckIn: true })
+    })
+
+    it('shows a failed save as the X and keeps the choice', async () => {
+      const store = withCheckIn({ mode: 'when_needed', selfCheckIn: true })
+      store.state.failNext = { status: 0, code: 'INTERNAL' }
+      const { user } = renderRules(store)
+      await page()
+
+      await user.click(selfCheckIn())
+
+      expect(await card('Check-in').findByRole('button', { name: 'Try saving again' })).toBeInTheDocument()
+      expect(selfCheckIn()).not.toBeChecked()
+    })
+
+    it('lists the paired tablets and disconnects one after asking', async () => {
+      const { user, store } = renderRules(
+        withCheckIn({
+          selfCheckIn: true,
+          kiosks: [
+            {
+              id: KIOSK_A,
+              createdAt: '2026-10-30T17:00:00.000Z',
+              createdByName: 'Petra K.',
+              lastUsedAt: '2026-10-12T16:02:00.000Z',
+            },
+            { id: KIOSK_B, createdAt: '2026-10-12T10:00:00.000Z', createdByName: 'Martin S.', lastUsedAt: null },
+          ],
+        }),
+      )
+      await page()
+
+      expect(card('Check-in').getByText(`Paired ${PAIRED_A}`)).toBeInTheDocument()
+      expect(card('Check-in').getByText(/^Petra K\. · last used /)).toBeInTheDocument()
+      expect(card('Check-in').getByText('Martin S. · not used yet')).toBeInTheDocument()
+
+      await user.click(card('Check-in').getByRole('button', { name: `Disconnect the tablet paired ${PAIRED_A}` }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Disconnect the tablet?' }))
+      expect(dialog.getByText(/stops working/)).toHaveTextContent(`The tablet paired ${PAIRED_A} (Petra K.)`)
+      expect(store.revoked).toEqual([])
+
+      await user.click(dialog.getByRole('button', { name: 'Disconnect' }))
+
+      await waitFor(() => {
+        expect(store.revoked).toEqual([KIOSK_A])
+      })
+      expect(await screen.findByText('The tablet is disconnected.')).toBeInTheDocument()
+      await waitFor(() => {
+        expect(card('Check-in').queryByText(`Paired ${PAIRED_A}`)).not.toBeInTheDocument()
+      })
+      expect(card('Check-in').getByText(`Paired ${PAIRED_B}`)).toBeInTheDocument()
+    })
   })
 })

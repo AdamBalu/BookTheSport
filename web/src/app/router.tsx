@@ -25,6 +25,7 @@ import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { PriceListsView } from 'src/features/price-lists/PriceListsView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { ReceptionCalendarView } from 'src/features/reception-calendar/ReceptionCalendarView'
+import { SelfCheckInView } from 'src/features/self-check-in/SelfCheckInView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
@@ -61,6 +62,7 @@ import {
   PROFILE_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
   RULES_ROUTE,
+  SELF_CHECK_IN_ROUTE,
   STAFF_HOME_ROUTE,
   START_ROUTE,
   TERMS_ROUTE,
@@ -260,6 +262,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: SELF_CHECK_IN_ROUTE, element: <SelfCheckInView /> },
       { path: '*', element: <NotFoundView /> },
     ],
   },
