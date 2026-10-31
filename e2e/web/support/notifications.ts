@@ -153,7 +153,7 @@ export type Customer = {
   client: CentreClient
 }
 
-const keycloakAdmin = async (request: APIRequestContext) => {
+export const keycloakAdmin = async (request: APIRequestContext) => {
   const response = await request.post(`${KEYCLOAK}/realms/master/protocol/openid-connect/token`, {
     form: { grant_type: 'password', client_id: 'admin-cli', username: 'admin', password: 'admin' },
   })
