@@ -495,10 +495,10 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     page,
     request,
   }) => {
-    const date = day(15)
+    const date = day(10)
     const customer = await centreClient(request, CUSTOMER, 'jih', customerOnly)
-    const priced = await quoteOne(customer, squashKurt(1), date, H(10), 60)
-    const orderId = await openCheckout(page, CUSTOMER, date, [[squashKurt(1), H(10), 60]])
+    const priced = await quoteOne(customer, squashKurt(5), date, H(10), 60)
+    const orderId = await openCheckout(page, CUSTOMER, date, [[squashKurt(5), H(10), 60]])
     let ids: string[] = []
     try {
       await restoringSquash(request, async (admin, provider) => {
@@ -528,7 +528,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     page,
     request,
   }) => {
-    const orderId = await openCheckout(page, CUSTOMER, day(15), [[squashKurt(2), H(11), 60]])
+    const orderId = await openCheckout(page, CUSTOMER, day(10), [[squashKurt(6), H(11), 60]])
     try {
       await restoringSquash(request, async (admin, provider) => {
         await pickMultiSport(page)
@@ -553,7 +553,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
   }) => {
     const admin = await centreClient(request, ADMIN)
     await setCoverage(admin, BENEFIT.student, SEED.squash, 60)
-    const orderId = await openCheckout(page, CUSTOMER, day(16), [[squashKurt(1), H(10), 60]])
+    const orderId = await openCheckout(page, CUSTOMER, day(11), [[squashKurt(1), H(9), 60]])
     try {
       await page.getByText('Benefitní karta', { exact: true }).click()
       await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
@@ -573,7 +573,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     page,
     request,
   }) => {
-    const date = day(16)
+    const date = day(11)
     const customer = await centreClient(request, CUSTOMER, 'jih', customerOnly)
     const admin = await centreClient(request, ADMIN)
     const provider = await multiSport(admin)
@@ -582,7 +582,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     expect(refused.status(), body).toBe(409)
     expect(JSON.parse(body)).toMatchObject({ code: 'BENEFIT_CARDS_TOO_MANY', details: ['2'] })
 
-    const orderId = await openCheckout(page, CUSTOMER, date, [[squashKurt(2), H(10), 60]])
+    const orderId = await openCheckout(page, CUSTOMER, date, [[squashKurt(2), H(9), 60]])
     try {
       await restoringSquash(request, async () => {
         await pickMultiSport(page)
@@ -599,7 +599,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
   })
 
   test('the price answers for its own count, and a guest gets no benefit figures (XC-8)', async ({ request }) => {
-    const date = day(17)
+    const date = day(12)
     const customer = await centreClient(request, CUSTOMER, 'jih', customerOnly)
     const provider = await multiSport(await centreClient(request, ADMIN))
     const quote = (client: CentreClient, cards: number) =>
@@ -1159,7 +1159,7 @@ test.describe('The tablet and who may do what (CHK-0, XC-3, §11.1)', () => {
       await customer.send('POST', '/booking/price', {
         activityId: SQUASH,
         resourceId: squashKurt(1),
-        startsAt: centreInstant(day(17), H(10)),
+        startsAt: centreInstant(day(12), H(10)),
         minutes: 60,
         addOns: [],
         benefitCards: { providerId: severProvider, cards: 1 },
