@@ -1,15 +1,15 @@
-import { ButtonBase, Card } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { ButtonBase } from '@mui/material'
+import { styled, type Theme } from '@mui/material/styles'
 
-import { enterAnimation, motion, pressable } from 'src/app/motion'
+import { enterAnimation, motion, pressable, sizeMorph } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { TOAST_FLOOR } from 'src/components/toastFloor'
 
-const { booking, space, type } = mockupTokens
+const { booking, calendar, space, type } = mockupTokens
 
 // Mockup .dock: the running selection under the picker; a column when it carries a note and a full-width action
-// (.bk-dock-col), and on the desktop the wider padding of the calendar's summary row.
+// (.bk-dock-col), and on the desktop the wider padding of the floating bar.
 export const Dock = styled('section', { shouldForwardProp: (prop) => prop !== 'column' && prop !== 'sticky' })<{
   column: boolean
   sticky?: boolean
@@ -56,48 +56,16 @@ const RemoveCourt = styled(ButtonBase)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
-// Mockup .card.cd-side: "Vaše rezervace" on the desktop's right.
-export const SideCard = styled(Card)(({ theme }) => ({
+// A chosen block as a row (owner 2026-10-30): "Kurt 2 · 18:00–19:00", its price, ×; a hairline between rows.
+export const BlockRows = styled('ul')(({ theme }) => ({
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
   display: 'flex',
   flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-  padding: theme.spacing(layout.section),
-  ...enterAnimation(motion.surfaceRise),
-})) as typeof Card
-
-export const Divider = styled('hr')(({ theme }) => ({
-  width: '100%',
-  margin: theme.spacing(layout.gap / 2, 0),
-  border: 'none',
-  height: px(space.hairline),
-  backgroundColor: theme.vars.palette.divider,
+  minWidth: 0,
+  '& > li + li': { boxShadow: `0 -${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
 }))
-
-export const PriceRow = styled('div')(({ theme }) => ({
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-}))
-
-// A chosen block as a row (owner 2026-10-30): "Kurt 2 · 18:00–19:00", its price, ×; a hairline between rows.
-export const BlockRows = styled('ul', { shouldForwardProp: (prop) => prop !== 'columns' })<{ columns?: boolean }>(
-  ({ theme, columns = false }) => ({
-    margin: 0,
-    padding: 0,
-    listStyle: 'none',
-    display: 'flex',
-    flexDirection: 'column',
-    minWidth: 0,
-    '& > li + li': { boxShadow: `0 -${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
-    ...(columns && {
-      display: 'grid',
-      gridTemplateColumns: `repeat(auto-fill, minmax(${px(booking.blockColumn)}, 1fr))`,
-      columnGap: theme.spacing(booking.blockColumnGap / 2),
-      '& > li + li': { boxShadow: 'none' },
-    }),
-  }),
-)
 
 export const BlockRow = styled('li')(({ theme }) => ({
   display: 'flex',
@@ -125,37 +93,75 @@ export const TotalRow = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// owner 2026-10-30: from 1280 px the summary floats in the bottom-right corner like a chat popup, above the test
-// guide's button (toasts keep the bottom left); a pill until something is chosen, then the card, scrolling inside.
+// The bar's total: "Celkem" over the figure, beside "Pokračovat".
+export const BarTotal = styled('div')({
+  flex: 'none',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-end',
+})
+
+const barWidth = (theme: Theme) => `min(${px(calendar.floatWidth)}, calc(100vw - ${theme.spacing(layout.card * 2)}))`
+
+// owner 2026-10-31: from 1280 px the summary floats at the viewport's bottom centre; the pill and the bar centre in it.
 export const Floating = styled('div')(({ theme }) => ({
   position: 'fixed',
-  right: theme.spacing(layout.card),
-  bottom: px(mockupTokens.calendar.floatBottom),
+  left: 0,
+  right: 0,
+  marginInline: 'auto',
+  bottom: px(calendar.floatBottom),
   zIndex: booking.dockLayer,
   display: 'flex',
-  justifyContent: 'flex-end',
-  width: `min(${px(mockupTokens.calendar.floatWidth)}, calc(100vw - ${theme.spacing(layout.card * 2)}))`,
+  justifyContent: 'center',
+  width: barWidth(theme),
   pointerEvents: 'none',
-  '& > *': {
-    pointerEvents: 'auto',
-    maxHeight: `calc(100dvh - ${px(mockupTokens.calendar.floatTopGap)})`,
-    overflowY: 'auto',
-    boxShadow: theme.vars.palette.shadow.popover,
-    borderRadius: tokens.space.radius,
-  },
-  '& > section, & > div': { width: '100%' },
 }))
+
+// The box the customer sees. It takes the measured size of what it holds, so the pill grows into the bar and the bar
+// follows its courts; the content keeps its own size meanwhile, centred and revealed, so nothing reflows on the way.
+export const FloatSurface = styled('div')(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'center',
+  alignItems: 'flex-end',
+  overflow: 'hidden',
+  pointerEvents: 'auto',
+  backgroundColor: theme.vars.palette.background.paper,
+  boxShadow: theme.vars.palette.shadow.popover,
+  borderRadius: tokens.space.radius,
+  ...enterAnimation(motion.surfaceRise),
+  ...sizeMorph(),
+}))
+
+export const FloatContent = styled('div')({
+  flex: 'none',
+  maxHeight: `calc(100dvh - ${px(calendar.floatTopGap)})`,
+  overflowY: 'auto',
+})
 
 // Keeps the page scrollable past the floating summary (its measured height plus its offset).
 export const FloatSpacer = styled('div')({ flex: '0 0 auto' })
 
-export const Expanded = styled('div')({ position: 'relative' })
+// The surface is the card here: the dock inside gives up its own, and its rise, or changing the courts would replay it.
+export const Expanded = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  width: barWidth(theme),
+  paddingRight: theme.spacing(2),
+  ...enterAnimation(0),
+  '& > section': {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: theme.spacing(2),
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    boxShadow: 'none',
+    animation: 'none',
+  },
+}))
 
-// The panel's fold toggle: a 44 px chevron in the card's top-right corner.
+// The panel's fold toggle: a 44 px chevron at the bar's end.
 export const HideButton = styled(ButtonBase)(({ theme }) => ({
-  position: 'absolute',
-  top: theme.spacing(2),
-  right: theme.spacing(2),
+  flex: 'none',
   width: tokens.space.minTarget,
   height: tokens.space.minTarget,
   borderRadius: space.controlRadius,
@@ -169,23 +175,25 @@ export const HideButton = styled(ButtonBase)(({ theme }) => ({
 export const PillButton = styled(ButtonBase)(({ theme }) => ({
   minHeight: tokens.space.minTarget,
   padding: theme.spacing(0, 8),
-  backgroundColor: theme.vars.palette.background.paper,
   ...theme.typography.subtitle1,
   color: theme.vars.palette.accentInk,
   ...pressable(),
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  ...focusRing(theme),
-  ...enterAnimation(motion.surfaceRise),
+  // It fills the surface, which clips: the ring goes inside.
+  '&.Mui-focusVisible, &:focus-visible': {
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
+    outlineOffset: px(-space.focusRing),
+  },
+  ...enterAnimation(0),
 }))
 
 export const Pill = styled('p')(({ theme }) => ({
   margin: 0,
-  display: 'inline-flex',
+  display: 'flex',
   alignItems: 'center',
   minHeight: tokens.space.minTarget,
   padding: theme.spacing(0, 8),
-  backgroundColor: theme.vars.palette.background.paper,
   ...theme.typography.subtitle1,
   color: theme.vars.palette.text.secondary,
-  ...enterAnimation(motion.surfaceRise),
+  ...enterAnimation(0),
 }))

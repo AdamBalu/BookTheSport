@@ -47,6 +47,12 @@ export const staggerChildren = (): CSSObject => {
   ]) as CSSObject
 }
 
+// A box that follows its measured size; with reduced motion it simply takes it.
+export const sizeMorph = (): CSSObject => ({
+  transition: `width ${ms(motion.enter)} ${motion.ease}, height ${ms(motion.enter)} ${motion.ease}`,
+  [reducedMotion]: { transition: 'none' },
+})
+
 export const trackHover = (property: string): CSSObject => ({
   transition: `${property} ${ms(motion.trackOut)} linear`,
   '&:hover': { transitionDuration: ms(motion.trackIn) },

@@ -8,6 +8,8 @@ import { useSelectionCheckout } from './useSelectionCheckout'
 
 import type { lengthIssue, PickedSelection } from './pickedSelection'
 
+export type SummaryContent = ReturnType<typeof useSummaryContent>
+
 // What every summary of a selection shows: the total (gliding), the note that stops it (G2, G3, G12, G35), the
 // button's label and whether it can go on, and each court's own price from the order quote.
 export const useSummaryContent = (

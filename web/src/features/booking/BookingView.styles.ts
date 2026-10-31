@@ -1,27 +1,17 @@
 import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { layout, px } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
+import { layout } from 'src/app/theme'
 import { SignInButton } from 'src/auth/SignInButton'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
 
-const { booking } = mockupTokens
-
 export const BarSignIn = styled(SignInButton)({ marginLeft: 'auto' })
 
-// Phone: one column. Desktop (mockup .cd-body): the picker, and the summary card on the right when there is one.
-export const Page = styled('div', { shouldForwardProp: (prop) => prop !== 'withSide' && prop !== 'sideWidth' })<{
-  withSide: boolean
-  sideWidth?: number
-}>(({ theme, withSide, sideWidth = booking.sideColumn }) => ({
+export const Page = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.section),
   minWidth: 0,
-  [theme.breakpoints.up('md')]: withSide
-    ? { display: 'grid', gridTemplateColumns: `minmax(0, 1fr) ${px(sideWidth)}`, alignItems: 'start' }
-    : {},
 }))
 
 // A fieldset, so a hold on its way disables every control of the picker at once (review MEDIUM 1).
@@ -66,16 +56,6 @@ export const LengthBox = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
   [theme.breakpoints.up('md')]: { flex: '0 0 auto', flexDirection: 'row', alignItems: 'center' },
-}))
-
-export const SideColumn = styled('aside')(({ theme }) => ({
-  display: 'none',
-  [theme.breakpoints.up('md')]: {
-    display: 'flex',
-    flexDirection: 'column',
-    position: 'sticky',
-    top: theme.spacing(layout.section),
-  },
 }))
 
 // Mockup .card.stack with 20 px padding: the timeline, the sold-out and closed cards.

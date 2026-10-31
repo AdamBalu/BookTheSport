@@ -3,28 +3,25 @@ import { Button, Typography } from '@mui/material'
 
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
 
-import { Divider, Dock, Figure, Grow, Hint, PriceRow, SideCard } from './SelectionSummary.styles'
-import { useSummaryContent } from './useSummaryContent'
+import { Dock, Figure, Grow, Hint } from './SelectionSummary.styles'
 
-import type { lengthIssue, PickedSelection } from './pickedSelection'
+import type { PickedSelection } from './pickedSelection'
+import type { SummaryContent } from './useSummaryContent'
 
-export type SummaryPlace = 'phone' | 'dock' | 'side'
+export type SummaryPlace = 'phone' | 'dock'
 
 type SelectionSummaryProps = {
   picked: PickedSelection
   place: SummaryPlace
-  issue: ReturnType<typeof lengthIssue>
-  blocked: boolean
-  onCleared: () => void
+  content: SummaryContent
 }
 
 const joined = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ')
 
 // The running selection when every court shares one window (one block in either mode):
-// the phone's sticky dock, the calendar's summary row, or the "Vaše rezervace" card beside the picker.
-export const SelectionSummary = ({ picked, place, issue, blocked, onCleared }: SelectionSummaryProps) => {
+// the phone's sticky dock, or the desktop's low "Vaše rezervace" bar.
+export const SelectionSummary = ({ picked, place, content }: SelectionSummaryProps) => {
   const { t, i18n } = useTranslation()
-  const content = useSummaryContent(picked, issue, blocked, onCleared)
   const { total, hint, refusal, label, signInNote, proceed } = content
   const { activity, date, blocks } = picked
   const [{ start, minutes }] = blocks as [PickedSelection['blocks'][number]]
@@ -37,34 +34,10 @@ export const SelectionSummary = ({ picked, place, issue, blocked, onCleared }: S
   // G34/G35 phone dock: a row with the button beside; a column with a full-width one under a note.
   const column = place === 'phone' && (content.onboarding || signInNote !== null || hint !== null || refusal !== null)
   const action = (
-    <Button fullWidth={place === 'side' || column} disabled={content.disabled} onClick={proceed}>
+    <Button fullWidth={column} disabled={content.disabled} onClick={proceed}>
       {label}
     </Button>
   )
-  const note = (hint ?? refusal) && <Hint role={refusal ? 'alert' : undefined}>{refusal ?? hint}</Hint>
-
-  if (place === 'side')
-    return (
-      <SideCard component="section" aria-label={t('booking.summary.title')}>
-        <Typography variant="caption">{t('booking.summary.title')}</Typography>
-        <Typography variant="h2" component="p">
-          {joined(day, window)}
-        </Typography>
-        <Typography variant="caption">{joined(activity.name, names)}</Typography>
-        <Typography variant="caption">{joined(count, length)}</Typography>
-        <Divider />
-        <PriceRow>
-          <Typography variant="subtitle1" component="span">
-            {t('booking.summary.price')}
-          </Typography>
-          <Typography variant="figure" component="span">
-            <Figure>{total}</Figure>
-          </Typography>
-        </PriceRow>
-        {note}
-        {action}
-      </SideCard>
-    )
 
   const caption =
     place === 'dock' ? (
@@ -78,6 +51,11 @@ export const SelectionSummary = ({ picked, place, issue, blocked, onCleared }: S
   return (
     <Dock column={column} sticky={place === 'phone'} aria-label={t('booking.summary.title')}>
       <Grow>
+        {place === 'dock' && (
+          <Typography variant="caption" component="p">
+            {t('booking.summary.title')}
+          </Typography>
+        )}
         <Typography variant="subtitle1">
           {place === 'dock' ? joined(day, window, names) : joined(window, names)}
         </Typography>

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
-import { mockupTokens } from 'src/app/tokens'
 import { useSettled } from 'src/components/motion/useSettled'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
@@ -12,11 +11,12 @@ import { capitalize } from 'src/utils/capitalize'
 
 import { useHolding } from './booking.queries'
 import { CourtTimesSkeleton } from './BookingSkeletons'
-import { Between, Column, Controls, LengthBox, Page, PanelCard, SideColumn } from './BookingView.styles'
+import { Between, Column, Controls, LengthBox, Page } from './BookingView.styles'
 import { CourtTimes } from './CourtTimes'
 import { atCourtLimit, courtTimesOf, pickedTimes, tapTime } from './courtTimes.model'
 import { CourtList } from './CourtTimes.styles'
 import { BlockedCard, DayErrorCard } from './DayNotices'
+import { FloatingSummary } from './FloatingSummary'
 import { PickedSummary } from './PickedSummary'
 import { Announcement } from './Timeline.styles'
 import { UnbookableDay } from './UnbookableDay'
@@ -27,15 +27,12 @@ import type { Block } from './timeline.model'
 import type { ReactNode } from 'react'
 import type { CourtSurface } from 'src/api/model'
 
-const { calendar } = mockupTokens
-
 const ALL_SURFACES = 'all'
 
 // Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then a
 // section per court with its own free starts, so a time is never picked only to find it full. Each court may have its
-// own time; the summary is the phone's dock or, from 1280 px, a card beside the times (owner 2026-10-31: the corner was
-// too far from the times, and unlike the calendar this view has the room). The card starts under the header row, so the
-// switch stays where the calendar has it. A sold-out or closed day shows its card.
+// own time; the summary is the phone's dock or, from 1280 px, the floating bar as in the calendar (owner 2026-10-31). A
+// sold-out or closed day shows its card.
 export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
   const beside = !useCalendarLayout().vertical
@@ -92,8 +89,8 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   )
 
   const holding = useHolding()
-  const page = (body: ReactNode, side?: ReactNode) => (
-    <Page withSide={false}>
+  const page = (body: ReactNode, float?: ReactNode) => (
+    <Page>
       <Column disabled={holding}>
         <Controls>
           {title}
@@ -102,29 +99,24 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
             {toggle}
           </Between>
         </Controls>
+        <Between>
+          {lengthControls}
+          {surfaceControl}
+        </Between>
+        {body}
+        {float}
       </Column>
-      <Page withSide={side !== undefined} sideWidth={calendar.sideColumnWide}>
-        <Column disabled={holding}>
-          <Between>
-            {lengthControls}
-            {surfaceControl}
-          </Between>
-          {body}
-        </Column>
-        {side !== undefined && <SideColumn>{side}</SideColumn>}
-      </Page>
     </Page>
   )
 
   if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />)
-  const pickPrompt = beside ? (
-    <PanelCard>
-      <Typography variant="subtitle1" component="p" color="text.secondary">
-        {t('booking.summary.pickPill')}
-      </Typography>
-    </PanelCard>
-  ) : undefined
-  if (!data) return page(<CourtTimesSkeleton courts={activity.resourceCount} beside={beside} />, pickPrompt)
+  const float = (count: number, content?: ReactNode) =>
+    beside && (
+      <FloatingSummary count={count} selectionKey={blocksKey}>
+        {content}
+      </FloatingSummary>
+    )
+  if (!data) return page(<CourtTimesSkeleton courts={activity.resourceCount} beside={beside} />, float(0))
   const blocked = data.me?.blocked ?? null
   if (data.state !== 'free') return page(<UnbookableDay {...data} linkTo={linkTo} />)
 
@@ -135,7 +127,7 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
   const summary = picked.length > 0 && (
     <PickedSummary
       picked={{ activity, date, blocks: picked }}
-      place={beside ? 'side' : 'phone'}
+      place={beside ? 'dock' : 'phone'}
       blocked={blocked !== null}
       limitNote={limited ? t('booking.toast.limit', { count: courtLimit }) : null}
       onCleared={() => {
@@ -178,6 +170,6 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
       </Announcement>
       {!beside && summary}
     </>,
-    beside ? summary || pickPrompt : undefined,
+    float(picked.length, summary),
   )
 }

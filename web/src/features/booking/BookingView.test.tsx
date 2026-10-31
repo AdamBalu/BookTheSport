@@ -560,7 +560,7 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     expect(grid.querySelector('.hh')).toHaveTextContent('16:00')
   })
 
-  it('floats the summary bottom right: a pill until chosen, then every block (owner 2026-10-30)', async () => {
+  it('floats the summary as a bottom-centre bar: a pill until chosen, then every block (owner 2026-10-31)', async () => {
     desktop(true)
     server.use(...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080], 3: [1110] } }) }))
     renderPicker()
@@ -570,6 +570,17 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     const card = await screen.findByRole('region', { name: 'Your booking', hidden: true })
     expect(within(card).getByText('Kurt 3 · 18:30–19:00')).toBeInTheDocument()
     expect(within(card).getByText('Total')).toBeInTheDocument()
+  })
+
+  it('floats the same summary in time slots, with no side card', async () => {
+    desktop()
+    server.use(...slotsHandlers())
+    renderPicker({ route: slotsRoute })
+    expect(await screen.findByText('Choose a free time')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
+    expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide selection' })).toBeInTheDocument()
+    expect(screen.queryByText('Choose a free time')).not.toBeInTheDocument()
   })
 
   it('folds the floating summary to a pill and opens it again', async () => {

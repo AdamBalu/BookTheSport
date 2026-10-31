@@ -3,13 +3,12 @@ import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetDay } from 'src/api/endpoints/booking-availability/booking-availability'
-import { mockupTokens } from 'src/app/tokens'
 import { formatLongDay, formatWindow } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 
 import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
-import { Between, Column, Controls, Page, SideColumn } from './BookingView.styles'
+import { Between, Column, Controls, Page } from './BookingView.styles'
 import { BlockedCard, DayErrorCard } from './DayNotices'
 import { FloatingSummary } from './FloatingSummary'
 import { PickedSummary } from './PickedSummary'
@@ -23,11 +22,10 @@ import { useCalendarLayout } from './useCalendarLayout'
 import type { PanelProps } from './panelProps'
 import type { ReactNode } from 'react'
 
-const { calendar } = mockupTokens
 const MINUTES_PER_HOUR = 60
 
 // Calendar mode (screen-booking-calendar, 55af0ab): the day's calendar, one block per court, and the selection's dock
-// (the summary card beside from 1800 px); a sold-out or closed day shows its card instead (both modes alike). Today
+// (from 1280 px the floating bar); a sold-out or closed day shows its card instead (both modes alike). Today
 // starts at the full hour before now, never before opening, and the heading names that range.
 export const CalendarPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
@@ -36,8 +34,8 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
   const day = useBookingAvailabilityGetDay({ activityId: activity.id, date })
   const data = day.data
   const holding = useHolding()
-  const page = (body: ReactNode, side?: ReactNode) => (
-    <Page withSide={side !== undefined} sideWidth={calendar.sideColumnWide}>
+  const page = (body: ReactNode, float?: ReactNode) => (
+    <Page>
       <Column disabled={holding}>
         <Controls>
           {title}
@@ -47,13 +45,19 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
           </Between>
         </Controls>
         {body}
+        {float}
       </Column>
-      {side !== undefined && <SideColumn>{side}</SideColumn>}
     </Page>
   )
 
   if (day.isError) return page(<DayErrorCard onRetry={() => void day.refetch()} />)
-  if (!data) return page(<TimelineSkeleton />)
+  const float = (count: number, content?: ReactNode) =>
+    !vertical && (
+      <FloatingSummary count={count} selectionKey={JSON.stringify(params.blocks)} foldOnChange>
+        {content}
+      </FloatingSummary>
+    )
+  if (!data) return page(<TimelineSkeleton />, float(0))
   const blocked = data.me?.blocked ?? null
   const span = data.span
   if (data.state !== 'free' || span === null) return page(<UnbookableDay {...data} linkTo={linkTo} />)
@@ -99,7 +103,7 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
   const summary = picked.length > 0 && (
     <PickedSummary
       picked={{ activity, date, blocks: picked }}
-      place={vertical ? 'phone' : 'side'}
+      place={vertical ? 'phone' : 'dock'}
       blocked={blocked !== null}
       onCleared={() => {
         update({ blocks: [] })
@@ -158,13 +162,8 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
           </Typography>
         )}
       </TimelineCard>
-      {vertical ? (
-        summary
-      ) : (
-        <FloatingSummary count={picked.length} selectionKey={JSON.stringify(blocks)} foldOnChange>
-          {summary}
-        </FloatingSummary>
-      )}
+      {vertical && summary}
     </>,
+    float(picked.length, summary),
   )
 }

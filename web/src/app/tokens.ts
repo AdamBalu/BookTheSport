@@ -249,7 +249,6 @@ export const mockupTokens = {
   // card, the stepper's quantity, the .qr code and the .cu-ok badge's icon.
   checkout: { sideColumn: 360, narrowColumn: 760, quantityWidth: 56, qr: 180, okIcon: 32 },
   booking: {
-    sideColumn: 360,
     labelColumn: 64,
     labelColumnDesktop: 76,
     labelColumnAttributes: 150,
@@ -298,8 +297,6 @@ export const mockupTokens = {
     iconLayer: 1,
     dockFloat: 8,
     dockLayer: 6,
-    blockColumn: 300,
-    blockColumnGap: 28,
     foldFrom: 3,
   },
   calendar: {
@@ -330,9 +327,8 @@ export const mockupTokens = {
     startMinWidth: 36,
     fade: 32,
     scrollMaxHeight: '70dvh',
-    sideColumnWide: 340,
     pageMaxWidth: 2080,
-    floatWidth: 360,
+    floatWidth: 680,
     floatBottom: 70,
     shortViewport: 820,
     floatTopGap: 160,

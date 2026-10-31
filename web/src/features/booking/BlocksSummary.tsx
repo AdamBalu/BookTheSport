@@ -8,47 +8,34 @@ import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
 
 import {
+  BarTotal,
   BlockRow,
   BlockRows,
-  Divider,
   Dock,
   Figure,
   Grow,
   Hint,
-  PriceRow,
   RemoveBlock,
-  SideCard,
   TotalRow,
 } from './SelectionSummary.styles'
-import { useSummaryContent } from './useSummaryContent'
 
-import type { lengthIssue, PickedSelection } from './pickedSelection'
+import type { PickedSelection } from './pickedSelection'
 import type { SummaryPlace } from './SelectionSummary'
+import type { SummaryContent } from './useSummaryContent'
 
 type BlocksSummaryProps = {
   picked: PickedSelection
   place: SummaryPlace
-  issue: ReturnType<typeof lengthIssue>
-  blocked: boolean
+  content: SummaryContent
   limitNote?: string | null
   onRemove: (resourceId: string) => void
-  onCleared: () => void
 }
 
 // The blocks on several courts, each with its own time (G34): a row per block ("Kurt 2 · 18:00–19:00",
 // its price, ×), then "Celkem" and one "Pokračovat". From three blocks the phone folds them into "3 kurty · total" with
 // "Zobrazit výběr" opening the list in a sheet (G35-sheet).
-export const BlocksSummary = ({
-  picked,
-  place,
-  issue,
-  blocked,
-  limitNote = null,
-  onRemove,
-  onCleared,
-}: BlocksSummaryProps) => {
+export const BlocksSummary = ({ picked, place, content, limitNote = null, onRemove }: BlocksSummaryProps) => {
   const { t, i18n } = useTranslation()
-  const content = useSummaryContent(picked, issue, blocked, onCleared)
   const { total, hint, refusal, label, proceed, courtPrice } = content
   const [sheetAnchor, setSheetAnchor] = useState<HTMLElement | null>(null)
   const day = formatBookingDay(picked.date, i18n.language)
@@ -61,8 +48,8 @@ export const BlocksSummary = ({
       {label}
     </Button>
   )
-  const rows = (columns = false) => (
-    <BlockRows columns={columns}>
+  const rows = (
+    <BlockRows>
       {picked.blocks.map(({ id, name, start, minutes }) => (
         <BlockRow key={id}>
           <span className="when">
@@ -90,44 +77,26 @@ export const BlocksSummary = ({
     </Grow>
   )
 
-  if (place === 'side')
-    return (
-      <SideCard component="section" aria-label={t('booking.summary.title')}>
-        <Typography variant="caption">{t('booking.summary.title')}</Typography>
-        <Typography variant="h2" component="p">
-          {t('booking.summary.dayActivity', { day, activity: picked.activity.name })}
-        </Typography>
-        {rows()}
-        <Divider />
-        <PriceRow>
-          <Typography variant="subtitle1" component="span">
-            {t('booking.summary.total')}
-          </Typography>
-          <Typography variant="figure" component="span">
-            <Figure>{total}</Figure>
-          </Typography>
-        </PriceRow>
-        {note}
-        {action(true)}
-      </SideCard>
-    )
-
   if (place === 'dock')
     return (
-      <Dock column aria-label={t('booking.summary.title')}>
-        <Typography variant="subtitle1">
-          {t('booking.summary.dayActivity', { day, activity: picked.activity.name })}
-        </Typography>
-        {rows(true)}
-        {note}
-        <TotalRow>
-          <Grow />
+      <Dock column={false} aria-label={t('booking.summary.title')}>
+        <Grow>
+          <Typography variant="caption" component="p">
+            {t('booking.summary.title')}
+          </Typography>
+          <Typography variant="subtitle1">
+            {t('booking.summary.dayActivity', { day, activity: picked.activity.name })}
+          </Typography>
+          {rows}
+          {note}
+        </Grow>
+        <BarTotal>
           <Typography variant="caption">{t('booking.summary.total')}</Typography>
           <Typography variant="h2" component="span">
             <Figure>{total}</Figure>
           </Typography>
-          {action(false)}
-        </TotalRow>
+        </BarTotal>
+        {action(false)}
       </Dock>
     )
 
@@ -164,14 +133,14 @@ export const BlocksSummary = ({
             </TotalRow>
           }
         >
-          {rows()}
+          {rows}
         </ResponsiveSurface>
       </Dock>
     )
 
   return (
     <Dock column sticky aria-label={t('booking.summary.title')}>
-      {rows()}
+      {rows}
       {note}
       <TotalRow>
         {totalBlock}

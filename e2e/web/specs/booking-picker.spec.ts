@@ -44,7 +44,7 @@ test.describe('Prices per caller', () => {
     const url = bookUrl(SQUASH, date, 'time_slots', '&minutes=60')
     await page.goto(url)
     await page.getByRole('button', { name: /^Kurt 1, 18:00/ }).click()
-    const summary = page.getByText('Vaše rezervace').locator('xpath=..')
+    const summary = page.getByRole('region', { name: 'Vaše rezervace' })
     await expect(summary).toContainText('18:00–19:00')
     await expect(summary).toContainText('Kurt 1')
     await expect(summary).toContainText(money(guestPrice))
@@ -172,6 +172,10 @@ test.describe('Free blocks on several courts', () => {
     await expect(freeCell(page, '19:00', 'Kurt 3')).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: /2 kurty · zobrazit/ }).click()
     await expect(page.getByText('Kurt 3 · 19:00–19:30', { exact: true })).toBeVisible()
+    // Fixed at the viewport's bottom centre (owner 2026-10-31).
+    const summary = page.getByRole('region', { name: 'Vaše rezervace' })
+    const bar = await summary.locator('xpath=ancestor::*[@aria-live="polite"][1]/*[1]').boundingBox()
+    expect(Math.abs((bar?.x ?? 0) + (bar?.width ?? 0) / 2 - 640)).toBeLessThanOrEqual(1)
   })
 
   test('a third court over the limit of 2 is refused with a toast (§18.2, jih default 2)', async ({ page }) => {
