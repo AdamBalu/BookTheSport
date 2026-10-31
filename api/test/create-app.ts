@@ -93,18 +93,19 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<INest
 
 /**
  * A cron task's application context (`runTask`) on a fresh test database. `beforeBoot` writes rows (as the owner)
- * before the context's lifecycle hooks run, e.g. a data job that must survive the boot.
+ * before the context's lifecycle hooks run, e.g. a data job that must survive the boot. `providers` replaces providers
+ * of the root module, e.g. a port's binding.
  */
 export async function createTestTaskContext(
   rootModule: Type,
   beforeBoot: (db: ExtendedPrismaClient) => Promise<void> = () => Promise.resolve(),
+  providers: NonNullable<TestAppOptions['providers']> = [],
 ): Promise<{ context: INestApplicationContext; db: ExtendedPrismaClient }> {
   const db = await createTestDb()
   await beforeBoot(db.owner)
-  const moduleFixture = await withTestDb(
-    Test.createTestingModule({ imports: [rootModule, createTestDbModule(db)] }),
-    db,
-  ).compile()
+  let builder = withTestDb(Test.createTestingModule({ imports: [rootModule, createTestDbModule(db)] }), db)
+  for (const { provide, useValue } of providers) builder = builder.overrideProvider(provide).useValue(useValue)
+  const moduleFixture = await builder.compile()
   const context = await moduleFixture.init()
   return { context, db: db.owner }
 }

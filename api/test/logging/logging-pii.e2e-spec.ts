@@ -4,6 +4,7 @@ import request from 'supertest'
 import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { createKioskToken } from '../../src/auth/authorization/kiosk-token'
 import {
@@ -29,6 +30,8 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt } from '../utils/booking.utils'
 import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { smtpFailure } from '../utils/fake-mail-sender'
+import { queueRows, STUB_CONTENT, STUB_SUBJECT, workerHarness } from '../utils/notifications.utils'
 
 const EMAIL = 'jana.novakova@example.com'
 const TOKEN = 'Bearer secret-token-value'
@@ -236,5 +239,29 @@ describe('LoggingInterceptor (NFR-11)', () => {
     const written = JSON.stringify([records, events])
     for (const personal of ['Vlasta', 'Hrubá', '+420731555033', '731555033', qrToken, token])
       expect({ personal, written: written.includes(personal) }).toEqual({ personal, written: false })
+  })
+})
+
+describe('NotificationsSendTask (NFR-11, notifications design §6)', () => {
+  it('logs no address, subject or mail server message, on a rejection that quotes the address', async () => {
+    const { context, db, task, sender, load } = await workerHarness()
+    const logger = context.get(CustomLogger)
+    const spies = [jest.spyOn(logger, 'log'), jest.spyOn(logger, 'warn'), jest.spyOn(logger, 'error')]
+    const now = new Date()
+    load.mockResolvedValue(STUB_CONTENT)
+    await queueRows(db, CENTRE_IDS.jih, [
+      { recipientProfileId: PEOPLE_IDS.jihCustomer, sendAfter: now, createdAt: now },
+    ])
+    sender.failNext(smtpFailure({ responseCode: 550, message: '550 <test-customer@example.com> no such mailbox' }))
+
+    await task.run(now)
+
+    expect(sender.attempts).toHaveLength(1)
+    const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls))
+    expect(logged).toContain('NOTIFICATION_FAILED')
+    expect(logged).not.toContain('example.com')
+    expect(logged).not.toContain(STUB_SUBJECT)
+    expect(logged).not.toContain('no such mailbox')
+    await context.close()
   })
 })

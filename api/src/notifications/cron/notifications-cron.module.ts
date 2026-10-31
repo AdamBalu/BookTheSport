@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common'
+
+import { AppConfigModule } from '../../config/app-config.module'
+import { LoggingModule } from '../../logging/logging.module'
+import { clsRootModule } from '../../prisma/cls-root'
+import { PrismaModule } from '../../prisma/prisma.module'
+import { TenancyModule } from '../../tenancy/tenancy.module'
+import { MAIL_SENDER } from '../mail/mail-sender.port'
+import { SmtpMailSender } from '../mail/smtp-mail-sender'
+import { MailCentreReader } from '../mail-centre.reader'
+import { NOTIFICATION_SOURCES, NotificationSource } from '../notification-source.port'
+import { NotificationsSendTask } from './notifications-send.task'
+
+/**
+ * The root module of the send worker (design §5, ADR-0057), booted by `runTask` instead of `AppModule`. The one place
+ * that may import a domain's source (depcruise `notifications-core-generic`): a module owning a kind adds its source to
+ * the factory, and nothing else. A row whose kind has no source ends `failed` / `no_source`.
+ */
+@Module({
+  imports: [clsRootModule({ mountMiddleware: false }), PrismaModule, AppConfigModule, LoggingModule, TenancyModule],
+  providers: [
+    NotificationsSendTask,
+    MailCentreReader,
+    { provide: MAIL_SENDER, useClass: SmtpMailSender },
+    { provide: NOTIFICATION_SOURCES, useFactory: (): NotificationSource[] => [] },
+  ],
+})
+export class NotificationsCronModule {}

@@ -93,6 +93,10 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T1: `test/config/.env.test` points `SMTP_HOST` at `smtp.bookthesport.test`, which does not resolve, so a suite that forgets the fake sender fails instead of filling Mailpit. `SMTP_USER` and `SMTP_PASSWORD` treat an empty value as none, so `.example.env` can list them.
 - T6: the plain-text bodies keep the bare link on its own line, because `e2e/web/support/mailpit.ts` `actionLink` reads it from there. The theme also states `locales=cs,en`, as the login theme does. Invitations and every other Keycloak e-mail stay on the bundled copy through `parent=base` (checked: an `execute-actions-email` still renders).
 - T4: `alreadyTold` compares against the current lead, and each booking of an order is judged alone: one court made late does not cost the order's other court its reminder, and the row stays one per order and start. Only a booking's latest `moved` event counts. `reminderLeadHours` on `MyProfileDto` costs `/me` one extra read of `centre_settings` (in `MeService.readAt`), in the same tenant transaction.
+- T2: `MailMessage` (`mail-sender.port.ts`) holds plain values only: `from { name, address }`, `replyTo`, `to`, `subject`, `messageId`, `headers`, `html`, `text`, `inlineImages { cid, filename, contentType, content }`, `attachments`. `html` is nullable for now.
+- T2, **for T3:** `renderPlainMail` in `mail/compose-mail.ts` is a stand-in that gives a text part only, and ignores `codes`. T3 replaces it at its one call in `notifications-send.task.ts` with `renderMail`, adds the QR images, and makes `html` non-null. §7.1's `MailCentre` has no colours or font, so T3 also has to get `accentColor`, `secondaryColor` and `fontPairKey` to the layout from `mail-centre.reader.ts`.
+- T2: the claim passes its instant as ISO text cast to `timestamptz`. A bare `Date` parameter arrives without a zone and is read in the session's time zone (found by the pg test under `SET LOCAL TIME ZONE`), and `updated_at` has no zone, so it is written `AT TIME ZONE 'UTC'`.
+- T2: `@types/nodemailer` is on 8 while `nodemailer` is on 10 (no newer types published, and 10 ships none). The calls used compile, and the evidence ran them against Mailpit.
 
 ### Deviations
 
@@ -104,11 +108,16 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T6: no e2e spec changed. §11 expects the sign-up and reset specs to assert the subjects, but none does: they only read the action link. The evidence ran that same regex on the new e-mails and opened each link (verify returned to the app with `emailVerified` true, reset opened the new-password form).
 - T4: `BookingReminders.writeDue(tx, centre: { id; lead }, now)`, without §11's `timezone`: the sweep compares instants only, so nothing would read it.
 - T4: §11's evidence stops at the rows. `notifications-send` is T2 and T3 and was not on main, so the Czech and English e-mails in Mailpit are for T5 and QE. It ran on a throwaway database, because the seed has no Eva or John yet (T5): the Czech row is `test-customer` at jih (one booking moved into the window by SQL, there only), the English one `test-customer` at sever.
+- T2: `claimBatch` returns `ClaimedRow`, §7.1's `OutboxRowView` plus `attempts`, because the backoff needs the attempt. The port's view stays verbatim, so a source never sees it (the object it receives does carry the extra field).
+- T2: §11's evidence "with `SMTP_PORT` at a closed port and a row of a real kind" cannot run on the bare worker: the source set is empty, so the row ends `no_source` before SMTP. The closed-port and Mailpit runs used a throwaway script binding one stub source through `@nestjs/testing`, with the real `NotificationsCronModule`, `SmtpMailSender` and database. Deleted afterwards.
+- T2: on top of §5.2's 535, the auth replies 530, 534 and 538 are `unavailable` too: all four are about our login, not the recipient. A retry log line (`pending`) also uses `NOTIFICATION_FAILED`, with `outcome` null, and a bug's line adds `reason` (`err.name`, §5.2) to §6's fields.
 
 ### Tradeoffs
 
 - T1: a move that shrinks a booking inside its old window frees two parts with one `<version>`, so a watch overlapping both gets one row, for the first part only (`skipDuplicates`). T3's truth rule then judges only that part: if it was rebooked and the other is free, the row ends `stale`. Rare (a desk move to a shorter time in the middle of the old one), and adding the window to the key would depart from §7.3.
 - T4: lowering the lead can start reminders for bookings the higher lead had skipped: a booking made 30 h before its start is "just booked" at lead 48 and due at lead 24 (seen in the evidence: 48 new rows on 48 → 24, 75 rows and 75 distinct keys). Correct by §2.6, and a start that already has a row never gets a second. A row older than 48 h or past the start is still the worker's to drop (§2.3).
+- T2: the centre is read once per batch, the address once per attempt. A logo or name changed during a batch applies from the next one; an address always applies at send.
+- T2: **until T3 registers its sources, a worker run ends every young row of a real kind as `failed` / `no_source`, for good.** Nothing schedules it yet (P8), and nobody should run `notifications-send` on the shared or live database before T3 lands.
 
 ### Open questions
 

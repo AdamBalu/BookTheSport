@@ -15,3 +15,16 @@ export const centreWebHosts = (
   const hosts = baseDomains.map((domain) => `${centre.slug}.${domain}`)
   return centre.customDomain === null ? hosts : [...hosts, centre.customDomain]
 }
+
+/**
+ * Notifications design §2.5: the host an e-mail links to. In stage and production the custom domain when set, otherwise
+ * `<slug>.<first base domain>`; elsewhere always the latter, because a custom domain opens nowhere in dev.
+ */
+export const centreMailHost = (
+  centre: { slug: string; customDomain: string | null },
+  baseDomains: string[],
+  env: string,
+): string => {
+  if (centre.customDomain !== null && ['stage', 'production'].includes(env)) return centre.customDomain
+  return `${centre.slug}.${baseDomains[0]?.toLowerCase() ?? ''}`
+}

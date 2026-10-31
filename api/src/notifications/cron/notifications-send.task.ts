@@ -1,0 +1,240 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+
+import { CentreStatus, NotificationOutcome, OutboxStatus } from '../../../generated/prisma'
+import { AppConfigService } from '../../config/app-config.service'
+import { CustomLogger } from '../../logging/logger.service'
+import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { TenantDb } from '../../tenancy/tenant-db.service'
+import { composeMail, renderPlainMail } from '../mail/compose-mail'
+import { MAIL_SENDER, MailMessage, MailSender } from '../mail/mail-sender.port'
+import { classifySmtpError, smtpResponseCode } from '../mail/smtp-error'
+import { MailCentreReader } from '../mail-centre.reader'
+import { MailCentre, MailContent, NOTIFICATION_SOURCES, NotificationSource } from '../notification-source.port'
+import {
+  afterTemporaryFailure,
+  claimBatch,
+  ClaimedRow,
+  leaseLapsed,
+  releaseClaimed,
+  settle,
+  SettleResult,
+} from '../outbox-claims'
+
+type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+
+const BATCH_SIZE = 20
+const RUN_BUDGET_MS = 50_000
+/** Design §2.3: measured from `createdAt`, because retries push `sendAfter` forward and an outage must still age out. */
+const TOO_LATE_MS = 48 * 60 * 60_000
+
+interface Tally {
+  sent: number
+  skipped: number
+  retried: number
+  failed: number
+}
+
+/** What the read step of a row decided: it ended there, or this goes out. */
+type Prepared = { result: SettleResult } | { to: string; content: MailContent }
+
+/** The only failure details a log line may carry (design §6). */
+interface FailureDetail {
+  responseCode?: number | null
+  reason?: string
+}
+
+const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'unknown')
+
+/**
+ * Design §5 (ADR-0057, ADR draft A): the send worker, every minute. Round-robin over the active centres, one batch per
+ * turn, so a busy centre cannot starve the others. Each step is its own `TenantDb.run`, so RLS is the centre filter,
+ * and SMTP is never inside a transaction (ADR-0010). Every attempt re-reads the address and the content, so a retry
+ * cannot state an old fact. Sending is at-least-once: a crash between the server's accept and the `sent` write repeats
+ * the e-mail with the same `Message-ID`. Logs hold ids, codes and error names only, never an address, a subject, a
+ * token or a mail server's words (§6). Run by `src/cron/notifications-send.ts`.
+ */
+@Injectable()
+export class NotificationsSendTask {
+  private readonly sources: ReadonlyMap<string, NotificationSource>
+
+  constructor(
+    private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly tenantDb: TenantDb,
+    private readonly centres: MailCentreReader,
+    private readonly config: AppConfigService,
+    private readonly logger: CustomLogger,
+    @Inject(MAIL_SENDER) private readonly sender: MailSender,
+    @Inject(NOTIFICATION_SOURCES) sources: readonly NotificationSource[],
+  ) {
+    this.sources = new Map(sources.flatMap((source) => source.kinds.map((kind) => [kind, source] as const)))
+  }
+
+  async run(now: Date = new Date()): Promise<void> {
+    const startedAt = Date.now()
+    const withinBudget = () => Date.now() - startedAt < RUN_BUDGET_MS
+    const centres = await this.txHost.tx.centre.findMany({
+      where: { deletedAt: null, status: CentreStatus.active },
+      select: { id: true },
+      orderBy: { slug: 'asc' },
+    })
+    const tally: Tally = { sent: 0, skipped: 0, retried: 0, failed: 0 }
+    let failedCentres = 0
+    let unavailable = false
+    let queue = centres.map(({ id }) => id)
+    while (queue.length > 0 && !unavailable && withinBudget()) {
+      const stillBusy: string[] = []
+      for (const centreId of queue) {
+        if (unavailable || !withinBudget()) break
+        try {
+          const turn = await this.turn(centreId, now, tally)
+          unavailable = turn === 'unavailable'
+          if (turn === 'more') stillBusy.push(centreId)
+        } catch (err: unknown) {
+          // One centre's failure never stops the others. Its claimed rows come back by lease.
+          failedCentres += 1
+          this.logger.error({
+            message: 'Notifications of a centre could not be processed',
+            code: 'NOTIFICATIONS_CENTRE_FAILED',
+            centreId,
+            reason: errorName(err),
+          })
+        }
+      }
+      queue = stillBusy
+    }
+    this.logger.log({
+      message: 'Notifications processed',
+      code: 'NOTIFICATIONS_SENT',
+      centres: centres.length,
+      ...tally,
+    })
+    // `runTask` logs it and exits non-zero, so the scheduler sees the failed run.
+    if (unavailable) throw new Error('The mail server is unavailable.')
+    if (failedCentres > 0) throw new Error(`Notifications failed in ${String(failedCentres)} centre(s).`)
+  }
+
+  /** One batch of one centre. `more` when the batch was full: the centre gets another turn. */
+  private async turn(centreId: string, now: Date, tally: Tally): Promise<'done' | 'more' | 'unavailable'> {
+    const exhausted = await this.tenantDb.run(centreId, (tx) => leaseLapsed(tx, now))
+    for (const row of exhausted)
+      this.record(centreId, row, { status: OutboxStatus.failed, outcome: NotificationOutcome.retries_exhausted }, tally)
+    const { rows, centre } = await this.tenantDb.run(centreId, async (tx) => ({
+      rows: await claimBatch(tx, now, BATCH_SIZE),
+      centre: await this.centres.read(tx, centreId),
+    }))
+    for (const [index, row] of rows.entries()) {
+      if (await this.sendRow(centre, row, now, tally)) {
+        const rest = rows.slice(index).map(({ id }) => id)
+        await this.tenantDb.run(centreId, (tx) => releaseClaimed(tx, rest, now))
+        return 'unavailable'
+      }
+    }
+    return rows.length === BATCH_SIZE ? 'more' : 'done'
+  }
+
+  /** One attempt at one row (design §5.1). Returns true when the mail server is unavailable and the run must stop. */
+  private async sendRow(centre: MailCentre, row: ClaimedRow, now: Date, tally: Tally): Promise<boolean> {
+    let message: MailMessage
+    try {
+      const prepared = await this.tenantDb.run(centre.id, (tx) => this.prepare(tx, centre, row, now))
+      if ('result' in prepared) {
+        this.record(centre.id, row, prepared.result, tally)
+        return false
+      }
+      message = composeMail({
+        row,
+        to: prepared.to,
+        centre,
+        content: prepared.content,
+        rendered: renderPlainMail(prepared.content),
+        fromAddress: this.config.mail.from,
+      })
+    } catch (err: unknown) {
+      // A bug while loading or rendering retries like a temporary failure: one broken row never holds back the rest.
+      const retry = afterTemporaryFailure(row.attempts, now)
+      await this.settleAndRecord(centre.id, row, retry, now, tally, { reason: errorName(err) })
+      return false
+    }
+    try {
+      await this.sender.send(message)
+    } catch (err: unknown) {
+      const errorClass = classifySmtpError(err)
+      if (errorClass === 'unavailable') return true
+      const result: SettleResult =
+        errorClass === 'rejected'
+          ? { status: OutboxStatus.failed, outcome: NotificationOutcome.rejected }
+          : afterTemporaryFailure(row.attempts, now)
+      await this.settleAndRecord(centre.id, row, result, now, tally, { responseCode: smtpResponseCode(err) })
+      return false
+    }
+    await this.settleAndRecord(centre.id, row, { status: OutboxStatus.sent }, now, tally)
+    return false
+  }
+
+  /** §2.3's general checks, §2.4's recipient, the source. A row that ends here is written here. */
+  private async prepare(tx: TenantTx, centre: MailCentre, row: ClaimedRow, now: Date): Promise<Prepared> {
+    const end = async (result: SettleResult): Promise<Prepared> => {
+      await settle(tx, row.id, result, now)
+      return { result }
+    }
+    if (now.getTime() - row.createdAt.getTime() > TOO_LATE_MS)
+      return end({ status: OutboxStatus.skipped, outcome: NotificationOutcome.too_late })
+    const to = await this.addressOf(tx, row.recipientProfileId)
+    if (to === null) return end({ status: OutboxStatus.skipped, outcome: NotificationOutcome.no_address })
+    const source = this.sources.get(row.kind)
+    if (!source) return end({ status: OutboxStatus.failed, outcome: NotificationOutcome.no_source })
+    const content = await source.load(tx, row, centre, now)
+    if (content === null) return end({ status: OutboxStatus.skipped, outcome: NotificationOutcome.stale })
+    return { to, content }
+  }
+
+  /** §2.4: the profile's e-mail now. A merged recipient is followed once: merge chains are flattened (ADR-0060). */
+  private async addressOf(tx: TenantTx, profileId: string): Promise<string | null> {
+    const select = { emailNormalized: true, mergedIntoId: true, deletedAt: true }
+    const profile = await tx.customerProfile.findUnique({ where: { id: profileId }, select })
+    const holder = profile?.mergedIntoId
+      ? await tx.customerProfile.findUnique({ where: { id: profile.mergedIntoId }, select })
+      : profile
+    return holder?.deletedAt === null ? holder.emailNormalized : null
+  }
+
+  private async settleAndRecord(
+    centreId: string,
+    row: ClaimedRow,
+    result: SettleResult,
+    now: Date,
+    tally: Tally,
+    detail: FailureDetail = {},
+  ): Promise<void> {
+    await this.tenantDb.run(centreId, (tx) => settle(tx, row.id, result, now))
+    this.record(centreId, row, result, tally, detail)
+  }
+
+  /** Counts the result; a failure or a retry also gets its log line. A skip does not: it is expected and has its row. */
+  private record(
+    centreId: string,
+    row: Pick<ClaimedRow, 'id' | 'kind'>,
+    result: SettleResult,
+    tally: Tally,
+    { responseCode = null, reason }: FailureDetail = {},
+  ): void {
+    if (result.status === OutboxStatus.sent) tally.sent += 1
+    if (result.status === OutboxStatus.skipped) tally.skipped += 1
+    if (result.status === OutboxStatus.pending) tally.retried += 1
+    if (result.status === OutboxStatus.failed) tally.failed += 1
+    if (result.status !== OutboxStatus.pending && result.status !== OutboxStatus.failed) return
+    // `logger.error`, not `errorWithCapture`: Sentry would carry the server's message (§6).
+    this.logger.error({
+      message: 'A notification could not be sent',
+      code: 'NOTIFICATION_FAILED',
+      centreId,
+      outboxId: row.id,
+      kind: row.kind,
+      outcome: result.status === OutboxStatus.failed ? result.outcome : null,
+      responseCode,
+      ...(reason === undefined ? {} : { reason }),
+    })
+  }
+}

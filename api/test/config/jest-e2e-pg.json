@@ -13,7 +13,8 @@
     "/pricing/price-lists\\.e2e-spec\\.ts$",
     "/pricing/customer-groups\\.e2e-spec\\.ts$",
     "/booking/booking-constraints\\.e2e-spec\\.ts$",
-    "/customer-desk/customer-constraints\\.e2e-spec\\.ts$"
+    "/customer-desk/customer-constraints\\.e2e-spec\\.ts$",
+    "/notifications/notifications-send\\.e2e-spec\\.ts$"
   ],
   "testTimeout": 30000,
   "globalSetup": "<rootDir>/config/pg-global-setup.ts",
