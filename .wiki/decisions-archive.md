@@ -1,6 +1,6 @@
 # Decisions archive
 
-ADR-0001–ADR-0012 (moved 2026-10-30) ADR-0013–ADR-0023 (moved 2026-10-30, pricing sync) and ADR-0024–ADR-0031 (moved 2026-10-31, customers sync), verbatim from [decisions.md](decisions.md) to keep it under 300 lines. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
+ADR-0001–ADR-0012 (moved 2026-10-30) ADR-0013–ADR-0023 (moved 2026-10-30, pricing sync) ADR-0024–ADR-0031 (moved 2026-10-31, customers sync) and ADR-0032–ADR-0036 (moved 2026-10-31, reception calendar sync), verbatim from [decisions.md](decisions.md) to keep it under 300 lines. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
 
 ## ADR-0001 — Stack lock: agent-stack default stacks
 
@@ -246,3 +246,42 @@ ADR-0001–ADR-0012 (moved 2026-10-30) ADR-0013–ADR-0023 (moved 2026-10-30, pr
 - **Decision:** `PLATFORM_DATABASE_URL` (login `bts_platform`, BYPASSRLS) backs a second Prisma client used only under `src/platform` (depcruise `platform-db-private`). `PlatformDb.run(fn, { isolationLevel?, maxWait?, timeout? })` and `TenantDb.run` refuse to nest in either direction; a platform request is a sequence of steps with Keycloak calls between them. Cron tasks boot `PlatformCronModule`, never `AppModule`, so lifecycle hooks of the api (e.g. the data-job sweep) never run in a cron process. Writes that must be serialised across replicas outside any transaction take a session-level advisory lock on their own connection (`src/prisma/session-lock.ts`).
 - **Implements:** ADR-0010's "platform module only".
 - **Why:** BYPASSRLS stays confined to one module, and no transaction is ever held across an external call.
+
+## ADR-0032 — Keycloak writes for centre hosts
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** On centre create and on every admin invitation, the api adds the centre's hosts to `bookthesport-web`'s redirect and post-logout URIs. It only adds, under the session lock, re-reading after each write (at most 3 writes); `src/cron/web-hosts-ensure.ts` re-ensures every centre. `bookthesport-api-admin` is scoped with fine-grained admin permissions v2: users view/manage, map-role `staff` only, manage on `bookthesport-web` only, and a deny on each platform-admin user (listed one by one; part of platform-admin onboarding).
+- **Clarifies:** ADR-0003 (still no authorisation sync) and ADR-0017.
+- **Why:** per-centre hosts need registered redirects, and the api's admin client must not be able to touch platform admins or other clients.
+
+## ADR-0033 — Suspended centre
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Every centre-scoped route of a suspended centre answers 503 `CENTRE_SUSPENDED` before rate limiting and authentication, except routes marked `@AvailableWhenSuspended()` (centre context and public files; the allowlist is pinned by a spec). `CentreContextDto.suspended` drives the web's suspended page in the centre's own look. Suspend and reactivate invalidate both resolver keys after commit; other replicas follow within 60 s. Reactivation is refused while a restore runs. Data is kept.
+- **Why:** a suspended centre is visibly closed without losing data or leaking anything beyond its name and look.
+
+## ADR-0034 — Single-centre snapshots (XC-6)
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** An export is a catalog-driven archive of the centre's forced-RLS tables, its `centre` row, the referenced accounts and its document bytes, as gzip NDJSON under AES-256-GCM, with a sealed first record (snapshot id, centre id, schema fingerprint, creation time) the unencrypted manifest must match. Archives live in a snapshot store outside the document store; no route ever returns one (XC-20). Restore runs only into a suspended or absent centre, after an automatic `pre_restore` snapshot, with a matching fingerprint; it locks the centre row, never deletes append-only tables, re-keys serial PKs, maps accounts by Keycloak subject without updating existing ones, and carries over consent records written after the snapshot. Exports and restores are audited. One data job per centre (advisory lock plus partial uniques); retention 30 days; an in-process runner marks interrupted jobs at api boot.
+- **Implements:** ERD choice 19 and ADR-0007's rollback.
+- **Why:** XC-6 and NFR-10 need one centre restorable without touching the others, and future tables must be covered without new code.
+
+## ADR-0035 — The `staff` realm role is reconciled
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `src/cron/staff-role-reconcile.ts` grants `staff` to every account with a qualifying membership (active and activated, or invited within the lifespan) and revokes it from the rest; a membership written in the last 15 minutes only holds off a revoke. It never touches `platform_admin` holders or an inherited `staff`. Invite grants again after its membership commits; reactivating a qualifying member grants after commit. Candidates come from the database memberships, because the api's admin client cannot list role members. `src/identity/` reaches Keycloak only through the read-only `KeycloakUserReader` (depcruise `identity-reads-keycloak-users-only`), used to release an e-mail held by a stale account mirror.
+- **Clarifies:** ADR-0017.
+- **Why:** a deactivated member must not keep a role that changes their sign-in, and a reactivated one must get it back without a manual step.
+
+## ADR-0036 — Catalogue changes: schedule versions, archive, immutable past
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Weekly hours are `OpeningSchedule` versions per scope (the centre, or one resource, which may follow the centre with `usesCentreHours`); the version in force on a day is the scope's latest `validFrom` on or before it. A version that started before the centre's today is immutable; today's is in force (editable, not deletable: 409 `OPENING_SCHEDULE_PAST`); a save from today on upserts that date's version, and an upcoming one is hard-deleted with its hours. Exceptions and closures are soft-deleted; an exception that ended before today and a closure that has ended are immutable (409 `OPENING_EXCEPTION_PAST` / `RESOURCE_CLOSURE_PAST`), and no edit moves an exception's end before today. Activities, resources and add-ons have no delete route: archive and restore are idempotent, an archived item gets no new courts or add-ons (409 `CATALOGUE_ITEM_ARCHIVED`), leaves the resolver and stays readable by id. A write audits only a change.
+- **Implements:** ADR-0006 and ADR-0028 for RES; ERD Choice 30.
+- **Why:** bookings store instants and reference no version, so the past stays true without copies; "in use" spans tables later cards add, and one archive rule never needs extending.

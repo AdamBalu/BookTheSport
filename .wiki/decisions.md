@@ -2,46 +2,7 @@
 
 Architecture decision records for BookTheSport. **Append-only**: an existing ADR is never edited — it is superseded by a new ADR that references the old one by ID. Entries land only via `/wiki-sync`.
 
-ADR-0024–ADR-0031 (centre palette, documents, font pairs, Keycloak look, audit log, maps, platform console, platform database client) moved to the archive on 2026-10-31. ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits; `HOST`, error envelope, the `e2e/` workspace, declarative access, staff 2FA and invitations, identity rows through a SECURITY DEFINER function, two-step sign-up, the sign-in dev stack, manual tenant transactions, per-resource page names, invitations across centres) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
-
-## ADR-0032 — Keycloak writes for centre hosts
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** On centre create and on every admin invitation, the api adds the centre's hosts to `bookthesport-web`'s redirect and post-logout URIs. It only adds, under the session lock, re-reading after each write (at most 3 writes); `src/cron/web-hosts-ensure.ts` re-ensures every centre. `bookthesport-api-admin` is scoped with fine-grained admin permissions v2: users view/manage, map-role `staff` only, manage on `bookthesport-web` only, and a deny on each platform-admin user (listed one by one; part of platform-admin onboarding).
-- **Clarifies:** ADR-0003 (still no authorisation sync) and ADR-0017.
-- **Why:** per-centre hosts need registered redirects, and the api's admin client must not be able to touch platform admins or other clients.
-
-## ADR-0033 — Suspended centre
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** Every centre-scoped route of a suspended centre answers 503 `CENTRE_SUSPENDED` before rate limiting and authentication, except routes marked `@AvailableWhenSuspended()` (centre context and public files; the allowlist is pinned by a spec). `CentreContextDto.suspended` drives the web's suspended page in the centre's own look. Suspend and reactivate invalidate both resolver keys after commit; other replicas follow within 60 s. Reactivation is refused while a restore runs. Data is kept.
-- **Why:** a suspended centre is visibly closed without losing data or leaking anything beyond its name and look.
-
-## ADR-0034 — Single-centre snapshots (XC-6)
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** An export is a catalog-driven archive of the centre's forced-RLS tables, its `centre` row, the referenced accounts and its document bytes, as gzip NDJSON under AES-256-GCM, with a sealed first record (snapshot id, centre id, schema fingerprint, creation time) the unencrypted manifest must match. Archives live in a snapshot store outside the document store; no route ever returns one (XC-20). Restore runs only into a suspended or absent centre, after an automatic `pre_restore` snapshot, with a matching fingerprint; it locks the centre row, never deletes append-only tables, re-keys serial PKs, maps accounts by Keycloak subject without updating existing ones, and carries over consent records written after the snapshot. Exports and restores are audited. One data job per centre (advisory lock plus partial uniques); retention 30 days; an in-process runner marks interrupted jobs at api boot.
-- **Implements:** ERD choice 19 and ADR-0007's rollback.
-- **Why:** XC-6 and NFR-10 need one centre restorable without touching the others, and future tables must be covered without new code.
-
-## ADR-0035 — The `staff` realm role is reconciled
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** `src/cron/staff-role-reconcile.ts` grants `staff` to every account with a qualifying membership (active and activated, or invited within the lifespan) and revokes it from the rest; a membership written in the last 15 minutes only holds off a revoke. It never touches `platform_admin` holders or an inherited `staff`. Invite grants again after its membership commits; reactivating a qualifying member grants after commit. Candidates come from the database memberships, because the api's admin client cannot list role members. `src/identity/` reaches Keycloak only through the read-only `KeycloakUserReader` (depcruise `identity-reads-keycloak-users-only`), used to release an e-mail held by a stale account mirror.
-- **Clarifies:** ADR-0017.
-- **Why:** a deactivated member must not keep a role that changes their sign-in, and a reactivated one must get it back without a manual step.
-
-## ADR-0036 — Catalogue changes: schedule versions, archive, immutable past
-
-- **Date:** 2026-10-30
-- **Status:** Accepted
-- **Decision:** Weekly hours are `OpeningSchedule` versions per scope (the centre, or one resource, which may follow the centre with `usesCentreHours`); the version in force on a day is the scope's latest `validFrom` on or before it. A version that started before the centre's today is immutable; today's is in force (editable, not deletable: 409 `OPENING_SCHEDULE_PAST`); a save from today on upserts that date's version, and an upcoming one is hard-deleted with its hours. Exceptions and closures are soft-deleted; an exception that ended before today and a closure that has ended are immutable (409 `OPENING_EXCEPTION_PAST` / `RESOURCE_CLOSURE_PAST`), and no edit moves an exception's end before today. Activities, resources and add-ons have no delete route: archive and restore are idempotent, an archived item gets no new courts or add-ons (409 `CATALOGUE_ITEM_ARCHIVED`), leaves the resolver and stays readable by id. A write audits only a change.
-- **Implements:** ADR-0006 and ADR-0028 for RES; ERD Choice 30.
-- **Why:** bookings store instants and reference no version, so the past stays true without copies; "in use" spans tables later cards add, and one archive rule never needs extending.
+ADR-0032–ADR-0036 (Keycloak writes for centre hosts, suspended centre, single-centre snapshots, the `staff` realm role, catalogue changes) moved to the archive on 2026-10-31. ADR-0024–ADR-0031 (centre palette, documents, font pairs, Keycloak look, audit log, maps, platform console, platform database client) moved to the archive on 2026-10-31. ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits; `HOST`, error envelope, the `e2e/` workspace, declarative access, staff 2FA and invitations, identity rows through a SECURITY DEFINER function, two-step sign-up, the sign-in dev stack, manual tenant transactions, per-resource page names, invitations across centres) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
 
 ## ADR-0037 — Centre-local configuration, instant events
 
@@ -272,3 +233,53 @@ ADR-0024–ADR-0031 (centre palette, documents, font pairs, Keycloak look, audit
 - **Decision:** `test-customer-blocked` (Petr Dvořák, subject …107, profiles at jih and sever) and `test-customer-dup` (Tomas Cerny, subject …108), password = username; `.wiki/dev-environment.md` lists them and the `bts_customer_search` role.
 - **Extends:** ADR-0020.
 - **Why:** the block and merge flows need real identities for real-runtime checks.
+
+## ADR-0066 — Reception writes live in the booking module; desk bookings confirm at once
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Desk create, move, no-show and staff cancellation are in `api/src/booking/desk`, calendar reads in `api/src/booking/calendar`, so one module writes every booking under XC-7 with the same stale-hold expiry, overlap mapping (ADR-0042) and version checks (409, never 404). A desk booking is `confirmed_unpaid` at once for a picked live profile under the shared profile lock, or a walk-in created in the same transaction. It ignores online eligibility, the staff block and the customer's court limit. Several courts share one start and length, in one order with one booking per court (owner, 2026-10-30); any taken court rolls back the whole create. Staff and customer cancellations share one core.
+- **Implements:** BKG-8, BKG-9, CAL-3; ERD Choice 65.
+- **Why:** one writer keeps the overlap and version rules from drifting, and a staff member at the desk has no need for a hold.
+
+## ADR-0067 — Live calendar by a polled change stamp
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Day and week views have a stamp, a hash of the window's booking and closure counts and latest updates plus holds gone stale. The web polls it every 4 s while visible and refetches on change, with a full refetch every 60 s and on focus. A write that changes a booking's look without touching its row calls `BookingTouch.touch`, which leaves `version` alone.
+- **Implements:** CAL-4, NFR-2.
+- **Why:** no long-lived connections, nothing to fan out across replicas, works through any ingress with bearer tokens, and meets the 5 s limit. Server-sent events stay the upgrade path if hosting measures the polling load.
+
+## ADR-0068 — A move re-prices by appending a revision
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** From confirmation, order lines are append-only: a move appends `reversal` lines negating the current revision and the new quote's lines at the next revision (`OrderLine.revision`); the current price is the highest revision. The one charge due part is re-planned in place by a move, over the order's live courts, so a court whose sibling was cancelled or marked a no-show can still move and ended siblings' lines and fee parts stay as they are. A price below what was settled is a refund through `SETTLEMENT` (Refund permission; unavailable until credit or payments). `SETTLEMENT` gains `bookingMoved` and `bookingNoShow`, no-ops in the interim binding.
+- **Extends:** ADR-0053, ADR-0043; ERD Choices 63, 64.
+- **Why:** due parts stay non-negative, history stays readable, and the ledger can post from the same contract.
+
+## ADR-0069 — Staff fee rules
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** No-show from the start on, always a strike, the policy's no-show fee. Staff cancellation before the start with the tier fee. A booking under a closure or outside shortened hours is cancelled free of fee and strike (RES-7). Only the centre admin waives a fee. A refund needs the Refund permission. The fee shown is the fee charged: panel and actions read `noShowPreview` and `staffCancelPreview` from one place. Flags (closure, outside hours) are derived, never stored, and a booking left outside the hours stays visible on the grid.
+- **Implements:** BKG-9, BKG-6 at the desk, RES-7.
+- **Extends:** ADR-0038; ERD Choice 62.
+- **Why:** reception must see what it is about to charge, and a closure is not the customer's fault.
+
+## ADR-0070 — Personal-data views in the calendar
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** The day and week grids show the booker's name without logging. The hover card (`hover_view`) and booking panel (`booking_view`) are logged, coalesced per actor, profile and kind per 5 minutes. The web asks for a hover card only after 400 ms and never prefetches it or the panel, so a sweep across the grid writes nothing.
+- **Implements:** XC-16 for CAL-2.
+- **Extends:** ADR-0061.
+- **Why:** a name on the grid is the job; opening a person's debt and notes is a view of their data.
+
+## ADR-0071 — Dev realm: a sever reception user
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `test-sever-reception` (password = username, subject …206), reception at sever only, for the cross-centre checks. Subjects 1xx are customers and 2xx staff, so the design's …109 did not land.
+- **Extends:** ADR-0020.
+- **Why:** tenant isolation at the desk needs a real staff identity at another centre.

@@ -18,10 +18,10 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Pricing](features/pricing.md) | R1 (P1) | Done | §4.4, PRC-1–PRC-10 (PRC-7 snapshot with customer-booking), XC-8, XC-26 | software-architect, api-dev, web-dev |
 | [Customer booking](features/customer-booking.md) | R1 (P1) | Done | §4.5, BKG-1–BKG-18 (excl. BKG-12), XC-12 | software-architect, api-dev, web-dev |
 | [Customer search and customer card](features/customers.md) | R1 (P1) | Done | §4.7, CUS-1–CUS-7 | software-architect, api-dev, web-dev |
-| [Reception calendar](features/reception-calendar.md) | R1 (P1) | Discovery | §4.6, CAL-1–CAL-7 | software-architect, api-dev, web-dev |
+| [Reception calendar](features/reception-calendar.md) | R1 (P1) | Done | §4.6, CAL-1–CAL-7 | software-architect, api-dev, web-dev |
 | [Check-in](features/check-in.md) | R1 (P1) | Discovery | §4.8, CHK-0–CHK-3 | software-architect, api-dev, web-dev |
 | [Benefit cards](features/benefit-cards.md) | R1 (P1) | Discovery | §4.12, BEN-1–BEN-5 | software-architect, api-dev, web-dev |
-| [Student status](features/student-status.md) | R1 (P1) | Discovery | §4.13, STU-1–STU-2 | software-architect, api-dev, web-dev |
+| [Student status](features/student-status.md) | R1 (P1) | Done | §4.13, STU-1–STU-2 | software-architect, api-dev, web-dev |
 | [Notifications](features/notifications.md) | R1 (P1) | Discovery | §4.14, NOT-1–NOT-3 | software-architect, api-dev |
 | [Customer data (GDPR)](features/customer-data-gdpr.md) | R1 (P1) | Discovery | §4.15, GDPR-1–GDPR-4, XC-16, XC-17 | software-architect, api-dev, web-dev |
 | [Centre administration](features/centre-administration.md) | R1 (P1) | Discovery | §4.16, ADM-1, ADM-4, ADM-5 | software-architect, api-dev, web-dev |

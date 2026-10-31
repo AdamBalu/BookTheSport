@@ -2,9 +2,11 @@
 
 **Slug:** `student-status`
 **Release:** R1 (P1)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
+**LOCKED plan:** none; delivered as a follow-up to [[customers]], which built the desk verification.
+**Testing guide:** [docs/testing-guide.md](../../docs/testing-guide.md) (profile item)
 
 ## Spec refs
 
@@ -15,24 +17,18 @@
 
 ## Mockup anchors
 
-- [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card) — verify student dialog (card type, number, expiry)
+- [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card) — verify student dialog (the expiry)
 - [`screen-account-profile`](../../docs/html/files/mockups.html#screen-account-profile) — student status and expiry shown to the customer
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
-## API surface
+## Binding invariants
 
-_Indicative, the architect's plan decides._
-
-- `POST /reception/customers/:id/student-status` `{ cardType, validUntil }` — verify at the desk (STU-1)
-- `DELETE /reception/customers/:id/student-status` — revoke
-- `GET /me/profile` — includes student status and expiry (STU-2)
-
-## Domain rules
-
-- STU-1 — verified once; nobody asks again until the expiry date
-- PRC-3 — student status is membership of the Studenti group until the card's expiry
-- XC-14 — store only what is needed (no card photo, expiry and card type only)
-- XC-16 — marking status is a staff action on personal data, audited (ADM-5)
+- STU-1: verified once at the desk through the desk-verified `document` group; nobody asks again until the expiry. There is no student flag: the rule follows the group.
+- XC-14: only the expiry is stored, no card photo, type or number (ERD Choice 70).
+- PRC-3: student status is membership of the Studenti group until the expiry.
+- XC-16: marking status is a staff action on personal data, audited (ADM-5).
+- STU-2: the customer reads it from `GET /me`, `profile.documentStatuses`, for their own profile at this centre; the web computes "expiring soon" from `validUntil` on the centre's calendar.
+- The expiry reminder is an idempotent outbox row per membership and date (`api/src/customer/cron/student-status-expiry.task.ts`). A later or open-ended row gets no reminder for the old date. Sending belongs to [[notifications]], whose source must re-check at send time that the membership is live and the date unchanged.
 
 ## Dependencies
 
@@ -46,16 +42,20 @@ _Indicative, the architect's plan decides._
 
 ## ADRs affecting this feature
 
-- None.
+- None of its own; see ADR-0061 (personal-data views) and ADR-0063 (customer audit values).
 
 ## Seed data requirements
 
 - Eva Svobodová: ISIC verified until 31. 12. 2026 → student price, check-in needs no desk action (STU-1, CHK-0)
-- "Ondřej Malý": student status expired 30. 9. 2026 → Všichni price, check-in flags "verify student" (STU-1, CHK-0)
-- "Lucie Králová": status expiring in 14 days → expiry e-mail due (STU-2)
+- "Vojtěch Beneš" (`api/prisma/seed/check-in.seed.ts`): student status expired 30 days ago → Všichni price, check-in flags "verify student" (STU-1, CHK-0)
+- "Lucie Králová" (`api/prisma/seed/student-status.seed.ts`): status ending in 14 days → reminder row (STU-2)
 - A customer claiming student at booking without verification → flagged at check-in (CHK-0)
 - Seed users: `reception` (verifies), `customer` (sees status); role model from [[accounts-sign-in]]
 
 ## Notes
+
+- **Why the 3-day catch-up:** the task queues ends at today + 11 to today + 14, so one missed run doesn't lose the e-mail. A status verified with 11–13 days left therefore gets a reminder straight away; `CATCH_UP_DAYS` set to 0 removes this.
+- The profile caption reads "ceny pro tuto skupinu platí automaticky", because the row shows the group's real name; the expiring and expired captions are not drawn.
+- No login account has an expired status, so that state is covered by component tests and a simulated view, not real data.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

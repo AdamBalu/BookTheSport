@@ -208,3 +208,38 @@ Open:
 - **The request `reason` of a support request is logged with `LOG_BODY_ENABLED=true`** (test env only; support may paste a name into it). Owner: logging.
 - **QE not run:** the `seed:volume` typing run for NFR-1 on the real stack (the performance spec ran on its own volume), and the merge dialog's revoked-membership and carried-block rows. Real QR scanner hardware is untested; a burst of keys is. Owner: QE.
 - **Low QE findings:** the sidebar role truncates ("Podpora Boo…") where G-S3 and G-M1 show it in full; the "?" button covers a note's ⋯ menu at the viewport edge until scrolled; jih's "Otevřít centrum" goes to its custom domain, which doesn't resolve in dev. Owner: web.
+
+## Reception calendar follow-ups (2026-10-31)
+
+Answered by this card:
+- Resolved: **the panel's sibling courts**: shown as "Spolu s …" with links, not drawn, recorded as a deviation. **Multi-court desk bookings** and **moving a court whose sibling ended** landed (ADR-0066, ADR-0068).
+- Resolved: **student card type, number and expiry e-mail** (customers follow-ups): the type and number are dropped (ERD Choice 70); the reminder is queued, and sent by notifications.
+
+Open:
+- **Staff booking rows on the customer card** still aren't clickable, though the card's "Nová rezervace" now opens the calendar with the customer picked. Owner: web.
+- **Full gate honesty.** A full Playwright run across all specs has not been done since many cards landed; the e2e workspace's `verify` only lists specs. Owner: orchestrator, before a release.
+- **First-paint budget test** ("the staff home is the calendar…") is red on the dev server at about 1200 ms against 1000 ms, with or without the fixes. Owner: QE.
+- **Device handoff:** the 250 ms long press to drag a booking is unverified on a real tablet; only touch emulation ran. Owner: owner.
+- **Dev DB leftovers wait on the owner:** 18 QE no-show rows on jih Squash weekdays 1–24 December 2026, and the "Petra Telefonní" profiles behind about 259 duplicates. A bulk cleanup was refused by the permission check and not retried. Owner: owner.
+- **Charge part after a sibling cancel** stays at the full order amount until a move re-plans it; debt counts fee parts only, so nothing is wrong today. Owner: the ledger binding.
+- **Words dropped from the panel** (G-R19, G-R21): `holdExpiresAt`, the current tier's percent, the price group per line, the strike window. Owner: api, if the owner wants them back.
+- **Q1:** no recording of desk payments until Payments; a paid booking stays "Nezaplaceno". **Q2:** rows are 28 px with a mouse, 44 px on touch. Both proceed on the design's recommendation and await the owner.
+- **The customer calendar's lost-tap window:** the time slots hold quick taps in a ref because the router commits a tap in about 95 ms; the calendar has the same window and was left alone. Owner: web.
+- **A wide centre's grid:** one element per row and column, 1 200 cells at 40 courts, not measured in the browser. Owner: web, when a centre has that many.
+- **Refused in v1, by design:** staff bookings outside opening hours; moving a booking to another activity on a shared court. **Not built:** printing the day; a remembered default activity per staff member. Owner: design, when a centre asks.
+- **Customer booking design §18.7 and G7, G32, G33, G36** are superseded by the per-court time lists in Časy; the plan's running notes record it, the design was not edited. Owner: design.
+
+## Check-in, notifications and benefit card notes (2026-10-31)
+
+These cards are in progress; their status is unchanged.
+
+- **Deployment entries** for `booking-complete` (every 5 minutes), `booking-reminders` (every 5 minutes), `notifications-send` (every minute) and `student-status-expiry` (daily), with the other cron jobs. Owner: hosting.
+- **Sender domain, DNS records and production SMTP;** asynchronous bounces stay invisible until a provider exists. Owner: hosting.
+- **Production realm:** `emailTheme: bookthesport`, and deploy `keycloak/themes/bookthesport` including `email/`. Owner: hosting.
+- **Which language should a reset e-mail use?** It follows the locale stored at sign-up, not the customer's current one, because a stored locale beats `ui_locales`; the api may not write Keycloak users. Owner: NOT-3 / identity.
+- **Raw queries passing a bare `Date`** rely on the session being UTC; the send worker's pg test found it and passes ISO text. Owner: api.
+- **`openRange` callers with no `centreId`** read across centres under the dev superuser. Owner: seed.
+- **The importer must write `BookingParticipant`:** a booking without one checks in with no attendance row. Owner: data migration (XC-27).
+- **Benefit provider limit of 20** counts disabled providers, and providers are never deleted, so a centre at 20 can't free a place. Owner: benefit-cards.
+- **Benefit card drawing calls to confirm:** "Použito karet: 2" above the declared count; "Odeberte doplněk, nebo rezervujte přímo na recepci" for a must-prepay customer at the maximum; "Zaplaceno" on the hover card excludes coverage; past waiting blocks stay unfaded. Owner: owner.
+- **Watch e-mail limit:** at most one e-mail per 15 minutes per watch departs from BKG-16's one per freed booking; removing it is one condition. Owner: owner.

@@ -2,9 +2,12 @@
 
 **Slug:** `reception-calendar`
 **Release:** R1 (P1)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
+**LOCKED plan:** [2026-10-30-reception-calendar.md](../../docs/superpowers/plans/2026-10-30-reception-calendar.md)
+**Design:** [2026-10-30-reception-calendar-design.md](../../docs/superpowers/specs/2026-10-30-reception-calendar-design.md)
+**Testing guide:** [docs/testing-guide.md](../../docs/testing-guide.md) ("Reception calendar")
 
 ## Spec refs
 
@@ -21,25 +24,16 @@
 - [`screen-reception-booking-detail`](../../docs/html/files/mockups.html#screen-reception-booking-detail) — all actions: move, cancel, no-show, pay
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
-## API surface
+## Binding invariants
 
-_Indicative, the architect's plan decides._
-
-- `GET /reception/calendar?activity=&date=` — bookings, closures, statuses for one day (CAL-1)
-- `GET /reception/calendar/week?resource=&week=` — week per resource (CAL-5)
-- `GET /reception/bookings/:id/summary` — hover-card data (CAL-2; a logged view, XC-16)
-- `POST /reception/bookings`, `POST /reception/bookings/:id/move` — create, move with re-price and settlement (CAL-3, BKG-8)
-- `POST /reception/bookings/:id/no-show` (BKG-9)
-- Live updates stream (SSE or websocket) for incoming bookings (CAL-4)
-
-## Domain rules
-
-- CAL-7 — paid is neutral; colour only for unpaid (amber, Kč), MultiSport to verify (MS), no-show (red); past faded
-- CAL-4 / NFR-2 — day loads under 1 s, others' changes visible within 5 s
-- BKG-8 — move recalculates price and settles the difference
-- BKG-14 — staff screens always use the calendar mode
-- XC-7 — a move or drag onto an occupied range is refused by the database
-- NFR-5 — full keyboard use; works on desktop and tablet (CAL-6)
+- Every booking write goes through the booking module under XC-7; desk create and move expire stale holds first; races answer 409, never 404.
+- From confirmation, order lines are append-only; a move appends a reversal and a new revision; the charge part is re-planned only by a move; "paid", "owed" and refunds only through `SETTLEMENT`.
+- The shown fee is the charged fee; flagged (closure, outside hours) cancellations are free and strike-free; waivers are the centre admin's; refunds need the Refund permission.
+- Desk paths never apply online eligibility, the staff block or the court limit; they take the profile share lock.
+- A booking outside the day's hours stays on the grid, so reception can act on it (plan P1).
+- Hover card and panel are logged views (coalesced); the grids are not; no personal data in URLs, events, outbox payloads, stamps or logs.
+- Live updates through the stamp; every write that changes a booking's look touches the booking row. Grid rows key by `startsAt`, never by minute, because DST days repeat or skip minutes.
+- Paid is neutral; colour only for unpaid, no-show and other action needed (CAL-7). The unpaid mark is the centre's own currency sign.
 
 ## Dependencies
 
@@ -49,24 +43,25 @@ _Indicative, the architect's plan decides._
 
 ## Open questions
 
-- None open.
+- Tracked in `.wiki/open-questions.md`, "Reception calendar follow-ups (2026-10-31)".
 
 ## ADRs affecting this feature
 
-- None.
+- ADR-0066, ADR-0067, ADR-0068, ADR-0069, ADR-0070, ADR-0071; also ADR-0037, ADR-0038, ADR-0039, ADR-0042, ADR-0043, ADR-0053, ADR-0061.
+
+## Regression specs
+
+- `e2e/web/specs/reception-calendar.spec.ts`, `reception-new-booking.spec.ts`, `reception-move.spec.ts`, `reception-fees.spec.ts`; helper `e2e/web/support/reception.ts`.
 
 ## Seed data requirements
 
-- Today at Jih Squash: all 6 courts booked 15–22 with mixed statuses — 30 paid (neutral), 4 unpaid (amber), 2 MultiSport to verify, 1 no-show earlier today, 6 checked in; bookings before now faded (CAL-1, CAL-7)
-- Squash court 4 closure today 15–18 over 2 bookings → flagged on the calendar (RES-7)
-- One booking whose customer is a student until 31. 12. 2026, owes 150 CZK and has the note "Platí vždy hotově" → hover card shows all of it (CAL-2)
-- An empty slot on court 2 tomorrow 9:00–10:00 to create a walk-in booking "Petr Novák, +420 777 123 456" (CAL-3, BKG-8)
-- A booking at 300 CZK moved from Po 9:00 to Po 18:00 (400 CZK band) → 100 CZK difference due (BKG-8)
-- Tenis court 1 week view with 12 bookings across 7 days (CAL-5)
-- Seed users: `reception` at Jih, `reception` at Sever (must not see Jih); role model from [[accounts-sign-in]]
+- `api/prisma/seed/reception.seed.ts`: today's Squash 15:00–22:00 with 36 bookings (4 unpaid), a morning with 6 checked in and 1 no-show (after 12:00), a live hold lasting 14 minutes, Karel's 300 Kč Monday booking with a 400 Kč target, Tenis Kurt 1's week with 12 bookings, and tomorrow's Kurt 2 9:00 kept free.
+- The two bookings under the seeded next-Wednesday Squash Kurt 4 closure are flagged. MultiSport rows moved to [[benefit-cards]].
 
 ## Notes
 
 - Seed line from resources-opening-hours: the two bookings under the seeded Squash Kurt 4 closure (next Wednesday 15:00–18:00, not today) show as blocked by a closure, derived from the closures `AvailabilityService.resolve` reports, never stored (ERD Choice 35, ADR-0038); RES-8 attribute icons in the columns read the resource attributes.
+
+- **Closing check (2026-10-31).** Full gate on the feature's last code: api 1889 of 1892 (the 3 failures were stale site specs, fixed afterwards and passing alone), web 863 of 865 (2 timeouts under load, passing alone), mobile green, jscpd under its threshold. The e2e workspace's `verify` only lists specs; a full Playwright run across all specs has not been done since many cards landed. Open items are in `.wiki/open-questions.md`.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._
