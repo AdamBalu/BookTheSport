@@ -109,23 +109,35 @@ export class AuditLogRepository {
         (SELECT 'audit' AS source, id, created_at, actor_account_id, actor_kind::text AS actor_kind,
            entity_type AS kind, entity_id AS object_id, old_values, new_values,
            NULL::text AS to_status, false AS money, NULL::uuid AS support_grant_id
-         FROM audit_log_entry WHERE ${this.auditWhere(filter)}
+         FROM ${this.matching(Prisma.sql`audit_log_entry`, this.auditWhere(filter), filter)}
          ORDER BY created_at DESC, id DESC LIMIT ${branch})
         UNION ALL
         (SELECT 'event', id, created_at, actor_account_id, actor_kind::text,
            kind::text, booking_id::text, NULL::jsonb, details,
            to_status::text, ${IS_MONEY}, NULL::uuid
-         FROM booking_event WHERE ${this.eventWhere(filter)}
+         FROM ${this.matching(Prisma.sql`booking_event`, this.eventWhere(filter), filter)}
          ORDER BY created_at DESC, id DESC LIMIT ${branch})
         UNION ALL
         (SELECT 'view', id, created_at, actor_account_id, NULL::text,
            kind::text, customer_profile_id::text, NULL::jsonb, NULL::jsonb,
            NULL::text, false, support_grant_id
-         FROM audit_personal_data_access WHERE ${this.viewWhere(filter)}
+         FROM ${this.matching(Prisma.sql`audit_personal_data_access`, this.viewWhere(filter), filter)}
          ORDER BY created_at DESC, id DESC LIMIT ${branch})
       ) AS log
       ORDER BY created_at DESC, source, id DESC
       LIMIT ${limit} OFFSET ${offset}`
+  }
+
+  /**
+   * A branch's rows. A customer has few rows in the window, so the `LIMIT` tempts the planner into walking the whole
+   * window backwards along `created_at`, filtering every row: 150 ms at 1 000 000 rows. `OFFSET 0` keeps the filter's own
+   * indexes in charge, with the sort on top. Without a customer the walk is right: it stops at the page. The anchors in
+   * the values cannot have an index of their own: `->>` is not leakproof, so under forced RLS PostgreSQL does not use one.
+   */
+  private matching(table: Prisma.Sql, where: Prisma.Sql, filter: ResolvedFilter): Prisma.Sql {
+    return filter.profileIds === null
+      ? Prisma.sql`${table} WHERE ${where}`
+      : Prisma.sql`(SELECT * FROM ${table} WHERE ${where} OFFSET 0) AS matching`
   }
 
   private common(filter: ResolvedFilter): Prisma.Sql {
@@ -158,9 +170,14 @@ export class AuditLogRepository {
       AND actor_kind = 'staff'
       AND ${this.common(filter)}
       AND (${category === null}::boolean OR ${IS_MONEY} = ${moneyWanted}::boolean)
-      AND (${profileIds}::uuid[] IS NULL OR booking_id IN (
-        SELECT b.id FROM booking b
-        WHERE b.centre_id = app_current_centre_id() AND b.booker_profile_id = ANY(${profileIds}::uuid[])))`
+      ${profileIds === null ? Prisma.empty : this.ofBookers(profileIds)}`
+  }
+
+  /** Its own fragment, never `$1 IS NULL OR …`: under an `OR` PostgreSQL cannot turn the `IN` into a join from the bookings. */
+  private ofBookers(profileIds: string[]): Prisma.Sql {
+    return Prisma.sql`AND booking_id IN (
+      SELECT b.id FROM booking b
+      WHERE b.centre_id = app_current_centre_id() AND b.booker_profile_id = ANY(${profileIds}::uuid[]))`
   }
 
   /**
