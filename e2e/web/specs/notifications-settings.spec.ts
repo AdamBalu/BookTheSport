@@ -189,10 +189,6 @@ test('G-N2: the new customer dialog says what a missing address means', async ({
 test('a refused value corrected from the keyboard leaves no focus on the vanished X (checklist 6)', async ({
   page,
 }) => {
-  test.fail(
-    true,
-    'BUG NT-QE-2 (low): components/fieldSave. Tab after the correction lands on the X, which then goes aria-hidden with tabindex -1 and no icon, but keeps the focus: an empty red ring beside the cell until the next Tab, and a focused element hidden from assistive tech. Every autosave cell without an errorId can do this.',
-  )
   await openRules(page)
   await leadCell(page).fill('169')
   await leadCell(page).press('Tab')
@@ -201,4 +197,5 @@ test('a refused value corrected from the keyboard leaves no focus on the vanishe
   await leadCell(page).press('Tab')
   await expect(page.getByRole('button', { name: 'Opravit hodnotu' })).toHaveCount(0)
   expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-hidden'))).not.toBe('true')
+  expect(await page.evaluate(() => document.activeElement?.tagName), 'focus went on, not to the page').not.toBe('BODY')
 })

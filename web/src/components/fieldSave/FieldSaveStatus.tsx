@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip } from '@mui/material'
 import { styled } from '@mui/material/styles'
@@ -5,6 +6,7 @@ import { styled } from '@mui/material/styles'
 import { visuallyHidden } from 'src/components/visuallyHidden'
 
 import { Hit, Slot, TipHint, tooltipSlotProps } from './FieldSaveStatus.styles'
+import { moveFocusOff } from './moveFocusOff'
 
 import type { FieldSaveState } from './fieldSave'
 
@@ -17,10 +19,17 @@ type FieldSaveStatusProps = {
 }
 
 // screen-component-field-save: the status slot after a control that saves on its own. The X of an error is a button
-// with the error and what a click does in its tooltip; the live region reads the state to screen readers.
+// with the error and what a click does in its tooltip; the live region reads the state to screen readers. Without an
+// error it is an inert, hidden button, so it never keeps focus: not when the X goes away under it (a retry), and not
+// when a Tab out of the corrected field lands on it, because that blur has already taken the error away.
 export const FieldSaveStatus = ({ status, onAction, inTitle = false }: FieldSaveStatusProps) => {
   const { t } = useTranslation()
   const error = status.state === 'error' ? status.error : null
+  const hit = useRef<HTMLButtonElement>(null)
+  const hasError = error !== null
+  useLayoutEffect(() => {
+    if (!hasError && hit.current && document.activeElement === hit.current) moveFocusOff(hit.current)
+  }, [hasError])
   const live =
     status.state === 'saving'
       ? t('components.fieldSave.saving')
@@ -28,7 +37,17 @@ export const FieldSaveStatus = ({ status, onAction, inTitle = false }: FieldSave
         ? t('components.fieldSave.saved')
         : (error?.message ?? '')
   return (
-    <Slot data-state={status.state} inTitle={inTitle}>
+    <Slot
+      data-state={status.state}
+      inTitle={inTitle}
+      onFocus={
+        hasError
+          ? undefined
+          : (event) => {
+              moveFocusOff(event.target)
+            }
+      }
+    >
       <Tooltip
         describeChild
         placement="top-end"
@@ -43,6 +62,7 @@ export const FieldSaveStatus = ({ status, onAction, inTitle = false }: FieldSave
         }
       >
         <Hit
+          ref={hit}
           aria-label={error ? t(`components.fieldSave.action.${error.action}`) : undefined}
           aria-hidden={error ? undefined : true}
           tabIndex={error ? 0 : -1}
