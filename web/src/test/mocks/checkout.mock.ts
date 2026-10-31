@@ -86,7 +86,12 @@ export const quoteOf = (
     lines: courts.flatMap((court) => court.lines),
     vat: [],
     fingerprint,
-    checkout: { remainderMethods: payLater ? ['pay_later'] : [], payLaterReason: payLater ? 'group' : null },
+    benefit: null,
+    checkout: {
+      remainderMethods: payLater ? ['pay_later'] : [],
+      payLaterReason: payLater ? 'group' : null,
+      benefitOffers: [],
+    },
     courts,
   }
 }
@@ -133,6 +138,7 @@ export const heldOrder = (resourceIds: string[] = [KURT_2_ID], change: Partial<H
 const confirmedBooking = (resourceId: string, amountMinor: number): MyBookingDto => ({
   ...window,
   id: BOOKING_IDS[resourceId] ?? '',
+  benefit: null,
   status: 'confirmed_unpaid',
   activity: { id: SQUASH_ID, name: 'Squash' },
   resource: resource(resourceId),
@@ -151,6 +157,7 @@ const confirmedBooking = (resourceId: string, amountMinor: number): MyBookingDto
 // What the confirmation answers for the order at `totalMinor`, paid at the desk (split evenly over its courts).
 export const confirmedOrder = (totalMinor: number, resourceIds: string[] = [KURT_2_ID]): MyOrderDto => ({
   orderId: ORDER_ID,
+  benefit: null,
   bookings: resourceIds.map((resourceId) => confirmedBooking(resourceId, totalMinor / resourceIds.length)),
   totalMinor,
   payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: totalMinor },

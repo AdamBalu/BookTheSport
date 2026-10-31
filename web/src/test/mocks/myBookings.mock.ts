@@ -42,6 +42,7 @@ export const preview = (change: Partial<Preview> & { currentMinutes?: number } =
 // Today 18:00–19:00 Squash Kurt 2, pay at the desk, 370 Kč (screen-booking-detail G22).
 export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => ({
   id: SQUASH_K2_ID,
+  benefit: null,
   orderId: ORDER_ID,
   siblings: [],
   status: 'confirmed_unpaid',
@@ -79,6 +80,7 @@ export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => (
 
 export const summaryOf = (booking: MyBookingDto): MyBookingSummaryDto => ({
   id: booking.id,
+  benefit: booking.benefit,
   orderId: booking.orderId,
   siblings: booking.siblings,
   status: booking.status,

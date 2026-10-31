@@ -197,8 +197,9 @@ export const priceHandler = (seen: unknown[] = [], { prepay = false }: { prepay?
       vat: [],
       fingerprint: 'a'.repeat(64),
       courts: [],
+      benefit: null,
       checkout: signedIn
-        ? { remainderMethods: prepay ? [] : ['pay_later'], payLaterReason: prepay ? null : 'group' }
+        ? { remainderMethods: prepay ? [] : ['pay_later'], payLaterReason: prepay ? null : 'group', benefitOffers: [] }
         : null,
     }
     return HttpResponse.json(answer)
