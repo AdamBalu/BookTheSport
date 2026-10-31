@@ -59,7 +59,7 @@ const MULTISPORT = { name: 'MultiSport', mark: 'MS' }
 const COMPANY = { name: 'Firemní benefit', mark: 'FB' }
 
 const RADEK_BENES = desk(I.radekBenes, 'Radek Beneš', '+420604500401')
-/** Carries every seeded no-show, so its past-due fee never shows as Radek's debt on C3's and C4's panel. */
+/** Carries every seeded debt (the no-shows, last month's remainders), so none shows on C3's and C4's panel for Radek. */
 const ALENA_DUSKOVA = desk(I.alenaDuskova, 'Alena Dušková', '+420604500402')
 const PROFILES: readonly DeskProfile[] = [RADEK_BENES, ALENA_DUSKOVA]
 
@@ -231,6 +231,7 @@ async function lastMonth(tx: Tx, ctx: Context, providers: Providers, c5Date: Loc
       cardsDeclared: 2,
       // Two came with one card of the two they declared: 150 Kč left to pay.
       cardsUsed: n < 2 ? 1 : 2,
+      profileId: n < 2 ? I.alenaDuskova : I.radekBenes,
     })),
     ...padel.map((slot, n) => ({
       ...multiSport,
@@ -240,6 +241,7 @@ async function lastMonth(tx: Tx, ctx: Context, providers: Providers, c5Date: Loc
       cardsDeclared: 4,
       // One came with three cards of four: 75 Kč left to pay.
       cardsUsed: n < 1 ? 3 : 4,
+      profileId: n < 1 ? I.alenaDuskova : I.radekBenes,
     })),
     ...badminton.map((slot) => ({
       ...multiSport,
