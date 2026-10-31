@@ -187,6 +187,10 @@ export class BookingRulesCheckInDto {
   /** The live kiosks, newest first. */
   @ApiProperty({ type: [KioskDto] })
   kiosks: KioskDto[]
+
+  /** A provider is enabled or a booking has unconfirmed cards: the mode `off` is refused (benefit-cards design §2.6). */
+  @ApiProperty()
+  offBlockedByBenefit: boolean
 }
 
 /** `GET /booking/rules`: the centre's booking rules (BKG-4, BKG-5, BKG-6, BKG-7; customer-booking design §2.4–2.6). */

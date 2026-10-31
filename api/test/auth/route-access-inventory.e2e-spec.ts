@@ -192,6 +192,13 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
       // Check-in design §11.1: Access.kiosk() is pinned to one route (`problems` rejects it anywhere else).
       expect(KIOSK_ROUTES).toEqual(['POST /self-check-in'])
       expect(routes.filter((r) => r.access === 'kiosk')).toEqual([{ route: 'POST /self-check-in', access: 'kiosk' }])
+      // Benefit-cards design §4.1: the provider routes are staff routes, and none of them declares support.
+      expect(routes.filter((r) => r.route.includes('/benefit-providers'))).toEqual([
+        { route: 'GET /benefit-providers', access: 'staff' },
+        { route: 'PATCH /benefit-providers/:providerId', access: 'staff' },
+        { route: 'POST /benefit-providers', access: 'staff' },
+        { route: 'PUT /benefit-providers/:providerId/coverage/:activityId', access: 'staff' },
+      ])
     } finally {
       await app.close()
     }

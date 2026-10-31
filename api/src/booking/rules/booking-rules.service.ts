@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { FeeKind, GroupJoinRule, RefundTarget } from '../../../generated/prisma'
+import { BookingStatus, FeeKind, GroupJoinRule, RefundTarget } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -12,6 +12,7 @@ import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { KiosksService } from '../kiosk/kiosks.service'
 import { BookingRulesDto, PERCENT_MAX, SaveBookingRulesDto } from './booking-rules.dto'
+import { CheckInModeEnum } from './booking-rules.enum'
 import {
   BookingRulesMapper,
   BookingSettingsFields,
@@ -141,12 +142,14 @@ export class BookingRulesService {
         group.maxCourtsAtOnce === null ? [] : [{ id: group.id, maxCourtsAtOnce: group.maxCourtsAtOnce }],
       ),
       kiosks: await this.kiosks.getLive(),
+      offBlockedByBenefit: await this.offBlockedByBenefit(),
     })
   }
 
   /**
    * The whole form. Validated before anything is written: the tiers (400), the court limits (400), the refund target
-   * (409), the pay-later ids and the court-limit groups (404 unknown or foreign, 409 archived or the default group).
+   * (409), the pay-later ids and the court-limit groups (404 unknown or foreign, 409 archived or the default group),
+   * the mode `off` against benefit cards (409, benefit-cards design §2.6).
    * Then the changed settings, the changed pay-later flags, the changed group court limits and, when the tiers, the
    * no-show fee or the target changed, a superseding policy version.
    */
@@ -175,11 +178,36 @@ export class BookingRulesService {
           isDefault: "The centre's court limit applies to everyone; set it there, not on the default customer group.",
         },
       )
+    if (dto.checkIn?.mode === CheckInModeEnum.OFF && (await this.offBlockedByBenefit())) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.BENEFIT_NEEDS_CHECK_IN,
+        'Check-in cannot be turned off while a benefit card provider is enabled or a booking has unconfirmed cards.',
+      )
+    }
     await this.saveSettings(dto)
     await this.savePayLater(dto.payLater.activityIds, dto.payLater.groupIds)
     if (courtLimitGroups) await this.saveGroupCourtLimits(courtLimitGroups)
     await this.savePolicy(content)
     return this.get()
+  }
+
+  /**
+   * Benefit-cards design §2.6: under `off` nothing can be confirmed and the sweep completes everything, so a provider
+   * that is on, or a booking still waiting for its cards to be confirmed (under a provider now off too), rules it out.
+   * The tables are read through Prisma only (depcruise `benefit-cards-public-surface`); a save calls this under its lock.
+   */
+  private async offBlockedByBenefit(): Promise<boolean> {
+    const provider = await this.txHost.tx.benefitProvider.findFirst({ where: { enabled: true }, select: { id: true } })
+    if (provider !== null) return true
+    const use = await this.txHost.tx.benefitCardUse.findFirst({
+      where: {
+        cardsUsed: null,
+        booking: { status: { in: [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid] } },
+      },
+      select: { id: true },
+    })
+    return use !== null
   }
 
   private currentPolicy(): Promise<PolicyWithTiers> {

@@ -1,6 +1,224 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/benefit-providers": {
+      "get": {
+        "operationId": "BenefitProviders_getAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenefitProvidersDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "benefit-providers"
+        ]
+      },
+      "post": {
+        "operationId": "BenefitProviders_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBenefitProviderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenefitProviderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "benefit-providers"
+        ]
+      }
+    },
+    "/benefit-providers/{providerId}": {
+      "patch": {
+        "operationId": "BenefitProviders_update",
+        "parameters": [
+          {
+            "name": "providerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBenefitProviderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenefitProviderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "benefit-providers"
+        ]
+      }
+    },
+    "/benefit-providers/{providerId}/coverage/{activityId}": {
+      "put": {
+        "operationId": "BenefitProviders_setCoverage",
+        "parameters": [
+          {
+            "name": "providerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "activityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCoverageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenefitProviderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "benefit-providers"
+        ]
+      }
+    },
     "/booking/activities": {
       "get": {
         "operationId": "BookingAvailability_getActivities",
@@ -8987,119 +9205,108 @@
       }
     },
     "schemas": {
-      "BookingPickMode": {
-        "type": "string",
-        "enum": [
-          "calendar",
-          "time_slots"
-        ]
-      },
-      "CourtSurface": {
-        "type": "string",
-        "enum": [
-          "clay",
-          "carpet",
-          "concrete",
-          "hard",
-          "artificial_grass",
-          "wood",
-          "sand",
-          "other"
-        ]
-      },
-      "DayState": {
-        "type": "string",
-        "enum": [
-          "free",
-          "sold_out",
-          "closed",
-          "past",
-          "beyond_horizon"
-        ]
-      },
-      "DayCountDto": {
+      "BenefitCoverageDto": {
         "type": "object",
         "properties": {
-          "state": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DayState"
-              }
-            ]
+          "activityId": {
+            "type": "string"
           },
-          "freeCount": {
-            "type": "integer"
+          "minutesPerCard": {
+            "type": "number"
           }
         },
         "required": [
-          "state",
-          "freeCount"
+          "activityId",
+          "minutesPerCard"
         ]
       },
-      "BookingActivityDto": {
+      "BenefitProviderDto": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "name": {
             "type": "string"
           },
-          "slotMinutes": {
-            "type": "integer"
+          "mark": {
+            "type": "string"
           },
-          "offeredMinutes": {
-            "type": "array",
-            "items": {
-              "type": "integer"
-            }
-          },
-          "defaultMinutes": {
-            "type": "integer"
-          },
-          "defaultPickMode": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookingPickMode"
-              }
-            ]
-          },
-          "calendarModeEnabled": {
+          "enabled": {
             "type": "boolean"
           },
-          "timeSlotsModeEnabled": {
-            "type": "boolean"
-          },
-          "horizonDays": {
-            "type": "integer"
-          },
-          "resourceCount": {
-            "type": "integer"
-          },
-          "surfaces": {
+          "coverage": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CourtSurface"
+              "$ref": "#/components/schemas/BenefitCoverageDto"
             }
-          },
-          "today": {
-            "$ref": "#/components/schemas/DayCountDto"
           }
         },
         "required": [
           "id",
           "name",
-          "slotMinutes",
-          "offeredMinutes",
-          "defaultMinutes",
-          "defaultPickMode",
-          "calendarModeEnabled",
-          "timeSlotsModeEnabled",
-          "horizonDays",
-          "resourceCount",
-          "surfaces",
-          "today"
+          "mark",
+          "enabled",
+          "coverage"
+        ]
+      },
+      "BenefitActivityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "BenefitProvidersDto": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitProviderDto"
+            }
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitActivityDto"
+            }
+          },
+          "checkInOff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "activities",
+          "checkInOff"
+        ]
+      },
+      "CreateBenefitProviderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "mark": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3
+          }
+        },
+        "required": [
+          "name",
+          "mark"
         ]
       },
       "ErrorCode": {
@@ -9260,6 +9467,153 @@
           "statusCode",
           "code",
           "message"
+        ]
+      },
+      "UpdateBenefitProviderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "mark": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetCoverageDto": {
+        "type": "object",
+        "properties": {
+          "minutesPerCard": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 480
+          }
+        },
+        "required": [
+          "minutesPerCard"
+        ]
+      },
+      "BookingPickMode": {
+        "type": "string",
+        "enum": [
+          "calendar",
+          "time_slots"
+        ]
+      },
+      "CourtSurface": {
+        "type": "string",
+        "enum": [
+          "clay",
+          "carpet",
+          "concrete",
+          "hard",
+          "artificial_grass",
+          "wood",
+          "sand",
+          "other"
+        ]
+      },
+      "DayState": {
+        "type": "string",
+        "enum": [
+          "free",
+          "sold_out",
+          "closed",
+          "past",
+          "beyond_horizon"
+        ]
+      },
+      "DayCountDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayState"
+              }
+            ]
+          },
+          "freeCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "freeCount"
+        ]
+      },
+      "BookingActivityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "offeredMinutes": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "defaultMinutes": {
+            "type": "integer"
+          },
+          "defaultPickMode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingPickMode"
+              }
+            ]
+          },
+          "calendarModeEnabled": {
+            "type": "boolean"
+          },
+          "timeSlotsModeEnabled": {
+            "type": "boolean"
+          },
+          "horizonDays": {
+            "type": "integer"
+          },
+          "resourceCount": {
+            "type": "integer"
+          },
+          "surfaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourtSurface"
+            }
+          },
+          "today": {
+            "$ref": "#/components/schemas/DayCountDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slotMinutes",
+          "offeredMinutes",
+          "defaultMinutes",
+          "defaultPickMode",
+          "calendarModeEnabled",
+          "timeSlotsModeEnabled",
+          "horizonDays",
+          "resourceCount",
+          "surfaces",
+          "today"
         ]
       },
       "BookingDayCountDto": {
@@ -11101,12 +11455,16 @@
             "items": {
               "$ref": "#/components/schemas/KioskDto"
             }
+          },
+          "offBlockedByBenefit": {
+            "type": "boolean"
           }
         },
         "required": [
           "mode",
           "selfCheckIn",
-          "kiosks"
+          "kiosks",
+          "offBlockedByBenefit"
         ]
       },
       "BookingRulesDto": {

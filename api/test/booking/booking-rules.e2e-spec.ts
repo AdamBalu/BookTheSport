@@ -44,7 +44,7 @@ interface RulesBody {
 }
 
 /** The check-in settings every centre starts with (check-in design §3.1). */
-const DEFAULT_CHECK_IN = { mode: 'when_needed', selfCheckIn: false, kiosks: [] }
+const DEFAULT_CHECK_IN = { mode: 'when_needed', selfCheckIn: false, kiosks: [], offBlockedByBenefit: false }
 
 /** The court limit every centre starts with (§18.2): 4 courts, no group override. */
 const DEFAULT_COURT_LIMIT = { centre: 4, groups: [] }
@@ -188,6 +188,8 @@ describe('BookingRulesController', () => {
       })
       const centreId = JIH
       const others = { centreId, id: { not: basePolicyId } }
+      await tx.benefitCardUse.deleteMany({ where: { centreId } })
+      await tx.benefitProvider.updateMany({ where: { centreId }, data: { enabled: false } })
       await tx.booking.deleteMany({ where: { centreId } })
       await tx.order.deleteMany({ where: { centreId } })
       await tx.cancellationTier.deleteMany({ where: { centreId, policyId: { not: basePolicyId } } })
@@ -782,7 +784,12 @@ describe('BookingRulesController', () => {
 
       it('saves the mode and the toggle, audits only the changed fields and answers no-store', async () => {
         const res = await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: true }) }).expect(200)
-        expect(res.body.checkIn).toEqual({ mode: 'everyone', selfCheckIn: true, kiosks: [] })
+        expect(res.body.checkIn).toEqual({
+          mode: 'everyone',
+          selfCheckIn: true,
+          kiosks: [],
+          offBlockedByBenefit: false,
+        })
         expect(res.headers['cache-control']).toBe('no-store')
         const settings = await onJih((tx) => tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH } }))
         expect(settings).toEqual(
@@ -817,7 +824,12 @@ describe('BookingRulesController', () => {
         await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: true }) }).expect(200)
         await onJih((tx) => tx.auditLogEntry.deleteMany({ where: { centreId: JIH } }))
         const res = await call('put', { body: { ...DEFAULT_BODY, holdMinutes: 20 } }).expect(200)
-        expect(res.body.checkIn).toEqual({ mode: 'everyone', selfCheckIn: true, kiosks: [] })
+        expect(res.body.checkIn).toEqual({
+          mode: 'everyone',
+          selfCheckIn: true,
+          kiosks: [],
+          offBlockedByBenefit: false,
+        })
         expect((await auditEntries()).map((entry) => entry.newValues)).toEqual([{ holdMinutes: 20 }])
       })
 
@@ -864,10 +876,162 @@ describe('BookingRulesController', () => {
                 lastUsedAt: null,
               },
             ],
+            offBlockedByBenefit: false,
           })
         } finally {
           await onJih((tx) => tx.checkInKiosk.delete({ where: { id: kiosk.id } }))
         }
+      })
+
+      describe('against benefit cards (benefit-cards design §2.6)', () => {
+        const OFF = { mode: 'off', selfCheckIn: false }
+        const NEEDS_CHECK_IN = {
+          statusCode: 409,
+          code: 'BENEFIT_NEEDS_CHECK_IN',
+          message:
+            'Check-in cannot be turned off while a benefit card provider is enabled or a booking has unconfirmed cards.',
+        }
+
+        const multiSport = () =>
+          onJih((tx) => tx.benefitProvider.findFirstOrThrow({ where: { centreId: JIH, name: 'MultiSport' } }))
+
+        const enableMultiSport = async () => {
+          const { id } = await multiSport()
+          await onJih((tx) => tx.benefitProvider.update({ where: { id }, data: { enabled: true } }))
+        }
+
+        let hour = 0
+
+        /** A use of a new Squash booking in the given status, under the (disabled) MultiSport row. */
+        const useOn = async (status: BookingStatus, confirmed = false) => {
+          const provider = await multiSport()
+          hour += 1
+          await onJih(async (tx) => {
+            const order = await tx.order.create({
+              data: { centreId: JIH, customerProfileId: PEOPLE_IDS.jihCustomer, currency: 'CZK' },
+            })
+            const booking = await tx.booking.create({
+              data: {
+                centreId: JIH,
+                resourceId: CATALOGUE_IDS.resources.squashKurt4,
+                activityId: ACT.squash,
+                orderId: order.id,
+                bookerProfileId: PEOPLE_IDS.jihCustomer,
+                cancellationPolicyId: basePolicyId,
+                status,
+                source: 'online',
+                startsAt: new Date(Date.UTC(2027, 0, 5, hour)),
+                endsAt: new Date(Date.UTC(2027, 0, 5, hour + 1)),
+                qrToken: randomBytes(32).toString('base64url'),
+              },
+              select: { id: true },
+            })
+            await tx.benefitCardUse.create({
+              data: {
+                centreId: JIH,
+                bookingId: booking.id,
+                providerId: provider.id,
+                cardsDeclared: 2,
+                minutesPerCard: 30,
+                ...(confirmed
+                  ? { cardsUsed: 2, coveredMinutes: 60, coveredMinor: 30000, confirmedAt: new Date() }
+                  : {}),
+              },
+            })
+          })
+        }
+
+        const storedMode = async () =>
+          (
+            await onJih((tx) =>
+              tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH }, select: { checkInMode: true } }),
+            )
+          ).checkInMode
+
+        const expectRefused = async () => {
+          const read = await call('get').expect(200)
+          expect(read.body.checkIn.offBlockedByBenefit).toBe(true)
+          const res = await call('put', { body: withCheckIn(OFF) }).expect(409)
+          expect(res.body).toEqual(NEEDS_CHECK_IN)
+          expect(await storedMode()).toBe('when_needed')
+          expect(await auditEntries()).toEqual([])
+        }
+
+        const expectAllowed = async () => {
+          const read = await call('get').expect(200)
+          expect(read.body.checkIn.offBlockedByBenefit).toBe(false)
+          const res = await call('put', { body: withCheckIn(OFF) }).expect(200)
+          expect(res.body.checkIn).toEqual({ ...OFF, kiosks: [], offBlockedByBenefit: false })
+          expect(await storedMode()).toBe('off')
+        }
+
+        it('409 while a provider is enabled; nothing is written', async () => {
+          await enableMultiSport()
+          await expectRefused()
+        })
+
+        it('409 with a pending use on a disabled provider, on an unpaid and on a paid booking', async () => {
+          await useOn(BookingStatus.confirmed_unpaid)
+          await expectRefused()
+          await onJih((tx) => tx.benefitCardUse.deleteMany({ where: { centreId: JIH } }))
+          await useOn(BookingStatus.confirmed_paid)
+          await expectRefused()
+        })
+
+        it('off saves with every provider disabled and no pending use', async () => {
+          await expectAllowed()
+        })
+
+        it('off saves past a confirmed use and past a pending use of a booking no longer confirmed', async () => {
+          await useOn(BookingStatus.checked_in, true)
+          await onJih((tx) => tx.booking.updateMany({ where: { centreId: JIH }, data: { status: 'completed' } }))
+          await useOn(BookingStatus.no_show)
+          await expectAllowed()
+        })
+
+        it('a save that keeps the mode away from off is not refused, and the rules form saves as before', async () => {
+          await enableMultiSport()
+          const everyone = await call('put', { body: withCheckIn({ mode: 'everyone', selfCheckIn: false }) }).expect(
+            200,
+          )
+          expect(everyone.body.checkIn).toEqual({
+            mode: 'everyone',
+            selfCheckIn: false,
+            kiosks: [],
+            offBlockedByBenefit: true,
+          })
+          await call('put', { body: DEFAULT_BODY }).expect(200)
+        })
+
+        it('checks under the configuration lock, taken before the read', async () => {
+          await enableMultiSport()
+          const order: string[] = []
+          const lock = jest.spyOn(ConfigScope.prototype, 'lock').mockImplementation(() => {
+            order.push('lock')
+            return Promise.resolve()
+          })
+          const read = jest.spyOn(
+            BookingRulesService.prototype as unknown as { offBlockedByBenefit(): Promise<boolean> },
+            'offBlockedByBenefit',
+          )
+          read.mockImplementation(() => {
+            order.push('read')
+            return Promise.resolve(true)
+          })
+          try {
+            await call('put', { body: withCheckIn(OFF) }).expect(409)
+            expect(order).toEqual(['lock', 'read'])
+          } finally {
+            lock.mockRestore()
+            read.mockRestore()
+          }
+        })
+
+        it('reception reads the flag', async () => {
+          await enableMultiSport()
+          const read = await call('get', { identity: 'test-reception' }).expect(200)
+          expect(read.body.checkIn.offBlockedByBenefit).toBe(true)
+        })
       })
 
       it('reception reads the settings, and may not save them', async () => {

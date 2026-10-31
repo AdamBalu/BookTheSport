@@ -36,6 +36,9 @@ type AuditedEntity =
   | 'SupportGrant'
   // check-in (design §5.5): who paired and when it was revoked, never the token or its hash.
   | 'CheckInKiosk'
+  // benefit-cards (design §5.1): provider fields and minutes per card, no personal data.
+  | 'BenefitProvider'
+  | 'BenefitCoverage'
 
 type AuditValues = Record<string, unknown>
 

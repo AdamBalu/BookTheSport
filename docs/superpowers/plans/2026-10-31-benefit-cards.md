@@ -91,6 +91,10 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T1: none of the three benefit models is in `SOFT_DELETE_MODELS`. A provider is turned off, never deleted (Choice 76); coverage is deleted on a null value, with old and new in the audit log (§5.1); a use declared 0 is hard-deleted on undo, and the booking event keeps what happened (§2.5). Later tasks use `.delete`, not `softDelete`.
 - T1: `CoverageCourt.bookingId` and `CourtCoverage.bookingId` are `string | null`: `POST /booking/price` has no booking yet (§4.2), while §5.2 names `bookingId`. Null only while priced; T3's `buildCoverageCourts` decides.
 - T1: migration `20261031110000_benefit_cards` has a hand-set timestamp. This machine's clock read about 02:00, before the hand-set `20261031090000_check_in` and `20261031100000_notifications`, and a generated name would have sorted before them.
+- T2: `BenefitProviderDto.coverage` lists live activities only, in their sort order, matching `activities`. An archived activity's row stays and comes back with its restore. A coverage PUT on an archived activity is 409 on null too, as §4.2 reads: the screen has no row to clear it from.
+- T2: the limit of 20 counts every provider, enabled or not: a provider is never deleted (Choice 76), so a centre at the limit cannot free a place. §4.2 says "per centre" and no more.
+- T2: the rules save checks whenever the body's `checkIn.mode` is `off`, not only on a change. A save without `checkIn` skips the check, since it cannot turn check-in off.
+- T2: `checkIn.offBlockedByBenefit` is on the GET for reception too (the read is reception's), at most two more reads per `GET /booking/rules`.
 
 ### Deviations
 
@@ -98,6 +102,8 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T1: beyond §11's file list, `platform-centres.service.ts` and `prisma/seed/booking.seed.ts` write the new `defaultBookingRows.benefitProvider`, and `test/platform/centres.e2e-spec.ts` asserts it. Without them a new centre, or a seeded fresh database, has no MultiSport row (§3.2).
 - T1: `PayLaterReasonEnum.BENEFIT_CARD` (§3.1) is left to T3, which owns `pay-later.ts` and is its first user.
 - T1: the root `.gitignore`'s `coverage/` hid `src/benefit-cards/coverage/`, so the foundations commit left `card-coverage.ts` out and main did not compile until the fix right after it. `.gitignore` now un-ignores that one folder. jscpd's frozen `**/coverage/**` ignore still skips it; that is not changed, since a frozen option needs an ADR, and the file is small and pure. Staging by directory hides this: check the staged list against the files you wrote.
+- T2: `src/benefit-cards/config.ts` holds only the providers' constants of §4. knip refuses unused exports, so T5 adds `BENEFIT_REPORT_*` and `VISITS_CSV_PATH` with its controller.
+- T2: `BenefitProvidersMapper` has `toListDto` beside §4.2's `toDto`, plus the create and patch methods of the house vocabulary.
 
 ### Tradeoffs
 

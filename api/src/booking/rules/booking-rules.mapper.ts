@@ -41,6 +41,7 @@ export interface BookingRulesExtra {
   courtLimitGroups: { id: string; maxCourtsAtOnce: number }[]
   /** The live kiosks, newest first. */
   kiosks: KioskDto[]
+  offBlockedByBenefit: boolean
 }
 
 interface PolicyCreateExtra {
@@ -156,6 +157,7 @@ export class BookingRulesMapper {
         mode: CHECK_IN_MODES[settings.checkInMode],
         selfCheckIn: settings.selfCheckInEnabled,
         kiosks: extra.kiosks,
+        offBlockedByBenefit: extra.offBlockedByBenefit,
       },
       reminderLeadHours: settings.reminderLeadHours,
     }
