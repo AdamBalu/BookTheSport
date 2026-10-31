@@ -1,5 +1,7 @@
 import Joi from 'joi'
 
+import { cidrListHasLoopback, isCidrList } from '../utils/cidr.utils'
+
 const DOMAIN_LABEL = '[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
 const DOMAIN_NAME = String.raw`${DOMAIN_LABEL}(\.${DOMAIN_LABEL})*`
 /** A comma list of lower-case domain names, checked label by label. */
@@ -37,6 +39,13 @@ const MAP_TILE_URL_TEMPLATE = /^https?:\/\/(?=\S*\{z\})(?=\S*\{x\})(?=\S*\{y\})\
 
 /** keycloak/realm-export.json's dev secret of `bookthesport-api-admin`. */
 const DEV_ADMIN_CLIENT_SECRET = 'bookthesport-api-admin-dev-secret'
+
+/** The only gateway stage and production talk to (payments design §2.8). */
+const OFFICIAL_COMGATE_API_URL = 'https://payments.comgate.cz/v2.0'
+/** Any http(s) host serving the same `/v2.0/…` paths: the local simulator in dev and test. */
+const COMGATE_API_URL = /^https?:\/\/[^\s/]+\/v2\.0$/
+/** payments.comgate.cz/ips-v4, read 2026-10-31. The daily check logs when it changes (payments design §5.2). */
+const PUBLISHED_COMGATE_NOTIFY_IPS = '89.185.236.55/32,93.185.101.155/32'
 
 /** Dev and test fall back to the local mail catcher; stage and production must name theirs. */
 const requiredWhenDeployed = (schema: Joi.Schema, devDefault: string | number) =>
@@ -189,4 +198,20 @@ export const ConfigSchema = Joi.object({
   SMTP_PASSWORD: Joi.string().empty(''),
   // The platform's one sending address; the centre's name is its display name (design §2.5).
   MAIL_FROM_ADDRESS: requiredWhenDeployed(Joi.string().email({ tlds: false }), 'no-reply@bookthesport.test'),
+
+  // Payments design §2.9: the one difference between the simulator and the real gateway, on the adapter's side.
+  COMGATE_API_URL: Joi.string()
+    .pattern(COMGATE_API_URL, 'http(s) URL ending in /v2.0')
+    .default(OFFICIAL_COMGATE_API_URL)
+    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.valid(OFFICIAL_COMGATE_API_URL) }),
+  // Where a notification may come from (CIDR list). Loopback is the local simulator's, and never allowed when deployed.
+  COMGATE_NOTIFY_IPS: Joi.string()
+    .custom((value: string, helpers) => (isCidrList(value) ? value : helpers.error('any.invalid')))
+    .default(PUBLISHED_COMGATE_NOTIFY_IPS)
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.string().custom((value: string, helpers) =>
+        cidrListHasLoopback(value) ? helpers.error('any.invalid') : value,
+      ),
+    }),
 })

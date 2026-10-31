@@ -1,6 +1,7 @@
 import { http, passthrough } from 'msw'
 import { setupServer } from 'msw/node'
 
+import { comgateHandlers } from './fake-comgate/comgate.mock'
 import { keycloakAdminHandlers } from './keycloak-admin.mock'
 import { mapTilesHandlers } from './map-tiles.mock'
 
@@ -10,5 +11,6 @@ export const server = setupServer(
   // ...every xxxHandlers array (one test/mocks/<name>.mock.ts per integrated service)
   ...keycloakAdminHandlers,
   ...mapTilesHandlers,
+  ...comgateHandlers,
   passThroughHandler, // ALWAYS last
 )

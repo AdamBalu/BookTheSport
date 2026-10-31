@@ -67,6 +67,13 @@ export interface SnapshotStoreConfigData {
   retentionDays: number
 }
 
+export interface ComgateConfigData {
+  /** Without a trailing slash, ending in `/v2.0`. */
+  apiUrl: string
+  /** A CIDR list, comma separated. */
+  notifyIps: string
+}
+
 export interface MapTilesConfigData {
   /** With `{z}`, `{x}` and `{y}` placeholders. */
   urlTemplate: string
@@ -200,6 +207,13 @@ export class AppConfigService {
       encryptionKey: Buffer.from(this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY'), 'base64'),
       encryptionKeyId: this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY_ID'),
       retentionDays: this.configService.getOrThrow<number>('SNAPSHOT_RETENTION_DAYS'),
+    }
+  }
+
+  get comgate(): ComgateConfigData {
+    return {
+      apiUrl: this.configService.getOrThrow<string>('COMGATE_API_URL'),
+      notifyIps: this.configService.getOrThrow<string>('COMGATE_NOTIFY_IPS'),
     }
   }
 

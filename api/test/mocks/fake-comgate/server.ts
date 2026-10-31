@@ -1,0 +1,359 @@
+import { createServer, IncomingMessage, request as httpRequest, Server, ServerResponse } from 'node:http'
+import { AddressInfo } from 'node:net'
+
+import { FakeComgateState, FakePayment, FakeRefundOutcome } from './state'
+
+/**
+ * `npm run fake:comgate`: the simulator as a real HTTP server on loopback, for real-runtime evidence and Playwright.
+ * Never deployed: Joi keeps COMGATE_API_URL official in stage and production.
+ *
+ * - `/v2.0/…`: the documented REST subset (state.ts).
+ * - `GET /pay/:transId`: a plain payment page, "Zaplatit" and "Zrušit". It posts to `/pay/:transId/paid|cancelled`.
+ * - `/__control/…`: the scenarios a real gateway can't be told to play. See `control`.
+ */
+
+const DEFAULT_PORT = 8091
+const DEFAULT_NOTIFY_URL = 'http://127.0.0.1:8080/api/payments/comgate/notify'
+const LOOPBACK = '127.0.0.1'
+const EXPIRY_SWEEP_MS = 5_000
+/** Comgate retries up to 1000 times. Five, two seconds apart, shows the behaviour without flooding a dev api. */
+const PUSH_ATTEMPTS = 5
+const PUSH_RETRY_MS = 2_000
+const MAX_BODY_BYTES = 64 * 1024
+
+interface PushPlan {
+  times: number
+  delayMs: number
+  drop: boolean
+  form: boolean
+}
+
+interface PushAttempt {
+  transId: string
+  status: string
+  attempt: number
+  format: 'json' | 'form'
+  /** Null when the api could not be reached. */
+  httpStatus: number | null
+}
+
+export interface FakeComgateOptions {
+  port: number
+  notifyUrl: string
+}
+
+export interface RunningFakeComgate {
+  port: number
+  state: FakeComgateState
+  pushes: PushAttempt[]
+  /** Settles when every push in flight has finished. */
+  settled: () => Promise<void>
+  close: () => Promise<void>
+}
+
+const NORMAL_PUSH: PushPlan = { times: 1, delayMs: 0, drop: false, form: false }
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${String(char.charCodeAt(0))};`)
+
+const readBody = async (req: IncomingMessage): Promise<string> => {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length
+    if (size > MAX_BODY_BYTES) throw new Error('Body too large.')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+const parseJson = (text: string): unknown => {
+  try {
+    return text === '' ? undefined : (JSON.parse(text) as unknown)
+  } catch {
+    return undefined
+  }
+}
+
+const sendJson = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(body === null ? undefined : JSON.stringify(body))
+}
+
+const sendHtml = (res: ServerResponse, status: number, html: string) => {
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' })
+  res.end(
+    `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Fake Comgate</title></head><body>${html}</body></html>`,
+  )
+}
+
+const paymentPage = (payment: FakePayment) =>
+  `<h1>Fake Comgate</h1><p>${escapeHtml(payment.label)}: ${String(payment.price / 100)} ${escapeHtml(payment.curr)}</p>` +
+  (payment.test ? '<p>Testovací platba</p>' : '') +
+  `<form method="post" action="/pay/${payment.transId}/paid"><button type="submit">Zaplatit</button></form>` +
+  `<form method="post" action="/pay/${payment.transId}/cancelled"><button type="submit">Zrušit</button></form>`
+
+/** Posts to loopback with the centre's `Host`: node can't resolve `jih.localhost` everywhere (design §13.18). */
+const postNotification = (notifyUrl: string, host: string | null, payload: string, form: boolean) =>
+  new Promise<number | null>((resolve) => {
+    const url = new URL(notifyUrl)
+    const req = httpRequest(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: `${url.pathname}${url.search}`,
+        method: 'POST',
+        headers: {
+          'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          ...(host === null ? {} : { Host: host }),
+        },
+      },
+      (res) => {
+        res.resume()
+        res.on('end', () => {
+          resolve(res.statusCode ?? null)
+        })
+      },
+    )
+    req.on('error', () => {
+      resolve(null)
+    })
+    req.end(payload)
+  })
+
+export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions): Promise<RunningFakeComgate> => {
+  let origin = `http://${LOOPBACK}:${String(port)}`
+  const pushes: PushAttempt[] = []
+  const inFlight = new Set<Promise<void>>()
+  let nextPush: PushPlan = NORMAL_PUSH
+  let stopped = false
+
+  const state = new FakeComgateState(origin)
+
+  const deliverOnce = async (payment: FakePayment, form: boolean) => {
+    const fields = state.notificationOf(payment)
+    const payload = form ? new URLSearchParams(fields).toString() : JSON.stringify(fields)
+    const host = payment.urlPaid === null ? null : new URL(payment.urlPaid).host
+    for (let attempt = 1; attempt <= PUSH_ATTEMPTS && !stopped; attempt++) {
+      const httpStatus = await postNotification(notifyUrl, host, payload, form)
+      pushes.push({
+        transId: payment.transId,
+        status: payment.status,
+        attempt,
+        format: form ? 'form' : 'json',
+        httpStatus,
+      })
+      if (httpStatus !== null && httpStatus >= 200 && httpStatus < 300) return
+      if (attempt < PUSH_ATTEMPTS) await wait(PUSH_RETRY_MS)
+    }
+  }
+
+  const track = (work: Promise<void>) => {
+    inFlight.add(work)
+    void work.finally(() => inFlight.delete(work))
+  }
+
+  /** The deliveries of one final state, per the plan the scenario set. */
+  const push = (payment: FakePayment, plan: PushPlan) => {
+    if (plan.drop) return
+    track(
+      (async () => {
+        if (plan.delayMs > 0) await wait(plan.delayMs)
+        for (let delivery = 0; delivery < plan.times; delivery++) await deliverOnce(payment, plan.form)
+      })(),
+    )
+  }
+
+  const pushNext = (payment: FakePayment) => {
+    const plan = nextPush
+    nextPush = NORMAL_PUSH
+    push(payment, plan)
+  }
+
+  /**
+   * - `POST /__control/next-push?drop=true|times=2|delayMs=5000|format=form`: how the next push behaves.
+   * - `POST /__control/notify/:transId?times=2&format=form`: push the current final state again, now.
+   * - `POST /__control/next-refund?mode=unknown|1402`, `POST /__control/next-create?mode=500`.
+   * - `POST /__control/pay/:transId` (also late money on a cancelled payment), `POST /__control/expire/:transId`.
+   * - `POST /__control/accounts?merchant=&secret=`: add a merchant or rotate its secret.
+   * - `GET /__control/payments[/:transId]`, with refunds and the pushes attempted. `POST /__control/reset`.
+   */
+  const control = (req: IncomingMessage, res: ServerResponse, url: URL): void => {
+    const [, , action, transId] = url.pathname.split('/')
+    const query = url.searchParams
+    const planOf = (): PushPlan => ({
+      times: Number(query.get('times') ?? 1),
+      delayMs: Number(query.get('delayMs') ?? 0),
+      drop: query.get('drop') === 'true',
+      form: query.get('format') === 'form',
+    })
+    const ok = () => {
+      sendJson(res, 200, { ok: true })
+    }
+    const payment = transId === undefined ? undefined : state.payments.get(transId)
+    const key = `${req.method ?? ''} ${action ?? ''}`
+    if (key === 'GET payments') {
+      const view = (one: FakePayment) => ({
+        ...one,
+        pushes: pushes.filter((attempt) => attempt.transId === one.transId),
+      })
+      if (transId === undefined) {
+        sendJson(res, 200, [...state.payments.values()].map(view))
+      } else if (payment) {
+        sendJson(res, 200, view(payment))
+      } else {
+        sendJson(res, 404, { error: 'No such payment.' })
+      }
+      return
+    }
+    if (key === 'POST next-push') {
+      nextPush = planOf()
+      ok()
+      return
+    }
+    if (key === 'POST next-create') {
+      state.failNextCreate()
+      ok()
+      return
+    }
+    if (key === 'POST next-refund') {
+      state.answerNextRefund((query.get('mode') ?? 'unknown') as FakeRefundOutcome)
+      ok()
+      return
+    }
+    if (key === 'POST accounts') {
+      state.setAccount(query.get('merchant') ?? '', query.get('secret') ?? '')
+      ok()
+      return
+    }
+    if (key === 'POST reset') {
+      state.reset()
+      pushes.length = 0
+      nextPush = NORMAL_PUSH
+      ok()
+      return
+    }
+    if (!payment) {
+      sendJson(res, 404, { error: 'No such payment or action.' })
+      return
+    }
+    if (key === 'POST notify') {
+      if (payment.status === 'PENDING') {
+        sendJson(res, 409, { error: 'Only a final state is pushed.' })
+        return
+      }
+      push(payment, planOf())
+      ok()
+      return
+    }
+    if (key === 'POST pay' && (state.pay(transId ?? '') ?? state.payLate(transId ?? ''))) {
+      pushNext(payment)
+      ok()
+      return
+    }
+    if (key === 'POST expire' && state.cancelByPayer(transId ?? '')) {
+      pushNext(payment)
+      ok()
+      return
+    }
+    sendJson(res, 409, { error: `Not possible in ${payment.status}.` })
+  }
+
+  /** The page: `GET /pay/:transId`, and its two buttons. A push first, then back to the shop, as the real gateway does. */
+  const page = (req: IncomingMessage, res: ServerResponse, url: URL): void => {
+    const [, , transId, outcome] = url.pathname.split('/')
+    const payment = state.payments.get(transId ?? '')
+    if (!payment) {
+      sendHtml(res, 404, '<p>Platba neexistuje.</p>')
+      return
+    }
+    if (req.method === 'GET') {
+      sendHtml(res, 200, payment.status === 'PENDING' ? paymentPage(payment) : `<p>${payment.status}</p>`)
+      return
+    }
+    const settled = outcome === 'paid' ? state.pay(transId ?? '') : state.cancelByPayer(transId ?? '')
+    if (!settled) {
+      sendHtml(res, 409, `<p>${payment.status}</p>`)
+      return
+    }
+    pushNext(payment)
+    const returnUrl = state.returnUrlOf(payment)
+    if (returnUrl === null) {
+      sendHtml(res, 200, `<p>${payment.status}</p>`)
+      return
+    }
+    res.writeHead(303, { Location: returnUrl })
+    res.end()
+  }
+
+  const route = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const url = new URL(req.url ?? '/', origin)
+    if (url.pathname.startsWith('/__control/')) {
+      control(req, res, url)
+    } else if (url.pathname.startsWith('/pay/')) {
+      page(req, res, url)
+    } else {
+      const { status, body } = state.handle({
+        method: req.method ?? 'GET',
+        path: url.pathname,
+        authorization: req.headers.authorization ?? null,
+        body: parseJson(await readBody(req)),
+      })
+      sendJson(res, status, body)
+    }
+  }
+
+  const server: Server = createServer((req, res) => {
+    route(req, res).catch((err: unknown) => {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) })
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(port, LOOPBACK, resolve))
+  const boundPort = (server.address() as AddressInfo).port
+  // Known only now when listening on an ephemeral port.
+  origin = `http://${LOOPBACK}:${String(boundPort)}`
+  state.pageOrigin = origin
+
+  const sweep = setInterval(() => {
+    for (const payment of state.takeExpired()) pushNext(payment)
+  }, EXPIRY_SWEEP_MS)
+  sweep.unref()
+
+  return {
+    port: boundPort,
+    state,
+    pushes,
+    settled: async () => {
+      while (inFlight.size > 0) await Promise.all(inFlight)
+    },
+    close: async () => {
+      stopped = true
+      clearInterval(sweep)
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => {
+          if (err) reject(err)
+          else resolve()
+        })
+        server.closeAllConnections()
+      })
+    },
+  }
+}
+
+if (require.main === module) {
+  const port = Number(process.env.FAKE_COMGATE_PORT ?? DEFAULT_PORT)
+  const notifyUrl = process.env.FAKE_COMGATE_NOTIFY_URL ?? DEFAULT_NOTIFY_URL
+  startFakeComgate({ port, notifyUrl })
+    .then(({ port: bound }) => {
+      process.stdout.write(`Fake Comgate on http://${LOOPBACK}:${String(bound)}/v2.0, pushing to ${notifyUrl}\n`)
+    })
+    .catch((err: unknown) => {
+      process.stderr.write(`Fake Comgate failed: ${err instanceof Error ? err.message : String(err)}\n`)
+      process.exitCode = 1
+    })
+}

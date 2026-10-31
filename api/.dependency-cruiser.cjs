@@ -409,6 +409,35 @@ module.exports = {
       },
     },
     {
+      name: 'comgate-behind-port',
+      comment:
+        'payments design §8: everything Comgate-specific stays behind the gateway port; only the modules that bind the port may name the adapter.',
+      severity: 'error',
+      from: {
+        path: '^src/(?!apis/comgate/|payments/payments\\.module\\.ts$|payments/cron/payments-cron\\.module\\.ts$)',
+      },
+      to: { path: '^src/apis/comgate/' },
+    },
+    {
+      name: 'payments-not-from-domain',
+      comment:
+        'payments design §8: domain modules never reach the payments module; it calls them. The notifications cron module lists the mail source as its class file only (notifications §7.1).',
+      severity: 'error',
+      from: {
+        path: '^src/(sales|booking|benefit-cards|customer|customer-desk|notifications)/',
+        pathNot: '^src/notifications/cron/notifications-cron\\.module\\.ts$',
+      },
+      to: { path: '^src/payments/' },
+    },
+    {
+      name: 'fake-comgate-test-only',
+      comment:
+        'payments plan P6: the simulator is never deployed and src/ holds no fake-aware branch. COMGATE_API_URL is the only switch.',
+      severity: 'error',
+      from: { path: '^src/' },
+      to: { path: '^test/mocks/fake-comgate/' },
+    },
+    {
       name: 'audit-log-read-side-private',
       comment:
         'centre administration design §8: the read side of the audit log is reachable only through its module, from AppModule; every domain writes through AuditModule.',
