@@ -891,7 +891,10 @@ export function bookingRows(
   }
 }
 
-/** Every seeded centre has its booking settings and a current cancellation policy (`defaultBookingRows`) when missing. */
+/**
+ * Every seeded centre has its booking settings, a current cancellation policy and the disabled MultiSport provider
+ * (`defaultBookingRows`) when missing.
+ */
 export async function seedDefaultBookingRules(client: ExtendedPrismaClient): Promise<void> {
   for (const centreId of Object.values(CENTRE_IDS)) {
     await client.$transaction(async (tx) => {
@@ -901,6 +904,8 @@ export async function seedDefaultBookingRules(client: ExtendedPrismaClient): Pro
         await tx.centreSettings.create({ data: rows.settings })
       if ((await tx.cancellationPolicy.count({ where: { centreId, archivedAt: null } })) === 0)
         await tx.cancellationPolicy.create({ data: rows.policy })
+      if ((await tx.benefitProvider.count({ where: { centreId } })) === 0)
+        await tx.benefitProvider.create({ data: rows.benefitProvider })
     })
   }
 }

@@ -392,6 +392,14 @@ describe('PlatformCentresController', () => {
           tiers: [{ beforeStart: null, beforeStartUnit: null, feeKind: 'percent', feeValue: 0, noShow: true }],
         },
       ])
+      // Benefit-cards design §3.2: a new centre and a migrated one match, one disabled MultiSport row and no coverage.
+      const providers = await db.benefitProvider.findMany({
+        where: { centreId },
+        select: { name: true, mark: true, enabled: true, updatedBy: true, coverage: { select: { id: true } } },
+      })
+      expect(providers).toEqual([
+        { name: 'MultiSport', mark: 'MS', enabled: false, updatedBy: platformAdminId, coverage: [] },
+      ])
     })
 
     it('registers the custom domain too (lower-cased) and links the invitation there', async () => {

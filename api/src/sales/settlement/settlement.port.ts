@@ -86,4 +86,19 @@ export interface Settlement {
     tx: TenantTx,
     e: { orderId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },
   ): Promise<void>
+  /**
+   * Cards confirmed at check-in (benefit-cards design §5.4, §7.1). Posting contract for the ledger binding: posts
+   * `benefit_settlement`, Dr `benefit_provider` (the provider's account) / Cr `order`, for `coveredMinor` against the
+   * charge part. `owedPastDue` must not count the charge part of a booking with an unconfirmed use: an ended, unverified
+   * benefit booking is the desk's to resolve, not the customer's debt.
+   */
+  benefitCardsConfirmed(
+    tx: TenantTx,
+    e: { orderId: string; bookingId: string; providerId: string; coveredMinor: number },
+  ): Promise<void>
+  /** The same check-in was undone: the ledger binding reverses `benefitCardsConfirmed`'s posting. */
+  benefitCardsUndone(
+    tx: TenantTx,
+    e: { orderId: string; bookingId: string; providerId: string; coveredMinor: number },
+  ): Promise<void>
 }

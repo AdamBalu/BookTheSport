@@ -142,6 +142,7 @@ export class PlatformCentresService {
         const booking = defaultBookingRows(created.id, actorId)
         await tx.centreSettings.create({ data: booking.settings })
         await tx.cancellationPolicy.create({ data: booking.policy })
+        await tx.benefitProvider.create({ data: booking.benefitProvider })
         await this.audit.recordPlatform(
           tx,
           { entityType: 'Centre', entityId: created.id, oldValues: null, newValues: auditedCentre(created) },

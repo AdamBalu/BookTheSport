@@ -15,6 +15,9 @@ import { constraintAssertions, expectTenantIsolation } from '../utils/constraint
 const JIH = CENTRE_IDS.jih
 const SEVER = CENTRE_IDS.sever
 const BOOKING_TABLES = [
+  'benefit_card_use',
+  'benefit_coverage',
+  'benefit_provider',
   'booking',
   'booking_cancellation_policy',
   'booking_cancellation_tier',
@@ -47,7 +50,7 @@ type BookingOverrides = Partial<Prisma.BookingUncheckedCreateInput>
  * trigger and the append-only grants reject one violating write by name, as the test owner inside `app.centre_id`. The
  * test owner is a superuser (PGlite's, and the dev cluster's under test:e2e:pg), which bypasses even FORCE RLS, so its
  * reads filter `centreId` explicitly; `app.centre_id` is set the way a non-superuser owner (the seed's) needs it. The
- * thirteen tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and the composite FKs are the tenancy
+ * sixteen tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and the composite FKs are the tenancy
  * invariants spec's job; the default rules of a new centre are the platform spec's.
  */
 describe('Booking constraints (customer-booking)', () => {
@@ -140,7 +143,72 @@ describe('Booking constraints (customer-booking)', () => {
     })
   }
 
+  /** jih's MultiSport row, the provider of the benefit rows below. */
+  const multiSport = async (tx: OwnerTx): Promise<string> =>
+    (await tx.benefitProvider.findFirstOrThrow({ where: { centreId: JIH, name: 'MultiSport' }, select: { id: true } }))
+      .id
+  /** A pending use of a new booking on the given day of January, overridable. */
+  const benefitUse = async (
+    tx: OwnerTx,
+    day: number,
+    overrides: Partial<Prisma.BenefitCardUseUncheckedCreateInput> = {},
+  ) => {
+    const { id: bookingId } = await booking(tx, { startsAt: at(day, 10), endsAt: at(day, 11) })
+    return tx.benefitCardUse.create({
+      data: {
+        centreId: JIH,
+        bookingId,
+        providerId: await multiSport(tx),
+        cardsDeclared: 2,
+        minutesPerCard: 30,
+        ...overrides,
+      },
+      select: { id: true, bookingId: true },
+    })
+  }
+
   describe('CHECK constraints', () => {
+    it('benefit_provider_mark: 1 to 3 characters', async () => {
+      const provider = (name: string, mark: string) => (tx: OwnerTx) =>
+        tx.benefitProvider.create({ data: { centreId: JIH, name, mark } })
+      await expectRejected(provider('Bez značky', ''), 'benefit_provider_mark')
+      await expectRejected(provider('Dlouhá značka', 'ABCD'), 'benefit_provider_mark')
+      await inJih(provider('Značka', 'ABC'))
+    })
+
+    it('benefit_coverage_minutes: 1 to 480 minutes per card', async () => {
+      const coverage = (activityId: string, minutesPerCard: number) => async (tx: OwnerTx) =>
+        tx.benefitCoverage.create({
+          data: { centreId: JIH, providerId: await multiSport(tx), activityId, minutesPerCard },
+        })
+      await expectRejected(coverage(SQUASH, 0), 'benefit_coverage_minutes')
+      await expectRejected(coverage(SQUASH, 481), 'benefit_coverage_minutes')
+      await inJih(coverage(SQUASH, 480))
+    })
+
+    it('benefit_card_use_amounts: nothing negative, the snapshot in range', async () => {
+      const amounts = 'benefit_card_use_amounts'
+      const confirmed = { coveredMinutes: 30, coveredMinor: 15_000, cardsUsed: 1, confirmedAt: at(20, 10) }
+      for (const [day, overrides] of [
+        [20, { cardsDeclared: -1 }],
+        [20, { minutesPerCard: 0 }],
+        [20, { minutesPerCard: 481 }],
+        [20, { ...confirmed, cardsUsed: -1 }],
+        [20, { ...confirmed, coveredMinutes: -1 }],
+        [20, { ...confirmed, coveredMinor: -1 }],
+      ] as const)
+        await expectRejected((tx) => benefitUse(tx, day, overrides), amounts)
+      await inJih((tx) => benefitUse(tx, 20, { ...confirmed, cardsUsed: 0, coveredMinutes: 0, coveredMinor: 0 }))
+    })
+
+    it('benefit_card_use_confirmed: the confirmation is all set or all null', async () => {
+      const whole = 'benefit_card_use_confirmed'
+      const confirmed = { cardsUsed: 1, coveredMinutes: 30, coveredMinor: 15_000, confirmedAt: at(21, 10) }
+      for (const missing of ['cardsUsed', 'coveredMinutes', 'coveredMinor', 'confirmedAt'] as const)
+        await expectRejected((tx) => benefitUse(tx, 21, { ...confirmed, [missing]: null }), whole)
+      await inJih((tx) => benefitUse(tx, 21, confirmed))
+    })
+
     it('booking_window: starts before it ends', async () => {
       await expectRejected((tx) => booking(tx, { startsAt: at(3, 10), endsAt: at(3, 10) }), 'booking_window')
       await expectRejected((tx) => booking(tx, { startsAt: at(3, 11), endsAt: at(3, 10) }), 'booking_window')
@@ -404,6 +472,54 @@ describe('Booking constraints (customer-booking)', () => {
         (tx) => kiosk(tx, tokenHash),
         ['centre_id', 'token_hash'],
         'checkin_kiosk_centre_id_token_hash_key',
+      )
+    })
+
+    it('benefit_provider_name: a name is unique per centre, whatever its case; free again when deleted', async () => {
+      const provider = (name: string) => (tx: OwnerTx) =>
+        tx.benefitProvider.create({ data: { centreId: JIH, name, mark: 'X' } })
+      await expectUniqueViolation(provider('multisport'), ['centre_id'], 'benefit_provider_name')
+      const { id } = await inJih((tx) =>
+        tx.benefitProvider.create({ data: { centreId: JIH, name: 'Benefit Plus', mark: 'BP' }, select: { id: true } }),
+      )
+      await expectUniqueViolation(provider('BENEFIT PLUS'), ['centre_id'], 'benefit_provider_name')
+      await inJih((tx) => tx.benefitProvider.update({ where: { id }, data: { deletedAt: at(1, 0) } }))
+      await inJih(provider('Benefit Plus'))
+    })
+
+    it('benefit_coverage_centre_id_provider_id_activity_id_key: one row per provider and activity', async () => {
+      const row = async (tx: OwnerTx) =>
+        tx.benefitCoverage.create({
+          data: {
+            centreId: JIH,
+            providerId: await multiSport(tx),
+            activityId: CATALOGUE_IDS.activities.padel,
+            minutesPerCard: 15,
+          },
+        })
+      await inJih(row)
+      await expectUniqueViolation(
+        row,
+        ['centre_id', 'provider_id', 'activity_id'],
+        'benefit_coverage_centre_id_provider_id_activity_id_key',
+      )
+    })
+
+    it('benefit_card_use_centre_id_booking_id_key: one use per booking', async () => {
+      const { bookingId } = await inJih((tx) => benefitUse(tx, 22))
+      await expectUniqueViolation(
+        async (tx) =>
+          tx.benefitCardUse.create({
+            data: {
+              centreId: JIH,
+              bookingId,
+              providerId: await multiSport(tx),
+              cardsDeclared: 1,
+              minutesPerCard: 30,
+            },
+          }),
+        ['centre_id', 'booking_id'],
+        'benefit_card_use_centre_id_booking_id_key',
       )
     })
 
@@ -683,6 +799,15 @@ describe('Booking constraints (customer-booking)', () => {
             dueAt: at(14, 11),
           },
         })
+        const providerId = await multiSport(tx)
+        await tx.benefitCoverage.upsert({
+          where: { centreId_providerId_activityId: { centreId: JIH, providerId, activityId: SQUASH } },
+          create: { centreId: JIH, providerId, activityId: SQUASH, minutesPerCard: 30 },
+          update: {},
+        })
+        await tx.benefitCardUse.create({
+          data: { centreId: JIH, bookingId: created.id, providerId, cardsDeclared: 2, minutesPerCard: 30 },
+        })
       })
       // A sever row in every table, so "only its own" is a real check.
       await inCentre(db, SEVER, async (tx) => {
@@ -694,7 +819,7 @@ describe('Booking constraints (customer-booking)', () => {
           data: { centreId: SEVER, customerProfileId: severProfile.id, currency: 'EUR' },
           select: { id: true },
         })
-        await tx.booking.create({
+        const severBooking = await tx.booking.create({
           data: {
             centreId: SEVER,
             resourceId: SEVER_COURT,
@@ -708,6 +833,14 @@ describe('Booking constraints (customer-booking)', () => {
             endsAt: at(14, 11),
             qrToken: token(),
           },
+          select: { id: true },
+        })
+        const { id: providerId } = await tx.benefitProvider.findFirstOrThrow({ where, select: { id: true } })
+        await tx.benefitCoverage.create({
+          data: { centreId: SEVER, providerId, activityId: SEVER_TENNIS, minutesPerCard: 30 },
+        })
+        await tx.benefitCardUse.create({
+          data: { centreId: SEVER, bookingId: severBooking.id, providerId, cardsDeclared: 1, minutesPerCard: 30 },
         })
         const staff = await tx.staffMember.findFirstOrThrow({ where, select: { id: true } })
         const person = await tx.person.findFirstOrThrow({

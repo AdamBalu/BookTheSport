@@ -103,6 +103,9 @@ model Centre {
   supportGrants        SupportGrant[]
   attendances          Attendance[]
   checkInKiosks        CheckInKiosk[]
+  benefitProviders     BenefitProvider[]
+  benefitCoverages     BenefitCoverage[]
+  benefitCardUses      BenefitCardUse[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -423,6 +426,7 @@ model StaffMember {
   supportGrants    SupportGrant[]
   attendances      Attendance[]
   pairedKiosks     CheckInKiosk[]
+  benefitCardUses  BenefitCardUse[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -738,6 +742,7 @@ model Activity {
   priceLists           PriceList[]
   bookings             Booking[]
   watches              BookingWatch[]
+  benefitCoverages     BenefitCoverage[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1518,6 +1523,7 @@ model Booking {
   events               BookingEvent[]
   orderLines           OrderLine[]
   attendances          Attendance[]
+  benefitCardUse       BenefitCardUse?
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1665,6 +1671,88 @@ model CheckInKiosk {
   @@unique([centreId, id])
   @@unique([centreId, tokenHash])
   @@map("checkin_kiosk")
+}
+
+/// Tenant-scoped (ADR-0004): a benefit-card scheme a centre accepts, with its calendar mark (BEN-1, ERD Choice 11).
+/// Turned off, never deleted or archived (benefit-cards design §2.1): the rows stay for the report. Every centre starts
+/// with a disabled MultiSport row (`defaultBookingRows`, migration backfill).
+/// Hand-SQL: partial unique benefit_provider_name (case-insensitive per centre); CHECK benefit_provider_mark.
+model BenefitProvider {
+  id       String            @id @default(uuid(7)) @db.Uuid
+  centreId String            @map("centre_id") @db.Uuid
+  name     String
+  mark     String
+  enabled  Boolean           @default(false)
+  centre   Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  coverage BenefitCoverage[]
+  uses     BenefitCardUse[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("benefit_provider")
+}
+
+/// Tenant-scoped (ADR-0004): minutes of play one card covers, one live row per provider × activity (BEN-1). No row: the
+/// scheme does not cover that activity. Changes apply to new declarations only; a use keeps its snapshot (XC-26).
+/// Hand-SQL CHECK benefit_coverage_minutes.
+model BenefitCoverage {
+  id             Int             @id @default(autoincrement())
+  centreId       String          @map("centre_id") @db.Uuid
+  providerId     String          @map("provider_id") @db.Uuid
+  activityId     String          @map("activity_id") @db.Uuid
+  minutesPerCard Int             @map("minutes_per_card")
+  centre         Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  provider       BenefitProvider @relation(fields: [centreId, providerId], references: [centreId, id], onDelete: Restrict)
+  activity       Activity        @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, providerId, activityId])
+  @@map("benefit_coverage")
+}
+
+/// Tenant-scoped (ADR-0004): one booking's cards, declared at checkout (0 when first shown at the desk) and confirmed at
+/// check-in (BEN-2–5). minutesPerCard is the snapshot at declaration (XC-26). The confirmed coveredMinor counts as
+/// settled through SETTLEMENT; it is never an order line (BKG-13). Undo clears the confirmation; a row declared 0 is then
+/// hard-deleted, so this model is not soft-deleted (benefit-cards design §2.5, the booking event keeps what happened).
+/// Hand-SQL CHECKs benefit_card_use_amounts and benefit_card_use_confirmed.
+model BenefitCardUse {
+  id                 Int             @id @default(autoincrement())
+  centreId           String          @map("centre_id") @db.Uuid
+  bookingId          String          @map("booking_id") @db.Uuid
+  providerId         String          @map("provider_id") @db.Uuid
+  cardsDeclared      Int             @map("cards_declared")
+  minutesPerCard     Int             @map("minutes_per_card")
+  cardsUsed          Int?            @map("cards_used")
+  coveredMinutes     Int?            @map("covered_minutes")
+  coveredMinor       Int?            @map("covered_minor")
+  confirmedByStaffId String?         @map("confirmed_by_staff_id") @db.Uuid
+  confirmedAt        DateTime?       @map("confirmed_at") @db.Timestamptz(3)
+  centre             Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  booking            Booking         @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
+  provider           BenefitProvider @relation(fields: [centreId, providerId], references: [centreId, id], onDelete: Restrict)
+  confirmedByStaff   StaffMember?    @relation(fields: [centreId, confirmedByStaffId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, bookingId])
+  @@index([centreId, providerId])
+  @@map("benefit_card_use")
 }
 
 /// Tenant-scoped (ADR-0004): an e-mail written in the same transaction as its cause, sent by the notifications worker

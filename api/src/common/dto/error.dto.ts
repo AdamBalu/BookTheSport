@@ -156,6 +156,18 @@ export enum ErrorCodeEnum {
   SELF_CHECK_IN_OFF = 'SELF_CHECK_IN_OFF',
   SELF_CHECK_IN_NEEDS_DESK = 'SELF_CHECK_IN_NEEDS_DESK',
   KIOSK_LIMIT_REACHED = 'KIOSK_LIMIT_REACHED',
+  // benefit-cards (design §4.2): the web adds their cs + en copy.
+  BENEFIT_PROVIDER_NAME_TAKEN = 'BENEFIT_PROVIDER_NAME_TAKEN',
+  BENEFIT_PROVIDER_LIMIT_REACHED = 'BENEFIT_PROVIDER_LIMIT_REACHED',
+  BENEFIT_NOT_COVERED = 'BENEFIT_NOT_COVERED',
+  // details = [remainderMinor]: the remainder under the current coverage.
+  BENEFIT_COVERAGE_CHANGED = 'BENEFIT_COVERAGE_CHANGED',
+  // details = [maxCards].
+  BENEFIT_CARDS_TOO_MANY = 'BENEFIT_CARDS_TOO_MANY',
+  // details = [bookingId]: the booking in the action whose cards were not confirmed.
+  BENEFIT_CARDS_UNCONFIRMED = 'BENEFIT_CARDS_UNCONFIRMED',
+  BENEFIT_NOT_APPLICABLE = 'BENEFIT_NOT_APPLICABLE',
+  BENEFIT_NEEDS_CHECK_IN = 'BENEFIT_NEEDS_CHECK_IN',
 }
 
 export class ErrorDto {

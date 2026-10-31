@@ -16,18 +16,27 @@ const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee
  * The `SETTLEMENT` binding until the ledger core lands (customer-booking design §7.1, ADR draft B). Before Payments
  * (P2) no money moves through the app, so it never claims money it does not hold:
  * - an order is settled by Σ its booking's court-time, surcharge and add-on lines of revision 0 only when the booking
- *   ever reached `confirmed_paid` (a `BookingEvent.toStatus`; only the seed gets there), else 0;
+ *   ever reached `confirmed_paid` (a `BookingEvent.toStatus`; only the seed gets there), else 0, plus Σ the
+ *   `coveredMinor` of its confirmed benefit-card uses (benefit-cards design §7.1): the cards the desk verified settle
+ *   the booking, a pending use settles nothing;
  * - debt counts **fee** due parts past due only (a played pay-later booking cannot be paid at the desk yet, so its
  *   charge part would block every pay-later customer), per order less what each booking's own settlement
  *   (`settledByBooking`) covers of its own fee lines, so one paid court never covers a sibling's fee;
  * - credit is 0, a refund of any amount is `unsupported` (and `canRefund` says so), the hooks post nothing.
- * It reads the booking tables through Prisma only, never `src/booking` (depcruise `sales-not-to-booking`).
+ * It reads the booking and benefit tables through Prisma only, never `src/booking` (depcruise `sales-not-to-booking`)
+ * or `src/benefit-cards`.
  */
 @Injectable()
 export class InterimSettlement implements Settlement {
   async settled(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>> {
     const settled = new Map<string, number>(orderIds.map((id) => [id, 0]))
     if (orderIds.length === 0) return settled
+    const uses = await tx.benefitCardUse.findMany({
+      where: { booking: { orderId: { in: [...orderIds] } }, coveredMinor: { not: null } },
+      select: { coveredMinor: true, booking: { select: { orderId: true } } },
+    })
+    for (const use of uses)
+      settled.set(use.booking.orderId, (settled.get(use.booking.orderId) ?? 0) + (use.coveredMinor ?? 0))
     const paid = await tx.booking.findMany({
       where: { orderId: { in: [...orderIds] }, events: { some: { toStatus: BookingStatus.confirmed_paid } } },
       select: { id: true },
@@ -39,14 +48,22 @@ export class InterimSettlement implements Settlement {
       _sum: { amountMinor: true },
       orderBy: { orderId: 'asc' },
     })
-    for (const sum of sums) settled.set(sum.orderId, sum._sum.amountMinor ?? 0)
+    for (const sum of sums) settled.set(sum.orderId, (settled.get(sum.orderId) ?? 0) + (sum._sum.amountMinor ?? 0))
     return settled
   }
 
-  /** Σ a booking's own price lines when it ever reached `confirmed_paid`, else 0 (§18.5: per booking, not per order). */
+  /**
+   * Σ a booking's own price lines when it ever reached `confirmed_paid`, else 0 (§18.5: per booking, not per order),
+   * plus the `coveredMinor` of its own confirmed benefit-card use.
+   */
   async settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {
     const settled = new Map<string, number>(bookingIds.map((id) => [id, 0]))
     if (bookingIds.length === 0) return settled
+    const uses = await tx.benefitCardUse.findMany({
+      where: { bookingId: { in: [...bookingIds] }, coveredMinor: { not: null } },
+      select: { bookingId: true, coveredMinor: true },
+    })
+    for (const use of uses) settled.set(use.bookingId, use.coveredMinor ?? 0)
     const sums = await tx.orderLine.groupBy({
       by: ['bookingId'],
       where: {
@@ -57,7 +74,9 @@ export class InterimSettlement implements Settlement {
       _sum: { amountMinor: true },
       orderBy: { bookingId: 'asc' },
     })
-    for (const sum of sums) if (sum.bookingId !== null) settled.set(sum.bookingId, sum._sum.amountMinor ?? 0)
+    for (const sum of sums)
+      if (sum.bookingId !== null)
+        settled.set(sum.bookingId, (settled.get(sum.bookingId) ?? 0) + (sum._sum.amountMinor ?? 0))
     return settled
   }
 
@@ -172,6 +191,14 @@ export class InterimSettlement implements Settlement {
   }
 
   bookingNoShow(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  benefitCardsConfirmed(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  benefitCardsUndone(): Promise<void> {
     return Promise.resolve()
   }
 }

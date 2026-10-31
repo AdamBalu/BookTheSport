@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — notifications
+Last updated: 2026-10-31 — benefit-cards
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -411,7 +411,7 @@ erDiagram
   Booking ||--o{ BookingEvent : "has history"
   Booking |o--o{ Attendance : records
   CheckInKiosk |o--o{ Attendance : "self check-ins"
-  Booking ||--o{ BenefitCardUse : "is paid with"
+  Booking ||--o| BenefitCardUse : "is paid with"
   BenefitProvider ||--o{ BenefitCoverage : covers
   BenefitProvider ||--o{ BenefitCardUse : "is used in"
 
@@ -501,28 +501,29 @@ erDiagram
   BenefitProvider {
     uuid id PK
     uuid centreId FK
+    string name "UK per centre, case-insensitive"
+    string mark "up to 3 characters, the calendar mark"
     bool enabled
-    int maxCourtsAtOnce "nullable; pending: benefit-cards"
-    timestamptz archivedAt
   }
   BenefitCoverage {
     int id PK
     uuid centreId FK
-    uuid providerId FK
-    uuid activityId FK
-    date validFrom "UK with provider and activity"
+    uuid providerId FK "UK with activityId"
+    uuid activityId FK "Activity, diagram 2"
     int minutesPerCard
   }
   BenefitCardUse {
     int id PK
     uuid centreId FK
-    uuid bookingId FK
-    uuid providerId FK "UK with bookingId"
+    uuid bookingId FK "UK; one provider per booking"
+    uuid providerId FK
     uuid confirmedByStaffId FK "nullable"
-    int cardsDeclared
+    int cardsDeclared "0 when first shown at the desk"
+    int minutesPerCard "snapshot at declaration"
     int cardsUsed "null until check-in"
-    int coveredMinutes
-    timestamptz confirmedAt
+    int coveredMinutes "null until check-in"
+    int coveredMinor "null until check-in; counts as settled"
+    timestamptz confirmedAt "null until check-in"
   }
 ```
 
@@ -920,9 +921,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day or part of it (afternoon, evening); one live watch per profile, activity and day; dead once the day passes. | BKG-16 |
 | Attendance | `checkin_attendance` | Who came: one row per participant per booking and centre-local day, written by check-in (desk scan, desk without a code, or self check-in at a paired tablet). Soft-deleted when reception undoes a check-in the same day. `bookingId` is nullable, ready for camp sessions. | CHK-0–3, XC-25 |
 | CheckInKiosk | `checkin_kiosk` | An entrance tablet paired by staff for self check-in. Holds only the sha256 of its token; revoked by the centre admin, never deleted. | CHK-0 |
-| BenefitProvider | `benefit_provider` | A centre-enabled benefit-card scheme (MultiSport, student confirmations). | BEN-1 |
-| BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity, effective from a date. | BEN-1, XC-26 |
-| BenefitCardUse | `benefit_card_use` | Cards declared at booking and cards confirmed used at check-in, for one booking and provider. Drives the remainder payable and the monthly report (a query). | BEN-2–5 |
+| BenefitProvider | `benefit_provider` | A benefit-card scheme a centre accepts (MultiSport, student confirmations), with its calendar mark. Turned off, never deleted. | BEN-1 |
+| BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity. No row: not covered. Applies to new bookings; a use keeps its own snapshot. | BEN-1, XC-26 |
+| BenefitCardUse | `benefit_card_use` | One booking's cards: declared at checkout or first shown at the desk, confirmed at check-in. The confirmed covered amount counts as settled; the row drives the remainder and the monthly report (a query). | BEN-2–5 |
 | Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
 | OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move appends `reversal` lines for the previous revision and the new revision's lines; a fee adds one line. Replaced only while the booking is held. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
 | OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). A move re-plans the booking's charge part (amount, and the due time when paid later) in place; fee parts never change. | XC-25, BKG-5, BKG-8, BKG-13 |
@@ -1088,6 +1089,12 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 72. **Whether an e-mail is still true is decided at send time.** Alternative: cancel rows from every later cause. Why: no cause has to know about earlier rows, and retries cannot reorder facts.
 73. **Reminders are written by a sweep inside the lead window.** Alternative: a row at confirmation with a future `sendAfter`. Why: lead changes and moves need no maintenance.
 74. **The customer's reminder toggle is a profile column, not a `ConsentRecord`.** Why: a reminder is a service message; consent records are for what needs proof (GDPR-3).
+75. **Coverage is one live row, without `validFrom`; the use snapshots `minutesPerCard`.** Alternative: dated versions, as approved. Why: a snapshot already keeps every booking true (XC-26), the audit log has old and new values, and nothing asks for a future-dated change.
+76. **`BenefitProvider.archivedAt` is dropped;** a provider is turned off, never removed. Alternative: an archive with restore. Why: "enabled" already ends new use and a row in the report must keep resolving; two end states would mean two rules.
+77. **One provider per booking** (`UK bookingId`, was `bookingId + providerId`). Alternative: several schemes on one court. Why: nothing asks for it, and the stricter key closes the race of two desks adding a card; a later need is one migration.
+78. **`BenefitProvider.maxCourtsAtOnce` is dropped** (Choice 59 "later"). Alternative: a card raises the court limit. Why: a card is only a claim until the desk verifies it, and the limit is an abuse cap decided before checkout; a self-declared claim must not raise it.
+79. **Coverage is a settlement, not a discount line** (benefit-cards design §2.2). Alternative: a negative line. Why: the fee base stays the full price at the group rate (BKG-13) without a special case, the fingerprint stays, and undo needs no line reversal.
+80. **The report's CSV carries no customer names.** Alternative: names, with a personal-data log entry per customer per export. Why: date, time and court identify a visit; a month's export would otherwise write hundreds of log rows.
 
 ## Notes for implementation
 

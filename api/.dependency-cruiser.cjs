@@ -333,6 +333,34 @@ module.exports = {
       from: { path: '^src/sales/' },
       to: { path: '^src/booking/' },
     },
+    {
+      name: 'benefit-coverage-pure',
+      comment:
+        'benefit-cards design §2.3, §8: the coverage arithmetic is pure: no Nest, no Prisma, no generated client, no other source file.',
+      severity: 'error',
+      from: { path: '^src/benefit-cards/coverage/card-coverage\\.ts$' },
+      to: { path: '^(src/|generated|node_modules/@nestjs|node_modules/@prisma)' },
+    },
+    {
+      name: 'benefit-cards-public-surface',
+      comment:
+        'benefit-cards design §8: outside src/benefit-cards/ only the module, the uses service, the pure coverage and the reason source (listed in check-in-reasons.module.ts, ADR-0038) are reachable.',
+      severity: 'error',
+      from: { path: '^src/(?!benefit-cards/)' },
+      to: {
+        path: '^src/benefit-cards/(?!(benefit-cards\\.module|uses/benefit-card-uses\\.service|coverage/card-coverage|desk/benefit-reason\\.source)\\.ts$)',
+      },
+    },
+    {
+      name: 'benefit-cards-not-to-domain',
+      comment:
+        'benefit-cards design §4, §8: the module owns the benefit tables and never writes a booking: booking calls it. It reaches booking only through the check-in reasons port, sales only through the settlement port, and neither the customer desk nor pricing.',
+      severity: 'error',
+      from: { path: '^src/benefit-cards/' },
+      to: {
+        path: '^src/(booking/(?!check-in/check-in-reasons\\.port\\.ts$)|sales/(?!settlement/settlement\\.port\\.ts$)|customer-desk/|pricing/)',
+      },
+    },
   ],
   options: {
     doNotFollow: { path: ['node_modules', '^generated/'] },

@@ -87,8 +87,19 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 
 ### Design decisions
 
+- T1: ERD Choices landed as 75–80, because student status and notifications took 70–74 first (P3). Design → landed: 70 → 75 (coverage snapshot), 71 → 76 (no archive), 72 → 77 (one provider per booking), 73 → 78 (no court limit on a provider), 74 → 79 (settlement, not a discount), 75 → 80 (CSV without names). Later tasks and ADR-A cite the landed numbers.
+- T1: none of the three benefit models is in `SOFT_DELETE_MODELS`. A provider is turned off, never deleted (Choice 76); coverage is deleted on a null value, with old and new in the audit log (§5.1); a use declared 0 is hard-deleted on undo, and the booking event keeps what happened (§2.5). Later tasks use `.delete`, not `softDelete`.
+- T1: `CoverageCourt.bookingId` and `CourtCoverage.bookingId` are `string | null`: `POST /booking/price` has no booking yet (§4.2), while §5.2 names `bookingId`. Null only while priced; T3's `buildCoverageCourts` decides.
+- T1: migration `20261031110000_benefit_cards` has a hand-set timestamp. This machine's clock read about 02:00, before the hand-set `20261031090000_check_in` and `20261031100000_notifications`, and a generated name would have sorted before them.
+
 ### Deviations
 
+- T1: `src/benefit-cards/config.ts` (§11 T1) is not created. Nothing uses its constants yet, so knip and depcruise `no-orphans` would refuse it; T2 and T5 add it with their controllers, with the §4 values.
+- T1: beyond §11's file list, `platform-centres.service.ts` and `prisma/seed/booking.seed.ts` write the new `defaultBookingRows.benefitProvider`, and `test/platform/centres.e2e-spec.ts` asserts it. Without them a new centre, or a seeded fresh database, has no MultiSport row (§3.2).
+- T1: `PayLaterReasonEnum.BENEFIT_CARD` (§3.1) is left to T3, which owns `pay-later.ts` and is its first user.
+
 ### Tradeoffs
+
+- T1: `InterimSettlement.settled` and `settledByBooking` read `benefit_card_use` first, one more query per call on the calendar's and the desk's paths. An order's uses are at most its courts.
 
 ### Open questions
