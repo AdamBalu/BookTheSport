@@ -244,8 +244,11 @@ describe('Checkout with benefit cards', () => {
 
     expect(await screen.findByRole('radio', { name: /MultiSport/ })).toBeChecked()
     expect(screen.queryByRole('radio', { name: 'At the reception on arrival' })).not.toBeInTheDocument()
-    expect(await screen.findByText('1 card')).toBeInTheDocument()
+    expect(await screen.findByText('2 cards')).toBeInTheDocument()
+    await enabledConfirm()
 
+    await user.click(screen.getByRole('button', { name: 'Fewer cards' }))
+    expect(await screen.findByText('1 card')).toBeInTheDocument()
     expect(
       await screen.findByText(
         exactly(
@@ -264,6 +267,26 @@ describe('Checkout with benefit cards', () => {
     await waitFor(() => {
       expect(confirms[0]?.benefitCards?.expectedRemainderMinor).toBe(0)
     })
+  })
+
+  it('starts a customer who must prepay at the cards that cover the booking, and may go lower', async () => {
+    const scenario = { ...THREE_CARDS, payLater: false }
+    const { prices } = renderOrder({ order: cardsOrder(scenario), price: cardsQuote(scenario) })
+
+    expect(await screen.findByText('3 cards')).toBeInTheDocument()
+    await enabledConfirm()
+    expect(screen.queryByText(/cannot be paid/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More cards' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Fewer cards' })).toBeEnabled()
+    expect(prices.at(-1)?.benefitCards?.cards).toBe(3)
+  })
+
+  it('starts a customer who can pay at the reception at one card, even with more available', async () => {
+    const { user } = renderOrder({ order: cardsOrder(THREE_CARDS), price: cardsQuote(THREE_CARDS) })
+    await pickCards(user)
+
+    expect(await screen.findByText('1 card')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More cards' })).toBeEnabled()
   })
 
   it('asks a customer who must prepay to remove the add-on when every card is used (G-B4)', async () => {
@@ -405,7 +428,6 @@ describe('Checkout with benefit cards', () => {
       price: (body) => (off ? none(body) : on(body)),
       confirmAnswers: [failure(409, 'BENEFIT_NOT_COVERED', [])],
     })
-    await user.click(await screen.findByRole('button', { name: 'More cards' }))
     await enabledConfirm()
 
     off = true

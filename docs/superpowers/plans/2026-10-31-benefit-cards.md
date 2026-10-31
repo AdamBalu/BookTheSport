@@ -167,6 +167,7 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T6: beyond §11's files, `writeBookings` also deletes the owned bookings' uses. Without it a card added at the desk on another seed's booking survives a rerun, and removing an owned booking fails on the foreign key.
 - T6: last month's bookings sit on regular weekdays between the 1st and the 20th, in the morning, clear of other seeds' history. When today is the 1st, C5 is itself in last month and counts as one of the 2 no-shows, so §9's figures hold on any date. §9's 3 with a remainder are 2 on Squash (1 card of 2, 150 Kč) and 1 on Padel (3 of 4, 75 Kč).
 - Owner's direct tweak, strict: "Kolik karet přinesete?" starts at 1 card for every offer, not at `maxCards` (design §10 and §14 item 16). No redraw: the G-B frames show states, not a preset. A customer who must prepay now opens on the G-B4 refusal whenever one card does not cover the booking, and adds cards from there.
+- Owner delegated, 2026-10-31: a customer who must prepay starts at the cards that cover the booking (the offer's `maxCards`, which is what the court time needs); everyone else stays at 1. No redraw: G-B4 is still reached with "Méně karet".
 
 ### Tradeoffs
 

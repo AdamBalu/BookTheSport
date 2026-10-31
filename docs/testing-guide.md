@@ -180,7 +180,7 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - as `test-customer`, Squash 60 min shows MultiSport beside "Na recepci"; picking it starts at 1 card with half the price to pay, and − is disabled;
   - + to 2 cards shows "Doplatit 0 Kč", and + is disabled;
   - two courts start at 1 card too, split as "Kurt 1 · 1 karta" and "Kurt 2 · 0 karet";
-  - as `test-customer-watch`, it starts at 1 card, says why the rest can't be paid at reception and keeps the button disabled; 2 cards can be confirmed; with a racket added at 2 cards it asks you to remove the add-on;
+  - as `test-customer-watch`, it starts at 2 cards and can be confirmed; − to 1 card says why the rest can't be paid at reception and disables the button; with a racket added at 2 cards it asks you to remove the add-on;
   - the confirmation and "Moje rezervace" show the cards to bring and only what is left to pay.
 - [ ] Signed out, picking a time asks you to sign in, then brings you back to your selection.
 - [ ] `test-customer-debt` sees the debt notice, and `test-customer-limited` the late-cancel limit. `test-customer-watch` has to pay in advance, so they are sent to reception.

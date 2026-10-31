@@ -7,7 +7,12 @@ import { invalidatePrices, type OrderAddOns, useCheckoutPrice } from './checkout
 
 import type { BenefitCardsReqDto, BookingBenefitOfferDto, HeldOrderDto } from 'src/api/model'
 
-const startOf = ({ providerId }: BookingBenefitOfferDto): BenefitCardsReqDto => ({ providerId, cards: 1 })
+// The api's maximum is what the court time needs, so it is also the fewest cards that cover the whole booking: where
+// the desk takes no remainder, the first count that can be confirmed. Everyone else starts at one.
+const startOf = ({ providerId, maxCards }: BookingBenefitOfferDto, atDesk: boolean): BenefitCardsReqDto => ({
+  providerId,
+  cards: atDesk ? 1 : maxCards,
+})
 
 // The method and the cards of a checkout, and the quote for them. The hold's answer says whether the desk takes a
 // remainder at all: a quote with cards says [pay_later] for anyone whose cards cover everything (§2.4). Every figure is
@@ -18,7 +23,7 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
   const atDesk = (held?.remainderMethods.length ?? 0) > 0
   const [chosen, setChosen] = useState<BenefitCardsReqDto | null>(() => {
     const [first] = held?.benefitOffers ?? []
-    return !atDesk && first ? startOf(first) : null
+    return !atDesk && first ? startOf(first, atDesk) : null
   })
   const [gone, setGone] = useState<{ ids: string[]; name: string | null }>({ ids: [], name: null })
   const [change, setChange] = useState<'less' | 'more' | null>(null)
@@ -42,7 +47,7 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
   if (chosen && refusal === 'BENEFIT_CARDS_TOO_MANY')
     setChosen({ ...chosen, cards: Number(apiErrorDetails(query.error)[0]) })
   const [next] = offers
-  if (!chosen && !atDesk && next) setChosen(startOf(next))
+  if (!chosen && !atDesk && next) setChosen(startOf(next, atDesk))
 
   const choose = (cards: BenefitCardsReqDto | null) => {
     setChosen(cards)
@@ -83,7 +88,7 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns) => {
     noMethod: !atDesk && !chosen && offers.length === 0,
     choose,
     pick: (offer: BookingBenefitOfferDto) => {
-      if (offer.providerId !== chosen?.providerId) choose(startOf(offer))
+      if (offer.providerId !== chosen?.providerId) choose(startOf(offer, atDesk))
     },
     refused,
     clearNotes: () => {

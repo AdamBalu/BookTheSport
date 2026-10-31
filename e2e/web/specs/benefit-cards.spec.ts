@@ -436,6 +436,11 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
     try {
       await expect(page.getByText('Na recepci při příchodu', { exact: true })).toHaveCount(0)
       await expect(page.getByText('Kolik karet přinesete?')).toBeVisible()
+      // It starts at the cards that cover the booking; fewer leave a remainder this customer cannot pay.
+      await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
+      await expect(toPay(page)).toContainText(money(0))
+      await expect(confirmButton(page)).toBeEnabled()
+      await fewer(page).click()
       await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
       await expect(
         page.getByText(
