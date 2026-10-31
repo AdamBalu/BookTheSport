@@ -39,9 +39,9 @@ Designs this one builds on and never redesigns: `2026-10-30-platform-administrat
 | 6 | Failure | Chunked and resumable. Undo is the `pre_import` snapshot, valid only until the centre goes active. After that, fixes go forward. §8 |
 | 7 | Tenancy | Commit runs as a new role `bts_import` under forced RLS with `app.centre_id` set. Exactly one centre per batch. §4 |
 | 8 | No e-mail | The importer has no path to the outbox or to Keycloak, and commits only into a centre the jobs skip. §9 |
-| 9 | State during import | A new `CentreStatus.prelive`: staff can sign in and check, customers cannot, and every job skips it. **Owner decision 1.** §8.5 |
+| 9 | State during import | A new `CentreStatus.prelive`: staff can sign in and check, customers cannot, and every job skips it. **Decided (Owner delegated, 2026-10-31).** §8.5 |
 | 10 | Money | Open positions only enter the ledger, at cutover, against `migration_equity`. Past payments are a read-only record, never `Payment` rows. §7 |
-| 11 | Erased stay erased | Keyed-hash tombstones of the source id and e-mail. **Owner decision 2** (lawyer). §10.3 |
+| 11 | Erased stay erased | Keyed-hash tombstones of the source id and e-mail. **Decided (Owner delegated, 2026-10-31),** flagged for the lawyer's review before the first live migration. §10.3 |
 | 12 | Retention | Source files and staging: 30 days after commit. Report: 120 days after the check. Totals: kept. §12 |
 
 ### 2.1 Why a CLI
@@ -388,7 +388,9 @@ The two-mode split in the ERD notes (one transaction when small, chunks when lar
 
 Then a **human spot check:** `verify` prints 20 random source ids, drawn across customers with credit, passes and future bookings. A centre person opens each customer in `prelive` beside the old system and confirms. The operator notes it in the support case.
 
-### 8.5 `CentreStatus.prelive` (owner decision 1)
+### 8.5 `CentreStatus.prelive`
+
+**Decided (Owner delegated, 2026-10-31):** `CentreStatus.prelive` is added.
 
 **The problem.** `suspended` answers 503 to everyone including staff (ADR-0033), so the centre admin could not review the data, nor approve a grant. `active` runs every job: reminders go out the moment staff look, and the nightly job starts anonymising old profiles before the centre has even opened.
 
@@ -414,7 +416,7 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 | When | Who | Step |
 |---|---|---|
 | T−21 d | Centre, operator | Processing contract signed. Centre supplies a first export by the channel agreed for that centre, encrypted. Operator writes the mapping profile. |
-| T−20 d | Operator | `adapt`, `stage`, `check`. Report to the centre. |
+| T−20 d | Operator | `adapt`, `stage`, `check`. Report to the centre, including how many old inactive customers the first night's job will anonymise, so the centre knows beforehand (§10.4). |
 | T−20…−8 d | Centre | Fixes data in the old system or the file. Repeat until the report is clean. Admin sets up courts, hours, prices, staff (invited fresh, AUTH-4). |
 | T−7 d | Operator | **First load**: `commit`, `verify`. Centre is `prelive`. |
 | T−7…−1 d | Centre | Reviews archived and draft items, trains reception on real data, spot check. |
@@ -483,7 +485,7 @@ Against live profiles at this centre: a matching e-mail on a live profile, **wit
 | Terms or privacy accepted, with a date | Written, `termsVersion` null | Evidence of what they did then. It is **not** acceptance of the new terms: `recordSignUp` still asks at the claim. |
 | Anything else (no record) | Nothing | **Never fabricated.** Reception-only profiles have none either. |
 
-A lawyer should confirm that the marketing carry-over stands (§16). If not, the fallback is one flag: import none as granted.
+**Decided (Owner delegated, 2026-10-31):** dated marketing consents carry over. Flagged for the lawyer's review before the first live migration (§16). **Fallback:** one flag, import none as granted.
 
 **How the audit trail shows imported data:**
 - `ActorKind import` on booking events, as drawn in the panel history ("Import", G-R25), and in the audit log (`AuditLogEntry` per batch and step, counts only). **No per-row audit entries:** 3 million rows of "imported" add nothing `ExternalRef` does not hold.
@@ -505,6 +507,7 @@ A lawyer should confirm that the marketing carry-over stands (§16). If not, the
 
 - **`ImportTombstone`:** at erasure, while the centre has an unarchived `ImportSource`, write `HMAC-SHA256(IMPORT_TOMBSTONE_KEY, centreId | sourceId | externalId)` per ref, and one of the normalised e-mail. Refs still go, as GDPR says. The key lives in the secret store (XC-18; Joi required, new).
 - **At `check`:** each customer row's two hashes are looked up. A hit means `tombstoned`: not written, counted without detail ("{n} lidí…"). Their other rows (bookings, credit) follow to skips. An erased person's credit does not load either: the only exception to "open money never drops". The report shows the sum as one figure, "credit of people erased here", and `verify` reconciles it as such.
+- **Decided (Owner delegated, 2026-10-31):** keyed hashes of erased people are kept until the old system is off. Flagged for the lawyer's review before the first live migration (§16). **Fallback:** tombstones by source id only.
 - **Why a keyed hash:** a plain hash of an e-mail can be reversed by trying addresses. With the key held apart, the row names nobody, and the GDPR canary scan passes. It is pseudonymous data kept for the very purpose of honouring the erasure.
 - **When it ends:** archiving the `ImportSource` (when the old system is off) deletes the tombstones. After that no re-import exists to protect against.
 - **Limit:** a person erased *before* any `ImportSource` exists at this centre leaves no tombstone. That needs a native erasure before a first import, in a centre that has not opened.
@@ -515,7 +518,7 @@ A lawyer should confirm that the marketing carry-over stands (§16). If not, the
 
 - `ImportProfileMerge` joins `PROFILE_MERGE_STEPS`: re-point refs and `ImportedPayment` to the survivor (customers §7.3 binding; ADR-0007).
 - `lastActivityAt` = `last_visit_at` (GDPR §2.6), else null and the job uses history. `createdAt` is the source's when given.
-- **Long-inactive people:** import them, and the first night's job anonymises them. *Why not filter at import:* the totals would stop reconciling and history would lose its bookers; the job's rules, with their blockers, are already right. The count is on the report; a centre that wants them kept lengthens `anonymiseAfterMonths` first. **Owner may prefer otherwise; §16.**
+- **Long-inactive people:** import them, and the first night's job anonymises them. *Why not filter at import:* the totals would stop reconciling and history would lose its bookers; the job's rules, with their blockers, are already right. The count is on the report; a centre that wants them kept lengthens `anonymiseAfterMonths` first. **Decided (Owner delegated, 2026-10-31):** the centre is told beforehand (§8.7).
 - `date_of_birth` loads only when the file has it, and the centre should leave it out unless it is used (XC-14). The mapping profile is an allowlist, so everything else never arrives.
 
 ## 11. Performance
@@ -761,11 +764,13 @@ erDiagram
 
 The step classes for merge and erasure import pure helpers only, per the existing pattern. `snapshot-store-private` gains `src/import/files/` with a one-line reason (same driver, separate directory).
 
-## 16. Questions for the owner
+## 16. The owner's decisions
 
-1. **`prelive` (§8.5).** Staff can sign in and check everything before customers or jobs start, at the cost of one more status across guard, web and console. **Recommendation: yes.** Without it, the first look at migrated data happens with customers arriving and reminders going out, and undo would delete their bookings.
-2. **Legal, with the lawyer already on the GDPR list (GDPR §16), before the first live centre:** (a) keeping keyed hashes of erased people until the old system is off (§10.3); (b) carrying marketing consents over with their original date (§10.3). **Recommendation: proceed on both,** with one-line fallbacks: tombstones by source id only; import no marketing consent as granted.
-3. **Old inactive people (§10.4).** A centre with years of old data will see many anonymised on the first night. **Recommendation: import them and let the job run,** with the count on the report and the centre told beforehand. The alternative, leaving them behind, breaks the totals.
+All three decided (Owner delegated, 2026-10-31).
+
+1. **`prelive` (§8.5).** Staff can sign in and check everything before customers or jobs start, at the cost of one more status across guard, web and console. **Decided: added.** Without it, the first look at migrated data happens with customers arriving and reminders going out, and undo would delete their bookings.
+2. **Legal, with the lawyer already on the GDPR list (GDPR §16), before the first live centre:** (a) keeping keyed hashes of erased people until the old system is off (§10.3); (b) carrying marketing consents over with their original date (§10.3). **Decided: proceed on both,** flagged for that review, with one-line fallbacks: tombstones by source id only; import no marketing consent as granted.
+3. **Old inactive people (§10.4).** A centre with years of old data will see many anonymised on the first night. **Decided: import them, anonymised by the first night's job,** with the count on the report and the centre told beforehand. The alternative, leaving them behind, breaks the totals.
 
 Spec §11 item 10 (processing contract template) now blocks the first migration too, not just the first paying centre.
 
@@ -926,7 +931,7 @@ The orchestrator draws them in `docs/html/files/mockups.html` before T9. Effecti
 - Map renders per centre, the import half (§14). The rest stays with hosting.
 
 **New:**
-- Legal checks of §16 item 2. Owner: owner, with the lawyer.
+- The lawyer's review of §16 item 2, before the first live migration; the fallbacks are written. Owner: owner, with the lawyer.
 - The agreed channel for a centre to hand over a file. Owner: owner and hosting; a plain file over e-mail should not be it.
 - `ImportFileStore` on object storage. Owner: hosting, with the snapshot store.
 - Provisioning `bts_import`, the tombstone key, the daily `import-purge` entry. Owner: hosting.
