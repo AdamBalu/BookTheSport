@@ -2,6 +2,7 @@
   "realm": "bookthesport",
   "displayName": "BookTheSport (local dev)",
   "loginTheme": "bookthesport",
+  "emailTheme": "bookthesport",
   "attributes": {
     "btsTestGuide": "true"
   },

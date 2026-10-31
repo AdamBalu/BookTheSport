@@ -91,6 +91,7 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 
 - T1: the watch key's version is a string in `dedupeIds` (`String(booking.version)`), as `booking_moved` does with its revision; `outboxRow` stays unchanged. A freed booking's `startsAt` and `endsAt` in the payload are ISO strings of the freed window. After an online confirm a booking's version is 1, so its first key ends in `:1`; a desk booking's ends in `:0`.
 - T1: `test/config/.env.test` points `SMTP_HOST` at `smtp.bookthesport.test`, which does not resolve, so a suite that forgets the fake sender fails instead of filling Mailpit. `SMTP_USER` and `SMTP_PASSWORD` treat an empty value as none, so `.example.env` can list them.
+- T6: the plain-text bodies keep the bare link on its own line, because `e2e/web/support/mailpit.ts` `actionLink` reads it from there. The theme also states `locales=cs,en`, as the login theme does. Invitations and every other Keycloak e-mail stay on the bundled copy through `parent=base` (checked: an `execute-actions-email` still renders).
 
 ### Deviations
 
@@ -98,9 +99,13 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 - T1: `nodemailer` and its types land with T2, `qrcode` and its types with T3, because knip fails on an unused dependency. **Each of those tasks changes `api/package.json` and `package-lock.json` and needs its own install**: a junctioned `node_modules` writes into the main checkout, which other agents share.
 - T1: the §7.3 lifecycle test (moved out, back, cancelled) is in `booking-move.e2e-spec.ts`, which has the move helpers, not `watches.e2e-spec.ts`. It asserts three rows, not §11's two, because each of the three steps frees a window in the watched evening: both moves here stay inside it. `watches.e2e-spec.ts` has the key and payload of both forms; `hold-expiry.e2e-spec.ts` already pins the order form.
 - T1: the mail config test is its own suite, `test/notifications/mail-config.e2e-spec.ts`. It validates `ConfigSchema` as boot does and reads `AppConfigService.mail`. The evidence ran on a throwaway database in the dev container, not the shared one, so other agents' trees keep working until the orchestrator migrates it.
+- T6: §2.7's "Pokud jste o to nežádali, e-mail ignorujte." is gendered, so the reset e-mail says "Pokud žádost nepochází od vás, e-mail ignorujte." (gender-neutral copy wins over the design's text, orchestrator decision 3). The en line matches it.
+- T6: no e2e spec changed. §11 expects the sign-up and reset specs to assert the subjects, but none does: they only read the action link. The evidence ran that same regex on the new e-mails and opened each link (verify returned to the app with `emailVerified` true, reset opened the new-password form).
 
 ### Tradeoffs
 
 - T1: a move that shrinks a booking inside its old window frees two parts with one `<version>`, so a watch overlapping both gets one row, for the first part only (`skipDuplicates`). T3's truth rule then judges only that part: if it was rebooked and the other is free, the row ends `stale`. Rare (a desk move to a shorter time in the middle of the old one), and adding the window to the key would depart from §7.3.
 
 ### Open questions
+
+- T6, against NOT-3: **a password reset ignores the page language once the account has a stored locale.** Sign-up stores `locale` from `ui_locales` on the Keycloak user, and that value beats `ui_locales` afterwards: an account signed up in cs, resetting from an en page, gets the cs e-mail, and the reverse. Signing in with `ui_locales=en` did not change a stored `cs`. An account with no stored locale follows the page. So the e-mail follows the language at sign-up, not the customer's current one. No api change here (`identity-reads-keycloak-users-only`).
