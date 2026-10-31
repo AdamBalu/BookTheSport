@@ -66,6 +66,15 @@
     "profile": {
       "title": "Profile",
       "edit": "Edit details",
+      "documentStatus": {
+        "until": "{{group}} until {{date}}",
+        "expired": "{{group}} · expired on {{date}}",
+        "note": {
+          "valid": "verified at reception · prices for this group apply automatically",
+          "expiring": "ending soon · can be renewed at reception",
+          "expired": "can be renewed at reception"
+        }
+      },
       "language": "Language",
       "appearance": "Appearance",
       "appearanceSystem": "System",

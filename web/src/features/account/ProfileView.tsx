@@ -12,6 +12,7 @@ import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { initials } from 'src/utils/initials'
 import { formatPhone } from 'src/utils/phone'
 
+import { DocumentStatusRow } from './DocumentStatusRow'
 import { ProfileEditDialog } from './ProfileEditDialog'
 import { ProfileSettings } from './ProfileSettings'
 import { Columns, Group, Grow, IdentityCard, TitleBar } from './ProfileView.styles'
@@ -19,7 +20,7 @@ import { useMarketingSetting } from './useMarketingSetting'
 
 const MARKETING_LABEL_ID = 'profile-marketing-label'
 
-// screen-account-profile, the sections this card owns: identity, language, appearance, marketing, sign-out.
+// screen-account-profile, the sections this card owns: identity, document status, language, appearance, marketing, sign-out.
 export const ProfileView = () => {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
@@ -54,6 +55,9 @@ export const ProfileView = () => {
               <EditIcon />
             </IconButton>
           </IdentityCard>
+          {profile.documentStatuses.map((status) => (
+            <DocumentStatusRow key={status.groupId} status={status} />
+          ))}
           <ProfileSettings />
         </SectionColumn>
         <SectionColumn>
