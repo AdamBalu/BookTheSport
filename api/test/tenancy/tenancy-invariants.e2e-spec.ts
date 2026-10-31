@@ -110,6 +110,24 @@ describe('Tenancy invariants', () => {
     expect(platformTables).toEqual(expect.arrayContaining(['centre', 'identity_user_account']))
   })
 
+  it('counts the eleven tables of the payments card among them (payments design §3.2)', () => {
+    expect(tenantTables).toEqual(
+      expect.arrayContaining([
+        'billing_document',
+        'billing_number_series',
+        'centre_company',
+        'ledger_account',
+        'ledger_entry',
+        'ledger_transaction',
+        'payment',
+        'payment_gateway_account',
+        'payment_gateway_event',
+        'payment_part',
+        'payment_refund',
+      ]),
+    )
+  })
+
   it('every tenant table has ENABLE + FORCE row level security', async () => {
     const rows = await db.$queryRaw<{ table_name: string; rls: boolean; forced: boolean }[]>`
       SELECT c.relname::text AS table_name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced

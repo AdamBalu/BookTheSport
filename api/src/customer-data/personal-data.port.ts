@@ -28,8 +28,8 @@ export interface PersonalDataInput {
 
 /**
  * GDPR-1 (customer-data-gdpr design §7.1, the ADR-0060 pattern): the fixed, ordered list of steps, bound once in
- * `personal-data-steps.module.ts`, one per owner of a person's rows: booking, then customer (last, because it clears the
- * link the others read). Later cards that own such rows (credit, passes and memberships, payments, the import) add theirs.
+ * `personal-data-steps.module.ts`, one per owner of a person's rows: booking, payments, then customer (last, because it
+ * clears the link the others read). Later cards that own such rows (credit, passes and memberships, the import) add theirs.
  *
  * Binding contract for a step: it injects nothing (the transaction is an argument) and imports only pure helpers and
  * this port, so the binding module imports its class file only and no module cycle forms.

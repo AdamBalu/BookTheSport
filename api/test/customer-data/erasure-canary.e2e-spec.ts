@@ -161,6 +161,7 @@ describe('Erasure canary scan', () => {
           counts: {
             watches: 2,
             bookingEvents: expect.any(Number) as number,
+            refundNotes: 1,
             notes: 3,
             memberships: expect.any(Number) as number,
             dismissals: 1,

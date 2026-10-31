@@ -19,6 +19,7 @@ import { accountIdOf, getAuthHeader, platformAdminToken } from '../utils/auth.ut
 import { centreUrl, inCentre } from '../utils/centre.utils'
 import { expectForeignCentre404, expectSignedIn, expectStaffProtected } from '../utils/security.utils'
 import { createSupportGrant, deleteSupportGrants } from '../utils/support.utils'
+import { moneyRows } from './money-fixtures'
 
 const CUSTOMER = PEOPLE_IDS.jihCustomer
 const SEVER = CENTRE_IDS.sever
@@ -44,6 +45,7 @@ const PRESENT = {
   duplicateName: 'Duplikátová',
   duplicateEmail: 'canary.dup@example.cz',
   duplicateNote: 'Canary note on the duplicate',
+  refundNote: 'Canary note on a refund',
   provider: 'Canary Scheme',
   fileBase64: Buffer.from(FILE_BYTES).toString('base64'),
 }
@@ -64,11 +66,15 @@ type CopyFile = Record<string, unknown> & { account: Row | null } & Record<
     | 'benefitCards'
     | 'watches'
     | 'notifications'
-    | 'accessLog',
+    | 'accessLog'
+    | 'payments'
+    | 'refunds'
+    | 'billingDocuments',
     Row[]
   > & {
     bookings: (Row & { events: Row[]; lines: Row[]; participantPersonIds: string[] })[]
     orders: (Row & { lines: Row[]; dueParts: Row[] })[]
+    credit: (Row & { entries: Row[] })[]
   }
 
 /**
@@ -91,6 +97,11 @@ const COPY_SECTIONS: Record<string, (file: CopyFile) => unknown[]> = {
   sales_order_line: (file) => file.orders.flatMap((order) => order.lines),
   sales_order_due_part: (file) => file.orders.flatMap((order) => order.dueParts),
   notification_outbox: (file) => file.notifications,
+  payment: (file) => file.payments,
+  payment_refund: (file) => file.refunds,
+  billing_document: (file) => file.billingDocuments,
+  ledger_account: (file) => file.credit,
+  ledger_entry: (file) => file.credit.flatMap((account) => account.entries),
   document: (file) => file.documents,
   audit_personal_data_access: (file) => file.accessLog,
   identity_user_account: (file) => (file.account ? [file.account] : []),
@@ -98,6 +109,9 @@ const COPY_SECTIONS: Record<string, (file: CopyFile) => unknown[]> = {
 /** Each of these stays out for a reason (design §2.1); a change here is a decision about the copy. */
 const OUTSIDE_THE_COPY = [
   'customer_duplicate_dismissal',
+  'payment_part',
+  'payment_gateway_event',
+  'ledger_transaction',
   'audit_log_entry',
   'centre_support_grant',
   'identity_staff_member',
@@ -284,6 +298,15 @@ describe('Personal data export', () => {
       const missing = randomUUID()
       await tx.document.create({ data: { ...document, id: missing, storageKey: `${JIH}/${missing}.pdf` } })
 
+      await moneyRows(tx, {
+        profileId: CUSTOMER,
+        orderId: booked.orderId,
+        bookingId,
+        staffId: reception,
+        updatedBy: receptionAccount,
+        note: PRESENT.refundNote,
+      })
+
       walkIn = await deskProfile(tx, { firstName: 'Vilém', lastName: 'Přepážka', phoneE164: '+420731000333' })
     })
 
@@ -366,6 +389,10 @@ describe('Personal data export', () => {
         'notifications',
         'documents',
         'accessLog',
+        'payments',
+        'refunds',
+        'billingDocuments',
+        'credit',
       ])
       expect(file.format).toBe('bookthesport.personal-data/1')
       expect(file.centre).toEqual({ name: expect.any(String), slug: 'jih' })

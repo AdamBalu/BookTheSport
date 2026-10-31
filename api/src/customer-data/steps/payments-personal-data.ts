@@ -1,0 +1,117 @@
+import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../personal-data.port'
+
+/**
+ * The payments step of an erasure (payments design §7.4): money stays, now anonymous. It clears the account from the two
+ * tables a customer's own write can stamp and blanks the refund note, the only free text; ledger rows, parts and
+ * documents hold no account (ERD Choice 95). Only rows of the erased profiles: a person who is also staff keeps their
+ * staff work. The issued documents' PDFs are the retention sweep's.
+ *
+ * It injects nothing (depcruise `personal-data-steps-inject-nothing`): `personal-data-steps.module.ts` instantiates it.
+ */
+export class PaymentsPersonalData implements PersonalDataStep {
+  readonly name = 'payments'
+
+  blockers(): Promise<StepBlocker[]> {
+    return Promise.resolve([])
+  }
+
+  /** The copy (§7.4): payments, refunds, documents and credit. No staff id, no `updatedBy`, no gateway reference. */
+  async export(tx: TenantTx, input: PersonalDataInput): Promise<Record<string, unknown[]>> {
+    const profileIds = { in: [...input.profileIds] }
+    const payments = await tx.payment.findMany({
+      where: { customerProfileId: profileIds },
+      select: {
+        id: true,
+        customerProfileId: true,
+        tender: true,
+        status: true,
+        amountMinor: true,
+        roundingMinor: true,
+        tenderedMinor: true,
+        currency: true,
+        testMode: true,
+        paidAt: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+    const refunds = await tx.refund.findMany({
+      where: { order: { customerProfileId: profileIds } },
+      select: {
+        id: true,
+        orderId: true,
+        paymentId: true,
+        bookingId: true,
+        target: true,
+        tender: true,
+        status: true,
+        reason: true,
+        note: true,
+        amountMinor: true,
+        acceptedAt: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+    const billingDocuments = await tx.billingDocument.findMany({
+      where: { subjectProfileId: profileIds },
+      select: {
+        id: true,
+        subjectProfileId: true,
+        paymentId: true,
+        refundId: true,
+        number: true,
+        kind: true,
+        totalMinor: true,
+        currency: true,
+        buyer: true,
+        testMode: true,
+        issuedAt: true,
+      },
+      orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
+    })
+    const creditAccounts = await tx.ledgerAccount.findMany({
+      where: { kind: 'customer_credit', customerProfileId: profileIds },
+      select: {
+        customerProfileId: true,
+        currency: true,
+        entries: {
+          select: { amountMinor: true, transaction: { select: { kind: true, occurredAt: true } } },
+          orderBy: { id: 'asc' },
+        },
+      },
+      orderBy: { id: 'asc' },
+    })
+    return {
+      payments,
+      refunds,
+      billingDocuments,
+      credit: creditAccounts.map((account) => ({
+        customerProfileId: account.customerProfileId,
+        currency: account.currency,
+        entries: account.entries.map((entry) => ({
+          // As the customer reads it: what the centre owes them is positive here, not debit positive.
+          amountMinor: Number(-entry.amountMinor),
+          kind: entry.transaction.kind,
+          occurredAt: entry.transaction.occurredAt,
+        })),
+      })),
+    }
+  }
+
+  async erase(tx: TenantTx, input: PersonalDataInput): Promise<Record<string, number>> {
+    const profileIds = { in: [...input.profileIds] }
+    const ownRefund = { order: { customerProfileId: profileIds } }
+    const refundNotes = await tx.refund.updateMany({
+      where: { ...ownRefund, note: { not: null } },
+      data: { note: null },
+    })
+    if (input.accountId !== null) {
+      const updatedBy = input.accountId
+      const data = { updatedBy: null }
+      await tx.payment.updateMany({ where: { customerProfileId: profileIds, updatedBy }, data })
+      await tx.refund.updateMany({ where: { ...ownRefund, updatedBy }, data })
+    }
+    return { refundNotes: refundNotes.count }
+  }
+}

@@ -106,6 +106,17 @@ model Centre {
   benefitProviders     BenefitProvider[]
   benefitCoverages     BenefitCoverage[]
   benefitCardUses      BenefitCardUse[]
+  company              CentreCompany?
+  numberSeries         NumberSeries[]
+  gatewayAccounts      PaymentGatewayAccount[]
+  ledgerAccounts       LedgerAccount[]
+  ledgerTransactions   LedgerTransaction[]
+  ledgerEntries        LedgerEntry[]
+  payments             Payment[]
+  paymentParts         PaymentPart[]
+  gatewayEvents        PaymentGatewayEvent[]
+  refunds              Refund[]
+  billingDocuments     BillingDocument[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -299,6 +310,7 @@ model Document {
   logoOfSites      CentreSite[]        @relation("CentreSiteLogo")
   mapOfSites       CentreSite[]        @relation("CentreSiteMap")
   photos           CentrePhoto[]
+  billingDocuments BillingDocument[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -383,23 +395,23 @@ enum ConsentSource {
 /// Platform-level (no RLS): bts_app reads only and writes through app_sync_user_account (ADR-0010, ADR-0018 draft).
 /// email is lower-cased and trimmed, CHECK-constrained (ERD Choice 22).
 model UserAccount {
-  id               String               @id @default(uuid(7)) @db.Uuid
-  keycloakSubject  String               @unique @map("keycloak_subject")
-  email            String               @unique
-  firstName        String?              @map("first_name")
-  lastName         String?              @map("last_name")
+  id                 String               @id @default(uuid(7)) @db.Uuid
+  keycloakSubject    String               @unique @map("keycloak_subject")
+  email              String               @unique
+  firstName          String?              @map("first_name")
+  lastName           String?              @map("last_name")
   /// GDPR-4 (customer-data-gdpr design §2.4): from here on `app_sync_user_account` refuses this subject. Hand-SQL CHECK identity_user_account_erasure.
   erasureRequestedAt DateTime?            @map("erasure_requested_at") @db.Timestamptz(3)
   /// GDPR-4: the Keycloak user is gone; `app_account_erasure` removes the row 24 h later, or keeps it as a nameless anchor.
-  erasedAt         DateTime?            @map("erased_at") @db.Timestamptz(3)
-  staffMemberships StaffMember[]
-  customerProfiles CustomerProfile[]
-  auditLogEntries  AuditLogEntry[]
-  snapshots        CentreSnapshot[]
-  restores         CentreRestore[]
-  bookingEvents    BookingEvent[]
-  dataAccesses     PersonalDataAccess[]
-  supportGrants    SupportGrant[]
+  erasedAt           DateTime?            @map("erased_at") @db.Timestamptz(3)
+  staffMemberships   StaffMember[]
+  customerProfiles   CustomerProfile[]
+  auditLogEntries    AuditLogEntry[]
+  snapshots          CentreSnapshot[]
+  restores           CentreRestore[]
+  bookingEvents      BookingEvent[]
+  dataAccesses       PersonalDataAccess[]
+  supportGrants      SupportGrant[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -411,28 +423,31 @@ model UserAccount {
 
 /// Tenant-scoped (ADR-0004): the api's staff authorisation source (ERD Choice 2). Deactivated, never deleted.
 model StaffMember {
-  id               String                       @id @default(uuid(7)) @db.Uuid
-  centreId         String                       @map("centre_id") @db.Uuid
-  userAccountId    String                       @map("user_account_id") @db.Uuid
-  role             StaffRole
-  canRefund        Boolean                      @default(false) @map("can_refund")
-  canExport        Boolean                      @default(false) @map("can_export")
-  invitationSentAt DateTime?                    @map("invitation_sent_at") @db.Timestamptz(3)
-  activatedAt      DateTime?                    @map("activated_at") @db.Timestamptz(3)
-  lastSignInAt     DateTime?                    @map("last_sign_in_at") @db.Timestamptz(3)
-  deactivatedAt    DateTime?                    @map("deactivated_at") @db.Timestamptz(3)
-  centre           Centre                       @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  userAccount      UserAccount                  @relation(fields: [userAccountId], references: [id], onDelete: Restrict)
-  createdOrders    Order[]
-  createdBookings  Booking[]
-  blockedProfiles  CustomerProfile[]
-  notes            CustomerNote[]
-  dismissals       CustomerDuplicateDismissal[]
-  grantedGroups    CustomerGroupMembership[]
-  supportGrants    SupportGrant[]
-  attendances      Attendance[]
-  pairedKiosks     CheckInKiosk[]
-  benefitCardUses  BenefitCardUse[]
+  id                 String                       @id @default(uuid(7)) @db.Uuid
+  centreId           String                       @map("centre_id") @db.Uuid
+  userAccountId      String                       @map("user_account_id") @db.Uuid
+  role               StaffRole
+  canRefund          Boolean                      @default(false) @map("can_refund")
+  canExport          Boolean                      @default(false) @map("can_export")
+  invitationSentAt   DateTime?                    @map("invitation_sent_at") @db.Timestamptz(3)
+  activatedAt        DateTime?                    @map("activated_at") @db.Timestamptz(3)
+  lastSignInAt       DateTime?                    @map("last_sign_in_at") @db.Timestamptz(3)
+  deactivatedAt      DateTime?                    @map("deactivated_at") @db.Timestamptz(3)
+  centre             Centre                       @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  userAccount        UserAccount                  @relation(fields: [userAccountId], references: [id], onDelete: Restrict)
+  createdOrders      Order[]
+  createdBookings    Booking[]
+  blockedProfiles    CustomerProfile[]
+  notes              CustomerNote[]
+  dismissals         CustomerDuplicateDismissal[]
+  grantedGroups      CustomerGroupMembership[]
+  supportGrants      SupportGrant[]
+  attendances        Attendance[]
+  pairedKiosks       CheckInKiosk[]
+  benefitCardUses    BenefitCardUse[]
+  ledgerTransactions LedgerTransaction[]
+  recordedPayments   Payment[]
+  refunds            Refund[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -494,6 +509,9 @@ model CustomerProfile {
   notes                CustomerNote[]
   dismissalsAsA        CustomerDuplicateDismissal[] @relation("DismissalProfileA")
   dismissalsAsB        CustomerDuplicateDismissal[] @relation("DismissalProfileB")
+  ledgerAccounts       LedgerAccount[]
+  payments             Payment[]
+  billingDocuments     BillingDocument[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -576,14 +594,14 @@ enum DataAccessKind {
 /// SetNull like AuditLogEntry (UserAccount is hard-deleted, ERD Choice 7). customerProfileId and supportGrantId carry no
 /// FK, like AuditLogEntry.entityId: a restore never deletes append-only rows, so they may outlive the rows they name.
 model PersonalDataAccess {
-  id                BigInt          @id @default(autoincrement())
-  centreId          String          @map("centre_id") @db.Uuid
-  actorAccountId    String?         @map("actor_account_id") @db.Uuid
-  customerProfileId String          @map("customer_profile_id") @db.Uuid
-  supportGrantId    String?         @map("support_grant_id") @db.Uuid
+  id                BigInt         @id @default(autoincrement())
+  centreId          String         @map("centre_id") @db.Uuid
+  actorAccountId    String?        @map("actor_account_id") @db.Uuid
+  customerProfileId String         @map("customer_profile_id") @db.Uuid
+  supportGrantId    String?        @map("support_grant_id") @db.Uuid
   kind              DataAccessKind
-  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  actorAccount      UserAccount?    @relation(fields: [actorAccountId], references: [id], onDelete: SetNull)
+  centre            Centre         @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  actorAccount      UserAccount?   @relation(fields: [actorAccountId], references: [id], onDelete: SetNull)
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -601,18 +619,18 @@ model PersonalDataAccess {
 /// centre admin for at most 72 h (XC-20, ERD Choice 53). States are derived from the timestamps, never stored.
 /// granteeAccountId is a plain FK with SetNull (UserAccount is hard-deleted). Hand-SQL: CHECK centre_support_grant_shape.
 model SupportGrant {
-  id               String               @id @default(uuid(7)) @db.Uuid
-  centreId         String               @map("centre_id") @db.Uuid
-  granteeAccountId String?              @map("grantee_account_id") @db.Uuid
+  id               String       @id @default(uuid(7)) @db.Uuid
+  centreId         String       @map("centre_id") @db.Uuid
+  granteeAccountId String?      @map("grantee_account_id") @db.Uuid
   reason           String
-  approvedAt       DateTime?            @map("approved_at") @db.Timestamptz(3)
-  validUntil       DateTime?            @map("valid_until") @db.Timestamptz(3)
-  grantedByStaffId String?              @map("granted_by_staff_id") @db.Uuid
-  declinedAt       DateTime?            @map("declined_at") @db.Timestamptz(3)
-  revokedAt        DateTime?            @map("revoked_at") @db.Timestamptz(3)
-  centre           Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  granteeAccount   UserAccount?         @relation(fields: [granteeAccountId], references: [id], onDelete: SetNull)
-  grantedByStaff   StaffMember?         @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
+  approvedAt       DateTime?    @map("approved_at") @db.Timestamptz(3)
+  validUntil       DateTime?    @map("valid_until") @db.Timestamptz(3)
+  grantedByStaffId String?      @map("granted_by_staff_id") @db.Uuid
+  declinedAt       DateTime?    @map("declined_at") @db.Timestamptz(3)
+  revokedAt        DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  centre           Centre       @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  granteeAccount   UserAccount? @relation(fields: [granteeAccountId], references: [id], onDelete: SetNull)
+  grantedByStaff   StaffMember? @relation(fields: [centreId, grantedByStaffId], references: [centreId, id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -746,6 +764,8 @@ model Activity {
   timeSlotsModeEnabled Boolean            @default(true) @map("time_slots_mode_enabled")
   /// BKG-5 (customer-booking design §2.6): everyone may pay later for this activity.
   payLaterAllowed      Boolean            @default(false) @map("pay_later_allowed")
+  /// BKG-3: `gateway` offers nothing until the centre has a gateway account.
+  paymentMethods       PaymentMethod[]    @default([gateway]) @map("payment_methods")
   archivedAt           DateTime?          @map("archived_at") @db.Timestamptz(3)
   centre               Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)
   resources            ResourceActivity[]
@@ -832,6 +852,8 @@ model AddOn {
   unit          ChargeUnit
   onlineEnabled Boolean     @default(true) @map("online_enabled")
   sortOrder     Int         @map("sort_order")
+  /// Null = the price list's rate (ADR-0046), from the curated list.
+  vatRateBp     Int?        @map("vat_rate_bp")
   archivedAt    DateTime?   @map("archived_at") @db.Timestamptz(3)
   centre        Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
   activity      Activity    @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
@@ -1412,18 +1434,23 @@ model CancellationTier {
 /// cancelled; `settled` is written by the settlement binding (P2). Paid, owed and refunded only through SETTLEMENT
 /// (customer-booking design §7.1).
 model Order {
-  id                String          @id @default(uuid(7)) @db.Uuid
-  centreId          String          @map("centre_id") @db.Uuid
-  customerProfileId String          @map("customer_profile_id") @db.Uuid
-  createdByStaffId  String?         @map("created_by_staff_id") @db.Uuid
-  status            OrderStatus     @default(open)
+  id                String            @id @default(uuid(7)) @db.Uuid
+  centreId          String            @map("centre_id") @db.Uuid
+  customerProfileId String            @map("customer_profile_id") @db.Uuid
+  createdByStaffId  String?           @map("created_by_staff_id") @db.Uuid
+  status            OrderStatus       @default(open)
   currency          Currency
-  centre            Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  customerProfile   CustomerProfile @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
-  createdByStaff    StaffMember?    @relation(fields: [centreId, createdByStaffId], references: [centreId, id], onDelete: Restrict)
+  centre            Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  customerProfile   CustomerProfile   @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  createdByStaff    StaffMember?      @relation(fields: [centreId, createdByStaffId], references: [centreId, id], onDelete: Restrict)
   lines             OrderLine[]
   dueParts          OrderDuePart[]
   bookings          Booking[]
+  ledgerAccounts    LedgerAccount[]
+  heldPayments      Payment[]         @relation("HeldPayments")
+  paymentParts      PaymentPart[]
+  refunds           Refund[]
+  billingDocuments  BillingDocument[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1481,15 +1508,17 @@ model OrderLine {
 /// due time. A uuid key: ledger entries and payments will reference it (Choice 41). Hand-SQL CHECK
 /// sales_order_due_part_amount.
 model OrderDuePart {
-  id          String         @id @default(uuid(7)) @db.Uuid
-  centreId    String         @map("centre_id") @db.Uuid
-  orderId     String         @map("order_id") @db.Uuid
-  seq         Int
-  purpose     DuePartPurpose
-  amountMinor Int            @map("amount_minor")
-  dueAt       DateTime       @map("due_at") @db.Timestamptz(3)
-  centre      Centre         @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  order       Order          @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  id            String         @id @default(uuid(7)) @db.Uuid
+  centreId      String         @map("centre_id") @db.Uuid
+  orderId       String         @map("order_id") @db.Uuid
+  seq           Int
+  purpose       DuePartPurpose
+  amountMinor   Int            @map("amount_minor")
+  dueAt         DateTime       @map("due_at") @db.Timestamptz(3)
+  centre        Centre         @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  order         Order          @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  ledgerEntries LedgerEntry[]
+  paymentParts  PaymentPart[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1507,38 +1536,41 @@ model OrderDuePart {
 /// Hand-SQL: exclusion booking_no_overlap (XC-7, the only overlap guarantee); CHECKs booking_window and booking_hold;
 /// trigger booking_imported_history_immutable (ADR-0007). The QR token is unique per centre (ERD Choice 49).
 model Booking {
-  id                   String               @id @default(uuid(7)) @db.Uuid
-  centreId             String               @map("centre_id") @db.Uuid
-  resourceId           String               @map("resource_id") @db.Uuid
-  activityId           String               @map("activity_id") @db.Uuid
-  orderId              String               @map("order_id") @db.Uuid
-  bookerProfileId      String               @map("booker_profile_id") @db.Uuid
-  cancellationPolicyId String               @map("cancellation_policy_id") @db.Uuid
-  createdByStaffId     String?              @map("created_by_staff_id") @db.Uuid
-  status               BookingStatus
-  source               BookingSource
-  origin               BookingOrigin        @default(native)
-  startsAt             DateTime             @map("starts_at") @db.Timestamptz(3)
-  endsAt               DateTime             @map("ends_at") @db.Timestamptz(3)
-  holdExpiresAt        DateTime?            @map("hold_expires_at") @db.Timestamptz(3)
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  centreId              String               @map("centre_id") @db.Uuid
+  resourceId            String               @map("resource_id") @db.Uuid
+  activityId            String               @map("activity_id") @db.Uuid
+  orderId               String               @map("order_id") @db.Uuid
+  bookerProfileId       String               @map("booker_profile_id") @db.Uuid
+  cancellationPolicyId  String               @map("cancellation_policy_id") @db.Uuid
+  createdByStaffId      String?              @map("created_by_staff_id") @db.Uuid
+  status                BookingStatus
+  source                BookingSource
+  origin                BookingOrigin        @default(native)
+  startsAt              DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt                DateTime             @map("ends_at") @db.Timestamptz(3)
+  holdExpiresAt         DateTime?            @map("hold_expires_at") @db.Timestamptz(3)
   /// While the checkout page is away: the expiry to restore when it comes back (`holdExpiresAt` is shortened meanwhile).
-  originalHoldExpiresAt DateTime?           @map("original_hold_expires_at") @db.Timestamptz(3)
-  payLater             Boolean              @default(false) @map("pay_later")
-  qrToken              String               @map("qr_token")
-  pricingTrace         Json?                @map("pricing_trace")
-  version              Int                  @default(0)
-  centre               Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  resource             Resource             @relation(fields: [centreId, resourceId], references: [centreId, id], onDelete: Restrict)
-  activity             Activity             @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
-  order                Order                @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
-  bookerProfile        CustomerProfile      @relation(fields: [centreId, bookerProfileId], references: [centreId, id], onDelete: Restrict)
-  cancellationPolicy   CancellationPolicy   @relation(fields: [centreId, cancellationPolicyId], references: [centreId, id], onDelete: Restrict)
-  createdByStaff       StaffMember?         @relation(fields: [centreId, createdByStaffId], references: [centreId, id], onDelete: Restrict)
-  participants         BookingParticipant[]
-  events               BookingEvent[]
-  orderLines           OrderLine[]
-  attendances          Attendance[]
-  benefitCardUse       BenefitCardUse?
+  originalHoldExpiresAt DateTime?            @map("original_hold_expires_at") @db.Timestamptz(3)
+  payLater              Boolean              @default(false) @map("pay_later")
+  qrToken               String               @map("qr_token")
+  pricingTrace          Json?                @map("pricing_trace")
+  version               Int                  @default(0)
+  centre                Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  resource              Resource             @relation(fields: [centreId, resourceId], references: [centreId, id], onDelete: Restrict)
+  activity              Activity             @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
+  order                 Order                @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  bookerProfile         CustomerProfile      @relation(fields: [centreId, bookerProfileId], references: [centreId, id], onDelete: Restrict)
+  cancellationPolicy    CancellationPolicy   @relation(fields: [centreId, cancellationPolicyId], references: [centreId, id], onDelete: Restrict)
+  createdByStaff        StaffMember?         @relation(fields: [centreId, createdByStaffId], references: [centreId, id], onDelete: Restrict)
+  participants          BookingParticipant[]
+  events                BookingEvent[]
+  orderLines            OrderLine[]
+  attendances           Attendance[]
+  benefitCardUse        BenefitCardUse?
+  ledgerEntries         LedgerEntry[]
+  paymentParts          PaymentPart[]
+  refunds               Refund[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1695,14 +1727,15 @@ model CheckInKiosk {
 /// with a disabled MultiSport row (`defaultBookingRows`, migration backfill).
 /// Hand-SQL: partial unique benefit_provider_name (case-insensitive per centre); CHECK benefit_provider_mark.
 model BenefitProvider {
-  id       String            @id @default(uuid(7)) @db.Uuid
-  centreId String            @map("centre_id") @db.Uuid
-  name     String
-  mark     String
-  enabled  Boolean           @default(false)
-  centre   Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  coverage BenefitCoverage[]
-  uses     BenefitCardUse[]
+  id             String            @id @default(uuid(7)) @db.Uuid
+  centreId       String            @map("centre_id") @db.Uuid
+  name           String
+  mark           String
+  enabled        Boolean           @default(false)
+  centre         Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  coverage       BenefitCoverage[]
+  uses           BenefitCardUse[]
+  ledgerAccounts LedgerAccount[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1802,4 +1835,495 @@ model NotificationOutbox {
   // The worker always reads one centre under RLS.
   @@index([centreId, status, sendAfter])
   @@map("notification_outbox")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Payments, ledger, billing (payments design §2, §3). None of these is in SOFT_DELETE_MODELS.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// BKG-3: how an activity may be paid online. Only `gateway` is offered until the credit, passes and voucher cards land.
+enum PaymentMethod {
+  gateway
+  credit
+  pass
+  voucher
+  benefit_card
+
+  @@map("payment_method")
+}
+
+/// Drives the retention period of billing documents (payments design §2.13).
+enum Country {
+  CZ
+  SK
+
+  @@map("country")
+}
+
+enum BillingDocumentKind {
+  receipt
+  invoice
+  credit_note
+
+  @@map("billing_document_kind")
+}
+
+enum PaymentProvider {
+  comgate
+  stripe
+
+  @@map("payment_provider")
+}
+
+enum Tender {
+  gateway
+  cash
+  card_terminal
+
+  @@map("tender")
+}
+
+/// Debit positive. `gift_voucher` and `pass` wait for their owner columns (hand-SQL CHECK ledger_account_owner).
+enum LedgerAccountKind {
+  customer_credit
+  order
+  gift_voucher
+  pass
+  benefit_provider
+  revenue
+  gateway_clearing
+  cash
+  card_terminal
+  credit_breakage
+  write_off
+  cash_rounding
+  migration_equity
+
+  @@map("ledger_account_kind")
+}
+
+/// A reversal is the same kind with opposite signs. `imported_settlement`: data-migration design §7.4, §15.3.
+enum LedgerTransactionKind {
+  order_charge
+  order_adjustment
+  payment
+  credit_top_up
+  credit_spend
+  voucher_issue
+  voucher_redeem
+  pass_settlement
+  benefit_settlement
+  refund
+  fee_waiver
+  credit_expiry
+  credit_payout
+  profile_merge
+  opening_balance
+  imported_settlement
+
+  @@map("ledger_transaction_kind")
+}
+
+enum PaymentStatus {
+  created
+  pending
+  paid
+  cancelled
+  failed
+
+  @@map("payment_status")
+}
+
+/// `accepted` means the gateway accepted the request, never that the money arrived (payments design §2.7).
+enum RefundStatus {
+  pending
+  sending
+  accepted
+  needs_check
+  failed
+
+  @@map("refund_status")
+}
+
+/// Staff choose the first six; `customer_cancelled`, `payment_too_late` and `surplus` are the system's (design §2.7).
+enum RefundReason {
+  closure
+  customer_request
+  service_problem
+  price_change
+  recording_error
+  other
+  customer_cancelled
+  payment_too_late
+  surplus
+
+  @@map("refund_reason")
+}
+
+enum GatewayEventOutcome {
+  processed
+  duplicate
+  ignored_unknown
+  mismatch
+
+  @@map("gateway_event_outcome")
+}
+
+/// Tenant-scoped (ADR-0004): 1:1 with the centre, the company details printed on documents (ADM-4, PAY-4).
+model CentreCompany {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  centreId     String   @unique @map("centre_id") @db.Uuid
+  legalName    String   @map("legal_name")
+  ico          String?
+  dic          String?
+  addressLines String[] @map("address_lines")
+  country      Country
+  vatPayer     Boolean  @default(false) @map("vat_payer")
+  centre       Centre   @relation(fields: [centreId], references: [id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("centre_company")
+}
+
+/// Tenant-scoped (ADR-0004): the number pattern per document kind. The number is taken by an UPDATE … RETURNING in the
+/// document's transaction. Hand-SQL trigger number_series_only_up: a decrease only with a higher year.
+model NumberSeries {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  centreId    String              @map("centre_id") @db.Uuid
+  kind        BillingDocumentKind
+  pattern     String
+  year        Int
+  startNumber Int                 @map("start_number")
+  nextNumber  Int                 @map("next_number")
+  centre      Centre              @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  documents   BillingDocument[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, kind])
+  @@map("billing_number_series")
+}
+
+/// Tenant-scoped (ADR-0004): the centre's merchant connection; the secret as ciphertext with its key reference (XC-18).
+/// Replaced or removed by archiving; in-flight payments stay pinned. Hand-SQL partial unique
+/// payment_gateway_account_one_active: one active row per provider.
+model PaymentGatewayAccount {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  centreId         String          @map("centre_id") @db.Uuid
+  provider         PaymentProvider
+  merchantId       String          @map("merchant_id")
+  secretCiphertext Bytes           @map("secret_ciphertext")
+  keyRef           String          @map("key_ref")
+  testMode         Boolean         @default(true) @map("test_mode")
+  archivedAt       DateTime?       @map("archived_at") @db.Timestamptz(3)
+  centre           Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  payments         Payment[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@map("payment_gateway_account")
+}
+
+/// Tenant-scoped (ADR-0004): one account of the double-entry ledger (ADR-0005). Created on first posting. Owner accounts
+/// bump `version`; system accounts have one row per centre and are never locked (ERD Choice 90). bts_app cannot delete.
+/// Hand-SQL: CHECK ledger_account_owner; partial uniques ledger_account_one_system, ledger_account_one_credit,
+/// ledger_account_one_order, ledger_account_one_provider.
+model LedgerAccount {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  centreId          String            @map("centre_id") @db.Uuid
+  kind              LedgerAccountKind
+  customerProfileId String?           @map("customer_profile_id") @db.Uuid
+  orderId           String?           @map("order_id") @db.Uuid
+  benefitProviderId String?           @map("benefit_provider_id") @db.Uuid
+  currency          Currency
+  version           Int               @default(0)
+  centre            Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  customerProfile   CustomerProfile?  @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  order             Order?            @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  benefitProvider   BenefitProvider?  @relation(fields: [centreId, benefitProviderId], references: [centreId, id], onDelete: Restrict)
+  entries           LedgerEntry[]
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@map("ledger_account")
+}
+
+/// Tenant-scoped (ADR-0004), append-only (bts_app has no UPDATE/DELETE): one atomic posting. A customer's transaction
+/// records `actorKind customer` and no account, so nothing needs detaching at erasure (ERD Choice 95).
+model LedgerTransaction {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  centreId     String                @map("centre_id") @db.Uuid
+  actorStaffId String?               @map("actor_staff_id") @db.Uuid
+  kind         LedgerTransactionKind
+  actorKind    ActorKind             @map("actor_kind")
+  currency     Currency
+  occurredAt   DateTime              @map("occurred_at") @db.Timestamptz(3)
+  centre       Centre                @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  actorStaff   StaffMember?          @relation(fields: [centreId, actorStaffId], references: [centreId, id], onDelete: Restrict)
+  entries      LedgerEntry[]
+  payment      Payment?
+  refund       Refund?               @relation("RefundPosting")
+  reversal     Refund?               @relation("RefundReversal")
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@map("ledger_transaction")
+}
+
+/// Tenant-scoped (ADR-0004), append-only: a signed amount on one account, debit positive, with the due part and booking
+/// it was allocated to at posting (ERD Choice 89). Every balance is a query over these rows. Hand-SQL: CHECK
+/// ledger_entry_amount; deferred triggers ledger_transaction_balanced and ledger_credit_not_negative.
+model LedgerEntry {
+  id             BigInt            @id @default(autoincrement())
+  centreId       String            @map("centre_id") @db.Uuid
+  transactionId  String            @map("transaction_id") @db.Uuid
+  accountId      String            @map("account_id") @db.Uuid
+  orderDuePartId String?           @map("order_due_part_id") @db.Uuid
+  bookingId      String?           @map("booking_id") @db.Uuid
+  amountMinor    BigInt            @map("amount_minor")
+  centre         Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  transaction    LedgerTransaction @relation(fields: [centreId, transactionId], references: [centreId, id], onDelete: Restrict)
+  account        LedgerAccount     @relation(fields: [centreId, accountId], references: [centreId, id], onDelete: Restrict)
+  orderDuePart   OrderDuePart?     @relation(fields: [centreId, orderDuePartId], references: [centreId, id], onDelete: Restrict)
+  booking        Booking?          @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@index([centreId, accountId])
+  @@index([centreId, bookingId])
+  @@index([centreId, orderDuePartId])
+  // ledger_transaction_balanced sums a transaction's entries on every insert.
+  @@index([centreId, transactionId])
+  @@map("ledger_entry")
+}
+
+/// Tenant-scoped (ADR-0004): one sum of outside money by one tender (PAY-1, PAY-2, XC-13); parts name where it goes. No
+/// card data, ever. bts_app cannot delete. Hand-SQL: CHECKs payment_amount and payment_gateway_tender; partial uniques
+/// payment_one_live_for_held_order and payment_client_request.
+model Payment {
+  id                    String                 @id @default(uuid(7)) @db.Uuid
+  centreId              String                 @map("centre_id") @db.Uuid
+  customerProfileId     String                 @map("customer_profile_id") @db.Uuid
+  gatewayAccountId      String?                @map("gateway_account_id") @db.Uuid
+  ledgerTransactionId   String?                @map("ledger_transaction_id") @db.Uuid
+  recordedByStaffId     String?                @map("recorded_by_staff_id") @db.Uuid
+  heldOrderId           String?                @map("held_order_id") @db.Uuid
+  tender                Tender
+  provider              PaymentProvider?
+  providerTransactionId String?                @map("provider_transaction_id")
+  channel               String?
+  status                PaymentStatus
+  /// What the tender took; cash is rounded (design §2.11).
+  amountMinor           Int                    @map("amount_minor")
+  /// Cash only, signed: amountMinor minus what the order was credited.
+  roundingMinor         Int                    @default(0) @map("rounding_minor")
+  tenderedMinor         Int?                   @map("tendered_minor")
+  currency              Currency
+  /// Pinned at creation: a mode switch cannot affect a payment in flight.
+  testMode              Boolean                @default(false) @map("test_mode")
+  redirectUrl           String?                @map("redirect_url")
+  /// Cards as allocated, as ids, counts and minor amounts; no personal data.
+  checkoutSnapshot      Json?                  @map("checkout_snapshot")
+  clientRequestId       String?                @map("client_request_id")
+  paidAt                DateTime?              @map("paid_at") @db.Timestamptz(3)
+  centre                Centre                 @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  customerProfile       CustomerProfile        @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
+  gatewayAccount        PaymentGatewayAccount? @relation(fields: [centreId, gatewayAccountId], references: [centreId, id], onDelete: Restrict)
+  ledgerTransaction     LedgerTransaction?     @relation(fields: [centreId, ledgerTransactionId], references: [centreId, id], onDelete: Restrict)
+  recordedByStaff       StaffMember?           @relation(fields: [centreId, recordedByStaffId], references: [centreId, id], onDelete: Restrict)
+  heldOrder             Order?                 @relation("HeldPayments", fields: [centreId, heldOrderId], references: [centreId, id], onDelete: Restrict)
+  parts                 PaymentPart[]
+  gatewayEvents         PaymentGatewayEvent[]
+  refunds               Refund[]
+  documents             BillingDocument[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, ledgerTransactionId])
+  @@unique([centreId, provider, providerTransactionId])
+  @@index([centreId, paidAt])
+  @@index([centreId, status, createdAt])
+  @@index([centreId, customerProfileId])
+  // The hold sweep's "no live payment" filter (plan P5).
+  @@index([centreId, heldOrderId])
+  @@map("payment")
+}
+
+/// Tenant-scoped (ADR-0004), append-only: where a payment goes, a due part and, for a charge, a booking. The ledger
+/// entries are written from these rows. Hand-SQL CHECK payment_part_amount.
+model PaymentPart {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  centreId       String       @map("centre_id") @db.Uuid
+  paymentId      String       @map("payment_id") @db.Uuid
+  orderId        String       @map("order_id") @db.Uuid
+  orderDuePartId String       @map("order_due_part_id") @db.Uuid
+  bookingId      String?      @map("booking_id") @db.Uuid
+  amountMinor    Int          @map("amount_minor")
+  centre         Centre       @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  payment        Payment      @relation(fields: [centreId, paymentId], references: [centreId, id], onDelete: Restrict)
+  order          Order        @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  orderDuePart   OrderDuePart @relation(fields: [centreId, orderDuePartId], references: [centreId, id], onDelete: Restrict)
+  booking        Booking?     @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@index([centreId, paymentId])
+  @@index([centreId, orderId])
+  @@map("payment_part")
+}
+
+/// Tenant-scoped (ADR-0004): a received notification, unique per (centre, provider, event key), holding no payload
+/// (XC-9). A hint only: the status response decides. bts_app cannot delete.
+model PaymentGatewayEvent {
+  id               BigInt               @id @default(autoincrement())
+  centreId         String               @map("centre_id") @db.Uuid
+  paymentId        String?              @map("payment_id") @db.Uuid
+  provider         PaymentProvider
+  providerEventKey String               @map("provider_event_key")
+  sourceIp         String               @map("source_ip")
+  outcome          GatewayEventOutcome?
+  processedAt      DateTime?            @map("processed_at") @db.Timestamptz(3)
+  centre           Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  payment          Payment?             @relation(fields: [centreId, paymentId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@unique([centreId, provider, providerEventKey])
+  @@map("payment_gateway_event")
+}
+
+/// Tenant-scoped (ADR-0004): money back from one payment, or to credit (PAY-3, XC-11). The note is the only free text and
+/// erasure clears it, so `other` needing a note is a service rule, not a CHECK. bts_app cannot delete. Hand-SQL: CHECK
+/// payment_refund_amount; partial unique payment_refund_client_request.
+model Refund {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  centreId              String             @map("centre_id") @db.Uuid
+  orderId               String             @map("order_id") @db.Uuid
+  paymentId             String?            @map("payment_id") @db.Uuid
+  bookingId             String?            @map("booking_id") @db.Uuid
+  ledgerTransactionId   String             @map("ledger_transaction_id") @db.Uuid
+  reversalTransactionId String?            @map("reversal_transaction_id") @db.Uuid
+  staffId               String?            @map("staff_id") @db.Uuid
+  actorKind             ActorKind          @map("actor_kind")
+  target                RefundTarget
+  tender                Tender?
+  status                RefundStatus
+  reason                RefundReason
+  note                  String?
+  amountMinor           Int                @map("amount_minor")
+  roundingMinor         Int                @default(0) @map("rounding_minor")
+  sendAttempts          Int                @default(0) @map("send_attempts")
+  sendingAt             DateTime?          @map("sending_at") @db.Timestamptz(3)
+  acceptedAt            DateTime?          @map("accepted_at") @db.Timestamptz(3)
+  clientRequestId       String?            @map("client_request_id")
+  providerRefundId      String?            @map("provider_refund_id")
+  centre                Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  order                 Order              @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  payment               Payment?           @relation(fields: [centreId, paymentId], references: [centreId, id], onDelete: Restrict)
+  booking               Booking?           @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
+  ledgerTransaction     LedgerTransaction  @relation("RefundPosting", fields: [centreId, ledgerTransactionId], references: [centreId, id], onDelete: Restrict)
+  reversalTransaction   LedgerTransaction? @relation("RefundReversal", fields: [centreId, reversalTransactionId], references: [centreId, id], onDelete: Restrict)
+  staff                 StaffMember?       @relation(fields: [centreId, staffId], references: [centreId, id], onDelete: Restrict)
+  documents             BillingDocument[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, ledgerTransactionId])
+  @@unique([centreId, reversalTransactionId])
+  @@index([centreId, status])
+  @@index([centreId, paymentId])
+  @@map("payment_refund")
+}
+
+/// Tenant-scoped (ADR-0004): a receipt, invoice or credit note with its centre-unique number and a full snapshot (PAY-4).
+/// Immutable by trigger billing_document_immutable and by column grants: documentId and renderedAt are set once; after
+/// retainUntil, buyer and documentId may go to null. A receipt holds no customer name. No updatedBy: a row nobody edits.
+/// Hand-SQL partial uniques billing_document_one_per_payment, billing_document_one_credit_note.
+model BillingDocument {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  centreId           String              @map("centre_id") @db.Uuid
+  numberSeriesId     String?             @map("number_series_id") @db.Uuid
+  paymentId          String?             @map("payment_id") @db.Uuid
+  refundId           String?             @map("refund_id") @db.Uuid
+  orderId            String?             @map("order_id") @db.Uuid
+  subjectProfileId   String?             @map("subject_profile_id") @db.Uuid
+  originalDocumentId String?             @map("original_document_id") @db.Uuid
+  documentId         String?             @map("document_id") @db.Uuid
+  number             String
+  kind               BillingDocumentKind
+  totalMinor         Int                 @map("total_minor")
+  currency           Currency
+  vatBreakdown       Json                @map("vat_breakdown")
+  snapshot           Json?
+  buyer              Json?
+  language           Language
+  testMode           Boolean             @default(false) @map("test_mode")
+  retainUntil        DateTime?           @map("retain_until") @db.Date
+  issuedAt           DateTime            @map("issued_at") @db.Timestamptz(3)
+  renderedAt         DateTime?           @map("rendered_at") @db.Timestamptz(3)
+  centre             Centre              @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  numberSeries       NumberSeries?       @relation(fields: [centreId, numberSeriesId], references: [centreId, id], onDelete: Restrict)
+  payment            Payment?            @relation(fields: [centreId, paymentId], references: [centreId, id], onDelete: Restrict)
+  refund             Refund?             @relation(fields: [centreId, refundId], references: [centreId, id], onDelete: Restrict)
+  order              Order?              @relation(fields: [centreId, orderId], references: [centreId, id], onDelete: Restrict)
+  subjectProfile     CustomerProfile?    @relation(fields: [centreId, subjectProfileId], references: [centreId, id], onDelete: Restrict)
+  originalDocument   BillingDocument?    @relation("DocumentCorrection", fields: [centreId, originalDocumentId], references: [centreId, id], onDelete: Restrict)
+  corrections        BillingDocument[]   @relation("DocumentCorrection")
+  document           Document?           @relation(fields: [centreId, documentId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([centreId, id])
+  @@unique([centreId, number])
+  @@index([centreId, subjectProfileId])
+  @@map("billing_document")
 }

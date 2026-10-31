@@ -40,6 +40,16 @@ export const PERSONAL_DATA_MAP: readonly PersonalDataTable[] = [
   { table: 'sales_order_line', inCopy: true, erasure: 'kept' },
   { table: 'sales_order_due_part', inCopy: true, erasure: 'kept' },
   { table: 'notification_outbox', inCopy: true, erasure: 'kept' },
+  // Payments design §7.4: money stays, and identifies nobody once the profile is anonymised.
+  { table: 'payment', inCopy: true, erasure: 'kept' },
+  { table: 'payment_part', inCopy: false, erasure: 'kept' },
+  { table: 'payment_refund', inCopy: true, erasure: 'anonymised' },
+  { table: 'payment_gateway_event', inCopy: false, erasure: 'kept' },
+  // The row stays with its number and amounts; the PDF goes unless retained (design §2.13).
+  { table: 'billing_document', inCopy: true, erasure: 'deleted_unless_retained' },
+  { table: 'ledger_account', inCopy: true, erasure: 'kept' },
+  { table: 'ledger_entry', inCopy: true, erasure: 'kept' },
+  { table: 'ledger_transaction', inCopy: false, erasure: 'kept' },
   { table: 'document', inCopy: true, erasure: 'deleted_unless_retained' },
   { table: 'audit_personal_data_access', inCopy: true, erasure: 'kept' },
   { table: 'audit_log_entry', inCopy: false, erasure: 'kept' },

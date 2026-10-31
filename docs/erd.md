@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — deferred hold release
+Last updated: 2026-10-31 — payments
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -102,8 +102,10 @@ erDiagram
     uuid id PK
     uuid centreId FK, UK
     string legalName
-    string ico
+    string ico "nullable; required before a payment"
     string dic "nullable"
+    string[] addressLines
+    Country country
     bool vatPayer
   }
   SupportGrant {
@@ -251,7 +253,7 @@ erDiagram
     BookingPickMode defaultPickMode
     bool calendarModeEnabled
     bool timeSlotsModeEnabled
-    PaymentMethod[] paymentMethods "pending: payments (BKG-3)"
+    PaymentMethod[] paymentMethods "default gateway (BKG-3)"
     bool payLaterAllowed
     bool bookable "pending: passes"
     timestamptz archivedAt
@@ -315,7 +317,7 @@ erDiagram
     int priceMinor
     ChargeUnit unit
     bool onlineEnabled
-    int vatRateBp "pending: payments (PAY-4, ADM-4)"
+    int vatRateBp "nullable = the price list rate (PAY-4, ADM-4)"
     timestamptz archivedAt
   }
   CustomerGroup {
@@ -421,7 +423,7 @@ erDiagram
     uuid id PK
     uuid centreId FK
     uuid supersedesId FK "nullable"
-    RefundTarget refundTarget "original_method only with payments"
+    RefundTarget refundTarget
     timestamptz archivedAt "one non-archived per centre"
   }
   CancellationTier {
@@ -536,22 +538,36 @@ erDiagram
 erDiagram
   Order ||--|{ OrderLine : contains
   Order ||--|{ OrderDuePart : "is due in"
-  Order ||--|| LedgerAccount : "is tracked in"
-  LedgerTransaction ||--|{ LedgerEntry : "balances"
+  Order ||--o| LedgerAccount : "is tracked in"
+  CustomerProfile ||--o| LedgerAccount : "holds credit in"
+  BenefitProvider ||--o| LedgerAccount : "owes through"
+  LedgerTransaction ||--|{ LedgerEntry : balances
   LedgerAccount ||--o{ LedgerEntry : "is posted by"
-  OrderDuePart |o--o{ LedgerEntry : "is settled by"
-  Order ||--o{ Payment : "is paid by"
-  OrderDuePart |o--o{ Payment : targets
+  OrderDuePart |o--o{ LedgerEntry : "is allocated"
+  Booking |o--o{ LedgerEntry : "is allocated"
+  StaffMember |o--o{ LedgerTransaction : records
+  CustomerProfile ||--o{ Payment : pays
+  StaffMember |o--o{ Payment : records
+  Payment ||--|{ PaymentPart : "goes to"
+  OrderDuePart ||--o{ PaymentPart : "is paid by"
+  Order ||--o{ PaymentPart : "is paid by"
+  Booking |o--o{ PaymentPart : "is paid by"
+  Order |o--o{ Payment : "is held for"
   PaymentGatewayAccount |o--o{ Payment : processes
   Payment |o--o| LedgerTransaction : posts
   Payment |o--o{ PaymentGatewayEvent : "is notified by"
   Order ||--o{ Refund : "is refunded by"
   Payment |o--o{ Refund : "returns via"
-  Refund |o--o| LedgerTransaction : posts
-  NumberSeries ||--o{ BillingDocument : numbers
-  Order ||--o{ BillingDocument : "is documented by"
+  Booking |o--o{ Refund : "is refunded by"
+  StaffMember |o--o{ Refund : issues
+  Refund ||--|| LedgerTransaction : posts
+  Refund |o--o| LedgerTransaction : "is reversed by"
+  NumberSeries |o--o{ BillingDocument : numbers
+  Order |o--o{ BillingDocument : "is documented by"
   Payment |o--o{ BillingDocument : "is receipted by"
-  Refund |o--o{ BillingDocument : "is credited by"
+  Refund |o--o| BillingDocument : "is credited by"
+  BillingDocument |o--o{ BillingDocument : corrects
+  CustomerProfile |o--o{ BillingDocument : "is the subject of"
   Document |o--o| BillingDocument : renders
 
   Order {
@@ -594,18 +610,18 @@ erDiagram
     uuid id PK
     uuid centreId FK
     LedgerAccountKind kind
-    uuid customerProfileId FK "nullable"
-    uuid orderId FK "nullable, UK"
-    uuid giftVoucherId FK "nullable, UK"
-    uuid passId FK "nullable, UK"
-    uuid benefitProviderId FK "nullable"
+    uuid customerProfileId FK "nullable, one per owner"
+    uuid orderId FK "nullable, one per owner"
+    uuid giftVoucherId FK "nullable, UK; pending: passes"
+    uuid passId FK "nullable, UK; pending: passes"
+    uuid benefitProviderId FK "nullable, one per owner"
     Currency currency
-    int version
+    int version "owner accounts only"
   }
   LedgerTransaction {
     uuid id PK
     uuid centreId FK
-    uuid actorAccountId FK "nullable"
+    uuid actorStaffId FK "nullable"
     LedgerTransactionKind kind
     ActorKind actorKind
     Currency currency
@@ -616,24 +632,37 @@ erDiagram
     uuid centreId FK
     uuid transactionId FK
     uuid accountId FK
-    int orderDuePartId FK "nullable"
+    uuid orderDuePartId FK "nullable"
+    uuid bookingId FK "nullable, set at posting (Choice 89)"
     bigint amountMinor "signed, debit positive"
   }
   Payment {
     uuid id PK
     uuid centreId FK
-    uuid orderId FK
-    int orderDuePartId FK
+    uuid customerProfileId FK
+    uuid heldOrderId FK "nullable"
     uuid gatewayAccountId FK "nullable"
-    uuid ledgerTransactionId FK, UK "null until paid"
+    uuid ledgerTransactionId FK "UK, null until paid"
     uuid recordedByStaffId FK "nullable"
     Tender tender
     PaymentProvider provider "nullable"
-    string providerTransactionId "UK with provider"
+    string providerTransactionId "UK with centre and provider"
     PaymentStatus status
-    int amountMinor
+    int amountMinor "what the tender took"
+    int roundingMinor "cash, signed"
+    int tenderedMinor "nullable, printed"
     Currency currency
+    bool testMode "pinned at creation"
     timestamptz paidAt
+  }
+  PaymentPart {
+    uuid id PK
+    uuid centreId FK
+    uuid paymentId FK
+    uuid orderId FK
+    uuid orderDuePartId FK
+    uuid bookingId FK "nullable"
+    int amountMinor
   }
   PaymentGatewayAccount {
     uuid id PK
@@ -650,8 +679,9 @@ erDiagram
     uuid centreId FK
     uuid paymentId FK "nullable"
     PaymentProvider provider
-    string providerEventKey "UK with provider"
+    string providerEventKey "UK with centre and provider"
     string sourceIp
+    GatewayEventOutcome outcome
     timestamptz processedAt
   }
   Refund {
@@ -659,13 +689,19 @@ erDiagram
     uuid centreId FK
     uuid orderId FK
     uuid paymentId FK "nullable = to credit"
-    uuid ledgerTransactionId FK, UK
-    uuid staffId FK
+    uuid bookingId FK "nullable"
+    uuid ledgerTransactionId FK "UK"
+    uuid reversalTransactionId FK "nullable, UK"
+    uuid staffId FK "nullable = customer or system"
+    ActorKind actorKind
     RefundTarget target
+    Tender tender "nullable = credit"
     RefundStatus status
+    RefundReason reason
+    string note "nullable, cleared at erasure"
     int amountMinor
-    string reason
-    string providerRefundId "nullable, UK"
+    int roundingMinor "cash, signed"
+    string providerRefundId "nullable; Comgate returns none"
   }
   NumberSeries {
     uuid id PK
@@ -679,16 +715,21 @@ erDiagram
   BillingDocument {
     uuid id PK
     uuid centreId FK
-    uuid numberSeriesId FK "nullable = imported"
-    uuid orderId FK "nullable = imported"
+    uuid numberSeriesId FK "nullable = imported or test"
     uuid paymentId FK "nullable"
     uuid refundId FK "nullable"
-    uuid documentId FK "nullable, source PDF when imported"
-    string number "UK with centreId, source number as-is when imported"
+    uuid orderId FK "nullable"
+    uuid subjectProfileId FK "nullable, kept after anonymisation"
+    uuid originalDocumentId FK "nullable"
+    uuid documentId FK "nullable until rendered"
+    string number "UK with centreId"
     BillingDocumentKind kind
     int totalMinor
     Currency currency
     jsonb vatBreakdown
+    jsonb snapshot
+    jsonb buyer "nullable; invoices only"
+    date retainUntil
     timestamptz issuedAt
   }
   Document {
@@ -890,7 +931,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit, courts at once); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12, customer-booking §18.2 |
-| CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, VAT payer). | ADM-4, PAY-4 |
+| CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, address, country, VAT payer). The country drives retention. | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
 | UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted 24 h after its Keycloak user is gone; a deactivated staff membership keeps it as a nameless anchor (Choice 83). Profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
 | StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Invitation, activation (first 2FA sign-in) and last sign-in for the staff screen (Choice 23). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
@@ -930,15 +971,16 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | Order | `sales_order` | Every sale (booking, top-up, product, fee) is an order with a payer. Its total is the sum of its lines; its balance is its ledger account. | XC-25, BKG-2, BKG-13, CRD-1, PAS-2, VOU-1 |
 | OrderLine | `sales_order_line` | Priced lines (court time per band, surcharge, add-on, discount, fee, product, top-up, imported) with references to the rule that priced them. An `imported` line carries the source amount, label and VAT as-is with no price list, so source prices that do not match our grid are kept unchanged. Together they form the PRC-7 snapshot and are never edited: a move appends `reversal` lines for the previous revision and the new revision's lines; a fee adds one line. Replaced only while the booking is held. | PRC-5–8, BKG-6, BKG-8, BKG-13 |
 | OrderDuePart | `sales_order_due_part` | An instalment of an order: purpose (charge or fee), amount and due time. A pay-later charge falls due at the booking's end; a fee is due at once. Outstanding = amount − settlement allocated to it (ledger, P2). A move re-plans the booking's charge part (amount, and the due time when paid later) in place; fee parts never change. | XC-25, BKG-5, BKG-8, BKG-13 |
-| LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off). An optimistic `version` serialises postings; a customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
+| LedgerAccount | `ledger_account` | A double-entry account. Kinds: customer credit, order (receivable), gift voucher, pass, benefit provider, and per-centre system accounts (revenue, gateway, cash, terminal, breakage, write-off, cash rounding, migration equity). Owner accounts bump an optimistic `version`; system accounts have one row per centre and are never locked. A customer-credit balance is never negative. | XC-10, CRD-3, CRD-6, BKG-13, VOU-1 |
 | LedgerTransaction | `ledger_transaction` | One atomic posting (kind, actor, time), written in the same DB transaction as its cause. Its entries sum to zero. At cutover one `opening_balance` transaction per account (remaining customer credit, remaining voucher value, amount owed on an imported debt order) is posted against the centre's `migration_equity` account. | XC-10, XC-11, CRD-2, CRD-5, PLT-4 |
-| LedgerEntry | `ledger_entry` | An append-only signed amount on one account, optionally allocated to a due part. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
-| Payment | `payment` | Outside money in: gateway (Comgate, then Stripe), cash or card terminal (with the staff member). Targets a due part. Unique per (provider, providerTransactionId). The daily summary is a query over this table. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13 |
+| LedgerEntry | `ledger_entry` | An append-only signed amount on one account, carrying the due part and booking it was allocated to at posting. Every balance is a sum over these rows; balances are never stored. | XC-10, CRD-6, NFR-9 |
+| Payment | `payment` | One sum of outside money by one tender: gateway, cash or terminal (with the staff member). Goes to due parts through `PaymentPart`. Unique per (centre, provider, transaction). Pinned to its gateway account and test mode. The daily summary is a query over it. | PAY-1, PAY-2, PAY-5, PAY-6, XC-13 |
+| PaymentPart | `payment_part` | Where a payment goes: a due part and, for a charge, a booking. The ledger entries are written from these rows. | PAY-2, BKG-13, XC-25 |
 | PaymentGatewayAccount | `payment_gateway_account` | The centre's merchant connection, with the secret stored as ciphertext plus a key reference. Replaceable: the old row is archived. | PAY-1, ADM-4, XC-18 |
-| PaymentGatewayEvent | `payment_gateway_event` | Every received notification, unique per (provider, event key). For Comgate the key is the transId plus status. Processed exactly once, after the status-API confirmation. Received on the centre's own address, so the tenant is known. | XC-9 |
-| Refund | `payment_refund` | Money back to the original method (through the gateway) or to credit. Records the amount, the reason, and the staff member holding the Refund permission. | PAY-3, XC-11, BKG-6, RES-7 |
+| PaymentGatewayEvent | `payment_gateway_event` | Every received notification, unique per (centre, provider, event key); holds no payload. For Comgate the key is the transId plus status. Processed exactly once, after the status-API confirmation. Received on the centre's own address, so the tenant is known. | XC-9 |
+| Refund | `payment_refund` | Money back from one payment, or to credit: reason code, who, status. `accepted` means the gateway accepted the request. A failed refund posts a reversal. | PAY-3, XC-11, BKG-6, RES-7 |
 | NumberSeries | `billing_number_series` | The centre's number pattern per document kind. The number is taken by an atomic UPDATE … RETURNING. `startNumber`, `pattern` and `year` continue the source series after migration; `nextNumber` starts at `startNumber` and a trigger only lets it go up. | PAY-4, ADM-4, PLT-4 |
-| BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number, buyer details (company and DIČ for invoices), VAT breakdown, and a rendered PDF Document. An imported document has no number series or order, keeps its source number as-is (still unique per centre) and the source PDF when supplied, retained for the accounting period. Kept through GDPR anonymisation. An issued invoice stays as issued until `retainUntil` (customer-data-gdpr design §2.7); pending: payments. | PAY-4, GDPR-1, TEN-5, PLT-4 |
+| BillingDocument | `billing_document` | A receipt, invoice or credit note with its centre-unique number and a full snapshot. Immutable. A receipt holds no customer name. An issued invoice keeps its buyer through GDPR anonymisation until `retainUntil`, when buyer and PDF are removed and number and amounts stay. | PAY-4, GDPR-1, TEN-5, PLT-4 |
 | Document | `document` | A stored file: kind, sensitivity class, optional encryption key reference, retention date, checksum; bytes in the document store (filesystem driver in v1); images re-encoded on upload, with pixel size; immutable. Access to non-public files is logged. | XC-25, PAY-4, VOU-1, TEN-6, GDPR-1 |
 | Product | `product` | A sellable product: pass, membership or gift voucher, with kind-specific columns guarded by CHECK constraints. Edits affect future sales only. Archived when sold. | PAS-1, MEM-1, VOU-1, XC-26 |
 | ProductPassItem | `product_pass_item` | The services in a pass product: activity × uses × minutes per use. | PAS-1, PAS-2 |
@@ -991,16 +1033,19 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingOrigin`: `native`, `imported`, `imported_history`
 - `BookingEventKind`: `created`, `status_changed`, `hold_released`, `moved`, `fee_waived`, `limit_lifted`
 - `CheckInMethod`: `desk_scan`, `desk_manual`, `self_service`
-- `OrderStatus`: `open`, `settled`, `cancelled`
+- `OrderStatus`: `open`, `settled`, `cancelled` (`settled` stays unused, Choice 96)
 - `OrderLineKind`: `court_time`, `surcharge`, `add_on`, `discount`, `cancellation_fee`, `no_show_fee`, `product`, `credit_top_up`, `imported`, `reversal`
 - `DuePartPurpose`: `charge`, `fee`
 - `WatchPart`: `all_day`, `afternoon`, `evening`
-- `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `migration_equity`
-- `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`
+- `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `cash_rounding`, `migration_equity`
+- `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`, `order_adjustment`, `imported_settlement`
 - `Tender`: `gateway`, `cash`, `card_terminal`
 - `PaymentProvider`: `comgate`, `stripe`
 - `PaymentStatus`: `created`, `pending`, `paid`, `cancelled`, `failed`
-- `RefundStatus`: `pending`, `succeeded`, `failed`
+- `RefundStatus`: `pending`, `sending`, `accepted`, `needs_check`, `failed`
+- `RefundReason`: `closure`, `customer_request`, `service_problem`, `price_change`, `recording_error`, `other`, `customer_cancelled`, `payment_too_late`, `surplus`
+- `GatewayEventOutcome`: `processed`, `duplicate`, `ignored_unknown`, `mismatch`
+- `Country`: `CZ`, `SK`
 - `BillingDocumentKind`: `receipt`, `invoice`, `credit_note`
 - `DocumentKind`: `centre_logo`, `centre_photo`, `centre_map`, `receipt_pdf`, `invoice_pdf`, `credit_note_pdf`, `voucher_pdf`, `data_export`, `import_report`
 - `DocumentSensitivity`: `public`, `internal`, `personal`, `special_category`
@@ -1106,6 +1151,15 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 86. **The audit log screen reads three append-only sources through one query, with no fourth table.** Alternative: mirror booking events and views into `AuditLogEntry`. Why: three writers would have to be changed for no new information, and a mirror can drift.
 87. **Staff entries hold role and permission values, never names or e-mails.** Why: the log is append-only, and a former employee's erasure (Choice 83) must leave nothing behind.
 88. **A hold whose page went away is shortened, with the original expiry kept beside it.** Alternative: a separate "leaving since" mark every reader of a hold must check, or a browser service worker that sends the release later. Why: every reader already treats a stale hold as free, so only the return path and the sweep know the column; the browser holds no token and needs no worker.
+89. **Order-account entries carry `bookingId`, allocated once at posting.** Alternative: re-walk §18.5 at each read. Why: a move or a sibling cancel must not re-attribute history.
+90. **System accounts carry no version check.** Alternative: ADR-0005 for all. Why: one centre's parallel payments would conflict on `revenue`.
+91. **`Payment` plus `PaymentPart`, not `Payment → one due part`.** Alternative: one payment row per part. Why: one Comgate transaction or one cash sum spans orders, and `(provider, transaction)` must stay unique.
+92. **`OrderDuePart.amountMinor` is the plan; the ledger is what is owed.** Alternative: rewrite parts on a cancel. Why: Choice 61's re-plan stays simple and §18.5's write-down has one home.
+93. **`RefundStatus.accepted` and `needs_check`.** Alternative: the approved `succeeded`. Why: Comgate reports only that it accepted a request and has no refund status API; the name must not claim more, and an unknown outcome needs a person.
+94. **An issued invoice keeps its buyer until `retainUntil`; a receipt holds none.** Replaces "the name is anonymised". GDPR §2.7 point 3.
+95. **`LedgerTransaction.actorStaffId`, never a customer's account.** Why: no erasure step on an append-only table.
+96. **`OrderStatus.settled` is not written.** Why: no stored "paid" beside a ledger.
+97. **Refund reason is a code; free text only on the mutable row.** Why: nothing personal in append-only rows (ADR-0063).
 
 ## Notes for implementation
 
@@ -1117,9 +1171,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - **Other hand-SQL:**
   - Partial uniques: one default group per centre; one `self` Person per profile; `emailNormalized` unique per centre among unmerged profiles; one active gateway account per provider; one ledger account per owner.
   - CHECK constraints: Product kind columns; ledger account owner per kind; `cardsUsed <= cardsDeclared`; every window has start before end.
-  - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up.
+  - Triggers: imported-history bookings cannot be changed; `NumberSeries.nextNumber` only goes up (a decrease only with a higher `year`); `BillingDocument` is immutable (`documentId`, `renderedAt` set once; after `retainUntil`, `buyer` and `documentId` may go to null). Only a platform restore passes the last two.
+  - Payments: RLS on all eleven tables; `bts_app` has no UPDATE or DELETE on `payment_part`, no DELETE on `payment`, `payment_refund`, `billing_document`, `payment_gateway_event`, `ledger_account`, and updates `billing_document` by column. Partial uniques: one active gateway account per `(centre, provider)`; one system account per `(centre, kind)`; one account per owner; one live payment per `held_order_id`; one receipt and one invoice per `payment_id`; one credit note per `refund_id`; `clientRequestId` per centre (with the tender on `payment`). CHECKs: account owner per kind; `ledger_entry.amount_minor <> 0`; `amount_minor > 0` on money rows; `tender = 'gateway'` iff `provider` and `gateway_account_id` are set.
   - Search: `pg_trgm` + `unaccent` indexes on Person names, plus `phoneE164`, `emailNormalized` and customer number (CUS-1).
-- **Ledger:** a deferred trigger checks that every transaction's entries sum to zero. Postings bump `ledger_account.version` with an optimistic check (P2025 → 409), and the same check enforces "credit never below 0" and the BKG-7 deposit. Every balance (credit, order outstanding, due part, voucher, pass uses) is a view or query, never a column. PassAllowance and DiscountCode use the same optimistic `version`.
+- **Ledger:** double entry, amounts `BigInt`, debit positive, written in the same database transaction as the cause. Deferred triggers refuse a transaction that does not sum to zero and a `customer_credit` account whose sum goes above 0; `bts_app` has no UPDATE or DELETE on `ledger_transaction` or `ledger_entry`, and `bts_platform` keeps its rights because a restore brings orders and ledger back as one unit. Only owner accounts bump `ledger_account.version` with an optimistic check (P2025 → 409), which also serialises the BKG-7 deposit. Every balance (credit, order outstanding, due part, voucher, pass uses) is a view or query, never a column. PassAllowance and DiscountCode use the same optimistic `version`.
 - **XC-25 and XC-26 mechanics:**
   - XC-25: the booker is on Booking and attendees go through BookingParticipant → Person; attendance is per person per day; orders can have N due parts; cancellation tiers take any unit; DiscountRule results are snapshotted as `discount` lines; Documents carry sensitivity, encryption, retention and logged access. P4 adds rows and enum values, not columns.
   - XC-26: editing a used PriceList or CancellationPolicy inserts a superseding row with its children and closes the old one. Group validity changes apply to new members unless the admin explicitly applies them to existing members, after seeing the impact count. Every config write is audited with old and new values.

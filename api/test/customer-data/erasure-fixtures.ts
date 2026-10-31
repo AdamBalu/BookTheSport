@@ -29,6 +29,7 @@ import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { court, JIH } from '../utils/my-bookings.utils'
+import { moneyRows } from './money-fixtures'
 
 export { JIH }
 export const SEVER = CENTRE_IDS.sever
@@ -53,6 +54,7 @@ export const CANARY = {
   note: 'Kanárkova živá poznámka',
   deletedNote: 'Kanárkova smazaná poznámka',
   blockReason: 'Kanárka nezaplatila a křičela',
+  refundNote: 'Kanárkova poznámka k vrácení',
   duplicate: {
     firstName: 'Stehlíka',
     lastName: 'Pěnkavová',
@@ -77,6 +79,7 @@ export const needlesOf = (accountId: string): string[] => [
   CANARY.note,
   CANARY.deletedNote,
   CANARY.blockReason,
+  CANARY.refundNote,
   CANARY.duplicate.firstName,
   CANARY.duplicate.lastName,
   CANARY.duplicate.email,
@@ -274,13 +277,14 @@ interface OwnerRowsInput {
   duplicateId: string
   benefitBookingId: string
   providerId: string
+  fee: { orderId: string; bookingId: string }
 }
 
 /** What only the owner can plant here: rows whose own writers belong to other cards or to later states. */
 async function ownerRows(
   app: INestApplication,
   db: ExtendedPrismaClient,
-  { accountId, duplicateId, benefitBookingId, providerId }: OwnerRowsInput,
+  { accountId, duplicateId, benefitBookingId, providerId, fee }: OwnerRowsInput,
 ): Promise<{ retainedStorageKey: string; deletedStorageKey: string }> {
   const staffId = await jihStaffId(db, 'test-reception')
   const store = app.get(DocumentStore, { strict: false })
@@ -360,6 +364,7 @@ async function ownerRows(
       },
     })
     await tx.document.create({ data: { ...document, id: documentIds.deleted, storageKey: keys.deletedStorageKey } })
+    await moneyRows(tx, { ...fee, profileId: SURVIVOR, staffId, updatedBy: accountId, note: CANARY.refundNote })
   })
   return keys
 }
@@ -450,7 +455,7 @@ export async function richProfile(app: INestApplication, db: ExtendedPrismaClien
     return booking
   })
   const duplicateId = await deskWrites(app)
-  const keys = await ownerRows(app, db, { accountId, duplicateId, benefitBookingId, providerId })
+  const keys = await ownerRows(app, db, { accountId, duplicateId, benefitBookingId, providerId, fee })
   await severRows(db, accountId)
   freezeDate(AFTER_THEM)
   return {
