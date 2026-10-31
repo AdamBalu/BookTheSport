@@ -3,7 +3,7 @@ import { type Control, Controller, type FieldPath, type FieldValues } from 'reac
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { barNonNumberInput, editedNumber, type NumberKind } from 'src/utils/numberInput'
+import { barNonNumberInput, editedNumber, type NumberKind, pasteNumber } from 'src/utils/numberInput'
 
 import { Count, ErrorText, Field, Footer, Input, Label, Unit } from './FormTextField.styles'
 
@@ -74,6 +74,10 @@ export const FormTextField = <T extends FieldValues>({
         const describedBy =
           [message, maxLength === undefined ? undefined : `${id}-count`].filter(Boolean).join(' ') || undefined
         const value = (field.value as string | null | undefined) ?? ''
+        const edit = (next: string) => {
+          field.onChange(next)
+          onChange?.(next)
+        }
         return (
           <Field>
             <Label htmlFor={id} srOnly={hiddenLabel}>
@@ -82,9 +86,7 @@ export const FormTextField = <T extends FieldValues>({
             <Input
               {...field}
               onChange={(event) => {
-                const next = numberKind ? editedNumber(event.target.value, value, numberKind) : event.target.value
-                field.onChange(next)
-                onChange?.(next)
+                edit(numberKind ? editedNumber(event.target.value, value, numberKind) : event.target.value)
               }}
               value={value}
               id={id}
@@ -102,6 +104,7 @@ export const FormTextField = <T extends FieldValues>({
               inputProps={{
                 inputMode,
                 onBeforeInput: numberKind && barNonNumberInput(numberKind),
+                onPaste: numberKind && pasteNumber(numberKind, unit ? [unit] : [], edit),
                 'aria-describedby': describedBy,
                 'aria-invalid': error !== undefined || invalid,
               }}

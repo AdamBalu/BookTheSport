@@ -64,7 +64,13 @@ export const parseAmount = (text: string, locale: string, currency: string) => {
 
 export const thresholdMinutes = (beforeStart: number, unit: TimeUnit) => beforeStart * MINUTES[unit]
 
-export type Codec = { kind: NumberKind; parse: (text: string) => number | null; format: (value: number) => string }
+export type Codec = {
+  kind: NumberKind
+  // The words a paste may carry with the number.
+  units: readonly string[]
+  parse: (text: string) => number | null
+  format: (value: number) => string
+}
 
 type CodecSource = {
   locale: string
@@ -78,20 +84,27 @@ type CodecSource = {
 export const rulesCodecs = ({ locale, currency, suffixes, unitText }: CodecSource) => {
   const unit = (of: TimeUnit): Codec => ({
     kind: 'whole',
+    units: suffixes[of],
     parse: (text) => parseWhole(text, suffixes[of]),
     format: (value) => unitText(of, value),
   })
   const money: Codec = {
     kind: 'decimal',
+    units: [currencySymbol(currency, locale), currency],
     parse: (text) => parseAmount(text, locale, currency),
     format: (minor) => formatMoney(minor, currency, locale),
   }
-  const percent: Codec = { kind: 'decimal', parse: parsePercent, format: (value) => formatPercent(value, locale) }
+  const percent: Codec = {
+    kind: 'decimal',
+    units: ['%'],
+    parse: parsePercent,
+    format: (value) => formatPercent(value, locale),
+  }
   return {
     minutes: unit('minutes'),
     hours: unit('hours'),
     days: unit('days'),
-    count: { kind: 'whole', parse: (text: string) => parseWhole(text), format: String } satisfies Codec,
+    count: { kind: 'whole', units: [], parse: (text: string) => parseWhole(text), format: String } satisfies Codec,
     money,
     threshold: unit,
     fee: (feeKind: FeeKind): Codec => (feeKind === 'percent' ? percent : money),

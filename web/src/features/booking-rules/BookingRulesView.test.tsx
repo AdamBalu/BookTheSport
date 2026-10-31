@@ -320,7 +320,7 @@ describe('BookingRulesView', () => {
       expect(store.saved[0]).toMatchObject({ reminderLeadHours: 36 })
     })
 
-    it('keeps the digits of a paste: "24 h před začátkem" is 24', async () => {
+    it('reads a paste with the unit of the cell: "24 h před začátkem" is 24', async () => {
       const { user } = renderRules()
       await page()
 
@@ -330,6 +330,24 @@ describe('BookingRulesView', () => {
       await user.paste('24 h před začátkem')
 
       expect(lead).toHaveValue('24')
+    })
+
+    it('refuses a paste with another unit or a decimal sign, and the cell stays as it was', async () => {
+      const { user, store } = renderRules()
+      await page()
+
+      const lead = cell(LEAD)
+      await user.click(lead)
+      await user.keyboard('{Control>}a{/Control}')
+      await user.paste('10 min')
+      expect(lead).toHaveValue('24')
+      await user.paste('12,5')
+      expect(lead).toHaveValue('24')
+      await user.tab()
+
+      expect(lead).toHaveValue('24 h')
+      expect(lead).toHaveAttribute('aria-invalid', 'false')
+      expect(store.saved).toHaveLength(0)
     })
 
     it('ignores a letter typed or pasted over the selection, and takes no error for it', async () => {

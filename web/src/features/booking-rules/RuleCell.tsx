@@ -2,7 +2,14 @@ import { useState } from 'react'
 import { type Control, Controller, type FieldPath } from 'react-hook-form'
 
 import { CellInput } from 'src/components/CellInput'
-import { bareNumberOnFocus, barNonNumberInput, editedNumber, numberInputMode, numberText } from 'src/utils/numberInput'
+import {
+  bareNumberOnFocus,
+  barNonNumberInput,
+  editedNumber,
+  numberInputMode,
+  numberText,
+  pasteNumber,
+} from 'src/utils/numberInput'
 
 import type { Codec } from './bookingRules.format'
 import type { BookingRulesValues } from './bookingRules.schema'
@@ -74,6 +81,7 @@ export const RuleCell = ({
               inputMode: numberInputMode(codec.kind),
               autoComplete: 'off',
               onBeforeInput: barNonNumberInput(codec.kind),
+              onPaste: pasteNumber(codec.kind, codec.units, field.onChange),
               onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
                 if (event.key !== 'Enter') return
                 event.preventDefault()

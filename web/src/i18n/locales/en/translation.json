@@ -1483,6 +1483,7 @@
       "title": "How much play one card covers",
       "label": "{{activity}}: minutes per card",
       "minutes": "{{count}} min",
+      "unit": "min",
       "none": "not covered",
       "invalid": "Enter 1 to 480 minutes."
     },

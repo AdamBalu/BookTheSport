@@ -109,6 +109,8 @@ describe('GroupDialog', () => {
     await user.click(months)
     await user.paste('6 months')
     expect(months).toHaveValue('6')
+    await user.paste('2 days')
+    expect(months).toHaveValue('6')
   })
 
   it('shows the validation copy and sends nothing for an invalid form', async () => {

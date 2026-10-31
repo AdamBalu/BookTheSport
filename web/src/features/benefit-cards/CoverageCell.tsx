@@ -27,7 +27,7 @@ export const CoverageCell = ({ activity, minutes, writes }: CoverageCellProps) =
         save={(value) => writes.setCoverage(activity.id, value)}
         describe={writes.describe}
         placeholder={t('benefitCards.coverage.none')}
-        wholeNumber
+        wholeNumberUnit={t('benefitCards.coverage.unit')}
       />
     </CellRow>
   )
