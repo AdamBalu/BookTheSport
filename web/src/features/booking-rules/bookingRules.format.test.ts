@@ -96,7 +96,7 @@ describe('the rules round trip', () => {
       },
       lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
       courtLimit: { centre: 4, groups: [] },
-      checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [] },
+      checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [], offBlockedByBenefit: false },
       reminderLeadHours: 24,
     }
     const values = toRulesValues(rules, codecs)

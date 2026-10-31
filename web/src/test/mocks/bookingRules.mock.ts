@@ -30,7 +30,7 @@ export const jihRules = (
   },
   lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
   courtLimit: { centre: 2, groups: courtGroups },
-  checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [] },
+  checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [], offBlockedByBenefit: false },
   reminderLeadHours: 24,
 })
 
