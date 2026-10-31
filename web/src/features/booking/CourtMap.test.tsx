@@ -18,7 +18,7 @@ import { columnsFrom } from './dayColumns.model'
 import type { BookingResourceRefDto } from 'src/api/model'
 
 const Search = () => <output aria-label="search">{useLocation().search}</output>
-const COLORS = { ring: 'R', fill: 'F' }
+const FILL = 'F'
 const court = (n: number, overrides: Partial<BookingResourceRefDto> = {}): BookingResourceRefDto => ({
   id: KURT(n),
   name: `Kurt ${String(n)}`,
@@ -225,6 +225,27 @@ describe('The always-on court map in time slots (screen-booking-timeslots T21-T2
 
     fireEvent.pointerOver(await firstRow('18:00'))
     expect(litRule()).toContain(`[data-court-tile="${KURT(1)}"]`)
+  })
+
+  it('holds a court through the gap to the next tile and lets go a moment after the pointer left', async () => {
+    server.use(...handlers(THREE))
+    renderPicker()
+    const tile = await tileOf(1)
+    fireEvent.pointerOver(tile)
+    await waitFor(() => {
+      expect(litRule()).toContain(`[data-court-tile="${KURT(1)}"]`)
+    })
+
+    fireEvent.pointerOver(document.body)
+    expect(litRule()).toContain(`[data-court-tile="${KURT(1)}"]`)
+
+    fireEvent.pointerOver(await tileOf(2))
+    expect(litRule()).toContain(`[data-court-tile="${KURT(2)}"]`)
+
+    fireEvent.pointerOver(document.body)
+    await waitFor(() => {
+      expect(litRule()).toBeUndefined()
+    })
   })
 
   it('hides an empty group, drops the heading with one group and shows names alone without surfaces', async () => {
@@ -472,17 +493,18 @@ describe('The court map in the calendar (T12, T26, T27)', () => {
 })
 
 describe('The highlight rule', () => {
-  it('rings the count button of a closed row with the court free, and quietens the others', () => {
-    const rule = courtRule(KURT(2), COLORS)
+  it('quietens the rows without the court and draws nothing on those with it', () => {
+    const rule = courtRule(KURT(2), FILL)
 
-    expect(rule).toContain(`[data-resource-ids~="${KURT(2)}"] [aria-expanded]{--court-lit:R`)
+    expect(rule).not.toContain('aria-expanded')
+    expect(rule).not.toContain(`[data-resource-ids~="${KURT(2)}"]{`)
     expect(rule).toContain(`[data-resource-ids]:not([data-resource-ids~="${KURT(2)}"]){opacity:`)
   })
 
   it('marks the picked courts and quietens nothing', () => {
-    expect(picksRule([], COLORS)).toBe('')
-    const rule = picksRule([KURT(1), KURT(2)], COLORS)
-    expect(rule).toContain(`[data-resource-id="${KURT(1)}"],[data-resource-id="${KURT(2)}"]{--court-lit:R`)
+    expect(picksRule([], FILL)).toBe('')
+    const rule = picksRule([KURT(1), KURT(2)], FILL)
+    expect(rule).toContain(`[data-resource-id="${KURT(1)}"],[data-resource-id="${KURT(2)}"]{--court-lit-fill:F`)
     expect(rule).not.toContain('opacity')
   })
 

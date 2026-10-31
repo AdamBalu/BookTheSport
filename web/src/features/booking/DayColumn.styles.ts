@@ -1,11 +1,11 @@
 import { Typography } from '@mui/material'
 import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
-import { motion, ms, pressable, staggeredEnter, trackHover } from 'src/app/motion'
+import { markFade, motion, ms, pressable, staggeredEnter, trackHover } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-import { COURT_LIT, DAY_HEAD_TOP } from './courtHighlight'
+import { DAY_HEAD_TOP } from './courtHighlight'
 import { columnsFrom } from './dayColumns.model'
 
 const { booking, space, type } = mockupTokens
@@ -73,6 +73,7 @@ export const DayRow = styled('div')(({ theme }) => ({
   gridTemplateColumns: `${px(booking.dayTimeColumn)} minmax(0, 1fr)`,
   gap: theme.spacing(layout.gap),
   padding: theme.spacing(booking.dayTouchRowPadding / 2, 0),
+  ...markFade('opacity'),
   '& + &': { boxShadow: `0 -${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
   [DENSE]: { padding: theme.spacing(booking.dayRowPadding / 2, 0) },
 }))
@@ -111,8 +112,6 @@ const rowButton = (theme: Theme): CSSObject => ({
   fontWeight: type.segment.weight,
   color: theme.vars.palette.text.primary,
   cursor: 'pointer',
-  outline: `${px(space.focusRing)} solid var(${COURT_LIT}, transparent)`,
-  outlineOffset: px(space.hairline),
   ...pressable(),
   ...trackHover('box-shadow'),
   [HOVER]: { '&:hover': { boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.primary.main}` } },

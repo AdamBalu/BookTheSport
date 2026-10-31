@@ -470,7 +470,7 @@ test.describe('The court map in the calendar (T26, T27)', () => {
       page
         .locator(`[data-resource-id="${squashKurt(2)}"]`)
         .first()
-        .evaluate((element) => getComputedStyle(element).getPropertyValue('--court-lit').trim() !== ''),
+        .evaluate((element) => getComputedStyle(element).getPropertyValue('--court-lit-fill').trim() !== ''),
     )
 
   test('a pick outlives the map, by the X and by Escape, and only a clear ends it', async ({ page }) => {

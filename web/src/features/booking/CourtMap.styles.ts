@@ -1,12 +1,12 @@
 import { Popper } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { enterAnimation, motion, trackHover } from 'src/app/motion'
+import { enterAnimation, markFade, motion } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { PaperButton } from 'src/components/PaperButton'
 
-import { COURT_LIT } from './courtHighlight'
+import { COURT_LIT_FILL } from './courtHighlight'
 
 import type { CourtSurface } from 'src/api/model'
 
@@ -109,7 +109,7 @@ export const Tiles = styled('div')(({ theme }) => ({
   gap: theme.spacing(4),
 }))
 
-// Mockup .cm-tile: a plain button, its ring set from outside through COURT_LIT so a highlight re-renders nothing.
+// Mockup .cm-tile: a plain button, its tint set from outside through COURT_LIT_FILL so a highlight re-renders nothing.
 export const Tile = styled('button')(({ theme }) => ({
   position: 'relative',
   display: 'flex',
@@ -120,15 +120,13 @@ export const Tile = styled('button')(({ theme }) => ({
   padding: theme.spacing(3, 3, 4),
   border: 'none',
   borderRadius: courtMap.tileRadius,
-  backgroundColor: 'transparent',
+  backgroundColor: `var(${COURT_LIT_FILL}, transparent)`,
   boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.divider}`,
   fontFamily: 'inherit',
   textAlign: 'left',
   color: theme.vars.palette.text.primary,
   cursor: 'pointer',
-  outline: `${px(space.focusRing)} solid var(${COURT_LIT}, transparent)`,
-  outlineOffset: px(space.hairline),
-  ...trackHover('background-color'),
+  ...markFade('background-color, box-shadow'),
   '&:hover, &[aria-pressed="true"]': { backgroundColor: theme.vars.palette.accentTint },
   '&[aria-pressed="true"]': { boxShadow: `inset 0 0 0 ${px(space.focusRing)} ${theme.vars.palette.primary.main}` },
   ...focusRing(theme),

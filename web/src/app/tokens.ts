@@ -59,6 +59,7 @@ export const tokens = {
     state: 300,
     trackIn: 60,
     trackOut: 120,
+    mark: 180,
     pressScale: 0.985,
     press: 140,
     exit: 160,
@@ -476,7 +477,8 @@ export const mockupTokens = {
     buttonHeight: 48,
     toggleMin: 200,
     rowRadius: 8,
-    quietOpacity: 0.45,
+    quietOpacity: 0.5,
+    leaveGrace: 120,
   },
   // The reception customer search (screen-reception-customer-search): .search-anchor, .kbd, the result rows,
   // .rc-hl and the .cs-busy progress line.

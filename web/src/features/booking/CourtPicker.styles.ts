@@ -8,7 +8,8 @@ import { DAY_HEAD_TOP } from './courtHighlight'
 import { TILE_COLUMNS } from './CourtMap.styles'
 import { CourtChip, DENSE } from './DayColumn.styles'
 
-const { booking, calendar, courtMap } = mockupTokens
+const { booking, calendar, courtMap, space } = mockupTokens
+const focusRingReach = space.focusRing * 2
 
 // Mockup .cm-layout: the rows under the map; from 1280 px the map's panel beside them.
 export const PickerLayout = styled('div')(({ theme }) => ({
@@ -42,12 +43,15 @@ export const MapSurface = styled('section')(({ theme }) => ({
   },
 }))
 
-// A long list of courts scrolls here and never pushes the panel off screen.
+// A long list of courts scrolls here and never pushes the panel off screen; room for a tile's focus ring, which a scroll
+// edge would cut, taken back by the margin.
 export const MapScroll = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
   minHeight: 0,
+  margin: -focusRingReach,
+  padding: focusRingReach,
   overflowY: 'auto',
   overscrollBehavior: 'contain',
 }))
@@ -134,6 +138,8 @@ const stripToggle = (theme: Theme): CSSObject => ({
 export const StripToggle = styled(CourtChip)(({ theme }) => ({
   ...stripToggle(theme),
   [DENSE]: stripToggle(theme),
+  // The strip's list scrolls, so its edges cut anything further out than the 3 px left around a chip.
+  '&:focus-visible': { outlineOffset: px(space.hairline) },
 }))
 
 export const StripClear = styled('div')({ flex: 'none' })

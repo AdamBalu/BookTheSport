@@ -1,6 +1,6 @@
 import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
-import { staggeredEnter, trackHover } from 'src/app/motion'
+import { markFade, staggeredEnter, trackHover } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { visuallyHidden } from 'src/components/visuallyHidden'
@@ -83,6 +83,7 @@ const shared = (theme: Theme): CSSObject => ({
     borderRadius: mockupTokens.courtMap.rowRadius,
     ...theme.typography.subtitle1,
     lineHeight: calendar.nameLineHeight,
+    ...markFade('background-color'),
   },
   '& .run': { borderRadius: booking.runRadius, minWidth: 0, minHeight: 0 },
   '& .busy': { backgroundColor: theme.vars.palette.stripe },
@@ -92,6 +93,7 @@ const shared = (theme: Theme): CSSObject => ({
   '& .free': {
     backgroundColor: `var(${COURT_LIT_FILL}, ${theme.vars.palette.background.paper})`,
     boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
+    ...markFade('background-color'),
   },
   '& .z': {
     position: 'relative',

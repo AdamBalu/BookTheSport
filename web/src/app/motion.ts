@@ -17,6 +17,7 @@ export const motion = {
   state: m.state,
   trackIn: m.trackIn,
   trackOut: m.trackOut,
+  mark: m.mark,
   press: m.press,
   pressScale: m.pressScale,
   loaderDelay: m.loaderDelay,
@@ -85,6 +86,14 @@ export const trackHover = (property: string): CSSObject => ({
     transitionDuration: ms(motion.trackOut / 2),
     '&:hover': { transitionDuration: ms(motion.trackIn / 2) },
   },
+})
+
+// A highlight the pointer leads from elsewhere: long enough to read as a fade, in both directions, on what isn't hovered.
+export const markFade = (property: string): CSSObject => ({
+  transitionProperty: property,
+  transitionDuration: ms(motion.mark),
+  transitionTimingFunction: 'linear',
+  [reducedMotion]: { transitionDuration: ms(motion.mark / 2) },
 })
 
 // Wide fields and dropdown triggers take no press scale (owner, 2026-10-30): on a wide control even 0.985 reads as a

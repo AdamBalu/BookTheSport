@@ -2,30 +2,26 @@ import { mockupTokens } from 'src/app/tokens'
 
 import type { BookingResourceRefDto } from 'src/api/model'
 
-export const COURT_LIT = '--court-lit'
 export const COURT_LIT_FILL = '--court-lit-fill'
 export const COURT_TILE_ATTRIBUTE = 'data-court-tile'
 export const DAY_HEAD_TOP = '--day-head-top'
 
-type Colors = { ring: string; fill: string }
-
 const tileSelector = (id: string) => `[${COURT_TILE_ATTRIBUTE}="${id}"]`
 
-const litProperties = ({ ring, fill }: Colors) => `{${COURT_LIT}:${ring};${COURT_LIT_FILL}:${fill}}`
+const litFill = (fill: string) => `{${COURT_LIT_FILL}:${fill}}`
 
-// The map's tile and every chip and calendar row of the court; a closed Časy row with the court free rings its count
-// button, the same ring as a chip; the rows without it go quieter.
-export const courtRule = (id: string, colors: Colors) =>
-  `[data-resource-id="${id}"],${tileSelector(id)}${litProperties(colors)}` +
-  `[data-resource-ids~="${id}"] [aria-expanded]{${COURT_LIT}:${colors.ring}}` +
+// The map's tile and the court's calendar rows take a tint; Časy's rows without the court go quieter, and those with it
+// stay exactly as they are.
+export const courtRule = (id: string, fill: string) =>
+  `[data-resource-id="${id}"],${tileSelector(id)}${litFill(fill)}` +
   `[data-resource-ids]:not([data-resource-ids~="${id}"]){opacity:${String(mockupTokens.courtMap.quietOpacity)}}`
 
 // What stays marked in the calendar after the map closes: the picked courts' names and free stretches.
-export const picksRule = (ids: readonly string[], colors: Colors) =>
-  ids.length === 0 ? '' : `${ids.map((id) => `[data-resource-id="${id}"]`).join(',')}${litProperties(colors)}`
+export const picksRule = (ids: readonly string[], fill: string) =>
+  ids.length === 0 ? '' : `${ids.map((id) => `[data-resource-id="${id}"]`).join(',')}${litFill(fill)}`
 
-export const tilesRule = (ids: readonly string[], colors: Colors) =>
-  ids.length === 0 ? '' : `${ids.map(tileSelector).join(',')}${litProperties(colors)}`
+export const tilesRule = (ids: readonly string[], fill: string) =>
+  ids.length === 0 ? '' : `${ids.map(tileSelector).join(',')}${litFill(fill)}`
 
 // What the pointer or focus is on: a court's tile, or the courts of the chip or Časy row under it.
 export const courtsUnder = (target: EventTarget | null): { tile: string | null; courts: string[] } => {
