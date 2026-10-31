@@ -30,6 +30,21 @@ const run = (label, command, args, cwd, { shell = false } = {}) => {
 };
 
 run('check-jscpd-config', process.execPath, [join(root, 'scripts', 'check-jscpd-config.mjs')], root);
+run(
+  'scripts-lint',
+  process.execPath,
+  [
+    join(root, 'e2e', 'node_modules', 'eslint', 'bin', 'eslint.js'),
+    '--config',
+    join(root, 'e2e', 'eslint.scripts.config.mjs'),
+    'scripts/test-stack.mjs',
+    'scripts/e2e-affected.mjs',
+    'scripts/e2e-parallel.mjs',
+    'scripts/test-tools.test.mjs',
+  ],
+  root,
+);
+run('scripts-test', process.execPath, ['--test', join(root, 'scripts', 'test-tools.test.mjs')], root);
 
 let found = 0;
 for (const ws of WORKSPACES) {
