@@ -1,0 +1,4 @@
+kind,pattern,year,start_number
+receipt,U{YYYY}{NNNNN},2030,812
+invoice,F{YYYY}{NNNNN},2030,812
+credit_note,D{YYYY}{NNNNN},2030,812

@@ -1,0 +1,12 @@
+id,name,activity_id,sort_order,surface,indoor,floodlights
+KURT-1,Kurt 1,TENIS,1,clay,false,true
+KURT-2,Kurt 2,TENIS,2,clay,false,true
+KURT-3,Kurt 3,TENIS,3,clay,false,true
+KURT-4,Kurt 4,TENIS,4,clay,false,true
+KURT-5,Kurt 5,TENIS,5,hard,true,true
+KURT-6,Kurt 6,TENIS,6,hard,true,true
+SQ-1,Squash 1,SQUASH,7,wood,true,true
+SQ-2,Squash 2,SQUASH,8,wood,true,true
+HALA-1,Hala,BADMINTON,9,wood,true,true
+HALA-1,Hala,TENIS,9,wood,true,true
+KURT-9,Kurt 9 (zrušený),TENIS,10,clay,false,false

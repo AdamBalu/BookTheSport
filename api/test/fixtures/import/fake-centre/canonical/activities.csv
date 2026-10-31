@@ -1,0 +1,4 @@
+id,name,sort_order,slot_minutes,min_minutes,max_minutes,offered_minutes,horizon_days,pay_later_allowed
+TENIS,Tenis,1,30,60,180,60;90;120,30,true
+SQUASH,Squash,2,30,30,120,30;60,14,false
+BADMINTON,Badminton,3,60,60,120,60;120,14,false

@@ -1,0 +1,3 @@
+id,code,percent_bp,valid_from,valid_to,uses_remaining
+DC-1,FAKE-JARO-2030,1000,2030-03-01,2030-05-31,40
+DC-2,FAKE-KLUB,500,,,12

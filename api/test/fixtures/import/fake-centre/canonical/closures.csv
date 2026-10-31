@@ -1,0 +1,3 @@
+id,resource_id,starts_at,ends_at,reason_kind,reason
+CL-1,KURT-3,2030-05-10T07:00,2030-05-11T22:00,repair,Oprava sítě; nová lajna
+CL-2,SQ-1,2030-05-03T16:00,2030-05-03T20:00,tournament,"Klubový ""žebříček"""

@@ -1,0 +1,991 @@
+{
+  "name": "fake-centre",
+  "decimalComma": true,
+  "dateFormats": [
+    "d.M.yyyy",
+    "d.M.yyyy H:mm",
+    "H:mm"
+  ],
+  "files": [
+    {
+      "target": "centre_settings",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Nastavení"
+      },
+      "columns": {
+        "hold_minutes": {
+          "from": "Držení rezervace (min)"
+        },
+        "late_cancel_limit_count": {
+          "from": "Pozdních storen"
+        },
+        "late_cancel_period_days": {
+          "from": "Za období (dny)"
+        },
+        "late_cancel_deposit": {
+          "from": "Záloha po stornech"
+        },
+        "max_courts_at_once": {
+          "from": "Kurtů najednou"
+        },
+        "check_in_mode": {
+          "from": "Odbavení",
+          "map": {
+            "Podle": "when_needed",
+            "Vypnuto": "off",
+            "Všichni": "everyone"
+          }
+        },
+        "reminder_lead_hours": {
+          "from": "Připomínka (h)"
+        },
+        "anonymise_after_months": {
+          "from": "Anonymizace (měsíce)"
+        }
+      }
+    },
+    {
+      "target": "company",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Společnost"
+      },
+      "columns": {
+        "legal_name": {
+          "from": "Obchodní jméno"
+        },
+        "ico": {
+          "from": "IČ"
+        },
+        "dic": {
+          "from": "DIČ"
+        },
+        "address_line_1": {
+          "from": "Ulice"
+        },
+        "address_line_2": {
+          "from": "Město"
+        },
+        "country": {
+          "value": "CZ"
+        },
+        "vat_payer": {
+          "from": "Plátce DPH",
+          "map": {
+            "Ano": "true",
+            "Ne": "false",
+            "Možná": "maybe"
+          }
+        }
+      }
+    },
+    {
+      "target": "number_series",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Číselné řady"
+      },
+      "columns": {
+        "kind": {
+          "from": "Řada",
+          "map": {
+            "Účtenka": "receipt",
+            "Faktura": "invoice",
+            "Dobropis": "credit_note"
+          }
+        },
+        "pattern": {
+          "from": "Maska"
+        },
+        "year": {
+          "from": "Rok"
+        },
+        "start_number": {
+          "from": "Další číslo"
+        }
+      }
+    },
+    {
+      "target": "activities",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Sporty"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód sportu"
+        },
+        "name": {
+          "from": "Sport"
+        },
+        "sort_order": {
+          "from": "Pořadí"
+        },
+        "slot_minutes": {
+          "from": "Krok (min)"
+        },
+        "min_minutes": {
+          "from": "Nejméně (min)"
+        },
+        "max_minutes": {
+          "from": "Nejvíce (min)"
+        },
+        "offered_minutes": {
+          "from": "Nabízené délky"
+        },
+        "horizon_days": {
+          "from": "Dopředu (dny)"
+        },
+        "pay_later_allowed": {
+          "from": "Platba později",
+          "map": {
+            "Ano": "true",
+            "Ne": "false",
+            "Možná": "maybe"
+          }
+        }
+      }
+    },
+    {
+      "target": "resources",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Kurty"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód kurtu"
+        },
+        "name": {
+          "from": "Kurt"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "sort_order": {
+          "from": "Pořadí"
+        },
+        "surface": {
+          "from": "Povrch",
+          "map": {
+            "Antuka": "clay",
+            "Koberec": "carpet",
+            "Beton": "concrete",
+            "Tvrdý": "hard",
+            "Tráva": "artificial_grass",
+            "Dřevo": "wood"
+          }
+        },
+        "indoor": {
+          "from": "Hala",
+          "map": {
+            "Ano": "true",
+            "Ne": "false",
+            "Možná": "maybe"
+          }
+        },
+        "floodlights": {
+          "from": "Světla",
+          "map": {
+            "Ano": "true",
+            "Ne": "false",
+            "Možná": "maybe"
+          }
+        }
+      }
+    },
+    {
+      "target": "add_ons",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Doplňky"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "name": {
+          "from": "Doplněk"
+        },
+        "price": {
+          "from": "Cena"
+        },
+        "currency": {
+          "value": "CZK"
+        },
+        "unit": {
+          "from": "Účtování",
+          "map": {
+            "Za rezervaci": "per_booking",
+            "Za hodinu": "per_hour"
+          }
+        },
+        "online_enabled": {
+          "from": "Online",
+          "map": {
+            "Ano": "true",
+            "Ne": "false",
+            "Možná": "maybe"
+          }
+        },
+        "sort_order": {
+          "from": "Pořadí"
+        },
+        "vat_bp": {
+          "from": "DPH (setiny %)"
+        }
+      }
+    },
+    {
+      "target": "opening_hours",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Provozní doba"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "resource_id": {
+          "from": "Kurt"
+        },
+        "valid_from": {
+          "from": "Platí od"
+        },
+        "weekday": {
+          "from": "Den v týdnu"
+        },
+        "opens_at": {
+          "from": "Otevřeno od"
+        },
+        "closes_at": {
+          "from": "Otevřeno do"
+        }
+      }
+    },
+    {
+      "target": "opening_exceptions",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Výjimky"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "resource_id": {
+          "from": "Kurt"
+        },
+        "kind": {
+          "from": "Druh",
+          "map": {
+            "Svátek": "public_holiday",
+            "Zavřeno": "closed_day",
+            "Jiné hodiny": "changed_hours"
+          }
+        },
+        "date_from": {
+          "from": "Od"
+        },
+        "date_to": {
+          "from": "Do"
+        },
+        "opens_at": {
+          "from": "Otevřeno od"
+        },
+        "closes_at": {
+          "from": "Otevřeno do"
+        },
+        "reason": {
+          "from": "Důvod"
+        }
+      }
+    },
+    {
+      "target": "closures",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Uzavírky"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "resource_id": {
+          "from": "Kurt"
+        },
+        "starts_at": {
+          "from": "Od"
+        },
+        "ends_at": {
+          "from": "Do"
+        },
+        "reason_kind": {
+          "from": "Druh",
+          "map": {
+            "Oprava": "repair",
+            "Turnaj": "tournament",
+            "Jiné": "other"
+          }
+        },
+        "reason": {
+          "from": "Důvod"
+        }
+      }
+    },
+    {
+      "target": "customer_groups",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Skupiny"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "name": {
+          "from": "Skupina"
+        },
+        "sort_order": {
+          "from": "Pořadí"
+        },
+        "join_rule": {
+          "from": "Přijetí",
+          "map": {
+            "Sama": "automatic",
+            "Ručně": "manual",
+            "Na recepci": "desk_verified"
+          }
+        },
+        "validity_kind": {
+          "from": "Platnost",
+          "map": {
+            "Trvale": "permanent",
+            "Ročně": "yearly",
+            "Do data": "until_date"
+          }
+        },
+        "valid_until_date": {
+          "from": "Platí do"
+        },
+        "valid_until_month_day": {
+          "from": "Den v roce"
+        }
+      }
+    },
+    {
+      "target": "price_lists",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Ceník"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "name": {
+          "from": "Ceník"
+        },
+        "valid_from": {
+          "from": "Platí od"
+        },
+        "valid_to": {
+          "from": "Platí do"
+        },
+        "unit": {
+          "from": "Za",
+          "map": {
+            "Hodina": "per_hour",
+            "Blok": "per_slot"
+          }
+        },
+        "vat_bp": {
+          "from": "DPH (setiny %)"
+        },
+        "line_kind": {
+          "from": "Řádek",
+          "map": {
+            "Cena": "price",
+            "Příplatek": "surcharge"
+          }
+        },
+        "weekdays": {
+          "from": "Dny"
+        },
+        "from_time": {
+          "from": "Od"
+        },
+        "to_time": {
+          "from": "Do"
+        },
+        "group_id": {
+          "from": "Skupina"
+        },
+        "amount": {
+          "from": "Částka"
+        },
+        "currency": {
+          "value": "CZK"
+        },
+        "surcharge_name": {
+          "from": "Příplatek"
+        },
+        "surcharge_unit": {
+          "from": "Příplatek za",
+          "map": {
+            "Rezervace": "per_booking",
+            "Hodina": "per_hour"
+          }
+        }
+      }
+    },
+    {
+      "target": "benefit_providers",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Benefity"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "name": {
+          "from": "Karta"
+        },
+        "mark": {
+          "from": "Značka"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "minutes_per_card": {
+          "from": "Minut na kartu"
+        }
+      }
+    },
+    {
+      "target": "products",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Produkty"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "kind": {
+          "from": "Druh",
+          "map": {
+            "Permanentka": "pass",
+            "Členství": "membership",
+            "Poukaz": "gift_voucher"
+          }
+        },
+        "name": {
+          "from": "Název"
+        },
+        "price": {
+          "from": "Cena"
+        },
+        "currency": {
+          "value": "CZK"
+        },
+        "vat_bp": {
+          "from": "DPH (setiny %)"
+        },
+        "validity_days": {
+          "from": "Platnost (dny)"
+        }
+      }
+    },
+    {
+      "target": "discount_codes",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Slevové kódy"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód záznamu"
+        },
+        "code": {
+          "from": "Slevový kód"
+        },
+        "percent_bp": {
+          "from": "Sleva (setiny %)"
+        },
+        "valid_from": {
+          "from": "Od"
+        },
+        "valid_to": {
+          "from": "Do"
+        },
+        "uses_remaining": {
+          "from": "Zbývá použití"
+        }
+      }
+    },
+    {
+      "target": "customers",
+      "source": {
+        "file": "zakaznici.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Číslo klienta"
+        },
+        "first_name": {
+          "from": "Jméno"
+        },
+        "last_name": {
+          "from": "Příjmení"
+        },
+        "email": {
+          "from": "E-mail"
+        },
+        "phone": {
+          "from": "Telefon"
+        },
+        "language": {
+          "from": "Jazyk",
+          "map": {
+            "Česky": "cs",
+            "Anglicky": "en",
+            "Německy": "de"
+          }
+        },
+        "customer_number": {
+          "from": "Karta č."
+        },
+        "date_of_birth": {
+          "from": "Narozen(a)"
+        },
+        "created_at": {
+          "from": "Založeno"
+        },
+        "last_visit_at": {
+          "from": "Poslední návštěva"
+        },
+        "blocked_at": {
+          "from": "Blokace od"
+        },
+        "block_reason": {
+          "from": "Důvod blokace"
+        },
+        "anonymised_at": {
+          "from": "Anonymizováno"
+        }
+      }
+    },
+    {
+      "target": "consents",
+      "source": {
+        "file": "souhlasy.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "customer_id": {
+          "from": "Klient"
+        },
+        "kind": {
+          "from": "Souhlas",
+          "map": {
+            "Podmínky": "terms",
+            "Ochrana": "privacy",
+            "Marketing": "marketing"
+          }
+        },
+        "granted": {
+          "from": "Dán",
+          "map": {
+            "Ano": "true",
+            "Ne": "false",
+            "Možná": "maybe"
+          }
+        },
+        "given_at": {
+          "from": "Kdy"
+        }
+      }
+    },
+    {
+      "target": "customer_notes",
+      "source": {
+        "file": "poznamky.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "text": {
+          "from": "Poznámka"
+        },
+        "created_at": {
+          "from": "Kdy"
+        }
+      }
+    },
+    {
+      "target": "group_memberships",
+      "source": {
+        "file": "clenstvi_ve_skupinach.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "customer_id": {
+          "from": "Klient"
+        },
+        "group_id": {
+          "from": "Skupina"
+        },
+        "valid_from": {
+          "from": "Od"
+        },
+        "valid_until": {
+          "from": "Do"
+        }
+      }
+    },
+    {
+      "target": "passes",
+      "source": {
+        "file": "permanentky.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "product_id": {
+          "from": "Produkt"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "valid_from": {
+          "from": "Od"
+        },
+        "valid_until": {
+          "from": "Do"
+        },
+        "uses_total": {
+          "from": "Vstupů"
+        },
+        "uses_remaining": {
+          "from": "Zbývá"
+        },
+        "minutes_per_use": {
+          "from": "Minut na vstup"
+        }
+      }
+    },
+    {
+      "target": "memberships",
+      "source": {
+        "file": "clenstvi.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "product_id": {
+          "from": "Produkt"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "valid_from": {
+          "from": "Od"
+        },
+        "valid_until": {
+          "from": "Do"
+        }
+      }
+    },
+    {
+      "target": "gift_vouchers",
+      "source": {
+        "file": "poukazy.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "product_id": {
+          "from": "Produkt"
+        },
+        "code": {
+          "from": "Číslo poukazu"
+        },
+        "face_value": {
+          "from": "Hodnota"
+        },
+        "remaining_value": {
+          "from": "Zbývá"
+        },
+        "valid_until": {
+          "from": "Platí do"
+        }
+      }
+    },
+    {
+      "target": "bookings",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Rezervace"
+      },
+      "columns": {
+        "id": {
+          "from": "Rezervace"
+        },
+        "order_id": {
+          "from": "Objednávka"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "resource_id": {
+          "from": "Kurt"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "starts_at": {
+          "from": "Začátek"
+        },
+        "ends_at": {
+          "from": "Konec"
+        },
+        "status": {
+          "from": "Stav",
+          "map": {
+            "Odehráno": "played",
+            "Budoucí": "upcoming",
+            "Zrušeno": "cancelled",
+            "Nedostavil se": "no_show",
+            "Čeká na platbu": "on_hold",
+            "Archiv": "archiv"
+          }
+        },
+        "channel": {
+          "from": "Odkud",
+          "map": {
+            "Web": "online",
+            "Recepce": "desk"
+          }
+        },
+        "amount": {
+          "from": "Cena"
+        },
+        "paid_amount": {
+          "from": "Zaplaceno"
+        },
+        "currency": {
+          "from": "Měna"
+        },
+        "vat_bp": {
+          "from": "DPH (setiny %)"
+        },
+        "label": {
+          "from": "Popis"
+        },
+        "created_at": {
+          "from": "Vytvořeno"
+        },
+        "benefit_provider_id": {
+          "from": "Karta"
+        },
+        "benefit_cards": {
+          "from": "Karet"
+        },
+        "benefit_cards_used": {
+          "from": "Použito karet"
+        }
+      }
+    },
+    {
+      "target": "visits",
+      "source": {
+        "file": "evidence.xlsx",
+        "sheet": "Návštěvy"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "booking_id": {
+          "from": "Rezervace"
+        },
+        "day": {
+          "from": "Den"
+        },
+        "checked_in_at": {
+          "from": "Příchod"
+        }
+      }
+    },
+    {
+      "target": "debts",
+      "source": {
+        "file": "dluhy.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "booking_id": {
+          "from": "Rezervace"
+        },
+        "amount": {
+          "from": "Dluh"
+        },
+        "currency": {
+          "value": "CZK"
+        },
+        "due_at": {
+          "from": "Splatnost"
+        },
+        "kind": {
+          "from": "Druh",
+          "map": {
+            "Rezervace": "charge",
+            "Poplatek": "fee"
+          }
+        },
+        "label": {
+          "from": "Popis"
+        }
+      }
+    },
+    {
+      "target": "credit_balances",
+      "source": {
+        "file": "kredity.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "customer_id": {
+          "from": "Klient"
+        },
+        "balance": {
+          "from": "Zůstatek"
+        },
+        "as_of": {
+          "from": "Ke dni"
+        }
+      }
+    },
+    {
+      "target": "past_payments",
+      "source": {
+        "file": "platby.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "order_id": {
+          "from": "Objednávka"
+        },
+        "booking_id": {
+          "from": "Rezervace"
+        },
+        "paid_at": {
+          "from": "Zaplaceno"
+        },
+        "amount": {
+          "from": "Částka"
+        },
+        "currency": {
+          "value": "CZK"
+        },
+        "method_label": {
+          "from": "Jak"
+        },
+        "reference": {
+          "from": "Doklad"
+        }
+      }
+    },
+    {
+      "target": "billing_documents",
+      "source": {
+        "file": "doklady.csv",
+        "encoding": "windows-1250",
+        "delimiter": ";"
+      },
+      "columns": {
+        "id": {
+          "from": "Kód"
+        },
+        "number": {
+          "from": "Číslo dokladu"
+        },
+        "kind": {
+          "from": "Druh",
+          "map": {
+            "Účtenka": "receipt",
+            "Faktura": "invoice",
+            "Dobropis": "credit_note"
+          }
+        },
+        "customer_id": {
+          "from": "Klient"
+        },
+        "order_id": {
+          "from": "Objednávka"
+        },
+        "total": {
+          "from": "Celkem"
+        },
+        "currency": {
+          "value": "CZK"
+        },
+        "issued_at": {
+          "from": "Vystaveno"
+        },
+        "pdf_file": {
+          "from": "Soubor"
+        }
+      }
+    }
+  ]
+}

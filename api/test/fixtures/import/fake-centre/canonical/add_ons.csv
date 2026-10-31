@@ -1,0 +1,4 @@
+id,activity_id,name,price,currency,unit,online_enabled,sort_order,vat_bp
+AO-1,TENIS,Půjčení rakety,80.00,CZK,per_booking,true,1,2100
+AO-2,SQUASH,Půjčení míčku,20.50,CZK,per_booking,false,2,2100
+AO-3,TENIS,Osvětlení,120.00,CZK,per_hour,true,3,2100

@@ -1,0 +1,17 @@
+id,customer_id,booking_id,amount,currency,due_at,kind,label
+D-1,K00008,,575.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-2,K00014,,375.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-3,K00020,,325.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-4,K00026,,550.00,CZK,2030-02-28T23:59,fee,Poplatek za pozdní storno
+D-5,K00032,,450.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-6,K00038,,450.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-7,K00044,,100.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-8,K00050,,450.00,CZK,2030-02-28T23:59,fee,Poplatek za pozdní storno
+D-9,K00056,,350.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-10,K00062,,400.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-11,K00068,,400.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-12,K00074,,225.00,CZK,2030-02-28T23:59,fee,Poplatek za pozdní storno
+D-13,K00080,,100.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-14,K00086,,600.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-15,K00092,,300.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace
+D-VSE,K-VSE,,300.00,CZK,2030-02-28T23:59,charge,Nezaplacená rezervace

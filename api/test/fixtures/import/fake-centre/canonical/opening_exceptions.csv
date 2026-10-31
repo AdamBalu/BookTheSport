@@ -1,0 +1,3 @@
+id,resource_id,kind,date_from,date_to,opens_at,closes_at,reason
+OE-1,,public_holiday,2030-04-22,2030-04-22,,,Velikonoční pondělí
+OE-2,KURT-1,changed_hours,2030-04-06,2030-04-07,09:00,17:00,Oblastní přebor
