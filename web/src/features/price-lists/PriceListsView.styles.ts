@@ -128,6 +128,35 @@ export const RowLabel = styled(ButtonBase)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
+// Mockup .ad-colbtn: a group's name in its column header. The fill and chevron stay hidden until hover or focus on a
+// pointer screen, a touch screen always shows the chevron; the negative margins keep the header row's height and the
+// name in line with the column.
+export const ColumnFillTrigger = styled(ButtonBase)(({ theme }) => ({
+  gap: theme.spacing(1),
+  minHeight: tokens.space.minTarget,
+  marginBlock: theme.spacing(-6),
+  marginInline: theme.spacing(-4),
+  paddingInline: theme.spacing(4),
+  font: 'inherit',
+  borderRadius: mockupTokens.space.optionRadius,
+  ...trackHover('background-color'),
+  '&:hover, &[aria-expanded="true"]': { backgroundColor: theme.vars.palette.accentTint },
+  ...focusRing(theme),
+  '& svg': { width: mockupTokens.space.checkIcon, height: mockupTokens.space.checkIcon },
+  '@media (hover: hover)': {
+    '& svg': { opacity: 0 },
+    '&:hover svg, &:focus-visible svg, &[aria-expanded="true"] svg': { opacity: 1 },
+  },
+}))
+
+// G-PF: the "Vyplnit sloupec" popover's percent, its one-line note and the action.
+export const ColumnFillFields = styled('form')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+  '.MuiPopover-paper &': { width: priceLists.columnFillWidth },
+}))
+
 // Mockup .chips[data-multi]: the eight day chips wrap on a narrow dialog.
 export const DayChips = styled(Chips)({ flexWrap: 'wrap' })
 

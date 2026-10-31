@@ -1300,6 +1300,15 @@
       "noPrice": "—",
       "priceInvalid": "Enter a price like 300 or 12.50."
     },
+    "fill": {
+      "title": "Fill column {{group}}",
+      "percent": "Discount off the {{group}} price",
+      "unit": "%",
+      "submit": "Fill column",
+      "replaces": "Replaces prices already filled in: {{replaced}}.",
+      "nothing": "The {{group}} column has no prices yet.",
+      "percentInvalid": "Enter a whole number from 1 to 100."
+    },
     "band": {
       "editTitle": "Edit band",
       "addBandTitle": "Add time band",

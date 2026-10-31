@@ -1327,6 +1327,15 @@
       "noPrice": "—",
       "priceInvalid": "Zadejte cenu jako 300 nebo 12,50."
     },
+    "fill": {
+      "title": "Vyplnit sloupec {{group}}",
+      "percent": "Sleva z ceny {{group}}",
+      "unit": "%",
+      "submit": "Vyplnit sloupec",
+      "replaces": "Přepíše už vyplněné ceny: {{replaced}}.",
+      "nothing": "Ve sloupci {{group}} zatím nejsou ceny.",
+      "percentInvalid": "Zadejte celé číslo od 1 do 100."
+    },
     "band": {
       "editTitle": "Upravit pásmo",
       "addBandTitle": "Přidat časové pásmo",

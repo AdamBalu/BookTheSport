@@ -183,6 +183,7 @@ export const PriceListEditor = (props: PriceListEditorProps) => {
           {defaultGroup && (
             <PriceGrid
               control={control}
+              setValue={setValue}
               columns={columns}
               defaultGroup={defaultGroup}
               unit={values.unit}

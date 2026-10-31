@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { type Control, useFormState, useWatch } from 'react-hook-form'
+import { type Control, type UseFormSetValue, useFormState, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
@@ -11,6 +11,7 @@ import { formatBand, formatDaySet, shortBand } from 'src/utils/daySet'
 import { currencySymbol } from 'src/utils/money'
 
 import { PriceCellInput } from './PriceCellInput'
+import { PriceColumnFill } from './PriceColumnFill'
 import { GridActions, GridColumn, PriceTable, RowLabel } from './PriceListsView.styles'
 
 import type { PriceListValues, RowValues } from './priceList.schema'
@@ -20,6 +21,7 @@ const MINUTES_PER_DAY = 1440
 
 type PriceGridProps = {
   control: Control<PriceListValues>
+  setValue: UseFormSetValue<PriceListValues>
   columns: readonly CustomerGroupDto[]
   defaultGroup: CustomerGroupDto
   unit: PriceUnit
@@ -41,6 +43,7 @@ const rowName = (row: RowValues, days: string) =>
 // row label edits it (G4). An archived list shows the prices as text.
 export const PriceGrid = ({
   control,
+  setValue,
   columns,
   defaultGroup,
   unit,
@@ -65,8 +68,19 @@ export const PriceGrid = ({
             <tr>
               <th scope="col">{t('priceLists.grid.dayTime')}</th>
               {columns.map((group) => (
-                <th key={group.id} scope="col" className="num">
-                  {group.name}
+                <th key={group.id} scope="col" className="num" aria-label={group.name}>
+                  {readOnly || group.id === defaultGroup.id || group.archivedAt !== null ? (
+                    group.name
+                  ) : (
+                    <PriceColumnFill
+                      control={control}
+                      setValue={setValue}
+                      rows={rows}
+                      group={group}
+                      defaultGroup={defaultGroup}
+                      disabled={disabled}
+                    />
+                  )}
                 </th>
               ))}
             </tr>

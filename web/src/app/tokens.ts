@@ -360,6 +360,7 @@ export const mockupTokens = {
     menuWidth: 240,
     newDialogWidth: 560,
     bandDialogWidth: 600,
+    columnFillWidth: 280,
   },
   // The booking rules screen (screen-admin-booking-rules): the .ad-rg value columns (tiers, counts; hold, deposit), the
   // remove column, the pay-later dialog (G27) and the court-limit dialog (G45).

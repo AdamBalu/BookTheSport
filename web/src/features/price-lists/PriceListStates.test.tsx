@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 
 import { priceListsStore, squash2026, squash2027 } from 'src/test/mocks/priceLists.mock'
 import { renderPriceLists, setUpPriceListsSuite } from 'src/test/renderPriceLists'
@@ -57,6 +57,55 @@ describe('price list states', () => {
     const message = screen.getByText('Enter a price like 300 or 12.50.')
     expect(price).toHaveAttribute('aria-describedby', message.id)
     expect(price).toHaveFocus()
+  })
+
+  describe('filling a column from a percentage', () => {
+    const fillStudents = async (user: User, percent: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Fill column Studenti' }))
+      const popover = within(await screen.findByRole('dialog', { name: 'Fill column Studenti' }))
+      await user.type(popover.getByRole('textbox', { name: 'Discount off the Všichni price' }), percent)
+      return popover
+    }
+
+    it('fills the column, says what it replaces, and saves through the draft', async () => {
+      const { user, store } = renderPriceLists(priceListsStore([squash2027]))
+      expect(await screen.findByText(FIGURE)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Fill column Všichni' })).not.toBeInTheDocument()
+
+      const popover = await fillStudents(user, '27')
+      expect(popover.getByText('Replaces prices already filled in: 1.')).toBeInTheDocument()
+      await user.click(popover.getByRole('button', { name: 'Fill column' }))
+
+      expect(await screen.findByRole('textbox', { name: 'Mon–Fri 7–15, Studenti' })).toHaveValue('219')
+      expect(screen.getByRole('textbox', { name: 'Mon–Fri 15–22, Studenti' })).toHaveValue('292')
+      expect(store.sent('PUT', `${LISTS}/${squash2027.id}`)).toHaveLength(0)
+
+      await user.click(screen.getByRole('button', { name: 'Save draft' }))
+      await waitFor(() => {
+        expect(store.sent('PUT', `${LISTS}/${squash2027.id}`)).toHaveLength(1)
+      })
+    })
+
+    it('refuses a percentage outside 1–100 and changes nothing', async () => {
+      const { user } = renderPriceLists(priceListsStore([squash2027]))
+      expect(await screen.findByText(FIGURE)).toBeInTheDocument()
+      const before = screen.getByRole<HTMLInputElement>('textbox', { name: 'Mon–Fri 7–15, Studenti' }).value
+
+      const popover = await fillStudents(user, '101')
+      await user.click(popover.getByRole('button', { name: 'Fill column' }))
+
+      expect(await popover.findByText('Enter a whole number from 1 to 100.')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Mon–Fri 7–15, Studenti', hidden: true })).toHaveValue(before)
+    })
+
+    it('is not offered on an archived list', async () => {
+      const { user } = renderPriceLists(priceListsStore([squash2026, { ...squash2027, status: 'archived' }]))
+      expect(await screen.findByRole('button', { name: 'Fill column Studenti' })).toBeInTheDocument()
+      await openList(user, 'Squash 2027/28')
+      expect(await screen.findByText(/^An archived price list no longer applies/)).toBeInTheDocument()
+      expect(screen.getByRole('columnheader', { name: 'Studenti' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Fill column Studenti' })).not.toBeInTheDocument()
+    })
   })
 
   it('shows an archived list read-only with its lock note', async () => {
