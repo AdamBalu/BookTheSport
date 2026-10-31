@@ -47,7 +47,8 @@ const write = (style: RefObject<HTMLStyleElement | null>, css: string) => {
   if (style.current && style.current.textContent !== css) style.current.textContent = css
 }
 
-// screen-booking-timeslots T11-T15: a schematic of the activity's courts with what each is made of. It selects nothing.
+// screen-booking-timeslots T11-T15: a schematic of the activity's courts with what each is made of, when any says. It
+// selects nothing.
 // A highlight is one <style> rule, so the hundreds of chips never re-render: from 600 px the panel leaves the page usable
 // and follows the pointer in both directions; on a phone the sheet covers the page, so a tap closes it and the court stays
 // lit until the next tap anywhere.
@@ -142,7 +143,7 @@ export const CourtMap = ({ activity, date }: CourtMapProps) => {
     >
       <Plan surface={court.surface} aria-hidden />
       <TileName>{court.name}</TileName>
-      <TileSurface>{surfaceOf(court)}</TileSurface>
+      {activity.surfaces.length > 0 && <TileSurface>{surfaceOf(court)}</TileSurface>}
     </Tile>
   )
 

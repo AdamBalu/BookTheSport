@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ACTIVITY_ROUTE } from 'src/app/routes'
-import { BADMINTON_ID, bookingHandlers, KURT, slotsOf, SQUASH_ID } from 'src/test/mocks/booking.mock'
+import { badminton, BADMINTON_ID, bookingHandlers, KURT, slotsOf, SQUASH_ID } from 'src/test/mocks/booking.mock'
 import { customerMe, meHandler } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -121,8 +121,8 @@ describe('The court map (screen-booking-timeslots T11-T15)', () => {
     expect(screen.queryByRole('button', { name: /Continue/ })).not.toBeInTheDocument()
   })
 
-  it('shows no heading when the courts are all in one group, down to one court', async () => {
-    server.use(...handlers([court(1)]))
+  it('shows no heading when the courts are all in one group', async () => {
+    server.use(...handlers([court(1), court(2)]))
     renderPicker()
     const map = await openMap()
 
@@ -165,8 +165,20 @@ describe('The court map (screen-booking-timeslots T11-T15)', () => {
     expect(litRule()).toBeUndefined()
   })
 
-  it('is not offered when no court states a surface', async () => {
-    server.use(...bookingHandlers({}))
+  it('offers several courts that state no surface, with just their names, and marks a court from its tile', async () => {
+    server.use(...handlers([court(1, { surface: null }), court(2, { surface: null })]))
+    renderPicker(BADMINTON_ID)
+    const map = await openMap()
+
+    const tile = await within(map).findByRole('button', { name: 'Kurt 1' })
+    expect(within(map).queryByText('Not stated')).not.toBeInTheDocument()
+    fireEvent.pointerOver(tile)
+
+    expect(litRule()).toContain(`[data-resource-id="${KURT(1)}"]`)
+  })
+
+  it('is not offered for one court, even one that states its surface', async () => {
+    server.use(...bookingHandlers({ activities: [{ ...badminton, resourceCount: 1, surfaces: ['wood'] }] }))
     renderPicker(BADMINTON_ID)
 
     expect(await screen.findByRole('heading', { name: 'Badminton' })).toBeInTheDocument()

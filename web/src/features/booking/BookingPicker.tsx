@@ -107,8 +107,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
         />
       </ToggleBox>
     ) : null
-  // A map of courts that state no surface would only repeat their names.
-  const courtMap = activity.surfaces.length > 0 ? <CourtMap activity={activity} date={date} /> : null
+  // With one court there is nothing to tell apart.
+  const courtMap = activity.resourceCount > 1 ? <CourtMap activity={activity} date={date} /> : null
   const toggle =
     modeToggle || courtMap ? (
       <ModeRow>
