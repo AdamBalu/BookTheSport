@@ -83,7 +83,7 @@ export const DayTime = styled('span')(({ theme }) => ({
   fontWeight: type.segment.weight,
   lineHeight: px(booking.dayTouchHeight),
   fontVariantNumeric: 'tabular-nums',
-  [DENSE]: { fontSize: theme.typography.caption.fontSize, lineHeight: px(booking.dayChipHeight) },
+  [DENSE]: { fontSize: tokens.type.label.size, lineHeight: px(booking.dayChipHeight) },
 }))
 
 // What a time shows beside it; useRowReveal eases its height when the content swaps.
@@ -122,9 +122,9 @@ const rowButton = (theme: Theme): CSSObject => ({
 
 const denseButton = (theme: Theme): CSSObject => ({
   minHeight: booking.dayChipHeight,
-  padding: theme.spacing(0, 4),
+  padding: theme.spacing(0, booking.dayChipPadding / 2),
   borderRadius: booking.dayChipRadius,
-  fontSize: theme.typography.caption.fontSize,
+  fontSize: tokens.type.label.size,
 })
 
 // Mockup .dc-count: as wide as the row, a time's free courts behind one tap.
@@ -136,7 +136,7 @@ export const CountButton = styled('button')(({ theme }) => ({
   width: '100%',
   whiteSpace: 'nowrap',
   '& svg': { flex: 'none', fontSize: booking.dayTouchChevron, color: theme.vars.palette.text.secondary },
-  [DENSE]: { ...denseButton(theme), '& svg': { fontSize: booking.timeCheck } },
+  [DENSE]: { ...denseButton(theme), '& svg': { fontSize: booking.dayChipIcon } },
 }))
 
 // Mockup .dc-chip: the accent and check when chosen. A long name wraps inside it. On touch the chips share the row evenly,
@@ -158,7 +158,7 @@ export const CourtChip = styled('button')(({ theme }) => ({
     flex: '0 1 auto',
     minWidth: 0,
     overflowWrap: 'anywhere',
-    '& svg': { position: 'static' },
+    '& svg': { position: 'static', fontSize: booking.dayChipIcon },
   },
   '&[aria-pressed="true"], &[aria-pressed="true"]:hover': {
     backgroundColor: theme.vars.palette.primary.main,
@@ -174,8 +174,8 @@ export const DayFull = styled('span')(({ theme }) => ({
   lineHeight: px(booking.dayTouchHeight),
   color: theme.vars.palette.text.secondary,
   [DENSE]: {
-    paddingLeft: theme.spacing(4),
-    fontSize: theme.typography.caption.fontSize,
+    paddingLeft: theme.spacing(booking.dayChipPadding / 2),
+    fontSize: tokens.type.label.size,
     lineHeight: px(booking.dayChipHeight),
   },
 }))
