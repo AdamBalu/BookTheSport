@@ -26,6 +26,43 @@ type Otp = { user: string } | { base32: string }
 const otpCode = (otp: Otp) =>
   'user' in otp ? totp(devTotpSecret(otp.user)) : totpWith(otp.base32, { encoding: 'base32' })
 
+// A seeded user's password is right, so a refusal means another run on this realm signed the account in at that moment
+// and the short lock is on: wait it out and send it again. Other accounts are refused for real.
+const LOCK_WAIT_MS = 5500
+const PASSWORD_ATTEMPTS = 4
+const OUTCOME_TIMEOUT_MS = 15_000
+
+const submitPassword = async (page: Page, login: string, password: string) => {
+  const refused = page.locator('#password[aria-invalid="true"]')
+  for (let attempt = 1; ; attempt += 1) {
+    await page.locator('#password').fill(password)
+    await keycloakTurn(login)
+    await page.locator('#kc-login').click()
+    if (!login.startsWith('test-') || attempt === PASSWORD_ATTEMPTS) return
+    const wasRefused = await Promise.race([
+      refused.waitFor({ timeout: OUTCOME_TIMEOUT_MS }).then(
+        () => true,
+        () => false,
+      ),
+      page
+        .locator('#otp')
+        .waitFor({ timeout: OUTCOME_TIMEOUT_MS })
+        .then(
+          () => false,
+          () => false,
+        ),
+      page
+        .waitForURL((url) => !url.pathname.startsWith('/realms/'), { timeout: OUTCOME_TIMEOUT_MS })
+        .then(
+          () => false,
+          () => false,
+        ),
+    ])
+    if (!wasRefused) return
+    await page.waitForTimeout(LOCK_WAIT_MS)
+  }
+}
+
 // Fills the Keycloak sign-in page the app redirected to; with `otp`, also the second step (staff).
 export const signInThroughKeycloak = async (
   page: Page,
@@ -34,9 +71,7 @@ export const signInThroughKeycloak = async (
 ) => {
   await page.waitForURL(KEYCLOAK_AUTH_URL)
   await page.locator('#username').fill(login)
-  await page.locator('#password').fill(password)
-  await keycloakTurn(login)
-  await page.locator('#kc-login').click()
+  await submitPassword(page, login, password)
   if (otp) {
     await expect(page.locator('#otp')).toBeVisible()
     await page.waitForLoadState() // A code in before code-field.js attaches is never auto-submitted.

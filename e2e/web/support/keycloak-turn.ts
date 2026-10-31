@@ -8,7 +8,7 @@ import { join } from 'node:path'
 // a file per user, at least GAP_MS after another process's. Accounts a run made up never collide, so they skip this.
 
 const DIR = join(tmpdir(), 'bts-keycloak-turns')
-const GAP_MS = 1000
+const GAP_MS = 2000
 const STALE_LOCK_MS = 5000
 
 type Slot = { at: number; pid: number }
