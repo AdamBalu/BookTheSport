@@ -37,7 +37,7 @@ import { createRequire } from 'node:module'
 import net from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseEnv, styleText } from 'node:util'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -398,7 +398,7 @@ const stackFile = (n) => join(stackDir(n), 'stack.json')
 const readStack = (n) => (existsSync(stackFile(n)) ? JSON.parse(readFileSync(stackFile(n), 'utf8')) : null)
 const writeStack = (stack) => writeFileSync(stackFile(stack.n), JSON.stringify(stack, null, 2))
 
-const isAlive = (pid) => {
+export const isAlive = (pid) => {
   try {
     process.kill(pid, 0)
     return true
@@ -449,7 +449,8 @@ const stopProcess = async ({ pid, marker, name }) => {
 const startProcess = (stack, name, marker, cwd, args, env) => {
   const logPath = join(stackDir(stack.n), `${name}.log`)
   const output = openSync(logPath, 'w')
-  const child = spawn(process.execPath, args, {
+  const exitLog = pathToFileURL(join(ROOT, 'scripts', 'stack-exit-log.mjs')).href
+  const child = spawn(process.execPath, ['--import', exitLog, ...args], {
     cwd,
     env: { ...process.env, ...env },
     detached: true,
@@ -625,6 +626,8 @@ const up = async (n, { preview, ttlMin }) => {
       '--strictPort',
     ]
     startProcess(stack, 'web', 'vite/bin/vite.js', WEB, viteArgs, {
+      // Vite otherwise shuts down when stdin ends, and a detached process has none.
+      CI: 'true',
       API_PROXY_TARGET: `http://127.0.0.1:${String(addresses.apiPort)}`,
       VITE_CACHE_DIR: toPosix(join(dir, 'vite-cache')),
     })

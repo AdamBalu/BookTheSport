@@ -41,6 +41,7 @@ run(
     'scripts/e2e-affected.mjs',
     'scripts/e2e-parallel.mjs',
     'scripts/test-tools.test.mjs',
+    'scripts/stack-exit-log.mjs',
   ],
   root,
 );
