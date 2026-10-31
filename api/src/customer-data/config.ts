@@ -11,3 +11,11 @@ export const ANONYMISED_NAME: Readonly<Record<Language, { firstName: string; las
 
 /** The customer number of an anonymised profile: a source system's number can identify a person. */
 export const anonymisedCustomerNumber = (profileId: string): string => `anon-${profileId}`
+
+export const CUSTOMER_DATA_TAG = 'customer-data'
+export const CUSTOMER_PARAM = 'customerId'
+
+// The copy and the list export (design §4.1): under `/me` and `/customers`, whose prefixes their modules own.
+export const ME_DATA_EXPORT_PATH = 'data-export'
+export const CUSTOMER_DATA_EXPORT_PATH = `:${CUSTOMER_PARAM}/${ME_DATA_EXPORT_PATH}`
+export const CUSTOMER_LIST_EXPORT_PATH = 'export'

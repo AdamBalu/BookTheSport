@@ -1,14 +1,21 @@
 import { Module } from '@nestjs/common'
 
+import { BookingPersonalData } from '../booking/personal-data/booking-personal-data'
 import { PERSONAL_DATA_STEPS, PersonalDataStep } from './personal-data.port'
+import { CustomerPersonalData } from './steps/customer-personal-data'
 
 /**
  * The one binding of the personal-data steps (customer-data-gdpr design §7.1, the ADR-0060 pattern): a fixed, ordered
  * list built in this file only, from the steps' class files, never a module, so no cycle forms; the steps inject nothing,
- * so they are instantiated here. Booking and customer arrive with the erasure core (T2).
+ * so they are instantiated here.
  */
 @Module({
-  providers: [{ provide: PERSONAL_DATA_STEPS, useValue: [] satisfies readonly PersonalDataStep[] }],
+  providers: [
+    {
+      provide: PERSONAL_DATA_STEPS,
+      useValue: [new BookingPersonalData(), new CustomerPersonalData()] satisfies readonly PersonalDataStep[],
+    },
+  ],
   exports: [PERSONAL_DATA_STEPS],
 })
 export class PersonalDataStepsModule {}

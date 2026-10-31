@@ -1,7 +1,30 @@
 import { Module } from '@nestjs/common'
 
+import { AuditModule } from '../audit/audit.module'
+import { AuthModule } from '../auth/auth.module'
+import { CustomerModule } from '../customer/customer.module'
+import { DocumentsModule } from '../documents/documents.module'
+import { LoggingModule } from '../logging/logging.module'
+import { TenancyModule } from '../tenancy/tenancy.module'
+import { CustomerCsvMapper } from './export/customer-csv.mapper'
+import { CustomerExportController } from './export/customer-export.controller'
+import { CustomerListExportService } from './export/customer-list-export.service'
+import { MeDataController } from './export/me-data.controller'
+import { PersonalDataExportService } from './export/personal-data-export.service'
 import { PersonalDataStepsModule } from './personal-data-steps.module'
 
 /** GDPR-1, GDPR-2, GDPR-4, XC-16 (customer-data-gdpr design §4): the erasure core, the export and the retention job. */
-@Module({ imports: [PersonalDataStepsModule] })
+@Module({
+  imports: [
+    AuditModule,
+    AuthModule,
+    CustomerModule,
+    DocumentsModule,
+    LoggingModule,
+    PersonalDataStepsModule,
+    TenancyModule,
+  ],
+  controllers: [MeDataController, CustomerExportController],
+  providers: [PersonalDataExportService, CustomerListExportService, CustomerCsvMapper],
+})
 export class CustomerDataModule {}

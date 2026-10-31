@@ -13,6 +13,9 @@ type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>
 /** One `card_view` per actor and profile per window: refetches after an action would otherwise drown the log. */
 export const CARD_VIEW_COALESCE_MS = 5 * 60 * 1000
 
+/** A list export logs one row per profile, in the export's transaction (customer-data-gdpr design §2.5). */
+const EXPORT_ROWS_PER_INSERT = 5_000
+
 /** The reception calendar's logged views (reception-calendar design §2.8), coalesced like card opens. */
 type CalendarViewKind = Extract<DataAccessKind, 'hover_view' | 'booking_view'>
 
@@ -88,6 +91,31 @@ export class PersonalDataAccessService {
     // Fail closed: a support route admits staff or a support reader only.
     if (!support) throw new Error('A support view needs a platform admin actor with an active grant.')
     await this.writeSupport(tx, profileIds, support)
+  }
+
+  /**
+   * An export left the centre with these profiles' data (customer-data-gdpr design §2.5), never coalesced, one row per
+   * profile. `self`: the customer's own copy, with a null actor, because a row holding their account id would tie an
+   * anonymised profile to a login kept for another centre, and the table is append-only (§13.1). `staff`: the actor.
+   */
+  async recordExport(tx: TenantTx, profileIds: readonly string[], actor: 'self' | 'staff'): Promise<void> {
+    const { staff } = this.actors.get()
+    // Fail closed: a staff export is logged under the staff member who took it.
+    if (actor === 'staff' && !staff) throw new Error('A staff export needs a staff actor.')
+    const actorAccountId = actor === 'staff' && staff ? staff.userAccountId : null
+    const centreId = this.centreId()
+    const createdAt = new Date()
+    for (let start = 0; start < profileIds.length; start += EXPORT_ROWS_PER_INSERT) {
+      await tx.personalDataAccess.createMany({
+        data: profileIds.slice(start, start + EXPORT_ROWS_PER_INSERT).map((customerProfileId) => ({
+          centreId,
+          actorAccountId,
+          customerProfileId,
+          kind: DataAccessKind.export,
+          createdAt,
+        })),
+      })
+    }
   }
 
   private async writeSupport(tx: TenantTx, profileIds: readonly string[], support: SupportAccess): Promise<void> {

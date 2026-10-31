@@ -98,6 +98,11 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T1: `PERSONAL_DATA_MAP` also lists `identity_staff_member` (kept), which §2.1 does not name: it is a tenant table with a foreign key to the account, so the catalog needs it.
 - T1: `PersonalDataInput` and `StepBlocker` are not exported yet, because knip refuses an export nobody imports. T2 adds `export` when the steps use them. The step list is empty until T2.
 - T1: added rule `booking-personal-data-step-binding` (as `booking-merge-step-binding`), since `booking-public-surface` now admits the step.
+- T3: the steps' `export` bodies live in `booking-personal-data.export.ts` and `customer-personal-data.export.ts`, beside the class files T2 also writes, so whichever lands second only keeps the one-line delegation. If T3 lands first, its `blockers` and `erase` reject rather than do nothing, until T2 replaces them.
+- T3: coverage is two pinned lists in `export-canary.e2e-spec.ts`: `COPY_SECTIONS` (each `inCopy` table of the map, and where it shows in the file, non-empty on the fixture) and `OUTSIDE_THE_COPY`. A table added to the map, or a section emptied, fails the spec; both were checked by mutation.
+- T3: the copy takes the profile's shared lock for its read, so a merge or an erasure waits for it or came first. A merged id answers 409 `CUSTOMER_MERGED` and an anonymised one 409 `CUSTOMER_ANONYMISED`, both from `share`.
+- T3: a single-customer staff export's `CustomerExport` entry has `entityId` = the profile and `{ format: 'json', groupId: null, rowCount: 1 }`; the list's has `entityId` = the centre. Neither holds a personal value.
+- T3: a stored E.164 phone skips the cell guard, because `+` would otherwise gain an apostrophe on every row; anything else in that column goes through it.
 
 ### Deviations
 
@@ -106,12 +111,21 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T1: touched `src/customer-desk/merge/profile-merge.service.ts`, not in §11's list: the merge reads profiles itself rather than through `readLive`, and an anonymised survivor would otherwise reach the CHECK as a 500. It now answers 409 `CUSTOMER_ANONYMISED`.
 - T1: a hold after anonymisation, in sequence, answers the existing **409** `PROFILE_NOT_FOUND` from `requireCaller` (the link is null by then). Only the raced path reaches `assertCanBook` and answers §5.5's **404**. The route cannot reach it in sequence, so the spec calls the service directly; T2's pg concurrency spec covers the race.
 - T1: three existing specs soft-deleted a profile, which the CHECK now refuses: `booking-rules`, `student-status-expiry` and `customer-constraints` now use an anonymised row, with their assertions unchanged.
+- T3: `POST /customers/export` is `@ManualTenantTransaction()` with one `TenantDb.run` and a 30 s timeout, not the request transaction of §4.1. Measured on real PostgreSQL at 50 000 profiles it took about 16 s and failed with P2028 under the default 10 s. The file and its log stay one transaction (§13.14), so it cannot be split. `TenantDb.run` gained an optional `{ timeout }`; the budget stays §4.3's 30 s. `test/pg/customer-list-export-performance.e2e-spec.ts` holds it.
+- T3: `csv-cell.ts` came from centre-administration T2 (P5's other branch, on main as eaddaaa), reused as it is.
+- T3: a body-less `POST /customers/export` is the whole list, documented `required: false`. The validation pipe hands an absent body through as undefined, which the perf spec caught as a 500.
+- T3: the list's filename is `bookthesport-customers-<slug>.csv`, which §2.5 does not name. Its headers and yes/no follow the centre's default language, as the benefit report's file does.
 
 ### Tradeoffs
 
 - T1: `allowAnonymised` is passed for every `checkInCore` call, not only for ended bookings. A live booking of an anonymised profile cannot normally exist (upcoming bookings block), and the time rules of check-in still apply.
+- T3: `accessLog`'s `you` is an `export` row with a null actor. A staff export whose actor's account was later hard-deleted (SetNull) also reads `you`; the table has no other way to tell them apart, and §13.1 forbids storing the customer's id. Rare, and it names nobody.
+- T3: a document whose file is missing gives `contentBase64: null` and a captured error, not a failed export: a lost file must not cost the person the rest of their copy.
+- T3: the copy leaves out a booking's `qrToken`, `pricingTrace` and an event's `details`, and an outbox row's `payload` and `dedupeKey`: a bearer code, internals, possible staff data, and a mail body (§2.1). The copy's `bookings[].lines` repeat the rows in `orders[].lines`, as §2.5 names both.
 
 ### Open questions
 
 - T1: `WatchesService` takes the same profile row lock as a hold but has no re-check, so a watch racing an erasure can land on an anonymised profile. No personal data, and §5.5 names only the hold. T2 to decide.
 - T1: `CustomerCardDto.anonymisedAt` (§4.2) is in no task's file list (§7.2 names `src/customer-desk/card/*`). T9 needs it, so T2 should add it.
+- T3: the list CSV has 9 columns and no filter but the group, as §2.5. The web's `ExportButton` must say that text search is ignored (§10.1).
+- T3: `DocumentBytes.read` buffers a file in memory and the copy holds base64 of every file. No subject documents exist before Payments, so nothing is sized today; §2.5 leaves that re-check to Payments.

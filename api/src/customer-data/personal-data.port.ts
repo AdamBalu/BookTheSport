@@ -4,15 +4,15 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 
 /** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
-type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
+export type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 
 /** What one owner of a person's rows refuses an erasure for; the caller decides per mode (design §2.3.1). */
-interface StepBlocker {
+export interface StepBlocker {
   blocker: string
   count: number
 }
 
-interface PersonalDataInput {
+export interface PersonalDataInput {
   /** The survivor first, then its merged duplicates. */
   profileIds: readonly string[]
   personIds: readonly string[]

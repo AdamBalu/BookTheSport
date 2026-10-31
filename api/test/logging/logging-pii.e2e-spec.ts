@@ -20,6 +20,13 @@ import {
 } from '../../src/booking/config'
 import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { AppConfigService } from '../../src/config/app-config.service'
+import { CUSTOMERS_TAG, ME_TAG } from '../../src/customer/config'
+import {
+  CUSTOMER_DATA_EXPORT_PATH,
+  CUSTOMER_LIST_EXPORT_PATH,
+  CUSTOMER_PARAM,
+  ME_DATA_EXPORT_PATH,
+} from '../../src/customer-data/config'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -348,6 +355,41 @@ describe('LoggingInterceptor (NFR-11)', () => {
     const written = JSON.stringify([records, events])
     for (const personal of ['Vlasta', 'Hrubá', '+420731555033', '731555033', qrToken, token])
       expect({ personal, written: written.includes(personal) }).toEqual({ personal, written: false })
+  })
+
+  it.each([true, false])('logs nothing of the copy or the list export, with body logging %s', async (bodyEnabled) => {
+    jest.spyOn(app.get(AppConfigService), 'log', 'get').mockReturnValue({ sentryDSN: '', bodyEnabled })
+    const logger = app.get(CustomLogger)
+    const spies = (['log', 'warn', 'error'] as const).map((level) => jest.spyOn(logger, level))
+    const phone = `+42073155504${bodyEnabled ? '1' : '2'}`
+    const email = `bohumila.${String(bodyEnabled)}@example.cz`
+    const profileId = await inCentre(db, CENTRE_IDS.jih, async (tx) => {
+      const id = await deskProfile(tx, { firstName: 'Bohumila', lastName: 'Exportní', phoneE164: phone })
+      await tx.customerProfile.update({ where: { id }, data: { emailNormalized: email } })
+      return id
+    })
+    const server = app.getHttpServer()
+    const admin = getAuthHeader('test-centre-admin')
+    const copy = await request(server)
+      .post(centreUrl('jih', `/${CUSTOMERS_TAG}/${CUSTOMER_DATA_EXPORT_PATH.replace(`:${CUSTOMER_PARAM}`, profileId)}`))
+      .set(admin)
+      .expect(200)
+    const list = await request(server)
+      .post(centreUrl('jih', `/${CUSTOMERS_TAG}/${CUSTOMER_LIST_EXPORT_PATH}`))
+      .set(admin)
+      .send({})
+      .expect(200)
+    const own = await request(server)
+      .post(centreUrl('jih', `/${ME_TAG}/${ME_DATA_EXPORT_PATH}`))
+      .set(getAuthHeader('test-customer'))
+      .expect(200)
+    const records = spies.flatMap((spy) => spy.mock.calls.map(([record]) => record as LogRecord))
+    expect(records.filter((record) => record.code === 'REQUEST_END').length).toBeGreaterThanOrEqual(3)
+    const logged = JSON.stringify(records)
+    const ownEmail = (JSON.parse(own.text) as { account: { email: string } }).account.email
+    for (const answer of [copy.text, list.text]) expect(answer).toContain('Exportní')
+    for (const personal of ['Bohumila', 'Exportní', phone, email, ownEmail])
+      expect({ personal, logged: logged.includes(personal) }).toEqual({ personal, logged: false })
   })
 })
 

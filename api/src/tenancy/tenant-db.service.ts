@@ -19,7 +19,8 @@ export class TenantDb {
     private readonly platformStep: PlatformStepStore,
   ) {}
 
-  run<T>(centreId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T> {
+  /** `options.timeout`: only for a step that must stay one transaction and is measured to need more than the default. */
+  run<T>(centreId: string, fn: (tx: TenantTx) => Promise<T>, options?: { timeout: number }): Promise<T> {
     // ADR-0031 draft: a platform step and a tenant step never nest; each is its own transaction on its own client.
     if (this.platformStep.isActive()) {
       throw new Error('TenantDb.run cannot run inside PlatformDb.run.')
@@ -28,10 +29,11 @@ export class TenantDb {
     if (this.txHost.isTransactionActive()) {
       throw new Error('TenantDb.run cannot be nested in another transaction.')
     }
-    return this.txHost.withTransaction(async () => {
+    const step = async () => {
       await this.txHost.tx.$executeRaw`SET LOCAL ROLE bts_app`
       await this.txHost.tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
       return fn(this.txHost.tx)
-    })
+    }
+    return options ? this.txHost.withTransaction(options, step) : this.txHost.withTransaction(step)
   }
 }
