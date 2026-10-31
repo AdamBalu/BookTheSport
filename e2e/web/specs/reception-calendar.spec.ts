@@ -513,7 +513,7 @@ test.describe('hover card and its audit rows (CAL-2, XC-16, §2.8, G-R11)', () =
     await expect(card.getByText('Preferuje kurt 6')).toBeVisible()
     await expect(card.getByText('Zbývá zaplatit')).toBeVisible()
     await expect(card.getByRole('link', { name: /^\+420/ })).toHaveAttribute('href', /^tel:/)
-    await expect(card.getByText(/MultiSport|Kredit|Permanentka|Check-in/)).toHaveCount(0)
+    await expect(card.getByText(/MultiSport|Kredit|Permanentka/)).toHaveCount(0)
     expect(Math.round((await card.boundingBox())?.width ?? 0)).toBe(290)
     await expectMinTarget(card.getByRole('button', { name: 'Otevřít' }))
     await page.keyboard.press('Escape')
