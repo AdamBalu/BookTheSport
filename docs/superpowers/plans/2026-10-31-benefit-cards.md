@@ -95,6 +95,11 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T2: the limit of 20 counts every provider, enabled or not: a provider is never deleted (Choice 76), so a centre at the limit cannot free a place. §4.2 says "per centre" and no more.
 - T2: the rules save checks whenever the body's `checkIn.mode` is `off`, not only on a change. A save without `checkIn` skips the check, since it cannot turn check-in off.
 - T2: `checkIn.offBlockedByBenefit` is on the GET for reception too (the read is reception's), at most two more reads per `GET /booking/rules`.
+- T5: a provider or activity row appears only for a visit, a no-show or an unresolved use. A use with 0 cards, a pending use not yet over and a cancelled court give no row, so "every provider with a row in the month" (§4.2) never lists an all-zero line with nothing behind it. A provider with only an unresolved use is listed with zeros, since it explains the count under the table.
+- T5: a visit also needs the booking to be `checked_in` or `completed`, beyond §2.7's `cardsUsed > 0`, so a court cancelled later can never be counted (Review Focus 2).
+- T5: the CSV's `minutes` is `coveredMinutes`, and `remainder` is in major units with a decimal comma (`150,00`), for the same Excel in Czech that the `;` serves. The report's JSON stays in minor units.
+- T5: the CSV also neutralises a formula behind leading white space or a control character, and a cell starting with tab or CR (§5.7 names `=`, `+`, `-`, `@`).
+- T5: query budget measured on real PostgreSQL 17 with 1 000 visits in a month, over 40 calls to 127.0.0.1: report p50 90 ms, p95 98 ms; CSV p50 92 ms, p95 110 ms; an empty month p95 14 ms (budget p95 ≤ 300 ms, §4.3). The statement log shows the 2 queries of §4.3 for the report (uses joined to bookings, `orderLine.groupBy`); the CSV has one more, the centre's language. The spec does not assert a count or a time: no existing helper counts queries through the PGlite adapter.
 
 ### Deviations
 
@@ -104,6 +109,10 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T1: the root `.gitignore`'s `coverage/` hid `src/benefit-cards/coverage/`, so the foundations commit left `card-coverage.ts` out and main did not compile until the fix right after it. `.gitignore` now un-ignores that one folder. jscpd's frozen `**/coverage/**` ignore still skips it; that is not changed, since a frozen option needs an ADR, and the file is small and pure. Staging by directory hides this: check the staged list against the files you wrote.
 - T2: `src/benefit-cards/config.ts` holds only the providers' constants of §4. knip refuses unused exports, so T5 adds `BENEFIT_REPORT_*` and `VISITS_CSV_PATH` with its controller.
 - T2: `BenefitProvidersMapper` has `toListDto` beside §4.2's `toDto`, plus the create and patch methods of the house vocabulary.
+- T5: `month` is `^[1-9]\d{3}-(0[1-9]|1[0-2])$`, not §4.2's `^\d{4}-…`: a year with a leading zero answered 500, because the local-time conversions read the years 0–99 as 19xx. It is now a 400.
+- T5: `toVisitsCsv(rows, language)` takes the centre's `defaultLanguage` for the header row (cs or en), beyond §11's `toVisitsCsv(rows)`. §2.7 names the columns and no language, and sever is an English centre. `BenefitReportMapper` has `toVisitRows` beside §4.2's `toDto`, and `toDto`'s `extra` also carries `month` and `now`. The service has `get` and `getVisitsCsv` around §11's `report` and `visits`.
+- T5: `TOTAL_LINES` in `benefit-report.service.ts` repeats `TOTAL_LINE_KINDS`, because depcruise `benefit-cards-not-to-domain` keeps `sales/orders` out of reach and §4.3 has the report sum the lines itself. The spec pins fees out and reversals in.
+- T5 (P5): the runtime evidence ran on a throwaway database with its own fixtures, dropped afterwards, so the shared database's last month stays clean for T6's §11 numbers.
 
 ### Tradeoffs
 

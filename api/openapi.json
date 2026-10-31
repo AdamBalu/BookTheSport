@@ -219,6 +219,90 @@
         ]
       }
     },
+    "/benefit-report": {
+      "get": {
+        "operationId": "BenefitReport_get",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+              "example": "2026-10",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenefitReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "benefit-report"
+        ]
+      }
+    },
+    "/benefit-report/visits.csv": {
+      "get": {
+        "operationId": "BenefitReport_getVisitsCsv",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$",
+              "example": "2026-10",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "benefit-report"
+        ]
+      }
+    },
     "/booking/activities": {
       "get": {
         "operationId": "BookingAvailability_getActivities",
@@ -9499,6 +9583,100 @@
         },
         "required": [
           "minutesPerCard"
+        ]
+      },
+      "BenefitReportActivityDto": {
+        "type": "object",
+        "properties": {
+          "visits": {
+            "type": "number"
+          },
+          "cards": {
+            "type": "number"
+          },
+          "noShows": {
+            "type": "number"
+          },
+          "remainderMinor": {
+            "type": "number"
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "visits",
+          "cards",
+          "noShows",
+          "remainderMinor",
+          "activityId",
+          "name"
+        ]
+      },
+      "BenefitReportProviderDto": {
+        "type": "object",
+        "properties": {
+          "visits": {
+            "type": "number"
+          },
+          "cards": {
+            "type": "number"
+          },
+          "noShows": {
+            "type": "number"
+          },
+          "remainderMinor": {
+            "type": "number"
+          },
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitReportActivityDto"
+            }
+          }
+        },
+        "required": [
+          "visits",
+          "cards",
+          "noShows",
+          "remainderMinor",
+          "providerId",
+          "name",
+          "activities"
+        ]
+      },
+      "BenefitReportDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-10"
+          },
+          "unresolved": {
+            "type": "number"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenefitReportProviderDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "unresolved",
+          "providers"
         ]
       },
       "BookingPickMode": {
