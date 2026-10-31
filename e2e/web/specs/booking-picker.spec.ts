@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
+import { restoringSquash, setEnabled } from '../support/benefit.ts'
 import {
   blocksParam,
   bookUrl,
@@ -120,11 +121,11 @@ test.describe('Free blocks on several courts', () => {
   }) => {
     await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
     await page.setViewportSize({ width: 1600, height: 1000 })
-    await kurtAt(page, 1, '10:00').click()
-    await kurtAt(page, 2, '11:00').click()
+    await kurtAt(page, 1, '14:00').click()
+    await kurtAt(page, 2, '15:00').click()
     await expect(page.getByText('Najednou můžete vybrat nejvýš 2 kurty.')).toBeVisible()
-    await expect(kurtAt(page, 4, '12:00')).toBeDisabled()
-    await expect(kurtAt(page, 1, '12:00')).toBeEnabled()
+    await expect(kurtAt(page, 4, '16:00')).toBeDisabled()
+    await expect(kurtAt(page, 1, '16:00')).toBeEnabled()
   })
 
   test('two courts at different times make one order and open one checkout (§18, owner redesign)', async ({
@@ -184,13 +185,13 @@ test.describe('Free blocks on several courts', () => {
       day(9),
       'calendar',
       blocksParam([
-        [squashKurt(1), H(10), 60],
-        [squashKurt(2), H(11), 60],
+        [squashKurt(1), H(14), 60],
+        [squashKurt(2), H(15), 60],
       ]),
     )
     await signInCustomerAt(page, NO_GROUP, url)
-    await expect(page.getByText('Kurt 2 · 11:00–12:00', { exact: true })).toBeVisible()
-    await freeCell(page, '12:00', 'Kurt 4').click()
+    await expect(page.getByText('Kurt 2 · 15:00–16:00', { exact: true })).toBeVisible()
+    await freeCell(page, '16:00', 'Kurt 4').click()
     await expect(page.getByText('Najednou můžete vybrat nejvýš 2 kurty.')).toBeVisible()
     await expect(page.getByText(/^Kurt 4 ·/)).toHaveCount(0)
   })
@@ -221,14 +222,18 @@ test.describe('Who cannot book online', () => {
     await blocked(request, 'test-customer-limited', 409, 'BOOKING_BLOCKED_LIMIT')
   })
 
-  test('a sport without pay later for this customer must be booked at the reception (BKG-5, prepay)', async ({
+  test('a sport without pay later or a card for this customer must be booked at the reception (BKG-5, prepay)', async ({
     page,
     request,
   }) => {
-    await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
-    await page.getByRole('button', { name: /^Kurt 1, 9:00/ }).click()
-    await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
-    await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
+    // MultiSport covers Squash since the benefit-cards seed, and a card would let this customer finish (design §2.4).
+    await restoringSquash(request, async (admin, provider) => {
+      await setEnabled(admin, provider.id, false)
+      await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
+      await page.getByRole('button', { name: /^Kurt 1, 9:00/ }).click()
+      await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
+      await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
+    })
   })
 
   test('a customer blocked by staff is told to book at the reception, never shown late cancels (customers block)', async ({

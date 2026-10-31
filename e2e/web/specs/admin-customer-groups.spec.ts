@@ -247,7 +247,7 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     // Existing members keep their end: Eva is still a student only until 31. 12. 2026.
     const desk = await centreClient(request, RECEPTION)
     const squash = (date: string) => ({ activityId: SEED.squash, resourceId: SEED.squashKurt1, date, minute: H(9) })
-    expectQuote(await deskQuote(desk, squash('2027-01-04'), PRICING.eva), 30000, ['Všichni'], [30000])
+    expectQuote(await deskQuote(desk, squash('2027-01-04'), PRICING.eva), 24000, ['Členové'], [24000])
     expect(
       psql(
         `SELECT valid_until FROM pricing_group_membership WHERE group_id = '${PRICING.studenti}' AND customer_profile_id = '${PRICING.eva}'`,

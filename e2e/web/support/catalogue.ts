@@ -22,6 +22,7 @@ export const SEED = {
   squashKurt2: seedId(2, 2),
   squashKurt4: seedId(2, 4),
   badmintonKurt1: seedId(2, 7),
+  beachKurt1: seedId(2, 17),
   tenisKurt1: seedId(2, 13),
   tenisKurt3: seedId(2, 15),
   hriste: seedId(2, 19),

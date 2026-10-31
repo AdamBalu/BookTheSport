@@ -104,14 +104,14 @@ export type PriceList = {
   supersededById: string | null
 }
 
-// Price lists are written on Badminton only, which has no seeded list (design §8, §12). Archives every published QE
+// Price lists are written on Beach volejbal only, which has no seeded list (benefit cards priced Badminton and Padel). Archives every published QE
 // list and deletes every QE draft there (drafts first: an open superseding draft blocks its predecessor's archive), so
 // a seed rerun never meets the overlap constraint.
 export const sweepQeLists = async (request: APIRequestContext) => {
   const api = await centreClient(request, 'test-centre-admin')
   const lists = await api.json<{ data: PriceList[] }>(
     'GET',
-    `${LISTS_PATH}?activityId=${SEED.badminton}&includeArchived=true&pageSize=200`,
+    `${LISTS_PATH}?activityId=${SEED.beach}&includeArchived=true&pageSize=200`,
     200,
   )
   const ours = lists.data.filter((list) => list.name.startsWith(QE_PREFIX))

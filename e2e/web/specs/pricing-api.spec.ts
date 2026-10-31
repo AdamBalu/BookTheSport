@@ -24,7 +24,7 @@ import {
 // T3–T5 and the holiday surcharges of d509b30; design §4–§6, §9.1) on the real stack with real tokens: server quotes
 // for the desk and for a signed-in customer over the seeded grid (PRC-1–PRC-6, PRC-8, PRC-10, XC-8), the price-list
 // lifecycle with supersession (PRC-1, XC-26), the admin preview of an unsaved list (PRC-9), and who may do what (§2.2,
-// XC-3). Price lists are written on Badminton only, which has no seeded list (design §8, §12): the spec archives every
+// XC-3). Price lists are written on Beach volejbal only, which has no seeded list: the spec archives every
 // "QE " list it published and deletes its drafts, so a seed rerun never meets the overlap constraint. PRC-7's booking
 // snapshot is customer-booking's (design §1.1); here only its half: a published list is immutable and a successor
 // prices only dates from its effective date.
@@ -62,8 +62,8 @@ type PriceListBody = {
   }[]
 }
 
-// Badminton every day 7–22 at `price` (Studenti 250), plus a public-holiday-only surcharge of 20 per booking.
-const badmintonList = (name: string, validFrom: string, price: number, defaultGroup: string): PriceListBody => ({
+// Beach volejbal every day 7–22 at `price` (Studenti 250), plus a public-holiday-only surcharge of 20 per booking.
+const beachList = (name: string, validFrom: string, price: number, defaultGroup: string): PriceListBody => ({
   name: `${QE_PREFIX}${name}`,
   validFrom,
   validTo: null,
@@ -105,9 +105,9 @@ const withoutDefaultCell = (list: PriceListBody): PriceListBody => ({
   rows: list.rows.map((row) => ({ ...row, cells: row.cells.slice(1) })),
 })
 
-const badminton = (date: string, minute = H(9)) => ({
-  activityId: SEED.badminton,
-  resourceId: SEED.badmintonKurt1,
+const beach = (date: string, minute = H(9)) => ({
+  activityId: SEED.beach,
+  resourceId: SEED.beachKurt1,
   date,
   minute,
 })
@@ -138,8 +138,8 @@ test.describe('Quotes over the seeded price lists', () => {
     expectQuote(await deskQuote(desk, squash('2026-11-17', H(9))), 40000, ['Všichni'], [40000])
     // Eva is a student until 31. 12. 2026: the date of play decides, not the date of quoting.
     expectQuote(await deskQuote(desk, squash('2026-12-28', H(9)), PRICING.eva), 22000, ['Studenti'], [22000])
-    expectQuote(await deskQuote(desk, squash('2027-01-04', H(9)), PRICING.eva), 30000, ['Všichni'], [30000])
-    expectQuote(await deskQuote(desk, squash('2027-01-01', H(9)), PRICING.eva), 40000, ['Všichni'], [40000])
+    expectQuote(await deskQuote(desk, squash('2027-01-04', H(9)), PRICING.eva), 24000, ['Členové'], [24000])
+    expectQuote(await deskQuote(desk, squash('2027-01-01', H(9)), PRICING.eva), 32000, ['Členové'], [32000])
   })
 
   test('price a court by the booked activity, the list filters and surcharges (PRC-1, PRC-6)', async ({ request }) => {
@@ -270,17 +270,17 @@ test.describe('Who may read and change pricing (§2.2, XC-3)', () => {
       'FORBIDDEN',
     )
     const defaultGroup = await defaultGroupId(request)
-    const draft = badmintonList('forbidden', centreToday(), 30000, defaultGroup)
+    const draft = beachList('forbidden', centreToday(), 30000, defaultGroup)
     await expectApiError(
-      await reception.send('POST', LISTS_PATH, { activityId: SEED.badminton, supersedesId: null, ...draft }),
+      await reception.send('POST', LISTS_PATH, { activityId: SEED.beach, supersedesId: null, ...draft }),
       403,
       'FORBIDDEN',
     )
     await expectApiError(
       await reception.send('POST', `${LISTS_PATH}/preview`, {
-        activityId: SEED.badminton,
+        activityId: SEED.beach,
         list: draft,
-        resourceId: SEED.badmintonKurt1,
+        resourceId: SEED.beachKurt1,
         date: '2026-11-03',
         startMinute: H(9),
         minutes: 60,
@@ -351,7 +351,7 @@ test.describe('Who may read and change pricing (§2.2, XC-3)', () => {
   })
 })
 
-test.describe('Price lists on Badminton as the centre admin', () => {
+test.describe('Price lists on Beach volejbal as the centre admin', () => {
   test.beforeAll(async ({ request }) => {
     await sweepQeLists(request)
   })
@@ -363,7 +363,7 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     const admin = await centreClient(request, ADMIN)
     const defaultGroup = await defaultGroupId(request)
     const today = centreToday()
-    const list = badmintonList('preview', today, 30000, defaultGroup)
+    const list = beachList('preview', today, 30000, defaultGroup)
     const preview = async (date: string, startMinute: number, groupId: string, body = list) =>
       admin.json<{
         priced: boolean
@@ -371,9 +371,9 @@ test.describe('Price lists on Badminton as the centre admin', () => {
         totalMinor: number | null
         lines: { kind: string; amountMinor: number }[]
       }>('POST', `${LISTS_PATH}/preview`, 200, {
-        activityId: SEED.badminton,
+        activityId: SEED.beach,
         list: body,
-        resourceId: SEED.badmintonKurt1,
+        resourceId: SEED.beachKurt1,
         date,
         startMinute,
         minutes: 60,
@@ -397,10 +397,10 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     })
     const noDefault = withoutDefaultCell(list)
     expect(await preview(ordinary, H(9), defaultGroup, noDefault)).toMatchObject({ priced: false, reason: 'no_price' })
-    // A preview writes nothing: Badminton still has no price.
+    // A preview writes nothing: Beach volejbal still has no price.
     await expectApiError(
       await admin.send('POST', '/pricing/desk-quotes', {
-        ...quoteRequest(badminton(ordinary)),
+        ...quoteRequest(beach(ordinary)),
         customerProfileId: null,
       }),
       409,
@@ -417,10 +417,10 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     const later = ordinaryDayFrom(addDays(today, 2))
 
     // Completeness and VAT are checked before anything is published.
-    const incomplete = withoutDefaultCell(badmintonList('incomplete', today, 30000, defaultGroup))
+    const incomplete = withoutDefaultCell(beachList('incomplete', today, 30000, defaultGroup))
     const draftId = (
       await admin.json<PriceList>('POST', LISTS_PATH, 201, {
-        activityId: SEED.badminton,
+        activityId: SEED.beach,
         supersedesId: null,
         ...incomplete,
       })
@@ -429,9 +429,9 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     expect((await admin.send('DELETE', `${LISTS_PATH}/${draftId}`)).status()).toBe(204)
     await expectApiError(
       await admin.send('POST', LISTS_PATH, {
-        activityId: SEED.badminton,
+        activityId: SEED.beach,
         supersedesId: null,
-        ...badmintonList('vat', today, 30000, defaultGroup),
+        ...beachList('vat', today, 30000, defaultGroup),
         vatRateBp: 2300,
       }),
       400,
@@ -439,17 +439,17 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     )
 
     // First list: today → open, 300.
-    const first = badmintonList('A', today, 30000, defaultGroup)
+    const first = beachList('A', today, 30000, defaultGroup)
     const a = await admin.json<PriceList>('POST', LISTS_PATH, 201, {
-      activityId: SEED.badminton,
+      activityId: SEED.beach,
       supersedesId: null,
       ...first,
     })
     expect(a.status).toBe('draft')
     expect((await admin.json<PriceList>('POST', `${LISTS_PATH}/${a.id}/publish`, 200)).status).toBe('published')
-    expectQuote(await deskQuote(desk, badminton(later)), 30000, ['Všichni'], [30000])
-    expectQuote(await deskQuote(desk, badminton(later), PRICING.jihCustomer), 25000, ['Studenti'], [25000])
-    const holiday = await deskQuote(desk, badminton(holidayFrom(today)))
+    expectQuote(await deskQuote(desk, beach(later)), 30000, ['Všichni'], [30000])
+    expectQuote(await deskQuote(desk, beach(later), PRICING.jihCustomer), 25000, ['Studenti'], [25000])
+    const holiday = await deskQuote(desk, beach(holidayFrom(today)))
     expect(holiday.lines.map((line) => [line.kind, line.amountMinor])).toEqual([
       ['court_time', 30000],
       ['surcharge', 2000],
@@ -459,22 +459,22 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     await expectApiError(await admin.send('PUT', `${LISTS_PATH}/${a.id}`, first), 409, 'PRICE_LIST_PUBLISHED')
     await expectApiError(await admin.send('DELETE', `${LISTS_PATH}/${a.id}`), 409, 'PRICE_LIST_PUBLISHED')
     const twin = await admin.json<PriceList>('POST', LISTS_PATH, 201, {
-      activityId: SEED.badminton,
+      activityId: SEED.beach,
       supersedesId: null,
-      ...badmintonList('twin', today, 31000, defaultGroup),
+      ...beachList('twin', today, 31000, defaultGroup),
     })
     await expectApiError(await admin.send('POST', `${LISTS_PATH}/${twin.id}/publish`), 409, 'PRICE_LIST_OVERLAP')
     expect((await admin.send('DELETE', `${LISTS_PATH}/${twin.id}`)).status()).toBe(204)
 
     // An edit is a superseding draft: one at a time, never starting in the past.
-    const second = badmintonList('B', addDays(today, -1), 35000, defaultGroup)
+    const second = beachList('B', addDays(today, -1), 35000, defaultGroup)
     const b = await admin.json<PriceList>('POST', LISTS_PATH, 201, {
-      activityId: SEED.badminton,
+      activityId: SEED.beach,
       supersedesId: a.id,
       ...second,
     })
     await expectApiError(
-      await admin.send('POST', LISTS_PATH, { activityId: SEED.badminton, supersedesId: a.id, ...second }),
+      await admin.send('POST', LISTS_PATH, { activityId: SEED.beach, supersedesId: a.id, ...second }),
       409,
       'PRICE_LIST_DRAFT_EXISTS',
     )
@@ -492,10 +492,10 @@ test.describe('Price lists on Badminton as the centre admin', () => {
       supersededById: b.id,
     })
     // Today keeps the old price; from tomorrow the new one applies (nothing changes retroactively).
-    expectQuote(await deskQuote(desk, badminton(today, H(21))), 30000, ['Všichni'], [30000])
-    expectQuote(await deskQuote(desk, badminton(later)), 35000, ['Všichni'], [35000])
+    expectQuote(await deskQuote(desk, beach(today, H(21))), 30000, ['Všichni'], [30000])
+    expectQuote(await deskQuote(desk, beach(later)), 35000, ['Všichni'], [35000])
     await expectApiError(
-      await admin.send('POST', LISTS_PATH, { activityId: SEED.badminton, supersedesId: a.id, ...second }),
+      await admin.send('POST', LISTS_PATH, { activityId: SEED.beach, supersedesId: a.id, ...second }),
       409,
       'PRICE_LIST_SUPERSEDED',
     )
@@ -516,7 +516,7 @@ test.describe('Price lists on Badminton as the centre admin', () => {
     // Archived lists price nothing.
     for (const id of [b.id, a.id]) await admin.json('POST', `${LISTS_PATH}/${id}/archive`, 200)
     await expectApiError(
-      await desk.send('POST', '/pricing/desk-quotes', { ...quoteRequest(badminton(later)), customerProfileId: null }),
+      await desk.send('POST', '/pricing/desk-quotes', { ...quoteRequest(beach(later)), customerProfileId: null }),
       409,
       'PRICE_UNAVAILABLE',
     )
