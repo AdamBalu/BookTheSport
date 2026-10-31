@@ -18,6 +18,8 @@ export const customerProfile: MyProfileDto = {
   marketingConsent: false,
   preferredPickMode: null,
   documentStatuses: [],
+  reminderEmails: true,
+  reminderLeadHours: 24,
 }
 
 export const customerMe: MeDto = {

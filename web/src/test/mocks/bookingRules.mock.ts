@@ -31,6 +31,7 @@ export const jihRules = (
   lateCancel: { count: 2, periodDays: 90, depositMinor: 100_000 },
   courtLimit: { centre: 2, groups: courtGroups },
   checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [] },
+  reminderLeadHours: 24,
 })
 
 type Failure = { status: number; code: ErrorCode; details?: string[] }
