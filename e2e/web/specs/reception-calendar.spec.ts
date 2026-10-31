@@ -953,10 +953,23 @@ test('the staff home is the calendar, the search has its key, answers are not ca
   await expect(dayGrid(page).locator('button.bk').first()).toBeVisible()
   const switched = Date.now() - started
   expect(switched).toBeLessThan(1000)
+})
+
+test('the first paint stays under 1 s on a production build (§11, NFR-2)', async ({ page }) => {
+  const url = centreUrl('jih', `/calendar?activity=${SEED.squash}`)
+  await page.goto(url)
+  await signInStaff(page, RECEPTION)
+  await expect(dayGrid(page).locator('button.bk').first()).toBeVisible()
+  // A signed-in open, without the way through Keycloak.
+  await page.goto(url)
+  await expect(dayGrid(page).locator('button.bk').first()).toBeVisible()
+  const devServer = await page.evaluate(() => document.querySelector('script[src*="/@vite/client"]') !== null)
+  test.skip(devServer, 'The 1 s budget is for a production build (owner, 2026-10-31): run with test-stack --preview.')
   const paint = await page.evaluate(
     () =>
       performance.getEntriesByType('paint').find((entry) => entry.name === 'first-contentful-paint')?.startTime ?? 0,
   )
+  expect(paint).toBeGreaterThan(0)
   expect(paint).toBeLessThan(1000)
 })
 
