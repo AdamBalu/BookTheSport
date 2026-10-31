@@ -11,6 +11,20 @@ const stripes = (theme: Theme) =>
 
 const ring = (width: number, color: string) => `inset 0 0 0 ${px(width)} ${color}`
 
+// The words of a closed stretch: a closure's block and the note in the week's striped time.
+const closedWords = (theme: Theme): CSSObject => ({
+  position: 'relative',
+  minWidth: 0,
+  margin: px(cal.blockMarginY),
+  padding: theme.spacing(cal.blockPadY / 2, cal.blockPadX / 2),
+  color: theme.vars.palette.text.secondary,
+  fontSize: px(cal.nameSize),
+  fontWeight: tokens.type.button.weight,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+})
+
 // A block that arrived by a live update rises 8 px once (G-R8); nothing else re-animates.
 const arrive = keyframes`from { opacity: 0; transform: translateY(${px(motion.surfaceRise)}); }`
 
@@ -115,6 +129,7 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
   '& .bk': {
     position: 'relative',
     zIndex: 2,
+    scrollMarginLeft: px(cal.timeColumn),
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'stretch',
@@ -226,21 +241,14 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
     '@media (pointer: coarse)': { marginBlock: 0 },
   },
   '& .closure': {
-    position: 'relative',
+    ...closedWords(theme),
     zIndex: 2,
-    minWidth: 0,
-    margin: px(cal.blockMarginY),
     marginInline: `calc(var(--lane-start, 0%) + ${px(cal.blockMarginX)}) calc(var(--lane-end, 0%) + ${px(cal.blockMarginX)})`,
-    padding: theme.spacing(cal.blockPadY / 2, cal.blockPadX / 2),
     borderRadius: cal.blockRadius,
     background: stripes(theme),
-    color: theme.vars.palette.text.secondary,
-    fontSize: px(cal.nameSize),
-    fontWeight: tokens.type.button.weight,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
   },
+  // Mockup .bk.closed of screen-reception-week: the cells beneath already carry the stripes.
+  '& .closedNote': { ...closedWords(theme), zIndex: 1, marginInline: px(cal.blockMarginX), pointerEvents: 'none' },
   '& .now': {
     position: 'relative',
     zIndex: 8,

@@ -117,11 +117,11 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - the legend above the grid names every colour.
 - [ ] **Moving around:** ‹ and › change the day with no visible wait. The date opens a calendar, past days included. "Dnes" comes back. The sport dropdown changes the grid and is remembered on this device.
 - [ ] **The card on hover:** rest on Eva Svobodová (Kurt 2, 18:00) for about half a second. The card shows the phone, the group badges, "Dluh 150 Kč", paid and left to pay, and the notes. Moving quickly across blocks opens nothing.
-- [ ] **A new booking:** an empty cell shows "+" on hover and opens the new booking dialog with that court and time. "Nová rezervace" opens it with the court and time to choose. Time already gone has no "+".
+- [ ] **A new booking:** an empty cell shows "+" on hover and opens the new booking dialog with that court and time. "Nová rezervace" opens it with the court and time to choose; on a past day it opens on today. Time already gone has no "+".
 - [ ] **Several courts at the desk:** in the dialog, "Kurty" is a dropdown with checkboxes; taken and closed courts are disabled with the reason. Pick two: the card names both, each court has a price line, the button reads "Vytvořit 2 rezervace", and the toast names both courts. A length that does not fit one of them is disabled.
 - [ ] **Live:** keep the calendar open. In another browser, as `test-customer`, start booking a free Squash time today. Within 5 seconds a dashed block "Rezervuje online" rises into place; nothing else moves. Hover it to see "Drženo do". When the checkout is cancelled, the block goes away.
 - [ ] **Closures:** next Wednesday, Kurt 4 has the striped "Oprava podlahy" with two bookings beside it, ringed with a warning mark. Their card names the closure.
-- [ ] **The week:** "Týden" + Tenis + Kurt 1 shows this week's 12 bookings, today's column tinted. ‹ › move by a week.
+- [ ] **The week:** "Týden" + Tenis + Kurt 1 shows this week's 12 bookings, today's column tinted; closed mornings say "Zavřeno" in their stripes. ‹ › move by a week.
 - [ ] **Keyboard:** Tab into the grid, then use the arrows. Enter on a free cell opens the dialog. Enter on a block opens its panel; Esc closes it.
 - [ ] **Tablet** (768 px with touch, or a real tablet): rows are taller (44 px), and many courts scroll sideways with the times staying in place. The booking panel slides in from the right over the grid. Hold a block for a moment to drag it.
 - [ ] **The panel:** click Karel Svoboda on Squash, Kurt 5, 9:00 on the seeded Monday (the second Monday from the seed run; 9 November after a seed on 31 October). It shows "Zaplaceno", the phone, what was paid and the history. The customer row opens their card. "Zrušit rezervaci" is locked: the app cannot return money yet.
@@ -131,7 +131,7 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
 - [ ] **No-show:** on a booking that has started, "Označit nedostavení" shows the fee, "se zapíše jako dluh" and "1. přestupek z 2". Before the start it is locked with "Až po začátku hry".
 - [ ] **Cancel:** on next Wednesday's Kurt 4 booking under "Oprava podlahy" the panel asks to move or cancel free, and the cancel is free with no strike. On a booking less than a day ahead it shows the fee and the strike.
 - [ ] **Waiving** (as `test-centre-admin`): the cancel dialog has "Prominout poplatek". Turned on, the fee is struck through and the strike goes; the history shows "Poplatek … prominut". `test-reception` has no such switch.
-- [ ] **From a customer's card:** open Eva Svobodová, "Nová rezervace". The calendar says "Vyberte volný termín · Eva Svobodová", also after changing the day. A free cell opens the dialog with Eva picked. "Zrušit" forgets her.
+- [ ] **From a customer's card:** open Eva Svobodová, "Nová rezervace". The calendar says "Vyberte volný termín · Eva Svobodová", also after changing the day. A free cell opens the dialog with Eva picked. Cancelling the dialog keeps her picked, so another slot can be chosen; "Zrušit" in the line or a created booking ends it.
 
 ### Booking (signed out, then as the customer accounts)
 

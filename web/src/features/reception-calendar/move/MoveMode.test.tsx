@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 import { freezeDate } from 'src/test/clock'
 import { cardHandler, EVA_ID, evaCard } from 'src/test/mocks/customerCard.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
-import { newBookingHandlers } from 'src/test/mocks/receptionBooking.mock'
+import { createHandler, newBookingHandlers } from 'src/test/mocks/receptionBooking.mock'
 import { block, calendarHandlers, court, dayOf } from 'src/test/mocks/receptionCalendar.mock'
 import { movePreview, panelBooking, panelHandlers } from 'src/test/mocks/receptionPanel.mock'
 import { failure } from 'src/test/mocks/respond'
@@ -243,7 +243,7 @@ describe('a customer preselected from their card (G-R26)', () => {
     })
   }
 
-  it('names them until a free slot opens the dialog with them picked', async () => {
+  it('names them when a free slot opens the dialog with them picked, and after it is cancelled', async () => {
     openPicked()
     const user = userEvent.setup()
 
@@ -253,6 +253,28 @@ describe('a customer preselected from their card (G-R26)', () => {
 
     const dialog = within(await screen.findByRole('dialog', { name: 'New booking' }))
     expect(await dialog.findByText('Eva Svobodová')).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(screen.getByText('Pick a free time · Eva Svobodová')).toBeInTheDocument()
+  })
+
+  it('forgets them once a booking is created for them', async () => {
+    server.use(createHandler({ quotes: [], creates: [] }))
+    openPicked()
+    const user = userEvent.setup()
+
+    await screen.findByText('Pick a free time · Eva Svobodová')
+    await user.click(await screen.findByRole('button', { name: 'Free 18:00, Kurt 2' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New booking' }))
+    const create = dialog.getByRole('button', { name: 'Create booking' })
+    await waitFor(() => {
+      expect(create).toBeEnabled()
+    })
+    await user.click(create)
+
+    await screen.findByText(/^Booking created/, undefined, { timeout: 3_000 })
     await waitFor(() => {
       expect(screen.queryByText('Pick a free time · Eva Svobodová')).not.toBeInTheDocument()
     })

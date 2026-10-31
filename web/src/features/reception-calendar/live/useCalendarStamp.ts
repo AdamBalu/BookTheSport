@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { CalendarStampDto, ErrorDto } from 'src/api/model'
@@ -11,15 +12,22 @@ export const VIEW_REFRESH = { refetchInterval: 60_000, refetchOnWindowFocus: tru
 
 const STALE_AFTER = 3
 
-// Live updates (CAL-4, NFR-2): a stamp that differs from the shown view's re-reads the view; after three failed polls
-// in a row the quiet "Neaktuální · obnovit" line shows until the next good poll (G-R8).
+const isHoverSummary = (key: unknown) => typeof key === 'string' && /^\/reception\/bookings\/[^/]+\/summary$/u.test(key)
+
+// Live updates (CAL-4, NFR-2): a stamp that differs from the shown view's re-reads the view and outdates the hover
+// summaries, which only an open card reads again (a logged view, §2.8); after three failed polls in a row the quiet
+// "Neaktuální · obnovit" line shows until the next good poll (G-R8).
 export const useCalendarStamp = (
   stamp: UseQueryResult<CalendarStampDto, ErrorDto>,
   shownStamp: string | undefined,
   reload: () => void,
 ) => {
+  const queryClient = useQueryClient()
   const latest = stamp.data?.stamp
-  const reread = useEffectEvent(reload)
+  const reread = useEffectEvent(() => {
+    reload()
+    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => isHoverSummary(queryKey[0]) })
+  })
   // Syncs the view with the polled stamp, an outside source the view cannot derive.
   useEffect(() => {
     if (latest !== undefined && shownStamp !== undefined && latest !== shownStamp) reread()

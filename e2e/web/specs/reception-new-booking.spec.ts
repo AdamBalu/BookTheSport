@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { type CentreClient, centreClient, expectThemeColour, SEED } from '../support/catalogue.ts'
+import { type CentreClient, centreClient, centreToday, expectThemeColour, SEED } from '../support/catalogue.ts'
 import { PEOPLE, qeLastName, qePhone, qeWalkIn, RECEPTION, reseed, search, sweepWalkIns } from '../support/customers.ts'
 import { expectMinTarget } from '../support/page.ts'
 import {
@@ -244,7 +244,7 @@ test.describe('an existing customer (BKG-5, CUS-7, G-R15, G-R17)', () => {
     await expect(notice).toBeVisible()
     expect(page.url()).not.toMatch(/Svobodov|c2000000/)
 
-    // The notice stays across days until a slot opens the dialog with Eva picked; nothing is booked here.
+    // The notice stays across days and a cancelled dialog, until it is dismissed; nothing is booked here.
     await page.getByRole('button', { name: 'Další den' }).click()
     await expect(notice).toBeVisible()
     await dayGrid(page).locator('button.plus').first().click()
@@ -253,6 +253,9 @@ test.describe('an existing customer (BKG-5, CUS-7, G-R15, G-R17)', () => {
     await expect(dialog.getByText('Dluh 150 Kč', { exact: true })).toBeVisible()
     await expect(dialog.getByText('Studenti').first()).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(notice).toBeVisible()
+    await notice.getByRole('button', { name: 'Zrušit' }).click()
     await expect(notice).toHaveCount(0)
   })
 })
@@ -443,7 +446,10 @@ test.describe('several courts and courts taken meanwhile (G-R12, XC-7, multi-cou
   })
 })
 
-test('the header on a past day offers no start the api would refuse (§2.3, G-R12)', async ({ page, request }) => {
+test('the header on a past day opens on today, offering no start the api would refuse (§2.3, G-R12)', async ({
+  page,
+  request,
+}) => {
   const client = await centreClient(request, RECEPTION)
   const past = await pastHour(client, 10)
   await openCalendar(page, RECEPTION, { activity: SEED.squash, date: past.day.date })
@@ -451,9 +457,15 @@ test('the header on a past day offers no start the api would refuse (§2.3, G-R1
   await expect(dayGrid(page).locator('button.plus')).toHaveCount(0)
   await page.getByRole('button', { name: 'Nová rezervace' }).click()
   const dialog = newBookingDialog(page)
+  const [year, month, date] = centreToday().split('-').map(Number)
+  await expect(dialog.getByRole('button', { name: /^Den/ })).toContainText(
+    `${String(date)}. ${String(month)}. ${String(year)}`,
+  )
+  const today = await dayOf(client, centreToday())
   await dialog.getByRole('button', { name: /^Začátek/ }).click()
-  await expect(page.getByRole('option').first()).toBeVisible()
-  // BUG (low): the dialog keeps the shown past day and offers all its starts as free; only the api refuses them.
-  test.fail()
-  await expect(page.locator('[role="option"]:not([aria-disabled="true"])')).toHaveCount(0)
+  await expect(page.getByRole('listbox')).toBeVisible()
+  for (const label of await page.locator('[role="option"]:not([aria-disabled="true"])').allTextContents()) {
+    const [hours = 0, minutes = 0] = (/\d+:\d+/u.exec(label)?.[0] ?? '').split(':').map(Number)
+    expect(hours * 60 + minutes + today.slotMinutes).toBeGreaterThan(today.nowMinute ?? 0)
+  }
 })

@@ -900,9 +900,6 @@ test('a change made elsewhere shows in the next hover card, not a cached one (CA
     await expect(moved).toHaveAccessibleName(/11:00–12:00/, { timeout: 5_000 })
     await moved.hover()
     await expect(card).toBeVisible()
-    // BUG (low): the summary is cached for the app's 30 s staleTime and nothing invalidates it on a stamp change, so the
-    // card shows the old time (and money) beside a block that already shows the new one.
-    test.fail()
     await expect(card.getByText(/11:00–12:00/)).toBeVisible({ timeout: 5_000 })
   } finally {
     await cancelDesk(client, [booking.id])
@@ -955,9 +952,7 @@ test("the unpaid mark names the centre's currency: sever is in euro (CAL-7)", as
   await signInStaff(page, SEVER_RECEPTION)
   const legend = page.getByRole('list', { name: 'Legend' })
   await expect(legend.getByText('Unpaid')).toBeVisible()
-  // BUG (medium): receptionCalendar.mark.unpaid is the literal "CZK" (en) / "Kč" (cs), on the legend and on every unpaid
-  // block, whatever currency the centre has. Sever (EUR) shows "Unpaid CZK".
-  test.fail()
+  await expect(legend.getByText('€', { exact: true })).toBeVisible()
   await expect(legend.getByText('CZK')).toHaveCount(0)
 })
 
@@ -1012,9 +1007,8 @@ test('below 1100 px with a mouse the panel is a drawer; "+" shows on hover; clos
     await page.getByRole('radio', { name: 'Týden', exact: true }).click()
     const week = page.getByRole('group', { name: /^Rozpis týdne/ })
     await expect(week.locator('.ln.off').first()).toBeAttached()
-    // BUG (low, strict): screen-reception-week draws "Zavřeno" in the striped weekend morning; the app draws stripes only.
-    test.fail()
-    await expect(week.getByText('Zavřeno')).toHaveCount(2, { timeout: 3_000 })
+    // The weekend's two mornings; a holiday in that week adds its own.
+    await expect.poll(() => week.getByText('Zavřeno').count(), { timeout: 3_000 }).toBeGreaterThanOrEqual(2)
   } finally {
     await cancelDesk(client, [booking.id])
   }
@@ -1035,10 +1029,6 @@ test('at 1280 px the panel beside the grid keeps the clicked booking in view (G-
     await shown.click()
     await expect(bookingPanel(page).getByText(booking.customer.name)).toBeVisible()
     await page.waitForTimeout(500)
-    // BUG (medium): the panel narrows the grid below its minimum, so it turns into a scroll box of 75dvh starting at the
-    // top of the day; the page's own scroll is lost and the clicked block is out of sight, with the pointer over other
-    // bookings. At 1440 px it stays a plain page grid.
-    test.fail()
     await expect(shown).toBeInViewport({ ratio: 0.9, timeout: 2_000 })
   } finally {
     await cancelDesk(client, [booking.id])

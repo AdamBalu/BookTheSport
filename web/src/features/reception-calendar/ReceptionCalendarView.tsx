@@ -53,7 +53,6 @@ export const ReceptionCalendarView = () => {
   const moving = move.grid.moving !== null && move.grid.moving.id === bookingId
   const openNew = (next: NewBookingTarget) => {
     setTarget(pick.picked ? { ...next, customer: pick.picked } : next)
-    if (pick.picked) pick.clear()
   }
   const closePanel = () => {
     move.end()
@@ -149,7 +148,8 @@ export const ReceptionCalendarView = () => {
             size="small"
             startIcon={<PlusIcon />}
             onClick={() => {
-              openNew({ activityId: activity.id, date: params.date })
+              // A past day takes no new booking (G-R6): the dialog starts on today, where the grid has its "+".
+              openNew({ activityId: activity.id, date: params.date < params.today ? params.today : params.date })
             }}
           >
             {t('receptionCalendar.newBooking')}
@@ -161,6 +161,9 @@ export const ReceptionCalendarView = () => {
         target={target}
         onClose={() => {
           setTarget(null)
+        }}
+        onCreated={() => {
+          if (pick.picked) pick.clear()
         }}
       />
       <MoveConfirmDialog

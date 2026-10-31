@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { freezeDate } from 'src/test/clock'
+import { jihCentre } from 'src/test/fixtures/centre-context'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { newBookingHandlers } from 'src/test/mocks/receptionBooking.mock'
 import {
@@ -34,13 +35,13 @@ const LocationProbe = () => {
   return <p data-testid="search">{search}</p>
 }
 
-const renderCalendar = (route = '/calendar') =>
+const renderCalendar = (route = '/calendar', centre = jihCentre) =>
   renderWithProviders(
     <>
       <ReceptionCalendarView />
       <LocationProbe />
     </>,
-    { route },
+    { route, centre },
   )
 
 const blockNamed = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name},`) })
@@ -68,6 +69,17 @@ describe('the day grid', () => {
     expect(screen.getByText('Údržba kurtu')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Legend' })).toHaveTextContent('No-show')
     expect(screen.getByRole('button', { name: 'Today' })).toBeDisabled()
+  })
+
+  it("marks an unpaid booking and the legend with the centre's currency", async () => {
+    useStaff()
+    server.use(...calendarHandlers())
+    renderCalendar('/calendar', { ...jihCentre, currency: 'EUR' })
+
+    expect(await blockNamed('Ondřej Beneš')).toHaveTextContent('€')
+    const legend = screen.getByRole('list', { name: 'Legend' })
+    expect(legend).toHaveTextContent('€')
+    expect(legend).not.toHaveTextContent('CZK')
   })
 
   it('fades what is over and offers "+" only from the slot that contains now on', async () => {
@@ -189,6 +201,18 @@ describe('the day grid', () => {
     await user.click(screen.getByRole('button', { name: 'New booking' }))
     const fromHeader = await screen.findByRole('dialog', { name: 'New booking' })
     expect(within(fromHeader).queryByText('Squash · Kurt 1')).not.toBeInTheDocument()
+  })
+
+  it('opens the header dialog of a past day on today', async () => {
+    useStaff()
+    server.use(...newBookingHandlers({ quotes: [], creates: [] }), ...calendarHandlers())
+    const user = userEvent.setup()
+    renderCalendar('/calendar?date=2026-10-12')
+
+    await user.click(await screen.findByRole('button', { name: 'New booking' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'New booking' })
+    expect(within(dialog).getByRole('button', { name: /^Day/ })).toHaveTextContent('30/10/2026')
   })
 
   it('opens a block by Enter and arrows between cells and blocks; Esc closes the panel', async () => {
@@ -429,6 +453,42 @@ describe('live updates', () => {
     expect(screen.getByRole('button', { name: /^Tomáš Dvořák,/ })).toBe(hovered)
   })
 
+  it('reads the hover card again on a stamp change only while it is open', async () => {
+    useStaff()
+    let stamp = 'stamp-1'
+    const onSummary = vi.fn()
+    server.use(...calendarHandlers({ stamp: () => stamp, day: () => dayOf({ stamp }), onSummary }))
+    renderCalendar()
+
+    const hovered = await blockNamed('Tomáš Dvořák')
+    stamp = 'stamp-2'
+    await poll()
+    expect(onSummary).not.toHaveBeenCalled()
+
+    fireEvent.pointerEnter(hovered)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    await screen.findByRole('dialog', { name: 'Booking details' })
+    await waitFor(() => {
+      expect(onSummary).toHaveBeenCalledTimes(1)
+    })
+
+    stamp = 'stamp-3'
+    await poll()
+    await waitFor(() => {
+      expect(onSummary).toHaveBeenCalledTimes(2)
+    })
+
+    fireEvent.pointerLeave(hovered)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    stamp = 'stamp-4'
+    await poll()
+    expect(onSummary).toHaveBeenCalledTimes(2)
+  })
+
   it('leaves the view alone while the stamp stays the same', async () => {
     useStaff()
     const day = vi.fn(() => dayOf())
@@ -510,6 +570,19 @@ describe('the week', () => {
     expect(screen.queryByRole('button', { name: /^Free 15:30, Fri/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Free 15:00, Mon/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Free 15:00, Sat/ })).toBeInTheDocument()
+  })
+
+  it('says "Closed" in the striped morning of a day that opens later', async () => {
+    useStaff()
+    const week = weekOf([])
+    const days = week.days.map((day) =>
+      day.date === '2026-10-31' ? { ...day, open: [{ startMinute: 480, endMinute: 1320 }] } : day,
+    )
+    server.use(...calendarHandlers({ week: () => ({ ...week, days, span: { startMinute: 420, endMinute: 1320 } }) }))
+    renderCalendar(route)
+
+    const grid = await screen.findByRole('group', { name: 'Week schedule: Kurt 1' })
+    expect(within(grid).getAllByText('Closed')).toHaveLength(2)
   })
 
   it('switches between Den and Týden, keeping the day', async () => {

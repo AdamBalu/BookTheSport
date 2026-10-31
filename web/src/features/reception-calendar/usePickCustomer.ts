@@ -10,7 +10,8 @@ const pickIdOf = (state: unknown) =>
     : null
 
 // The customer the card's "Nová rezervace" preselected (§7.3, G-R26): it travels in the router state, never in the URL.
-// They stay picked across days and sports until a slot opens the dialog with them, or "Zrušit".
+// They stay picked across days and sports, also when a dialog opened with them is cancelled, so another slot can be
+// chosen; a created booking or "Zrušit" ends it.
 export const usePickCustomer = () => {
   const location = useLocation() as { search: string; state: unknown }
   const navigate = useNavigate()

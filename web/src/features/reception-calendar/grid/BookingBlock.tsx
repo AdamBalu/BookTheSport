@@ -11,6 +11,8 @@ type BookingBlockProps = {
   booking: CalendarBookingDto
   place: string
   past: boolean
+  // The unpaid mark: the centre currency's sign.
+  currencySign: string
   className: string
   style: CSSProperties
   tabIndex: number
@@ -43,13 +45,14 @@ const stateKey = (booking: CalendarBookingDto) => {
   return booking.payment.state === 'paid' ? 'paid' : 'unpaid'
 }
 
-// Mockup .bk: the customer's name and the mark reception acts on (Kč, ✕, the warning); a check for who came; held
+// Mockup .bk: the customer's name and the mark reception acts on (the currency's sign, ✕, the warning); a check for who came; held
 // online blocks dashed with "Rezervuje online" (G-R3), another activity's block with its name (G-R5). Time and money
 // are in the hover card (D9: the drawn grid shows names only).
 export const BookingBlock = ({
   booking,
   place,
   past,
+  currencySign,
   className,
   style,
   tabIndex,
@@ -88,9 +91,7 @@ export const BookingBlock = ({
     >
       <span className="nm" aria-hidden>
         <span>{booking.customerName}</span>
-        {booking.attention === 'unpaid' && !held(booking) && (
-          <span className="mk kc">{t('receptionCalendar.mark.unpaid')}</span>
-        )}
+        {booking.attention === 'unpaid' && !held(booking) && <span className="mk kc">{currencySign}</span>}
         {booking.attention === 'no_show' && <span className="mk ns">{t('receptionCalendar.mark.noShow')}</span>}
         {flagged(booking) && (
           <span className="mk fl">

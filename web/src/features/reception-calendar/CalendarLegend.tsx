@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
+import { useCurrencySign } from 'src/centre/useMoney'
 import { AlertIcon } from 'src/components/icons/icons'
 
 import { Legend } from './ReceptionCalendarView.styles'
@@ -8,6 +9,7 @@ import { Legend } from './ReceptionCalendarView.styles'
 // gap frames' two marks; the copy is gender-neutral (D11).
 export const CalendarLegend = () => {
   const { t } = useTranslation()
+  const currencySign = useCurrencySign()
   return (
     <Legend aria-label={t('receptionCalendar.legend.label')}>
       <li className="paid">
@@ -16,7 +18,7 @@ export const CalendarLegend = () => {
       </li>
       <li className="unpaid">
         <i />
-        {t('receptionCalendar.legend.unpaid')} <b>{t('receptionCalendar.mark.unpaid')}</b>
+        {t('receptionCalendar.legend.unpaid')} <b>{currencySign}</b>
       </li>
       <li className="checkedIn">
         <i />

@@ -1,5 +1,7 @@
 import {
+  boxedScrollTop,
   cellAtPoint,
+  closedRuns,
   type ColumnNow,
   dayRows,
   dragCell,
@@ -244,6 +246,22 @@ describe('a booking being moved', () => {
     expect(cellAtPoint(metrics, 64, size, { x: 370, y: 150 })).toEqual({ column: 2, row: 2 })
     expect(cellAtPoint(metrics, 64, size, { x: 9999, y: 9999 })).toEqual({ column: 2, row: 5 })
     expect(cellAtPoint(metrics, 64, size, { x: 0, y: 0 })).toEqual({ column: 0, row: 0 })
+  })
+
+  it('finds the stretches of closed rows of a column', () => {
+    expect(closedRuns([true, true, false, false, true])).toEqual([
+      { row: 0, rows: 2 },
+      { row: 4, rows: 1 },
+    ])
+    expect(closedRuns([false, false])).toEqual([])
+  })
+
+  it('starts a new scroll box with what the page lost, the open booking inside it below the header', () => {
+    const box = { height: 540, header: 40 }
+    expect(boxedScrollTop(340, box, null)).toBe(340)
+    expect(boxedScrollTop(340, box, { top: 712, height: 56 })).toBe(340)
+    expect(boxedScrollTop(60, box, { top: 712, height: 56 })).toBe(228)
+    expect(boxedScrollTop(340, box, { top: 100, height: 56 })).toBe(60)
   })
 
   it('lets a confirmed booking of this system move until it has ended', () => {

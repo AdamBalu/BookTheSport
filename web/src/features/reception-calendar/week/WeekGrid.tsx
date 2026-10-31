@@ -83,6 +83,7 @@ export const WeekGrid = ({
       arrived={arrived}
       settled={settled}
       openId={openId}
+      closedNotes
       panelMounted={panelMounted}
       slotMinutes={week.slotMinutes}
       move={move}

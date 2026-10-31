@@ -220,6 +220,23 @@ export const layoutColumn = (
   }
 }
 
+// The stretches of a column's striped rows, each one a note of the week (screen-reception-week).
+export const closedRuns = (off: readonly boolean[]) =>
+  off.reduce<Placed[]>((runs, closed, row) => {
+    const last = runs.at(-1)
+    if (closed && last && last.row + last.rows === row) last.rows += 1
+    else if (closed) runs.push({ row, rows: 1 })
+    return runs
+  }, [])
+
+// Where the grid's new scroll box starts when it takes over from the page: what the page could no longer scroll moves
+// into the box, so the content stays where it was; the open booking must show below the box's sticky header.
+export const boxedScrollTop = (
+  moved: number,
+  box: { height: number; header: number },
+  block: { top: number; height: number } | null,
+) => (block ? Math.min(Math.max(moved, block.top + block.height - box.height), block.top - box.header) : moved)
+
 // Staff can move a confirmed booking of this system that has not ended (§2.4).
 export const isMovable = (booking: CalendarBookingDto, now: ColumnNow) =>
   (booking.status === 'confirmed_unpaid' || booking.status === 'confirmed_paid') &&

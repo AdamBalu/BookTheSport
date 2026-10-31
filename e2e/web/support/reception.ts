@@ -31,6 +31,7 @@ type CalendarBooking = Minutes & {
 export type Day = {
   date: string
   state: 'open' | 'closed'
+  slotMinutes: number
   span: Minutes | null
   nowMinute: number | null
   serverNow: string

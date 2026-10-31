@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { mockupTokens } from 'src/app/tokens'
+import { useCurrencySign } from 'src/centre/useMoney'
 import { formatMinute } from 'src/utils/localTime'
 
 import { BookingHoverCard } from '../hover/BookingHoverCard'
@@ -11,10 +12,12 @@ import { movingMinutes } from '../move/moveMode.types'
 import { useBlockDrag } from '../move/useBlockDrag'
 import { BookingBlock } from './BookingBlock'
 import { Grid, Scroll } from './CalendarGrid.styles'
+import { ClosedNotes } from './ClosedNotes'
 import { area } from './gridArea'
 import { type GridColumn, type GridItem, type GridRow, type GridSlot, isPast, rowsOfMinutes } from './gridLayout'
 import { useBoxedGrid } from './useBoxedGrid'
 import { bookingNavKey, slotNavKey, useGridKeyboard } from './useGridKeyboard'
+import { useKeptScroll } from './useKeptScroll'
 
 import type { GridMove } from '../move/moveMode.types'
 import type { CalendarBookingDto } from 'src/api/model'
@@ -38,6 +41,8 @@ type CalendarGridProps = {
   settled: boolean
   openId: string | null
   panelMounted: boolean
+  // The week draws "Zavřeno" in its striped time; the day only the stripes.
+  closedNotes?: boolean
   slotMinutes: number
   move: GridMove
   flagOf: (column: GridColumn, booking: CalendarBookingDto) => string | null
@@ -67,6 +72,7 @@ export const CalendarGrid = ({
   settled,
   openId,
   panelMounted,
+  closedNotes = false,
   slotMinutes,
   move,
   flagOf,
@@ -77,6 +83,8 @@ export const CalendarGrid = ({
   const { t } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
   const { boxed, ref } = useBoxedGrid(cal.timeColumn + columns.length * cal.columnMin, panelMounted)
+  const kept = useKeptScroll(boxed, root, openId)
+  const currencySign = useCurrencySign()
   const hover = useHoverIntent()
   const keyboard = useGridKeyboard(columns, root, () => {
     hover.close()
@@ -100,7 +108,7 @@ export const CalendarGrid = ({
   const step = (column: number) => `s${String(Math.min(column, space.staggerCap))}`
 
   return (
-    <Scroll ref={ref} boxed={boxed}>
+    <Scroll ref={ref} boxed={boxed} onScroll={kept.onScroll}>
       <Grid
         ref={root}
         role="group"
@@ -131,6 +139,7 @@ export const CalendarGrid = ({
             )),
           ]
         })}
+        {closedNotes && <ClosedNotes columns={columns} />}
         {columns.map((column, at) =>
           column.items.map((item) =>
             item.kind === 'closure' ? (
@@ -147,6 +156,7 @@ export const CalendarGrid = ({
                 booking={item.booking}
                 place={places[at] ?? ''}
                 past={isPast(item.booking, column.now)}
+                currencySign={currencySign}
                 className={`${step(at)}${arrived.has(item.booking.id) ? ' arrive' : ''}${openId === item.booking.id ? ' open' : ''}${move.moving?.id === item.booking.id ? ' moving' : ''}`}
                 style={laned(at, item)}
                 navKey={bookingNavKey(item.booking.id)}
