@@ -18,6 +18,7 @@ export const motion = {
   trackIn: m.trackIn,
   trackOut: m.trackOut,
   mark: m.mark,
+  markReduced: m.markReduced,
   press: m.press,
   pressScale: m.pressScale,
   loaderDelay: m.loaderDelay,
@@ -49,8 +50,8 @@ export const staggerChildren = (): CSSObject => {
 }
 
 // A surface's content arriving in place: no movement, only its opacity.
-export const fadeEnter = (): CSSObject => ({
-  animation: `${fade} ${ms(motion.state)} ${motion.ease} backwards`,
+export const fadeEnter = (duration: number = motion.state): CSSObject => ({
+  animation: `${fade} ${ms(duration)} ${motion.ease} backwards`,
   [reducedMotion]: { animation: `${fade} ${ms(motion.state / 2)} linear backwards` },
 })
 
@@ -93,7 +94,7 @@ export const markFade = (property: string): CSSObject => ({
   transitionProperty: property,
   transitionDuration: ms(motion.mark),
   transitionTimingFunction: 'linear',
-  [reducedMotion]: { transitionDuration: ms(motion.mark / 2) },
+  [reducedMotion]: { transitionDuration: ms(motion.markReduced) },
 })
 
 // Wide fields and dropdown triggers take no press scale (owner, 2026-10-30): on a wide control even 0.985 reads as a

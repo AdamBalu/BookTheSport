@@ -3,7 +3,7 @@ import { type RefObject, useLayoutEffect, useRef } from 'react'
 import { motion, reducedMotionQuery } from 'src/app/motion'
 import { mockupTokens } from 'src/app/tokens'
 
-const { pickEnter, pickRise, pickSpread } = mockupTokens.courtMap
+const { pickEnter, pickEnterReduced, pickRise, pickSpread } = mockupTokens.courtMap
 
 const ITEMS = '[data-row-item]'
 const RISE = [
@@ -30,7 +30,7 @@ export const useRowsEnter = (host: RefObject<HTMLElement | null>, changeKey: str
       if (bottom <= 0 || top >= height) continue
       const down = Math.max(top - first, 0) / (height - first)
       item.animate(reduced ? FADE : RISE, {
-        duration: reduced ? pickEnter / 2 : pickEnter,
+        duration: reduced ? pickEnterReduced : pickEnter,
         delay: reduced ? 0 : pickSpread * down,
         easing: motion.ease,
         fill: 'backwards',

@@ -1,7 +1,7 @@
 import { Typography } from '@mui/material'
 import { type CSSObject, styled, type Theme } from '@mui/material/styles'
 
-import { markFade, motion, ms, pressable, staggeredEnter, trackHover } from 'src/app/motion'
+import { markFade, motion, ms, pressable, reducedMotionQuery, staggeredEnter } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
@@ -117,7 +117,9 @@ const rowButton = (theme: Theme): CSSObject => ({
   color: theme.vars.palette.text.primary,
   cursor: 'pointer',
   ...pressable(),
-  ...trackHover('box-shadow'),
+  // The hover's outline is instant, both ways (owner 2026-10-31).
+  transition: 'none',
+  [`@media ${reducedMotionQuery}`]: { transition: 'none', '&:active': { transform: 'none' } },
   [HOVER]: { '&:hover': { boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.primary.main}` } },
   '& svg': { flex: 'none', fontSize: booking.timeCheck },
   '&:disabled': { opacity: space.disabledOpacity, cursor: 'default', boxShadow: 'none' },

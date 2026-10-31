@@ -115,7 +115,7 @@ export const MapWindow = styled('section')(({ theme }) => ({
   width: courtMap.windowWidth,
   maxHeight: `min(${px(courtMap.windowMaxHeight)}, calc(100dvh - ${px(courtMap.windowTopGap)}))`,
   padding: theme.spacing(2, 6, 6),
-  ...fadeEnter(),
+  ...fadeEnter(courtMap.windowMorph),
 }))
 
 export const MapHead = styled(PanelHead)({ flex: 'none' })
@@ -133,7 +133,7 @@ export const MapFab = styled(ButtonBase)(({ theme }) => ({
   color: theme.vars.palette.primary.contrastText,
   backgroundColor: theme.vars.palette.primary.main,
   ...pressable(),
-  ...fadeEnter(),
+  ...fadeEnter(courtMap.windowMorph),
   '&:hover': { backgroundColor: theme.vars.palette.primary.dark },
   '& svg': { fontSize: courtMap.fabIcon },
   '&.Mui-focusVisible, &:focus-visible': {
