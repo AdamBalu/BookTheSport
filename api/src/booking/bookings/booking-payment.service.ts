@@ -13,6 +13,7 @@ import { CheckoutCourt, snapshotOf } from './checkout-snapshot'
 import { bookingConfirmedRow, confirmedEvent } from './order-confirmed'
 
 export { PaymentChannelEnum, PayOrderDto } from './bookings.dto'
+export { GATEWAY_MINIMUM_MINOR } from './checkout.service'
 
 const MINUTE_MS = 60_000
 /** A payment cancelled at the gateway leaves this long to retry or pick the desk (payments design §2.5). */

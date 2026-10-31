@@ -59,6 +59,8 @@ export interface PaymentGateway {
   /** `ok: false` only when the gateway refused the credentials; rejects when it could not be asked at all. */
   verify(c: GatewayCredentials): Promise<{ ok: boolean; methods: readonly string[] }>
   acceptsSource(ip: string): boolean
+  /** The sources the provider publishes for its notifications, as CIDRs. Rejects when it has no usable list to show. */
+  publishedSources(): Promise<readonly string[]>
   /** Reads only what it needs; null when the body is not a notification. Never throws on extra fields. */
   parseNotification(body: unknown): GatewayNotification | null
 }

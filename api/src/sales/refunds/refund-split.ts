@@ -147,6 +147,21 @@ export function walkParts(parts: readonly RemainingPart[], amountMinor: number):
   return { slices: [...slices.values()], unbackedMinor: left }
 }
 
+/** How much of one share a refund may take: the part of a payment that found nothing left to settle. */
+export interface ShareCap {
+  orderDuePartId: string
+  bookingId: string | null
+  amountMinor: number
+}
+
+/** The parts held to these shares, so a walk takes the surplus where it is and never from money that did settle. */
+export function capToShares(parts: readonly RemainingPart[], caps: readonly ShareCap[]): RemainingPart[] {
+  return parts.map((part) => {
+    const cap = caps.find((c) => c.orderDuePartId === part.orderDuePartId && c.bookingId === part.bookingId)
+    return { ...part, remainingMinor: Math.min(part.remainingMinor, cap?.amountMinor ?? 0) }
+  })
+}
+
 /** A refund by the tender of the money behind it, as the previews show it (payments design §4). */
 export function splitByTender(slices: readonly RefundSlice[]): RefundSplit {
   const split: RefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 }

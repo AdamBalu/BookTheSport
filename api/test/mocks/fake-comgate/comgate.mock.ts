@@ -26,6 +26,7 @@ class ComgateFake extends FakeComgateState {
 export const comgateFake = new ComgateFake()
 
 export const comgateHandlers = [
+  http.get(`${API_ORIGIN}/ips-v4`, () => HttpResponse.text(`${comgateFake.publishedIps.join('\n')}\n`)),
   http.all(`${API_ORIGIN}/v2.0/*`, async ({ request }) => {
     const text = request.method === 'GET' ? '' : await request.text()
     const fakeRequest: FakeRequest = {

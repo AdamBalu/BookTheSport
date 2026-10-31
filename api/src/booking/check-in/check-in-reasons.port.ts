@@ -7,8 +7,8 @@ import { TenantTx } from '../../sales/settlement/settlement.port'
  */
 export const CHECK_IN_REASON_SOURCES = Symbol('CHECK_IN_REASON_SOURCES')
 
-/** The booking facts every source needs, batched over the bookings evaluated. */
-export interface CheckInSubject {
+/** What a reader of the evaluation knows of a booking. */
+export interface CheckInBooking {
   bookingId: string
   orderId: string
   bookerProfileId: string
@@ -18,6 +18,12 @@ export interface CheckInSubject {
   endsAt: Date
   /** The payment source echoes it on `unpaid` (`CheckInReasonDto.payLater`), without another read. */
   payLater: boolean
+}
+
+/** The booking facts every source needs, batched over the bookings evaluated. */
+export interface CheckInSubject extends CheckInBooking {
+  /** `SETTLEMENT.settledByBooking`, read once for all sources (payments plan P8). */
+  settledMinor: number
 }
 
 /** A reason the booking needs the desk (§2.2). Flat, as `CheckInReasonDto` is; a kind fills only its own fields. */

@@ -6,7 +6,10 @@ import {
   OpenItemRow,
   openItems,
   outstandingRows,
+  OwedRow,
+  owedRows,
   passBalances,
+  payableRows,
   TenderEntries,
   tenderEntriesOf,
   voucherBalances,
@@ -43,6 +46,16 @@ export class LedgerService {
     scope: { orderIds: readonly string[] } | { profileId: string },
   ): Promise<OutstandingRow[]> {
     return outstandingRows(tx, scope)
+  }
+
+  /** What the customer can pay online on one order: the charges of unresolved cards are the desk's. */
+  payableRows(tx: TenantTx, orderId: string): Promise<OutstandingRow[]> {
+    return payableRows(tx, orderId)
+  }
+
+  /** Every past-due share of these profiles: the debt a customer pays online (BKG-13). */
+  owedRows(tx: TenantTx, profileIds: readonly string[], now: Date): Promise<OwedRow[]> {
+    return owedRows(tx, profileIds, now)
   }
 
   /** Every past-due share of the centre, oldest first: the desk's "Nezaplaceno". */

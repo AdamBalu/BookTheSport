@@ -8,6 +8,7 @@ import {
   PaymentChannel,
   PaymentGateway,
 } from '../../payments/gateway/payment-gateway.port'
+import { isCidrList } from '../../utils/cidr.utils'
 
 type CreateRequest = Parameters<PaymentGateway['create']>[1]
 type RefundRequest = Parameters<PaymentGateway['refund']>[1]
@@ -55,6 +56,13 @@ const integerOf = (value: unknown): number | null => {
 /** Everything Comgate names is here: field names, method values, units, the answers' shapes. */
 @Injectable()
 export class ComgateMapper {
+  /** payments.comgate.cz/ips-v4: one CIDR per line. Null for anything else, so an error page is never a "changed list". */
+  sourcesOf(body: unknown): string[] | null {
+    if (typeof body !== 'string') return null
+    const sources = body.split(/\s+/).filter((line) => line !== '')
+    return sources.length > 0 && isCidrList(sources.join(',')) ? sources : null
+  }
+
   basicAuth(c: GatewayCredentials): string {
     return `Basic ${Buffer.from(`${c.merchantId}:${c.secret}`, 'utf8').toString('base64')}`
   }

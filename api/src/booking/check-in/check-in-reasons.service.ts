@@ -2,8 +2,8 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { Prisma } from '../../../generated/prisma'
 import { localPartsOf } from '../../catalogue/availability/local-time'
-import { TenantTx } from '../../sales/settlement/settlement.port'
-import { CHECK_IN_REASON_SOURCES, CheckInFindings, CheckInReasonSource, CheckInSubject } from './check-in-reasons.port'
+import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
+import { CHECK_IN_REASON_SOURCES, CheckInBooking, CheckInFindings, CheckInReasonSource } from './check-in-reasons.port'
 
 /** What a reason source needs of a booking; every reader of the evaluation selects at least this. */
 export const CHECK_IN_SUBJECT_SELECT = {
@@ -19,7 +19,7 @@ export const CHECK_IN_SUBJECT_SELECT = {
 type CheckInSubjectRow = Prisma.BookingGetPayload<{ select: typeof CHECK_IN_SUBJECT_SELECT }>
 
 /** A booking as the sources read it: `date` is the centre-local date of its start. */
-export const checkInSubjectOf = (row: CheckInSubjectRow, timezone: string): CheckInSubject => ({
+export const checkInSubjectOf = (row: CheckInSubjectRow, timezone: string): CheckInBooking => ({
   bookingId: row.id,
   orderId: row.orderId,
   bookerProfileId: row.bookerProfileId,
@@ -38,13 +38,24 @@ export const checkInSubjectOf = (row: CheckInSubjectRow, timezone: string): Chec
  */
 @Injectable()
 export class CheckInReasonsService {
-  constructor(@Inject(CHECK_IN_REASON_SOURCES) private readonly sources: readonly CheckInReasonSource[]) {}
+  constructor(
+    @Inject(CHECK_IN_REASON_SOURCES) private readonly sources: readonly CheckInReasonSource[],
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
+  ) {}
 
-  async evaluate(tx: TenantTx, subjects: readonly CheckInSubject[], now: Date): Promise<Map<string, CheckInFindings>> {
+  async evaluate(tx: TenantTx, bookings: readonly CheckInBooking[], now: Date): Promise<Map<string, CheckInFindings>> {
     const merged = new Map<string, CheckInFindings>(
-      subjects.map((subject) => [subject.bookingId, { reasons: [], confirmations: [] }]),
+      bookings.map((booking) => [booking.bookingId, { reasons: [], confirmations: [] }]),
     )
-    if (subjects.length === 0) return merged
+    if (bookings.length === 0) return merged
+    const settled = await this.settlement.settledByBooking(
+      tx,
+      bookings.map((booking) => booking.bookingId),
+    )
+    const subjects = bookings.map((booking) => ({
+      ...booking,
+      settledMinor: settled.get(booking.bookingId) ?? 0,
+    }))
     for (const source of this.sources) {
       const found = await source.evaluate(tx, subjects, now)
       for (const [bookingId, findings] of found) {

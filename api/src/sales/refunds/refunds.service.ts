@@ -22,17 +22,21 @@ import { LedgerService } from '../ledger/ledger.service'
 import { adjustmentEntries, LedgerActor } from '../ledger/posting'
 import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
+  capToShares,
   IMPORTED_MONEY,
   mayServe,
   RefundMoney,
   RefundSlice,
   RefundWalk,
   RemainingPart,
+  ShareCap,
   splitByTender,
   tenderRefund,
   walkParts,
 } from './refund-split'
 import { RefundContext, RefundHolder, RefundWriter } from './refund-writer.service'
+
+export type { ShareCap } from './refund-split'
 
 /** A booking still taking place: a refund on it reopens what is owed, rather than writing the charge down (§2.7). */
 const ACTIVE: readonly BookingStatus[] = [
@@ -172,16 +176,18 @@ export class RefundsService {
   }
 
   /**
-   * Online money that found nothing left to settle goes back (§2.5, `payment_too_late`; T5c's `surplus`): by the payment,
-   * since no booking is left to walk, the way it came, with no write-down because no charge stands against it. The
-   * caller locked the payment's orders.
+   * Online money that found nothing left to settle goes back (§2.5, `payment_too_late`; §13.13 `surplus`): by the payment,
+   * since no booking is left to walk, the way it came, with no write-down because no charge stands against it. `shares`
+   * names where the money is surplus; with none, the walk takes the payment's newest parts. The caller locked the
+   * payment's orders.
    */
   async requestSystemForPayment(
     tx: TenantTx,
-    req: { paymentId: string; amountMinor: number; reason: RefundReason },
+    req: { paymentId: string; amountMinor: number; reason: RefundReason; shares?: readonly ShareCap[] },
     now: Date,
   ): Promise<void> {
-    const { slices } = walkParts(await this.remainingOf(tx, { paymentId: req.paymentId }), req.amountMinor)
+    const parts = await this.remainingOf(tx, { paymentId: req.paymentId })
+    const { slices } = walkParts(req.shares ? capToShares(parts, req.shares) : parts, req.amountMinor)
     const context: RefundContext = {
       target: RefundTarget.original_method,
       reason: req.reason,

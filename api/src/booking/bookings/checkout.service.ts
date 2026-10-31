@@ -30,7 +30,7 @@ export interface CheckoutOptions {
 }
 
 /** The gateway refuses less (payments design §2.8). */
-const GATEWAY_MINIMUM_MINOR: Record<Currency, number> = { [Currency.CZK]: 100, [Currency.EUR]: 10 }
+export const GATEWAY_MINIMUM_MINOR: Record<Currency, number> = { [Currency.CZK]: 100, [Currency.EUR]: 10 }
 
 /** The options for an amount now known: the gateway only from its minimum up. */
 export function forAmount(options: CheckoutOptions, amountMinor: number): CheckoutOptions {

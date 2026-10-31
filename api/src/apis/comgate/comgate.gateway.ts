@@ -26,6 +26,9 @@ import { ComgateMapper } from './comgate.mapper'
 const TIMEOUT_MS = 10_000
 const REFUND_TIMEOUT_MS = 20_000
 
+/** The public list of notification sources, beside the API on the same host (design §2.8). */
+const PUBLISHED_SOURCES_PATH = '../ips-v4'
+
 /** The REST reference's path; the notification page names another (design §2.8), so it lives in one place. */
 const paymentPath = (transactionId: string) => `/payment/transId/${encodeURIComponent(transactionId)}.json`
 
@@ -48,7 +51,7 @@ export class ComgateGateway implements PaymentGateway {
   constructor(
     private readonly http: HttpService,
     private readonly mapper: ComgateMapper,
-    config: AppConfigService,
+    private readonly config: AppConfigService,
   ) {
     this.notifySources = cidrBlockList(config.comgate.notifyIps)
   }
@@ -108,6 +111,26 @@ export class ComgateGateway implements PaymentGateway {
     // A 4xx here can only be about the credentials or the whitelist; anything else says nothing about them.
     if (isClientError(httpStatus)) return { ok: false, methods: [] }
     throw new ComgateError('verify', { code: this.mapper.codeOf(body), httpStatus })
+  }
+
+  async publishedSources(): Promise<readonly string[]> {
+    const { apiUrl } = this.config.comgate
+    let answer: { status: number; data: unknown }
+    try {
+      // A public list: a merchant's secret has no business on this call.
+      answer = await firstValueFrom(
+        this.http.get<unknown>(new URL(PUBLISHED_SOURCES_PATH, `${apiUrl}/`).href, {
+          timeout: TIMEOUT_MS,
+          responseType: 'text',
+          validateStatus: () => true,
+        }),
+      )
+    } catch (err: unknown) {
+      throw new ComgateError('published-ips', { transport: transportOf(err) })
+    }
+    const sources = answer.status === 200 ? this.mapper.sourcesOf(answer.data) : null
+    if (sources === null) throw new ComgateError('published-ips', { httpStatus: answer.status })
+    return sources
   }
 
   acceptsSource(ip: string): boolean {

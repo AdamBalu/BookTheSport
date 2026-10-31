@@ -22,8 +22,8 @@ const sum = (lines: readonly { amountMinor: number }[]): number =>
 /**
  * `verify_benefit` (benefit-cards design §2.5, §7.3): a booking with an unconfirmed use needs the desk, so the kiosk
  * sends it there and the sweep leaves it open. `amountMinor` is the remainder at the declared cards, on the booking's
- * lines as they are now and the use's own snapshot; nothing else is settled on such a booking before Payments (§2.3).
- * Injects nothing; `CheckInReasonsService` drops the `unpaid` it replaces.
+ * lines as they are now and the use's own snapshot. Money already settled caps the coverage (payments plan P8, BEN-2): the
+ * subject carries it, so this still injects nothing. `CheckInReasonsService` drops the `unpaid` it replaces.
  */
 @Injectable()
 export class BenefitReasonSource implements CheckInReasonSource {
@@ -36,12 +36,14 @@ export class BenefitReasonSource implements CheckInReasonSource {
         Math.round((subject.endsAt.getTime() - subject.startsAt.getTime()) / MINUTE_MS),
       ]),
     )
+    const settledOf = new Map(subjects.map((subject) => [subject.bookingId, subject.settledMinor]))
     const uses = await tx.benefitCardUse.findMany({
       where: { bookingId: { in: [...minutesOf.keys()] }, cardsUsed: null },
       select: {
         bookingId: true,
         cardsDeclared: true,
         minutesPerCard: true,
+        coveredMinor: true,
         provider: { select: { name: true } },
         booking: {
           select: {
@@ -66,7 +68,7 @@ export class BenefitReasonSource implements CheckInReasonSource {
             minutes: minutesOf.get(use.bookingId) ?? 0,
             playMinor: sum(prices.filter((line) => line.revision === revision && PLAY_LINES.includes(line.kind))),
             totalMinor: sum(lines),
-            settledByOthersMinor: 0,
+            settledByOthersMinor: Math.max(0, (settledOf.get(use.bookingId) ?? 0) - (use.coveredMinor ?? 0)),
           },
           use.cardsDeclared,
           use.minutesPerCard,

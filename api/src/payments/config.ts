@@ -32,6 +32,9 @@ export const CREDIT_PAYOUTS_PATH = `${CUSTOMER_CREDIT_PATH}/payouts`
 export const PAY_ORDERS_PATH = 'bookings/orders'
 export const ORDER_PAY_PATH = 'pay'
 export const MY_PAYMENTS_PATH = 'me/payments'
+export const ME_PATH = 'me'
+export const MY_ORDER_PAYMENTS_PATH = 'orders/:orderId/payments'
+export const MY_DEBT_PAYMENTS_PATH = 'debts/payments'
 export const PAYMENT_REFRESH_PATH = 'refresh'
 export const PAYMENT_CANCEL_PATH = 'cancel'
 /** The web's page the gateway sends the customer back to. It carries no authority: it reads our api, signed in. */

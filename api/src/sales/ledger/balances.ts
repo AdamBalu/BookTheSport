@@ -174,6 +174,23 @@ export async function outstandingRows(
   return rows.map(({ sum, ...row }) => ({ ...row, outstandingMinor: minorOf(sum) }))
 }
 
+/**
+ * What the customer can pay online on one order (BKG-5, payments design §2.12): every share still owed, due or not, less
+ * the charge of a booking whose cards the desk has yet to resolve (benefit-cards design §7.1).
+ */
+export async function payableRows(tx: TenantTx, orderId: string): Promise<OutstandingRow[]> {
+  const rows = await tx.$queryRaw<(Omit<OutstandingRow, 'outstandingMinor'> & { sum: bigint })[]>`
+    SELECT o.id AS "orderId", e.order_due_part_id AS "duePartId", e.booking_id AS "bookingId",
+      SUM(e.amount_minor)::bigint AS sum
+    FROM ${ORDER_ENTRIES} ${WITH_ORDER}
+      JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
+    WHERE ${OF_THE_CENTRE} AND o.id = ${orderId}::uuid AND ${NOT_AWAITING_CARDS}
+    GROUP BY o.id, e.order_due_part_id, e.booking_id
+    HAVING SUM(e.amount_minor) > 0
+    ORDER BY o.id, e.order_due_part_id, e.booking_id`
+  return rows.map(({ sum, ...row }) => ({ ...row, outstandingMinor: minorOf(sum) }))
+}
+
 /** −Σ the customer's credit account (BKG-7, BKG-13); 0 without one. */
 export async function creditBalance(tx: TenantTx, profileId: string): Promise<number> {
   const [row] = await tx.$queryRaw<{ sum: bigint | null }[]>`

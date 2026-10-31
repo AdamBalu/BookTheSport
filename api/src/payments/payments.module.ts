@@ -39,7 +39,7 @@ import { ComgateNotifyController } from './notifications/comgate-notify.controll
 import { ComgateNotifyService } from './notifications/comgate-notify.service'
 import { PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
-import { MyPaymentsController, OrderPaymentsController } from './payments.controller'
+import { MyPaymentsController, OrderPaymentsController, PayLaterController } from './payments.controller'
 import { PaymentsService } from './payments.service'
 import { ManualRefundsService } from './refunds/manual-refunds.service'
 import { RefundMapper } from './refunds/refund.mapper'
@@ -73,6 +73,7 @@ import { RefundsController } from './refunds/refunds.controller'
     MyBillingDocumentsController,
     MyPaymentsController,
     OrderPaymentsController,
+    PayLaterController,
     PaymentGatewayController,
     RefundsController,
     ReceptionBillingDocumentsController,

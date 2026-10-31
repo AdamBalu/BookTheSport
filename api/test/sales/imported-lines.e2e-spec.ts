@@ -367,6 +367,7 @@ describe('Imported order lines', () => {
         startsAt,
         endsAt: new Date(startsAt.getTime() + HOUR_MS),
         payLater: false,
+        settledMinor: 0,
       }
       const source = new PaymentReasonSource(app.get<Settlement>(SETTLEMENT))
       const findings = await onJih((tx) => source.evaluate(tx, [subject], new Date(NOW)))
@@ -397,6 +398,7 @@ describe('Imported order lines', () => {
           startsAt: jihAt(D, '13:00'),
           endsAt: jihAt(D, '14:00'),
           payLater: false,
+          settledMinor: 0,
         }
         return new BenefitReasonSource().evaluate(tx, [subject])
       })

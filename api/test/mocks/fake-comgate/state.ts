@@ -13,6 +13,9 @@ export const FAKE_COMGATE_ACCOUNTS = [
   { merchant: 'fake-merchant-2', secret: 'fake-secret-2-not-real' },
 ] as const
 
+/** What the simulator publishes at `/ips-v4`, as the real gateway does: loopback, since it pushes from here. */
+const FAKE_PUBLISHED_IPS = ['127.0.0.1/32', '::1/128']
+
 export type FakePaymentStatus = 'PENDING' | 'PAID' | 'CANCELLED'
 export type FakeRefundOutcome = 'unknown' | '1402'
 
@@ -104,6 +107,8 @@ const newTransId = () => (randomBytes(6).toString('hex').toUpperCase().match(/.{
 
 export class FakeComgateState {
   readonly payments = new Map<string, FakePayment>()
+  /** A suite or `POST /__control/published-ips?list=` changes it, as Comgate might. */
+  publishedIps = FAKE_PUBLISHED_IPS
   private readonly accounts = new Map<string, string>()
   private nextRefund: FakeRefundOutcome | null = null
   private nextCreateFails = false
@@ -118,6 +123,7 @@ export class FakeComgateState {
   }
 
   reset(): void {
+    this.publishedIps = FAKE_PUBLISHED_IPS
     this.payments.clear()
     this.accounts.clear()
     this.nextRefund = null

@@ -2,17 +2,36 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, PaymentProvider, PaymentStatus, PersonRelation, Prisma, Tender } from '../../generated/prisma'
+import {
+  ActorKind,
+  BookingStatus,
+  PaymentMethod,
+  PaymentProvider,
+  PaymentStatus,
+  PersonRelation,
+  Prisma,
+  Tender,
+} from '../../generated/prisma'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
-import { BookingPaymentService, PaymentChannelEnum, PayOrderDto } from '../booking/bookings/booking-payment.service'
+import {
+  BookingPaymentService,
+  GATEWAY_MINIMUM_MINOR,
+  PaymentChannelEnum,
+  PayOrderDto,
+} from '../booking/bookings/booking-payment.service'
+import { CompanyService } from '../centre/company/company.service'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { PaginatedQuery } from '../common/dto/paginator.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { AppConfigService } from '../config/app-config.service'
+import { OnlineStandingService } from '../customer/online-standing'
 import { ownProfileId } from '../customer/own-profile'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { BillingService } from '../sales/billing/billing.service'
+import { LedgerService } from '../sales/ledger/ledger.service'
+import { protectingPaymentWhere } from '../sales/orders/orders.service'
+import { AllocatedPart } from '../sales/payments/allocation'
 import { TenantTx } from '../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
@@ -30,7 +49,7 @@ import {
 import { GatewayCredentialsService } from './gateway-account/gateway-credentials.service'
 import { MY_PAYMENT_SELECT, PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
-import { MyPaymentDto, PaymentStartDto } from './payments.dto'
+import { MyPaymentDto, PaymentStartDto, PayOnlineDto } from './payments.dto'
 
 /** The one provider a centre can connect in v1 (payments design §1). */
 const PROVIDER = PaymentProvider.comgate
@@ -48,6 +67,14 @@ const CHANNELS: Record<PaymentChannelEnum, PaymentChannel> = {
   [PaymentChannelEnum.APPLE_PAY]: 'apple_pay',
   [PaymentChannelEnum.GOOGLE_PAY]: 'google_pay',
 }
+
+/** A booking on which paying later is still paying for something played or to be played (BKG-5). */
+const CONFIRMED: BookingStatus[] = [
+  BookingStatus.confirmed_unpaid,
+  BookingStatus.confirmed_paid,
+  BookingStatus.checked_in,
+  BookingStatus.completed,
+]
 
 const PAYER_SELECT = {
   emailNormalized: true,
@@ -70,6 +97,24 @@ interface GatewayStart {
   holdExpiresAt: Date | null
 }
 
+/** A `Payment` about to be written: paying later here, a top-up or a product on their cards. */
+export interface OrderPayment {
+  profileId: string
+  updatedBy: string | null
+  parts: readonly AllocatedPart[]
+  amountMinor: number
+  /** 1–16 characters, as the gateway requires. */
+  label: string
+  channel: PaymentChannelEnum
+}
+
+const methodUnavailable = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE,
+    'This payment method is not available for this booking.',
+  )
+const nothingDue = () => new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.NOTHING_DUE, 'Nothing is due here.')
 const paymentNotFound = () =>
   new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The payment was not found.')
 const gatewayUnavailable = () =>
@@ -92,6 +137,9 @@ export class PaymentsService {
     private readonly centres: CentreContextStore,
     private readonly config: AppConfigService,
     private readonly bookingPayments: BookingPaymentService,
+    private readonly company: CompanyService,
+    private readonly standing: OnlineStandingService,
+    private readonly ledger: LedgerService,
     private readonly credentials: GatewayCredentialsService,
     private readonly confirmer: PaymentConfirmer,
     private readonly billing: BillingService,
@@ -107,48 +155,73 @@ export class PaymentsService {
     const now = new Date()
     const start = await this.tenantDb.run(centre.id, async (tx) => {
       const prepared = await this.bookingPayments.prepare(orderId, body, { creditDrawMinor: 0 }, now)
-      const active = await this.credentials.active(tx, PROVIDER)
-      if (!active)
-        throw new AppException(
-          HttpStatus.CONFLICT,
-          ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE,
-          'This payment method is not available for this booking.',
-        )
-      const payment = await tx.payment.create({
-        data: {
-          centreId: centre.id,
-          customerProfileId: prepared.profileId,
-          gatewayAccountId: active.accountId,
-          heldOrderId: orderId,
-          tender: Tender.gateway,
-          provider: PROVIDER,
-          channel: body.channel,
-          status: PaymentStatus.created,
-          amountMinor: prepared.amountMinor,
-          currency: centre.currency,
-          testMode: active.testMode,
-          checkoutSnapshot: prepared.snapshot as unknown as Prisma.InputJsonValue,
-          updatedBy: prepared.accountId,
-        },
-        select: { id: true },
-      })
-      await tx.paymentPart.createMany({
-        data: prepared.parts.map((part) => ({ ...part, centreId: centre.id, paymentId: payment.id })),
-      })
-      return {
-        paymentId: payment.id,
-        credentials: active,
-        holdExpiresAt: prepared.holdExpiresAt,
-        request: await this.gatewayRequest(tx, centre, {
-          paymentId: payment.id,
+      return this.writeStart(
+        tx,
+        centre,
+        {
           profileId: prepared.profileId,
+          updatedBy: prepared.accountId,
+          parts: prepared.parts,
           amountMinor: prepared.amountMinor,
           label: `Rez. ${orderId.slice(0, 8)}`,
-          channel: CHANNELS[body.channel],
-        }),
-      }
+          channel: body.channel,
+        },
+        {
+          holdExpiresAt: prepared.holdExpiresAt,
+          heldOrderId: orderId,
+          checkoutSnapshot: prepared.snapshot as unknown as Prisma.InputJsonValue,
+        },
+      )
     })
     return this.startAtGateway(centre.id, start)
+  }
+
+  /**
+   * An online payment with no hold (§2.12, credit design §8.1, passes design): `write` runs first in the tenant
+   * transaction, so a sale writes its order there and says what to charge; it may name no booking, and its `label` is its
+   * own. The one "at most one live payment per profile" check stands here. Then the gateway, outside any transaction.
+   */
+  async startForOrder(write: (tx: TenantTx) => Promise<OrderPayment>): Promise<PaymentStartDto> {
+    const centre = this.centre()
+    const now = new Date()
+    const start = await this.tenantDb.run(centre.id, async (tx) => {
+      const payment = await write(tx)
+      await this.assertNoLiveOrderPayment(tx, payment.profileId, now)
+      if (!(await this.company.isComplete(tx)))
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCodeEnum.COMPANY_INCOMPLETE,
+          'Fill in the company details and the number series first.',
+        )
+      if (payment.amountMinor < GATEWAY_MINIMUM_MINOR[centre.currency]) throw methodUnavailable()
+      return this.writeStart(tx, centre, payment, { holdExpiresAt: null, heldOrderId: null })
+    })
+    return this.startAtGateway(centre.id, start)
+  }
+
+  /** `POST /me/orders/:orderId/payments`: all that is outstanding on the caller's own confirmed order (BKG-5). */
+  startForOwnOrder(orderId: string, body: PayOnlineDto): Promise<PaymentStartDto> {
+    return this.startForOrder(async (tx) => {
+      const caller = await this.payingCaller(tx)
+      const order = await tx.order.findFirst({
+        where: { id: orderId, customerProfileId: { in: caller.profileIds } },
+        select: { bookings: { select: { status: true, activity: { select: { paymentMethods: true } } } } },
+      })
+      if (!order) throw new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The order was not found.')
+      if (order.bookings.some(({ activity }) => !activity.paymentMethods.includes(PaymentMethod.gateway)))
+        throw methodUnavailable()
+      if (!order.bookings.some(({ status }) => CONFIRMED.includes(status))) throw nothingDue()
+      return this.payLaterStart(caller, await this.ledger.payableRows(tx, orderId), `Rez. ${orderId.slice(0, 8)}`, body)
+    })
+  }
+
+  /** `POST /me/debts/payments`: every past-due row of the caller, no selection (BKG-13). */
+  startForDebts(body: PayOnlineDto): Promise<PaymentStartDto> {
+    return this.startForOrder(async (tx) => {
+      const caller = await this.payingCaller(tx)
+      const rows = await this.ledger.owedRows(tx, caller.profileIds, new Date())
+      return this.payLaterStart(caller, rows, `Dluh ${(rows[0]?.orderId ?? '').slice(0, 8)}`, body)
+    })
   }
 
   /** `GET /me/payments`: the page and its total in one transaction. */
@@ -259,6 +332,118 @@ export class PaymentsService {
       { kind: ActorKind.customer },
     )
     return this.deskMapper.mapDocumentToDto(document)
+  }
+
+  /** What a customer pays later: each share in full, as the server reads it (XC-8). */
+  private payLaterStart(
+    caller: { profileId: string; accountId: string },
+    rows: readonly { orderId: string; duePartId: string; bookingId: string | null; outstandingMinor: number }[],
+    label: string,
+    body: PayOnlineDto,
+  ): OrderPayment {
+    if (rows.length === 0) throw nothingDue()
+    return {
+      profileId: caller.profileId,
+      updatedBy: caller.accountId,
+      parts: rows.map(({ orderId, duePartId, bookingId, outstandingMinor }) => ({
+        orderId,
+        orderDuePartId: duePartId,
+        bookingId,
+        amountMinor: outstandingMinor,
+      })),
+      amountMinor: rows.reduce((sum, row) => sum + row.outstandingMinor, 0),
+      label,
+      channel: body.channel,
+    }
+  }
+
+  /** The caller paying for themselves online: a staff block sends them to the desk (ADR-0064, CUS-7). */
+  private async payingCaller(tx: TenantTx): Promise<{ profileId: string; profileIds: string[]; accountId: string }> {
+    const { subject } = this.actors.get()
+    const account = await tx.userAccount.findUnique({ where: { keycloakSubject: subject }, select: { id: true } })
+    const [profileId, ...merged] = await this.ownProfileIds(tx)
+    if (!account || profileId === undefined)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PROFILE_NOT_FOUND,
+        'You have no profile at this centre yet.',
+      )
+    if (await this.standing.onlineBlocked(tx, profileId))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.BOOKING_BLOCKED,
+        'Online payment is paused for you at this centre: please pay at the reception.',
+      )
+    return { profileId, profileIds: [profileId, ...merged], accountId: account.id }
+  }
+
+  /**
+   * At most one live payment per profile on the routes with no hold (§2.12): the profile's row lock makes two parallel
+   * starts wait, and the second finds the first. A payment reconcile has given up on no longer counts, so it can't
+   * lock a customer out for good. The id lets a page go to the payment in question.
+   */
+  private async assertNoLiveOrderPayment(tx: TenantTx, profileId: string, now: Date): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR UPDATE`
+    const live = await tx.payment.findFirst({
+      where: {
+        customerProfileId: profileId,
+        heldOrderId: null,
+        tender: Tender.gateway,
+        ...protectingPaymentWhere(now),
+      },
+      select: { id: true },
+    })
+    if (live)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PAYMENT_IN_PROGRESS,
+        'A payment is already in progress. Finish or cancel it first.',
+        [live.id],
+      )
+  }
+
+  /** The `Payment` and its parts, `created`, on the centre's active account, and what the gateway will be asked. */
+  private async writeStart(
+    tx: TenantTx,
+    centre: ResolvedCentre,
+    payment: OrderPayment,
+    extra: { holdExpiresAt: Date | null; heldOrderId: string | null; checkoutSnapshot?: Prisma.InputJsonValue },
+  ): Promise<GatewayStart> {
+    const active = await this.credentials.active(tx, PROVIDER)
+    if (!active) throw methodUnavailable()
+    const { id } = await tx.payment.create({
+      data: {
+        centreId: centre.id,
+        customerProfileId: payment.profileId,
+        gatewayAccountId: active.accountId,
+        heldOrderId: extra.heldOrderId,
+        tender: Tender.gateway,
+        provider: PROVIDER,
+        channel: payment.channel,
+        status: PaymentStatus.created,
+        amountMinor: payment.amountMinor,
+        currency: centre.currency,
+        testMode: active.testMode,
+        ...(extra.checkoutSnapshot === undefined ? {} : { checkoutSnapshot: extra.checkoutSnapshot }),
+        updatedBy: payment.updatedBy,
+      },
+      select: { id: true },
+    })
+    await tx.paymentPart.createMany({
+      data: payment.parts.map((part) => ({ ...part, centreId: centre.id, paymentId: id })),
+    })
+    return {
+      paymentId: id,
+      credentials: active,
+      holdExpiresAt: extra.holdExpiresAt,
+      request: await this.gatewayRequest(tx, centre, {
+        paymentId: id,
+        profileId: payment.profileId,
+        amountMinor: payment.amountMinor,
+        label: payment.label,
+        channel: CHANNELS[payment.channel],
+      }),
+    }
   }
 
   /** The gateway outside any transaction. Its failure ends the attempt, not the hold (§2.5). */

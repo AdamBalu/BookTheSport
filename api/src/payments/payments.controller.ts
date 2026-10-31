@@ -16,6 +16,9 @@ import { NoStoreInterceptor } from '../common/interceptors/no-store.interceptor'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
 import {
+  ME_PATH,
+  MY_DEBT_PAYMENTS_PATH,
+  MY_ORDER_PAYMENTS_PATH,
   MY_PAYMENTS_PATH,
   ORDER_PAY_PATH,
   PAY_ORDERS_PATH,
@@ -25,7 +28,7 @@ import {
   PAYMENTS_TAG,
 } from './config'
 import { BillingDocumentDto, InvoiceRequestDto } from './desk/desk-payments.dto'
-import { MyPaymentDto, PaymentStartDto } from './payments.dto'
+import { MyPaymentDto, PaymentStartDto, PayOnlineDto } from './payments.dto'
 import { PaymentsService } from './payments.service'
 
 /**
@@ -48,6 +51,39 @@ export class OrderPaymentsController {
   @HttpCode(201)
   pay(@Param('orderId', ParseUUIDPipe) orderId: string, @Body() body: PayOrderDto): Promise<PaymentStartDto> {
     return this.payments.startForHeldOrder(orderId, body)
+  }
+}
+
+/**
+ * Paying later online (payments design §2.12): a pay-later order or the whole debt, amounts from the server. No request
+ * transaction, as the gateway is called with no connection held.
+ */
+@Access.signedIn()
+@ApiTags(PAYMENTS_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Controller(ME_PATH)
+export class PayLaterController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Post(MY_ORDER_PAYMENTS_PATH)
+  @ManualTenantTransaction()
+  @ApiCreatedResponse({ type: PaymentStartDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiBadGatewayResponse({ type: ErrorDto })
+  @HttpCode(201)
+  payOrder(@Param('orderId', ParseUUIDPipe) orderId: string, @Body() body: PayOnlineDto): Promise<PaymentStartDto> {
+    return this.payments.startForOwnOrder(orderId, body)
+  }
+
+  @Post(MY_DEBT_PAYMENTS_PATH)
+  @ManualTenantTransaction()
+  @ApiCreatedResponse({ type: PaymentStartDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiBadGatewayResponse({ type: ErrorDto })
+  @HttpCode(201)
+  payDebts(@Body() body: PayOnlineDto): Promise<PaymentStartDto> {
+    return this.payments.startForDebts(body)
   }
 }
 

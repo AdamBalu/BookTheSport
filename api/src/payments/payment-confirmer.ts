@@ -5,9 +5,10 @@ import { BookingPaymentService } from '../booking/bookings/booking-payment.servi
 import { BookingSettlementService } from '../booking/settlement/booking-settlement.service'
 import { CustomLogger } from '../logging/logger.service'
 import { BillingService } from '../sales/billing/billing.service'
+import { LedgerService } from '../sales/ledger/ledger.service'
 import { OrdersService } from '../sales/orders/orders.service'
 import { PaymentPostingService } from '../sales/payments/payment-posting.service'
-import { RefundsService } from '../sales/refunds/refunds.service'
+import { RefundsService, ShareCap } from '../sales/refunds/refunds.service'
 import { TenantTx } from '../sales/settlement/settlement.port'
 import { TenantDb } from '../tenancy/tenant-db.service'
 import { gatewayOf, GatewayPaymentState, PAYMENT_GATEWAYS, PaymentGateways } from './gateway/payment-gateway.port'
@@ -65,6 +66,7 @@ export class PaymentConfirmer {
     private readonly posting: PaymentPostingService,
     private readonly refunds: RefundsService,
     private readonly billing: BillingService,
+    private readonly ledger: LedgerService,
     private readonly settlement: BookingSettlementService,
     private readonly logger: CustomLogger,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
@@ -160,7 +162,20 @@ export class PaymentConfirmer {
       payment.heldOrderId === null
         ? 'confirmed'
         : await this.bookingPayments.confirmPaid(tx, { ...payment, heldOrderId: payment.heldOrderId }, now)
+    // Read before the posting, after the named point: what was settled meanwhile, at the desk, is surplus here.
+    const surplus = payment.heldOrderId === null ? await this.surplusOf(tx, payment) : []
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
+    if (surplus.length > 0)
+      await this.refunds.requestSystemForPayment(
+        tx,
+        {
+          paymentId: payment.id,
+          amountMinor: surplus.reduce((sum, share) => sum + share.amountMinor, 0),
+          reason: RefundReason.surplus,
+          shares: surplus,
+        },
+        now,
+      )
     if (outcome === 'too_late')
       await this.refunds.requestSystemForPayment(
         tx,
@@ -176,6 +191,21 @@ export class PaymentConfirmer {
       )
     await this.billing.issueReceipt(tx, payment)
     return GatewayEventOutcome.processed
+  }
+
+  /**
+   * Online money that finds nothing left to settle goes back (§2.5, §13.13): per part, what its share no longer owes under
+   * the order lock, because the desk took it while this payment was in flight or a cancellation wrote it down. The part
+   * stays as it was started, a fact of the receipt; the refund takes back exactly that share's excess.
+   */
+  private async surplusOf(tx: TenantTx, payment: ConfirmablePayment): Promise<ShareCap[]> {
+    const shareOf = (duePartId: string, bookingId: string | null) => `${duePartId}|${bookingId ?? ''}`
+    const rows = await this.ledger.outstandingRows(tx, { orderIds: payment.parts.map((part) => part.orderId) })
+    const owed = new Map(rows.map((row) => [shareOf(row.duePartId, row.bookingId), row.outstandingMinor]))
+    return payment.parts.flatMap(({ orderDuePartId, bookingId, amountMinor }): ShareCap[] => {
+      const left = owed.get(shareOf(orderDuePartId, bookingId)) ?? 0
+      return amountMinor > left ? [{ orderDuePartId, bookingId, amountMinor: amountMinor - left }] : []
+    })
   }
 
   /** `PAID` is final at the gateway, so a `cancelled` after it changes nothing and is logged (§5.3). */

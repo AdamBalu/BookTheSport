@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { IsEnum } from 'class-validator'
 
 import { PaymentStatus, RefundStatus, RefundTarget } from '../../generated/prisma'
+import { PaymentChannelEnum } from '../booking/bookings/booking-payment.service'
 import { BillingDocumentDto } from './desk/desk-payments.dto'
 
 /** What the return page and "Moje platby" say happened; `returned` = late money went back. */
@@ -10,6 +12,13 @@ export enum PaymentOutcomeEnum {
   CANCELLED = 'cancelled',
   FAILED = 'failed',
   RETURNED = 'returned',
+}
+
+/** Paying later online (payments design §2.12): the amounts come from the server (XC-8). */
+export class PayOnlineDto {
+  @ApiProperty({ enum: PaymentChannelEnum, enumName: 'PaymentChannel' })
+  @IsEnum(PaymentChannelEnum)
+  channel: PaymentChannelEnum
 }
 
 export class PaymentStartDto {

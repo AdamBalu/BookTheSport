@@ -36,6 +36,11 @@ export const squashAt = (resource: number, date: LocalDate, time: string, minute
 export async function bookingSpecApp(): Promise<{ app: INestApplication; db: ExtendedPrismaClient }> {
   const app = await createTestApp()
   const db = await seedTestCentres(app)
+  await seedBookingSpec(db)
+  return { app, db }
+}
+
+export async function seedBookingSpec(db: ExtendedPrismaClient): Promise<void> {
   await seedIdentities(db)
   await seedCatalogue(db)
   await seedPricing(db)
@@ -43,7 +48,6 @@ export async function bookingSpecApp(): Promise<{ app: INestApplication; db: Ext
     await tx.customerGroup.update({ where: { id: PRICING_IDS.groups.clenove }, data: { payLaterAllowed: true } })
     await tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihTrusted }, data: { trustedPayLater: true } })
   })
-  return { app, db }
 }
 
 /** The first booking of a hold answer (design §18.3: an order of N courts). */

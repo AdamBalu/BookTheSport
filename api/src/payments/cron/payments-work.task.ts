@@ -5,17 +5,19 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { BillingDocumentsRenderStep } from '../documents/billing-documents-render.step'
+import { ReconcileStep } from './reconcile.step'
 
 /**
  * Payments design §5.5 (ADR-0057): the payments worker, every minute, per centre, with each step in its own `TenantDb.run`
- * and every external call outside. T5c and T6 add reconcile and the refund sender here, before the render. A suspended
- * centre renders too: only the part that moves money waits. A centre that fails is logged by id and skipped, and the run
+ * and every external call outside: reconcile first, so a payment it settles has its document rendered in the same run;
+ * T6 adds the refund sender between them. A suspended centre reconciles and renders too: only the part that moves money waits. A centre that fails is logged by id and skipped, and the run
  * then exits non-zero. Run by `src/cron/payments-work.ts`.
  */
 @Injectable()
 export class PaymentsWorkTask {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
+    private readonly reconcile: ReconcileStep,
     private readonly render: BillingDocumentsRenderStep,
     private readonly logger: CustomLogger,
   ) {}
@@ -29,7 +31,17 @@ export class PaymentsWorkTask {
     let failed = 0
     for (const { id: centreId } of centres) {
       try {
-        if ((await this.render.run(centreId, now)) > 0) failed += 1
+        const reconcileFailed = await this.reconcile.run(centreId, now)
+        const renderFailed = await this.render.run(centreId, now)
+        if (reconcileFailed + renderFailed > 0) {
+          failed += 1
+          this.logger.error({
+            message: 'The payments work of a centre failed',
+            code: 'PAYMENTS_WORK_CENTRE_FAILED',
+            centreId,
+            reason: 'step_items_failed',
+          })
+        }
       } catch (err: unknown) {
         failed += 1
         this.logger.error({

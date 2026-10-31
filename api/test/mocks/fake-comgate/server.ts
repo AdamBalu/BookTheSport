@@ -181,6 +181,7 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
    * - `POST /__control/next-refund?mode=unknown|1402`, `POST /__control/next-create?mode=500`.
    * - `POST /__control/pay/:transId` (also late money on a cancelled payment), `POST /__control/expire/:transId`.
    * - `POST /__control/accounts?merchant=&secret=`: add a merchant or rotate its secret.
+   * - `POST /__control/published-ips?list=a/32,b/32`: what `/ips-v4` lists from now on.
    * - `GET /__control/payments[/:transId]`, with refunds and the pushes attempted. `POST /__control/reset`.
    */
   const control = (req: IncomingMessage, res: ServerResponse, url: URL): void => {
@@ -228,6 +229,11 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
     }
     if (key === 'POST accounts') {
       state.setAccount(query.get('merchant') ?? '', query.get('secret') ?? '')
+      ok()
+      return
+    }
+    if (key === 'POST published-ips') {
+      state.publishedIps = (query.get('list') ?? '').split(',')
       ok()
       return
     }
@@ -295,6 +301,9 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
     const url = new URL(req.url ?? '/', origin)
     if (url.pathname.startsWith('/__control/')) {
       control(req, res, url)
+    } else if (url.pathname === '/ips-v4') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' })
+      res.end(`${state.publishedIps.join('\n')}\n`)
     } else if (url.pathname.startsWith('/pay/')) {
       page(req, res, url)
     } else {
