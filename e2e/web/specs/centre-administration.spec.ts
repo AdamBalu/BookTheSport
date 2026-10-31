@@ -56,6 +56,17 @@ const expectTotal = (page: Page, total: number) =>
 const logRows = (page: Page) => page.getByRole('table', { name: 'Audit log' }).locator('tbody tr')
 const chip = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Kategorie' }).getByRole('button', { name, exact: true })
+// The newest rows come first and this run's own writes push the seeded rows down: pages on until `row` is there.
+const reveal = async (page: Page, row: Locator) => {
+  const more = page.getByRole('button', { name: 'Načíst další' })
+  await expect(shownCount(page)).toBeVisible()
+  await expect(async () => {
+    if (!(await row.first().isVisible())) {
+      if (await more.isVisible()) await more.click()
+      await expect(row.first()).toBeVisible({ timeout: 1000 })
+    }
+  }).toPass()
+}
 const staffSelect = (page: Page) => page.getByRole('button', { name: /^Personál:/ })
 const clearFilters = (page: Page) => page.getByRole('button', { name: /^Zrušit filtry \(\d+\)$/ })
 
@@ -127,16 +138,18 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     expect(total).toBeGreaterThanOrEqual(40)
     await expectTotal(page, total)
 
+    await expect(logRows(page)).toHaveCount(50)
     const price = logRows(page).filter({ hasText: 'Squash · Squash 2026/27' }).first()
+    await reveal(page, price)
     await expect(price).toContainText('Změna ceníku')
     await expect(price).toContainText('Cena: 300 Kč → 350 Kč')
     await expect(price).toContainText('Test C.')
     await expect(price.locator('td').first()).toHaveText(/^\d{1,2}\. \d{1,2}\. \d{1,2}:\d{2}$/)
 
-    await expect(logRows(page)).toHaveCount(50)
+    const before = await logRows(page).count()
     await page.getByRole('button', { name: 'Načíst další' }).click()
-    await expect(logRows(page)).toHaveCount(100)
-    await expect(shownCount(page)).toHaveText(new RegExp(`^100 z ${String(total)} záznam`))
+    await expect(logRows(page)).toHaveCount(before + 50)
+    await expect(shownCount(page)).toHaveText(new RegExp(`^${String(before + 50)} z ${String(total)} záznam`))
 
     // Review focus 5: a filter change starts the list again from its first page, with the new count.
     const money = await rowsOf(client, 'category=money')
@@ -170,8 +183,8 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     const waiver = logRows(page).filter({ hasText: 'Prominutí poplatku' }).first()
     await expect(waiver).toContainText('150 Kč')
     await expect(waiver).toContainText(`${RADEK} · rezervace`)
-    const noShow = logRows(page).filter({ hasText: 'Nedostavení se' }).first()
-    await expect(noShow).toContainText('300 Kč')
+    // The seed's own no-show row. Other seeds add no-shows of their own, depending on the hour they ran.
+    await reveal(page, logRows(page).filter({ hasText: 'Nedostavení se' }).filter({ hasText: '300 Kč' }))
     await expect(page.locator('main')).not.toContainText(/refund/i)
 
     await clearFilters(page).click()
@@ -318,7 +331,9 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await page.goto(LOG_URL)
     await expect(shownCount(page)).toBeVisible()
     await chip(page, 'Nastavení').click()
-    await logRows(page).filter({ hasText: 'Squash · Squash 2026/27' }).first().getByRole('link').click()
+    const priceRow = logRows(page).filter({ hasText: 'Squash · Squash 2026/27' })
+    await reveal(page, priceRow)
+    await priceRow.first().getByRole('link').click()
     await page.waitForURL(centreUrl('jih', '/admin/price-lists'))
 
     await page.goto(LOG_URL)
@@ -356,6 +371,7 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     expect(resent, 'the seed holds a resent invitation').toBeDefined()
     await chip(page, 'Nastavení').click()
     const row = logRows(page).filter({ hasText: 'Pozvánka znovu odeslána' }).first()
+    await reveal(page, row)
     await expect(row).not.toContainText('Smazaný záznam')
     await expect(row).not.toContainText('@')
     expect(resent?.object).toMatchObject({ type: 'staff', deleted: false })
@@ -366,7 +382,7 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
   test('a row reads Czech: no enum value or field name in English', async ({ page }) => {
     await openLog(page)
     await chip(page, 'Nastavení').click()
-    await expect(logRows(page).filter({ hasText: 'Změna ceníku' }).first()).toBeVisible()
+    await reveal(page, logRows(page).filter({ hasText: 'Změna ceníku' }))
     await expect(page.locator('main')).not.toContainText('draft → published')
     await chip(page, 'Zákazníci').click()
     const customerExport = logRows(page).filter({ hasText: 'Export zákazníků' }).first()
@@ -379,8 +395,9 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await openLog(page)
     await expect(page.getByRole('table')).toHaveCount(0)
     await expectNoHorizontalScroll(page)
-    const card = page.getByRole('link').filter({ hasText: 'Změna ceníku' }).first()
-    await expect(card).toContainText('Cena: 300 Kč → 350 Kč')
+    const card = page.getByRole('link').filter({ hasText: 'Cena: 300 Kč → 350 Kč' }).first()
+    await reveal(page, card)
+    await expect(card).toContainText('Změna ceníku')
     await expect(card).toContainText('Squash · Squash 2026/27')
     await expect(card).toContainText('Test C.')
     await expectMinTarget(card)
@@ -904,7 +921,9 @@ test.describe('strict fidelity (CLAUDE.md "FE visual fidelity")', () => {
           await expect(page.getByRole('table')).toHaveCount(0)
           const download = await page.getByRole('button', { name: 'Stáhnout' }).boundingBox()
           expect(download?.width ?? 0).toBeGreaterThan(width - 40)
-          await expectMinTarget(page.getByRole('link').filter({ hasText: 'Změna ceníku' }).first())
+          const priceCard = page.getByRole('link').filter({ hasText: 'Změna ceníku' }).first()
+          await reveal(page, priceCard)
+          await expectMinTarget(priceCard)
         }
 
         // 7 Copy: no key or raw token on the screen, over every page of the list.
