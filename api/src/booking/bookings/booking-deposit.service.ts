@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 
-import { TenantTx } from '../../sales/settlement/settlement.port'
+import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { lateCancelRule, strikesOf, strikesSince } from './strikes'
 
@@ -10,7 +10,10 @@ import { lateCancelRule, strikesOf, strikesSince } from './strikes'
  */
 @Injectable()
 export class BookingDepositService {
-  constructor(private readonly centres: CentreContextStore) {}
+  constructor(
+    private readonly centres: CentreContextStore,
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
+  ) {}
 
   /** The deposit while the profile's strikes reach the centre's rule, whatever the credit; null otherwise. */
   async requiredOf(tx: TenantTx, profileId: string, now: Date): Promise<number | null> {
@@ -24,5 +27,19 @@ export class BookingDepositService {
     })
     const { strikes } = await strikesOf(tx, profileId, strikesSince(rule, bookingLimitLiftedAt, centre.timezone, now))
     return strikes >= rule.count ? rule.depositMinor : null
+  }
+
+  /**
+   * What an online checkout may draw (credit design §2.5): the available credit less the deposit it must leave behind,
+   * never below 0. "Holding" means it is still there afterwards. A debt, the desk, a payout and an expiry do not ask.
+   */
+  async spendableOnline(
+    tx: TenantTx,
+    profileId: string,
+    now: Date,
+  ): Promise<{ spendableMinor: number; depositMinor: number | null }> {
+    const availableMinor = await this.settlement.creditAvailable(tx, profileId, now)
+    const depositMinor = await this.requiredOf(tx, profileId, now)
+    return { spendableMinor: Math.max(0, availableMinor - (depositMinor ?? 0)), depositMinor }
   }
 }

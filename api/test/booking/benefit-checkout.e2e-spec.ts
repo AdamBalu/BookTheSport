@@ -213,6 +213,7 @@ describe('Benefit cards at checkout', () => {
         benefitOffers: [OFFER(3)],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
     })
 
@@ -244,6 +245,7 @@ describe('Benefit cards at checkout', () => {
         benefitOffers: [OFFER(2)],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
     })
 
@@ -257,6 +259,7 @@ describe('Benefit cards at checkout', () => {
         benefitOffers: [OFFER(2)],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
     })
 
@@ -377,6 +380,7 @@ describe('Benefit cards at checkout', () => {
         benefitOffers: [OFFER(2)],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
       expect(order.price.benefit).toBeNull()
       expect(await usesOfOrder(order.orderId)).toEqual([])

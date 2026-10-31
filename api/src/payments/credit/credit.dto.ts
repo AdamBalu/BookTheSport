@@ -30,6 +30,14 @@ export class WalletTopUpDto extends CreditTopUpOptionsDto {
   online: boolean
 }
 
+/** The figure the customer saw: `POST /me/orders/:orderId/credit-spend` and `POST /me/debts/credit-spend` take no amount. */
+export class CreditSpendReqDto {
+  @ApiProperty({ minimum: 1, type: 'integer' })
+  @IsInt()
+  @Min(1)
+  expectedMinor: number
+}
+
 /** CRD-3, CRD-6 (credit design §4): the customer's money at this centre and the rules that decide its sentences. */
 export class WalletDto {
   @ApiProperty({ type: 'integer' })

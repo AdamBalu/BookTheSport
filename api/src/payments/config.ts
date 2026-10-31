@@ -30,6 +30,8 @@ export const RECEPTION_CUSTOMERS_PATH = 'reception/customers'
 export const CREDIT_TOP_UPS_PATH = `${CUSTOMER_CREDIT_PATH}/top-ups`
 export const CUSTOMER_CREDIT_RESTORE_PATH = `${CUSTOMER_CREDIT_PATH}/restore-expired`
 export const CREDIT_PAYOUTS_PATH = `${CUSTOMER_CREDIT_PATH}/payouts`
+export const ORDER_CREDIT_SPEND_PATH = 'orders/:orderId/credit-spend'
+export const DEBTS_CREDIT_SPEND_PATH = 'debts/credit-spend'
 
 // Online payments (payments design §4).
 export const PAY_ORDERS_PATH = 'bookings/orders'

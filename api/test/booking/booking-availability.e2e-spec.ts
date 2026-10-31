@@ -992,6 +992,7 @@ describe('BookingAvailabilityController', () => {
           benefitOffers: [],
           passOffers: [],
           voucherAccepted: false,
+          credit: null,
         },
       })
     })
@@ -1005,6 +1006,7 @@ describe('BookingAvailabilityController', () => {
         benefitOffers: [],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
       const trusted = await price(squash(), 'test-customer-trusted').expect(200)
       expect(trusted.body.checkout).toEqual({
@@ -1013,6 +1015,7 @@ describe('BookingAvailabilityController', () => {
         benefitOffers: [],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
       const watch = await price(squash(), 'test-customer-watch').expect(200)
       expect(watch.body.checkout).toEqual({
@@ -1021,6 +1024,7 @@ describe('BookingAvailabilityController', () => {
         benefitOffers: [],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
       await setPayLater({ activity: true })
       const everyone = await price(squash(), 'test-customer-watch').expect(200)
@@ -1030,6 +1034,7 @@ describe('BookingAvailabilityController', () => {
         benefitOffers: [],
         passOffers: [],
         voucherAccepted: false,
+        credit: null,
       })
     })
 

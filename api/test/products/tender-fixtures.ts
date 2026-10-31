@@ -38,6 +38,7 @@ export interface PriceBody {
     remainderMethods: string[]
     passOffers: { passId: string; remaining: number }[]
     voucherAccepted: boolean
+    credit: { balanceMinor: number; drawMinor: number } | null
   }
 }
 

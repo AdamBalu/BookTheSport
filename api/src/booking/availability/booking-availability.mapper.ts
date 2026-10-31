@@ -312,6 +312,13 @@ export class BookingAvailabilityMapper {
               benefitOffers: extra.checkout.benefitOffers.map((offer) => ({ ...offer })),
               passOffers: extra.checkout.passOffers.map((offer) => this.mapPassOfferToDto(offer)),
               voucherAccepted: extra.checkout.voucherAccepted,
+              credit:
+                extra.checkout.credit === null
+                  ? null
+                  : {
+                      ...extra.checkout.credit,
+                      remainderMethodsWithoutCredit: [...extra.checkout.credit.remainderMethodsWithoutCredit],
+                    },
             },
       benefit: extra.benefit === null ? null : this.mapBenefitToDto(extra.benefit),
       discount: extra.discount === null ? null : { label: extra.discount.label, amountMinor: discountedMinor },

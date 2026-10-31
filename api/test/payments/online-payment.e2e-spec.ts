@@ -417,6 +417,7 @@ describe('Online payment of a held order', () => {
       expect((same.body as HeldOrder).pendingPayment).toEqual({
         paymentId: start.paymentId,
         redirectUrl: start.redirectUrl,
+        creditDrawMinor: 0,
       })
       expect((same.body as HeldOrder).price.fingerprint).toBe(held.price.fingerprint)
       // A figure no quote would give: it can only come from the stored draft.
@@ -687,6 +688,7 @@ describe('Online payment of a held order', () => {
         remainderMethods: [RemainderMethodEnum.GATEWAY],
         payLaterReason: null,
         benefitOffers: [],
+        credit: null,
         gatewayMinimumMinor: 100,
         passOffers: [],
         voucherAccepted: false,

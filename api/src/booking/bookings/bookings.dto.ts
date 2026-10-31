@@ -174,6 +174,14 @@ export class ConfirmPassReqDto {
 const withTenderChoices = (dto: ConfirmOrderDto): boolean =>
   dto.discountCode !== undefined || dto.voucherCode !== undefined || dto.pass !== undefined
 
+/** The draw the customer saw (credit design §2.4); a different one now is 409 CREDIT_CHANGED [drawMinor]. */
+export class CreditDrawReqDto {
+  @ApiProperty({ minimum: 1, type: 'integer' })
+  @IsInt()
+  @Min(1)
+  expectedMinor: number
+}
+
 /**
  * `POST /bookings/orders/:orderId/confirm`: how the remainder is settled (once for the order), the chosen add-ons per
  * booking, the order fingerprint of the price the customer saw (PRC-7: a different re-quote is 409 PRICE_CHANGED) and
@@ -204,6 +212,13 @@ export class ConfirmOrderDto {
   @ValidateNested()
   @Type(() => ConfirmBenefitCardsReqDto)
   benefitCards?: ConfirmBenefitCardsReqDto
+
+  /** Credit drawn first, the tile on (credit design §2.4): the figure the client was shown, never an amount of its own. */
+  @ApiProperty({ type: CreditDrawReqDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => CreditDrawReqDto)
+  credit?: CreditDrawReqDto
 
   /** The code the price was shown with; the fingerprint covers what it takes off (passes design §4.1). */
   @ApiProperty({ required: false, minLength: 1, maxLength: CODE_MAX })
@@ -373,6 +388,10 @@ export class PendingPaymentDto {
   /** null only in the moment before the gateway answered. */
   @ApiProperty({ type: String, nullable: true })
   redirectUrl: string | null
+
+  /** What this payment draws from credit once paid; 0 without a draw. */
+  @ApiProperty({ type: 'integer' })
+  creditDrawMinor: number
 }
 
 /**

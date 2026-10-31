@@ -667,6 +667,28 @@ export class BookingVoucherPriceDto {
   remainingAfterMinor: number
 }
 
+/** What credit can do for this price (credit design §4): the client shows `drawMinor` and never computes a `min`. */
+export class BookingCheckoutCreditDto {
+  @ApiProperty({ type: 'integer' })
+  balanceMinor: number
+
+  /** What may be drawn: the available credit, less the deposit while the limit applies (BKG-7). */
+  @ApiProperty({ type: 'integer' })
+  spendableMinor: number
+
+  /** The deposit that stays on the credit while the limit applies; null otherwise. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  depositMinor: number | null
+
+  /** What this price would draw, after the cards or the pass and the voucher. */
+  @ApiProperty({ type: 'integer' })
+  drawMinor: number
+
+  /** The methods with the credit tile off: `remainderMethods` answers with it on. */
+  @ApiProperty({ enum: RemainderMethodEnum, enumName: 'RemainderMethod', isArray: true })
+  remainderMethodsWithoutCredit: RemainderMethodEnum[]
+}
+
 /**
  * What the caller can finish the booking with (design §7.2): [] means prepayment, which v1 cannot take online. With
  * `benefit` on the price, the methods and the reason answer for its remainder (benefit-cards design §2.4).
@@ -688,6 +710,10 @@ export class BookingCheckoutDto {
   /** A voucher's code can pay this booking. */
   @ApiProperty()
   voucherAccepted: boolean
+
+  /** null when the activity takes no credit, the company gate fails or the balance is 0 (credit design §4). */
+  @ApiProperty({ type: BookingCheckoutCreditDto, nullable: true })
+  credit: BookingCheckoutCreditDto | null
 }
 
 /** One court's share of the order's cards (benefit-cards design §2.3). */

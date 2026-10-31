@@ -220,6 +220,7 @@ export const priceHandler = (
             benefitOffers: offers,
             passOffers: [],
             voucherAccepted: false,
+            credit: null,
           }
         : null,
     }

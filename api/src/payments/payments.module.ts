@@ -17,6 +17,8 @@ import { TenancyModule } from '../tenancy/tenancy.module'
 import { CreditMapper } from './credit/credit.mapper'
 import { CreditRestoreController, DeskCreditController } from './credit/desk-credit.controller'
 import { DeskPayoutsService } from './credit/desk-payouts.service'
+import { MeCreditSpendController } from './credit/me-credit-spend.controller'
+import { MeCreditSpendService } from './credit/me-credit-spend.service'
 import { CustomerCreditController, WalletController } from './credit/wallet.controller'
 import { WalletService } from './credit/wallet.service'
 import { DailyPaymentsController } from './daily/daily-payments.controller'
@@ -76,6 +78,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DailyPaymentsController,
     DeskPaymentsController,
     DuePartsController,
+    MeCreditSpendController,
     MyBillingDocumentsController,
     MyPaymentsController,
     OrderPaymentsController,
@@ -104,6 +107,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DeskPayoutsService,
     DeskProductSalesService,
     ManualRefundsService,
+    MeCreditSpendService,
     PaymentConfirmer,
     PaymentGatewayMapper,
     PaymentGatewayService,

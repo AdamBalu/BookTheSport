@@ -63,6 +63,8 @@ export enum BookingLineKindEnum {
 
 /** How the rest of a booking is paid after its tenders (design §7.2). */
 export enum RemainderMethodEnum {
+  /** Credit covers all of it (credit design §2.4); `drawMinor` says how much. */
+  CREDIT = 'credit',
   PAY_LATER = 'pay_later',
   GATEWAY = 'gateway',
   /** A pass or a voucher left nothing (passes design §4.1). */

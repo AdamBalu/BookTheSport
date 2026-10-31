@@ -87,6 +87,7 @@ const NOT_AWAITING_CARDS = Prisma.sql`NOT (p.purpose = 'charge' AND EXISTS (
 /** A past-due group of entries with something owed, and the profile that owes it. */
 export interface OwedRow extends OutstandingRow {
   profileId: string
+  dueAt: Date
 }
 
 /**
@@ -98,22 +99,20 @@ export async function owedRows(tx: TenantTx, profileIds: readonly string[], now:
   if (profileIds.length === 0) return []
   const rows = await tx.$queryRaw<(Omit<OwedRow, 'outstandingMinor'> & { sum: bigint })[]>`
     SELECT o.customer_profile_id AS "profileId", o.id AS "orderId", e.order_due_part_id AS "duePartId",
-      e.booking_id AS "bookingId", SUM(e.amount_minor)::bigint AS sum
+      e.booking_id AS "bookingId", p.due_at AS "dueAt", SUM(e.amount_minor)::bigint AS sum
     FROM ${ORDER_ENTRIES} ${WITH_ORDER}
       JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
     WHERE ${OF_THE_CENTRE}
       AND o.customer_profile_id = ANY(${[...profileIds]}::uuid[])
       AND p.due_at <= ${now}::timestamptz
       AND ${NOT_AWAITING_CARDS}
-    GROUP BY o.customer_profile_id, o.id, e.order_due_part_id, e.booking_id
+    GROUP BY o.customer_profile_id, o.id, e.order_due_part_id, e.booking_id, p.due_at
     HAVING SUM(e.amount_minor) > 0`
   return rows.map(({ sum, ...row }) => ({ ...row, outstandingMinor: minorOf(sum) }))
 }
 
 /** A past-due share of any customer of the centre, with its due time. */
-export interface OpenItemRow extends OwedRow {
-  dueAt: Date
-}
+export type OpenItemRow = OwedRow
 
 /** Every past-due share of the centre, oldest first, one page and the total (payments design §2.11, "Nezaplaceno"). */
 export async function openItems(

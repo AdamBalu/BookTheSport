@@ -154,7 +154,7 @@ export class PaymentsService {
     const centre = this.centre()
     const now = new Date()
     const start = await this.tenantDb.run(centre.id, async (tx) => {
-      const prepared = await this.bookingPayments.prepare(orderId, body, { creditDrawMinor: 0 }, now)
+      const prepared = await this.bookingPayments.prepare(orderId, body, now)
       return this.writeStart(
         tx,
         centre,
@@ -169,6 +169,7 @@ export class PaymentsService {
         {
           holdExpiresAt: prepared.holdExpiresAt,
           heldOrderId: orderId,
+          creditReservedMinor: prepared.creditDrawMinor,
           checkoutSnapshot: prepared.snapshot as unknown as Prisma.InputJsonValue,
         },
       )
@@ -407,7 +408,12 @@ export class PaymentsService {
     tx: TenantTx,
     centre: ResolvedCentre,
     payment: OrderPayment,
-    extra: { holdExpiresAt: Date | null; heldOrderId: string | null; checkoutSnapshot?: Prisma.InputJsonValue },
+    extra: {
+      holdExpiresAt: Date | null
+      heldOrderId: string | null
+      checkoutSnapshot?: Prisma.InputJsonValue
+      creditReservedMinor?: number
+    },
   ): Promise<GatewayStart> {
     const active = await this.credentials.active(tx, PROVIDER)
     if (!active) throw methodUnavailable()
@@ -422,6 +428,7 @@ export class PaymentsService {
         channel: payment.channel,
         status: PaymentStatus.created,
         amountMinor: payment.amountMinor,
+        creditReservedMinor: extra.creditReservedMinor ?? 0,
         currency: centre.currency,
         testMode: active.testMode,
         ...(extra.checkoutSnapshot === undefined ? {} : { checkoutSnapshot: extra.checkoutSnapshot }),

@@ -98,6 +98,7 @@ export const quoteOf = (
       benefitOffers: [],
       passOffers: [],
       voucherAccepted: false,
+      credit: null,
     },
     courts,
   }

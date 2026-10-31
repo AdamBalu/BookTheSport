@@ -26,9 +26,12 @@ const CUSTOM_RANGE: Record<CreditCurrency, { minMinor: number; maxMinor: number 
 /** How long before the expiry date the warning goes out, and how long a sent one must stand before money lapses. */
 const WARNING_DAYS = 30
 
+/** No presets and no custom amount means top-ups are off, and the screens and sentences offer none (credit design §2.3). */
+export const topUpsOn = (rules: TopUpRules): boolean => rules.presetsMinor.length > 0 || rules.customAllowed
+
 /** One rule for the customer and the reception (credit design §2.3). */
 export function validTopUpAmount(rules: TopUpRules, amountMinor: number, currency: CreditCurrency): TopUpVerdict {
-  if (rules.presetsMinor.length === 0 && !rules.customAllowed) return 'off'
+  if (!topUpsOn(rules)) return 'off'
   if (!Number.isSafeInteger(amountMinor) || amountMinor % WHOLE_UNIT_MINOR[currency] !== 0) return 'invalid'
   if (rules.presetsMinor.includes(amountMinor)) return 'valid'
   const { customAllowed, customMinMinor: min, customMaxMinor: max } = rules

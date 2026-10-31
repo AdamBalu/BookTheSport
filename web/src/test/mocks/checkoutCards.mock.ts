@@ -50,6 +50,7 @@ export const cardsQuote =
       benefitOffers: offers,
       passOffers: [],
       voucherAccepted: false,
+      credit: null,
     }
     const base = { ...quote, checkout }
     const asked = body.benefitCards
@@ -75,6 +76,7 @@ export const cardsQuote =
               benefitOffers: offers,
               passOffers: [],
               voucherAccepted: false,
+              credit: null,
             }
           : base.checkout,
     }

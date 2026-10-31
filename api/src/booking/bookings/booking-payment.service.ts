@@ -2,14 +2,17 @@ import { Inject, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, BookingStatus, Prisma } from '../../../generated/prisma'
+import { ActorKind, BookingStatus, Payment, Prisma } from '../../../generated/prisma'
 import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
+import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { AllocatedPart, allocateItems, splitAcrossTenders } from '../../sales/payments/allocation'
+import { CreditService } from '../../sales/credit/credit.service'
+import { CreditSpendService } from '../../sales/credit/credit-spend.service'
+import { AllocatedPart } from '../../sales/payments/allocation'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { PayOrderDto } from './bookings.dto'
 import { BookingsService, PaymentDraft } from './bookings.service'
-import { CheckoutCourt, snapshotOf } from './checkout-snapshot'
+import { snapshotOf, tenderShares } from './checkout-snapshot'
 import { bookingConfirmedRow, confirmedEvent } from './order-confirmed'
 
 export { PaymentChannelEnum, PayOrderDto } from './bookings.dto'
@@ -25,26 +28,24 @@ export interface PreparedPayment extends Omit<PaymentDraft, 'courts' | 'duePartI
   parts: AllocatedPart[]
 }
 
-/**
- * The amount and the parts of a held order's payment (credit design §8.1): the courts in display order, what a draw from
- * credit takes first, the gateway the rest. So the draw at `PAID` and these parts agree.
- */
-function gatewayShare(
-  order: { orderId: string; duePartId: string },
-  courts: readonly CheckoutCourt[],
-  creditDrawMinor: number,
-): { amountMinor: number; parts: AllocatedPart[] } {
-  const shares = courts.map((court) => ({
-    ...order,
-    bookingId: court.bookingId,
-    outstandingMinor: court.quote.totalMinor - court.coveredMinor,
-  }))
-  const remainderMinor = shares.reduce((sum, share) => sum + share.outstandingMinor, 0)
-  const all = allocateItems([{ duePartId: order.duePartId, bookingId: null, amountMinor: remainderMinor }], shares)
-  if (!all) throw new Error('The remainder is what the courts owe.')
-  const amountMinor = remainderMinor - creditDrawMinor
-  const [, parts = []] = splitAcrossTenders(all, [creditDrawMinor, amountMinor])
-  return { amountMinor, parts }
+/** What `PAID` did to a held order: nothing, or the confirmation with the money it drew beside the gateway's. */
+export type PaidHeldOrder =
+  | { outcome: 'too_late' }
+  | {
+      outcome: 'confirmed'
+      /** The other `Payment`s it settled, for their receipts, which come last (§6). */
+      payments: Payment[]
+      bookingIds: string[]
+    }
+
+/** What `confirmPaid` reads of the gateway's `Payment`. */
+interface PaidGatewayPayment {
+  id: string
+  updatedBy: string | null
+  checkoutSnapshot: Prisma.JsonValue
+  creditReservedMinor: number
+  testMode: boolean
+  parts: readonly { orderDuePartId: string }[]
 }
 
 /**
@@ -57,30 +58,31 @@ export class BookingPaymentService {
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly bookings: BookingsService,
     private readonly benefitCards: BenefitCardUsesService,
+    private readonly credit: CreditService,
+    private readonly creditSpend: CreditSpendService,
+    private readonly logger: CustomLogger,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
   ) {}
 
   /** Step 1 of a start; the caller writes the `Payment` from the answer, in this same transaction. */
-  async prepare(
-    orderId: string,
-    body: PayOrderDto,
-    tenders: { creditDrawMinor: number },
-    now: Date,
-  ): Promise<PreparedPayment> {
+  async prepare(orderId: string, body: PayOrderDto, now: Date): Promise<PreparedPayment> {
     const { courts, duePartId, ...draft } = await this.bookings.draftForPayment(orderId, body, now)
-    return { ...draft, ...gatewayShare({ orderId, duePartId }, courts, tenders.creditDrawMinor) }
+    const { gatewayMinor, gatewayParts } = tenderShares({ orderId, duePartId }, courts, draft.creditDrawMinor)
+    return { ...draft, amountMinor: gatewayMinor, parts: gatewayParts }
   }
 
   /**
    * `PAID` on a held order (§2.5), with the order locked. If every booking is still stored `held`, even past its time
    * (it still holds the constraint, nobody took the court), the order is confirmed at the price paid, with no re-quote
-   * (PRC-7). Otherwise nothing is revived: `too_late`, and the caller sends the money back.
+   * (PRC-7). Otherwise nothing is revived: `too_late`, and the caller sends the money back. So too when the reserved
+   * credit has somehow fallen short (a restore, a mistaken direct write): nothing is half-confirmed (credit design §2.4).
+   * The gateway payment is no longer live here, so its reservation no longer counts against itself.
    */
   async confirmPaid(
     tx: TenantTx,
-    payment: { heldOrderId: string; updatedBy: string | null; checkoutSnapshot: Prisma.JsonValue },
+    payment: PaidGatewayPayment & { heldOrderId: string },
     now: Date,
-  ): Promise<'confirmed' | 'too_late'> {
+  ): Promise<PaidHeldOrder> {
     const orderId = payment.heldOrderId
     const rows = await tx.booking.findMany({
       where: { orderId },
@@ -89,7 +91,21 @@ export class BookingPaymentService {
     const [first] = rows
     if (!first || rows.some((row) => row.status !== BookingStatus.held)) {
       await this.shortenHold(tx, orderId, now)
-      return 'too_late'
+      return { outcome: 'too_late' }
+    }
+    // The booker, not the payment's profile: a merge moved the booking and the money to the survivor (§8.4).
+    const profileId = first.bookerProfileId
+    if (payment.creditReservedMinor > 0) {
+      await this.credit.lock(tx, profileId)
+      if ((await this.credit.available(tx, profileId, now)) < payment.creditReservedMinor) {
+        this.logger.errorWithCapture({
+          message: 'The credit a paid payment reserved is no longer there. The gateway money goes back.',
+          code: 'CREDIT_SHORT_AT_PAID',
+          paymentId: payment.id,
+        })
+        await this.shortenHold(tx, orderId, now)
+        return { outcome: 'too_late' }
+      }
     }
     const snapshot = snapshotOf(payment.checkoutSnapshot)
     if (snapshot.benefit !== null)
@@ -134,7 +150,31 @@ export class BookingPaymentService {
     await this.settlement.bookingConfirmed(tx, { orderId, totalMinor: snapshot.totalMinor })
     // Named point (credit design §8.1, passes design §7): after `order_charge`, before the caller posts the gateway's
     // money. Pass settlements, the voucher's and credit's `Payment` go here, in that order; a shortfall answers `too_late`.
-    return 'confirmed'
+    const payments = payment.creditReservedMinor > 0 ? [await this.spendReserved(tx, payment, profileId, now)] : []
+    return { outcome: 'confirmed', payments, bookingIds: rows.map((row) => row.id) }
+  }
+
+  /** The reservation becomes the credit `Payment`, in the walk the gateway's parts were written from (credit design §2.4). */
+  private spendReserved(
+    tx: TenantTx,
+    payment: PaidGatewayPayment & { heldOrderId: string },
+    profileId: string,
+    now: Date,
+  ): Promise<Payment> {
+    const duePartId = payment.parts[0]?.orderDuePartId
+    if (duePartId === undefined) throw new Error('A gateway payment of a held order has its parts.')
+    const { courts } = snapshotOf(payment.checkoutSnapshot)
+    const order = { orderId: payment.heldOrderId, duePartId }
+    return this.creditSpend.spend(tx, {
+      profileId,
+      parts: tenderShares(order, courts, payment.creditReservedMinor).creditParts,
+      amountMinor: payment.creditReservedMinor,
+      actor: { kind: ActorKind.system, staffId: null },
+      updatedBy: payment.updatedBy,
+      clientRequestId: null,
+      testMode: payment.testMode,
+      paidAt: now,
+    })
   }
 
   /** Cancelled at the gateway: the hold keeps at most a short time, enough to retry or pick the desk (§2.5). */

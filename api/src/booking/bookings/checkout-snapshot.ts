@@ -1,5 +1,6 @@
 import { Prisma } from '../../../generated/prisma'
 import type { Quote } from '../../pricing/engine/pricing.types'
+import { AllocatedPart, allocateItems, splitAcrossTenders } from '../../sales/payments/allocation'
 
 /** A court as a payment start priced it, in display order. */
 export interface CheckoutCourt {
@@ -18,6 +19,30 @@ export interface CheckoutSnapshot {
   totalMinor: number
   benefit: { providerId: string; minutesPerCard: number } | null
   courts: (Omit<CheckoutCourt, 'quote'> & { quote: Omit<Quote, 'trace'> })[]
+}
+
+/**
+ * What cards or a pass leave, cut across the tenders (credit design §2.4, passes design §4.1): the courts in display order,
+ * the voucher, then the draw from credit, the gateway the rest. One walk, so the parts written at the start and the draw
+ * posted at `PAID` agree.
+ */
+export function tenderShares(
+  order: { orderId: string; duePartId: string },
+  courts: readonly (Pick<CheckoutCourt, 'bookingId' | 'coveredMinor'> & { quote: Pick<Quote, 'totalMinor'> })[],
+  creditDrawMinor: number,
+  voucherMinor = 0,
+): { creditParts: AllocatedPart[]; gatewayParts: AllocatedPart[]; gatewayMinor: number } {
+  const shares = courts.map((court) => ({
+    ...order,
+    bookingId: court.bookingId,
+    outstandingMinor: court.quote.totalMinor - court.coveredMinor,
+  }))
+  const remainderMinor = shares.reduce((sum, share) => sum + share.outstandingMinor, 0)
+  const all = allocateItems([{ duePartId: order.duePartId, bookingId: null, amountMinor: remainderMinor }], shares)
+  if (!all) throw new Error('The remainder is what the courts owe.')
+  const gatewayMinor = remainderMinor - voucherMinor - creditDrawMinor
+  const [, creditParts = [], gatewayParts = []] = splitAcrossTenders(all, [voucherMinor, creditDrawMinor, gatewayMinor])
+  return { creditParts, gatewayParts, gatewayMinor }
 }
 
 export const snapshotOf = (stored: Prisma.JsonValue): CheckoutSnapshot => {

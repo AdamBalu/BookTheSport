@@ -6,9 +6,11 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKING_PATH, PRICE_PATH } from '../../src/booking/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CHECK_PATH, CODES_PATH } from '../../src/products/config'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { deskProfile } from '../customer-desk/card-fixtures'
 import { checkoutOf, createCode, D, jih, NOW } from '../products/code-fixtures'
 import { tenderFixtures } from '../products/tender-fixtures'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { clearCentreLedger } from '../utils/ledger.utils'
@@ -441,6 +443,59 @@ describe('Checkout tenders', () => {
   })
 
   describe('a voucher', () => {
+    it('credit draws what the voucher leaves, and the parts follow in display order (credit design §2.4)', async () => {
+      const code = nextCode()
+      await f.voucherOf(await f.voucher({ priceMinor: 30_000, voucherValueMinor: 30_000 }), CUSTOMER, code)
+      await f.onJih((tx) => plantCredit(tx, CUSTOMER, 14_000, new Date(NOW)))
+      const courts = [{ n: 2 }, { n: 3 }]
+      const priced = (await customer.price(courts, { voucherCode: code }).expect(200)).body
+      expect(priced).toMatchObject({
+        remainderMinor: 2 * COURT_MINOR - 30_000,
+        voucher: { amountMinor: 30_000 },
+        checkout: { remainderMethods: ['credit', 'pay_later'] },
+      })
+      expect(priced.checkout.credit).toMatchObject({ balanceMinor: 14_000, drawMinor: 14_000 })
+      const { orderId, bookingIds } = await customer.hold(courts)
+      const res = await customer.confirm(orderId, {
+        voucherCode: code,
+        remainder: 'credit',
+        expectedFingerprint: priced.fingerprint,
+        expectedRemainderMinor: priced.remainderMinor,
+        credit: { expectedMinor: 14_000 },
+      })
+      expect({ status: res.status, body: res.status === 200 ? null : res.body }).toEqual({ status: 200, body: null })
+      for (const id of bookingIds) expect((await booking(id)).status).toBe('confirmed_paid')
+      const parts = await f.onJih((tx) =>
+        tx.payment.findMany({
+          where: { parts: { some: { orderId } } },
+          select: {
+            tender: true,
+            parts: { select: { bookingId: true, amountMinor: true }, orderBy: { id: 'asc' } },
+            documents: { select: { kind: true } },
+          },
+          orderBy: { tender: 'asc' },
+        }),
+      )
+      expect(parts).toEqual(
+        expect.arrayContaining([
+          {
+            tender: 'voucher',
+            parts: [
+              { bookingId: bookingIds[0], amountMinor: COURT_MINOR },
+              { bookingId: bookingIds[1], amountMinor: 8_000 },
+            ],
+            documents: [{ kind: 'receipt' }],
+          },
+          {
+            tender: 'credit',
+            parts: [{ bookingId: bookingIds[1], amountMinor: 14_000 }],
+            documents: [{ kind: 'receipt' }],
+          },
+        ]),
+      )
+      expect(await f.onJih((tx) => creditBalance(tx, CUSTOMER))).toBe(0)
+    })
+
     it('E11: pays through a `Payment` with a receipt, no mail, on "Moje platby"', async () => {
       const code = nextCode()
       const voucherId = await f.voucherOf(await f.voucher(), CUSTOMER, code)

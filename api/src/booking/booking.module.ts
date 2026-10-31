@@ -6,6 +6,7 @@ import { BenefitCardsModule } from '../benefit-cards/benefit-cards.module'
 import { CatalogueModule } from '../catalogue/catalogue.module'
 import { CompanyModule } from '../centre/company/company.module'
 import { CustomerModule } from '../customer/customer.module'
+import { LoggingModule } from '../logging/logging.module'
 import { PricingModule } from '../pricing/pricing.module'
 import { ProductsModule } from '../products/products.module'
 import { SalesModule } from '../sales/sales.module'
@@ -85,6 +86,7 @@ import { WatchesService } from './watches/watches.service'
     CheckInReasonsModule,
     CompanyModule,
     CustomerModule,
+    LoggingModule,
     PricingModule,
     ProductsModule,
     SalesModule,

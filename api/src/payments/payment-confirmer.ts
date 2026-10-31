@@ -28,6 +28,7 @@ const PAYMENT_SELECT = {
   testMode: true,
   heldOrderId: true,
   checkoutSnapshot: true,
+  creditReservedMinor: true,
   updatedBy: true,
   parts: {
     select: { orderId: true, orderDuePartId: true, bookingId: true, amountMinor: true },
@@ -158,13 +159,14 @@ export class PaymentConfirmer {
     if (count === 0) return GatewayEventOutcome.duplicate
     // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
     // the money is allocated goes here: a top-up's charge, a product's fulfilment.
-    const outcome =
+    const held =
       payment.heldOrderId === null
-        ? 'confirmed'
+        ? null
         : await this.bookingPayments.confirmPaid(tx, { ...payment, heldOrderId: payment.heldOrderId }, now)
     // Read before the posting, after the named point: what was settled meanwhile, at the desk, is surplus here.
     const surplus = payment.heldOrderId === null ? await this.surplusOf(tx, payment) : []
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
+    const confirmed = held?.outcome === 'confirmed' ? held : null
     if (surplus.length > 0)
       await this.refunds.requestSystemForPayment(
         tx,
@@ -176,7 +178,7 @@ export class PaymentConfirmer {
         },
         now,
       )
-    if (outcome === 'too_late')
+    if (held?.outcome === 'too_late')
       await this.refunds.requestSystemForPayment(
         tx,
         { paymentId: payment.id, amountMinor: payment.amountMinor, reason: RefundReason.payment_too_late },
@@ -185,10 +187,15 @@ export class PaymentConfirmer {
     else
       await this.settlement.syncPaid(
         tx,
-        payment.parts.flatMap((part) => (part.bookingId === null ? [] : [part.bookingId])),
+        [
+          ...payment.parts.flatMap((part) => (part.bookingId === null ? [] : [part.bookingId])),
+          // A court the credit paid whole has no part of this payment.
+          ...(confirmed?.bookingIds ?? []),
+        ],
         { kind: ActorKind.system, accountId: null },
         now,
       )
+    for (const other of confirmed?.payments ?? []) await this.billing.issueReceipt(tx, other)
     await this.billing.issueReceipt(tx, payment)
     return GatewayEventOutcome.processed
   }

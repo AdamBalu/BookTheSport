@@ -6,9 +6,11 @@ import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-us
 import { LocalDate } from '../../catalogue/availability/local-time'
 import { CompanyService } from '../../centre/company/company.service'
 import type { PassOffer } from '../../products/tenders/products-tenders.service'
+import { CreditService } from '../../sales/credit/credit.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
+import { BookingDepositService } from './booking-deposit.service'
 import { effectiveCourtLimit } from './court-limit'
 import { payLaterReason, PayLaterReasonEnum, validMembershipsOn } from './pay-later'
 
@@ -19,6 +21,19 @@ interface CheckoutBenefitOffer {
   minutesPerCard: number
   /** Σ `maxCards` of the priced courts. */
   maxCards: number
+}
+
+/** What credit can do at this checkout (credit design §4), read now, under the lock when it counts. */
+interface CreditOnOffer {
+  balanceMinor: number
+  spendableMinor: number
+  depositMinor: number | null
+}
+
+/** Credit on the price: what it would draw, and the methods with the tile off, where the customer chooses not to use it. */
+interface CheckoutCredit extends CreditOnOffer {
+  drawMinor: number
+  remainderMethodsWithoutCredit: RemainderMethodEnum[]
 }
 
 /** What the caller can finish a booking with: the price check's `checkout`, the hold's and the confirmation's rule. */
@@ -32,18 +47,54 @@ export interface CheckoutOptions {
   passOffers: PassOffer[]
   /** A code in the field can pay: the activity's switch, and a company to issue the receipt. */
   voucherAccepted: boolean
+  /** null when the activity takes no credit, the company gate fails or the balance is 0. */
+  credit: CheckoutCredit | null
 }
 
 /** The gateway refuses less (payments design §2.8). */
 export const GATEWAY_MINIMUM_MINOR: Record<Currency, number> = { [Currency.CZK]: 100, [Currency.EUR]: 10 }
 
-/** The options for an amount now known: the gateway only from its minimum up. */
+/**
+ * The options for an amount now known, what the pass and the voucher leave (credit design §2.4): credit draws first, whole
+ * or in part; the gateway only while what remains reaches its minimum; `credit` when nothing remains.
+ */
 export function forAmount(options: CheckoutOptions, amountMinor: number): CheckoutOptions {
-  if (amountMinor >= options.gatewayMinimumMinor) return options
+  const forRest = (restMinor: number) =>
+    options.remainderMethods.filter(
+      (method) => method !== RemainderMethodEnum.GATEWAY || restMinor >= options.gatewayMinimumMinor,
+    )
+  if (options.credit === null) return { ...options, remainderMethods: forRest(amountMinor) }
+  const drawMinor = Math.min(options.credit.spendableMinor, amountMinor)
+  const restMinor = amountMinor - drawMinor
   return {
     ...options,
-    remainderMethods: options.remainderMethods.filter((method) => method !== RemainderMethodEnum.GATEWAY),
+    remainderMethods: [
+      ...(drawMinor > 0 && restMinor === 0 ? [RemainderMethodEnum.CREDIT] : []),
+      ...forRest(restMinor),
+    ],
+    credit: { ...options.credit, drawMinor, remainderMethodsWithoutCredit: forRest(amountMinor) },
   }
+}
+
+/** Nothing left for credit to draw: these methods are all there is, the tile on or off. */
+const withNoDraw = (options: CheckoutOptions): CheckoutOptions => ({
+  ...options,
+  credit:
+    options.credit === null
+      ? null
+      : { ...options.credit, drawMinor: 0, remainderMethodsWithoutCredit: options.remainderMethods },
+})
+
+/** Whether `remainder` can settle what is left once credit drew its share: the confirmation's and the start's rule. */
+export function settles(
+  options: CheckoutOptions,
+  remainder: RemainderMethodEnum,
+  restMinor: number,
+  drawMinor: number,
+): boolean {
+  if (remainder === RemainderMethodEnum.CREDIT) return drawMinor > 0 && restMinor === 0
+  if (remainder === RemainderMethodEnum.GATEWAY && restMinor < options.gatewayMinimumMinor) return false
+  return options.remainderMethods.includes(remainder)
 }
 
 /**
@@ -61,14 +112,16 @@ export function withTenders(
   const payable = forAmount(options, remainderMinor)
   if (remainderMinor > 0) return payable
   if (applied.cards)
-    return {
+    return withNoDraw({
       ...options,
       remainderMethods: [RemainderMethodEnum.PAY_LATER],
       payLaterReason: PayLaterReasonEnum.BENEFIT_CARD,
-    }
-  if (applied.tender) return { ...options, remainderMethods: [RemainderMethodEnum.NONE], payLaterReason: null }
-  if (applied.discount) return { ...payable, remainderMethods: [...payable.remainderMethods, RemainderMethodEnum.NONE] }
-  return payable
+    })
+  if (applied.tender)
+    return withNoDraw({ ...options, remainderMethods: [RemainderMethodEnum.NONE], payLaterReason: null })
+  if (applied.discount)
+    return withNoDraw({ ...payable, remainderMethods: [...payable.remainderMethods, RemainderMethodEnum.NONE] })
+  return withNoDraw(payable)
 }
 
 /**
@@ -83,6 +136,8 @@ export class BookingCheckoutService {
     private readonly benefitCards: BenefitCardUsesService,
     private readonly company: CompanyService,
     private readonly centres: CentreContextStore,
+    private readonly credit: CreditService,
+    private readonly deposits: BookingDepositService,
   ) {}
 
   async options(
@@ -93,11 +148,14 @@ export class BookingCheckoutService {
     const offers = await this.benefitCards.offers(tx, ctx.activityId)
     const centre = this.centres.get()
     if (!centre) throw new Error('The checkout options need a resolved centre.')
+    const remainderMethods = [
+      ...(reason === null ? [] : [RemainderMethodEnum.PAY_LATER]),
+      ...((await this.gatewayOffered(tx, ctx)) ? [RemainderMethodEnum.GATEWAY] : []),
+    ]
+    const credit = await this.creditOnOffer(tx, ctx)
     return {
-      remainderMethods: [
-        ...(reason === null ? [] : [RemainderMethodEnum.PAY_LATER]),
-        ...((await this.gatewayOffered(tx, ctx)) ? [RemainderMethodEnum.GATEWAY] : []),
-      ],
+      remainderMethods,
+      credit: credit === null ? null : { ...credit, drawMinor: 0, remainderMethodsWithoutCredit: remainderMethods },
       gatewayMinimumMinor: GATEWAY_MINIMUM_MINOR[centre.currency],
       passOffers: [],
       voucherAccepted: await this.voucherAccepted(tx, ctx.activityId),
@@ -107,6 +165,22 @@ export class BookingCheckoutService {
         maxCards: ctx.courtMinutes.reduce((total, minutes) => total + maxCards(minutes, offer.minutesPerCard), 0),
       })),
     }
+  }
+
+  /** Credit for this activity and profile now; a draw calls it again under the credit lock (credit design §2.4, §2.5). */
+  async creditOnOffer(
+    tx: TenantTx,
+    ctx: { profileId: string; activityId: string; now: Date },
+  ): Promise<CreditOnOffer | null> {
+    const balanceMinor = await this.credit.balance(tx, ctx.profileId)
+    if (balanceMinor <= 0) return null
+    const activity = await tx.activity.findUniqueOrThrow({
+      where: { id: ctx.activityId },
+      select: { paymentMethods: true },
+    })
+    if (!activity.paymentMethods.includes(PaymentMethod.credit)) return null
+    if (!(await this.company.isComplete(tx))) return null
+    return { balanceMinor, ...(await this.deposits.spendableOnline(tx, ctx.profileId, ctx.now)) }
   }
 
   /** An active account, the activity's switch, the company gate and a contact the gateway requires (payments §4). */

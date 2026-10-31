@@ -9060,6 +9060,110 @@
         ]
       }
     },
+    "/me/orders/{orderId}/credit-spend": {
+      "post": {
+        "operationId": "MeCreditSpend_spendOnOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditSpendReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
+    "/me/debts/credit-spend": {
+      "post": {
+        "operationId": "MeCreditSpend_spendOnDebts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditSpendReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyPaymentDto"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "credit"
+        ]
+      }
+    },
     "/me/billing-documents/{id}/pdf": {
       "get": {
         "operationId": "MyBillingDocuments_download",
@@ -15560,6 +15664,7 @@
       "RemainderMethod": {
         "type": "string",
         "enum": [
+          "credit",
           "pay_later",
           "gateway",
           "none"
@@ -15671,6 +15776,37 @@
           "courts"
         ]
       },
+      "BookingCheckoutCreditDto": {
+        "type": "object",
+        "properties": {
+          "balanceMinor": {
+            "type": "integer"
+          },
+          "spendableMinor": {
+            "type": "integer"
+          },
+          "depositMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "drawMinor": {
+            "type": "integer"
+          },
+          "remainderMethodsWithoutCredit": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemainderMethod"
+            }
+          }
+        },
+        "required": [
+          "balanceMinor",
+          "spendableMinor",
+          "depositMinor",
+          "drawMinor",
+          "remainderMethodsWithoutCredit"
+        ]
+      },
       "BookingCheckoutDto": {
         "type": "object",
         "properties": {
@@ -15702,6 +15838,15 @@
           },
           "voucherAccepted": {
             "type": "boolean"
+          },
+          "credit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingCheckoutCreditDto"
+              }
+            ]
           }
         },
         "required": [
@@ -15709,7 +15854,8 @@
           "payLaterReason",
           "benefitOffers",
           "passOffers",
-          "voucherAccepted"
+          "voucherAccepted",
+          "credit"
         ]
       },
       "BookingBenefitCourtDto": {
@@ -16135,11 +16281,15 @@
           "redirectUrl": {
             "type": "string",
             "nullable": true
+          },
+          "creditDrawMinor": {
+            "type": "integer"
           }
         },
         "required": [
           "paymentId",
-          "redirectUrl"
+          "redirectUrl",
+          "creditDrawMinor"
         ]
       },
       "HeldOrderDto": {
@@ -16286,6 +16436,18 @@
           "expectedRemainderMinor"
         ]
       },
+      "CreditDrawReqDto": {
+        "type": "object",
+        "properties": {
+          "expectedMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedMinor"
+        ]
+      },
       "ConfirmPassReqDto": {
         "type": "object",
         "properties": {
@@ -16331,6 +16493,9 @@
           },
           "benefitCards": {
             "$ref": "#/components/schemas/ConfirmBenefitCardsReqDto"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/CreditDrawReqDto"
           },
           "discountCode": {
             "type": "string",
@@ -26484,6 +26649,18 @@
           "reason"
         ]
       },
+      "CreditSpendReqDto": {
+        "type": "object",
+        "properties": {
+          "expectedMinor": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedMinor"
+        ]
+      },
       "PaymentOutcome": {
         "type": "string",
         "enum": [
@@ -26667,6 +26844,9 @@
           },
           "benefitCards": {
             "$ref": "#/components/schemas/ConfirmBenefitCardsReqDto"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/CreditDrawReqDto"
           },
           "channel": {
             "allOf": [

@@ -24,4 +24,16 @@ export class CreditSpendService {
     await this.credit.lockAtLeast(tx, input.profileId, input.amountMinor, input.paidAt)
     return this.posting.recordPaid(tx, { ...input, tender: Tender.credit, roundingMinor: 0, tenderedMinor: null })
   }
+
+  /**
+   * A draw online with no gateway payment beside it. It pins `testMode` from the centre's active account, as a gateway
+   * payment does, so a centre still on test burns no live number (credit design §2.9).
+   */
+  async spendOnline(tx: TenantTx, input: Omit<CreditSpend, 'testMode'>): Promise<Payment> {
+    const account = await tx.paymentGatewayAccount.findFirst({
+      where: { archivedAt: null },
+      select: { testMode: true },
+    })
+    return this.spend(tx, { ...input, testMode: account?.testMode ?? false })
+  }
 }

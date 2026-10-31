@@ -3,6 +3,8 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { OnlineStandingService } from '../../customer/online-standing'
+import { CreditService } from '../../sales/credit/credit.service'
+import { topUpsOn } from '../../sales/credit/credit-rules'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { lateCancelRule, limitApplies, strikesOf, strikesSince } from './strikes'
@@ -35,6 +37,7 @@ export class BookingEligibilityService {
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly centres: CentreContextStore,
     private readonly standing: OnlineStandingService,
+    private readonly credit: CreditService,
   ) {}
 
   /** The first block that applies to the profile at `now`, or null. Reads only. */
@@ -98,7 +101,10 @@ export class BookingEligibilityService {
     throw new AppException(
       HttpStatus.CONFLICT,
       ErrorCodeEnum.BOOKING_BLOCKED_LIMIT,
-      'You cancelled late too often recently: book at the reception for now.',
+      // Copy promises only what the system does (credit design §8.2): the top-up sentence only where one is on offer.
+      topUpsOn(await this.credit.rules(tx))
+        ? 'You cancelled late too often recently: top up your credit or book at the reception.'
+        : 'You cancelled late too often recently: book at the reception for now.',
       [String(block.strikes), String(block.depositMinor)],
     )
   }
