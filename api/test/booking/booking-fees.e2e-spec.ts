@@ -490,7 +490,7 @@ describe('ReceptionBookingsController', () => {
         ])
         expect((await outbox(bookingId)).map((row) => row.dedupeKey)).toEqual([
           `booking_cancelled:${bookingId}`,
-          `watch_slot_free:${watch.id}:${bookingId}`,
+          `watch_slot_free:${watch.id}:${bookingId}:0`,
         ])
         // Free, but a paid booking's whole price is a refund: the permission first, then v1's refusal.
         const body = { expectedFeeMinor: 0, expectedVersion: 0 }

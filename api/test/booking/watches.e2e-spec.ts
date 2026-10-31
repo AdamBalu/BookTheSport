@@ -5,6 +5,7 @@ import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKING_PATH, WATCHES_PATH } from '../../src/booking/config'
+import { watchSlotFreeRows } from '../../src/booking/watches/watch-notify'
 import { addDays, fromLocalDate } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
@@ -83,6 +84,56 @@ describe('WatchesController', () => {
     ['delete', watchOf(UNKNOWN_BOOKING)],
   ] as const)('[%s] %s answers 401 without a valid token', async (method, path) => {
     await expectSignedIn(app, method, url(path))
+  })
+
+  describe('watchSlotFreeRows (notifications design §7.3)', () => {
+    const freed = {
+      centreId: JIH,
+      id: 'b-1',
+      bookerProfileId: PEOPLE_IDS.jihCustomer,
+      resourceId: 'r-1',
+      startsAt: new Date('2026-11-12T18:00:00.000Z'),
+      endsAt: new Date('2026-11-12T19:00:00.000Z'),
+      version: 4,
+      startMinute: 19 * 60,
+      endMinute: 20 * 60,
+    }
+    const watcher = {
+      id: 'w-1',
+      customerProfileId: PEOPLE_IDS.jihWatch,
+      part: 'evening' as const,
+      language: 'cs' as const,
+    }
+    const now = new Date(NOW)
+
+    it("a booking's row: the key carries the version, the payload the freed window", () => {
+      const { rows, watchIds } = watchSlotFreeRows(freed, [watcher], now)
+      expect(watchIds).toEqual(['w-1'])
+      expect(rows.map((row) => [row.dedupeKey, row.payload])).toEqual([
+        [
+          'watch_slot_free:w-1:b-1:4',
+          {
+            watchId: 'w-1',
+            bookingId: 'b-1',
+            resourceId: 'r-1',
+            startsAt: '2026-11-12T18:00:00.000Z',
+            endsAt: '2026-11-12T19:00:00.000Z',
+          },
+        ],
+      ])
+    })
+
+    it("an order's row is unchanged: one per watch and order, no window", () => {
+      const { rows } = watchSlotFreeRows(freed, [watcher], now, 'o-1')
+      expect(rows.map((row) => [row.dedupeKey, row.payload])).toEqual([
+        ['watch_slot_free:w-1:order:o-1', { watchId: 'w-1', orderId: 'o-1' }],
+      ])
+    })
+
+    it("never tells the booker's own watch", () => {
+      const own = { ...watcher, customerProfileId: freed.bookerProfileId }
+      expect(watchSlotFreeRows(freed, [own], now)).toEqual({ rows: [], watchIds: [] })
+    })
   })
 
   it('watches a sold-out part of the day, and a second save changes the part in place (BKG-16)', async () => {

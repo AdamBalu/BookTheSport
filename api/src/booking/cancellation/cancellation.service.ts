@@ -14,12 +14,12 @@ import {
 } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { outboxRow } from '../../notifications/outbox'
 import { OrdersService, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { effectiveStatus } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { BookingCaller } from '../me/booking-caller.service'
-import { outboxRow } from '../outbox/outbox'
 import { cancellationFeeAt, FeeTier, feeTiersOf } from './cancellation-fee'
 
 /** Only a confirmed booking is cancelled by its customer online (design §5.3). */

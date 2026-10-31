@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — student-status
+Last updated: 2026-10-31 — notifications
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -93,7 +93,7 @@ erDiagram
     int lateCancelPeriodDays
     int lateCancelDepositMinor
     int maxCourtsAtOnce "default 4; 1–8"
-    int reminderLeadHours "default 24; pending: notifications"
+    int reminderLeadHours "0 = off, default 24"
     int creditExpiryMonths "nullable; pending: credit"
     bool creditPayoutAllowed "pending: credit"
     int anonymiseAfterMonths "default 36; pending: customer-data-gdpr"
@@ -148,6 +148,7 @@ erDiagram
     string phoneRaw "as entered or imported"
     Language language
     BookingPickMode preferredPickMode
+    bool reminderEmails "default true"
     bool trustedPayLater
     timestamptz bookingLimitLiftedAt
     uuid blockedByStaffId FK "nullable"
@@ -206,7 +207,11 @@ erDiagram
     Language language
     string dedupeKey UK "UK per centre"
     OutboxStatus status
-    jsonb payload "ids only, no PII"
+    int attempts
+    timestamptz claimedAt
+    timestamptz sentAt
+    NotificationOutcome outcome
+    jsonb payload "ids, instants and amounts, no PII"
     timestamptz sendAfter
   }
 ```
@@ -891,7 +896,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | PersonalDataAccess | `audit_personal_data_access` | Append-only log of staff and support views of a customer's personal data: card opens (once per actor and profile per 5 minutes), every support read with its grant; hover cards and booking panels of the reception calendar (hover_view, booking_view, coalesced like card opens); later exports and document downloads. | XC-16, CUS-5, CAL-2, XC-20, XC-25 |
 | CustomerDuplicateDismissal | `customer_duplicate_dismissal` | A pair of profiles staff marked as not duplicates, so the suggestion does not return. | CUS-4 |
 | AuditLogEntry | `audit_log_entry` | Append-only log of staff and platform actions on bookings, money, customers and settings, with old and new values. A null `centre_id` means a platform action (seen by platform admins only). | ADM-5, XC-26, XC-11 |
-| NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key makes sending exactly-once per event (for example one closure e-mail per booking). The payload holds ids only. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
+| NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key allows one row per event (for example one closure e-mail per booking); a crash can repeat a send, with the same `Message-ID`. The payload holds ids, instants and amounts only; the address and look are read at send time. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
 | Activity | `catalogue_activity` | A bookable sport. Holds the granularity (slot, min/max, offered lengths), the customer horizon and the pick modes; payment methods, pay-later, cancellation policy and desk-only flag arrive with their cards. Archived, never deleted. | RES-1, RES-4, BKG-14, BKG-3, BKG-5, PAS-1 |
 | Resource | `catalogue_resource` | A court or lane: attributes (surface, indoor, floodlights) and a yearly season as MMDD bounds that may wrap the year. Name unique among non-archived resources sharing an activity. Archived, never deleted. | RES-1, RES-3, RES-8 |
 | ResourceActivity | `catalogue_resource_activity` | Join table: which activities a resource serves (a multi-purpose court serves several). | RES-1 |
@@ -959,7 +964,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `ActorKind`: `customer`, `staff`, `platform_admin`, `system`, `import`
 - `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`, `booking_view`
 - `NotificationKind`: `booking_confirmed`, `booking_reminder`, `booking_cancelled`, `booking_moved`, `booking_expired`, `resource_closure`, `watch_slot_free`, `payment_receipt`, `refund_issued`, `credit_expiry_warning`, `student_status_expiry`, `membership_expiry`
-- `OutboxStatus`: `pending`, `sent`, `failed`
+- `OutboxStatus`: `pending`, `sending`, `sent`, `skipped`, `failed`
+- `NotificationOutcome`: `no_address`, `stale`, `too_late`, `rejected`, `retries_exhausted`, `no_source`
 - `BookingPickMode`: `calendar`, `time_slots`
 - `PaymentMethod`: `gateway`, `credit`, `pass`, `voucher`, `benefit_card`
 - `CourtSurface`: `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other`
@@ -1078,6 +1084,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 68. **Attendance is soft-deleted on undo**, with a partial unique among live rows. Why: who undid what stays visible (`updatedBy`), and a re-check-in writes a fresh row.
 69. **Self check-in uses paired device tokens** (`CheckInKiosk`), not a staff session on an unattended tablet or the customer's QR alone. Why: an unattended staff session exposes customer data; a QR-only public route would let anyone record attendance from home.
 70. **`CustomerGroupMembership.cardType` and `StudentCardType` are dropped**, closing the pending column of Choice 40. Alternative: store the card type at verification. Why: STU-1 needs only the status and its expiry, so XC-14's data minimisation leaves nothing the type would be stored for.
+71. **Sending is at-least-once with a stable `Message-ID`.** Alternative: at-most-once (mark before sending). Why: a lost confirmation hurts more than a rare duplicate.
+72. **Whether an e-mail is still true is decided at send time.** Alternative: cancel rows from every later cause. Why: no cause has to know about earlier rows, and retries cannot reorder facts.
+73. **Reminders are written by a sweep inside the lead window.** Alternative: a row at confirmation with a future `sendAfter`. Why: lead changes and moves need no maintenance.
+74. **The customer's reminder toggle is a profile column, not a `ConsentRecord`.** Why: a reminder is a service message; consent records are for what needs proof (GDPR-3).
 
 ## Notes for implementation
 

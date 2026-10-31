@@ -230,13 +230,45 @@ module.exports = {
       to: { path: '^src/(booking/(desk|calendar|me|availability)/|customer-desk/|pricing/)' },
     },
     {
+      name: 'notifications-core-generic',
+      comment:
+        'notifications design §8: the core imports no domain module; only its cron root wires the sources (ADR draft C).',
+      severity: 'error',
+      from: { path: '^src/notifications/(?!cron/notifications-cron\\.module\\.ts$)' },
+      to: { path: '^src/(booking|customer-desk|sales|pricing|catalogue)/' },
+    },
+    {
+      name: 'mail-layout-pure',
+      comment: 'notifications design §8: the layout, the escaping and the SMTP error classes are pure.',
+      severity: 'error',
+      from: { path: '^src/notifications/mail/(mail-layout|mail-html|smtp-error)\\.ts$' },
+      to: { path: '^(src/|generated|node_modules/@nestjs|node_modules/@prisma|node_modules/nodemailer)' },
+    },
+    {
+      name: 'nodemailer-only-in-smtp-sender',
+      comment: 'notifications design §7.2: SmtpMailSender is the only binding of the mail port (ADR draft B).',
+      severity: 'error',
+      from: { path: '^src/(?!notifications/mail/smtp-mail-sender\\.ts$)' },
+      to: { path: '^node_modules/nodemailer' },
+    },
+    {
+      name: 'booking-mail-rules-pure',
+      comment:
+        'notifications design §8: the truth rules and the copy read only the source port and the booking statuses.',
+      severity: 'error',
+      from: { path: '^src/booking/notifications/booking-mail-(rules|copy)\\.ts$' },
+      to: {
+        path: '^(src/(?!notifications/notification-source\\.port|booking/bookings/booking-status)|node_modules/@nestjs|node_modules/@prisma)',
+      },
+    },
+    {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|notifications/booking-mail\\.source)\\.ts$)',
       },
     },
     {

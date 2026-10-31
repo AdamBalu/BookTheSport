@@ -74,6 +74,18 @@ export interface MapTilesConfigData {
   timeoutMs: number
 }
 
+export interface MailConfigData {
+  host: string
+  port: number
+  secure: boolean
+  user: string | undefined
+  password: string | undefined
+  /** The platform's sending address, without a display name. */
+  from: string
+  /** Refuse a connection that does not upgrade to TLS: stage and production, unless already `secure`. */
+  requireTls: boolean
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -196,6 +208,19 @@ export class AppConfigService {
       urlTemplate: this.configService.getOrThrow<string>('MAP_TILE_URL_TEMPLATE'),
       userAgent: this.configService.getOrThrow<string>('MAP_TILE_USER_AGENT'),
       timeoutMs: this.configService.getOrThrow<number>('MAP_TILE_TIMEOUT_MS'),
+    }
+  }
+
+  get mail(): MailConfigData {
+    const secure = this.configService.getOrThrow<boolean>('SMTP_SECURE')
+    return {
+      host: this.configService.getOrThrow<string>('SMTP_HOST'),
+      port: this.configService.getOrThrow<number>('SMTP_PORT'),
+      secure,
+      user: this.configService.get<string>('SMTP_USER'),
+      password: this.configService.get<string>('SMTP_PASSWORD'),
+      from: this.configService.getOrThrow<string>('MAIL_FROM_ADDRESS'),
+      requireTls: !secure && ['stage', 'production'].includes(this.configService.getOrThrow<string>('ENV')),
     }
   }
 

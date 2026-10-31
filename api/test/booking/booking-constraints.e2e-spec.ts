@@ -417,6 +417,57 @@ describe('Booking constraints (customer-booking)', () => {
       )
     })
 
+    it('centre_settings_reminder_lead: 0-168, default 24', async () => {
+      const lead = (reminderLeadHours: number) => (tx: OwnerTx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data: { reminderLeadHours } })
+      await expectRejected(lead(-1), 'centre_settings_reminder_lead')
+      await expectRejected(lead(169), 'centre_settings_reminder_lead')
+      const stored = await inJih((tx) =>
+        tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH }, select: { reminderLeadHours: true } }),
+      )
+      expect(stored).toEqual({ reminderLeadHours: 24 })
+      await inJih(async (tx) => {
+        await lead(0)(tx)
+        await lead(168)(tx)
+        await lead(24)(tx)
+      })
+    })
+
+    it('notification_outbox_outcome: each status has exactly its own fields, attempts never negative', async () => {
+      const outcome = 'notification_outbox_outcome'
+      let n = 0
+      const row = (data: Partial<Prisma.NotificationOutboxUncheckedCreateInput>) => (tx: OwnerTx) =>
+        tx.notificationOutbox.create({
+          data: {
+            centreId: JIH,
+            recipientProfileId: CUSTOMER,
+            kind: 'booking_confirmed',
+            language: 'cs',
+            dedupeKey: `booking_confirmed:outcome-spec-${String(++n)}`,
+            payload: {},
+            sendAfter: at(1, 0),
+            ...data,
+          },
+        })
+      const instant = at(1, 1)
+      await expectRejected(row({ status: 'sent' }), outcome)
+      await expectRejected(row({ status: 'sent', sentAt: instant, outcome: 'stale' }), outcome)
+      await expectRejected(row({ status: 'skipped' }), outcome)
+      await expectRejected(row({ status: 'skipped', outcome: 'stale', sentAt: instant }), outcome)
+      await expectRejected(row({ status: 'failed' }), outcome)
+      await expectRejected(row({ status: 'failed', outcome: 'rejected', sentAt: instant }), outcome)
+      await expectRejected(row({ status: 'sending' }), outcome)
+      await expectRejected(row({ status: 'pending', outcome: 'stale' }), outcome)
+      await expectRejected(row({ attempts: -1 }), outcome)
+      await inJih(async (tx) => {
+        await row({})(tx)
+        await row({ status: 'sending', claimedAt: instant, attempts: 1 })(tx)
+        await row({ status: 'sent', sentAt: instant, claimedAt: instant, attempts: 1 })(tx)
+        await row({ status: 'skipped', outcome: 'no_address' })(tx)
+        await row({ status: 'failed', outcome: 'retries_exhausted', attempts: 5 })(tx)
+      })
+    })
+
     it('notification_outbox_centre_id_dedupe_key_key: one row per dedupe key and centre', async () => {
       const row = (tx: OwnerTx) =>
         tx.notificationOutbox.create({

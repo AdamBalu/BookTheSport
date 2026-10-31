@@ -10,9 +10,9 @@ import {
   Prisma,
 } from '../../../generated/prisma'
 import { fromLocalDate, localPartsOf } from '../../catalogue/availability/local-time'
+import { outboxRow } from '../../notifications/outbox'
 import { endedOrderWhere } from '../../sales/orders/orders.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
-import { outboxRow } from '../outbox/outbox'
 import { watchSlotFreeRows } from '../watches/watch-notify'
 
 const DAY_MINUTES = 1440
@@ -33,7 +33,7 @@ const HOLD_SELECT = {
 type HoldRow = Prisma.BookingGetPayload<{ select: typeof HOLD_SELECT }>
 
 /** What telling the watchers reads of a booking whose time became free. */
-type FreedRow = Pick<HoldRow, 'id' | 'centreId' | 'bookerProfileId' | 'resourceId' | 'startsAt' | 'endsAt'>
+type FreedRow = Pick<HoldRow, 'id' | 'centreId' | 'bookerProfileId' | 'resourceId' | 'startsAt' | 'endsAt' | 'version'>
 
 /** How one hold ends: why, by whom, and who is told. */
 export interface HoldEnd {
@@ -146,7 +146,7 @@ export class HoldExpiryService {
   /**
    * BKG-16: the live watches of other profiles on the freed time's day, for the activities its resource serves; the
    * cancellation calls it too (design §2.8), in its own transaction. An expired hold passes its `orderId`: one row per
-   * watch per order (design §18.4); a cancellation, none: one row per watch per booking.
+   * watch per order (design §18.4); a cancellation, none: one row per watch, booking and version.
    */
   async notifyWatchers(
     tx: TenantTx,

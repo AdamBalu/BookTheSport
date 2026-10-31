@@ -305,6 +305,7 @@ describe('MergeController', () => {
               language: 'cs',
               dedupeKey: `booking_confirmed:${key}`,
               status,
+              sentAt: status === OutboxStatus.sent ? new Date(AT) : null,
               payload: { bookingId: key },
               sendAfter: new Date(AT),
             },

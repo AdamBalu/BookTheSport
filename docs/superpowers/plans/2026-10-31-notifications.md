@@ -89,8 +89,18 @@ Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4
 
 ### Design decisions
 
+- T1: the watch key's version is a string in `dedupeIds` (`String(booking.version)`), as `booking_moved` does with its revision; `outboxRow` stays unchanged. A freed booking's `startsAt` and `endsAt` in the payload are ISO strings of the freed window. After an online confirm a booking's version is 1, so its first key ends in `:1`; a desk booking's ends in `:0`.
+- T1: `test/config/.env.test` points `SMTP_HOST` at `smtp.bookthesport.test`, which does not resolve, so a suite that forgets the fake sender fails instead of filling Mailpit. `SMTP_USER` and `SMTP_PASSWORD` treat an empty value as none, so `.example.env` can list them.
+
 ### Deviations
 
+- T1: `src/notifications/notification-source.port.ts` and `src/notifications/mail/mail-sender.port.ts` are **not shipped; T2 creates them verbatim from §7.1 and §7.2** with their first consumer. knip (unused file, unused exports) and depcruise `no-orphans` refuse a file nothing imports, and a spec written only to import them would game the gate (same call as customers T1's `config.ts`). `MailMessage` is undefined in §7.2, so T2 defines it.
+- T1: `nodemailer` and its types land with T2, `qrcode` and its types with T3, because knip fails on an unused dependency. **Each of those tasks changes `api/package.json` and `package-lock.json` and needs its own install**: a junctioned `node_modules` writes into the main checkout, which other agents share.
+- T1: the §7.3 lifecycle test (moved out, back, cancelled) is in `booking-move.e2e-spec.ts`, which has the move helpers, not `watches.e2e-spec.ts`. It asserts three rows, not §11's two, because each of the three steps frees a window in the watched evening: both moves here stay inside it. `watches.e2e-spec.ts` has the key and payload of both forms; `hold-expiry.e2e-spec.ts` already pins the order form.
+- T1: the mail config test is its own suite, `test/notifications/mail-config.e2e-spec.ts`. It validates `ConfigSchema` as boot does and reads `AppConfigService.mail`. The evidence ran on a throwaway database in the dev container, not the shared one, so other agents' trees keep working until the orchestrator migrates it.
+
 ### Tradeoffs
+
+- T1: a move that shrinks a booking inside its old window frees two parts with one `<version>`, so a watch overlapping both gets one row, for the first part only (`skipDuplicates`). T3's truth rule then judges only that part: if it was rebooked and the other is free, the row ends `stale`. Rare (a desk move to a shorter time in the middle of the old one), and adding the window to the key would depart from §7.3.
 
 ### Open questions

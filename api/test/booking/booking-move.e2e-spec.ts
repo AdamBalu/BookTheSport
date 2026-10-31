@@ -737,17 +737,61 @@ describe('ReceptionBookingsController', () => {
         await previewAndMove(shifted.bookingId, { resourceId: KURT_4, startsAt: jihAt(D, '16:30') }, 0)
         expect((await outbox(shifted.bookingId)).map((row) => row.dedupeKey)).toEqual([
           `booking_moved:${shifted.bookingId}:1`,
-          `watch_slot_free:${afternoon.id}:${shifted.bookingId}`,
+          `watch_slot_free:${afternoon.id}:${shifted.bookingId}:0`,
         ])
+        // The freed part, not the booking's new time.
+        expect((await outbox(shifted.bookingId))[1]?.payload).toEqual({
+          watchId: afternoon.id,
+          bookingId: shifted.bookingId,
+          resourceId: KURT_4,
+          startsAt: jihAt(D, '16:00').toISOString(),
+          endsAt: jihAt(D, '16:30').toISOString(),
+        })
         // To another court: the whole old window is free.
         const away = await booking(jihAt(D, '19:00'))
         await previewAndMove(away.bookingId, { resourceId: KURT_5, startsAt: jihAt(D, '20:00') }, 0)
         expect((await outbox(away.bookingId)).map((row) => row.dedupeKey)).toEqual([
           `booking_moved:${away.bookingId}:1`,
-          `watch_slot_free:${evening.id}:${away.bookingId}`,
+          `watch_slot_free:${evening.id}:${away.bookingId}:0`,
         ])
       } finally {
         await onJih((tx) => tx.bookingWatch.deleteMany({ where: { id: { in: [afternoon.id, evening.id] } } }))
+      }
+    })
+
+    it('tells a watcher again when a booking moved out and back is then cancelled (notifications design §7.3)', async () => {
+      const watch = await onJih((tx) =>
+        tx.bookingWatch.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: PEOPLE_IDS.evaSvobodova,
+            activityId: SQUASH,
+            date: fromLocalDate(D),
+            part: 'evening',
+          },
+        }),
+      )
+      try {
+        const { bookingId } = await booking(jihAt(D, '19:00'))
+        const out = await previewAndMove(bookingId, { resourceId: KURT_5, startsAt: jihAt(D, '19:00') }, 0)
+        expect(out.move.status).toBe(200)
+        const back = await previewAndMove(bookingId, { resourceId: KURT_4, startsAt: jihAt(D, '19:00') }, 1)
+        expect(back.move.status).toBe(200)
+        const cancelled = await request(app.getHttpServer())
+          .post(jihUrl(`${RECEPTION_BOOKINGS}/${bookingId}/${CANCEL_PATH}`))
+          .set(getAuthHeader('test-reception'))
+          .send({ expectedFeeMinor: 0, expectedVersion: 2 })
+        expect(cancelled.status).toBe(200)
+        const window = { startsAt: jihAt(D, '19:00').toISOString(), endsAt: jihAt(D, '20:00').toISOString() }
+        const base = { watchId: watch.id, bookingId, ...window }
+        const rows = (await outbox(bookingId)).filter((row) => row.kind === 'watch_slot_free')
+        expect(rows.map((row) => ({ key: row.dedupeKey, payload: row.payload }))).toEqual([
+          { key: `watch_slot_free:${watch.id}:${bookingId}:0`, payload: { ...base, resourceId: KURT_4 } },
+          { key: `watch_slot_free:${watch.id}:${bookingId}:1`, payload: { ...base, resourceId: KURT_5 } },
+          { key: `watch_slot_free:${watch.id}:${bookingId}:2`, payload: { ...base, resourceId: KURT_4 } },
+        ])
+      } finally {
+        await onJih((tx) => tx.bookingWatch.deleteMany({ where: { id: watch.id } }))
       }
     })
   })

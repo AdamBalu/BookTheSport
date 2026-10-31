@@ -627,9 +627,15 @@ describe('MyBookingsController — cancellation', () => {
     await cancel('test-customer', id, { expectedFeeMinor: 0 }).expect(200)
     expect(await outbox('watch_slot_free')).toEqual([
       {
-        dedupeKey: `watch_slot_free:${watches.other.id}:${id}`,
+        dedupeKey: `watch_slot_free:${watches.other.id}:${id}:1`,
         recipientProfileId: PEOPLE_IDS.jihWatch,
-        payload: { watchId: watches.other.id, bookingId: id },
+        payload: {
+          watchId: watches.other.id,
+          bookingId: id,
+          resourceId: expect.any(String) as string,
+          startsAt: expect.any(String) as string,
+          endsAt: expect.any(String) as string,
+        },
       },
     ])
     const notified = await onJih((tx) =>

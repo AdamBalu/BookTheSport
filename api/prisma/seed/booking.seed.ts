@@ -19,7 +19,6 @@ import {
   TimeUnit,
   WatchPart,
 } from '../../generated/prisma'
-import { outboxRow } from '../../src/booking/outbox/outbox'
 import { defaultBookingRows } from '../../src/booking/rules/default-booking-rules'
 import {
   addDays,
@@ -31,6 +30,7 @@ import {
   toLocalDate,
   weekdayOf,
 } from '../../src/catalogue/availability/local-time'
+import { outboxRow } from '../../src/notifications/outbox'
 import { roundHalfUp } from '../../src/pricing/engine/money'
 import { quote } from '../../src/pricing/engine/pricing.engine'
 import type { PricingConfig, PricingList, QuoteMembership } from '../../src/pricing/engine/pricing.types'

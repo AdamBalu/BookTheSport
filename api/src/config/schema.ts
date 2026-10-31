@@ -38,6 +38,14 @@ const MAP_TILE_URL_TEMPLATE = /^https?:\/\/(?=\S*\{z\})(?=\S*\{x\})(?=\S*\{y\})\
 /** keycloak/realm-export.json's dev secret of `bookthesport-api-admin`. */
 const DEV_ADMIN_CLIENT_SECRET = 'bookthesport-api-admin-dev-secret'
 
+/** Dev and test fall back to the local mail catcher; stage and production must name theirs. */
+const requiredWhenDeployed = (schema: Joi.Schema, devDefault: string | number) =>
+  schema.when('ENV', {
+    is: Joi.valid('stage', 'production'),
+    then: Joi.required(),
+    otherwise: Joi.optional().default(devDefault),
+  })
+
 /** A file store's directory: stage and production name an absolute one, dev and test default under `.data/`. */
 const storeDirectory = (devDefault: string) =>
   Joi.string()
@@ -171,4 +179,14 @@ export const ConfigSchema = Joi.object({
     }),
   // Per tile: a slow tile server never blocks saving the details for long (the map then stays as it was).
   MAP_TILE_TIMEOUT_MS: Joi.number().integer().positive().default(3_000),
+
+  // Notifications design §4: plain SMTP behind a port. The defaults are Mailpit, so an existing dev .env keeps booting.
+  SMTP_HOST: requiredWhenDeployed(Joi.string().trim().min(1), 'localhost'),
+  SMTP_PORT: requiredWhenDeployed(Joi.number().port(), 1025),
+  SMTP_SECURE: Joi.boolean().default(false),
+  // From the secret store (XC-18); an empty value in .env means none.
+  SMTP_USER: Joi.string().empty(''),
+  SMTP_PASSWORD: Joi.string().empty(''),
+  // The platform's one sending address; the centre's name is its display name (design §2.5).
+  MAIL_FROM_ADDRESS: requiredWhenDeployed(Joi.string().email({ tlds: false }), 'no-reply@bookthesport.test'),
 })

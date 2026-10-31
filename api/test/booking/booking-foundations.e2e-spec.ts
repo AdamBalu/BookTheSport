@@ -6,9 +6,9 @@ import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { outboxRow } from '../../src/booking/outbox/outbox'
 import { ErrorCodeEnum } from '../../src/common/dto/error.dto'
 import { AppException } from '../../src/common/exceptions/app.exception'
+import { outboxRow } from '../../src/notifications/outbox'
 import { Quote, QuoteLine, QuoteSlot } from '../../src/pricing/engine/pricing.types'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { linesFromQuote, OrderLineDraft, OrdersService } from '../../src/sales/orders/orders.service'
@@ -585,7 +585,7 @@ describe('Booking foundations (customer-booking T1)', () => {
         recipientProfileId: CUSTOMER,
         language: 'cs',
         kind: 'watch_slot_free',
-        dedupeIds: ['w-1', 'b-1'],
+        dedupeIds: ['w-1', 'b-1', '3'],
         payload: { watchId: 'w-1', bookingId: 'b-1' },
         sendAfter: NOW,
       })
@@ -594,7 +594,7 @@ describe('Booking foundations (customer-booking T1)', () => {
         recipientProfileId: CUSTOMER,
         kind: 'watch_slot_free',
         language: 'cs',
-        dedupeKey: 'watch_slot_free:w-1:b-1',
+        dedupeKey: 'watch_slot_free:w-1:b-1:3',
         payload: { watchId: 'w-1', bookingId: 'b-1' },
         sendAfter: NOW,
       } satisfies Prisma.NotificationOutboxCreateManyInput)

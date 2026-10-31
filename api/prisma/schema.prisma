@@ -455,6 +455,8 @@ model CustomerProfile {
   bookingLimitLiftedAt DateTime?                    @map("booking_limit_lifted_at") @db.Timestamptz(3)
   /// BKG-14: the account's remembered pick mode; null = the activity's default.
   preferredPickMode    BookingPickMode?             @map("preferred_pick_mode")
+  /// NOT-1, screen-account-profile: the customer's reminder toggle.
+  reminderEmails       Boolean                      @default(true) @map("reminder_emails")
   /// CUS-4: the live survivor this duplicate was merged into (chains flattened); set iff mergedAt.
   mergedIntoId         String?                      @map("merged_into_id") @db.Uuid
   mergedAt             DateTime?                    @map("merged_at") @db.Timestamptz(3)
@@ -1288,10 +1290,24 @@ enum NotificationKind {
 
 enum OutboxStatus {
   pending
+  sending
   sent
+  skipped
   failed
 
   @@map("outbox_status")
+}
+
+/// Why a row ended as `skipped` or `failed` (notifications design §2.1). Never a message from the mail server.
+enum NotificationOutcome {
+  no_address
+  stale
+  too_late
+  rejected
+  retries_exhausted
+  no_source
+
+  @@map("notification_outcome")
 }
 
 /// Tenant-scoped (ADR-0004): 1:1 with the centre, its current booking rules (customer-booking design §2.5). Live values,
@@ -1309,6 +1325,8 @@ model CentreSettings {
   /// CHK-0: the centre's check-in mode and the entrance tablet. Hand-SQL CHECK centre_settings_self_check_in: never with off.
   checkInMode            CheckInMode @default(when_needed) @map("check_in_mode")
   selfCheckInEnabled     Boolean     @default(false) @map("self_check_in_enabled")
+  /// NOT-1: hours before the start; 0 = no reminders. Hand-SQL CHECK centre_settings_reminder_lead.
+  reminderLeadHours      Int         @default(24) @map("reminder_lead_hours")
   centre                 Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
@@ -1650,19 +1668,24 @@ model CheckInKiosk {
 }
 
 /// Tenant-scoped (ADR-0004): an e-mail written in the same transaction as its cause, sent by the notifications worker
-/// (NOT-1–3). The dedupe key makes it exactly-once per event; the payload holds ids only.
+/// (NOT-1–3). The dedupe key allows one row per event; a crash can repeat a send, with the same Message-ID. The payload
+/// holds ids, instants and amounts only. Hand-SQL CHECK notification_outbox_outcome.
 model NotificationOutbox {
-  id                 String           @id @default(uuid(7)) @db.Uuid
-  centreId           String           @map("centre_id") @db.Uuid
-  recipientProfileId String           @map("recipient_profile_id") @db.Uuid
+  id                 String               @id @default(uuid(7)) @db.Uuid
+  centreId           String               @map("centre_id") @db.Uuid
+  recipientProfileId String               @map("recipient_profile_id") @db.Uuid
   kind               NotificationKind
   language           Language
-  dedupeKey          String           @map("dedupe_key")
-  status             OutboxStatus     @default(pending)
+  dedupeKey          String               @map("dedupe_key")
+  status             OutboxStatus         @default(pending)
   payload            Json
-  sendAfter          DateTime         @map("send_after") @db.Timestamptz(3)
-  centre             Centre           @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  recipient          CustomerProfile  @relation(fields: [centreId, recipientProfileId], references: [centreId, id], onDelete: Restrict)
+  sendAfter          DateTime             @map("send_after") @db.Timestamptz(3)
+  attempts           Int                  @default(0)
+  claimedAt          DateTime?            @map("claimed_at") @db.Timestamptz(3)
+  sentAt             DateTime?            @map("sent_at") @db.Timestamptz(3)
+  outcome            NotificationOutcome?
+  centre             Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  recipient          CustomerProfile      @relation(fields: [centreId, recipientProfileId], references: [centreId, id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1671,6 +1694,7 @@ model NotificationOutbox {
 
   @@unique([centreId, id])
   @@unique([centreId, dedupeKey])
-  @@index([status, sendAfter])
+  // The worker always reads one centre under RLS.
+  @@index([centreId, status, sendAfter])
   @@map("notification_outbox")
 }

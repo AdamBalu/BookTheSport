@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common'
 
 import { BookingOrigin, BookingStatus, NotificationKind, Prisma } from '../../../generated/prisma'
 import { ClosureImpact, ClosureWindow, SavedClosure } from '../../catalogue/closures/closure-impact.port'
+import { outboxRow } from '../../notifications/outbox'
 import type { TenantTx } from '../../sales/settlement/settlement.port'
-import { outboxRow } from '../outbox/outbox'
 
 /** The statuses that are not affected by a closure (the port's contract): over, or never taking place. */
 const UNAFFECTED: readonly BookingStatus[] = [

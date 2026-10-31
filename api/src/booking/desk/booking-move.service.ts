@@ -9,6 +9,7 @@ import { InstantRange } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { outboxRow } from '../../notifications/outbox'
 import { Quote } from '../../pricing/engine/pricing.types'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
@@ -28,7 +29,6 @@ import { effectiveStatus, ENDED_STATUSES } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { CancellationService } from '../cancellation/cancellation.service'
 import { MyBookingsMapper } from '../me/my-bookings.mapper'
-import { outboxRow } from '../outbox/outbox'
 import { MoveBookingDto, MovePreviewDto, MoveTargetDto } from './booking-move.dto'
 import { bookingChangedNow, readLockedBooking } from './booking-version'
 import { DeskBookingsService } from './desk-bookings.service'
@@ -364,7 +364,7 @@ export class BookingMoveService {
 
   /**
    * BKG-16: the watchers of the time the move freed, the old window minus the new one on the same court, as a
-   * cancellation tells them (`HoldExpiryService.notifyWatchers`, one row per watch and booking). Time already over is
+   * cancellation tells them (`HoldExpiryService.notifyWatchers`, one row per watch, booking and version). Time already over is
    * not offered.
    */
   private async notifyFreed(tx: TenantTx, row: MoveRow, target: MovePlan['window'], now: Date): Promise<void> {
@@ -378,6 +378,7 @@ export class BookingMoveService {
           centreId: row.centreId,
           bookerProfileId: row.bookerProfileId,
           resourceId: row.resourceId,
+          version: row.version,
           ...range,
         },
         this.centre().timezone,
