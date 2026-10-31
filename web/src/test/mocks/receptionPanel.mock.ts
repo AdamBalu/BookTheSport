@@ -56,6 +56,7 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
   ],
   totalMinor: 37000,
   payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 37000 },
+  benefit: null,
   customerDebtMinor: 18500,
   actions: {
     move: { allowed: true, reason: null },

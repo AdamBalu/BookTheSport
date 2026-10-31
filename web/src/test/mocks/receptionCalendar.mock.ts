@@ -71,6 +71,7 @@ export const block = (
   attention: null,
   checkedIn: false,
   holdExpiresAt: null,
+  benefitMark: null,
   payment: { state: 'paid', outstandingMinor: 0 },
   ...extra,
 })
@@ -164,7 +165,15 @@ export const hoverSummary = (extra: Partial<BookingHoverDto> = {}): BookingHover
     booking: { date: TODAY, startMinute: 960, endMinute: 1020, resourceName: 'Kurt 1', activityName: 'Squash' },
     status: 'confirmed_paid',
     holdExpiresAt: null,
-    payment: { state: 'paid', totalMinor: 37000, settledMinor: 37000, outstandingMinor: 0, payLater: false },
+    payment: {
+      state: 'paid',
+      totalMinor: 37000,
+      settledMinor: 37000,
+      paidMinor: 37000,
+      outstandingMinor: 0,
+      payLater: false,
+    },
+    benefit: null,
     debtMinor: 15000,
     standing: null,
     notes: [

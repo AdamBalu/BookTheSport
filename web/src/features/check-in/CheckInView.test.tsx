@@ -38,7 +38,7 @@ vi.mock('qr-scanner', async () => {
 })
 
 const NOW = '2026-10-31T16:50:00.000Z'
-const NO_GROUP = { groupId: null, groupName: null, date: null, membershipId: null }
+const NO_GROUP = { groupId: null, groupName: null, date: null, membershipId: null, providerName: null, cards: null }
 
 const SearchProbe = () => <p data-testid="search">{useLocation().search}</p>
 

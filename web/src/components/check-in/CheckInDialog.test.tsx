@@ -25,6 +25,8 @@ const documentReason = (kind: 'document_expired' | 'document_unverified') => ({
   groupName: 'Students',
   date: '2026-09-30',
   membershipId: MEMBERSHIP_ID,
+  providerName: null,
+  cards: null,
 })
 
 describe('the check-in dialog', () => {

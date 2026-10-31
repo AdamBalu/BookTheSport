@@ -72,6 +72,7 @@ const booking = (resource: number, startMinute: number, endMinute: number): Cale
   attention: null,
   checkedIn: false,
   holdExpiresAt: null,
+  benefitMark: null,
   payment: { state: 'paid', outstandingMinor: 0 },
 })
 
