@@ -13,8 +13,8 @@ import type { ReceptionBookingDto, StaffCancelPreviewDto } from 'src/api/model'
 
 type Preview = { refundMinor: number; refundAllowed: boolean }
 
-// A refund this viewer may not make: the action is refused before it is confirmed (G-R19, G-R22).
-export const refundLocked = (preview: Preview) => preview.refundMinor > 0 && !preview.refundAllowed
+// A refund this viewer may not make: the row says so, its dialog says why (G-P3).
+const refundLocked = (preview: Preview) => preview.refundMinor > 0 && !preview.refundAllowed
 
 const DOT = ' · '
 const CHECK_IN_OPENS_BEFORE_MS = 60 * 60 * 1000

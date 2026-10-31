@@ -5,12 +5,14 @@ import { useReceptionBookingsNoShow } from 'src/api/endpoints/reception-bookings
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
+import { RefundFields } from 'src/components/payment/RefundFields'
+import { useRefundChoice } from 'src/components/payment/useRefundChoice'
 
 import { BookingLine, FeeRows, StrikeBox, WarnNote } from './FeeDialogParts'
 import { useFeeWrite } from './useFeeWrite'
 import { usePanelCopy } from './usePanelCopy'
 
-import type { ReceptionBookingDto } from 'src/api/model'
+import type { ReceptionBookingDto, RefundChoiceDto } from 'src/api/model'
 
 type NoShowDialogProps = {
   open: boolean
@@ -29,11 +31,34 @@ export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWri
   const money = useMoney()
   const copy = usePanelCopy()
   const mutation = useReceptionBookingsNoShow()
-  const write = useFeeWrite({ bookingId: booking.id, onChanged, onClose, onWritten })
   const { noShow } = booking.actions
+  const choice = useRefundChoice({
+    target: noShow.refundTarget,
+    creditAllowed: noShow.refundCreditAllowed,
+    closure: false,
+  })
+  const write = useFeeWrite({
+    bookingId: booking.id,
+    onChanged,
+    onClose: () => {
+      choice.reset()
+      onClose()
+    },
+    onWritten,
+  })
   const free = noShow.feeMinor === 0
   const settled = booking.payment.settledMinor
-  const locked = write.refused || (noShow.refundMinor > 0 && !noShow.refundAllowed)
+  const refunds = noShow.refundMinor > 0
+  const locked = write.refused !== null || (refunds && !noShow.refundAllowed)
+  const send = (refund?: RefundChoiceDto) => {
+    mutation.mutate(
+      {
+        bookingId: booking.id,
+        data: { expectedFeeMinor: noShow.feeMinor, expectedVersion: booking.version, ...(refund && { refund }) },
+      },
+      { onSuccess: write.onSuccess, onError: write.onError },
+    )
+  }
   return (
     <AppDialog
       open={open}
@@ -41,22 +66,20 @@ export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWri
       title={t('receptionBooking.noShow.title')}
       onSubmit={(event) => {
         event.preventDefault()
-        mutation.mutate(
-          {
-            bookingId: booking.id,
-            data: { expectedFeeMinor: noShow.feeMinor, expectedVersion: booking.version },
-          },
-          { onSuccess: write.onSuccess, onError: write.onError },
-        )
+        if (refunds) choice.confirm(send)
+        else send()
       }}
       submitLabel={t('receptionBooking.noShow.title')}
       doneLabel={t('receptionBooking.noShow.done')}
       done={write.beat.done}
       submitting={mutation.isPending}
-      submitDisabled={reading || locked}
+      submitDisabled={reading}
+      noSubmit={locked}
       closeDisabled={mutation.isPending || write.beat.done}
       cancelLabel={t('receptionBooking.action.back')}
       width={mockupTokens.receptionCalendar.dialogWidth}
+      danger={refunds}
+      sheetOnPhone
     >
       <BookingLine booking={booking} />
       <FeeRows
@@ -82,8 +105,26 @@ export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWri
         </Typography>
       )}
       <StrikeBox strike={noShow.strike} free={free} />
-      {locked && (
-        <WarnNote>{t('receptionBooking.noShow.refundLocked', { amount: money(noShow.refundMinor) })}</WarnNote>
+      {locked ? (
+        <WarnNote>
+          {t(
+            write.refused === 'unavailable'
+              ? 'receptionBooking.refundUnavailable'
+              : 'receptionBooking.noShow.refundLocked',
+            {
+              amount: money(noShow.refundMinor),
+            },
+          )}
+        </WarnNote>
+      ) : (
+        refunds && (
+          <RefundFields
+            amountMinor={noShow.refundMinor}
+            split={noShow.refundSplit}
+            creditAllowed={noShow.refundCreditAllowed}
+            choice={choice}
+          />
+        )
       )}
     </AppDialog>
   )

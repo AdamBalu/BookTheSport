@@ -1,14 +1,16 @@
-import { refundLocked, type usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
-import { ArrowRightIcon, CheckIcon } from 'src/components/icons/icons'
+import { leftToPay } from 'src/components/booking-fees/benefitState'
+import { ArrowRightIcon, CashIcon, CheckIcon } from 'src/components/icons/icons'
 
 import type { TFunction } from 'i18next'
 import type { ReceptionBookingDto } from 'src/api/model'
+import type { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 
 type PanelCopy = ReturnType<typeof usePanelCopy>
 
 // What the panel can do with what its actions open.
 export type ActionHandlers = {
   checkIn: () => void
+  takePayment: () => void
   undoCheckIn: () => void
   move: () => void
   noShow: () => void
@@ -33,7 +35,14 @@ export const actionable = ({ actions: { move } }: ReceptionBookingDto) =>
 
 const checkedIn = ({ status }: ReceptionBookingDto) => status === 'checked_in'
 
-// §7.3: the panel's actions in order. Payments adds "Přijmout platbu", benefit-cards "Ověřit karty". A checked-in booking
+// Anything this booking or its customer owes at the desk; a hold is paid through its own checkout (§2.5).
+const owes = ({ status, origin, benefit, payment, customerDebtMinor }: ReceptionBookingDto) =>
+  origin !== 'imported_history' &&
+  status !== 'held' &&
+  status !== 'expired' &&
+  (leftToPay(status, benefit, payment.outstandingMinor) > 0 || customerDebtMinor > 0)
+
+// §7.3: the panel's actions in order. Benefit-cards adds "Ověřit karty". A checked-in booking
 // keeps its locked rows, each saying why (G-K14); a closed one can still be marked as a no-show (check-in §2.5).
 export const bookingActions: readonly BookingAction[] = [
   {
@@ -48,6 +57,16 @@ export const bookingActions: readonly BookingAction[] = [
     }),
     onSelect: (handlers) => {
       handlers.checkIn()
+    },
+  },
+  {
+    key: 'takePayment',
+    variant: 'secondary',
+    icon: CashIcon,
+    visible: owes,
+    view: (_booking, _copy, t) => ({ label: t('takePayment.title'), caption: null, disabled: false }),
+    onSelect: (handlers) => {
+      handlers.takePayment()
     },
   },
   {
@@ -84,7 +103,7 @@ export const bookingActions: readonly BookingAction[] = [
     view: (booking, copy, t) => ({
       label: t('receptionBooking.noShow.title'),
       caption: copy.noShowCaption(booking),
-      disabled: !booking.actions.noShow.allowed || refundLocked(booking.actions.noShow),
+      disabled: !booking.actions.noShow.allowed,
     }),
     onSelect: (handlers) => {
       handlers.noShow()
@@ -98,7 +117,7 @@ export const bookingActions: readonly BookingAction[] = [
     view: (booking, copy, t) => ({
       label: t('receptionBooking.cancel.title'),
       caption: copy.cancelCaption(booking),
-      disabled: !booking.actions.cancel.allowed || refundLocked(booking.actions.cancel),
+      disabled: !booking.actions.cancel.allowed,
     }),
     onSelect: (handlers) => {
       handlers.cancel()

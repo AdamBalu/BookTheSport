@@ -256,52 +256,63 @@ test.describe('QE bookings', () => {
     ).toBe('0')
   })
 
-  test('a paid booking: reception is refused, the Refund permission gets REFUND_UNAVAILABLE, nothing changes (§1.1)', async ({
+  test('a paid booking: reception is refused, the Refund permission refunds with a reason (G-P3)', async ({
     page,
     request,
   }) => {
     const client = await centreClient(request, RECEPTION)
     const refund = await centreClient(request, REFUND_RECEPTION)
     const quiet = await quietWeekday(client, 33)
-    const booking = await deskBook(client, { day: quiet, minute: H(9), courts: [squash(3)] })
-    walkIns.push(booking.customer.id)
-    markPaid(booking.id)
-    try {
-      const paid = await panelOf(client, booking.id)
-      expect(paid.actions.cancel).toMatchObject({ refundMinor: 30_000, refundAllowed: false, allowed: true })
-      const body = { expectedFeeMinor: 0, expectedVersion: paid.version }
-      await expectApiError(
-        await client.send('POST', `/reception/bookings/${booking.id}/cancel`, body),
-        403,
-        'FORBIDDEN',
-      )
-      await expectApiError(
-        await refund.send('POST', `/reception/bookings/${booking.id}/cancel`, body),
-        409,
-        'REFUND_UNAVAILABLE',
-      )
-      expect((await panelOf(client, booking.id)).status, 'rolled back').toBe('confirmed_paid')
+    const booking = await book(client, { day: quiet, minute: H(9), courts: [squash(3)] })
+    const due = await client.json<{ items: { duePartId: string; bookingId: string; outstandingMinor: number }[] }>(
+      'GET',
+      `/reception/payments/due?bookingId=${booking.id}`,
+      200,
+    )
+    const items = due.items
+      .filter((item) => item.bookingId === booking.id)
+      .map(({ duePartId, bookingId, outstandingMinor }) => ({ duePartId, bookingId, amountMinor: outstandingMinor }))
+    await client.json('POST', '/reception/payments', 201, {
+      clientRequestId: crypto.randomUUID(),
+      items,
+      tenders: [{ tender: 'cash', amountMinor: 30_000 }],
+    })
 
-      // Reception sees it locked with why; the permission holder is told after the api refused.
-      const shown = await openPanel(page, RECEPTION, quiet, booking)
-      await expect(shown.getByText('Zaplaceno').first()).toBeVisible()
-      await expect(lockedRow(shown, 'Zrušit rezervaci')).toContainText('vrácení 300 Kč zatím nelze')
+    const paid = await panelOf(client, booking.id)
+    expect(paid.actions.cancel).toMatchObject({ refundMinor: 30_000, refundAllowed: false, allowed: true })
+    const body = { expectedFeeMinor: 0, expectedVersion: paid.version }
+    await expectApiError(await client.send('POST', `/reception/bookings/${booking.id}/cancel`, body), 403, 'FORBIDDEN')
+    await expectApiError(
+      await refund.send('POST', `/reception/bookings/${booking.id}/cancel`, body),
+      400,
+      'REFUND_REASON_REQUIRED',
+    )
 
-      const holder = await (
-        await page.context().browser()?.newContext({ locale: 'cs-CZ', timezoneId: 'Europe/Prague' })
-      )?.newPage()
-      if (!holder) throw new Error('A second browser context')
-      const shownThere = await openPanel(holder, REFUND_RECEPTION, quiet, booking)
-      await actionRow(shownThere, 'Zrušit rezervaci').click()
-      const dialog = holder.getByRole('dialog', { name: 'Zrušit rezervaci' })
-      await dialog.getByRole('button', { name: 'Zrušit rezervaci' }).click()
-      await expect(dialog.getByText(/Vracet peníze aplikace zatím neumí/)).toBeVisible()
-      await expect(dialog.getByRole('button', { name: 'Zrušit rezervaci' })).toBeDisabled()
-      await holder.context().close()
-    } finally {
-      // Settled for good in the interim settlement, so a status closes it rather than the api.
-      setStatus(booking.id, 'cancelled')
-    }
+    // Reception reads who may do it, and its dialog has no way to confirm.
+    const shown = await openPanel(page, RECEPTION, quiet, booking)
+    await expect(actionRow(shown, 'Zrušit rezervaci')).toContainText('vrácení 300 Kč jen s oprávněním Refundace')
+    await actionRow(shown, 'Zrušit rezervaci').click()
+    const refused = page.getByRole('dialog', { name: 'Zrušit rezervaci' })
+    await expect(refused.getByText(/oprávněním Refundace/)).toBeVisible()
+    await expect(refused.getByRole('button', { name: 'Zrušit rezervaci' })).toHaveCount(0)
+
+    const holder = await (
+      await page.context().browser()?.newContext({ locale: 'cs-CZ', timezoneId: 'Europe/Prague' })
+    )?.newPage()
+    if (!holder) throw new Error('A second browser context')
+    const shownThere = await openPanel(holder, REFUND_RECEPTION, quiet, booking)
+    await actionRow(shownThere, 'Zrušit rezervaci').click()
+    const dialog = holder.getByRole('dialog', { name: 'Zrušit rezervaci' })
+    await dialog.getByRole('radio', { name: 'Na původní platbu' }).click()
+    await expect(dialog.getByText('300 Kč hotově')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Zrušit rezervaci' }).click()
+    await expect(dialog.getByText('Vyberte důvod vrácení.')).toBeVisible()
+    await dialog.getByRole('button', { name: /Důvod/ }).click()
+    await holder.getByRole('option', { name: 'Žádost zákazníka' }).click()
+    await dialog.getByRole('button', { name: 'Zrušit rezervaci' }).click()
+    await expect(dialog).toBeHidden()
+    expect((await panelOf(client, booking.id)).status).toBe('cancelled')
+    await holder.context().close()
   })
 
   test('a paid no-show: the 100 % fee comes from the payment, no debt, nothing to return (BKG-9, G-R21)', async ({

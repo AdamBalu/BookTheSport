@@ -9,11 +9,13 @@ import { AppDialog } from 'src/components/AppDialog'
 import { BookingLine, FeeRows, StrikeBox, WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { useFeeWrite } from 'src/components/booking-fees/useFeeWrite'
 import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
+import { RefundFields } from 'src/components/payment/RefundFields'
+import { useRefundChoice } from 'src/components/payment/useRefundChoice'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 
 import { WaiveRow } from './BookingPanel.styles'
 
-import type { ReceptionBookingDto } from 'src/api/model'
+import type { ReceptionBookingDto, RefundChoiceDto } from 'src/api/model'
 
 type CancelDialogProps = {
   open: boolean
@@ -24,27 +26,47 @@ type CancelDialogProps = {
   onClose: () => void
 }
 
-// G-R22: the fee before acting and what becomes of it; free under a closure or outside the hours; a centre admin can
-// waive the fee, which drops the strike too; a cancel that would return money is refused here in v1.
+// G-R22, G-P3: the fee before acting and what becomes of it; free under a closure or outside the hours; a centre admin
+// can waive the fee, which drops the strike too; money going back asks where and why, or is refused without permission.
 export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: CancelDialogProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const copy = usePanelCopy()
   const mutation = useReceptionBookingsCancel()
   const [waive, setWaive] = useState(false)
+  const { cancel } = booking.actions
+  const choice = useRefundChoice({
+    target: cancel.refundTarget,
+    creditAllowed: cancel.refundCreditAllowed,
+    closure: cancel.free !== null,
+  })
   const write = useFeeWrite({
     bookingId: booking.id,
     onChanged,
     onClose: () => {
       setWaive(false)
+      choice.reset()
       onClose()
     },
   })
-  const { cancel } = booking.actions
   const settled = booking.payment.settledMinor
   const waived = waive && cancel.waivable
   const refund = waived ? settled : cancel.refundMinor
-  const locked = write.refused || (refund > 0 && !cancel.refundAllowed)
+  const locked = write.refused !== null || (refund > 0 && !cancel.refundAllowed)
+  const send = (refundChoice?: RefundChoiceDto) => {
+    mutation.mutate(
+      {
+        bookingId: booking.id,
+        data: {
+          expectedFeeMinor: cancel.feeMinor,
+          expectedVersion: booking.version,
+          ...(waived && { waiveFee: true }),
+          ...(refundChoice && { refund: refundChoice }),
+        },
+      },
+      { onSuccess: write.onSuccess, onError: write.onError },
+    )
+  }
   return (
     <AppDialog
       open={open}
@@ -52,27 +74,20 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
       title={t('receptionBooking.cancel.title')}
       onSubmit={(event) => {
         event.preventDefault()
-        mutation.mutate(
-          {
-            bookingId: booking.id,
-            data: {
-              expectedFeeMinor: cancel.feeMinor,
-              expectedVersion: booking.version,
-              ...(waived && { waiveFee: true }),
-            },
-          },
-          { onSuccess: write.onSuccess, onError: write.onError },
-        )
+        if (refund > 0) choice.confirm(send)
+        else send()
       }}
       submitLabel={t('receptionBooking.cancel.title')}
       doneLabel={t('receptionBooking.cancel.done')}
       done={write.beat.done}
       submitting={mutation.isPending}
-      submitDisabled={reading || locked}
+      submitDisabled={reading}
+      noSubmit={locked}
       closeDisabled={mutation.isPending || write.beat.done}
       cancelLabel={t('receptionBooking.action.back')}
       width={mockupTokens.receptionCalendar.dialogWidth}
       danger
+      sheetOnPhone
     >
       <BookingLine booking={booking} />
       <FeeRows
@@ -124,7 +139,27 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
           />
         </WaiveRow>
       )}
-      {locked && <WarnNote>{t('receptionBooking.cancel.refundLocked', { amount: money(refund) })}</WarnNote>}
+      {locked ? (
+        <WarnNote>
+          {t(
+            write.refused === 'unavailable'
+              ? 'receptionBooking.refundUnavailable'
+              : 'receptionBooking.cancel.refundLocked',
+            {
+              amount: money(refund),
+            },
+          )}
+        </WarnNote>
+      ) : (
+        refund > 0 && (
+          <RefundFields
+            amountMinor={refund}
+            split={waived ? null : cancel.refundSplit}
+            creditAllowed={cancel.refundCreditAllowed}
+            choice={choice}
+          />
+        )
+      )}
     </AppDialog>
   )
 }

@@ -23,6 +23,9 @@ export const Header = styled('div')(({ theme }) => ({
   margin: theme.spacing(-3, -3, 0, 0),
 }))
 
+// Mockup .dialog > .row > .cap: at the end of the header, before the close button.
+export const HeaderNote = styled('div')({ marginLeft: 'auto', minWidth: 0, whiteSpace: 'nowrap' })
+
 // The title with the icon a dialog may lead with (mockup .dialog > .row > .ti).
 export const TitleRow = styled('div')(({ theme }) => ({
   display: 'flex',

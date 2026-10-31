@@ -1,0 +1,27 @@
+import { useQueryClient } from '@tanstack/react-query'
+
+import {
+  getDailyPaymentsGetQueryKey,
+  getDeskPaymentsGetDueQueryKey,
+  getDeskPaymentsGetOpenItemsQueryKey,
+} from 'src/api/endpoints/payments/payments'
+import { useDeskBookingRefresh } from 'src/components/booking-fees/useDeskBookingRefresh'
+import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
+
+// Money recorded: what is due, the day's payments, every panel it paid or was opened from, the calendar and the customer.
+export const useTakePaymentRefresh = () => {
+  const queryClient = useQueryClient()
+  const { reload } = usePanelRefresh()
+  const refresh = useDeskBookingRefresh()
+  return (bookingIds: readonly string[], customerId: string | null) => {
+    for (const queryKey of [
+      getDeskPaymentsGetDueQueryKey(),
+      getDeskPaymentsGetOpenItemsQueryKey(),
+      getDailyPaymentsGetQueryKey(),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey })
+    }
+    for (const bookingId of new Set(bookingIds)) reload(bookingId)
+    refresh(customerId)
+  }
+}

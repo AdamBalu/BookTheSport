@@ -5,7 +5,7 @@ import type { CheckInReasonDto, CheckInReasonKind } from 'src/api/model'
 
 export type ReasonCopy = { t: TFunction; money: (minor: number) => string; date: (day: string) => string }
 
-export type ReasonAction = 'verify' | 'revoke'
+export type ReasonAction = 'verify' | 'revoke' | 'pay'
 
 export type ReasonRowView = {
   key: string
@@ -18,6 +18,7 @@ export type ReasonRowView = {
   actions: readonly ReasonAction[]
 }
 
+const PAY: readonly ReasonAction[] = ['pay']
 const VERIFY_ONLY: readonly ReasonAction[] = ['verify']
 const VERIFY_OR_REVOKE: readonly ReasonAction[] = ['verify', 'revoke']
 
@@ -32,8 +33,8 @@ const documentRow = (reason: CheckInReasonDto, title: string, copy: ReasonCopy) 
   actions: reason.membershipId === null ? VERIFY_ONLY : VERIFY_OR_REVOKE,
 })
 
-// §7.4: how each desk reason reads and what it offers, in the order they are listed. A later card adds its action here:
-// payments "Přijmout" on unpaid and debt. verify_benefit is BenefitCardsBlock, drawn from the view's cards, so no row.
+// §7.4: how each desk reason reads and what it offers, in the order they are listed. verify_benefit is BenefitCardsBlock,
+// drawn from the view's cards, so no row.
 const renderers: Partial<Record<CheckInReasonKind, (reason: CheckInReasonDto, copy: ReasonCopy) => ReasonRowView>> = {
   unpaid: (reason, { t, money }) => ({
     key: reason.kind,
@@ -41,7 +42,7 @@ const renderers: Partial<Record<CheckInReasonKind, (reason: CheckInReasonDto, co
     icon: CashIcon,
     title: t('checkIn.reason.unpaid', { amount: money(reason.amountMinor ?? 0) }),
     caption: null,
-    actions: [],
+    actions: PAY,
   }),
   debt: (reason, { t, money }) => ({
     key: reason.kind,
@@ -49,7 +50,7 @@ const renderers: Partial<Record<CheckInReasonKind, (reason: CheckInReasonDto, co
     icon: CashIcon,
     title: t('checkIn.reason.debt', { amount: money(reason.amountMinor ?? 0) }),
     caption: null,
-    actions: [],
+    actions: PAY,
   }),
   document_expired: (reason, copy) =>
     documentRow(

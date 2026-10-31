@@ -73,9 +73,9 @@ test('unpaid: the row names this booking\'s amount and "Odbavit" still checks in
   await odbavit(page).click()
   await expect(page.getByText(/^Odbaveno \d/)).toBeVisible()
   expect(statusOf(K.k3)).toBe('checked_in')
-  // The reason stays on the result after the check-in, and nothing took a payment.
+  // The reason stays on the result after the check-in, and the desk can still take the money from it.
   await expect(page.getByText(/^Nezaplaceno /)).toBeVisible()
-  await expect(page.getByRole('button', { name: /Přijmout/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Přijmout', exact: true }).first()).toBeVisible()
 })
 
 test("debt: the booker's older fee is its own row, beside a valid document (CHK-2, D2, G-K6)", async ({

@@ -8,6 +8,7 @@ import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { block, calendarHandlers, court, dayOf } from 'src/test/mocks/receptionCalendar.mock'
 import { CUSTOMER_ID, panelBooking, panelHandlers, startedNoShow, strike } from 'src/test/mocks/receptionPanel.mock'
 import { failure } from 'src/test/mocks/respond'
+import { bookingItem, deskDue, takePaymentHandlers } from 'src/test/mocks/takePayment.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
@@ -276,7 +277,31 @@ describe('the booking panel', () => {
     })
   })
 
-  it('locks an action that would return money, and says why (G-R19, G-R22)', async () => {
+  it('offers "Take payment" while something is owed, opened on this booking (G-P3)', async () => {
+    const seen = { previews: [], records: [], dueQueries: [] as string[] }
+    server.use(...takePaymentHandlers({ due: () => deskDue([bookingItem]), seen }))
+    open(() => panelBooking(ID))
+    const inPanel = await panel()
+
+    await userEvent.setup().click(await inPanel.findByRole('button', { name: 'Take payment' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Take payment' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(seen.dueQueries).toEqual([`?bookingId=${ID}`])
+    })
+  })
+
+  it('offers no "Take payment" on a paid booking of a customer who owes nothing', async () => {
+    open(() =>
+      panelBooking(ID, { payment: { state: 'paid', settledMinor: 30000, outstandingMinor: 0 }, customerDebtMinor: 0 }),
+    )
+    const inPanel = await panel()
+
+    expect(await inPanel.findByText('Tomáš Dvořák')).toBeInTheDocument()
+    expect(inPanel.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument()
+  })
+
+  it('names a refund this viewer may not make, and its dialog says why (G-P3)', async () => {
     const paid = panelBooking(ID, { payment: { state: 'paid', settledMinor: 30000, outstandingMinor: 0 } })
     open(() => ({
       ...paid,
@@ -284,9 +309,11 @@ describe('the booking panel', () => {
     }))
     const inPanel = await panel()
 
-    const locked = await inPanel.findByText(/returning CZK 300 is not possible yet/)
-    expect(locked.closest('[aria-disabled]')).toBeInTheDocument()
-    expect(inPanel.queryByRole('button', { name: /Cancel booking/ })).not.toBeInTheDocument()
+    expect(await inPanel.findByText(/returning CZK 300 needs the Refunds permission/)).toBeInTheDocument()
+    await userEvent.setup().click(inPanel.getByRole('button', { name: /Cancel booking/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Cancel booking' }))
+    expect(dialog.getByText(/someone with the Refunds permission/)).toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 })
 
@@ -498,9 +525,12 @@ describe('cancelling at the desk', () => {
 
     await user.click(await action(/Cancel booking/))
     const dialog = within(await screen.findByRole('dialog', { name: 'Cancel booking' }))
-    await user.click(dialog.getByRole('button', { name: 'Cancel booking' }))
+    Element.prototype.scrollIntoView = vi.fn()
+    await user.click(dialog.getByRole('button', { name: /Reason/ }))
+    await user.click(await screen.findByRole('option', { name: 'Customer request' }))
+    await user.click(await dialog.findByRole('button', { name: 'Cancel booking' }))
 
     expect(await dialog.findByText(/CZK 300 would have to go back to the customer/)).toBeInTheDocument()
-    expect(dialog.getByRole('button', { name: 'Cancel booking' })).toBeDisabled()
+    expect(dialog.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 })

@@ -4,7 +4,7 @@ import { Skeleton, Typography } from '@mui/material'
 
 import { useReceptionBookingsGet } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { NoShowDialog } from 'src/components/booking-fees/NoShowDialog'
-import { refundLocked, usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
+import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 import { ChevronRightIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 
@@ -49,7 +49,7 @@ export const NoShowAction = ({ view, lookup }: NoShowActionProps) => {
   return (
     <>
       <ListSurface>
-        {noShow.allowed && !refundLocked(noShow) ? (
+        {noShow.allowed ? (
           <ListRowButton
             onClick={() => {
               setOpen(true)

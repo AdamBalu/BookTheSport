@@ -10,6 +10,7 @@ import { NoShowDialog } from 'src/components/booking-fees/NoShowDialog'
 import { UndoCheckInDialog } from 'src/components/check-in/UndoCheckInDialog'
 import { AlertIcon, ChevronRightIcon, ClockIcon, CourtIcon, InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
+import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 import { initials } from 'src/utils/initials'
 import { formatMinute } from 'src/utils/localTime'
@@ -63,7 +64,7 @@ export const BookingPanelBody = ({
 }: PanelBodyProps) => {
   const { t, i18n } = useTranslation()
   const placeNote = usePlaceNote()
-  const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | null>(null)
+  const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | 'takePayment' | null>(null)
   const openCheckIn = useCheckInDialogStore((state) => state.open)
   const closeDialog = () => {
     setDialog(null)
@@ -145,6 +146,10 @@ export const BookingPanelBody = ({
                 onAct()
                 setDialog('undoCheckIn')
               },
+              takePayment: () => {
+                onAct()
+                setDialog('takePayment')
+              },
               move: onMove,
               noShow: () => {
                 onAct()
@@ -159,6 +164,7 @@ export const BookingPanelBody = ({
           <BookingHistory booking={booking} />
         </>
       )}
+      <TakePaymentDialog query={dialog === 'takePayment' ? { bookingId: booking.id } : null} onClose={closeDialog} />
       <UndoCheckInDialog
         open={dialog === 'undoCheckIn'}
         bookingId={booking.id}

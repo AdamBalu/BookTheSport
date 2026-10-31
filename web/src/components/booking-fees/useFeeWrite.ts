@@ -26,11 +26,11 @@ export const useFeeWrite = ({ bookingId, onChanged, onClose, onWritten }: FeeWri
   const { written, reload } = usePanelRefresh()
   const beat = useConfirmBeat()
   const [changedFee, setChangedFee] = useState<number | null>(null)
-  const [refused, setRefused] = useState(false)
+  const [refused, setRefused] = useState<'denied' | 'unavailable' | null>(null)
 
   const reset = () => {
     setChangedFee(null)
-    setRefused(false)
+    setRefused(null)
   }
 
   return {
@@ -55,8 +55,10 @@ export const useFeeWrite = ({ bookingId, onChanged, onClose, onWritten }: FeeWri
         const [fee] = apiErrorDetails(error)
         setChangedFee(fee === undefined ? null : Number(fee))
         reload(bookingId)
-      } else if (code === 'REFUND_UNAVAILABLE' || code === 'FORBIDDEN') {
-        setRefused(true)
+      } else if (code === 'REFUND_UNAVAILABLE') {
+        setRefused('unavailable')
+      } else if (code === 'FORBIDDEN') {
+        setRefused('denied')
       } else if (code === 'BOOKING_CHANGED') {
         reload(bookingId)
         reset()

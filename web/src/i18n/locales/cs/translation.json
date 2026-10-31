@@ -3208,7 +3208,7 @@
       "fee": "poplatek {{amount}}",
       "asDebt": "{{amount}} jako dluh",
       "becomesDebt": "{{amount}} se zapíše jako dluh zákazníka.",
-      "refundLocked": "vrácení {{amount}} zatím nelze",
+      "refundLocked": "vrácení {{amount}} jen s oprávněním Refundace",
       "feeChanged": "Poplatek se mezitím změnil na {{amount}}. Zkontrolujte ho a potvrďte znovu.",
       "badge": {
         "benefit": "Karty k ověření",
@@ -3243,7 +3243,7 @@
       "feeLabel": "Poplatek za nedostavení {{fee}}",
       "freeLabel": "Bez poplatku za nedostavení",
       "fromPayment": "Poplatek se uhradí ze zaplacené částky.",
-      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze aplikace zatím neumí, proto to teď nejde označit.",
+      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze může správce centra nebo někdo s oprávněním Refundace, proto to teď nejde označit.",
       "undoFirst": "Nejdřív vraťte check-in"
     },
     "cancel": {
@@ -3258,7 +3258,7 @@
       "outsideCaption": "Rezervace je mimo otevírací dobu kurtu. Nezapočítá se jako přestupek.",
       "waive": "Prominout poplatek",
       "waiveCaption": "Jen správce centra · bez přestupku",
-      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze aplikace zatím neumí, proto rezervaci teď nejde zrušit.",
+      "refundLocked": "Zákazníkovi by se musely vrátit {{amount}}. Vracet peníze může správce centra nebo někdo s oprávněním Refundace, proto rezervaci teď nejde zrušit.",
       "notAllowed": "Tuto rezervaci už zrušit nejde."
     },
     "move": {
@@ -3285,7 +3285,7 @@
       "toPay": "+{{amount}} k doplacení",
       "less": "−{{amount}}",
       "priceChanged": "Cena se mezitím změnila na {{amount}}. Zkontrolujte ji a potvrďte znovu.",
-      "refundLocked": "Rozdíl {{amount}} by se musel vrátit. Vracet peníze aplikace zatím neumí, proto tento přesun teď nejde."
+      "refundLocked": "Rozdíl {{amount}} by se musel vrátit. Vracet peníze může správce centra nebo někdo s oprávněním Refundace, proto tento přesun teď nejde."
     },
     "history": {
       "benefit": {
@@ -3351,7 +3351,8 @@
       },
       "checkInUndone": "Check-in vrácen",
       "kiosk": "Tablet u vstupu"
-    }
+    },
+    "refundUnavailable": "Zákazníkovi by se musely vrátit {{amount}}, ale tyhle peníze teď vrátit nejde, proto akci nelze dokončit."
   },
   "receptionCalendar": {
     "newBooking": "Nová rezervace",
@@ -3608,7 +3609,8 @@
       "debt": "Dluh {{amount}} · starší poplatky",
       "documentExpired": "{{group}}: platnost skončila {{date}}",
       "documentUnverified": "{{group}}: neověřeno",
-      "documentCheck": "Zkontrolujte doklad ke skupině {{group}}"
+      "documentCheck": "Zkontrolujte doklad ke skupině {{group}}",
+      "pay": "Přijmout"
     },
     "verify": {
       "title": "Ověřit: {{group}}",
@@ -3634,5 +3636,67 @@
       "row": "{{time}} · {{activity}} · {{resource}}",
       "done": "odbaveno"
     }
+  },
+  "takePayment": {
+    "title": "Přijmout platbu",
+    "anonymised": "Anonymizovaný profil",
+    "toPay": "K úhradě",
+    "method": "Způsob platby",
+    "amount": "Částka",
+    "tender": {
+      "cash": "Hotově",
+      "card_terminal": "Terminál"
+    },
+    "tendered": "Přijato hotově",
+    "change": "Vrátit",
+    "rest": "Zůstane k úhradě",
+    "rounded": "Zaokrouhleno na celé koruny: {{amount}}",
+    "terminalCaption": "Částku naúčtujte na terminálu recepce. Tady ji jen zapíšete.",
+    "submit": "Přijmout {{amount}}",
+    "submitPlain": "Přijmout",
+    "done": "Přijato",
+    "item": {
+      "charge": "Rezervace · {{activity}}",
+      "fee": "Dluh · poplatek",
+      "other": "Položka k úhradě"
+    },
+    "saved": {
+      "tendered": "Přijato hotově",
+      "cash": "Hotově",
+      "terminal": "Na terminálu",
+      "paid": "Zaplaceno",
+      "preparing": "Doklad se připravuje.",
+      "downloadFailed": "Doklad se nepodařilo stáhnout. Zkuste to znovu."
+    },
+    "nothingDue": "Tyhle položky už jsou zaplacené. Nic jsme nezapsali.",
+    "empty": "Není co přijmout.",
+    "companyIncomplete": "Platbu teď nejde zapsat: správce centra musí doplnit firemní údaje, aby šel vystavit doklad.",
+    "above": "To je víc, než je k úhradě.",
+    "tooLittle": "Přijato je méně, než je částka.",
+    "previewFailed": "Částku se nepodařilo ověřit. Zkuste ji upravit.",
+    "loadFailed": "Co je k úhradě, se nepodařilo načíst. Zavřete to a zkuste znovu."
+  },
+  "refundFields": {
+    "title": "Vrátit",
+    "toCredit": "{{amount}} na kredit zákazníka",
+    "toGateway": "{{amount}} na kartu přes Comgate",
+    "toCash": "{{amount}} hotově",
+    "toTerminal": "{{amount}} na terminálu",
+    "target": "Kam vrátit",
+    "targetCredit": "Na kredit",
+    "targetOriginal": "Na původní platbu",
+    "reason": "Důvod",
+    "reasons": {
+      "closure": "Uzavírka",
+      "customer_request": "Žádost zákazníka",
+      "service_problem": "Problém se službou",
+      "price_change": "Změna ceny",
+      "recording_error": "Chyba při zápisu platby",
+      "other": "Jiný důvod"
+    },
+    "note": "Poznámka",
+    "reasonRequired": "Vyberte důvod vrácení.",
+    "noteRequired": "Napište poznámku.",
+    "noteTooLong": "Poznámka je moc dlouhá."
   }
 }

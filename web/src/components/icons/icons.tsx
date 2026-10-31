@@ -167,6 +167,13 @@ export const CourtIcon = createOutlineIcon(
   </>,
   'CourtIcon',
 )
+export const CardIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M3 10h18M7 15h4" />
+  </>,
+  'CardIcon',
+)
 export const CashIcon = createOutlineIcon(
   <>
     <rect x="3" y="6" width="18" height="12" rx="3" />

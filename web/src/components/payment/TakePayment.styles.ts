@@ -1,0 +1,55 @@
+import { ButtonBase } from '@mui/material'
+import { styled } from '@mui/material/styles'
+
+import { layout, px } from 'src/app/theme'
+import { tokens } from 'src/app/tokens'
+
+// Mockup .stack in the dialog: a label and what it heads.
+export const Section = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+  minWidth: 0,
+}))
+
+// What a tile holds, its check after it (mockup .selectable).
+export const TileLine = styled('span')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  flex: 1,
+  minWidth: 0,
+  color: theme.vars.palette.text.primary,
+  '& > .grow': { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
+}))
+
+// Mockup .card.flat.stack: the refund section on the canvas fill.
+export const RefundCard = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+  minWidth: 0,
+  padding: theme.spacing(layout.card),
+  borderRadius: tokens.space.radius,
+  backgroundColor: theme.vars.palette.background.default,
+}))
+
+// Mockup .py-dl: the document's number as a link, a thumb high.
+export const DocumentLink = styled(ButtonBase)(({ theme }) => ({
+  ...theme.typography.subtitle1,
+  alignSelf: 'flex-start',
+  gap: theme.spacing(3),
+  minHeight: px(tokens.space.minTarget),
+  color: theme.vars.palette.primary.main,
+  fontVariantNumeric: 'tabular-nums',
+  borderRadius: tokens.space.radius,
+  '&:hover': { textDecoration: 'underline' },
+}))
+
+// Mockup: "Není co přijmout." in the middle of the dialog.
+export const EmptyLine = styled('p')(({ theme }) => ({
+  margin: 0,
+  padding: theme.spacing(6, 0),
+  textAlign: 'center',
+  color: theme.vars.palette.text.secondary,
+}))

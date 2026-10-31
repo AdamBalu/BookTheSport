@@ -20,6 +20,16 @@ export const ReasonRow = ({ row, onAction }: ReasonRowProps) => {
         <Typography variant="subtitle1" className="grow tnum">
           {row.title}
         </Typography>
+        {row.actions.includes('pay') && (
+          <FlatSecondaryButton
+            size="small"
+            onClick={() => {
+              onAction('pay')
+            }}
+          >
+            {t('checkIn.reason.pay')}
+          </FlatSecondaryButton>
+        )}
       </WarningRow>
     )
   return (

@@ -10,6 +10,7 @@ import { CustomerSearchField } from 'src/components/customer-search/CustomerSear
 import { PlusIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 import { PageStack } from 'src/components/PageStack'
+import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { HiddenText } from 'src/components/visuallyHidden'
 
@@ -30,6 +31,7 @@ import { usePickCustomer } from './usePickCustomer'
 import { WeekView } from './week/WeekView'
 
 import type { NewBookingTarget } from './new/newBooking.model'
+import type { DeskPaymentsGetDueParams } from 'src/api/model'
 
 // screen-reception-calendar, -calendar-full, -week: the desk search and "Nová rezervace" above the day of one sport
 // (or the week of one court). A block opens the booking's panel through the `booking` parameter; move mode and the
@@ -42,6 +44,7 @@ export const ReceptionCalendarView = () => {
   const settled = useSettled()
   const { showLoader } = useLoaderVisibility(activities.isPending)
   const [target, setTarget] = useState<NewBookingTarget | null>(null)
+  const [paying, setPaying] = useState<DeskPaymentsGetDueParams | null>(null)
   const { activity } = params
   const move = useMoveMode()
   const pick = usePickCustomer()
@@ -163,8 +166,15 @@ export const ReceptionCalendarView = () => {
         onClose={() => {
           setTarget(null)
         }}
-        onCreated={() => {
+        onCreated={(booking, payment) => {
           if (pick.picked) pick.clear()
+          if (payment === 'at_desk' && booking.payment.outstandingMinor > 0) setPaying({ orderId: booking.orderId })
+        }}
+      />
+      <TakePaymentDialog
+        query={paying}
+        onClose={() => {
+          setPaying(null)
         }}
       />
       <MoveConfirmDialog

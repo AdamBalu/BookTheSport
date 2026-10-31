@@ -11,6 +11,8 @@ import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { AlertIcon, ArrowRightIcon, ClockIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { Notice } from 'src/components/Notice'
+import { RefundFields } from 'src/components/payment/RefundFields'
+import { useRefundChoice } from 'src/components/payment/useRefundChoice'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
@@ -21,7 +23,7 @@ import { MoneyRow, MoneyRows, NewPrice, RouteCard, RouteLine } from './MoveConfi
 import { movingMinutes } from './moveMode.types'
 
 import type { MoveTarget, MovingBooking } from './moveMode.types'
-import type { MovePreviewDto } from 'src/api/model'
+import type { MovePreviewDto, RefundChoiceDto } from 'src/api/model'
 
 type MoveConfirmDialogProps = {
   moving: MovingBooking | null
@@ -36,8 +38,8 @@ type MoveConfirmDialogProps = {
   onRepreview: () => void
 }
 
-// G-R20: from → to, the price difference and the new price gliding; a difference that would have to be returned is
-// refused before it is confirmed, because v1 cannot return money (D2).
+// G-R20, G-P3: from → to, the price difference and the new price gliding; a difference going back asks where and why,
+// or is refused before it is confirmed without the permission.
 export const MoveConfirmDialog = ({
   moving,
   target,
@@ -54,24 +56,29 @@ export const MoveConfirmDialog = ({
   const { written, reload } = usePanelRefresh()
   const mutation = useReceptionBookingsMove()
   const beat = useConfirmBeat()
-  const [refused, setRefused] = useState(false)
+  const [refused, setRefused] = useState<'denied' | 'unavailable' | null>(null)
   const [changedTotal, setChangedTotal] = useState<number | null>(null)
   const open = preview !== null && moving !== null && target !== null
   // What the dialog shows stays drawn while it closes.
   const lastMoving = useLastNonNull(moving)
   const lastTarget = useLastNonNull(target)
   const answer = useLastNonNull(preview)
+  const choice = useRefundChoice({
+    target: answer?.refundTarget ?? 'credit',
+    creditAllowed: answer?.refundCreditAllowed ?? false,
+    closure: false,
+  })
   if (!lastMoving || !lastTarget || !answer) return null
   const shown = { moving: lastMoving, target: lastTarget }
 
   const leave = (then: () => void) => {
-    setRefused(false)
+    setRefused(null)
+    choice.reset()
     setChangedTotal(null)
     then()
   }
 
-  const onSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
-    event.preventDefault()
+  const send = (refund?: RefundChoiceDto) => {
     mutation.mutate(
       {
         bookingId: shown.moving.id,
@@ -81,6 +88,7 @@ export const MoveConfirmDialog = ({
           minutes: movingMinutes(shown.moving),
           expectedFingerprint: answer.fingerprint,
           expectedVersion: shown.moving.version,
+          ...(refund && { refund }),
         },
       },
       {
@@ -104,8 +112,10 @@ export const MoveConfirmDialog = ({
             const [total] = apiErrorDetails(error)
             setChangedTotal(total === undefined ? null : Number(total))
             onRepreview()
-          } else if (code === 'REFUND_UNAVAILABLE' || code === 'FORBIDDEN') {
-            setRefused(true)
+          } else if (code === 'REFUND_UNAVAILABLE') {
+            setRefused('unavailable')
+          } else if (code === 'FORBIDDEN') {
+            setRefused('denied')
           } else {
             enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
             reload(shown.moving.id)
@@ -116,7 +126,14 @@ export const MoveConfirmDialog = ({
     )
   }
 
-  const refundLocked = refused || (answer.refundMinor > 0 && !answer.refundAllowed)
+  const refunds = answer.refundMinor > 0
+  const onSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
+    event.preventDefault()
+    if (refunds) choice.confirm(send)
+    else send()
+  }
+
+  const refundLocked = refused !== null || (refunds && !answer.refundAllowed)
   const difference = () => {
     if (answer.differenceMinor === 0) return t('receptionBooking.move.samePrice')
     const amount = money(Math.abs(answer.differenceMinor))
@@ -137,10 +154,11 @@ export const MoveConfirmDialog = ({
       doneLabel={t('receptionBooking.move.done')}
       done={beat.done}
       submitting={mutation.isPending}
-      submitDisabled={refundLocked}
+      noSubmit={refundLocked}
       closeDisabled={mutation.isPending || beat.done}
       cancelLabel={t('receptionBooking.action.back')}
       width={mockupTokens.receptionCalendar.dialogWidth}
+      sheetOnPhone
     >
       <RouteCard>
         <RouteLine>
@@ -216,15 +234,27 @@ export const MoveConfirmDialog = ({
           <span>{t('receptionBooking.move.priceChanged', { amount: money(changedTotal) })}</span>
         </Notice>
       )}
-      {refundLocked && (
+      {refundLocked ? (
         <Notice tone="caution">
           <AlertIcon />
           <span>
-            {t('receptionBooking.move.refundLocked', {
-              amount: money(answer.refundMinor > 0 ? answer.refundMinor : -answer.differenceMinor),
-            })}
+            {t(
+              refused === 'unavailable' ? 'receptionBooking.refundUnavailable' : 'receptionBooking.move.refundLocked',
+              {
+                amount: money(refunds ? answer.refundMinor : -answer.differenceMinor),
+              },
+            )}
           </span>
         </Notice>
+      ) : (
+        refunds && (
+          <RefundFields
+            amountMinor={answer.refundMinor}
+            split={answer.refundSplit}
+            creditAllowed={answer.refundCreditAllowed}
+            choice={choice}
+          />
+        )
       )}
     </AppDialog>
   )

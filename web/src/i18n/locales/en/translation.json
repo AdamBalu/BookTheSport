@@ -3115,7 +3115,7 @@
       "fee": "fee {{amount}}",
       "asDebt": "{{amount}} as a debt",
       "becomesDebt": "{{amount}} is recorded as the customer's debt.",
-      "refundLocked": "returning {{amount}} is not possible yet",
+      "refundLocked": "returning {{amount}} needs the Refunds permission",
       "feeChanged": "The fee has changed to {{amount}} in the meantime. Check it and confirm again.",
       "badge": {
         "benefit": "Cards to verify",
@@ -3150,7 +3150,7 @@
       "feeLabel": "No-show fee {{fee}}",
       "freeLabel": "No no-show fee",
       "fromPayment": "The fee is covered by what was paid.",
-      "refundLocked": "{{amount}} would have to go back to the customer. The app cannot return money yet, so this cannot be marked now.",
+      "refundLocked": "{{amount}} would have to go back to the customer. Only the centre admin or someone with the Refunds permission can return money, so this cannot be marked now.",
       "undoFirst": "Undo the check-in first"
     },
     "cancel": {
@@ -3165,7 +3165,7 @@
       "outsideCaption": "The booking is outside the court's opening hours. It does not count as a strike.",
       "waive": "Waive the fee",
       "waiveCaption": "Centre admin only · no strike",
-      "refundLocked": "{{amount}} would have to go back to the customer. The app cannot return money yet, so this booking cannot be cancelled now.",
+      "refundLocked": "{{amount}} would have to go back to the customer. Only the centre admin or someone with the Refunds permission can return money, so this booking cannot be cancelled now.",
       "notAllowed": "This booking can no longer be cancelled."
     },
     "move": {
@@ -3192,7 +3192,7 @@
       "toPay": "+{{amount}} to pay",
       "less": "−{{amount}}",
       "priceChanged": "The price has changed to {{amount}} in the meantime. Check it and confirm again.",
-      "refundLocked": "The difference of {{amount}} would have to go back. The app cannot return money yet, so this move is not possible now."
+      "refundLocked": "The difference of {{amount}} would have to go back. Only the centre admin or someone with the Refunds permission can return money, so this move is not possible now."
     },
     "history": {
       "benefit": {
@@ -3256,7 +3256,8 @@
       },
       "checkInUndone": "Check-in undone",
       "kiosk": "Entrance tablet"
-    }
+    },
+    "refundUnavailable": "{{amount}} would have to go back to the customer, but this money cannot be returned now, so this cannot be finished."
   },
   "receptionCalendar": {
     "newBooking": "New booking",
@@ -3499,7 +3500,8 @@
       "debt": "Debt {{amount}} · older fees",
       "documentExpired": "{{group}}: expired on {{date}}",
       "documentUnverified": "{{group}}: not verified",
-      "documentCheck": "Check the document for the group {{group}}"
+      "documentCheck": "Check the document for the group {{group}}",
+      "pay": "Take"
     },
     "verify": {
       "title": "Verify: {{group}}",
@@ -3525,5 +3527,67 @@
       "row": "{{time}} · {{activity}} · {{resource}}",
       "done": "checked in"
     }
+  },
+  "takePayment": {
+    "title": "Take payment",
+    "anonymised": "Anonymised profile",
+    "toPay": "To pay",
+    "method": "Payment method",
+    "amount": "Amount",
+    "tender": {
+      "cash": "Cash",
+      "card_terminal": "Terminal"
+    },
+    "tendered": "Cash received",
+    "change": "Change",
+    "rest": "Stays to pay",
+    "rounded": "Rounded to whole crowns: {{amount}}",
+    "terminalCaption": "Charge the amount on the reception terminal. Here you only record it.",
+    "submit": "Take {{amount}}",
+    "submitPlain": "Take",
+    "done": "Taken",
+    "item": {
+      "charge": "Booking · {{activity}}",
+      "fee": "Debt · fee",
+      "other": "Item to pay"
+    },
+    "saved": {
+      "tendered": "Cash received",
+      "cash": "Cash",
+      "terminal": "On the terminal",
+      "paid": "Paid",
+      "preparing": "The document is being prepared.",
+      "downloadFailed": "The document could not be downloaded. Please try again."
+    },
+    "nothingDue": "These items are already paid. Nothing was recorded.",
+    "empty": "Nothing to take.",
+    "companyIncomplete": "The payment cannot be recorded now: the centre admin has to complete the company details so a document can be issued.",
+    "above": "That is more than there is to pay.",
+    "tooLittle": "The cash received is less than the amount.",
+    "previewFailed": "The amount could not be checked. Try changing it.",
+    "loadFailed": "What is due could not be loaded. Close this and try again."
+  },
+  "refundFields": {
+    "title": "Refund",
+    "toCredit": "{{amount}} to the customer’s credit",
+    "toGateway": "{{amount}} to the card through Comgate",
+    "toCash": "{{amount}} in cash",
+    "toTerminal": "{{amount}} on the terminal",
+    "target": "Where it goes",
+    "targetCredit": "To credit",
+    "targetOriginal": "To the original payment",
+    "reason": "Reason",
+    "reasons": {
+      "closure": "Closure",
+      "customer_request": "Customer request",
+      "service_problem": "Service problem",
+      "price_change": "Price change",
+      "recording_error": "Payment recorded by mistake",
+      "other": "Other reason"
+    },
+    "note": "Note",
+    "reasonRequired": "Choose a reason for the refund.",
+    "noteRequired": "Write a note.",
+    "noteTooLong": "The note is too long."
   }
 }

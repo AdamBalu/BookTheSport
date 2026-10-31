@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { CardPaperButton } from 'src/components/PaperButton'
+import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 
 import { cardActions } from './cardActions'
 import { CheckInAction } from './CheckInAction'
@@ -13,6 +15,7 @@ import type { CustomerCardDto } from 'src/api/model'
 export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [paying, setPaying] = useState(false)
   const actions = card.viewer.support ? [] : cardActions.filter((action) => action.visible(card))
   if (actions.length === 0) return null
   return (
@@ -24,12 +27,23 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
           size="small"
           startIcon={action.icon}
           onClick={() => {
-            action.onSelect(card, navigate)
+            action.onSelect(card, {
+              navigate,
+              takePayment: () => {
+                setPaying(true)
+              },
+            })
           }}
         >
           {t(action.labelKey)}
         </CardPaperButton>
       ))}
+      <TakePaymentDialog
+        query={paying ? { customerId: card.id } : null}
+        onClose={() => {
+          setPaying(false)
+        }}
+      />
     </ActionRow>
   )
 }

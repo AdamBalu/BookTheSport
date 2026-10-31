@@ -317,6 +317,20 @@ Every background job runs by itself on this copy, except the anonymisation of in
   - Back in "Moje žádosti" the request reads "Schváleno" with "Otevřít centrum". Open `http://jih.localhost:4173/customers` and sign in as `test-platform-admin`: the banner "Přístup podpory · jen čtení · do …", only "Zákazníci" in the sidebar, no group filter, no duplicates, no "Nový zákazník". Search `svobodova`, open Eva: no edit, ⋯, add or verify controls.
   - As the centre admin, "Zrušit přístup" turns into "Zrušeno" and the grant moves to Historie. Support's next search shows "Přístup podpory skončil".
 
+### Taking a payment at the desk (`/calendar`, as `test-reception` with the app code)
+
+- [ ] **From the panel:** open an unpaid booking. "Přijmout platbu" lists what is due, all ticked: this booking plus any debt of the customer. Type "Přijato hotově": "Vrátit" appears, and letters do not go in. "Přijmout {částka}" records it. The dialog then shows what was taken and the receipt's number, or "Doklad se připravuje." until its PDF is rendered. The block turns neutral within 5 seconds.
+- [ ] **A split:** tick both "Hotově" and "Terminál". Type one amount and the other takes the rest. The terminal is not connected: charge it there, record it here.
+- [ ] **A part only:** lower "Částka". "Zůstane k úhradě" shows what stays, and the booking stays unpaid until it is all in.
+- [ ] **A debt:** on the card of Alena Dušková (`/customers`), "Přijmout platbu" lists her fees and takes them. The check-in screen's "Nezaplaceno" and "Dluh" rows have "Přijmout" too.
+- [ ] **A new booking:** "Na recepci" in the new booking dialog opens the payment right after the booking.
+- [ ] **Someone was faster:** take the same payment in two browsers. The second says nothing was recorded, and "Není co přijmout."
+
+### Returning money (`/calendar`)
+
+- [ ] **Without the permission** (`test-reception`): on a paid booking, "Zrušit rezervaci" names the permission it needs, and its dialog explains it with no confirm button. The same in "Označit nedostavení" and a move to a cheaper time.
+- [ ] **With it** (`test-reception-refund` or `test-centre-admin`): the dialog shows "Vrátit", how it splits ("… hotově", "… na kartu přes Comgate") or "na kredit zákazníka", "Kam vrátit" and "Důvod". Confirming without a reason asks for one; "Jiný důvod" asks for a note. A cancel under a closure has "Uzavírka" already chosen.
+
 ## 3. Coming next (not testable yet)
 
 Nothing is waiting at the moment.

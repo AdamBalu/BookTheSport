@@ -7,6 +7,7 @@ import { VerifyDocumentDialog } from 'src/components/group-membership/VerifyDocu
 import { CheckIcon, ClockIcon, InfoIcon, QrIcon } from 'src/components/icons/icons'
 import { Enter } from 'src/components/motion/Enter'
 import { Notice } from 'src/components/Notice'
+import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { HiddenText } from 'src/components/visuallyHidden'
 import { initials } from 'src/utils/initials'
@@ -44,6 +45,7 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
   const [verifying, setVerifying] = useState<CheckInReasonDto | null>(null)
   const [revoking, setRevoking] = useState<CheckInReasonDto | null>(null)
+  const [paying, setPaying] = useState(false)
   const { state, booking } = view
   const reread = () => {
     lookup.reload({ bookingId: view.bookingId }, { note })
@@ -82,7 +84,8 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
   const subject = `${view.customer.name} · ${copy.place(view)}`
 
   const onAction = (reason: CheckInReasonDto, action: ReasonRowView['actions'][number]) => {
-    if (action === 'verify') setVerifying(reason)
+    if (action === 'pay') setPaying(true)
+    else if (action === 'verify') setVerifying(reason)
     else setRevoking(reason)
   }
 
@@ -188,6 +191,13 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
           {unresolved && !write.done && <NoShowAction view={view} lookup={lookup} />}
         </Stack>
       </PanelBody>
+      <TakePaymentDialog
+        query={paying ? { bookingId: view.bookingId } : null}
+        onPaid={reread}
+        onClose={() => {
+          setPaying(false)
+        }}
+      />
       <VerifyDocumentDialog
         customer={view.customer}
         group={

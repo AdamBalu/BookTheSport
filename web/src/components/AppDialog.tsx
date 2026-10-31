@@ -10,6 +10,7 @@ import {
   ExtraAction,
   Frame,
   Header,
+  HeaderNote,
   SecondaryButton,
   Surface,
   TitleRow,
@@ -27,8 +28,12 @@ type AppDialogProps = {
   onClose: () => void
   title: string
   titleIcon?: ReactNode
+  // A short note at the header's end (mockup .row > .cap: who a payment is from).
+  titleNote?: ReactNode
   onSubmit: SubmitEventHandler<HTMLFormElement>
   submitLabel: string
+  // Nothing to confirm: a refusal or an empty state, only the way out stays.
+  noSubmit?: boolean
   submitting: boolean
   submitDisabled?: boolean
   submittingLabel?: string
@@ -56,8 +61,10 @@ export const AppDialog = ({
   onClose,
   title,
   titleIcon,
+  titleNote,
   onSubmit,
   submitLabel,
+  noSubmit = false,
   submitting,
   submitDisabled = false,
   submittingLabel,
@@ -92,6 +99,7 @@ export const AppDialog = ({
             {title}
           </Typography>
         </TitleRow>
+        {titleNote && <HeaderNote>{titleNote}</HeaderNote>}
         <IconButton aria-label={t('common.action.close')} onClick={onClose} disabled={closeDisabled}>
           <CloseIcon />
         </IconButton>
@@ -102,25 +110,27 @@ export const AppDialog = ({
         <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>
           {cancelLabel ?? t('common.action.cancel')}
         </SecondaryButton>
-        <Submit
-          type="submit"
-          size="small"
-          fullWidth={sheet}
-          loading={submitting}
-          loadingPosition={progress ? 'start' : 'center'}
-          disabled={submitDisabled}
-          data-done={done}
-        >
-          {doneLabel === undefined ? (
-            progress ? (
-              submittingLabel
+        {!noSubmit && (
+          <Submit
+            type="submit"
+            size="small"
+            fullWidth={sheet}
+            loading={submitting}
+            loadingPosition={progress ? 'start' : 'center'}
+            disabled={submitDisabled}
+            data-done={done}
+          >
+            {doneLabel === undefined ? (
+              progress ? (
+                submittingLabel
+              ) : (
+                submitLabel
+              )
             ) : (
-              submitLabel
-            )
-          ) : (
-            <ConfirmLabel label={progress ? submittingLabel : submitLabel} doneLabel={doneLabel} done={done} />
-          )}
-        </Submit>
+              <ConfirmLabel label={progress ? submittingLabel : submitLabel} doneLabel={doneLabel} done={done} />
+            )}
+          </Submit>
+        )}
       </Actions>
     </Surface>
   )

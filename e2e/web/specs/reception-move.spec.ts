@@ -194,7 +194,7 @@ test.describe('on a quiet weekday', () => {
       await moveHere(dayGrid(page), '9:00', 'Kurt 1').click()
       const dialog = moveDialog(page)
       await expect(dialog.getByText(/Rozdíl 100.Kč by se musel vrátit/)).toBeVisible()
-      await expect(dialog.getByRole('button', { name: 'Přesunout' })).toBeDisabled()
+      await expect(dialog.getByRole('button', { name: 'Přesunout' })).toHaveCount(0)
 
       // With the permission the dialog offers it, the api refuses, and the dialog then says why.
       const other = await (await browser.newContext({ locale: 'cs-CZ', timezoneId: 'Europe/Prague' })).newPage()

@@ -126,13 +126,14 @@ describe('move mode', () => {
     server.use(
       ...panelHandlers({
         get: () => panelBooking(ID),
-        preview: () => movePreview({ toTotalMinor: 20000, differenceMinor: -10000, refundMinor: 10000 }),
+        preview: () =>
+          movePreview({ toTotalMinor: 20000, differenceMinor: -10000, refundMinor: 10000, refundAllowed: false }),
       }),
     )
     const refused = await pick18(user)
     expect(refused.getByText('−CZK 100')).toBeInTheDocument()
     expect(refused.getByText(/The difference of CZK 100 would have to go back/)).toBeInTheDocument()
-    expect(refused.getByRole('button', { name: 'Move' })).toBeDisabled()
+    expect(refused.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()
   })
 
   it('on SLOT_TAKEN springs back, toasts, refetches the day and stays in move mode (Review Focus 4)', async () => {
