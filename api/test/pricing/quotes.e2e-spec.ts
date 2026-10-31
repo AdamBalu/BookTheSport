@@ -70,6 +70,7 @@ interface QuoteBodyDto {
   appliedGroups: { groupId: string; name: string }[]
   lines: QuoteLine[]
   vat: { rateBp: number; grossMinor: number; vatMinor: number }[]
+  fingerprint: string
 }
 
 /** The amounts of a quote: total, the lines as `[kind, minutes, unit price, amount]`, the applied groups by name. */
@@ -234,6 +235,25 @@ describe('QuotesController', () => {
           'property amountMinor should not exist',
         ]),
       )
+    })
+
+    it('takes an add-on’s own VAT rate into the quote and its fingerprint; null is the list’s rate', async () => {
+      const body = squash('2026-11-02T08:00:00.000Z', { addOns: [{ addOnId: ADD_ON.mice, quantity: 1 }] })
+      const byList = await desk(body)
+      expect(byList.vat).toEqual([{ rateBp: 2100, grossMinor: 33000, vatMinor: 5727 }])
+      await onJih((tx) => tx.addOn.update({ where: { id: ADD_ON.mice }, data: { vatRateBp: 1200 } }))
+      try {
+        const own = await desk(body)
+        expect(own.totalMinor).toBe(byList.totalMinor)
+        expect(own.vat).toEqual([
+          { rateBp: 2100, grossMinor: 30000, vatMinor: 5207 },
+          { rateBp: 1200, grossMinor: 3000, vatMinor: 321 },
+        ])
+        expect(own.fingerprint).not.toBe(byList.fingerprint)
+      } finally {
+        await onJih((tx) => tx.addOn.update({ where: { id: ADD_ON.mice }, data: { vatRateBp: null } }))
+      }
+      expect((await desk(body)).fingerprint).toBe(byList.fingerprint)
     })
 
     it('accepts only add-ons offered online (400 ADD_ON_NOT_OFFERED); the desk accepts them', async () => {

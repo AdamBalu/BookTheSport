@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common'
 
+import { AuditModule } from '../audit/audit.module'
+import { AuthModule } from '../auth/auth.module'
+import { ConfigScope } from '../tenancy/config-scope'
+import { TenancyModule } from '../tenancy/tenancy.module'
+import { NumberSeriesService } from './billing/number-series.service'
 import { OrdersService } from './orders/orders.service'
 import { SettlementModule } from './settlement/settlement.module'
 
@@ -9,8 +14,8 @@ import { SettlementModule } from './settlement/settlement.module'
  * `sales-public-surface`); nothing here imports `src/booking/` (`sales-not-to-booking`).
  */
 @Module({
-  imports: [SettlementModule],
-  providers: [OrdersService],
-  exports: [OrdersService],
+  imports: [AuditModule, AuthModule, SettlementModule, TenancyModule],
+  providers: [ConfigScope, OrdersService, NumberSeriesService],
+  exports: [OrdersService, NumberSeriesService],
 })
 export class SalesModule {}

@@ -35,6 +35,8 @@ export const AUDIT_CATEGORIES: Record<AuditedEntity, AuditCategoryEnum> = {
   Centre: SETTINGS,
   CentreSnapshot: SETTINGS,
   CentreRestore: SETTINGS,
+  CentreCompany: SETTINGS,
+  NumberSeries: SETTINGS,
 }
 
 /** The entity types of one category, for the query's filter. */

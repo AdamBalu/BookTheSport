@@ -8,6 +8,7 @@ import { BenefitCardsModule } from './benefit-cards/benefit-cards.module'
 import { BookingModule } from './booking/booking.module'
 import { CatalogueModule } from './catalogue/catalogue.module'
 import { CentreModule } from './centre/centre.module'
+import { CompanyModule } from './centre/company/company.module'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { AppConfigModule } from './config/app-config.module'
 import { CustomerModule } from './customer/customer.module'
@@ -41,6 +42,7 @@ import { TenancyModule } from './tenancy/tenancy.module'
     BookingModule,
     CatalogueModule,
     CentreModule,
+    CompanyModule,
     CustomerModule,
     CustomerDataModule,
     CustomerDeskModule,

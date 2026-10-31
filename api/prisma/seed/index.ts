@@ -7,6 +7,7 @@ import { describeError } from '../../src/common/exceptions/error-description'
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { seedAuditLog } from './audit-log.seed'
 import { seedBenefitCards } from './benefit-cards.seed'
+import { seedDefaultNumberSeries } from './billing.seed'
 import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
@@ -63,6 +64,7 @@ async function seed(): Promise<void> {
   const maps = await createMapRenderer()
   try {
     await seedCentres(client)
+    await seedDefaultNumberSeries(client)
     await seedIdentities(client)
     await seedSite(client, maps?.get(MapTilesService) ?? null)
     await seedCatalogue(client)

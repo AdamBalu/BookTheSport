@@ -5,7 +5,7 @@ import { AddOnDto, CreateAddOnDto, UpdateAddOnDto } from './add-ons.dto'
 import { ChargeUnitEnum } from './add-ons.enum'
 
 /** The settings an admin edits. */
-export type AddOnSettings = Pick<AddOn, 'name' | 'priceMinor' | 'unit' | 'onlineEnabled'>
+export type AddOnSettings = Pick<AddOn, 'name' | 'priceMinor' | 'unit' | 'onlineEnabled' | 'vatRateBp'>
 
 interface AddOnCreateExtra {
   centreId: string
@@ -34,6 +34,7 @@ export class AddOnsMapper {
       priceMinor: addOn.priceMinor,
       unit: UNITS[addOn.unit],
       onlineEnabled: addOn.onlineEnabled,
+      vatRateBp: addOn.vatRateBp,
       archivedAt: addOn.archivedAt,
     }
   }
@@ -50,6 +51,7 @@ export class AddOnsMapper {
       priceMinor: dto.priceMinor,
       unit: CHARGE_UNITS[dto.unit],
       onlineEnabled: dto.onlineEnabled,
+      vatRateBp: dto.vatRateBp ?? null,
       sortOrder: extra.sortOrder,
       updatedBy: extra.updatedBy,
     }
@@ -62,6 +64,7 @@ export class AddOnsMapper {
       priceMinor: dto.priceMinor ?? addOn.priceMinor,
       unit: dto.unit === undefined ? addOn.unit : CHARGE_UNITS[dto.unit],
       onlineEnabled: dto.onlineEnabled ?? addOn.onlineEnabled,
+      vatRateBp: dto.vatRateBp === undefined ? addOn.vatRateBp : dto.vatRateBp,
     }
   }
 }

@@ -6,6 +6,7 @@ import { AddOn, Prisma } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { isVatRateOf } from '../../pricing/vat-rates'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { ActivitiesService } from '../activities/activities.service'
 import {
@@ -27,6 +28,7 @@ const AUDITED_FIELDS = [
   'priceMinor',
   'unit',
   'onlineEnabled',
+  'vatRateBp',
 ] as const satisfies readonly (keyof AddOn)[]
 
 const pick = (values: Pick<AddOn, (typeof AUDITED_FIELDS)[number]>): Record<string, unknown> =>
@@ -72,6 +74,7 @@ export class AddOnsService {
   /** Appended last; the activity must not be archived; at most 30 non-archived add-ons per activity. */
   async create(activityId: string, dto: CreateAddOnDto): Promise<AddOnDto> {
     await this.scope.lock()
+    this.assertVatRate(dto.vatRateBp)
     await this.assertActivityOpen(activityId)
     await this.assertBelowLimit(activityId)
     const max = await this.txHost.tx.addOn.aggregate({ where: { activityId }, _max: { sortOrder: true } })
@@ -93,6 +96,7 @@ export class AddOnsService {
 
   async update(addOnId: string, dto: UpdateAddOnDto): Promise<AddOnDto> {
     await this.scope.lock()
+    this.assertVatRate(dto.vatRateBp)
     const addOn = await this.findAddOn(addOnId)
     const settings = this.mapper.patchAddOnFromDto(dto, addOn)
     const updated = await withNameRule(
@@ -139,6 +143,16 @@ export class AddOnsService {
       )
     })
     return this.mapper.mapAddOnToDto(await this.findAddOn(addOnId))
+  }
+
+  /** A rate of the currency's curated list (ADR-0046); absent or null leaves the add-on on the list's rate. */
+  private assertVatRate(vatRateBp: number | null | undefined): void {
+    if (vatRateBp === undefined || vatRateBp === null || isVatRateOf(this.scope.currency(), vatRateBp)) return
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCodeEnum.INVALID_VAT_RATE,
+      'The VAT rate must be one of the rates of the centre currency.',
+    )
   }
 
   private async assertActivityOpen(activityId: string): Promise<void> {

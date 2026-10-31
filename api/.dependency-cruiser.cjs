@@ -207,11 +207,11 @@ module.exports = {
     {
       name: 'pricing-public-surface',
       comment:
-        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the validity rule, the default group and the membership grants (customers design §2.4) are reachable (AppModule imports the module).',
+        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the curated VAT rates (payments design §2.10), the validity rule, the default group and the membership grants (customers design §2.4) are reachable (AppModule imports the module).',
       severity: 'error',
       from: { path: '^src/(?!pricing/|app\\.module\\.ts$)' },
       to: {
-        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|customer-groups/(group-validity|default-group|group-memberships\\.service))\\.ts$)',
+        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|vat-rates|customer-groups/(group-validity|default-group|group-memberships\\.service))\\.ts$)',
       },
     },
     {
@@ -365,11 +365,11 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B): outside src/sales/ only the module, OrdersService and the settlement port and its module are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
+        'customer-booking design §8 (ADR draft B): outside src/sales/ only the module, OrdersService, the settlement port and its module, and (payments plan P6) the number series and its defaults are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3).',
       severity: 'error',
       from: { path: '^src/(?!sales/)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|billing/(number-series\\.service|default-number-series))\\.ts$)',
       },
     },
     {

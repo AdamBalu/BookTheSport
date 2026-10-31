@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { IsBoolean, IsEnum, IsInt, Max, Min } from 'class-validator'
 
 import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
+import { IsNumberOrNull } from '../../common/validation/is-number-or-null.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { CatalogueName, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
 import { ChargeUnitEnum } from './add-ons.enum'
@@ -33,6 +34,10 @@ export class AddOnDto {
   @ApiProperty()
   onlineEnabled: boolean
 
+  /** In basis points, one of the currency's curated rates; null = the rate of the list pricing the booking (ADR-0046). */
+  @ApiProperty({ type: 'integer', nullable: true })
+  vatRateBp: number | null
+
   @ApiProperty({ type: Date, nullable: true })
   archivedAt: Date | null
 }
@@ -55,6 +60,12 @@ export class CreateAddOnDto {
   @ApiProperty()
   @IsBoolean()
   onlineEnabled: boolean
+
+  /** Checked against the currency's rates by the service: 400 INVALID_VAT_RATE. Absent = null, the list's rate. */
+  @ApiProperty({ required: false, type: 'integer', nullable: true })
+  @NotRequired()
+  @IsNumberOrNull()
+  vatRateBp?: number | null
 }
 
 export class UpdateAddOnDto {
@@ -79,4 +90,10 @@ export class UpdateAddOnDto {
   @NotRequired()
   @IsBoolean()
   onlineEnabled?: boolean
+
+  /** Checked against the currency's rates by the service: 400 INVALID_VAT_RATE. null = the list's rate. */
+  @ApiProperty({ required: false, type: 'integer', nullable: true })
+  @NotRequired()
+  @IsNumberOrNull()
+  vatRateBp?: number | null
 }

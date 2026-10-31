@@ -329,6 +329,8 @@
     "COUNTS_MISMATCH": "Obnovená data neodpovídají záloze, proto jsme nic nezměnili.",
     "ACTIVITY_NAME_TAKEN": "Sport s tímto názvem už v centru je.",
     "RESOURCE_NAME_TAKEN": "Kurt s tímto názvem už u některého z vybraných sportů je.",
+    "NUMBER_SERIES_INVALID": "Šablona čísla potřebuje jedno {N…}, nejvýš jedno {YYYY} a nejvýš 32 znaků: písmena, číslice a - _ . / . Dvě řady nemůžou mít stejnou šablonu.",
+    "NUMBER_GOES_DOWN": "Další číslo nejde snížit, jinak by se vytištěné číslo vydalo podruhé.",
     "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
     "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
@@ -2608,6 +2610,16 @@
         "created": "Přidání fotky centra",
         "changed": "Změna fotky centra",
         "deleted": "Smazání fotky centra"
+      },
+      "CentreCompany": {
+        "created": "Firemní údaje vytvořeny",
+        "changed": "Změna firemních údajů",
+        "deleted": "Smazání firemních údajů"
+      },
+      "NumberSeries": {
+        "created": "Číselná řada vytvořena",
+        "changed": "Změna číselné řady",
+        "deleted": "Smazání číselné řady"
       },
       "CentreRestore": {
         "created": "Obnovení ze zálohy",

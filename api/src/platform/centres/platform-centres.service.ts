@@ -12,6 +12,7 @@ import { AppConfigService } from '../../config/app-config.service'
 import { normalizeEmail } from '../../identity/user-account.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { defaultGroupRow } from '../../pricing/customer-groups/default-group'
+import { defaultNumberSeriesRows, localYearOf } from '../../sales/billing/default-number-series'
 import { InvitationSender, StaffInvitation, StaffService } from '../../staff/staff.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { centreWebHosts, webOriginOf } from '../../utils/web-origin.utils'
@@ -119,7 +120,7 @@ export class PlatformCentresService {
 
   /**
    * Design §7, three steps without a request transaction: (1) the centre, its site, its default customer group (pricing
-   * design §3), its default booking rules (customer-booking design §3) and the audit entry; (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
+   * design §3), its default booking rules (customer-booking design §3), its default number series (payments design §2.10) and the audit entry; (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
    * failure of 2 or 3 is logged and still answers 201, with `adminStatus: 'none'`: the console offers the invitation
    * again (Review Focus 4).
    */
@@ -143,6 +144,10 @@ export class PlatformCentresService {
         await tx.centreSettings.create({ data: booking.settings })
         await tx.cancellationPolicy.create({ data: booking.policy })
         await tx.benefitProvider.create({ data: booking.benefitProvider })
+        // Payments invariant (payments design §2.10): the three series a document is numbered from.
+        await tx.numberSeries.createMany({
+          data: defaultNumberSeriesRows(created.id, localYearOf(new Date(), created.timezone), actorId),
+        })
         await this.audit.recordPlatform(
           tx,
           { entityType: 'Centre', entityId: created.id, oldValues: null, newValues: auditedCentre(created) },

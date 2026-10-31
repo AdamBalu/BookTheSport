@@ -206,6 +206,7 @@ export class PricingConfigLoader {
         unit: true,
         priceMinor: true,
         onlineEnabled: true,
+        vatRateBp: true,
         archivedAt: true,
       },
     })
@@ -221,7 +222,7 @@ export class PricingConfigLoader {
       name: row.name,
       unit: row.unit,
       priceMinor: row.priceMinor,
-      vatRateBp: null,
+      vatRateBp: row.vatRateBp,
     }))
   }
 

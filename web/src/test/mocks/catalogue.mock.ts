@@ -102,6 +102,7 @@ const addOn = (n: number, activityId: string, name: string, priceMinor: number):
   priceMinor,
   unit: 'per_booking',
   onlineEnabled: true,
+  vatRateBp: null,
   archivedAt: null,
 })
 const jihAddOns = [

@@ -47,10 +47,15 @@ const seeded = (n: number, activityId: string, name: string, priceMinor: number)
   priceMinor,
   unit: 'per_booking',
   onlineEnabled: true,
+  vatRateBp: null as number | null,
   archivedAt: null as string | null,
 })
 const RACKET = seeded(1, ACT.squash, 'Zapůjčení rakety', 5000)
 const BALLS = seeded(2, ACT.squash, 'Míče', 3000)
+
+/** An add-on has its own VAT rate, so that one of the shared foreign fields is declared here. */
+const { vatRateBp: _ownRate, ...FOREIGN_FIELDS } = FOREIGN_FIELD_VALUES
+const FOREIGN_ERRORS = FOREIGN_FIELD_ERRORS.filter((error) => !error.includes('vatRateBp'))
 
 const towel = { name: 'Ručník', priceMinor: 3000, unit: 'per_booking', onlineEnabled: false }
 
@@ -124,7 +129,13 @@ describe('AddOnsController', () => {
 
     it('creates the add-on last in its activity and audits it (RES-5: "Jen na recepci")', async () => {
       const res = await create(towel).expect(201)
-      expect(res.body).toEqual({ id: expect.any(String), activityId: ACT.squash, ...towel, archivedAt: null })
+      expect(res.body).toEqual({
+        id: expect.any(String),
+        activityId: ACT.squash,
+        ...towel,
+        vatRateBp: null,
+        archivedAt: null,
+      })
       const row = await inCentre(ctx.db, CENTRE_IDS.jih, (tx) =>
         tx.addOn.findUniqueOrThrow({ where: { id: res.body.id as string } }),
       )
@@ -135,7 +146,7 @@ describe('AddOnsController', () => {
           entityType: 'AddOn',
           entityId: res.body.id,
           oldValues: null,
-          newValues: { activityId: ACT.squash, ...towel, sortOrder: 2 },
+          newValues: { activityId: ACT.squash, ...towel, sortOrder: 2, vatRateBp: null },
         },
       ])
       const hourly = await create({ ...towel, unit: 'per_hour', priceMinor: 0 }, ACT.padel).expect(201)
@@ -177,8 +188,8 @@ describe('AddOnsController', () => {
           'onlineEnabled must be a boolean value',
         ]),
       )
-      const extra = await create({ ...towel, ...FOREIGN_FIELD_VALUES }).expect(400)
-      expect(extra.body).toEqual(invalid(FOREIGN_FIELD_ERRORS))
+      const extra = await create({ ...towel, ...FOREIGN_FIELDS }).expect(400)
+      expect(extra.body).toEqual(invalid(FOREIGN_ERRORS))
       const bad = await create({ ...towel, name: 'Ruč\u001bník', priceMinor: 10_000_001, unit: 'per_day' }).expect(400)
       expect(bad.body).toEqual(
         invalid([
@@ -189,6 +200,21 @@ describe('AddOnsController', () => {
       )
       const fraction = await create({ ...towel, priceMinor: 12.5 }).expect(400)
       expect(fraction.body).toEqual(invalid(['priceMinor must be an integer number']))
+    })
+  })
+
+  describe('[POST] /catalogue/activities/:activityId/add-ons · the VAT rate', () => {
+    it('stays on the list’s rate when absent, and stores a curated one', async () => {
+      expect((await create(towel).expect(201)).body.vatRateBp).toBeNull()
+      const rated = await create({ ...towel, name: 'Sprcha', vatRateBp: 2100 }).expect(201)
+      expect(rated.body.vatRateBp).toBe(2100)
+    })
+
+    it('answers 400 INVALID_VAT_RATE for a rate of another currency, and 400 for a non-number', async () => {
+      const foreign = await create({ ...towel, vatRateBp: 2300 }).expect(400)
+      expect(foreign.body.code).toBe('INVALID_VAT_RATE')
+      const text = await create({ ...towel, vatRateBp: 'x' }).expect(400)
+      expect(text.body).toEqual(invalid(['vatRateBp must be number or null.']))
     })
   })
 
@@ -214,6 +240,25 @@ describe('AddOnsController', () => {
       ])
     })
 
+    it('takes a VAT rate of the centre currency, audits it, and goes back to the list’s rate with null', async () => {
+      const res = await patch(BALLS.id, { vatRateBp: 1200 }).expect(200)
+      expect(res.body).toEqual({ ...BALLS, vatRateBp: 1200 })
+      expect(await auditEntries()).toEqual([
+        expect.objectContaining({ oldValues: { vatRateBp: null }, newValues: { vatRateBp: 1200 } }),
+      ])
+      expect((await patch(BALLS.id, { name: 'Míče' }).expect(200)).body.vatRateBp).toBe(1200)
+      expect((await patch(BALLS.id, { vatRateBp: null }).expect(200)).body.vatRateBp).toBeNull()
+    })
+
+    it.each([2300, 20.5, -1])('answers 400 INVALID_VAT_RATE for %d at a CZK centre', async (vatRateBp) => {
+      const res = await patch(BALLS.id, { vatRateBp }).expect(400)
+      expect(res.body).toEqual({
+        statusCode: 400,
+        code: 'INVALID_VAT_RATE',
+        message: 'The VAT rate must be one of the rates of the centre currency.',
+      })
+    })
+
     it('writes no audit entry for a change to nothing', async () => {
       const res = await patch(BALLS.id, { priceMinor: 3000, unit: 'per_booking' }).expect(200)
       expect(res.body).toEqual(BALLS)
@@ -236,8 +281,8 @@ describe('AddOnsController', () => {
           'onlineEnabled must be a boolean value',
         ]),
       )
-      const extra = await patch(BALLS.id, { ...FOREIGN_FIELD_VALUES, activityId: ACT.tenis }).expect(400)
-      expect(extra.body).toEqual(invalid([...FOREIGN_FIELD_ERRORS, 'property activityId should not exist']))
+      const extra = await patch(BALLS.id, { ...FOREIGN_FIELDS, activityId: ACT.tenis }).expect(400)
+      expect(extra.body).toEqual(invalid([...FOREIGN_ERRORS, 'property activityId should not exist']))
     })
   })
 

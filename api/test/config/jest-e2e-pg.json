@@ -16,7 +16,7 @@
     "/pricing/customer-groups\\.e2e-spec\\.ts$",
     "/booking/booking-constraints\\.e2e-spec\\.ts$",
     "/customer-desk/customer-constraints\\.e2e-spec\\.ts$",
-    "/sales/ledger-guards\\.e2e-spec\\.ts$",
+    "/sales/(ledger-guards|number-series)\\.e2e-spec\\.ts$",
     "/notifications/notifications-send\\.e2e-spec\\.ts$"
   ],
   "testTimeout": 30000,

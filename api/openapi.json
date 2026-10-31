@@ -6768,6 +6768,160 @@
         ]
       }
     },
+    "/company": {
+      "get": {
+        "operationId": "Company_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      },
+      "patch": {
+        "operationId": "Company_patch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCompanyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      }
+    },
+    "/number-series": {
+      "get": {
+        "operationId": "Company_getNumberSeries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumberSeriesDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      }
+    },
+    "/number-series/{kind}": {
+      "patch": {
+        "operationId": "Company_patchNumberSeries",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/BillingDocumentKind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchNumberSeriesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberSeriesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "centre-company"
+        ]
+      }
+    },
     "/me/data-export": {
       "post": {
         "operationId": "MeData_export",
@@ -10370,6 +10524,9 @@
           "CancellationPolicy.created",
           "CancellationPolicy.changed",
           "CancellationPolicy.deleted",
+          "CentreCompany.created",
+          "CentreCompany.changed",
+          "CentreCompany.deleted",
           "Centre.created",
           "Centre.changed",
           "Centre.deleted",
@@ -10412,6 +10569,9 @@
           "CustomerProfile.created",
           "CustomerProfile.changed",
           "CustomerProfile.deleted",
+          "NumberSeries.created",
+          "NumberSeries.changed",
+          "NumberSeries.deleted",
           "OpeningException.created",
           "OpeningException.changed",
           "OpeningException.deleted",
@@ -10802,7 +10962,9 @@
           "ERASURE_BLOCKED",
           "REAUTH_REQUIRED",
           "ACCOUNT_ERASURE_PENDING",
-          "ERASURE_REAPPLY_FAILED"
+          "ERASURE_REAPPLY_FAILED",
+          "NUMBER_SERIES_INVALID",
+          "NUMBER_GOES_DOWN"
         ]
       },
       "ErrorDto": {
@@ -16873,6 +17035,10 @@
           "onlineEnabled": {
             "type": "boolean"
           },
+          "vatRateBp": {
+            "type": "integer",
+            "nullable": true
+          },
           "archivedAt": {
             "format": "date-time",
             "type": "string",
@@ -16886,6 +17052,7 @@
           "priceMinor",
           "unit",
           "onlineEnabled",
+          "vatRateBp",
           "archivedAt"
         ]
       },
@@ -16941,6 +17108,10 @@
           },
           "onlineEnabled": {
             "type": "boolean"
+          },
+          "vatRateBp": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
@@ -16972,6 +17143,10 @@
           },
           "onlineEnabled": {
             "type": "boolean"
+          },
+          "vatRateBp": {
+            "type": "integer",
+            "nullable": true
           }
         }
       },
@@ -19779,6 +19954,151 @@
           "timezone",
           "look"
         ]
+      },
+      "Country": {
+        "type": "string",
+        "enum": [
+          "CZ",
+          "SK"
+        ]
+      },
+      "CompanyDto": {
+        "type": "object",
+        "properties": {
+          "legalName": {
+            "type": "string"
+          },
+          "ico": {
+            "type": "string",
+            "nullable": true
+          },
+          "dic": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressLines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "country": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "vatPayer": {
+            "type": "boolean"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "legalName",
+          "ico",
+          "dic",
+          "addressLines",
+          "country",
+          "vatPayer",
+          "currency",
+          "complete"
+        ]
+      },
+      "PatchCompanyDto": {
+        "type": "object",
+        "properties": {
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "ico": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{8}$"
+          },
+          "dic": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z]{2}\\d{8,12}$"
+          },
+          "addressLines": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "country": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              }
+            ]
+          },
+          "vatPayer": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BillingDocumentKind": {
+        "type": "string",
+        "enum": [
+          "receipt",
+          "invoice",
+          "credit_note"
+        ]
+      },
+      "NumberSeriesDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentKind"
+              }
+            ]
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "nextNumber": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "pattern",
+          "year",
+          "nextNumber"
+        ]
+      },
+      "PatchNumberSeriesDto": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "nextNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000000000
+          }
+        }
       },
       "ErasureBlocker": {
         "type": "string",

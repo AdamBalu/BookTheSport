@@ -109,6 +109,7 @@ const addOnPage = (): AddOnPage => ({
       priceMinor: 5000,
       unit: 'per_booking',
       onlineEnabled: true,
+      vatRateBp: null,
       archivedAt: null,
     },
     {
@@ -118,6 +119,7 @@ const addOnPage = (): AddOnPage => ({
       priceMinor: 3000,
       unit: 'per_booking',
       onlineEnabled: false,
+      vatRateBp: null,
       archivedAt: null,
     },
   ],

@@ -67,7 +67,7 @@ interface PricingAddOn {
   name: string
   unit: ChargeUnit
   priceMinor: number
-  /** null until payments adds `AddOn.vatRateBp`: the rate of the list pricing the first slot. */
+  /** null: the rate of the list pricing the first slot. */
   vatRateBp: number | null
 }
 

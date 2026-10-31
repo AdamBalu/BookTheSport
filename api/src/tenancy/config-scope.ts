@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { Currency } from '../../generated/prisma'
 import { ActorContextStore } from '../auth/authorization/actor-context.store'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore } from './centre-context.store'
@@ -23,6 +24,12 @@ export class ConfigScope {
     const centre = this.centres.get()
     if (!centre) throw new Error('A configuration route needs a resolved centre (CentreScope required).')
     return centre.id
+  }
+
+  currency(): Currency {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A configuration route needs a resolved centre (CentreScope required).')
+    return centre.currency
   }
 
   /** The acting staff member's UserAccount id: the `updatedBy` of every write (NFR-11). */

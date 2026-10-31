@@ -25,7 +25,7 @@ import { PlatformStepStore } from '../../src/tenancy/platform-step.store'
 import { createTestApp } from '../create-app'
 import { keycloakAdminFake, WEB_AUDIENCE_MAPPER } from '../mocks/keycloak-admin.mock'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
-import { seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
+import { inCentre, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
 
 const CENTRES = `/${PLATFORM_TAG}/${CENTRES_PATH}`
 const SUMMARY = `${CENTRES}/${SUMMARY_PATH}`
@@ -314,6 +314,28 @@ describe('PlatformCentresController', () => {
       expect(await listed('testovaci')).toEqual([res.body])
       const all = await api().get(CENTRES).set(asPlatform())
       expect(all.body.total).toBe(5)
+    })
+
+    it('creates the three default number series with the centre, in the centre’s current year (payments design §2.10)', async () => {
+      const res = await create(newCentre({ slug: 'rady', firstAdminEmail: 'rady@example.com' }))
+      expect(res.status).toBe(201)
+      const centreId = res.body.id as string
+      const series = await inCentre(db, centreId, (tx) =>
+        tx.numberSeries.findMany({
+          where: { centreId },
+          orderBy: { kind: 'asc' },
+          select: { kind: true, pattern: true, year: true, startNumber: true, nextNumber: true },
+        }),
+      )
+      const year = Number(
+        new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Europe/Prague' }).format(new Date()),
+      )
+      const row = { year, startNumber: 1, nextNumber: 1 }
+      expect(series).toEqual([
+        { ...row, kind: 'receipt', pattern: 'D{YYYY}-{NNNNN}' },
+        { ...row, kind: 'invoice', pattern: 'F{YYYY}-{NNNN}' },
+        { ...row, kind: 'credit_note', pattern: 'O{YYYY}-{NNNN}' },
+      ])
     })
 
     it('creates the default customer group with the centre, named by its default language (pricing design §3)', async () => {

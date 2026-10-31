@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { Currency } from '../../generated/prisma'
 import { AuditService } from '../audit/audit.service'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -58,6 +59,10 @@ export class CatalogueScope {
 
   centreId(): string {
     return this.config.centreId()
+  }
+
+  currency(): Currency {
+    return this.config.currency()
   }
 
   /** The acting staff member's UserAccount id: the `updatedBy` of every write (NFR-11). */

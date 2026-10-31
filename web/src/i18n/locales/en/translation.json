@@ -327,6 +327,8 @@
     "COUNTS_MISMATCH": "The restored data did not match the backup, so nothing was changed.",
     "ACTIVITY_NAME_TAKEN": "The centre already has a sport with this name.",
     "RESOURCE_NAME_TAKEN": "One of the chosen sports already has a court with this name.",
+    "NUMBER_SERIES_INVALID": "A number pattern needs one {N…}, at most one {YYYY} and at most 32 characters: letters, digits and - _ . / . Two series cannot share a pattern.",
+    "NUMBER_GOES_DOWN": "The next number cannot go down, or a printed number would be issued twice.",
     "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
     "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
@@ -2524,6 +2526,16 @@
         "created": "Centre photo added",
         "changed": "Centre photo change",
         "deleted": "Centre photo deletion"
+      },
+      "CentreCompany": {
+        "created": "Company details created",
+        "changed": "Company details change",
+        "deleted": "Company details deletion"
+      },
+      "NumberSeries": {
+        "created": "Number series created",
+        "changed": "Number series change",
+        "deleted": "Number series deletion"
       },
       "CentreRestore": {
         "created": "Restore from a backup",
