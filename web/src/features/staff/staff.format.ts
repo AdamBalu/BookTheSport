@@ -6,10 +6,10 @@ import type { TFunction } from 'i18next'
 import type { StaffMemberDto } from 'src/api/model'
 
 // Names stay hidden until the first two-factor sign-in at this centre (T5, GDPR): the e-mail stands in for them.
-export const staffName = ({ firstName, lastName, email }: StaffMemberDto) => shortName(firstName, lastName, email)
+export const staffName = ({ firstName, lastName, email }: StaffMemberDto) => shortName(firstName, lastName, email ?? '')
 
 export const staffInitials = ({ firstName, lastName, email }: StaffMemberDto) =>
-  personInitials(firstName, lastName, email)
+  personInitials(firstName, lastName, email ?? '')
 
 const formatter = (language: string, timeZone: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(dateLocale(language), { ...options, timeZone })

@@ -7,11 +7,15 @@ const MEMBER_URL = `${STAFF_URL}/:staffMemberId`
 const INVITATION_URL = `${MEMBER_URL}/invitation`
 const TWO_FACTOR_RESET_URL = `${MEMBER_URL}/two-factor-reset`
 
-const member = (id: string, fields: Partial<StaffMemberDto>): StaffMemberDto => ({
+// A member with a login: an erased account's e-mail is null, and these fixtures all have one.
+type MemberWithLogin = StaffMemberDto & { email: string }
+
+const member = (id: string, fields: Partial<MemberWithLogin>): MemberWithLogin => ({
   id: `d0000000-0000-4000-8000-000000000${id}`,
   firstName: null,
   lastName: null,
   email: `${id}@sportcentrumjih.cz`,
+  accountErased: false,
   role: 'reception',
   canRefund: false,
   canExport: false,
@@ -91,7 +95,7 @@ export const staffListFailsThenHandler = (fails: () => boolean) =>
 export const inviteHandler = (onBody: (body: unknown) => void, mailed = true) =>
   http.post(STAFF_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
-    const body = (await request.json()) as Pick<StaffMemberDto, 'email' | 'role' | 'canRefund' | 'canExport'>
+    const body = (await request.json()) as Pick<MemberWithLogin, 'email' | 'role' | 'canRefund' | 'canExport'>
     onBody(body)
     return HttpResponse.json<StaffMemberDto>(
       member('206', { ...body, twoFactorActive: false, invitationSentAt: mailed ? '2026-10-29T10:00:00.000Z' : null }),
