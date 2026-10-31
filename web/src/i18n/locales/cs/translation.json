@@ -2518,6 +2518,7 @@
       "anonymised": "Anonymizovaný profil",
       "booking": "{{name}} · rezervace",
       "bookingOnly": "Rezervace",
+      "invitedStaff": "Pozvaná osoba",
       "customers": "Zákazníci"
     },
     "detail": {

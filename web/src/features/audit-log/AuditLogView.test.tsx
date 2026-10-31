@@ -98,6 +98,27 @@ describe('AuditLogView', () => {
     expect(await link('Ondřej Beneš · booking')).toBe('/calendar?booking=b0000000-0000-4000-8000-000000000001')
   })
 
+  it('names an invited person without an e-mail and opens the staff screen; a gone one stays deleted', async () => {
+    await act(() => getI18n().changeLanguage('cs'))
+    const invitation: AuditLogRowDto = {
+      ...settingsRow,
+      id: 'audit:8',
+      action: 'StaffMember.changed',
+      object: { type: 'staff', id: 'm1', label: null, deleted: false, customerId: null },
+      changes: [{ field: 'invitationResent', kind: 'boolean', from: null, to: 'true' }],
+    }
+    const gone: AuditLogRowDto = {
+      ...invitation,
+      id: 'audit:9',
+      object: { type: 'other', id: 'm2', label: null, deleted: true, customerId: null },
+    }
+    renderView(() => ({ rows: [invitation, gone] }))
+
+    expect(await screen.findByRole('link', { name: 'Pozvaná osoba' })).toHaveAttribute('href', '/admin/staff')
+    expect(screen.getByText('Smazaný záznam')).toBeInTheDocument()
+    await act(() => getI18n().changeLanguage('en'))
+  })
+
   it('labels an unknown field by a humanised name, and never shows an id', async () => {
     const withId: AuditLogRowDto = {
       ...settingsRow,

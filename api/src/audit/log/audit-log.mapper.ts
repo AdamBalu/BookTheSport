@@ -44,6 +44,8 @@ export interface AuditLogExtra {
   moves: ReadonlyMap<string, MoveTarget>
   /** Current names per `labelKey`. */
   labels: ReadonlyMap<string, string>
+  /** The members on the page who were invited and have not activated yet: there, but with no name to show. */
+  pendingStaff: ReadonlySet<string>
 }
 
 export const labelKey = (entity: string, id: string): string => `${entity}:${id}`
@@ -244,6 +246,8 @@ export class AuditLogMapper {
     if (stored !== null) return this.customerObject(row, stored, extra)
     if (!isLabelled(row.kind))
       return { type: AuditObjectEnum.OTHER, id: row.object_id, label: null, deleted: false, customerId: null }
+    if (row.kind === 'StaffMember' && extra.pendingStaff.has(row.object_id))
+      return { type: AuditObjectEnum.STAFF, id: row.object_id, label: null, deleted: false, customerId: null }
     const label = extra.labels.get(labelKey(row.kind, row.object_id)) ?? null
     return label === null
       ? { type: AuditObjectEnum.OTHER, id: row.object_id, label: null, deleted: true, customerId: null }

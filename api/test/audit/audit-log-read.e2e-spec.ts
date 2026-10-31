@@ -388,6 +388,35 @@ describe('AuditLogController', () => {
         )
       })
 
+      describe('a staff member who has not activated', () => {
+        const invited = () => accountIdOf(db, 'test-invited-reception')
+        const invitedMember = async () => {
+          const userAccountId = await invited()
+          return inCentre(db, JIH, (tx) =>
+            tx.staffMember.findFirstOrThrow({ where: { userAccountId }, select: { id: true } }),
+          )
+        }
+
+        it('is there: not deleted, the staff screen opens, and neither name nor e-mail is shown', async () => {
+          const { id } = await invitedMember()
+          await entry({ entityType: 'StaffMember', entityId: id, newValues: { invitationResent: true } })
+          const [row] = await list()
+          expect(row?.object).toEqual({ type: 'staff', id, label: null, deleted: false, customerId: null })
+        })
+
+        it('reads as gone once the account is erased', async () => {
+          const { id } = await invitedMember()
+          await entry({ entityType: 'StaffMember', entityId: id, newValues: { invitationResent: true } })
+          await db.userAccount.update({ where: { id: await invited() }, data: { erasureRequestedAt: AT } })
+          try {
+            const [row] = await list()
+            expect(row?.object).toEqual({ type: 'other', id, label: null, deleted: true, customerId: null })
+          } finally {
+            await db.userAccount.update({ where: { id: await invited() }, data: { erasureRequestedAt: null } })
+          }
+        })
+      })
+
       it("reads an anonymised customer as the profile's fixed label, with the log unchanged", async () => {
         // A local fixture until GDPR's T2: anonymising writes the fixed label as the person's name (GDPR §2.2).
         const anonymised = await inCentre(db, JIH, (tx) =>

@@ -108,6 +108,8 @@ export const objectText = ({ action, object }: Pick<AuditLogRowDto, 'action' | '
       muted: false,
     }
   if (label !== null) return { text: label, muted: false }
+  // Invited, not activated: no name yet (ADR-0023), and the log shows no e-mail (design §2.3).
+  if (type === 'staff') return { text: t('auditLog.object.invitedStaff'), muted: false }
   if (type === 'customer') return { text: t('auditLog.object.anonymised'), muted: true }
   if (action === 'CustomerExport.created') return { text: t('auditLog.object.customers'), muted: false }
   return { text: t('auditLog.detail.none'), muted: true }

@@ -74,7 +74,10 @@ export class AuditLogObjectDto {
   @ApiProperty()
   id: string
 
-  /** The object's current name; null when it has none of its own or is gone (`deleted`). */
+  /**
+   * The object's current name; null when it has none of its own, is gone (`deleted`), or is a staff member who has not
+   * activated yet (type `staff`: names stay hidden until then, ADR-0023).
+   */
   @ApiProperty({ type: String, nullable: true })
   label: string | null
 

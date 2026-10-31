@@ -240,7 +240,22 @@ export class AuditLogService {
       bookings,
       moves,
       labels: await this.labelsOf(tx, rows, moves),
+      pendingStaff: await this.pendingStaffOf(tx, rows),
     }
+  }
+
+  /** An erased account is not pending, whenever it was invited: it reads as gone, like the staff screen says. */
+  private async pendingStaffOf(tx: TenantTx, rows: readonly RawLogRow[]): Promise<Set<string>> {
+    const ids = distinct(
+      rows.map((row) => (row.source === 'audit' && row.kind === 'StaffMember' ? row.object_id : null)),
+    )
+    const members = await inChunks(ids, (chunk) =>
+      tx.staffMember.findMany({
+        where: { id: { in: chunk }, activatedAt: null, userAccount: { erasureRequestedAt: null } },
+        select: { id: true },
+      }),
+    )
+    return new Set(members.map((member) => member.id))
   }
 
   private async actorsOf(tx: TenantTx, rows: readonly RawLogRow[]): Promise<Map<string, string | null>> {

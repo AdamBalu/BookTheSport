@@ -2438,6 +2438,7 @@
       "anonymised": "Anonymised profile",
       "booking": "{{name}} · booking",
       "bookingOnly": "Booking",
+      "invitedStaff": "Invited person",
       "customers": "Customers"
     },
     "detail": {
