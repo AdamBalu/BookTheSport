@@ -16,7 +16,7 @@ import { courtGroups, courtRule, courtsUnder } from './courtHighlight'
 import type { BookingResourceRefDto } from 'src/api/model'
 
 const Search = () => <output aria-label="search">{useLocation().search}</output>
-const COLORS = { ring: 'R', fill: 'F', paper: 'P' }
+const COLORS = { ring: 'R', fill: 'F' }
 const court = (n: number, overrides: Partial<BookingResourceRefDto> = {}): BookingResourceRefDto => ({
   id: KURT(n),
   name: `Kurt ${String(n)}`,
@@ -83,6 +83,25 @@ describe('The court map (screen-booking-timeslots T11-T15)', () => {
     expect(litRule()).toBeUndefined()
   })
 
+  it('on a phone scrolls to the court only after the sheet has given focus back', async () => {
+    vi.restoreAllMocks()
+    const focusAtScroll: (Element | null)[] = []
+    Element.prototype.scrollIntoView = vi.fn(() => {
+      focusAtScroll.push(document.activeElement)
+    })
+    mockViewport('phone')
+    server.use(...handlers([court(1), court(2)]))
+    renderPicker()
+    const button = await screen.findByRole('button', { name: 'Court map' })
+    const map = await openMap()
+    await userEvent.click(await within(map).findByRole('button', { name: /Kurt 2/ }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Court map' })).not.toBeInTheDocument()
+    })
+    expect(focusAtScroll[0]).toBe(button)
+  })
+
   it('groups the courts with their surfaces in words and changes nothing in the booking', async () => {
     server.use(...handlers([court(1), court(2, { surface: 'hard' }), court(3, { indoor: false, surface: null })]))
     renderPicker()
@@ -116,6 +135,9 @@ describe('The court map (screen-booking-timeslots T11-T15)', () => {
     renderPicker()
     const map = await openMap()
     const tile = await within(map).findByRole('button', { name: /Kurt 1/ })
+    const [count] = await screen.findAllByRole('button', { name: /^2 free courts, 18:00/ })
+    if (!count) throw new Error('No count button')
+    await userEvent.click(count)
     const chip = (await screen.findAllByRole('button', { name: /^Kurt 2, 18:00/ }))[0]
     if (!chip) throw new Error('No chip')
 
@@ -153,10 +175,10 @@ describe('The court map (screen-booking-timeslots T11-T15)', () => {
 })
 
 describe('The highlight rule', () => {
-  it('marks a Časy row with the court free and quietens the others', () => {
+  it('rings the count button of a closed row with the court free, and quietens the others', () => {
     const rule = courtRule(KURT(2), COLORS)
 
-    expect(rule).toContain(`[data-resource-ids~="${KURT(2)}"]{background-color:F`)
+    expect(rule).toContain(`[data-resource-ids~="${KURT(2)}"] [aria-expanded]{--court-lit:R`)
     expect(rule).toContain(`[data-resource-ids]:not([data-resource-ids~="${KURT(2)}"]){opacity:`)
   })
 

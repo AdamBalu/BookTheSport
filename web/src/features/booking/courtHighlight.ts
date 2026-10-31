@@ -6,17 +6,17 @@ export const COURT_LIT = '--court-lit'
 export const COURT_LIT_FILL = '--court-lit-fill'
 export const COURT_TILE_ATTRIBUTE = 'data-court-tile'
 
-type Colors = { ring: string; fill: string; paper: string }
+type Colors = { ring: string; fill: string }
 
 const tileSelector = (id: string) => `[${COURT_TILE_ATTRIBUTE}="${id}"]`
 
 const litProperties = ({ ring, fill }: Colors) => `{${COURT_LIT}:${ring};${COURT_LIT_FILL}:${fill}}`
 
-// The map's tile, every chip and calendar row of the court; a Časy row with the court free, the others quieter.
+// The map's tile and every chip and calendar row of the court; a closed Časy row with the court free rings its count
+// button, the same ring as a chip; the rows without it go quieter.
 export const courtRule = (id: string, colors: Colors) =>
   `[data-resource-id="${id}"],${tileSelector(id)}${litProperties(colors)}` +
-  `[data-resource-ids~="${id}"]{background-color:${colors.fill};border-radius:${String(mockupTokens.courtMap.rowRadius)}px}` +
-  `[data-resource-ids~="${id}"] button:not([aria-pressed="true"]){background-color:${colors.paper}}` +
+  `[data-resource-ids~="${id}"] [aria-expanded]{${COURT_LIT}:${colors.ring}}` +
   `[data-resource-ids]:not([data-resource-ids~="${id}"]){opacity:${String(mockupTokens.courtMap.quietOpacity)}}`
 
 export const tilesRule = (ids: readonly string[], colors: Colors) =>

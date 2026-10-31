@@ -67,10 +67,17 @@ export const CourtMap = ({ activity, date }: CourtMapProps) => {
     () => ({
       ring: theme.vars.palette.primary.main,
       fill: theme.vars.palette.accentTint,
-      paper: theme.vars.palette.background.paper,
     }),
     [theme],
   )
+
+  // After the sheet's own effects in the same commit: they give focus back to the map button, which scrolls to it.
+  const revealAfterClose = useRef<string | null>(null)
+  useEffect(() => {
+    if (open || revealAfterClose.current === null) return
+    revealCourt(revealAfterClose.current)
+    revealAfterClose.current = null
+  }, [open])
 
   const close = useCallback(() => {
     setOpen(false)
@@ -109,7 +116,7 @@ export const CourtMap = ({ activity, date }: CourtMapProps) => {
     }
     setOpen(false)
     write(style, courtRule(id, colors))
-    revealCourt(id)
+    revealAfterClose.current = id
     // Capture: this tap's own click has passed the capture phase, so the next tap is the first to clear it.
     document.addEventListener(
       'click',
