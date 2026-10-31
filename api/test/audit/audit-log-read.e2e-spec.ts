@@ -9,6 +9,7 @@ import { AUDIT_CATEGORIES } from '../../src/audit/log/audit-categories'
 import { ACTORS_PATH, AUDIT_LOG_TAG, EXPORT_PATH } from '../../src/audit/log/audit-log.controller'
 import { AuditActionEnum } from '../../src/audit/log/audit-log.enum'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { localPartsOf } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { cardBooking, createCardTestApp, deskProfile, JIH } from '../customer-desk/card-fixtures'
 import { accountIdOf, getAuthHeader, platformAdminToken } from '../utils/auth.utils'
@@ -229,7 +230,14 @@ describe('AuditLogController', () => {
             category: 'money',
             action: 'Booking.no_show',
             actor: { kind: 'staff', name: 'Test R.' },
-            object: { type: 'booking', id: bookingId, label: 'Eva Logová', deleted: false, customerId: eva },
+            object: {
+              type: 'booking',
+              id: bookingId,
+              label: 'Eva Logová',
+              deleted: false,
+              customerId: eva,
+              bookingSlot: { date: expect.any(String) as string, activityId: expect.any(String) as string },
+            },
             changes: [{ field: 'feeMinor', kind: 'money', from: null, to: '15000' }],
             moreChanges: 0,
           },
@@ -414,6 +422,19 @@ describe('AuditLogController', () => {
           } finally {
             await db.userAccount.update({ where: { id: await invited() }, data: { erasureRequestedAt: null } })
           }
+        })
+      })
+
+      it("gives a booking's row the day and activity it sits on, in the centre's calendar", async () => {
+        const bookingId = await bookingOf(eva)
+        await event(bookingId, { kind: BookingEventKind.created })
+        const booking = await inCentre(db, JIH, (tx) =>
+          tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { startsAt: true, activityId: true } }),
+        )
+        const [row] = await list()
+        expect(row?.object).toMatchObject({
+          type: 'booking',
+          bookingSlot: { date: localPartsOf(booking.startsAt, 'Europe/Prague').date, activityId: booking.activityId },
         })
       })
 

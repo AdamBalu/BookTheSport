@@ -26,6 +26,7 @@ export interface LogCustomer {
 export interface LogBooking {
   customerId: string
   resourceId: string
+  activityId: string
   startsAt: Date
 }
 
@@ -263,6 +264,7 @@ export class AuditLogMapper {
       label: customer?.name ?? null,
       deleted: false,
       customerId: customer?.id ?? null,
+      ...(booking && { bookingSlot: { date: booking.date, activityId: booking.activityId } }),
     }
   }
 

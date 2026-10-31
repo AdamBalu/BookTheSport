@@ -67,6 +67,16 @@ export class AuditLogActorRefDto {
   name: string | null
 }
 
+/** Where a booking sits now, so the calendar opens on its day and activity. */
+export class AuditBookingSlotDto {
+  /** The booking's day in the centre's calendar. */
+  @ApiProperty({ format: 'date' })
+  date: string
+
+  @ApiProperty({ format: 'uuid' })
+  activityId: string
+}
+
 export class AuditLogObjectDto {
   @ApiProperty({ enum: AuditObjectEnum, enumName: 'AuditObject' })
   type: AuditObjectEnum
@@ -88,6 +98,10 @@ export class AuditLogObjectDto {
   /** The customer the row is about: the survivor after a merge. */
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   customerId: string | null
+
+  /** Only on a booking's row. */
+  @ApiProperty({ required: false, type: AuditBookingSlotDto })
+  bookingSlot?: AuditBookingSlotDto
 }
 
 export class AuditChangeDto {

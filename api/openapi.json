@@ -10367,6 +10367,23 @@
           "other"
         ]
       },
+      "AuditBookingSlotDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "date",
+          "activityId"
+        ]
+      },
       "AuditLogObjectDto": {
         "type": "object",
         "properties": {
@@ -10391,6 +10408,9 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "bookingSlot": {
+            "$ref": "#/components/schemas/AuditBookingSlotDto"
           }
         },
         "required": [

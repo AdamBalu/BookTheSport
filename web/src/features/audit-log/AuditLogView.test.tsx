@@ -98,6 +98,25 @@ describe('AuditLogView', () => {
     expect(await link('Ondřej Beneš · booking')).toBe('/calendar?booking=b0000000-0000-4000-8000-000000000001')
   })
 
+  it('opens a booking on its day and activity, so the grid agrees with the panel', async () => {
+    const slot: AuditLogRowDto = {
+      ...waiverRow,
+      object: {
+        ...waiverRow.object,
+        bookingSlot: { date: '2026-10-28', activityId: 'a1000000-0000-4000-8000-000000000002' },
+      },
+    }
+    renderView(() => ({ rows: [slot] }))
+
+    const href = (await screen.findByRole('link', { name: 'Ondřej Beneš · booking' })).getAttribute('href') ?? ''
+    const params = new URL(href, 'http://localhost').searchParams
+    expect(Object.fromEntries(params)).toEqual({
+      booking: 'b0000000-0000-4000-8000-000000000001',
+      date: '2026-10-28',
+      activity: 'a1000000-0000-4000-8000-000000000002',
+    })
+  })
+
   it('names an invited person without an e-mail and opens the staff screen; a gone one stays deleted', async () => {
     await act(() => getI18n().changeLanguage('cs'))
     const invitation: AuditLogRowDto = {

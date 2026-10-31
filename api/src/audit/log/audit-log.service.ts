@@ -3,7 +3,14 @@ import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { BookingEventKind, PersonRelation, Prisma } from '../../../generated/prisma'
-import { addDays, daysBetween, instantAt, LocalDate, todayIn } from '../../catalogue/availability/local-time'
+import {
+  addDays,
+  daysBetween,
+  instantAt,
+  LocalDate,
+  localPartsOf,
+  todayIn,
+} from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { mergedProfileIds } from '../../customer/merged-profiles'
@@ -265,17 +272,24 @@ export class AuditLogService {
   }
 
   private async bookingsOf(tx: TenantTx, rows: readonly RawLogRow[]): Promise<Map<string, LogBooking>> {
+    const { timezone } = this.centre()
     const ids = distinct(rows.map((row) => (row.source === 'event' ? row.object_id : null)))
     const bookings = await inChunks(ids, (chunk) =>
       tx.booking.findMany({
         where: { id: { in: chunk } },
-        select: { id: true, bookerProfileId: true, resourceId: true, startsAt: true },
+        select: { id: true, bookerProfileId: true, resourceId: true, activityId: true, startsAt: true },
       }),
     )
     return new Map(
       bookings.map((booking) => [
         booking.id,
-        { customerId: booking.bookerProfileId, resourceId: booking.resourceId, startsAt: booking.startsAt },
+        {
+          customerId: booking.bookerProfileId,
+          resourceId: booking.resourceId,
+          activityId: booking.activityId,
+          startsAt: booking.startsAt,
+          date: localPartsOf(booking.startsAt, timezone).date,
+        },
       ]),
     )
   }
