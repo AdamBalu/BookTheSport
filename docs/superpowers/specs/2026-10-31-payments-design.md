@@ -687,6 +687,7 @@ Idempotent. Earlier seeds that write `confirmed_paid` post a real order charge a
 - `PaymentMethods.tsx` gains, from `remainderMethods` only: the device wallet tile (`utils/deviceWallet.ts`: `window.ApplePaySession.canMakePayments()`; Google Pay on Android and Chrome per the drawing, hidden elsewhere), "Karta nebo bankovní převod".
 - The button "Zaplatit 370 Kč" calls `/pay`, then `window.location.assign(redirectUrl)`. Caption "Údaje o kartě zadáte na zabezpečené stránce platební brány." stays.
 - `pendingPayment` on reload: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu" (G-P1).
+- `useReleaseOnLeave.ts` (landed 893fcaa: `pagehide` and a worker release a hold 5 s after the page goes): redirecting to Comgate **is** leaving the page. Before `window.location.assign`, the checkout's query data is marked as paying, so `live()` answers false and nothing is sent. The server's 409 `PAYMENT_IN_PROGRESS` is the guarantee, this is the courtesy. Back from the payment, the hook works as today.
 
 **`features/payment-return/PaymentReturnView.tsx`** (G-P2): polls `refresh` while pending (every 3 s for 2 min, then a message that it continues in the background). Paid → "Zaplaceno" and the booking. Cancelled → back to checkout with the countdown. Returned → "Platba dorazila po vypršení rezervace. Vracíme ji." Failed → retry or desk. **Never says paid from the URL.**
 
@@ -802,7 +803,7 @@ At most 3 in parallel. **A:** P2-T1 ∥ P2-T2 ∥ T1. **B:** T2 ∥ T3 (after T1
 
 **P2-T3 (web-dev; after P2-T1, P2-T2, G-P7, G-P10):** `features/company/*`, routes, `StaffLayout.tsx`, the activity and add-on fields, i18n, testing guide, tests. Evidence (agent-browser, test-centre-admin + TOTP): each field autosaves with the check; a lower number shows X with its reason; credentials dialog verifying and refused; only the mask after reload; `--mui-*`; 375 px; copy true: nothing claims live.
 
-**W1 (web-dev; after T5, G-P1, G-P2): checkout and return.** Files: `features/checkout/*`, `features/payment-return/*`, `utils/deviceWallet.ts`, `utils/mustPrepay.ts` (comment only), routes, i18n, tests (tile availability; resume; every outcome from MSW; no paid from a URL). Evidence (agent-browser, test-customer, `http://jih.localhost:5173`): book, "Zaplatit", fake page, return shows "Zaplaceno", calendar block neutral; "Zrušit" returns with the countdown; `sever` offers no online; 375 px.
+**W1 (web-dev; after T5, G-P1, G-P2): checkout and return.** Files: `features/checkout/*` (`useReleaseOnLeave.ts` included), `features/payment-return/*`, `utils/deviceWallet.ts`, `utils/mustPrepay.ts` (comment only), routes, i18n, tests (tile availability; resume; every outcome from MSW; no paid from a URL). Evidence (agent-browser, test-customer, `http://jih.localhost:5173`): book, "Zaplatit", fake page, return shows "Zaplaceno", calendar block neutral; "Zrušit" returns with the countdown; `sever` offers no online; 375 px.
 
 **W2 (web-dev; after T3, T2, G-P3): desk.** Files: `components/payment/*`, `features/reception-calendar/detail/bookingActions.ts`, `NewBookingDialog`, the three dialogs, `components/check-in/reasonRows.ts`, customer card, tests. Evidence (test-reception + TOTP): "Přijmout platbu" from the panel, cash with change, block turns neutral within 5 s; a split; a debt; as test-reception a refund is refused, as test-reception-refund it goes through.
 
@@ -858,8 +859,9 @@ At most 3 in parallel. **A:** P2-T1 ∥ P2-T2 ∥ T1. **B:** T2 ∥ T3 (after T1
 16. **A restore loses payments after its snapshot** while the money sits at Comgate, and series must not go back. The caption says so; statement reconciliation is P5. Reconcile cannot help: a `Payment` row is gone, and a later push for it ends `ignored_unknown`.
 17. **Benefit cards after an online remainder.** `settledByOthersMinor` hard-coded to 0 in one source overstates coverage. And `minutesToAdd` refuses a card on a booking with money on it, which is the rule: say so in the panel, not as an error.
 18. **Node resolving `jih.localhost`** in the fake's notification: post to 127.0.0.1 with a `Host` header, and allow loopback only outside production.
-19. **Label length.** "Rezervace Kurt 12" is 17 characters: 1–16 is enforced, and it's a create refused at the worst moment.
-20. **Anonymised with `updatedBy`** on the new tables: the catalog spec fails until mapped, which is the guard working.
+19. **The release-on-leave hook and the redirect.** The checkout releases its hold when the page goes, and the redirect to the gateway looks exactly like that. The live-payment guard makes the release a 409, so money is safe either way; a test must prove the hold survives the redirect, in a real browser, past the worker's 5 s.
+20. **Label length.** "Rezervace Kurt 12" is 17 characters: 1–16 is enforced, and it's a create refused at the worst moment.
+21. **Anonymised with `updatedBy`** on the new tables: the catalog spec fails until mapped, which is the guard working.
 
 ## 14. Questions for the owner
 None. Spec, public documentation and earlier designs settle what is built; the calls below are overrulable, and the legal unknowns go to the accountant (§17) and block only going live.
