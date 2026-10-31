@@ -317,12 +317,42 @@ test.describe('Day columns in the time slots', () => {
     await expectNoHorizontalScroll(page)
   })
 
+  test('on a phone the day names scroll under the strip and the tab bar', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    const date = day(10)
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+    await expect(column(page, date).getByRole('button').first()).toBeVisible()
+    const bar = page.getByRole('navigation').last()
+    await expect(bar).toBeVisible()
+    const coveredAt = await bar.evaluate(async (nav) => {
+      const covered: number[] = []
+      const end = document.documentElement.scrollHeight - window.innerHeight
+      const onTop = (element: Element, x: number, y: number) => element.contains(document.elementFromPoint(x, y))
+      for (let y = 0; y <= end; y += 12) {
+        window.scrollTo(0, y)
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const { width, top } = nav.getBoundingClientRect()
+        if (!onTop(nav, width / 2, top + 2)) covered.push(y)
+        const strip = document.querySelector('[data-shown="true"]')
+        if (strip) {
+          const box = strip.getBoundingClientRect()
+          if (box.top === 0 && !onTop(strip, width / 2, box.height / 2)) covered.push(y)
+        }
+      }
+      return covered
+    })
+    expect(coveredAt).toEqual([])
+    await context.close()
+  })
+
   test('on a phone the map becomes a strip past it and toggles the same (T24)', async ({ browser }) => {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
     const date = day(10)
     await page.goto(bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
     await expect(tile(page, 1)).toBeVisible()
+    await expect(column(page, date).getByRole('button').first()).toBeVisible()
     const strip = page.getByRole('group', { name: 'Mapa kurtů' })
     await expect(strip).toHaveCount(0)
 
@@ -331,9 +361,14 @@ test.describe('Day columns in the time slots', () => {
       window.scrollTo(0, y + 100)
     }, top)
     await expect(strip).toBeVisible()
-    await expectMinTarget(strip.getByRole('button', { name: 'Kurt 2' }))
-    await strip.getByRole('button', { name: 'Kurt 2' }).tap()
-    await expect(strip.getByRole('button', { name: 'Kurt 2' })).toHaveAttribute('aria-pressed', 'true')
+    const toggle = strip.getByRole('button', { name: 'Kurt 2' })
+    await expectMinTarget(toggle)
+    // A finger, where the toggle is: Playwright's tap first asks the browser to scroll the sticky strip "into view", which
+    // now and then scrolls the page back above the rows and so hides it.
+    await expect.poll(async () => (await toggle.boundingBox())?.y).toBeGreaterThanOrEqual(0)
+    const box = await toggle.boundingBox()
+    await page.touchscreen.tap((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await expect(page).toHaveURL(new RegExp(`pick=${squashKurt(2)}`))
     await expectNoHorizontalScroll(page)
     await context.close()

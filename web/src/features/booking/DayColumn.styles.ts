@@ -22,7 +22,9 @@ const dimmed = (stale: boolean): CSSObject => ({
 })
 
 // Mockup .dc-grid: the same width for every column, however many the horizon leaves.
+// Its own stacking context: a sticky day name stays under what floats over the rows, the strip and the phone's tab bar.
 export const DayGrid = styled('div')(({ theme }) => ({
+  isolation: 'isolate',
   display: 'grid',
   gap: theme.spacing(booking.dayColumnGap / 2),
   alignItems: 'start',
