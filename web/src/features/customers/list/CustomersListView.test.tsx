@@ -1,4 +1,4 @@
-import { Route, Routes, useParams } from 'react-router'
+import { Link, Route, Routes, useParams } from 'react-router'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -6,7 +6,7 @@ import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { freezeDate } from 'src/test/clock'
 import { groupsStore, studenti } from 'src/test/mocks/customerGroups.mock'
-import { novaHits, searchHandler } from 'src/test/mocks/customers.mock'
+import { novaHits, searchHandler, walkInHandler } from 'src/test/mocks/customers.mock'
 import {
   dismissHandler,
   duplicatesHandler,
@@ -33,7 +33,12 @@ import { CustomersListView } from './CustomersListView'
 
 import type { CustomerListQueryDto, MeDto } from 'src/api/model'
 
-const Card = () => <p>Card {useParams().customerId}</p>
+const Card = () => (
+  <>
+    <p>Card {useParams().customerId}</p>
+    <Link to={CUSTOMERS_ROUTE}>Back to the list</Link>
+  </>
+)
 
 const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: { me?: MeDto; route?: string } = {}) => {
   server.use(
@@ -136,6 +141,68 @@ describe('CustomersListView', () => {
     expect(await screen.findByRole('textbox', { name: 'Search customers' })).toHaveValue('nová')
     expect(await screen.findByText('1 customer for “nová”')).toBeInTheDocument()
     expect(bodies[0]).toMatchObject({ q: 'nová' })
+  })
+
+  it('offers a new customer on a search with no match, prefilled, and refreshes the list after creating', async () => {
+    const bodies: CustomerListQueryDto[] = []
+    const walkIns: Record<string, unknown>[] = []
+    server.use(
+      listHandler(
+        (body) => page(body.q ? [] : listRows),
+        (body) => bodies.push(body),
+      ),
+      duplicatesHandler(() => pairs(0)),
+      walkInHandler((body) => walkIns.push(body)),
+    )
+    const user = renderList({ me: staffMe('reception') })
+    await table()
+    expect(screen.queryByRole('button', { name: 'New customer' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox', { name: 'Search customers' }), 'Martin Šťastný')
+    await screen.findByText('No one found for “Martin Šťastný”')
+    await user.click(screen.getByRole('button', { name: 'New customer' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'New customer' })
+    expect(within(dialog).getByRole('textbox', { name: 'First name' })).toHaveValue('Martin')
+    expect(within(dialog).getByRole('textbox', { name: 'Last name' })).toHaveValue('Šťastný')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Phone' }), '+420 777 000 111')
+    await user.click(within(dialog).getByRole('button', { name: 'Create customer' }))
+
+    expect(await screen.findByText('Card c0000000-0000-4000-8000-000000000999')).toBeInTheDocument()
+    expect(walkIns).toEqual([{ firstName: 'Martin', lastName: 'Šťastný', phone: '+420 777 000 111' }])
+    const reads = bodies.filter((body) => body.q === undefined).length
+    await user.click(screen.getByRole('link', { name: 'Back to the list' }))
+    await table()
+    await waitFor(() => {
+      expect(bodies.filter((body) => body.q === undefined).length).toBe(reads + 1)
+    })
+  })
+
+  it('offers no new customer to a support session (G-S3)', async () => {
+    server.use(
+      listHandler((body) => page(body.q ? [] : listRows)),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList({ me: supportMe })
+    await table()
+    await user.type(screen.getByRole('textbox', { name: 'Search customers' }), 'xyz123')
+    await screen.findByText('No one found for “xyz123”')
+    expect(screen.queryByRole('button', { name: 'New customer' })).not.toBeInTheDocument()
+  })
+
+  it('offers only clearing the group when a group narrows the search to no one', async () => {
+    server.use(
+      listHandler((body) => page(body.q && body.groupId ? [] : listRows)),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList()
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Customer group: Everyone' }))
+    await user.click(await screen.findByRole('option', { name: 'Studenti' }))
+    await user.type(screen.getByRole('textbox', { name: 'Search customers' }), 'dvořák')
+    await screen.findByText('No one in Studenti matches “dvořák”')
+    expect(screen.getByRole('button', { name: 'Clear the group filter' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New customer' })).not.toBeInTheDocument()
   })
 
   it('appends the next page with "Load more"', async () => {

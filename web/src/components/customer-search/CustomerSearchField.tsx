@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useState } from 'react'
+import { type KeyboardEvent, useEffect, useEffectEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, useNavigate } from 'react-router'
 import { ClickAwayListener } from '@mui/material'
@@ -39,16 +39,19 @@ export const CustomerSearchField = ({
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [creating, setCreating] = useState<string | null>(null)
-  const { query, enabled, search, settling } = useCustomerSearch(text, limit)
+  const [enterPending, setEnterPending] = useState(false)
+  const { query, enabled, search, settling, answered } = useCustomerSearch(text, limit)
   // Platform support reads the desk without staff: no new customer from the search (G-S3).
   const canCreate = (useMe().data?.staff ?? null) !== null
   const visible = open && isSearchable(searchQueryOf(text)) && enabled
   const items = search.data?.items ?? []
   const last = canCreate ? items.length : Math.max(0, items.length - 1)
+  const selected = Math.min(active, last)
   const optionId = (index: number) => `${listboxId}-${index.toString()}`
 
   const close = () => {
     setOpen(false)
+    setEnterPending(false)
   }
   const choose = (customer: PickedCustomer) => {
     close()
@@ -62,13 +65,23 @@ export const CustomerSearchField = ({
       return
     }
     close()
-    if (canCreate) setCreating(query)
+    if (canCreate) setCreating(searchQueryOf(text))
   }
   const move = (index: number) => {
     const next = Math.max(0, Math.min(index, last))
     setActive(next)
     document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' })
   }
+
+  // Enter never acts on rows of an earlier query (they stay on screen while a new one settles): it waits for the answer
+  // to the text as typed. That is also what makes a scan work, whose characters and Enter arrive in one burst.
+  const answerEnter = useEffectEvent(() => {
+    setEnterPending(false)
+    if (search.isSuccess) chooseIndex(selected)
+  })
+  useEffect(() => {
+    if (enterPending && answered) answerEnter()
+  }, [enterPending, answered])
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
@@ -81,12 +94,12 @@ export const CustomerSearchField = ({
     if (delta !== undefined) {
       event.preventDefault()
       if (!open) setOpen(true)
-      else move(active + delta)
+      else if (answered) move(active + delta)
       return
     }
-    if (event.key === 'Enter' && visible && search.data) {
+    if (event.key === 'Enter' && open && isSearchable(searchQueryOf(text))) {
       event.preventDefault()
-      chooseIndex(active)
+      setEnterPending(true)
     }
   }
 
@@ -102,6 +115,7 @@ export const CustomerSearchField = ({
               setText(event.target.value)
               setActive(0)
               setOpen(true)
+              setEnterPending(false)
             }}
             onFocus={() => {
               setOpen(true)
@@ -118,7 +132,7 @@ export const CustomerSearchField = ({
               'aria-expanded': visible,
               'aria-controls': visible ? listboxId : undefined,
               'aria-autocomplete': 'list',
-              'aria-activedescendant': visible && search.data ? optionId(Math.min(active, last)) : undefined,
+              'aria-activedescendant': visible && search.data ? optionId(selected) : undefined,
               [CUSTOMER_SEARCH_ATTRIBUTE]: '',
             }}
           />
@@ -131,12 +145,14 @@ export const CustomerSearchField = ({
               loading={search.isFetching && !search.data}
               refreshing={(search.isFetching || settling) && search.data !== undefined}
               failed={search.isError}
-              activeIndex={Math.min(active, last)}
+              activeIndex={selected}
               showFullList={mode === 'navigate'}
               showNewCustomer={canCreate}
               onRetry={() => void search.refetch()}
               onChoose={chooseIndex}
-              onHover={setActive}
+              onHover={(index) => {
+                if (answered) setActive(index)
+              }}
               onFullList={() => {
                 close()
                 void navigate(CUSTOMERS_ROUTE, { state: { query } })

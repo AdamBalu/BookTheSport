@@ -2,7 +2,13 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 
+import {
+  getCustomerDuplicatesGetAllQueryKey,
+  getCustomerListGetAllQueryKey,
+  getCustomerSearchFindQueryKey,
+} from 'src/api/endpoints/customer-desk/customer-desk'
 import { useWalkInCreate } from 'src/api/endpoints/customers/customers'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormTextField } from 'src/components/form/FormTextField'
@@ -26,6 +32,7 @@ type NewCustomerDialogProps = {
 export const NewCustomerDialog = ({ open, query, onClose, onCreated }: NewCustomerDialogProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
+  const queryClient = useQueryClient()
   const { control, handleSubmit, setError } = useForm<NewCustomerValues>({
     resolver: zodResolver(newCustomerSchema),
     values: prefillFrom(query),
@@ -38,6 +45,12 @@ export const NewCustomerDialog = ({ open, query, onClose, onCreated }: NewCustom
       { data: { ...values, email: values.email === '' ? undefined : values.email } },
       {
         onSuccess: (customer) => {
+          for (const queryKey of [
+            getCustomerSearchFindQueryKey().slice(0, 2),
+            getCustomerListGetAllQueryKey().slice(0, 2),
+            getCustomerDuplicatesGetAllQueryKey(),
+          ])
+            void queryClient.invalidateQueries({ queryKey })
           enqueueSnackbar(t('customers.new.created'), { variant: 'success' })
           onCreated({ ...customer, phoneE164: customer.phone, groups: [], owedMinor: 0, standing: null })
         },

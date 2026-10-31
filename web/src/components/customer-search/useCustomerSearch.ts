@@ -18,8 +18,9 @@ export const searchQueryOf = (text: string) => text.trim().replace(/\s+/g, ' ').
 
 export const isSearchable = (query: string) => query.length >= customerSearchFindBodyQMin
 
-// The ranked hits for the typed text, once it settles; later keystrokes keep the previous hits on screen. `limit`
-// caps the hits (the api's default otherwise).
+// The ranked hits for the typed text, once it settles; later keystrokes keep the previous hits on screen. `answered`
+// says the data belongs to the text as typed right now, so only then may a key act on the rows. `limit` caps the hits
+// (the api's default otherwise).
 export const useCustomerSearch = (text: string, limit?: number) => {
   const query = useDebouncedValue(searchQueryOf(text), SEARCH_DEBOUNCE_MS)
   const enabled = isSearchable(query)
@@ -27,5 +28,7 @@ export const useCustomerSearch = (text: string, limit?: number) => {
     { q: query, ...(limit !== undefined && { limit }) },
     { query: { enabled, placeholderData: keepPreviousData, refetchOnWindowFocus: false, retry: false } },
   )
-  return { query, enabled, search, settling: query !== searchQueryOf(text) }
+  const settling = query !== searchQueryOf(text)
+  const answered = !settling && !search.isPlaceholderData && !search.isFetching
+  return { query, enabled, search, settling, answered }
 }

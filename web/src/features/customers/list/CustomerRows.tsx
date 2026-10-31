@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Card, Skeleton, Typography } from '@mui/material'
 
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon, SearchIcon } from 'src/components/icons/icons'
+import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { StateView } from 'src/components/StateView'
 import { TableSkeleton } from 'src/components/TableSkeleton'
@@ -23,6 +23,8 @@ type CustomerRowsProps = {
   query: string | undefined
   group: FilterGroup | undefined
   onClearGroup: () => void
+  // Staff only (G-S3): the no-match state's way into a new customer.
+  onNewCustomer?: () => void
 }
 
 const Lead = () => (
@@ -34,7 +36,7 @@ const Lead = () => (
 
 // The list's result area (G-L1): the table skeleton on the first load, the empty filter result with its one action,
 // the rows with "Načíst další", and the count for a query.
-export const CustomerRows = ({ rows, query, group, onClearGroup }: CustomerRowsProps) => {
+export const CustomerRows = ({ rows, query, group, onClearGroup, onNewCustomer }: CustomerRowsProps) => {
   const { t } = useTranslation()
   const { showLoader } = useLoaderVisibility(rows.isPending)
   if (rows.isError && !rows.data)
@@ -79,6 +81,11 @@ export const CustomerRows = ({ rows, query, group, onClearGroup }: CustomerRowsP
           {group && (
             <CardPaperButton size="small" onClick={onClearGroup}>
               {t('customersList.empty.clearGroup')}
+            </CardPaperButton>
+          )}
+          {!group && query && onNewCustomer && (
+            <CardPaperButton size="small" startIcon={<PlusIcon />} onClick={onNewCustomer}>
+              {t('customers.search.newCustomer')}
             </CardPaperButton>
           )}
         </EmptyBlock>

@@ -252,39 +252,37 @@ test('a phone someone already has is pointed out with their card, an e-mail some
   await expect(page.getByRole('heading', { name: 'Jiří Novák' })).toBeVisible()
 })
 
-// BUG (low): the list's own field (T10) replaced the panel on /customers and has no new-customer path, while the
-// empty result says nobody was found (T8's evidence ran this on /customers). The calendar's and the card's panels have it.
-test.fail(
-  'reception on the customers page can start a new customer from a search with no match (CUS-6)',
-  async ({ page }) => {
-    await page.goto(centreUrl('jih', '/customers'))
-    await signInStaff(page, RECEPTION)
-    const query = `QE ${qeLastName('Nikdo')}`
-    await page.locator('[data-customer-search]').fill(query)
-    await expect(page.getByText(`Nikoho jsme nenašli pro „${query}“`)).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: 'Nový zákazník' }).or(page.getByRole('option', { name: /Nový zákazník/ })),
-    ).toBeVisible({ timeout: 3000 })
-  },
-)
+// The list's own field replaced the panel on /customers, so its no-match state carries the way into a new customer.
+test('reception on the customers page can start a new customer from a search with no match (CUS-6)', async ({
+  page,
+}) => {
+  await page.goto(centreUrl('jih', '/customers'))
+  await signInStaff(page, RECEPTION)
+  const lastName = qeLastName('Nikdo')
+  const query = `QE ${lastName}`
+  await page.locator('[data-customer-search]').fill(query)
+  await expect(page.getByText(`Nikoho jsme nenašli pro „${query}“`)).toBeVisible()
+  const action = page.getByRole('button', { name: 'Nový zákazník' })
+  await expectMinTarget(action)
+  await action.click()
+  const dialog = page.getByRole('dialog', { name: 'Nový zákazník' })
+  await expect(dialog.getByLabel('Jméno', { exact: true })).toHaveValue('QE')
+  await expect(dialog.getByLabel('Příjmení')).toHaveValue(lastName)
+})
 
-// BUG (high): Enter acts on the previous query's rows until the new query has settled (150 ms debounce + the round trip;
-// keepPreviousData keeps the old rows and Enter does not look at `settling`). A scanner or a fast typist opens the wrong
-// customer's card, which also writes a personal-data view of that customer. Repro: type "novak", wait for the rows, type
-// "svobodova" and press Enter at once: Jiří Novák opens. The same stale query also prefills NewCustomerDialog.
-test.fail('Enter right after a new query never opens a row of the previous query', async ({ page }) => {
+// The previous query's rows stay on screen while a new one settles (150 ms debounce + the round trip). Opening one of
+// them would show the wrong customer's card and write a personal-data view of them: Enter waits for the new answer.
+test('Enter right after a new query never opens a row of the previous query', async ({ page }) => {
   await openCardSignedIn(page, RECEPTION, PEOPLE.jana)
   await typeQuery(page, 'novak')
   await expect(hitRow(resultPanel(page), 'Jiří Novák')).toBeVisible()
   await typeQuery(page, 'svobodova')
   await page.keyboard.press('Enter')
-  await page.waitForTimeout(1000)
-  expect(new URL(page.url()).pathname).not.toBe(`/customers/${PEOPLE.jiriNovak}`)
+  await page.waitForURL(centreUrl('jih', `/customers/${PEOPLE.eva}`))
 })
 
-// BUG (medium): a QR scan (the characters and Enter in one burst, CUS-1) into an empty field does nothing: Enter comes
-// before the first results and is dropped, so the desk must press Enter a second time.
-test.fail('a scanned booking QR followed by Enter opens that customer', async ({ page }) => {
+// A QR scan (the characters and Enter in one burst, CUS-1) into an empty field: Enter comes before the first results.
+test('a scanned booking QR followed by Enter opens that customer', async ({ page }) => {
   const qr = psql(
     `select qr_token from booking where booker_profile_id = '${PEOPLE.jiriNovak}' and qr_token is not null limit 1`,
   )
@@ -295,9 +293,8 @@ test.fail('a scanned booking QR followed by Enter opens that customer', async ({
   await page.waitForURL(centreUrl('jih', `/customers/${PEOPLE.jiriNovak}`), { timeout: 3000 })
 })
 
-// BUG (medium): NewCustomerDialog invalidates no search or list query, so for the 30 s staleTime the same query still
-// answers "Nikoho jsme nenašli" although the api finds the new customer: an invitation to create a duplicate.
-test.fail('a customer just created is found by the search that did not find them', async ({ page, request }) => {
+// Within the 30 s staleTime the same query must not keep answering "Nikoho jsme nenašli": an invitation to a duplicate.
+test('a customer just created is found by the search that did not find them', async ({ page, request }) => {
   const client = await centreClient(request, RECEPTION)
   const query = `QE ${qeLastName('Nalezený')}`
   await openCardSignedIn(page, RECEPTION, PEOPLE.eva)
@@ -318,9 +315,7 @@ test.fail('a customer just created is found by the search that did not find them
   }
 })
 
-// BUG (low): G-Q4 draws name and phone queries; an e-mail query lands in "Jméno" (first word of a "name") and the e-mail
-// field stays empty.
-test.fail('an e-mail query prefills the e-mail field of the new customer', async ({ page }) => {
+test('an e-mail query prefills the e-mail field of the new customer', async ({ page }) => {
   const email = `${qeLastName('nikdo')}@example.com`
   await openCardSignedIn(page, RECEPTION, PEOPLE.eva)
   await typeQuery(page, email)

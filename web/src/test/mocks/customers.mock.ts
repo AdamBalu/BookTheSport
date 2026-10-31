@@ -49,16 +49,19 @@ export const novaHits: CustomerHitDto[] = [
 
 export const noHits = (): CustomerSearchResultDto => ({ total: 0, items: [] })
 
-/** POST /customers/search answers `result(q)` and hands every query to `onQuery`. */
+/** POST /customers/search answers `result(q)` (it may hold the answer back) and hands every query to `onQuery`. */
 export const searchHandler = (
-  result: (q: string) => CustomerSearchResultDto = () => ({ total: novaHits.length, items: novaHits }),
+  result: (q: string) => CustomerSearchResultDto | Promise<CustomerSearchResultDto> = () => ({
+    total: novaHits.length,
+    items: novaHits,
+  }),
   onQuery: (q: string) => void = () => undefined,
 ) =>
   http.post(SEARCH_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const { q } = (await request.json()) as { q: string }
     onQuery(q)
-    return HttpResponse.json<CustomerSearchResultDto>(result(q))
+    return HttpResponse.json<CustomerSearchResultDto>(await result(q))
   })
 
 export const searchFailsHandler = () => http.post(SEARCH_URL, () => failure(500, 'INTERNAL'))

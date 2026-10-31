@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router'
+import { generatePath, useLocation, useNavigate } from 'react-router'
 import { Typography } from '@mui/material'
 
+import { CUSTOMER_ROUTE } from 'src/app/routes'
 import { useMe } from 'src/auth/useMe'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
 import { CaptionNote } from 'src/components/CaptionNote'
+import { NewCustomerDialog } from 'src/components/customer-search/NewCustomerDialog'
 import { isSearchable, searchQueryOf } from 'src/components/customer-search/useCustomerSearch'
 import { LockIcon } from 'src/components/icons/icons'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -33,6 +35,7 @@ const carriedQuery = (state: unknown) =>
 export const CustomersListView = () => {
   const { t } = useTranslation()
   const location = useLocation()
+  const navigate = useNavigate()
   const [text, setText] = useState(() => carriedQuery(location.state))
   const [groupId, setGroupId] = useState<string | null>(null)
   const settled = useDebouncedValue(searchQueryOf(text), LIST_DEBOUNCE_MS)
@@ -41,6 +44,7 @@ export const CustomersListView = () => {
   const staff = useMe().data?.staff ?? null
   const groups = useFilterGroups(staff !== null)
   const merge = useItemDialog<MergePair>()
+  const creating = useItemDialog<string>()
   const centreTotal = rows.data?.pages[0]?.centreTotal
 
   return (
@@ -73,12 +77,29 @@ export const CustomersListView = () => {
         onClearGroup={() => {
           setGroupId(null)
         }}
+        onNewCustomer={
+          staff
+            ? () => {
+                creating.show(searchQueryOf(text))
+              }
+            : undefined
+        }
       />
       <CaptionNote>
         <LockIcon />
         <span>{t(staff ? 'customersList.audit' : 'customersList.supportAudit')}</span>
       </CaptionNote>
       {staff && <MergeDialog open={merge.open} pair={merge.item} onClose={merge.close} />}
+      {staff && (
+        <NewCustomerDialog
+          open={creating.open}
+          query={creating.item ?? ''}
+          onClose={creating.close}
+          onCreated={(customer) => {
+            void navigate(generatePath(CUSTOMER_ROUTE, { customerId: customer.id }))
+          }}
+        />
+      )}
     </PageStack>
   )
 }

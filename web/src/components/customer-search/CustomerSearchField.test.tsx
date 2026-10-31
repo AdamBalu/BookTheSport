@@ -1,5 +1,5 @@
 import { Route, Routes, useLocation } from 'react-router'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
@@ -149,6 +149,144 @@ describe('CustomerSearchField', () => {
   })
 })
 
+describe('Enter before the results of the typed text are in', () => {
+  freezeDate('2026-10-30T10:00:00.000Z')
+
+  const eva = hit('203', { firstName: 'Eva', lastName: 'Svobodová', exact: true })
+  const typeAtOnce = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } })
+  }
+  const heldBack = () => {
+    let open: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    return {
+      gate,
+      release: () => {
+        open()
+      },
+    }
+  }
+
+  it("never opens a row of the previous query: it waits and opens the new query's first row", async () => {
+    const queries: string[] = []
+    const held = heldBack()
+    server.use(
+      searchHandler(
+        async (q) => {
+          if (q !== 'svobodova') return { total: novaHits.length, items: novaHits }
+          await held.gate
+          return { total: 1, items: [eva] }
+        },
+        (q) => queries.push(q),
+      ),
+    )
+    const { user, field } = renderSearch()
+    await user.type(field, 'nová')
+    await screen.findByRole('listbox')
+
+    typeAtOnce(field, 'svobodova')
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(queries).toContain('svobodova')
+    })
+    expect(screen.queryByText(/^Card/)).not.toBeInTheDocument()
+    expect(field).toHaveValue('svobodova')
+
+    held.release()
+    expect(await screen.findByText(`Card ${eva.id}`)).toBeInTheDocument()
+  })
+
+  it('opens a scanned code with its one exact match: the characters and Enter in one burst', async () => {
+    server.use(searchHandler((q) => (q === 'QR-7F3A' ? { total: 1, items: [eva] } : noHits())))
+    const { user, field } = renderSearch()
+    await user.click(field)
+
+    typeAtOnce(field, 'QR-7F3A')
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText(`Card ${eva.id}`)).toBeInTheDocument()
+  })
+
+  it('forgets the Enter when typing goes on, or on Esc', async () => {
+    const held = heldBack()
+    server.use(
+      searchHandler(async () => {
+        await held.gate
+        return { total: novaHits.length, items: novaHits }
+      }),
+    )
+    const { user, field } = renderSearch()
+    await user.click(field)
+
+    typeAtOnce(field, 'no')
+    await user.keyboard('{Enter}')
+    typeAtOnce(field, 'nov')
+    typeAtOnce(field, 'nová')
+    await user.keyboard('{Enter}{Escape}')
+    held.release()
+    await user.keyboard('{ArrowDown}')
+
+    expect(await screen.findByRole('listbox')).toBeInTheDocument()
+    expect(screen.queryByText(/^Card/)).not.toBeInTheDocument()
+    expect(option(0)).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('ignores the arrows on the previous rows, so the held Enter takes the first new row', async () => {
+    const held = heldBack()
+    server.use(
+      searchHandler(async (q) => {
+        if (q !== 'svobodova') return { total: novaHits.length, items: novaHits }
+        await held.gate
+        return { total: 2, items: [eva, janaHit] }
+      }),
+    )
+    const { user, field } = renderSearch()
+    await user.type(field, 'nová')
+    await screen.findByRole('listbox')
+
+    typeAtOnce(field, 'svobodova')
+    await user.keyboard('{ArrowDown}{Enter}')
+    held.release()
+
+    expect(await screen.findByText(`Card ${eva.id}`)).toBeInTheDocument()
+  })
+
+  it('drops the Enter when the search fails, with no new-customer dialog', async () => {
+    server.use(searchFailsHandler())
+    const { user, field } = renderSearch()
+    await user.click(field)
+
+    typeAtOnce(field, 'nová')
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText('The search failed')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('prefills the new customer from the typed text, not from the query on screen', async () => {
+    const held = heldBack()
+    server.use(
+      searchHandler(async (q) => {
+        if (q === 'Martin Šťastný') await held.gate
+        return noHits()
+      }),
+    )
+    const { user, field } = renderSearch()
+    await user.type(field, 'xyz')
+    await screen.findByText('No one found for “xyz”')
+
+    typeAtOnce(field, 'Martin Šťastný')
+    await user.keyboard('{Enter}')
+    held.release()
+
+    const dialog = await screen.findByRole('dialog', { name: 'New customer' })
+    expect(within(dialog).getByRole('textbox', { name: 'First name' })).toHaveValue('Martin')
+    expect(within(dialog).getByRole('textbox', { name: 'Last name' })).toHaveValue('Šťastný')
+  })
+})
+
 describe('NewCustomerDialog from the search', () => {
   freezeDate('2026-10-30T10:00:00.000Z')
 
@@ -196,6 +334,50 @@ describe('NewCustomerDialog from the search', () => {
     expect(await within(dialog).findByText('This phone already belongs to Jana Nováková')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Open card' }))
     expect(await screen.findByText('Card c0000000-0000-4000-8000-000000000317')).toBeInTheDocument()
+  })
+
+  it('prefills the e-mail from an e-mail query and leaves the names empty', async () => {
+    server.use(searchHandler(noHits))
+    const { dialog } = await openDialog('nikdo@example.com')
+
+    expect(within(dialog).getByRole('textbox', { name: 'E-mail (optional)' })).toHaveValue('nikdo@example.com')
+    expect(within(dialog).getByRole('textbox', { name: 'First name' })).toHaveValue('')
+  })
+
+  it('finds a customer just created with the very search that did not find them', async () => {
+    let created = false
+    server.use(
+      meHandler(() => staffMe('reception')),
+      searchHandler(() =>
+        created ? { total: 1, items: [hit('999', { firstName: 'Martin', lastName: 'Šťastný' })] } : noHits(),
+      ),
+      walkInHandler(() => {
+        created = true
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(
+      <>
+        <CustomerSearchField />
+        <Routes>
+          <Route path="/" element={null} />
+          <Route path={CUSTOMER_ROUTE} element={<Card />} />
+        </Routes>
+      </>,
+    )
+    const field = screen.getByRole('combobox', { name: 'Search customers' })
+    await user.type(field, 'Martin Šťastný')
+    await screen.findByText('No one found for “Martin Šťastný”')
+    await user.keyboard('{Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'New customer' })
+    await user.type(within(dialog).getByRole('textbox', { name: 'Phone' }), '+420 777 000 111')
+    await user.click(within(dialog).getByRole('button', { name: 'Create customer' }))
+    await screen.findByText('Card c0000000-0000-4000-8000-000000000999')
+
+    await user.click(field)
+
+    expect(await screen.findByRole('option', { name: /Martin Šťastný/ })).toBeInTheDocument()
+    expect(screen.queryByText('No one found for “Martin Šťastný”')).not.toBeInTheDocument()
   })
 
   it('puts EMAIL_TAKEN on the e-mail field and other failures in a toast', async () => {
