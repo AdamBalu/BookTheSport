@@ -126,6 +126,8 @@
   --bts-dot-radius: 3px;
   --bts-list-item-height: 56px;
   --bts-control-height: 44px;
+  --bts-large-trigger-height: 60px;
+  --bts-large-trigger-icon: 24px;
   --bts-surface-rise: 8px;
   --bts-stagger-cap: 8;
   --bts-ring: 1.5px;
@@ -147,6 +149,7 @@
   --bts-preview-phone-radius: 30px;
   --bts-preview-status-bar: 34px;
   --bts-date-chip-width: 68px;
+  --bts-date-chip-height: 73px;
   --bts-upload-border: 1.5px;
   --bts-suggestion-swatch: 28px;
   --bts-suggestion-swatch-radius: 9px;
@@ -233,6 +236,8 @@
   --bts-state: 300ms;
   --bts-track-in: 60ms;
   --bts-track-out: 120ms;
+  --bts-mark: 100ms;
+  --bts-mark-reduced: 90ms;
   --bts-press-scale: 0.985;
   --bts-press: 140ms;
   --bts-exit: 160ms;
