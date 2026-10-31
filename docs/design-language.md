@@ -88,7 +88,12 @@ Used only on the court map's little courts, always beside the surface's name, so
 | `court-sand` | `#E0C27C` | `#BFA567` |
 | `court-other` | `#A9B4BE` | `#5F6C78` |
 | `court-none` (no stated surface) | `#E3E8ED` | `#2C3845` |
-| `court-line` (the court's white lines) | `rgba(255,255,255,.7)` | `rgba(255,255,255,.5)` |
+| `court-line` (the court's white lines) | `rgba(255,255,255,.85)` | `rgba(255,255,255,.65)` |
+| `court-line-pale` (on `court-none`, `court-other`) | `rgba(20,32,43,.38)` | `rgba(255,255,255,.5)` |
+| `court-line-sand` (on `court-sand`) | `rgba(20,32,43,.45)` | `rgba(20,32,43,.5)` |
+| `court-face` (the court inside its run-off) | `rgba(255,255,255,.16)` | `rgba(255,255,255,.08)` |
+
+The little court is one shared drawing (owner, 2026-10-31): from above, 2:1, 1 px lines with a 2 px net and posts, service lines, on the surface's colour; simple enough to read as an icon. It is the same for every sport, as an activity states no sport. The court icon of the icon set draws the same court.
 
 ## 3. Typography
 

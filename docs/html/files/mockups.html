@@ -1024,8 +1024,8 @@ h1.bk-sport{display:flex;min-width:0}
 .dc-touch .dc-sk{padding:8px 0}
 .dc-touch .dc-sk .bk-sk{height:52px}
 /* court map (T11-T15): a schematic of the activity's courts, never real positions */
-:root{--court-clay:#C8673F;--court-hard:#3F7CAC;--court-concrete:#8A949E;--court-carpet:#8C5A8F;--court-grass:#4E9A5B;--court-wood:#C79A5B;--court-sand:#E0C27C;--court-other:#A9B4BE;--court-none:#E3E8ED;--court-line:rgba(255,255,255,.7);--court-face:rgba(255,255,255,.16);--court-line-pale:rgba(20,32,43,.38)}
-[data-theme="dark"]{--court-clay:#B8633F;--court-hard:#4A83B0;--court-concrete:#6F7B87;--court-carpet:#94649A;--court-grass:#4A9157;--court-wood:#A98450;--court-sand:#BFA567;--court-other:#5F6C78;--court-none:#2C3845;--court-line:rgba(255,255,255,.5);--court-face:rgba(255,255,255,.08);--court-line-pale:rgba(255,255,255,.5)}
+:root{--court-clay:#C8673F;--court-hard:#3F7CAC;--court-concrete:#8A949E;--court-carpet:#8C5A8F;--court-grass:#4E9A5B;--court-wood:#C79A5B;--court-sand:#E0C27C;--court-other:#A9B4BE;--court-none:#E3E8ED;--court-line:rgba(255,255,255,.85);--court-face:rgba(255,255,255,.16);--court-line-pale:rgba(20,32,43,.38)}
+[data-theme="dark"]{--court-clay:#B8633F;--court-hard:#4A83B0;--court-concrete:#6F7B87;--court-carpet:#94649A;--court-grass:#4A9157;--court-wood:#A98450;--court-sand:#BFA567;--court-other:#5F6C78;--court-none:#2C3845;--court-line:rgba(255,255,255,.65);--court-face:rgba(255,255,255,.08);--court-line-pale:rgba(255,255,255,.5)}
 .cm-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .phone .cm-row .seg{flex:1 1 200px;min-width:0}
 .phone .cm-row .seg a{padding:0 4px}
@@ -1042,7 +1042,7 @@ h1.bk-sport{display:flex;min-width:0}
 .cm-tile[aria-pressed="true"]{background:var(--primary-tint)}
 .cm-court{position:relative;display:block;height:32px;border-radius:8px;background:var(--court);overflow:hidden}
 .cm-court{display:flex;align-items:center;justify-content:center;--court-stroke:var(--court-line)}
-.cm-court[style*="court-none"]{--court-stroke:var(--court-line-pale)}
+.cm-court[style*="court-none"],.cm-court[style*="court-other"]{--court-stroke:var(--court-line-pale)}
 .cm-plan{display:block;height:100%;aspect-ratio:2;fill:none;stroke:var(--court-stroke);stroke-width:1}
 .cm-plan-face{fill:var(--court-face)}
 .cm-plan-net{stroke-width:2}

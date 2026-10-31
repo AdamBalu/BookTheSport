@@ -190,33 +190,25 @@ export const Tile = styled('button')(({ theme }) => ({
   ...focusRing(theme),
 }))
 
-// Mockup .cm-court: the surface's colour with a court's white lines; it stands for no real position.
+// Mockup .cm-court: the surface's colour around the drawing; pale ground takes darker lines. It stands for no real position.
 export const Plan = styled('span', { shouldForwardProp: (prop) => prop !== 'surface' })<{
   surface: CourtSurface | null
-}>(({ theme, surface }) => ({
-  position: 'relative',
-  display: 'block',
-  height: plan.height,
-  borderRadius: plan.radius,
-  backgroundColor: theme.vars.palette.courtSurface[surface ?? 'none'],
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    inset: `${px(plan.insetY)} ${px(plan.insetX)}`,
-    border: `${px(space.ring)} solid ${theme.vars.palette.courtSurface.line}`,
-    borderRadius: plan.cornerRadius,
-  },
-  '&::after': {
-    content: '""',
-    position: 'absolute',
-    top: plan.insetY,
-    bottom: plan.insetY,
-    left: '50%',
-    width: space.ring,
-    marginLeft: -space.ring / 2,
-    backgroundColor: theme.vars.palette.courtSurface.line,
-  },
-}))
+}>(({ theme, surface }) => {
+  const { courtSurface } = theme.vars.palette
+  return {
+    display: 'flex',
+    justifyContent: 'center',
+    height: plan.height,
+    borderRadius: plan.radius,
+    backgroundColor: courtSurface[surface ?? 'none'],
+    color:
+      surface === null || surface === 'other'
+        ? courtSurface.linePale
+        : surface === 'sand'
+          ? courtSurface.lineSand
+          : courtSurface.line,
+  }
+})
 
 // Mockup .cm-check: a pick is more than its colour.
 export const TileCheck = styled('span')(({ theme }) => ({

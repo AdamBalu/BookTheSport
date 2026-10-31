@@ -5,6 +5,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { capitalize } from 'src/utils/capitalize'
 
+import { CourtDrawing } from './CourtDrawing'
 import { COURT_TILE_ATTRIBUTE, courtGroups } from './courtHighlight'
 import { Group, GroupHead, Plan, Tile, TileCheck, TileName, Tiles, TileSurface } from './CourtMap.styles'
 import { DayRetry } from './DayColumn.styles'
@@ -65,7 +66,9 @@ export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }:
                 onToggle(id)
               }}
             >
-              <Plan surface={surface} aria-hidden />
+              <Plan surface={surface} aria-hidden>
+                <CourtDrawing />
+              </Plan>
               {on && (
                 <TileCheck aria-hidden>
                   <CheckIcon />

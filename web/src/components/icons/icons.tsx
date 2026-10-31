@@ -153,8 +153,10 @@ export const ClockIcon = createOutlineIcon(
 )
 export const CourtIcon = createOutlineIcon(
   <>
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="M12 5v14M3 12h18" />
+    <rect x="2" y="7" width="20" height="10" rx="1.5" />
+    <path d="M12 4.5v15M7 7v10M17 7v10" />
+    <circle cx="12" cy="4" r=".6" />
+    <circle cx="12" cy="20" r=".6" />
   </>,
   'CourtIcon',
 )
