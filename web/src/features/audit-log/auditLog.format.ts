@@ -23,6 +23,8 @@ const MINOR_SUFFIX = /Minor$/
 // An amount of a booking event reads on its own (G-A1 "150 Kč"): the row's action says what it is.
 const BARE_AMOUNTS: ReadonlySet<string> = new Set(['feeMinor', 'refundMinor', 'waivedFeeMinor'])
 const LONG_VALUE = 60
+const ROW_COUNT = 'rowCount'
+const PART_SEPARATOR = ' · '
 
 // `rows.0.priceMinor` reads as its last segment; a leaf of a list as the list.
 const fieldName = (path: string) => path.replace(LIST_ITEM, '').split('.').at(-1) ?? path
@@ -45,7 +47,9 @@ const valueText = (value: string, field: string, kind: AuditChangeDto['kind'], c
   if (kind === 'money') return formatMoney(Number(value), currency, language)
   if (kind === 'boolean') return t(value === 'true' ? 'auditLog.detail.yes' : 'auditLog.detail.no')
   if (kind === 'date') return WITH_TIME.test(value) ? context.instant(value) : context.localDate(value)
-  return field === 'role' ? t(`staff.role.${value}`, { defaultValue: value }) : shortened(value)
+  if (field === 'role') return t(`staff.role.${value}`, { defaultValue: value })
+  if (field === 'status') return t(`auditLog.status.${value}`, { defaultValue: value })
+  return shortened(value)
 }
 
 const fieldList = (t: TFunction, names: string | null) =>
@@ -59,6 +63,7 @@ const changeText = (change: AuditChangeDto, context: FormatContext) => {
   const field = fieldName(change.field)
   if (field === 'changedFields') return t('auditLog.detail.changed', { fields: fieldList(t, change.to) })
   if (field === 'filledFields') return t('auditLog.detail.filled', { fields: fieldList(t, change.to) })
+  if (field === ROW_COUNT) return t('auditLog.detail.rows', { count: Number(change.to) })
   const text = (value: string | null) =>
     value === null ? t('auditLog.detail.none') : valueText(value, field, change.kind, context)
   if (change.from === null && BARE_AMOUNTS.has(field)) return text(change.to)
@@ -81,10 +86,27 @@ const moveText = (place: AuditChangeDto | undefined, time: AuditChangeDto | unde
 const withMore = (text: string, more: number, t: TFunction) =>
   more > 0 ? t('auditLog.detail.moreChanges', { text, count: more }) : text
 
-// The sub-line under an action: its first change and how many more (G-A1), the way a move went, or nothing.
+// G-A1 "CSV · skupina Studenti · 612 řádků"; the group only when the export was limited to one.
+const customerExportText = (changes: readonly AuditChangeDto[], t: TFunction) => {
+  const valueOf = (field: string) => changes.find((change) => change.field === field)?.to
+  const format = valueOf('format')
+  const group = valueOf('group')
+  const rows = valueOf(ROW_COUNT)
+  return [
+    format?.toUpperCase(),
+    group && t('auditLog.detail.group', { name: group }),
+    rows && t('auditLog.detail.rows', { count: Number(rows) }),
+  ]
+    .filter(Boolean)
+    .join(PART_SEPARATOR)
+}
+
+// The sub-line under an action: its first change and how many more (G-A1), the way a move went, or nothing. A file's
+// number of rows says more than its dates, so it leads.
 export const rowDetail = (row: AuditLogRowDto, context: FormatContext) => {
   const { t } = context
   if (row.action === 'View.support_view') return t('auditLog.detail.supportAccess')
+  if (row.action === 'CustomerExport.created') return customerExportText(row.changes, t)
   const readable = row.changes.filter(isReadable)
   if (row.action === 'Booking.moved') {
     const place = readable.find((change) => change.field === 'resource')
@@ -92,7 +114,7 @@ export const rowDetail = (row: AuditLogRowDto, context: FormatContext) => {
     const rest = readable.length - [place, time].filter(Boolean).length + row.moreChanges
     if (place || time) return withMore(moveText(place, time, context), rest, t)
   }
-  const [first] = readable
+  const first = readable.find((change) => change.field === ROW_COUNT) ?? readable[0]
   return first ? withMore(changeText(first, context), readable.length - 1 + row.moreChanges, t) : null
 }
 

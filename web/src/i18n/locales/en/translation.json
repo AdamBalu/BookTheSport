@@ -2446,6 +2446,9 @@
       "changed": "Changed: {{fields}}",
       "filled": "Filled in: {{fields}}",
       "moreChanges": "{{text}} · and {{count}} more",
+      "group": "group {{name}}",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
       "change": "{{label}}: {{from}} → {{to}}",
       "value": "{{label}}: {{value}}",
       "move": "{{from}} → {{to}}",
@@ -2453,6 +2456,11 @@
       "yes": "yes",
       "no": "no",
       "none": "—"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
     },
     "action": {
       "Activity": {

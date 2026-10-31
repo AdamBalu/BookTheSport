@@ -2526,6 +2526,11 @@
       "changed": "Změněno: {{fields}}",
       "filled": "Doplněno: {{fields}}",
       "moreChanges": "{{text}} · a další {{count}}",
+      "group": "skupina {{name}}",
+      "rows_one": "{{count}} řádek",
+      "rows_few": "{{count}} řádky",
+      "rows_many": "{{count}} řádků",
+      "rows_other": "{{count}} řádků",
       "change": "{{label}}: {{from}} → {{to}}",
       "value": "{{label}}: {{value}}",
       "move": "{{from}} → {{to}}",
@@ -2533,6 +2538,11 @@
       "yes": "ano",
       "no": "ne",
       "none": "—"
+    },
+    "status": {
+      "draft": "Koncept",
+      "published": "Zveřejněno",
+      "archived": "Archivováno"
     },
     "action": {
       "Activity": {

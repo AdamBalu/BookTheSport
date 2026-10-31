@@ -138,6 +138,64 @@ describe('AuditLogView', () => {
     await act(() => getI18n().changeLanguage('en'))
   })
 
+  it('reads a status in Czech, and keeps a value it does not know', async () => {
+    await act(() => getI18n().changeLanguage('cs'))
+    const status = (id: string, from: string, to: string): AuditLogRowDto => ({
+      ...priceRow,
+      id,
+      changes: [{ field: 'status', kind: 'text', from, to }],
+    })
+    renderView(() => ({ rows: [status('audit:8', 'draft', 'published'), status('audit:9', 'published', 'newOne')] }))
+
+    expect(await screen.findByText('Stav: Koncept → Zveřejněno')).toBeInTheDocument()
+    expect(screen.getByText('Stav: Zveřejněno → newOne')).toBeInTheDocument()
+    await act(() => getI18n().changeLanguage('en'))
+  })
+
+  it('reads a customer export as G-A1 draws it, with or without a group', async () => {
+    await act(() => getI18n().changeLanguage('cs'))
+    const customerExport = (id: string, group: string | null, rowCount: string): AuditLogRowDto => ({
+      ...settingsRow,
+      id,
+      action: 'CustomerExport.created',
+      object: { type: 'other', id: 'c', label: null, deleted: false, customerId: null },
+      changes: [
+        { field: 'format', kind: 'text', from: null, to: 'csv' },
+        ...(group === null
+          ? []
+          : [
+              { field: 'groupId', kind: 'text' as const, from: null, to: 'c0000000-0000-4000-8000-000000000317' },
+              { field: 'group', kind: 'text' as const, from: null, to: group },
+            ]),
+        { field: 'rowCount', kind: 'text', from: null, to: rowCount },
+      ],
+    })
+    renderView(() => ({ rows: [customerExport('audit:8', 'Studenti', '612'), customerExport('audit:9', null, '3')] }))
+
+    expect(await screen.findByText('CSV · skupina Studenti · 612 řádků')).toBeInTheDocument()
+    expect(screen.getByText('CSV · 3 řádky')).toBeInTheDocument()
+    await act(() => getI18n().changeLanguage('en'))
+  })
+
+  it("leads a log file's row with its number of rows, not a date", async () => {
+    await act(() => getI18n().changeLanguage('cs'))
+    const file: AuditLogRowDto = {
+      ...settingsRow,
+      id: 'audit:8',
+      action: 'AuditLogExport.created',
+      object: { type: 'other', id: 'c', label: null, deleted: false, customerId: null },
+      changes: [
+        { field: 'to', kind: 'date', from: null, to: '2026-10-31' },
+        { field: 'from', kind: 'date', from: null, to: '2026-10-02' },
+        { field: 'rowCount', kind: 'text', from: null, to: '1' },
+      ],
+    }
+    renderView(() => ({ rows: [file] }))
+
+    expect(await screen.findByText('1 řádek · a další 2')).toBeInTheDocument()
+    await act(() => getI18n().changeLanguage('en'))
+  })
+
   it('labels an unknown field by a humanised name, and never shows an id', async () => {
     const withId: AuditLogRowDto = {
       ...settingsRow,

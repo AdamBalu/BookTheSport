@@ -28,6 +28,8 @@ export interface LogBooking {
   resourceId: string
   activityId: string
   startsAt: Date
+  /** `startsAt`'s day in the centre's calendar. */
+  date: string
 }
 
 /** Where a move ended: the next move's start, else the booking now. Keyed by the event's id. */
@@ -125,6 +127,9 @@ function entryCustomerId(row: RawLogRow): string | null {
   return null
 }
 
+/** The group a customer export was limited to, as stored; null for the whole list. */
+export const exportGroupId = (row: RawLogRow): string | null => stringOf(valuesOf(row).groupId)
+
 /** The profile a row names, as stored, for the service's one read of customers. */
 export function storedCustomerId(row: RawLogRow): string | null {
   if (row.source === 'audit') return entryCustomerId(row)
@@ -210,9 +215,19 @@ export class AuditLogMapper {
 
   private changesOf(row: RawLogRow, extra: AuditLogExtra, cap: number): { changes: FlatChange[]; more: number } {
     if (row.source === 'view') return { changes: [], more: 0 }
-    if (row.source === 'audit') return flattenChanges(row.old_values, row.new_values, cap)
+    if (row.source === 'audit') {
+      const flat = flattenChanges(row.old_values, row.new_values, cap)
+      return { changes: [...flat.changes, ...this.exportGroup(row, extra)], more: flat.more }
+    }
     const changes = this.eventChanges(row, extra)
     return { changes: changes.slice(0, cap), more: Math.max(0, changes.length - cap) }
+  }
+
+  /** A customer export stores its group's id; the name is read now (G-A1 "skupina Studenti"), so it stays current. */
+  private exportGroup(row: RawLogRow, extra: AuditLogExtra): FlatChange[] {
+    const groupId = row.kind === 'CustomerExport' ? exportGroupId(row) : null
+    const name = groupId === null ? undefined : extra.labels.get(labelKey('CustomerGroup', groupId))
+    return name === undefined ? [] : [{ field: 'group', kind: AuditChangeKindEnum.TEXT, from: null, to: name }]
   }
 
   /** Amounts and a move's way from → to; `details`' other keys (a free-text reason above all) are not for the log. */

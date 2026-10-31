@@ -438,6 +438,25 @@ describe('AuditLogController', () => {
         })
       })
 
+      it("names a customer export's group by its current name, and adds nothing for the whole list", async () => {
+        const group = await inCentre(db, JIH, (tx) =>
+          tx.customerGroup.findFirstOrThrow({ select: { id: true, name: true } }),
+        )
+        const exportEntry = (groupId: string | null, createdAt: Date) =>
+          entry({
+            entityType: 'CustomerExport',
+            entityId: JIH,
+            oldValues: Prisma.DbNull,
+            newValues: { format: 'csv', groupId, rowCount: 7 },
+            createdAt,
+          })
+        await exportEntry(group.id, new Date(AT.getTime() + 1000))
+        await exportEntry(null, AT)
+        const [withGroup, whole] = await list()
+        expect(withGroup?.changes).toContainEqual({ field: 'group', kind: 'text', from: null, to: group.name })
+        expect(whole?.changes.map((change) => change.field).sort()).toEqual(['format', 'rowCount'])
+      })
+
       it("reads an anonymised customer as the profile's fixed label, with the log unchanged", async () => {
         // A local fixture until GDPR's T2: anonymising writes the fixed label as the person's name (GDPR §2.2).
         const anonymised = await inCentre(db, JIH, (tx) =>

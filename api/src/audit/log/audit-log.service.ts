@@ -21,6 +21,7 @@ import { AuditLogActorDto, AuditLogFilterDto, AuditLogQueryDto, AuditLogRowDto }
 import {
   AuditLogExtra,
   AuditLogMapper,
+  exportGroupId,
   labelKey,
   LABELLED_OBJECTS,
   LabelledEntity,
@@ -344,6 +345,10 @@ export class AuditLogService {
     }
     for (const row of rows) {
       if (row.source === 'audit' && row.kind in LABELLED_OBJECTS) want(row.kind as LabelledEntity, row.object_id)
+      if (row.source === 'audit' && row.kind === 'CustomerExport') {
+        const group = exportGroupId(row)
+        if (group !== null) want('CustomerGroup', group)
+      }
       if (row.source === 'event' && row.kind === 'moved') {
         const from = (row.new_values as Record<string, unknown> | null)?.fromResourceId
         if (typeof from === 'string') want('Resource', from)
