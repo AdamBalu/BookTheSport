@@ -5,16 +5,25 @@ import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
-import { BOOKINGS_PATH, RECEPTION_PATH, SUMMARY_PATH } from '../../src/booking/config'
+import {
+  BOOKINGS_PATH,
+  CHECK_IN_PATH,
+  CHECK_INS_PATH,
+  LOOKUP_PATH,
+  RECEPTION_PATH,
+  SUMMARY_PATH,
+  UNDO_PATH,
+} from '../../src/booking/config'
 import { CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { AppConfigService } from '../../src/config/app-config.service'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt } from '../utils/booking.utils'
-import { centreUrl, seedTestCentres } from '../utils/centre.utils'
+import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 
 const EMAIL = 'jana.novakova@example.com'
@@ -22,10 +31,11 @@ const TOKEN = 'Bearer secret-token-value'
 
 describe('LoggingInterceptor (NFR-11)', () => {
   let app: INestApplication
+  let db: ExtendedPrismaClient
 
   beforeAll(async () => {
     app = await createTestApp()
-    const db = await seedTestCentres(app)
+    db = await seedTestCentres(app)
     await seedIdentities(db)
     await seedCatalogue(db)
     await seedPricing(db)
@@ -121,5 +131,67 @@ describe('LoggingInterceptor (NFR-11)', () => {
     const logged = JSON.stringify(records)
     for (const personal of ['Ludmila', 'Vránová', '+420731555019', '731 555 019'])
       expect({ personal, logged: logged.includes(personal) }).toEqual({ personal, logged: false })
+  })
+
+  it('logs no name, phone or code of a lookup by code, a check-in or its undo, and none is in the event', async () => {
+    jest.spyOn(app.get(AppConfigService), 'log', 'get').mockReturnValue({ sentryDSN: '', bodyEnabled: false })
+    const startsAt = jihAt('2026-11-13', '19:00')
+    freezeDate(startsAt.toISOString())
+    const server = app.getHttpServer()
+    const reception = getAuthHeader('test-reception')
+    const slot = {
+      activityId: CATALOGUE_IDS.activities.squash,
+      resourceId: CATALOGUE_IDS.resources.squashKurt4,
+      startsAt: startsAt.toISOString(),
+      minutes: 60,
+      addOns: [],
+    }
+    const quote = await request(server)
+      .post(centreUrl('jih', `/${PRICING_PATH}/${DESK_QUOTES_PATH}`))
+      .set(reception)
+      .send({ ...slot, customerProfileId: null })
+      .expect(200)
+    const desk = `/${RECEPTION_PATH}/${BOOKINGS_PATH}`
+    const created = await request(server)
+      .post(centreUrl('jih', desk))
+      .set(reception)
+      .send({
+        ...slot,
+        walkIn: { firstName: 'Radmila', lastName: 'Šedivá', phone: '+420 731 555 027' },
+        payment: 'at_desk',
+        expectedFingerprint: (quote.body as { fingerprint: string }).fingerprint,
+      })
+      .expect(201)
+    const id = (created.body as { id: string }).id
+    const { qrToken } = await inCentre(db, CENTRE_IDS.jih, (tx) =>
+      tx.booking.findUniqueOrThrow({ where: { id }, select: { qrToken: true } }),
+    )
+    const logger = app.get(CustomLogger)
+    const spies = (['log', 'warn', 'error'] as const).map((level) => jest.spyOn(logger, level))
+
+    await request(server)
+      .post(centreUrl('jih', `/${RECEPTION_PATH}/${CHECK_INS_PATH}/${LOOKUP_PATH}`))
+      .set(reception)
+      .send({ qr: qrToken })
+      .expect(200)
+    await request(server)
+      .post(centreUrl('jih', `${desk}/${id}/${CHECK_IN_PATH}`))
+      .set(reception)
+      .send({ expectedVersion: 0, via: 'qr', siblings: [] })
+      .expect(200)
+    await request(server)
+      .post(centreUrl('jih', `${desk}/${id}/${CHECK_IN_PATH}/${UNDO_PATH}`))
+      .set(reception)
+      .send({ expectedVersion: 1 })
+      .expect(200)
+
+    const records = spies.flatMap((spy) => spy.mock.calls.map(([record]) => record as LogRecord))
+    expect(records.filter((record) => record.code === 'REQUEST_END')).toHaveLength(3)
+    const events = await inCentre(db, CENTRE_IDS.jih, (tx) =>
+      tx.bookingEvent.findMany({ where: { bookingId: id }, select: { details: true } }),
+    )
+    const written = JSON.stringify([records, events])
+    for (const personal of ['Radmila', 'Šedivá', '+420731555027', '731 555 027', qrToken])
+      expect({ personal, written: written.includes(personal) }).toEqual({ personal, written: false })
   })
 })

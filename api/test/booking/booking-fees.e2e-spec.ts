@@ -322,6 +322,59 @@ describe('ReceptionBookingsController', () => {
       })
     })
 
+    describe('after the sweep and after a check-in (check-in design §2.5)', () => {
+      it('marks a completed booking a no-show a day later, with the fee and the strike', async () => {
+        const { bookingId, profileId } = await booking(plusHours(new Date(NOW), -26), { status: 'completed' })
+        const res = await act(bookingId, NO_SHOW_PATH, { expectedFeeMinor: 30_000, expectedVersion: 0 })
+        expect(res.status).toBe(200)
+        expect({
+          status: res.body.status,
+          version: res.body.version,
+          attention: res.body.attention,
+          customerDebtMinor: res.body.customerDebtMinor,
+        }).toEqual({ status: 'no_show', version: 1, attention: 'no_show', customerDebtMinor: 30_000 })
+        const after = await stored(bookingId)
+        expect(after.orderLines.map((line) => line.kind)).toEqual(['court_time', 'no_show_fee'])
+        expect(after.events).toEqual([
+          {
+            kind: 'status_changed',
+            fromStatus: 'completed',
+            toStatus: 'no_show',
+            actorKind: 'staff',
+            actorAccountId: receptionAccountId,
+            limitStrike: true,
+            details: { feeMinor: 30_000, refundMinor: 0 },
+          },
+        ])
+        const strikes = await onJih((tx) =>
+          tx.bookingEvent.count({ where: { booking: { bookerProfileId: profileId }, limitStrike: true } }),
+        )
+        expect(strikes).toBe(1)
+      })
+
+      it('previews the no-show of a completed booking on the panel, and refuses one before its start', async () => {
+        const { bookingId } = await booking(STARTED, { status: 'completed' })
+        const panel = await request(app.getHttpServer())
+          .get(jihUrl(`${RECEPTION_BOOKINGS}/${bookingId}`))
+          .set(getAuthHeader('test-reception'))
+          .expect(200)
+        expect(panel.body.actions.noShow).toMatchObject({ allowed: true, reason: null, feeMinor: 30_000 })
+        const ahead = await booking(jihAt(D, '19:00'), { status: 'completed' })
+        const early = await act(ahead.bookingId, NO_SHOW_PATH, { expectedFeeMinor: 0, expectedVersion: 0 })
+        expect(early.body.details).toEqual(['not_started'])
+      })
+
+      it('refuses a checked-in booking until the check-in is undone', async () => {
+        const { bookingId } = await booking(STARTED, { status: 'checked_in' })
+        const res = await act(bookingId, NO_SHOW_PATH, { expectedFeeMinor: 0, expectedVersion: 0 })
+        expect({ status: res.status, body: res.body }).toEqual({
+          status: 409,
+          body: conflict('NO_SHOW_NOT_ALLOWED', 'Only a confirmed booking can be marked as a no-show.', ['not_active']),
+        })
+        expect((await stored(bookingId)).status).toBe('checked_in')
+      })
+    })
+
     it('refuses a changed fee and a stale version before any write, and loses a race with 409, never 404', async () => {
       const { bookingId } = await booking(STARTED)
       expect((await act(bookingId, NO_SHOW_PATH, { expectedFeeMinor: 0, expectedVersion: 0 })).body).toEqual(

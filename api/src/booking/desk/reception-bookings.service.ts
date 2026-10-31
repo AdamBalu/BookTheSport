@@ -86,6 +86,7 @@ export class ReceptionBookingsService {
       select: RECEPTION_BOOKING_SELECT,
     })
     const { settledMinor, day, attention, outsideHours, previews } = await this.previewsOf(tx, row, now)
+    const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
     const extra: ReceptionBookingExtra = {
       timezone: centre.timezone,
       settledMinor,
@@ -94,6 +95,7 @@ export class ReceptionBookingsService {
       closure: await this.closureOf(tx, row, day),
       outsideHours,
       previews,
+      checkInMode,
       staffNames: await this.staffNamesOf(tx, row),
       resourceNames: await this.movedFromNamesOf(tx, row),
       now,

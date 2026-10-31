@@ -286,6 +286,8 @@ describe('DeskBookingsController', () => {
             refundAllowed: false,
             strike: NO_RULE,
           },
+          checkIn: { allowed: false, reason: 'too_early' },
+          undoCheckIn: { allowed: false },
         },
         history: [
           {

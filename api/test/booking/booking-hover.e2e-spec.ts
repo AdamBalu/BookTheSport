@@ -114,6 +114,7 @@ describe('ReceptionBookingsController', () => {
           { text: 'Preferuje kurt 6', authorName: 'Test R.', createdAt: '2026-10-02T09:00:00.000Z' },
         ],
         noteCount: 3,
+        checkIn: { allowed: false },
       })
     })
 

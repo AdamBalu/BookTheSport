@@ -1,5 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsString, IsUUID, Matches, ValidateBy, ValidateIf } from 'class-validator'
+import { Type } from 'class-transformer'
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsString,
+  IsUUID,
+  Matches,
+  Min,
+  ValidateBy,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator'
 
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
@@ -42,6 +56,52 @@ export class CheckInLookupDto {
   @IsUUID()
   @WithoutQr()
   bookingId?: string
+}
+
+/** The most sibling courts one check-in takes (the order's other courts at one start). */
+const SIBLINGS_MAX = 7
+
+/** An id in one case; runs before the nested validation, so the element may be anything. */
+const siblingKey = (sibling: unknown): unknown => {
+  const id = (sibling as { bookingId?: unknown } | null)?.bookingId
+  return typeof id === 'string' ? id.toLowerCase() : id
+}
+
+/** A ticked court of the order at the same start, at the version the view showed. */
+export class CheckInSiblingRefDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  bookingId: string
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  expectedVersion: number
+}
+
+/** `POST /reception/bookings/:bookingId/check-in/undo`: the version the view showed. */
+export class UndoCheckInDto {
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  @IsInt()
+  @Min(0)
+  expectedVersion: number
+}
+
+/** `POST /reception/bookings/:bookingId/check-in`: `via` decides the attendance's method; a stale version is 409. */
+export class CheckInDto extends UndoCheckInDto {
+  @ApiProperty({ enum: CheckInViaEnum, enumName: 'CheckInVia' })
+  @IsEnum(CheckInViaEnum)
+  via: CheckInViaEnum
+
+  @ApiProperty({ type: [CheckInSiblingRefDto], maxItems: SIBLINGS_MAX })
+  @IsArray()
+  @ArrayMaxSize(SIBLINGS_MAX)
+  @ArrayUnique(siblingKey, {
+    message: 'siblings must not repeat a booking',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => CheckInSiblingRefDto)
+  siblings: CheckInSiblingRefDto[]
 }
 
 /** `GET /reception/check-ins/arrivals`: with a profile, its bookings of the centre's today instead of the window. */

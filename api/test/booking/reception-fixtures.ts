@@ -62,7 +62,7 @@ export const severBookingId = async (db: ExtendedPrismaClient): Promise<string> 
 export const cancelActiveBookings = (db: ExtendedPrismaClient) =>
   inCentre(db, JIH, (tx) =>
     tx.booking.updateMany({
-      where: { status: { notIn: ['cancelled', 'expired'] } },
+      where: { status: { notIn: ['cancelled', 'expired'] }, origin: { not: 'imported_history' } },
       data: { status: 'cancelled', holdExpiresAt: null },
     }),
   )

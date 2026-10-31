@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { GroupJoinRule, Prisma } from '../../../generated/prisma'
 import { localPartsOf, toLocalDate } from '../../catalogue/availability/local-time'
 import { effectiveStatus } from '../bookings/booking-status'
+import { CheckInModeValue, checkInState } from '../check-in/check-in-rules'
 import { paymentOf, STATUSES } from '../me/my-bookings.mapper'
 import { BookingHoverDto, HoverGroupDto } from './booking-hover.dto'
 import { HoverJoinRuleEnum, HoverStandingEnum } from './reception-booking.enum'
@@ -25,6 +26,7 @@ export const HOVER_BOOKING_SELECT = {
   endsAt: true,
   status: true,
   holdExpiresAt: true,
+  origin: true,
   payLater: true,
   bookerProfileId: true,
   activity: { select: { name: true } },
@@ -65,6 +67,8 @@ export interface BookingHoverExtra {
   owedMinor: number
   /** BKG-7 limited online now (`CustomerBookingsReader.limitOf`). */
   limited: boolean
+  /** The centre's current mode; the card previews it, never refuses (check-in design §5.2). */
+  checkInMode: CheckInModeValue
   timezone: string
   now: Date
 }
@@ -111,6 +115,7 @@ export class BookingHoverMapper {
         createdAt: note.createdAt,
       })),
       noteCount: extra.noteCount,
+      checkIn: { allowed: checkInState(row, extra.checkInMode, extra.now).allowed },
     }
   }
 

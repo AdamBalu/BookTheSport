@@ -71,6 +71,12 @@ export class HoverNoteDto {
   createdAt: Date
 }
 
+/** The card's "Check-in" button (check-in design §7.4). */
+export class HoverCheckInDto {
+  @ApiProperty()
+  allowed: boolean
+}
+
 /**
  * `GET /reception/bookings/:bookingId/summary` (reception-calendar design §4.2, CAL-2): the hover card. A logged
  * personal-data view (`hover_view`, coalesced per 5 minutes).
@@ -114,4 +120,7 @@ export class BookingHoverDto {
   /** All live notes of the customer. */
   @ApiProperty({ type: 'integer' })
   noteCount: number
+
+  @ApiProperty({ type: HoverCheckInDto })
+  checkIn: HoverCheckInDto
 }

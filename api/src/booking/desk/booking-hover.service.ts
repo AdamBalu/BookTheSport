@@ -69,6 +69,7 @@ export class BookingHoverService {
     // The limit only matters when no staff block wins over it (customers' standing rule).
     const limited =
       row.bookerProfile.blockedAt === null && (await this.customerBookings.limitOf(tx, profileId, now)).limited
+    const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
     await this.dataAccess.recordView(tx, profileId, DataAccessKind.hover_view)
     return this.mapper.mapBookingHoverToDto(row, {
       memberships,
@@ -77,6 +78,7 @@ export class BookingHoverService {
       settledMinor,
       owedMinor,
       limited,
+      checkInMode,
       timezone,
       now,
     })

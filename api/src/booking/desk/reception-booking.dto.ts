@@ -9,6 +9,7 @@ import {
   CalendarBookingSourceEnum,
   CalendarClosureReasonEnum,
 } from '../calendar/calendar.enum'
+import { CheckInMethodEnum, CheckInRefusalEnum } from '../check-in/check-in.enum'
 import { BookingSiblingDto } from '../me/my-bookings.dto'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import {
@@ -173,6 +174,21 @@ export class StaffCancelPreviewDto {
   strike: StrikePreviewDto
 }
 
+/** "Check-in" (check-in design §2.3); a centre with the off mode answers `off`, no 409: the panel still opens. */
+export class CheckInActionDto {
+  @ApiProperty()
+  allowed: boolean
+
+  @ApiProperty({ enum: CheckInRefusalEnum, enumName: 'CheckInRefusal', nullable: true })
+  reason: CheckInRefusalEnum | null
+}
+
+/** "Vrátit check-in" (check-in design §2.6). */
+export class UndoCheckInActionDto {
+  @ApiProperty()
+  allowed: boolean
+}
+
 /** The panel's actions, each previewed at the server's now. */
 export class ReceptionActionsDto {
   @ApiProperty({ type: MoveActionDto })
@@ -183,6 +199,12 @@ export class ReceptionActionsDto {
 
   @ApiProperty({ type: StaffCancelPreviewDto })
   cancel: StaffCancelPreviewDto
+
+  @ApiProperty({ type: CheckInActionDto })
+  checkIn: CheckInActionDto
+
+  @ApiProperty({ type: UndoCheckInActionDto })
+  undoCheckIn: UndoCheckInActionDto
 }
 
 /** What an event says beyond its statuses, resolved to names and local minutes (no ids, no instants). */
@@ -208,9 +230,13 @@ export class BookingHistoryDetailsDto {
   @ApiProperty({ type: 'integer', required: false })
   waivedFeeMinor?: number
 
-  /** A staff cancellation's reason (`closure`, `outside_hours`). */
+  /** A staff cancellation's reason (`closure`, `outside_hours`), `ended` (the sweep) or `check_in_undone`. */
   @ApiProperty({ required: false })
   reason?: string
+
+  /** A check-in: how it was recorded. */
+  @ApiProperty({ enum: CheckInMethodEnum, enumName: 'CheckInMethod', required: false })
+  method?: CheckInMethodEnum
 }
 
 /** One entry of the booking's history (`BookingEvent`), newest first. */

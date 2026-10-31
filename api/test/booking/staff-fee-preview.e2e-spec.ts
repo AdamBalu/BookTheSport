@@ -142,6 +142,9 @@ describe('staff fee preview (reception-calendar T4)', () => {
           { startsIn: -1, status: 'held' },
           { startsIn: -1, status: 'checked_in' },
           { startsIn: -1, origin: 'imported_history' },
+          { startsIn: -1, status: 'completed' },
+          { startsIn: 1, status: 'completed' },
+          { startsIn: -1, status: 'completed', origin: 'imported_history' },
         ])
       ).map(money),
     ).toEqual([
@@ -225,6 +228,34 @@ describe('staff fee preview (reception-calendar T4)', () => {
       {
         allowed: false,
         reason: 'not_active',
+        feeKind: 'percent',
+        feeValue: 10_000,
+        feeMinor: 0,
+        debtMinor: 0,
+        refundMinor: 0,
+      },
+      {
+        allowed: false,
+        reason: 'not_active',
+        feeKind: 'percent',
+        feeValue: 10_000,
+        feeMinor: 0,
+        debtMinor: 0,
+        refundMinor: 0,
+      },
+      // A completed booking was only presumed attended (check-in design §2.5).
+      {
+        allowed: true,
+        reason: null,
+        feeKind: 'percent',
+        feeValue: 10_000,
+        feeMinor: 30_000,
+        debtMinor: 30_000,
+        refundMinor: 0,
+      },
+      {
+        allowed: false,
+        reason: 'not_started',
         feeKind: 'percent',
         feeValue: 10_000,
         feeMinor: 0,

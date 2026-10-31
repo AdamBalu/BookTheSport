@@ -8,16 +8,16 @@ import { STATUSES } from '../me/my-bookings.mapper'
 import { CheckInModeEnum } from '../rules/booking-rules.enum'
 import { CheckInConfirmationDto, CheckInReasonDto, CheckInSiblingDto, CheckInViewDto } from './check-in.dto'
 import {
+  CHECK_IN_REFUSALS,
   CheckInConfirmationKindEnum,
   CheckInMethodEnum,
   CheckInReasonKindEnum,
-  CheckInRefusalEnum,
   CheckInUndoRefusalEnum,
   CheckInViaEnum,
 } from './check-in.enum'
 import { CheckInConfirmation, CheckInFindings, CheckInReason } from './check-in-reasons.port'
 import { CHECK_IN_SUBJECT_SELECT } from './check-in-reasons.service'
-import { CheckInModeValue, CheckInRefusal, checkInState, needsCheckIn, UndoRefusal, undoState } from './check-in-rules'
+import { CheckInModeValue, checkInState, needsCheckIn, UndoRefusal, undoState } from './check-in-rules'
 
 /** What the view reads of a booking: one read with its order's courts, the participants and the live attendance. */
 export const CHECK_IN_VIEW_SELECT = {
@@ -72,13 +72,6 @@ export const CHECK_IN_MODES: Record<CheckInModeValue, CheckInModeEnum> = {
   when_needed: CheckInModeEnum.WHEN_NEEDED,
   off: CheckInModeEnum.OFF,
   everyone: CheckInModeEnum.EVERYONE,
-}
-const REFUSALS: Record<CheckInRefusal, CheckInRefusalEnum> = {
-  off: CheckInRefusalEnum.OFF,
-  too_early: CheckInRefusalEnum.TOO_EARLY,
-  already_checked_in: CheckInRefusalEnum.ALREADY_CHECKED_IN,
-  completed: CheckInRefusalEnum.COMPLETED,
-  not_active: CheckInRefusalEnum.NOT_ACTIVE,
 }
 const UNDO_REFUSALS: Record<UndoRefusal, CheckInUndoRefusalEnum> = {
   not_checked_in: CheckInUndoRefusalEnum.NOT_CHECKED_IN,
@@ -137,7 +130,11 @@ export class CheckInViewMapper {
       },
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       needsCheckIn: state.reason !== 'not_active' && needsCheckIn(mode, findings.reasons),
-      state: { allowed: state.allowed, reason: state.reason && REFUSALS[state.reason], opensAt: state.opensAt },
+      state: {
+        allowed: state.allowed,
+        reason: state.reason && CHECK_IN_REFUSALS[state.reason],
+        opensAt: state.opensAt,
+      },
       reasons: findings.reasons.map(mapReasonToDto),
       confirmations: findings.confirmations.map(mapConfirmationToDto),
       checkedIn: attendance

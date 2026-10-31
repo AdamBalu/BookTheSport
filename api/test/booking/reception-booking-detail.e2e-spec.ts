@@ -150,7 +150,13 @@ describe('ReceptionBookingsController', () => {
         customerDebtMinor: 15_000,
         orderId: expect.any(String),
         siblings: [],
-        actions: { move: { allowed: true, reason: null }, noShow: NOT_STARTED, cancel: CANCEL_FREE },
+        actions: {
+          move: { allowed: true, reason: null },
+          noShow: NOT_STARTED,
+          cancel: CANCEL_FREE,
+          checkIn: { allowed: false, reason: 'too_early' },
+          undoCheckIn: { allowed: false },
+        },
         history: [
           {
             kind: 'created',
@@ -196,6 +202,8 @@ describe('ReceptionBookingsController', () => {
         move: { allowed: true, reason: null },
         noShow: { ...NOT_STARTED, allowed: true, reason: null, feeMinor: 30_000, strike: ADDS_STRIKE },
         cancel: CANCEL_STARTED,
+        checkIn: { allowed: true, reason: null },
+        undoCheckIn: { allowed: false },
       })
     })
 
@@ -308,6 +316,8 @@ describe('ReceptionBookingsController', () => {
         move: { allowed: false, reason: 'held' },
         noShow: notActive,
         cancel: { ...CANCEL_FREE, allowed: false, reason: 'not_active' },
+        checkIn: { allowed: false, reason: 'not_active' },
+        undoCheckIn: { allowed: false },
       })
       const cancelled = await evaBooking(jihAt(D, '20:00'), { status: 'cancelled' })
       const body = await panel(cancelled.bookingId)

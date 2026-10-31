@@ -101,7 +101,8 @@ const confirmed = (booking: FeeBooking): boolean =>
   (booking.status === 'confirmed_unpaid' || booking.status === 'confirmed_paid')
 
 /**
- * The no-show (§2.5): a confirmed booking once it has started, without an upper bound. The fee is the no-show tier
+ * The no-show (§2.5): a confirmed booking once it has started, without an upper bound, or one the sweep completed, which
+ * was only presumed attended (check-in design §2.5); a `checked_in` one is undone first. The fee is the no-show tier
  * (none: free) on the booking's total; it always counts as a strike, even at 0 % (BKG-9). A refused no-show previews
  * nothing but the policy's tier.
  */
@@ -109,7 +110,8 @@ export function noShowPreview(booking: FeeBooking, strikes: StrikeState, viewer:
   const tier = booking.tiers.find((t) => t.noShow)
   const feeKind = tier?.feeKind ?? 'percent'
   const feeValue = tier?.feeValue ?? 0
-  const reason: NoShowBlock | null = !confirmed(booking) ? 'not_active' : booking.startsAt > now ? 'not_started' : null
+  const markable = confirmed(booking) || (booking.status === 'completed' && booking.origin !== 'imported_history')
+  const reason: NoShowBlock | null = !markable ? 'not_active' : booking.startsAt > now ? 'not_started' : null
   const allowed = reason === null
   const money = allowed ? moneyOf(feeOf({ feeKind, feeValue }, booking.baseMinor), booking.settledMinor) : NOTHING
   return {

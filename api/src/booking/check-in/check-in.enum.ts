@@ -1,3 +1,5 @@
+import { CheckInRefusal } from './check-in-rules'
+
 /** How the check-in view was opened: a scanned code or a pick at the desk. */
 export enum CheckInViaEnum {
   QR = 'qr',
@@ -38,4 +40,13 @@ export enum CheckInMethodEnum {
   DESK_SCAN = 'desk_scan',
   DESK_MANUAL = 'desk_manual',
   SELF_SERVICE = 'self_service',
+}
+
+/** The rule's refusal as the api's enum: the check-in view and the calendar's previews answer the same value. */
+export const CHECK_IN_REFUSALS: Record<CheckInRefusal, CheckInRefusalEnum> = {
+  off: CheckInRefusalEnum.OFF,
+  too_early: CheckInRefusalEnum.TOO_EARLY,
+  already_checked_in: CheckInRefusalEnum.ALREADY_CHECKED_IN,
+  completed: CheckInRefusalEnum.COMPLETED,
+  not_active: CheckInRefusalEnum.NOT_ACTIVE,
 }

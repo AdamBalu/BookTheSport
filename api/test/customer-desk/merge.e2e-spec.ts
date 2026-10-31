@@ -366,7 +366,7 @@ describe('MergeController', () => {
 
       const shown = await preview(fx.survivor, fx.duplicate).expect(200)
       expect(shown.headers['cache-control']).toBe('no-store')
-      const moves = { memberships: 2, notes: 1, bookings: 3, orders: 2, watches: 1 }
+      const moves = { memberships: 2, notes: 1, bookings: 3, orders: 2, watches: 1, attendance: 0 }
       expect(shown.body).toEqual({
         survivor: {
           id: fx.survivor,
@@ -697,6 +697,60 @@ describe('MergeController', () => {
       expect(shown.body.fills).toEqual([])
       await merge(survivor, duplicate).expect(200)
       await walkIn('tomas.old@example.cz').expect(201)
+    })
+
+    it('re-points live attendance to the survivor: a row the survivor already has and an undone row stay', async () => {
+      const { survivor, duplicate } = await deskPair()
+      const fx = await onJih(async (tx) => {
+        const sPerson = (await selfPerson(tx, survivor)).id
+        const dPerson = (await selfPerson(tx, duplicate)).id
+        const when = (hour: string) => ({ startsAt: jihAt(day(-1), hour), status: BookingStatus.checked_in })
+        const bookingOf = async (hour: string) =>
+          (await cardBooking(tx, { profileId: duplicate, ...when(hour) })).bookingId
+        const row = (bookingId: string, personId: string, deletedAt: Date | null = null) =>
+          tx.attendance.create({
+            data: {
+              centreId: JIH,
+              bookingId,
+              personId,
+              day: new Date(`${day(-1)}T00:00:00.000Z`),
+              method: 'desk_manual',
+              checkedInAt: jihAt(day(-1), '18:00'),
+              deletedAt,
+            },
+            select: { id: true },
+          })
+        const [moved, kept, undone, own] = await Promise.all(['17:00', '18:00', '19:00', '20:00'].map(bookingOf))
+        return {
+          sPerson,
+          dPerson,
+          moved: (await row(moved ?? '', dPerson)).id,
+          kept: (await row(kept ?? '', dPerson)).id,
+          keptSurvivor: (await row(kept ?? '', sPerson)).id,
+          undone: (await row(undone ?? '', dPerson, new Date(AT))).id,
+          own: (await row(own ?? '', sPerson)).id,
+        }
+      })
+      const counted = (body: { moves?: unknown; moved?: unknown }) => body.moves ?? body.moved
+      expect(counted((await preview(survivor, duplicate).expect(200)).body)).toMatchObject({ attendance: 1 })
+      expect(counted((await merge(survivor, duplicate).expect(200)).body)).toMatchObject({ attendance: 1 })
+      const rows = await onJih(
+        (tx) => tx.$queryRaw<{ id: string; person_id: string }[]>`SELECT id, person_id FROM checkin_attendance`,
+      )
+      const personOf = new Map(rows.map((row) => [row.id, row.person_id]))
+      expect({
+        moved: personOf.get(fx.moved),
+        kept: personOf.get(fx.kept),
+        keptSurvivor: personOf.get(fx.keptSurvivor),
+        undone: personOf.get(fx.undone),
+        own: personOf.get(fx.own),
+      }).toEqual({
+        moved: fx.sPerson,
+        kept: fx.dPerson,
+        keptSurvivor: fx.sPerson,
+        undone: fx.dPerson,
+        own: fx.sPerson,
+      })
     })
 
     it("counts the duplicate's strikes and fee debt on the survivor's card", async () => {

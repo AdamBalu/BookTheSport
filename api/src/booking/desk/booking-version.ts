@@ -5,7 +5,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 
 /** 409 `BOOKING_CHANGED [version]` (reception-calendar design §6): the current version, so the panel refreshes. */
-const bookingChanged = (version: number) =>
+export const bookingChanged = (version: number) =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.BOOKING_CHANGED, 'The booking has changed since it was shown.', [
     String(version),
   ])

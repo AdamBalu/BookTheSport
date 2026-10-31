@@ -2716,6 +2716,166 @@
         ]
       }
     },
+    "/reception/bookings/{bookingId}/check-in": {
+      "post": {
+        "operationId": "CheckIn_checkIn",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
+    "/reception/bookings/{bookingId}/check-in/undo": {
+      "post": {
+        "operationId": "CheckIn_undo",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoCheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
     "/catalogue/activities": {
       "get": {
         "operationId": "Activities_getAll",
@@ -11735,6 +11895,47 @@
           "strike"
         ]
       },
+      "CheckInRefusal": {
+        "type": "string",
+        "enum": [
+          "off",
+          "too_early",
+          "already_checked_in",
+          "completed",
+          "not_active"
+        ]
+      },
+      "CheckInActionDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInRefusal"
+              }
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "reason"
+        ]
+      },
+      "UndoCheckInActionDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ]
+      },
       "ReceptionActionsDto": {
         "type": "object",
         "properties": {
@@ -11746,12 +11947,20 @@
           },
           "cancel": {
             "$ref": "#/components/schemas/StaffCancelPreviewDto"
+          },
+          "checkIn": {
+            "$ref": "#/components/schemas/CheckInActionDto"
+          },
+          "undoCheckIn": {
+            "$ref": "#/components/schemas/UndoCheckInActionDto"
           }
         },
         "required": [
           "move",
           "noShow",
-          "cancel"
+          "cancel",
+          "checkIn",
+          "undoCheckIn"
         ]
       },
       "BookingEventKind": {
@@ -11773,6 +11982,14 @@
           "platform_admin",
           "system",
           "import"
+        ]
+      },
+      "CheckInMethod": {
+        "type": "string",
+        "enum": [
+          "desk_scan",
+          "desk_manual",
+          "self_service"
         ]
       },
       "BookingHistoryDetailsDto": {
@@ -11799,6 +12016,13 @@
           },
           "reason": {
             "type": "string"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMethod"
+              }
+            ]
           }
         }
       },
@@ -12724,6 +12948,17 @@
           "createdAt"
         ]
       },
+      "HoverCheckInDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ]
+      },
       "BookingHoverDto": {
         "type": "object",
         "properties": {
@@ -12777,6 +13012,9 @@
           },
           "noteCount": {
             "type": "integer"
+          },
+          "checkIn": {
+            "$ref": "#/components/schemas/HoverCheckInDto"
           }
         },
         "required": [
@@ -12790,7 +13028,8 @@
           "debtMinor",
           "standing",
           "notes",
-          "noteCount"
+          "noteCount",
+          "checkIn"
         ]
       },
       "MoveTargetDto": {
@@ -13106,16 +13345,6 @@
           "lastName"
         ]
       },
-      "CheckInRefusal": {
-        "type": "string",
-        "enum": [
-          "off",
-          "too_early",
-          "already_checked_in",
-          "completed",
-          "not_active"
-        ]
-      },
       "CheckInStateDto": {
         "type": "object",
         "properties": {
@@ -13228,14 +13457,6 @@
           "groupId",
           "groupName",
           "validUntil"
-        ]
-      },
-      "CheckInMethod": {
-        "type": "string",
-        "enum": [
-          "desk_scan",
-          "desk_manual",
-          "self_service"
         ]
       },
       "CheckedInDto": {
@@ -13536,6 +13757,63 @@
           "mode",
           "serverNow",
           "items"
+        ]
+      },
+      "CheckInSiblingRefDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "bookingId",
+          "expectedVersion"
+        ]
+      },
+      "CheckInDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "via": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckInVia"
+              }
+            ]
+          },
+          "siblings": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInSiblingRefDto"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "via",
+          "siblings"
+        ]
+      },
+      "UndoCheckInDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "expectedVersion"
         ]
       },
       "SeasonDto": {

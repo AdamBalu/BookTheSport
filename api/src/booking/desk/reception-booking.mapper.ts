@@ -5,6 +5,7 @@ import {
   BookingEventKind,
   BookingOrigin,
   BookingSource,
+  CheckInMethod,
   ClosureReasonKind,
   OrderLineKind,
   PersonRelation,
@@ -22,6 +23,8 @@ import {
   CalendarBookingSourceEnum,
   CalendarClosureReasonEnum,
 } from '../calendar/calendar.enum'
+import { CHECK_IN_REFUSALS, CheckInMethodEnum } from '../check-in/check-in.enum'
+import { CheckInModeValue, checkInState, undoState } from '../check-in/check-in-rules'
 import { MyBookingsMapper, ORDER_SIBLINGS_SELECT, paymentOf, siblingsOf, STATUSES } from '../me/my-bookings.mapper'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import { shortStaffName, STAFF_NAME_SELECT } from '../staff-name'
@@ -127,6 +130,8 @@ export interface ReceptionBookingExtra {
   closure: { closureId: string; reasonKind: ClosureReasonKind; reason: string } | null
   outsideHours: boolean
   previews: ReceptionPreviews
+  /** The centre's current mode; the panel previews `off` instead of refusing (check-in design §5.2). */
+  checkInMode: CheckInModeValue
   /** Short names per UserAccount id of the staff in the history (null until activated). */
   staffNames: ReadonlyMap<string, string | null>
   /** Court names per id of the courts a move came from. */
@@ -195,6 +200,11 @@ const ACTOR_KINDS: Record<ActorKind, BookingActorKindEnum> = {
   system: BookingActorKindEnum.SYSTEM,
   import: BookingActorKindEnum.IMPORT,
 }
+const CHECK_IN_METHODS: Record<CheckInMethod, CheckInMethodEnum> = {
+  desk_scan: CheckInMethodEnum.DESK_SCAN,
+  desk_manual: CheckInMethodEnum.DESK_MANUAL,
+  self_service: CheckInMethodEnum.SELF_SERVICE,
+}
 /** The amounts an event's details may carry (design §2.4, §2.5). */
 const AMOUNT_KEYS = ['feeMinor', 'refundMinor', 'waivedFeeMinor'] as const
 
@@ -223,6 +233,7 @@ export class ReceptionBookingMapper {
     const totalMinor = bookingTotalOf(row.orderLines)
     const { state, settledMinor, outstandingMinor } = paymentOf(totalMinor, extra.settledMinor, row.payLater)
     const { previews, closure } = extra
+    const checkIn = checkInState(row, extra.checkInMode, extra.now)
     return {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
       orderId: row.orderId,
@@ -255,6 +266,8 @@ export class ReceptionBookingMapper {
         move: { allowed: previews.move === null, reason: previews.move === null ? null : MOVE_BLOCKS[previews.move] },
         noShow: this.mapNoShowToDto(previews.noShow),
         cancel: this.mapStaffCancelToDto(previews.cancel, row.cancellationPolicy.refundTarget),
+        checkIn: { allowed: checkIn.allowed, reason: checkIn.reason && CHECK_IN_REFUSALS[checkIn.reason] },
+        undoCheckIn: { allowed: undoState(row, extra.timezone, extra.now).allowed },
       },
       history: row.events.map((event) => this.mapHistoryToDto(event, extra)),
     }
@@ -292,10 +305,12 @@ export class ReceptionBookingMapper {
     const from = fromStartsAt === undefined ? null : localPartsOf(new Date(fromStartsAt), extra.timezone)
     const fromResourceName = fromResourceId === undefined ? undefined : extra.resourceNames.get(fromResourceId)
     const reason = stringOf(details.reason)
+    const method = CHECK_IN_METHODS[stringOf(details.method) as CheckInMethod] as CheckInMethodEnum | undefined
     const resolved: BookingHistoryDetailsDto = {
       ...(fromResourceName === undefined ? {} : { fromResourceName }),
       ...(from === null ? {} : { fromStartMinute: from.minute, fromDate: from.date }),
       ...(reason === undefined ? {} : { reason }),
+      ...(method === undefined ? {} : { method }),
     }
     for (const key of AMOUNT_KEYS) {
       const value = intOf(details[key])

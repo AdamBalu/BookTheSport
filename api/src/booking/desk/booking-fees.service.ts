@@ -52,7 +52,7 @@ export class BookingFeesService {
   ) {}
 
   /**
-   * `POST /reception/bookings/:bookingId/no-show`: a confirmed booking once it has started, without an upper bound.
+   * `POST /reception/bookings/:bookingId/no-show`: a confirmed or completed booking once it has started, no upper bound.
    * The no-show tier's fee (a fee line and a `fee` part for what the settlement does not cover), a refund of the rest of
    * the settled amount (Refund permission; v1 409 `REFUND_UNAVAILABLE`) and always a strike, even at 0 % (BKG-9). No
    * e-mail and no watch rows: the time has already been played or lost.

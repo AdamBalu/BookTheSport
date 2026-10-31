@@ -26,6 +26,7 @@ import { CancellationService } from './cancellation/cancellation.service'
 import { ArrivalsMapper } from './check-in/arrivals.mapper'
 import { ArrivalsService } from './check-in/arrivals.service'
 import { CheckInController } from './check-in/check-in.controller'
+import { CheckInService } from './check-in/check-in.service'
 import { CheckInLookupService } from './check-in/check-in-lookup.service'
 import { CheckInReasonsModule } from './check-in/check-in-reasons.module'
 import { CheckInViewMapper } from './check-in/check-in-view.mapper'
@@ -122,6 +123,7 @@ import { WatchesService } from './watches/watches.service'
     KioskMapper,
     CheckInLookupService,
     CheckInViewMapper,
+    CheckInService,
     ArrivalsService,
     ArrivalsMapper,
   ],

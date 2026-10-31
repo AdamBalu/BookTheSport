@@ -32,3 +32,9 @@ export const membership = (
       ...(input.revokedAt ? { revokedAt: input.revokedAt } : {}),
     },
   })
+
+/** The profile's self person takes part in the booking, as the booking paths leave it (the fixtures do not). */
+export async function participate(tx: OwnerTx, bookingId: string, profileId: string): Promise<void> {
+  const self = await tx.person.findFirstOrThrow({ where: { customerProfileId: profileId, relation: 'self' } })
+  await tx.bookingParticipant.create({ data: { centreId: JIH, bookingId, personId: self.id } })
+}
