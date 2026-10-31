@@ -176,6 +176,7 @@ describe('Route access inventory (ADR-0016 draft: deny by default)', () => {
           { route: 'GET /platform/me', access: 'platformAdmin' },
           { route: 'GET /platform/centres', access: 'platformAdmin' },
           { route: 'POST /platform/centres/:centreId/admin-invitation', access: 'platformAdmin' },
+          { route: 'POST /platform/centres/:centreId/admin-two-factor-reset', access: 'platformAdmin' },
         ]),
       )
       expect(problems(routes)).toEqual([])

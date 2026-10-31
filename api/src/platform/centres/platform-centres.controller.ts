@@ -20,6 +20,7 @@ import { createPaginatedDto } from '../../utils/paginator.utils'
 import { PLATFORM_TAG } from '../config'
 import {
   ADMIN_INVITATION_PATH,
+  ADMIN_TWO_FACTOR_RESET_PATH,
   CENTRE_PARAM,
   CENTRES_PATH,
   REACTIVATE_PATH,
@@ -91,5 +92,19 @@ export class PlatformCentresController {
   @HttpCode(204)
   inviteAdmin(@Param(CENTRE_PARAM, ParseUUIDPipe) centreId: string, @Body() body: AdminInvitationDto): Promise<void> {
     return this.centres.inviteAdmin(centreId, body)
+  }
+
+  /** Design §2.4: a sole admin who lost the phone cannot call the centre's own reset. */
+  @Post(`${CENTRE_PATH}/${ADMIN_TWO_FACTOR_RESET_PATH}`)
+  @ApiNoContentResponse()
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
+  @ApiTooManyRequestsResponse({ type: ErrorDto })
+  @HttpCode(204)
+  resetAdminTwoFactor(
+    @Param(CENTRE_PARAM, ParseUUIDPipe) centreId: string,
+    @Body() body: AdminInvitationDto,
+  ): Promise<void> {
+    return this.centres.resetAdminTwoFactor(centreId, body)
   }
 }

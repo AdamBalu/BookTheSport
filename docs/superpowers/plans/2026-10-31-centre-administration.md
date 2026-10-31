@@ -93,13 +93,24 @@ Dependency summary: T1 → {T2, T3}; T2 → T4; T2 + T4 + G-A1 → T5; T3 + G-A2
 - T1: a reactivation's values add `deactivated`, because a reactivation with the same grant would otherwise diff to nothing and leave no entry.
 - T1: `AUDITED_WRITES` also covers `Access.kiosk()` routes (`POST /self-check-in`), and fails on a line whose route is gone. To add a route: one line `'<METHOD> /<path>': 'audit' | 'booking_event' | 'read' | 'none: <why>'` in `api/test/audit/audit-coverage.e2e-spec.ts`.
 - T1: `recordAs(tx, centreId, change, actorKind, actorAccountId = null)` fails closed for `platform_admin` without a platform actor. `StaffService.recordChange` picks `record` for a staff actor and `recordAs` otherwise, so GDPR's T1 merges with it, not beside it.
+- T3: the resend and the reset share one private `StaffService.sendInSlot`: refuse, claim, Keycloak, release on any throw, audit afterwards. The release now also restores `updatedBy`, so a refused reset leaves the row as it was.
+- T3: "own membership" compares the Keycloak subject with the caller's, so one check covers the staff and the platform path.
+- T3: the platform-admin and disabled checks run after the claim and before the first deletion, so a refused reset deletes nothing and gives the slot back. A second press within the minute reaches no Keycloak call at all.
+- T3: the platform path answers 404 `NOT_FOUND` for an e-mail that is no active centre admin there, before any Keycloak call. T6's inline state (G-A2) reads the 404 of this mutation. The path registers the centre's hosts first, because Keycloak refuses the link for an unknown host and that must not come after the OTP is gone.
+- T3: the platform path takes any active centre admin, as §2.4 says; "sole admin" is the operator's reason, not an enforced rule.
 
 ### Deviations
 
 - T1: §2.3 says each entry is written in the same database step as the change. The resend's entry has its own step after Keycloak succeeded, as §2.4 has for the reset, because an append-only row must not claim a mail a failed send never delivered. If that step fails, the mail has gone and the request answers 500.
 - T1: a repeated dismissal writes no second entry, so `upsert` became `createManyAndReturn` with `skipDuplicates`. The answer stays 204.
 - T1: the evidence ran on a throwaway database (P7), which was dropped afterwards, so restoring the flag was not needed on the shared one. It was still restored there.
+- T3: a disabled Keycloak account answers the existing 409 `STAFF_ACCOUNT_DISABLED`, which §2.4 does not list. Keycloak would otherwise refuse the e-mail only after the OTP was deleted.
+- T3: §11 T3's "sign in → the OTP setup" does not exist in this realm: a staff sign-in without OTP is denied, and enrolment is only through the e-mail's link. The evidence signs in with no code and with the old code (both 401), then completes the link's setup and signs in with the new code.
 
 ### Tradeoffs
 
+- T3: a failure after the OTP deletion (logout or e-mail) answers 503 with no audit entry, as §2.4 says, and the OTP stays deleted. The slot is released, so the admin can retry at once, and the retry finishes the job. Until then the person cannot sign in, and only `KEYCLOAK_ADMIN_FAILED` in the log shows it.
+
 ### Open questions
+
+- T3: the logout ends Keycloak's sessions, but the api validates access tokens locally, so one already issued keeps working until it expires (`accessTokenLifespan` is 1800 s in the dev realm). Is up to 30 minutes acceptable for "a lost phone may be a stolen one"? Nothing here depends on the answer; shortening the lifespan or checking the user's not-before would be a separate change.

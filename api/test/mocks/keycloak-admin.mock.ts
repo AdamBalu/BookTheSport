@@ -110,6 +110,10 @@ class KeycloakAdminFake {
   realmMissing = false
   /** Only `execute-actions-email` answers 500. */
   failSetupEmail = false
+  /** Only `POST /users/{id}/logout` answers 500. */
+  failLogout = false
+  /** The users whose sessions the api ended, in order. */
+  loggedOutUsers: string[] = []
   /** The next `createUser` finds the e-mail taken by a concurrent creation: the user appears, the answer is 409. */
   raceCreate = false
   deletedCredentials: string[] = []
@@ -145,6 +149,8 @@ class KeycloakAdminFake {
     this.down = false
     this.realmMissing = false
     this.failSetupEmail = false
+    this.failLogout = false
+    this.loggedOutUsers = []
     this.raceCreate = false
     this.deletedCredentials = []
     this.txProbe = null
@@ -336,6 +342,17 @@ export const keycloakAdminHandlers = [
         if (!type) return new HttpResponse(null, { status: HttpStatus.NOT_FOUND })
         user.credentials = user.credentials.filter((candidate) => candidate !== type)
         keycloakAdminFake.deletedCredentials.push(type)
+        return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+      }),
+    ),
+  ),
+
+  http.post(
+    `${ADMIN}/users/:id/logout`,
+    admin('POST /users/:id/logout', (_request, id) =>
+      userOr404(id, (user) => {
+        if (keycloakAdminFake.failLogout) return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
+        keycloakAdminFake.loggedOutUsers.push(user.id)
         return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
       }),
     ),

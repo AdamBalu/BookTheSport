@@ -135,6 +135,21 @@ export class KeycloakAdminService {
     })
   }
 
+  /** Ends every session of the user, in Keycloak's own `POST /users/{id}/logout`. */
+  async logoutUser(userId: string): Promise<void> {
+    await this.call<unknown>('logoutUser', { method: 'post', url: `/users/${encodeURIComponent(userId)}/logout` })
+  }
+
+  /** Through effective roles: `platform_admin` may be held through a group or a composite as well as directly. */
+  async isPlatformAdmin(userId: string): Promise<boolean> {
+    const { data: effective } = await this.call<KeycloakRoleRepresentation[]>(
+      'isPlatformAdmin',
+      { method: 'get', url: `/users/${encodeURIComponent(userId)}/role-mappings/realm/composite` },
+      { notFoundMessage: USER_NOT_FOUND },
+    )
+    return effective.some((role) => role.name === PLATFORM_ADMIN_ROLE)
+  }
+
   /**
    * Grants the realm role `staff` unless the user already holds it. The role representation comes from the user's
    * available roles: `GET /roles/staff` needs `view-realm`, which the service account does not have (T1 probe).

@@ -16,7 +16,7 @@ import { ErrorDto } from '../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../common/dto/paginator.dto'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
-import { INVITATION_PATH, STAFF_MEMBER_PARAM, STAFF_TAG } from './config'
+import { INVITATION_PATH, STAFF_MEMBER_PARAM, STAFF_TAG, TWO_FACTOR_RESET_PATH } from './config'
 import { InviteStaffDto, StaffMemberDto, StaffQueryDto, UpdateStaffDto } from './staff.dto'
 import { StaffService } from './staff.service'
 
@@ -71,5 +71,18 @@ export class StaffController {
   @HttpCode(204)
   resendInvitation(@Param(STAFF_MEMBER_PARAM, ParseUUIDPipe) staffMemberId: string): Promise<void> {
     return this.staffService.resendInvitation(staffMemberId)
+  }
+
+  /** No request transaction: Keycloak is called between the database steps (design §2.4). */
+  @ManualTenantTransaction()
+  @Post(`${STAFF_MEMBER_PATH}/${TWO_FACTOR_RESET_PATH}`)
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
+  @ApiTooManyRequestsResponse({ type: ErrorDto })
+  @HttpCode(204)
+  resetTwoFactor(@Param(STAFF_MEMBER_PARAM, ParseUUIDPipe) staffMemberId: string): Promise<void> {
+    return this.staffService.resetTwoFactor(staffMemberId)
   }
 }

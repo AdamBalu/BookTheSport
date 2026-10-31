@@ -25,6 +25,9 @@ export enum ErrorCodeEnum {
   IDENTITY_UNAVAILABLE = 'IDENTITY_UNAVAILABLE',
   // accounts-sign-in review of T5: the invited person's Keycloak account is disabled.
   STAFF_ACCOUNT_DISABLED = 'STAFF_ACCOUNT_DISABLED',
+  // centre-administration (design §2.4): the lost-authenticator reset's refusals.
+  STAFF_NOT_ACTIVATED = 'STAFF_NOT_ACTIVATED',
+  STAFF_TWO_FACTOR_RESET_REFUSED = 'STAFF_TWO_FACTOR_RESET_REFUSED',
   // centre-look (design §7): one owner adds them all, the web adds their cs + en copy.
   BRAND_COLOUR_UNREADABLE = 'BRAND_COLOUR_UNREADABLE',
   INVALID_LOGO = 'INVALID_LOGO',

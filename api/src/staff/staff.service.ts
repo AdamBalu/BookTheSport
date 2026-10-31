@@ -52,6 +52,18 @@ interface InviteStaffInput extends InvitationSender {
   staff: StaffInvitation
 }
 
+/** One setup e-mail under the member's one-a-minute slot. */
+interface SlottedSend {
+  /** Throws when this member cannot have it, before the slot is claimed. */
+  refuse: (member: StaffMember & { userAccount: { keycloakSubject: string } }) => void
+  /** The 429's message. */
+  rateLimited: string
+  /** Every Keycloak call, outside any transaction. A throw releases the slot and writes no audit entry. */
+  send: (keycloakSubject: string) => Promise<void>
+  /** Not a change of state (T1): the entry stores `<key>: null → true`. Never a name or an e-mail. */
+  audited: Record<string, boolean>
+}
+
 /** A membership row as `update` locks it (`SELECT … FOR UPDATE`). */
 interface LockedMember {
   id: string
@@ -209,26 +221,108 @@ export class StaffService {
   }
 
   /**
-   * Only for an active member who never signed in with 2FA, at most once a minute per member. The send slot is claimed
-   * in the database first (so concurrent resends cannot both mail) and released again when Keycloak fails. The realm
-   * role `staff` is granted again (idempotent): a reconciler may have revoked it since (ADR-0035 draft). No CLS: the
-   * platform module resends a centre's first-admin invitation with it (PLT-1).
+   * Only for an active member who never signed in with 2FA, at most once a minute per member. The realm role `staff` is
+   * granted again (idempotent): a reconciler may have revoked it since (ADR-0035 draft). No CLS: the platform module
+   * resends a centre's first-admin invitation with it (PLT-1).
    */
-  async resendInvitationAt(centreId: string, staffMemberId: string, sender: InvitationSender): Promise<void> {
-    const subject = sender.actorSubject
+  resendInvitationAt(centreId: string, staffMemberId: string, sender: InvitationSender): Promise<void> {
+    return this.sendInSlot(centreId, staffMemberId, sender.actorSubject, {
+      refuse: (member) => {
+        if (member.activatedAt !== null) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCodeEnum.STAFF_ALREADY_ACTIVE,
+            'This staff member has already signed in with two factors.',
+          )
+        }
+      },
+      rateLimited: 'An invitation was sent to this staff member less than a minute ago.',
+      send: async (keycloakSubject) => {
+        const user = await this.keycloak.getUser(keycloakSubject)
+        if (!user.enabled) throw accountDisabled()
+        // As on invite: untrusted credentials go before the role.
+        const actions = this.setupActions(user, await this.trustedCredentials(user))
+        await this.keycloak.grantStaffRole(user.id)
+        await this.keycloak.sendSetupEmail(user.id, actions, sender.redirectUri)
+      },
+      audited: { invitationResent: true },
+    })
+  }
+
+  /** `POST /staff/{id}/two-factor-reset` (`@ManualTenantTransaction()`), at the request's centre by its admin. */
+  resetTwoFactor(staffMemberId: string): Promise<void> {
+    const centre = this.centre()
+    return this.resetTwoFactorAt(centre.id, staffMemberId, {
+      redirectUri: this.centreOrigin(centre),
+      actorSubject: this.actors.get().subject,
+    })
+  }
+
+  /**
+   * Design §2.4, a lost authenticator: the member's OTP credentials go, their sessions end (a lost phone may be a stolen
+   * one), then Keycloak's setup e-mail goes out, in that order. It is one identity, so this reaches every centre where
+   * the person is staff; the password stays, and the link goes only to the person's own e-mail, so the caller gains no
+   * access. No CLS: the platform module resets a sole admin with it.
+   */
+  resetTwoFactorAt(centreId: string, staffMemberId: string, sender: InvitationSender): Promise<void> {
+    return this.sendInSlot(centreId, staffMemberId, sender.actorSubject, {
+      refuse: (member) => {
+        if (member.userAccount.keycloakSubject === sender.actorSubject) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCodeEnum.OWN_ACCESS_CHANGE,
+            'You cannot reset your own two-factor sign-in.',
+          )
+        }
+        if (member.activatedAt === null) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCodeEnum.STAFF_NOT_ACTIVATED,
+            'This staff member has not signed in with two factors yet.',
+          )
+        }
+      },
+      rateLimited: 'A setup e-mail was sent to this staff member less than a minute ago.',
+      send: async (keycloakSubject) => {
+        // Both before the first deletion: a refused reset must leave the account as it was.
+        const user = await this.keycloak.getUser(keycloakSubject)
+        if (!user.enabled) throw accountDisabled()
+        if (await this.keycloak.isPlatformAdmin(user.id)) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCodeEnum.STAFF_TWO_FACTOR_RESET_REFUSED,
+            'The two-factor sign-in of a platform admin cannot be reset.',
+          )
+        }
+        const credentials = await this.keycloak.getCredentials(user.id)
+        for (const credential of credentials.filter(({ type }) => type === OTP_CREDENTIAL)) {
+          await this.keycloak.deleteCredential(user.id, credential.id)
+        }
+        await this.keycloak.logoutUser(user.id)
+        await this.keycloak.sendSetupEmail(user.id, [KeycloakRequiredActionEnum.CONFIGURE_TOTP], sender.redirectUri)
+      },
+      audited: { twoFactorReset: true },
+    })
+  }
+
+  /**
+   * The send slot (`invitationSentAt`) is claimed in the database first, so concurrent calls cannot both mail, and
+   * released again when Keycloak fails or refuses. The audit entry has its own step after Keycloak: an append-only entry
+   * must not claim a mail that a failed send never delivered.
+   */
+  private async sendInSlot(
+    centreId: string,
+    staffMemberId: string,
+    actorSubject: string,
+    { refuse, rateLimited, send, audited }: SlottedSend,
+  ): Promise<void> {
     const now = new Date()
     const claimed = await this.tenantDb.run(centreId, async (tx) => {
       const member = await tx.staffMember.findUniqueOrThrow({
         where: { centreId_id: { centreId, id: staffMemberId }, deactivatedAt: null, deletedAt: null },
         include: WITH_ACCOUNT,
       })
-      if (member.activatedAt !== null) {
-        throw new AppException(
-          HttpStatus.CONFLICT,
-          ErrorCodeEnum.STAFF_ALREADY_ACTIVE,
-          'This staff member has already signed in with two factors.',
-        )
-      }
+      refuse(member)
       const cooldownStart = new Date(now.getTime() - RESEND_COOLDOWN_MS)
       const { count } = await tx.staffMember.updateMany({
         where: {
@@ -236,41 +330,32 @@ export class StaffService {
           id: staffMemberId,
           OR: [{ invitationSentAt: null }, { invitationSentAt: { lte: cooldownStart } }],
         },
-        data: { invitationSentAt: now, updatedBy: await this.accountIdOf(tx, subject) },
+        data: { invitationSentAt: now, updatedBy: await this.accountIdOf(tx, actorSubject) },
       })
-      if (count === 0) {
-        throw new AppException(
-          HttpStatus.TOO_MANY_REQUESTS,
-          ErrorCodeEnum.RATE_LIMITED,
-          'An invitation was sent to this staff member less than a minute ago.',
-        )
+      if (count === 0) throw new AppException(HttpStatus.TOO_MANY_REQUESTS, ErrorCodeEnum.RATE_LIMITED, rateLimited)
+      return {
+        subject: member.userAccount.keycloakSubject,
+        previous: { invitationSentAt: member.invitationSentAt, updatedBy: member.updatedBy },
       }
-      return { subject: member.userAccount.keycloakSubject, previous: member.invitationSentAt }
     })
     try {
-      const user = await this.keycloak.getUser(claimed.subject)
-      if (!user.enabled) throw accountDisabled()
-      // As on invite: untrusted credentials go before the role.
-      const actions = this.setupActions(user, await this.trustedCredentials(user))
-      await this.keycloak.grantStaffRole(user.id)
-      await this.keycloak.sendSetupEmail(user.id, actions, sender.redirectUri)
+      await send(claimed.subject)
     } catch (err: unknown) {
       await this.tenantDb.run(centreId, (tx) =>
         tx.staffMember.updateMany({
           where: { centreId, id: staffMemberId, invitationSentAt: now },
-          data: { invitationSentAt: claimed.previous },
+          data: claimed.previous,
         }),
       )
       throw err
     }
-    // Its own step after Keycloak: an append-only entry must not claim a mail that a failed send never delivered.
     await this.tenantDb.run(centreId, async (tx) =>
-      this.recordChange(tx, centreId, await this.accountIdOf(tx, subject), {
+      this.recordChange(tx, centreId, await this.accountIdOf(tx, actorSubject), {
         entityType: AUDITED_ENTITY,
         entityId: staffMemberId,
-        // Not `null`, which reads as "created": the entry stores `invitationResent: null → true`.
+        // Not `null`, which reads as "created".
         oldValues: {},
-        newValues: { invitationResent: true },
+        newValues: audited,
       }),
     )
   }

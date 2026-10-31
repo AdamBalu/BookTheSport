@@ -81,6 +81,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /site/photos': 'audit',
   'POST /staff': 'audit',
   'POST /staff/:staffMemberId/invitation': 'audit',
+  'POST /staff/:staffMemberId/two-factor-reset': 'audit',
   'POST /support-grants/:grantId/approve': 'audit',
   'POST /support-grants/:grantId/decline': 'audit',
   'POST /support-grants/:grantId/revoke': 'audit',

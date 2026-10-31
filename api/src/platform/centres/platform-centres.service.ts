@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 
 import { CentreStatus, Prisma, StaffRole } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
@@ -207,6 +207,38 @@ export class PlatformCentresService {
     if (member.invitationSentAt === null) {
       throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.IDENTITY_UNAVAILABLE, 'Service unavailable.')
     }
+  }
+
+  /**
+   * Design §2.4: a sole admin who lost the phone. The member is found by e-mail among the centre's active admins, 404
+   * otherwise; the operator verifies the person outside the system. The hosts are registered again first (idempotent):
+   * Keycloak refuses the e-mail's link for an unknown host, which must not come after the OTP is gone.
+   */
+  async resetAdminTwoFactor(centreId: string, dto: AdminInvitationDto): Promise<void> {
+    const email = normalizeEmail(dto.email)
+    // Mirrors the caller's account first, so the entry's actor is known.
+    await this.actor.accountId()
+    const { centre, adminId } = await this.platformDb.run(async (tx) => {
+      const found = await tx.centre.findUniqueOrThrow({
+        where: { id: centreId, deletedAt: null },
+        select: CENTRE_SELECT,
+      })
+      const admin = await tx.staffMember.findFirst({
+        where: {
+          centreId,
+          role: StaffRole.centre_admin,
+          deactivatedAt: null,
+          deletedAt: null,
+          userAccount: { email },
+        },
+        select: { id: true },
+      })
+      return { centre: found, adminId: admin?.id ?? null }
+    })
+    if (adminId === null)
+      throw new NotFoundException('This centre has no active centre admin with this e-mail address.')
+    await this.staff.registerCentreWebHosts(this.webHostsOf(centre))
+    await this.staff.resetTwoFactorAt(centreId, adminId, this.senderFor(centre))
   }
 
   /**

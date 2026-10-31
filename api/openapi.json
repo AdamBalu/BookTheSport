@@ -8485,6 +8485,89 @@
         ]
       }
     },
+    "/platform/centres/{centreId}/admin-two-factor-reset": {
+      "post": {
+        "operationId": "PlatformCentres_resetAdminTwoFactor",
+        "parameters": [
+          {
+            "name": "centreId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminInvitationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/staff": {
       "get": {
         "operationId": "Staff_getAll",
@@ -8640,6 +8723,69 @@
     "/staff/{staffMemberId}/invitation": {
       "post": {
         "operationId": "Staff_resendInvitation",
+        "parameters": [
+          {
+            "name": "staffMemberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/{staffMemberId}/two-factor-reset": {
+      "post": {
+        "operationId": "Staff_resetTwoFactor",
         "parameters": [
           {
             "name": "staffMemberId",
@@ -9468,6 +9614,8 @@
           "STAFF_ALREADY_ACTIVE",
           "IDENTITY_UNAVAILABLE",
           "STAFF_ACCOUNT_DISABLED",
+          "STAFF_NOT_ACTIVATED",
+          "STAFF_TWO_FACTOR_RESET_REFUSED",
           "BRAND_COLOUR_UNREADABLE",
           "INVALID_LOGO",
           "FILE_TYPE_NOT_ALLOWED",
