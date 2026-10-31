@@ -17,13 +17,17 @@ export type ReasonRowView = {
   actions: readonly ReasonAction[]
 }
 
-const documentRow = (reason: CheckInReasonDto, title: string, copy: ReasonCopy, actions: readonly ReasonAction[]) => ({
+const VERIFY_ONLY: readonly ReasonAction[] = ['verify']
+const VERIFY_OR_REVOKE: readonly ReasonAction[] = ['verify', 'revoke']
+
+const documentRow = (reason: CheckInReasonDto, title: string, copy: ReasonCopy) => ({
   key: `${reason.kind}|${reason.groupId ?? ''}`,
   tone: 'flat' as const,
   icon: StudentIcon,
   title,
   caption: copy.t('checkIn.reason.documentCheck'),
-  actions,
+  // A membership product's row ends with the product: the reason names no membership to revoke.
+  actions: reason.membershipId === null ? VERIFY_ONLY : VERIFY_OR_REVOKE,
 })
 
 // §7.4: how each desk reason reads and what it offers, in the order they are listed. A later card adds its action here:
@@ -45,19 +49,14 @@ const renderers: Partial<Record<CheckInReasonKind, (reason: CheckInReasonDto, co
     caption: null,
     actions: [],
   }),
-  // The reason carries no membership id and the card lists no expired membership, so an expired row cannot revoke yet.
   document_expired: (reason, copy) =>
     documentRow(
       reason,
       copy.t('checkIn.reason.documentExpired', { group: reason.groupName, date: copy.date(reason.date ?? '') }),
       copy,
-      ['verify'],
     ),
   document_unverified: (reason, copy) =>
-    documentRow(reason, copy.t('checkIn.reason.documentUnverified', { group: reason.groupName }), copy, [
-      'verify',
-      'revoke',
-    ]),
+    documentRow(reason, copy.t('checkIn.reason.documentUnverified', { group: reason.groupName }), copy),
 }
 
 const ORDER: readonly CheckInReasonKind[] = ['unpaid', 'debt', 'document_expired', 'document_unverified']

@@ -232,7 +232,11 @@ export const CheckInResultView = ({ shown, lookup, onDone }: CheckInResultViewPr
       />
       <RevokeDocumentDialog
         customer={view.customer}
-        group={revoking?.groupId ? { groupId: revoking.groupId, groupName: revoking.groupName ?? '' } : null}
+        membership={
+          revoking && revoking.membershipId !== null
+            ? { id: revoking.membershipId, groupName: revoking.groupName ?? '' }
+            : null
+        }
         onDone={() => {
           refreshCustomer()
           reread()

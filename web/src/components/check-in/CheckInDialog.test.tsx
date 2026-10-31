@@ -15,6 +15,8 @@ import { CheckInDialog } from './CheckInDialog'
 
 const NOW = '2026-10-30T14:40:00.000Z'
 
+const MEMBERSHIP_ID = 4
+
 const documentReason = (kind: 'document_expired' | 'document_unverified') => ({
   kind,
   amountMinor: null,
@@ -22,6 +24,7 @@ const documentReason = (kind: 'document_expired' | 'document_unverified') => ({
   groupId: GROUP_ID,
   groupName: 'Students',
   date: '2026-09-30',
+  membershipId: MEMBERSHIP_ID,
 })
 
 describe('the check-in dialog', () => {
@@ -61,7 +64,6 @@ describe('the check-in dialog', () => {
     const user = userEvent.setup()
     renderWithProviders(<CheckInDialog bookingId={BOOKING_ID} onClose={vi.fn()} />)
     expect(await screen.findByText(/^Students: expired on /)).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Status no longer valid' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Verify student' }))
     const verify = await screen.findByRole('dialog', { name: 'Verify student' })
     await user.click(within(verify).getByRole('button', { name: /^Card valid until/ }))
@@ -71,6 +73,38 @@ describe('the check-in dialog', () => {
     expect(screen.getByText('Nothing to check')).toBeVisible()
     expect(screen.getByText(/^Students: valid until /)).toBeVisible()
     expect(grants).toHaveLength(1)
+  })
+
+  it.each(['document_expired', 'document_unverified'] as const)(
+    'revokes the membership a %s row names, without the card, and reads the booking again',
+    async (kind) => {
+      let revoked: string | null = null
+      server.use(
+        lookupHandler(() => checkInView({ via: 'manual', reasons: revoked === null ? [documentReason(kind)] : [] })),
+        http.post('http://localhost/api/customers/:customerId/group-memberships/:membershipId/revoke', ({ params }) => {
+          revoked = String(params.membershipId)
+          return HttpResponse.json({ ...evaCard('reception').groups[0], id: MEMBERSHIP_ID, revokedAt: NOW })
+        }),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(<CheckInDialog bookingId={BOOKING_ID} onClose={vi.fn()} />)
+      await user.click(await screen.findByRole('button', { name: 'Status no longer valid' }))
+      const confirm = await screen.findByRole('dialog', { name: 'Status no longer valid?' })
+      await user.click(within(confirm).getByRole('button', { name: 'Remove from the group' }))
+      expect(await screen.findByText('Nothing to check')).toBeVisible()
+      expect(revoked).toBe(String(MEMBERSHIP_ID))
+    },
+  )
+
+  it('offers no revoke when the reason names no membership', async () => {
+    server.use(
+      lookupHandler(() =>
+        checkInView({ via: 'manual', reasons: [{ ...documentReason('document_expired'), membershipId: null }] }),
+      ),
+    )
+    renderWithProviders(<CheckInDialog bookingId={BOOKING_ID} onClose={vi.fn()} />)
+    expect(await screen.findByRole('button', { name: 'Verify student' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Status no longer valid' })).not.toBeInTheDocument()
   })
 
   it('shows the off state inside the dialog when the mode was switched off', async () => {

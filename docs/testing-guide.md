@@ -162,10 +162,11 @@ The seed times its bookings from "now", so run it during opening hours (8:00–2
 - [ ] "Check-in" sits in the staff menu after "Zákazníci". The screen has its own top bar with the calendar and your account.
 - [ ] The camera asks for permission. On a phone or tablet it needs https; without it the screen says so and the search still works.
 - [ ] **A scan:** show a booking's QR code from "Moje rezervace" (as `test-customer`) to the camera. The result appears at once with "Kód načten". Holding the code there changes nothing. A different code replaces a result you didn't act on.
+- [ ] **A USB scanner at the desk:** with one set to the keyboard layout of the computer, or by pasting a booking's code anywhere on the page, the result appears at once with "Kód načten", wherever the cursor is, and the search stays empty. The same code again within 3 s does nothing. Typing a name still searches.
 - [ ] **Without a code:** search by name or phone in "Bez kódu: jméno nebo telefon…". The list narrows to that customer's bookings today, with a chip to clear. Or pick anyone from the list of arrivals in the next hour.
 - [ ] **The seeded cases:**
   - Jana Nováková: "Není co řešit" with "Studenti: platné do …".
-  - Vojtěch Beneš: "Studenti: platnost skončila …". "Ověřit studenta" turns the row valid and says "Cena této rezervace se nemění".
+  - Vojtěch Beneš: "Studenti: platnost skončila …". "Ověřit studenta" turns the row valid and says "Cena této rezervace se nemění". Or "Status už neplatí" asks first, then the row is gone.
   - Filip Novotný: "Nezaplaceno …". "Odbavit" checks in anyway.
   - Lenka Marková: "Odbavit i Kurt 4" is ticked, and one tap checks in both courts.
   - Eva Svobodová: "Dluh 150 Kč · starší poplatky" on its own row.

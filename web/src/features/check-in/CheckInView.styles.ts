@@ -76,7 +76,13 @@ export const ListColumn = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-export const ResultColumn = styled('div')({ gridArea: 'result', minWidth: 0 })
+// A scan can come with the list scrolled, so the result stays in view.
+export const ResultColumn = styled('div')(({ theme }) => ({
+  gridArea: 'result',
+  minWidth: 0,
+  position: 'sticky',
+  top: theme.spacing(layout.gap),
+}))
 
 // Mockup .tablet's off state: the whole screen says so (G-K11).
 export const OffArea = styled('main')(({ theme }) => ({

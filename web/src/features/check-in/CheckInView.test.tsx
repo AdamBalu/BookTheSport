@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router'
-import { delay, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -11,6 +11,7 @@ import {
   checkedInView,
   checkInHandler,
   checkInView,
+  GROUP_ID,
   type LookupBody,
   lookupHandler,
   noArrivals,
@@ -19,6 +20,7 @@ import {
   SIBLING_ID,
   undoHandler,
 } from 'src/test/mocks/checkIn.mock'
+import { searchHandler } from 'src/test/mocks/customers.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { failure } from 'src/test/mocks/respond'
 import { qrScanner } from 'src/test/qrScanner.mock'
@@ -36,6 +38,7 @@ vi.mock('qr-scanner', async () => {
 })
 
 const NOW = '2026-10-31T16:50:00.000Z'
+const NO_GROUP = { groupId: null, groupName: null, date: null, membershipId: null }
 
 const SearchProbe = () => <p data-testid="search">{useLocation().search}</p>
 
@@ -286,8 +289,8 @@ describe('the check-in screen', () => {
       lookupHandler(() =>
         checkInView({
           reasons: [
-            { kind: 'debt', amountMinor: 15_000, payLater: null, groupId: null, groupName: null, date: null },
-            { kind: 'unpaid', amountMinor: 32_000, payLater: true, groupId: null, groupName: null, date: null },
+            { kind: 'debt', ...NO_GROUP, amountMinor: 15_000, payLater: null },
+            { kind: 'unpaid', ...NO_GROUP, amountMinor: 32_000, payLater: true },
           ],
         }),
       ),
@@ -478,6 +481,199 @@ describe('the check-in screen', () => {
     renderScreen()
     expect(await screen.findByText('The camera does not work here')).toBeVisible()
     expect(qrScanner.instances).toHaveLength(0)
+  })
+
+  describe('a scanner at the desk', () => {
+    const searchField = () => screen.getByRole('combobox', { name: 'Search customers' })
+
+    it('acts at once on a burst with its Enter: no search, and the field is ready for the next', async () => {
+      const lookups: LookupBody[] = []
+      const queries: string[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(() => checkInView(), lookups),
+        searchHandler(undefined, (q) => queries.push(q)),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.click(searchField())
+      await user.keyboard(`${QR}{Enter}`)
+      await checkInButton()
+      expect(lookups).toEqual([{ qr: QR }])
+      expect(screen.getByText('Code read', { selector: 'span' })).toBeVisible()
+      expect(searchField()).toHaveValue('')
+      expect(searchField()).toHaveFocus()
+      await act(async () => {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 300)
+        })
+      })
+      expect(queries).toEqual([])
+    })
+
+    it('acts on a burst with no Enter, and on a pasted code', async () => {
+      const lookups: LookupBody[] = []
+      const queries: string[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(({ qr }) => (qr === QR ? checkInView() : checkInView({ bookingId: SIBLING_ID })), lookups),
+        searchHandler(undefined, (q) => queries.push(q)),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.keyboard(QR)
+      await checkInButton()
+      expect(lookups).toEqual([{ qr: QR }])
+      await user.click(searchField())
+      await user.paste(OTHER_QR)
+      await waitFor(() => {
+        expect(lookups).toEqual([{ qr: QR }, { qr: OTHER_QR }])
+      })
+      expect(searchField()).toHaveValue('')
+      expect(queries).toEqual([])
+    })
+
+    it('counts a slowly typed code with its Enter, not the rows found meanwhile', async () => {
+      const lookups: LookupBody[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(() => checkInView(), lookups),
+        searchHandler(),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.click(searchField())
+      await user.keyboard(QR.slice(0, 20))
+      await act(async () => {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 150)
+        })
+      })
+      await user.keyboard(`${QR.slice(20)}{Enter}`)
+      await checkInButton()
+      expect(lookups).toEqual([{ qr: QR }])
+    })
+
+    it('never lets its Enter press the row that has the focus', async () => {
+      const lookups: LookupBody[] = []
+      server.use(
+        arrivalsHandler(() => [arrival({ bookingId: SIBLING_ID, customerName: 'Eva Svobodová' })]),
+        lookupHandler(() => checkInView(), lookups),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      ;(await screen.findByRole('button', { name: /Eva Svobodová/ })).focus()
+      await user.keyboard(`${QR}{Enter}`)
+      await checkInButton()
+      expect(lookups).toEqual([{ qr: QR }])
+    })
+
+    it('still searches a typed name, and its Enter picks the row', async () => {
+      const lookups: LookupBody[] = []
+      const queries: string[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(() => checkInView(), lookups),
+        searchHandler(undefined, (q) => queries.push(q)),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.click(searchField())
+      await user.keyboard('nová')
+      expect(await screen.findAllByRole('option', { name: /Nováková/ })).not.toHaveLength(0)
+      expect(queries).toContain('nová')
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('button', { name: /^Clear/ })).toBeVisible()
+      expect(lookups).toEqual([])
+    })
+
+    it('ignores a repeat of the same code for 3 s, then reads it again', async () => {
+      const lookups: LookupBody[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(() => checkInView(), lookups),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.keyboard(`${QR}{Enter}`)
+      await checkInButton()
+      await user.keyboard(`${QR}{Enter}`)
+      later(2999)
+      await user.keyboard(`${QR}{Enter}`)
+      expect(lookups).toEqual([{ qr: QR }])
+      later(1)
+      await user.keyboard(`${QR}{Enter}`)
+      await waitFor(() => {
+        expect(lookups).toEqual([{ qr: QR }, { qr: QR }])
+      })
+    })
+
+    it('acts on nothing under an open dialog, and its Enter does not confirm it', async () => {
+      const lookups: LookupBody[] = []
+      const revokes: string[] = []
+      server.use(
+        noArrivals,
+        lookupHandler(
+          () =>
+            checkInView({
+              reasons: [
+                {
+                  kind: 'document_expired',
+                  ...NO_GROUP,
+                  amountMinor: null,
+                  payLater: null,
+                  groupId: GROUP_ID,
+                  groupName: 'Students',
+                  date: '2026-09-30',
+                  membershipId: 4,
+                },
+              ],
+            }),
+          lookups,
+        ),
+        http.post(
+          'http://localhost/api/customers/:customerId/group-memberships/:membershipId/revoke',
+          ({ request }) => {
+            revokes.push(request.url)
+            return HttpResponse.json({})
+          },
+        ),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await scan(QR)
+      await user.click(await screen.findByRole('button', { name: 'Status no longer valid' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Status no longer valid?' })
+      within(dialog).getByRole('button', { name: 'Remove from the group' }).focus()
+      await user.keyboard(`${OTHER_QR}{Enter}`)
+      await act(async () => {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 150)
+        })
+      })
+      expect(revokes).toEqual([])
+      expect(lookups).toEqual([{ qr: QR }])
+      expect(dialog).toBeVisible()
+    })
+
+    it('ignores a code under the sheet at phone width', async () => {
+      const lookups: LookupBody[] = []
+      const writes: CheckInDto[] = []
+      vi.restoreAllMocks()
+      mockViewport('phone')
+      server.use(
+        noArrivals,
+        lookupHandler(() => checkInView(), lookups),
+        checkInHandler(() => checkedInView(), writes),
+      )
+      const user = userEvent.setup({ delay: null })
+      renderScreen()
+      await user.keyboard(`${QR}{Enter}`)
+      ;(await checkInButton()).focus()
+      await user.keyboard(`${OTHER_QR}{Enter}`)
+      expect(lookups).toEqual([{ qr: QR }])
+      expect(writes).toEqual([])
+    })
   })
 
   it('opens the result as a sheet at phone width, ignores codes under it, and closes after the check-in', async () => {

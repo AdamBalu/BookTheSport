@@ -22,6 +22,7 @@ import { apiErrorCode } from 'src/utils/apiError'
 import { ArrivalsList } from './arrivals/ArrivalsList'
 import { CheckInSheet } from './CheckInSheet'
 import { Columns, ListColumn, OffArea, OffBody, ResultColumn, ScanColumn } from './CheckInView.styles'
+import { useDeskScanner } from './useDeskScanner'
 
 import type { PickedCustomer } from 'src/components/customer-search/useCustomerSearch'
 
@@ -58,8 +59,8 @@ const OffScreen = () => {
 }
 
 // screen-reception-check-in: the camera, the search and the arrivals on the left, the result beside them; at phone width
-// the result is a sheet over the page, which holds the scanner back. A code goes straight to the lookup; the code itself
-// never enters the URL, only the open booking's id does.
+// the result is a sheet over the page, which holds the scanner back. A code, from the camera or a scanner at the desk,
+// goes straight to the lookup; the code itself never enters the URL, only the open booking's id does.
 export const CheckInView = () => {
   const { t } = useTranslation()
   const [search, setSearch] = useSearchParams()
@@ -87,9 +88,22 @@ export const CheckInView = () => {
   }, [initialBooking])
 
   const { result } = lookup
+  const sheetOpen = !wide && result.kind !== 'idle'
+  const scannerPaused = sheetOpen && result.kind !== 'unknown'
+  // A desk scan's characters landed in the search: a fresh field drops them and keeps the focus.
+  const [searchResets, setSearchResets] = useState(0)
+  useDeskScanner({
+    paused: scannerPaused,
+    onRead: () => {
+      if (document.activeElement instanceof HTMLInputElement) setSearchResets((count) => count + 1)
+    },
+    onCode: (qr) => {
+      lookup.open({ qr })
+    },
+  })
+
   if (result.kind === 'off' || apiErrorCode(arrivals.error) === 'CHECK_IN_OFF') return <OffScreen />
 
-  const sheetOpen = !wide && result.kind !== 'idle'
   const openBookingId = result.kind === 'view' ? result.view.bookingId : null
   const panelDone = wide ? undefined : lookup.clear
   const pickedName = picked ? `${picked.firstName} ${picked.lastName}` : null
@@ -99,7 +113,7 @@ export const CheckInView = () => {
       <ScanColumn>
         <QrScanner
           caption={t('checkIn.scan.caption')}
-          paused={sheetOpen && result.kind !== 'unknown'}
+          paused={scannerPaused}
           onCode={(qr) => {
             lookup.open({ qr })
           }}
@@ -107,6 +121,8 @@ export const CheckInView = () => {
       </ScanColumn>
       <ListColumn>
         <CustomerSearchField
+          key={searchResets}
+          focusOnMount={searchResets > 0}
           mode="pick"
           limit={SEARCH_LIMIT}
           placeholder={t('checkIn.search.placeholder')}
