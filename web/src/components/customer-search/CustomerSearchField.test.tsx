@@ -17,6 +17,7 @@ import {
 import { meHandler, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { declarationsFor } from 'src/test/viewport'
 
 import { CustomerSearchField } from './CustomerSearchField'
 
@@ -51,6 +52,17 @@ beforeAll(() => {
 
 describe('CustomerSearchField', () => {
   freezeDate('2026-10-30T10:00:00.000Z')
+
+  it('floats the results on the raised surface, like every other popup', async () => {
+    server.use(searchHandler())
+    const { user, field } = renderSearch()
+
+    await user.type(field, 'nová')
+
+    const css = declarationsFor(await screen.findByRole('listbox', { name: 'Search results' }))
+    expect(css).toContain('background-color:var(--mui-palette-raised)')
+    expect(css).toContain('box-shadow:var(--mui-palette-shadow-raised)')
+  })
 
   it('shows the ranked hits with the matched part, the contact line and the badges in priority', async () => {
     const queries: string[] = []

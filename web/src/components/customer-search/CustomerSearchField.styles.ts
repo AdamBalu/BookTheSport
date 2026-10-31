@@ -49,9 +49,9 @@ export const Panel = styled('div')(({ theme }) => ({
   right: 0,
   zIndex: theme.zIndex.modal - 1,
   padding: theme.spacing(3),
-  backgroundColor: theme.vars.palette.background.paper,
+  backgroundColor: theme.vars.palette.raised,
   borderRadius: tokens.space.radius,
-  boxShadow: theme.vars.palette.shadow.popover,
+  boxShadow: theme.vars.palette.shadow.raised,
   overflow: 'hidden',
 }))
 
