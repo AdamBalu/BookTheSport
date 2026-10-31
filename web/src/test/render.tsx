@@ -1,4 +1,5 @@
-import { type InitialEntry, MemoryRouter } from 'react-router'
+import { createMemoryRouter, createRoutesFromElements, type InitialEntry, MemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { ThemeProvider } from '@mui/material'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -15,6 +16,7 @@ import type { ReactElement } from 'react'
 import type { CentreContextDto } from 'src/api/model'
 
 // The single test entry point; no suite builds its own provider tree. Who the user is comes from the /me handler.
+// With `dataRouter`, `ui` is the `<Route>` elements of a router like the app's, which commits and flushes as the app does.
 export const renderWithProviders = (
   ui: ReactElement,
   {
@@ -23,12 +25,14 @@ export const renderWithProviders = (
     redirectFails = false,
     route = '/',
     centre = jihCentre,
+    dataRouter = false,
   }: {
     signedIn?: boolean
     authError?: Error
     redirectFails?: boolean
     route?: InitialEntry
     centre?: CentreContextDto
+    dataRouter?: boolean
   } = {},
 ) => {
   const auth = mockAuth(signedIn, authError, redirectFails)
@@ -42,7 +46,13 @@ export const renderWithProviders = (
           <ThemeProvider theme={createAppTheme(centre.look)}>
             <ToastProvider>
               <CurrentCentreContext value={centre}>
-                <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+                {dataRouter ? (
+                  <RouterProvider
+                    router={createMemoryRouter(createRoutesFromElements(ui), { initialEntries: [route] })}
+                  />
+                ) : (
+                  <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+                )}
               </CurrentCentreContext>
             </ToastProvider>
           </ThemeProvider>

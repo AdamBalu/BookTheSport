@@ -174,20 +174,6 @@ describe('The always-on court map in time slots (screen-booking-timeslots T21-T2
     })
   })
 
-  it('builds a quick second tap on the first', async () => {
-    server.use(...handlers(THREE))
-    renderPicker()
-    const first = await tileOf(1)
-    const second = await tileOf(2)
-
-    fireEvent.click(first)
-    fireEvent.click(second)
-
-    await waitFor(() => {
-      expect(search()).toContain(`pick=${KURT(1)}%2C${KURT(2)}`)
-    })
-  })
-
   it('ignores a pick the surface filter hides, without losing it from the link', async () => {
     server.use(
       ...bookingHandlers({

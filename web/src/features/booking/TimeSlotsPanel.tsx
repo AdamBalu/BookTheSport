@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 import { keepPreviousData, useQueries } from '@tanstack/react-query'
@@ -17,7 +17,7 @@ import { addDays } from 'src/utils/localTime'
 import { useHolding } from './booking.queries'
 import { Between, Column, Controls, LengthBox, Page } from './BookingView.styles'
 import { CourtPicker } from './CourtPicker'
-import { atCourtLimit, type DaySelection, pickedTimes, tapDayChip } from './courtTimes.model'
+import { atCourtLimit, pickedTimes, tapDayChip } from './courtTimes.model'
 import { DayColumn } from './DayColumn'
 import { DayGrid } from './DayColumn.styles'
 import { columnDays, prefetchDays } from './dayColumns.model'
@@ -84,13 +84,7 @@ export const TimeSlotsPanel = ({
     mapCourts ? picks.ids.filter((id) => mapCourts.some((court) => court.id === id)) : mapped ? picks.ids : []
   ).join(' ')
   const picked = useMemo(() => (pickedKey === '' ? [] : pickedKey.split(' ')), [pickedKey])
-  // The router commits a tap in a transition, about 100 ms on a full day: a second quick tap must build on the first,
-  // not on the blocks of the render it was drawn in. Cleared when the link catches up.
-  const untilCommitted = useRef<DaySelection | null>(null)
   const blocksKey = `${selectionDay} ${JSON.stringify(params.blocks)}`
-  useEffect(() => {
-    untilCommitted.current = null
-  }, [blocksKey])
 
   const lengthControls = (
     <LengthBox>
@@ -172,9 +166,7 @@ export const TimeSlotsPanel = ({
     />
   )
   const tap = (day: string, resourceId: string, start: number, dayLimit: number) => {
-    const current = untilCommitted.current ?? { day: selectionDay, blocks }
-    const next = tapDayChip(current, day, resourceId, start, minutes, dayLimit)
-    untilCommitted.current = next
+    const next = tapDayChip({ day: selectionDay, blocks }, day, resourceId, start, minutes, dayLimit)
     openRow(day, start)
     update({ blocks: next.blocks, blocksDate: blocksDateOf(day, next.blocks.length) })
   }

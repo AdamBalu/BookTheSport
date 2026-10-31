@@ -65,7 +65,7 @@ export const timeRowsOf = (rows: readonly SlotRowDto[], resources: readonly Slot
     })
     .sort((a, b) => a.start - b.start)
 
-export type DaySelection = { day: string; blocks: readonly Block[] }
+type DaySelection = { day: string; blocks: readonly Block[] }
 
 // An order is one day: a tap on another day starts a new selection there; on the same day it is tapTime.
 export const tapDayChip = (

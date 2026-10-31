@@ -35,7 +35,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const navigate = useNavigate()
   const { timezone } = useCentre()
   const { enqueueSnackbar } = useSnackbar()
-  const { params: linkedParams, search, update: updateLink } = useBookingParams()
+  const { params: linkedParams, search, update: updateLink, updateFromEffect } = useBookingParams()
   const { mode, modes, remember } = usePickMode(activity, linkedParams.mode)
   const today = centreToday(timezone)
   // L2: a linked day before today or past the horizon opens the nearest bookable one.
@@ -66,8 +66,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   useEffect(() => {
     if (!params.restored) return
     enqueueSnackbar(t('booking.summary.restored'), { variant: 'info', preventDuplicate: true })
-    updateLink({ restored: null })
-  }, [params.restored, enqueueSnackbar, t, updateLink])
+    updateFromEffect({ restored: null })
+  }, [params.restored, enqueueSnackbar, t, updateFromEffect])
 
   // The sport is the page's title and its main choice; with one sport there is nothing to choose.
   const title =
