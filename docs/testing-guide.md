@@ -47,7 +47,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] "Přihlásit se" goes to the centre-styled Keycloak page. Try a wrong password, then the right one.
 - [ ] As `test-claimer`, signing in asks you to link the existing desk profile.
 - [ ] Profile shows name, phone and language, and editing saves with a toast. "← Domů" returns to the home page.
-- [ ] As `test-customer`, Profile shows "Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail goes out 14 days before a status ends.
+- [ ] As `test-customer`, Profile shows "Skupina Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail goes out 14 days before a status ends.
 - [ ] Signing out, then opening `/profile`, goes back to sign-in.
 
 ### Your data (`jih`, Profile › "Moje data")

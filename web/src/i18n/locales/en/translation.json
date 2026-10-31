@@ -71,8 +71,8 @@
       "title": "Profile",
       "edit": "Edit details",
       "documentStatus": {
-        "until": "{{group}} until {{date}}",
-        "expired": "{{group}} · expired on {{date}}",
+        "until": "{{group}} group until {{date}}",
+        "expired": "{{group}} group · expired on {{date}}",
         "note": {
           "valid": "verified at reception · prices for this group apply automatically",
           "expiring": "ending soon · can be renewed at reception",

@@ -76,7 +76,7 @@ describe('ProfileView document status', () => {
   it('names the group and its end date, verified at the desk', async () => {
     renderStatuses([studenti])
 
-    expect(await screen.findByText('Studenti do 30. 6. 2027')).toBeInTheDocument()
+    expect(await screen.findByText('Skupina Studenti do 30. 6. 2027')).toBeInTheDocument()
     expect(screen.getByText(VALID_NOTE)).toBeInTheDocument()
     expect(screen.queryByText(EXPIRING_NOTE)).not.toBeInTheDocument()
   })
@@ -84,7 +84,7 @@ describe('ProfileView document status', () => {
   it('shows one row per status, in the order the api gives', async () => {
     renderStatuses([studenti, { ...studenti, groupId: 'b1000000-0000-4000-8000-000000000009', groupName: 'ZTP' }])
 
-    const first = await screen.findByText('Studenti do 30. 6. 2027')
+    const first = await screen.findByText('Skupina Studenti do 30. 6. 2027')
     const second = screen.getByText('ZTP do 30. 6. 2027')
     expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
@@ -92,35 +92,35 @@ describe('ProfileView document status', () => {
   it('writes the same row in English', async () => {
     renderStatuses([studenti], 'en')
 
-    expect(await screen.findByText('Studenti until 30/06/2027')).toBeInTheDocument()
+    expect(await screen.findByText('Studenti group until 30/06/2027')).toBeInTheDocument()
     expect(screen.getByText('verified at reception · prices for this group apply automatically')).toBeInTheDocument()
   })
 
   it('warns from 14 days before the end, counted on the centre calendar', async () => {
     renderStatuses([{ ...studenti, validUntil: '2026-11-15' }])
 
-    expect(await screen.findByText('Studenti do 15. 11. 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Skupina Studenti do 15. 11. 2026')).toBeInTheDocument()
     expect(screen.getByText(EXPIRING_NOTE)).toBeInTheDocument()
   })
 
   it('does not warn 15 days before the end', async () => {
     renderStatuses([{ ...studenti, validUntil: '2026-11-16' }])
 
-    expect(await screen.findByText('Studenti do 16. 11. 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Skupina Studenti do 16. 11. 2026')).toBeInTheDocument()
     expect(screen.getByText(VALID_NOTE)).toBeInTheDocument()
   })
 
   it('still counts the last day as valid, ending soon', async () => {
     renderStatuses([{ ...studenti, validUntil: '2026-11-01' }])
 
-    expect(await screen.findByText('Studenti do 1. 11. 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Skupina Studenti do 1. 11. 2026')).toBeInTheDocument()
     expect(screen.getByText(EXPIRING_NOTE)).toBeInTheDocument()
   })
 
   it('shows an ended status muted, with where to renew it', async () => {
     renderStatuses([{ ...studenti, validUntil: '2026-09-30', expired: true }])
 
-    expect(await screen.findByText('Studenti · platnost skončila 30. 9. 2026')).toBeInTheDocument()
+    expect(await screen.findByText('Skupina Studenti · platnost skončila 30. 9. 2026')).toBeInTheDocument()
     expect(screen.getByText('lze obnovit na recepci')).toBeInTheDocument()
     expect(screen.queryByText(VALID_NOTE)).not.toBeInTheDocument()
   })

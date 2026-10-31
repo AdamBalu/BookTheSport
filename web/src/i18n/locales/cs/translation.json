@@ -71,8 +71,8 @@
       "title": "Profil",
       "edit": "Upravit údaje",
       "documentStatus": {
-        "until": "{{group}} do {{date}}",
-        "expired": "{{group}} · platnost skončila {{date}}",
+        "until": "Skupina {{group}} do {{date}}",
+        "expired": "Skupina {{group}} · platnost skončila {{date}}",
         "note": {
           "valid": "ověřeno na recepci · ceny pro tuto skupinu platí automaticky",
           "expiring": "platnost brzy skončí · lze obnovit na recepci",
