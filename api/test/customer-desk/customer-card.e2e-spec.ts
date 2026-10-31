@@ -274,6 +274,7 @@ describe('CustomerCardController', () => {
     ]
   }
   const evaCard = {
+    anonymisedAt: null,
     id: EVA,
     customerNumber: expect.any(String),
     customerSince: '2025-03-14',

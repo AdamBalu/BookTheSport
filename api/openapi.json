@@ -6734,6 +6734,126 @@
         ]
       }
     },
+    "/customers/{customerId}/erasure-preview": {
+      "get": {
+        "operationId": "CustomerErasure_preview",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasurePreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      }
+    },
+    "/customers/{customerId}/anonymise": {
+      "post": {
+        "operationId": "CustomerErasure_anonymise",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnonymiseCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnonymisedCustomerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      }
+    },
     "/customers/{customerId}/card": {
       "get": {
         "operationId": "CustomerCard_get",
@@ -19221,6 +19341,74 @@
           }
         }
       },
+      "ErasureBlocker": {
+        "type": "string",
+        "enum": [
+          "upcoming_booking",
+          "debt"
+        ]
+      },
+      "CustomerErasurePreviewDto": {
+        "type": "object",
+        "properties": {
+          "upcomingBookings": {
+            "type": "integer"
+          },
+          "debtMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureBlocker"
+            }
+          },
+          "mergedProfiles": {
+            "type": "integer"
+          },
+          "hasLogin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "upcomingBookings",
+          "debtMinor",
+          "currency",
+          "blockers",
+          "mergedProfiles",
+          "hasLogin"
+        ]
+      },
+      "AnonymiseCustomerDto": {
+        "type": "object",
+        "properties": {
+          "acceptDebt": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "acceptDebt"
+        ]
+      },
+      "AnonymisedCustomerDto": {
+        "type": "object",
+        "properties": {
+          "anonymisedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "anonymisedAt"
+        ]
+      },
       "CustomerBlockDto": {
         "type": "object",
         "properties": {
@@ -19730,6 +19918,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "anonymisedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "customerNumber": {
             "type": "string"
           },
@@ -19815,6 +20008,7 @@
         },
         "required": [
           "id",
+          "anonymisedAt",
           "customerNumber",
           "customerSince",
           "firstName",

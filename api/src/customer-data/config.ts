@@ -15,6 +15,10 @@ export const anonymisedCustomerNumber = (profileId: string): string => `anon-${p
 export const CUSTOMER_DATA_TAG = 'customer-data'
 export const CUSTOMER_PARAM = 'customerId'
 
+// The staff's erasure (design §4.1), under `/customers`.
+export const ERASURE_PREVIEW_PATH = `:${CUSTOMER_PARAM}/erasure-preview`
+export const ANONYMISE_PATH = `:${CUSTOMER_PARAM}/anonymise`
+
 // The copy and the list export (design §4.1): under `/me` and `/customers`, whose prefixes their modules own.
 export const ME_DATA_EXPORT_PATH = 'data-export'
 export const CUSTOMER_DATA_EXPORT_PATH = `:${CUSTOMER_PARAM}/${ME_DATA_EXPORT_PATH}`

@@ -5,7 +5,13 @@ import { AuthModule } from '../auth/auth.module'
 import { CustomerModule } from '../customer/customer.module'
 import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
+import { SettlementModule } from '../sales/settlement/settlement.module'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { CustomerErasureController } from './erasure/customer-erasure.controller'
+import { CustomerErasureService } from './erasure/customer-erasure.service'
+import { ErasureMapper } from './erasure/erasure.mapper'
+import { ErasureReapplyService } from './erasure/erasure-reapply.service'
+import { ProfileErasureService } from './erasure/profile-erasure.service'
 import { CustomerCsvMapper } from './export/customer-csv.mapper'
 import { CustomerExportController } from './export/customer-export.controller'
 import { CustomerListExportService } from './export/customer-list-export.service'
@@ -22,9 +28,18 @@ import { PersonalDataStepsModule } from './personal-data-steps.module'
     DocumentsModule,
     LoggingModule,
     PersonalDataStepsModule,
+    SettlementModule,
     TenancyModule,
   ],
-  controllers: [MeDataController, CustomerExportController],
-  providers: [PersonalDataExportService, CustomerListExportService, CustomerCsvMapper],
+  controllers: [MeDataController, CustomerExportController, CustomerErasureController],
+  providers: [
+    PersonalDataExportService,
+    CustomerListExportService,
+    CustomerCsvMapper,
+    CustomerErasureService,
+    ErasureMapper,
+    ErasureReapplyService,
+    ProfileErasureService,
+  ],
 })
 export class CustomerDataModule {}

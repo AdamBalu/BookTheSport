@@ -9,6 +9,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { WatchDto } from '../availability/booking-availability.dto'
 import { ChipStateEnum, DayStateEnum } from '../availability/booking-availability.enum'
 import { BookingAvailabilityService } from '../availability/booking-availability.service'
+import { BookingEligibilityService } from '../bookings/eligibility.service'
 import { BookingCallerService } from '../me/booking-caller.service'
 import { startsInWatch } from './watch-part'
 import { SaveWatchDto } from './watches.dto'
@@ -33,6 +34,7 @@ export class WatchesService {
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly callers: BookingCallerService,
     private readonly availability: BookingAvailabilityService,
+    private readonly eligibility: BookingEligibilityService,
     private readonly mapper: WatchesMapper,
   ) {}
 
@@ -47,6 +49,7 @@ export class WatchesService {
     const caller = await this.callers.require()
     // One profile's saves run one at a time (as holds do), so parallel saves cannot pass the limit of 10 together.
     await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${caller.profileId}::uuid FOR UPDATE`
+    await this.eligibility.assertNotAnonymised(tx, caller.profileId)
     const activity = await tx.activity.findUniqueOrThrow({
       where: { id: body.activityId },
       select: { archivedAt: true, offeredMinutes: true },

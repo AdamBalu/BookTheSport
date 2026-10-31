@@ -103,6 +103,11 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T3: the copy takes the profile's shared lock for its read, so a merge or an erasure waits for it or came first. A merged id answers 409 `CUSTOMER_MERGED` and an anonymised one 409 `CUSTOMER_ANONYMISED`, both from `share`.
 - T3: a single-customer staff export's `CustomerExport` entry has `entityId` = the profile and `{ format: 'json', groupId: null, rowCount: 1 }`; the list's has `entityId` = the centre. Neither holds a personal value.
 - T3: a stored E.164 phone skips the cell guard, because `+` would otherwise gain an apostrophe on every row; anything else in that column goes through it.
+- T2: the watch race is closed: `WatchesService.save` re-reads the profile under its row lock, through `BookingEligibilityService.assertNotAnonymised`, the check `assertCanBook` already made. One indexed read; 404 `PROFILE_NOT_FOUND`, as a hold. Proven in the pg spec.
+- T2: the canary needle list holds names in their folded form too, so a search key left behind is found. The scan reads every table from the catalog, filtered by each row's own `centre_id` (the test owner is a superuser, so RLS does not bind it). It leaves out `identity_user_account` by name: the mirror is the login's, which T4 removes.
+- T2: a `CustomerErasure` entry has `oldValues: {}`, so it reads `CustomerErasure.changed` as the audit log's spec expects; `entityId` is the profile id, so the customer filter finds it (eaddaaa).
+- T2: `ErasureReapplyService` resolves a named duplicate to its survivor: the erasure took them together, and `erase` refuses a merged id.
+- T2: `CANARY`'s planted-leftover test and a mutation run both show the scan fails: dropping the soft-deleted notes and two `updated_by` clears from the steps gave `customer_note`, `benefit_card_use` and `sales_order_line` hits.
 
 ### Deviations
 
@@ -115,6 +120,12 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T3: `csv-cell.ts` came from centre-administration T2 (P5's other branch, on main as eaddaaa), reused as it is.
 - T3: a body-less `POST /customers/export` is the whole list, documented `required: false`. The validation pipe hands an absent body through as undefined, which the perf spec caught as a 500.
 - T3: the list's filename is `bookthesport-customers-<slug>.csv`, which §2.5 does not name. Its headers and yes/no follow the centre's default language, as the benefit report's file does.
+- T2: `POST /customers/:customerId/anonymise` answers `AnonymisedCustomerDto { anonymisedAt }`, not §4.1's `ErasureResultDto`. `loginOutcome: kept_other_profiles`, `loginRemoved` and `pending` would each tell centre staff about another centre, the leak orchestrator decision 1 closes on the preview. `ErasureResultDto` and `LoginOutcomeEnum` are self-service only (T4). T4's login rule on this route stays out of its answer.
+- T2: `CustomerErasurePreviewDto` has no `loginOutcome` (orchestrator decision 1).
+- T2: `ErasureMode` has a fifth kind, `everywhere`, beyond §5.1: §5.1's trigger list needs the value, and `resume` writes no entry. Neither checks blockers. T4 uses it after its preflight.
+- T2: `PersonalDataInput` gains `language`, the centre's default, which the customer step writes (§2.2). §7.1 lists no such field.
+- T2: outside §11's list: `src/customer-data/erasure/customer-erasure.service.ts` (the controller's thin facade, holding the manual transaction), `src/customer-desk/card/*` (`anonymisedAt`), `src/booking/watches/watches.service.ts`, `src/booking/bookings/eligibility.service.ts`, `test/utils/notifications.utils.ts` (`workerHarness` takes a root module), `test/customer-data/erasure-outbox.e2e-spec.ts`.
+- T2: evidence on a throwaway database with seeded `test-customer-debt` (no Karel before T7, P2).
 
 ### Tradeoffs
 
@@ -122,6 +133,9 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T3: `accessLog`'s `you` is an `export` row with a null actor. A staff export whose actor's account was later hard-deleted (SetNull) also reads `you`; the table has no other way to tell them apart, and §13.1 forbids storing the customer's id. Rare, and it names nobody.
 - T3: a document whose file is missing gives `contentBase64: null` and a captured error, not a failed export: a lost file must not cost the person the rest of their copy.
 - T3: the copy leaves out a booking's `qrToken`, `pricingTrace` and an event's `details`, and an outbox row's `payload` and `dedupeKey`: a bearer code, internals, possible staff data, and a mail body (§2.1). The copy's `bookings[].lines` repeat the rows in `orders[].lines`, as §2.5 names both.
+- T2: clearing `updated_by` with `updateMany` also moves `updated_at` on those rows (Prisma's `@updatedAt`). No figure, status or `version` reads it; the figures spec compares every other column byte for byte.
+- T2: a `held` booking past its `holdExpiresAt` still blocks until the sweep writes it, as §2.3.1 says literally. The sweep runs every few minutes, and a booking row of an anonymised profile never stays live.
+- T2: until T4 lands, the staff route leaves the login alone: a customer anonymised at their only centre keeps a login with no profile.
 
 ### Open questions
 
@@ -129,3 +143,6 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T1: `CustomerCardDto.anonymisedAt` (§4.2) is in no task's file list (§7.2 names `src/customer-desk/card/*`). T9 needs it, so T2 should add it.
 - T3: the list CSV has 9 columns and no filter but the group, as §2.5. The web's `ExportButton` must say that text search is ignored (§10.1).
 - T3: `DocumentBytes.read` buffers a file in memory and the copy holds base64 of every file. No subject documents exist before Payments, so nothing is sized today; §2.5 leaves that re-check to Payments.
+- T2: T1's two questions are closed: the watch re-check is in, and `anonymisedAt` is on the card.
+- T2: a person who is also staff at the same centre keeps their account id on `audit_personal_data_access` and on staff work (§13.15). Staff work, not customer data; the canary fixture has no such person. For the lawyer's list if it matters.
+- T2 (orchestrator decision 7): a debt on an anonymised card is read-only in v1. Owner: payments: settling by order must still work on an anonymised profile.

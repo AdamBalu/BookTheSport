@@ -152,6 +152,7 @@ export class PersonalDataExportService {
       personIds: people.map((person) => person.id),
       accountId: userAccountId,
       label: ANONYMISED_NAME[defaultLanguage],
+      language: defaultLanguage,
       now: new Date(),
     }
     const sections = emptySections()

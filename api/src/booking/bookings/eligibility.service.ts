@@ -58,10 +58,10 @@ export class BookingEligibilityService {
   }
 
   /**
-   * `blockOf` as the 409 a hold or a confirmation answers. The profile is re-read first: the caller's own read came before
-   * the hold's row lock, so an erasure that held the lock may have anonymised it since (customer-data-gdpr design §5.5).
+   * The profile re-read under the row lock a hold or a watch takes: an erasure holding that lock may have anonymised it
+   * since the caller's own read (customer-data-gdpr design §5.5): 404 `PROFILE_NOT_FOUND`.
    */
-  async assertCanBook(tx: TenantTx, profileId: string, now: Date): Promise<void> {
+  async assertNotAnonymised(tx: TenantTx, profileId: string): Promise<void> {
     const { anonymisedAt } = await tx.customerProfile.findUniqueOrThrow({
       where: { id: profileId },
       select: { anonymisedAt: true },
@@ -72,6 +72,14 @@ export class BookingEligibilityService {
         ErrorCodeEnum.PROFILE_NOT_FOUND,
         'You have no profile at this centre yet.',
       )
+  }
+
+  /**
+   * `blockOf` as the 409 a hold or a confirmation answers. The profile is re-read first: the caller's own read came before
+   * the hold's row lock, so an erasure that held the lock may have anonymised it since (customer-data-gdpr design §5.5).
+   */
+  async assertCanBook(tx: TenantTx, profileId: string, now: Date): Promise<void> {
+    await this.assertNotAnonymised(tx, profileId)
     const block = await this.blockOf(tx, profileId, now)
     if (block === null) return
     if (block.reason === BookingBlockReasonEnum.STAFF_BLOCK)

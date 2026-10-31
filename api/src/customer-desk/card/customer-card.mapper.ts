@@ -68,6 +68,7 @@ export const CARD_PROFILE_SELECT = {
   userAccountId: true,
   trustedPayLater: true,
   mergedIntoId: true,
+  anonymisedAt: true,
   ...BLOCK_SELECT,
   people: SELF_PERSON,
 } satisfies Prisma.CustomerProfileSelect
@@ -196,6 +197,7 @@ export class CustomerCardMapper {
     const self = selfName(profile)
     return {
       id: profile.id,
+      anonymisedAt: profile.anonymisedAt,
       customerNumber: profile.customerNumber,
       customerSince: todayIn(extra.timezone, profile.createdAt),
       firstName: self.firstName,

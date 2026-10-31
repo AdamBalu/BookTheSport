@@ -304,6 +304,10 @@ export class CustomerCardDto {
   @ApiProperty({ format: 'uuid' })
   id: string
 
+  /** Set: the profile was anonymised (GDPR-1); the card is read-only and every desk write answers 409. */
+  @ApiProperty({ type: Date, nullable: true })
+  anonymisedAt: Date | null
+
   @ApiProperty()
   customerNumber: string
 

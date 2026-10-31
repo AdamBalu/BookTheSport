@@ -47,6 +47,7 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /catalogue/resources': 'audit',
   'POST /catalogue/resources/:resourceId/archive': 'audit',
   'POST /catalogue/resources/:resourceId/restore': 'audit',
+  'POST /customers/:customerId/anonymise': 'audit',
   'POST /customers/:customerId/booking-limit/lift': 'audit',
   'POST /customers/:customerId/data-export': 'audit',
   'POST /customers/:customerId/group-memberships': 'audit',

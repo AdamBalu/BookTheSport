@@ -1,4 +1,4 @@
-import { INestApplicationContext } from '@nestjs/common'
+import { INestApplicationContext, Type } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 
 import { NotificationKind, Prisma } from '../../generated/prisma'
@@ -41,10 +41,10 @@ export interface WorkerHarness {
 }
 
 /** The worker on its own root module on a fresh database, with the fake sender and the stub source (design §7.2). */
-export async function workerHarness(): Promise<WorkerHarness> {
+export async function workerHarness(rootModule: Type = NotificationsCronModule): Promise<WorkerHarness> {
   const sender = new FakeMailSender()
   const { source, load } = stubSource()
-  const { context, db } = await createTestTaskContext(NotificationsCronModule, undefined, [
+  const { context, db } = await createTestTaskContext(rootModule, undefined, [
     { provide: MAIL_SENDER, useValue: sender },
     { provide: NOTIFICATION_SOURCES, useValue: [source] },
   ])

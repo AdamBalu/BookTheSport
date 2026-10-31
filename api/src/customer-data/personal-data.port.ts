@@ -1,6 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { Language } from '../../generated/prisma'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 
 /** The request's tenant transaction, as `TransactionHost.tx` hands it out (each module declares it locally). */
@@ -18,7 +19,10 @@ export interface PersonalDataInput {
   personIds: readonly string[]
   /** The survivor's login; null for a walk-in. */
   accountId: string | null
+  /** The fixed name an anonymised person takes, in the centre's default language (design §2.2). */
   label: { firstName: string; lastName: string }
+  /** The centre's default language, which an anonymised profile takes. */
+  language: Language
   now: Date
 }
 
