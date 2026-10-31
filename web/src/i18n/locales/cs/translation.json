@@ -411,6 +411,7 @@
     "REFUND_UNAVAILABLE": "Zaplacenou rezervaci teď zrušíte jen na recepci.",
     "REFUND_REASON_REQUIRED": "Vyberte, kam peníze půjdou a proč.",
     "REFUND_TOO_LARGE": "Tolik už z této platby vrátit nejde.",
+    "REFUND_NOT_RESOLVABLE": "Tohle vrácení už takto uzavřít nejde.",
     "WATCH_NOT_NEEDED": "V této části dne je pořád volno, rezervujte rovnou.",
     "WATCH_LIMIT_REACHED": "Najednou můžete hlídat nejvýš 10 dní. Další přidáte, až některý z nich uplyne.",
     "INVALID_COURT_LIMIT": "Počet kurtů skupiny musí být vyšší než výchozí počet centra.",

@@ -43,7 +43,9 @@ import { MyPaymentsController, OrderPaymentsController, PayLaterController } fro
 import { PaymentsService } from './payments.service'
 import { ManualRefundsService } from './refunds/manual-refunds.service'
 import { RefundMapper } from './refunds/refund.mapper'
-import { RefundsController } from './refunds/refunds.controller'
+import { RefundOutcomes } from './refunds/refund-outcomes'
+import { RefundRowMapper } from './refunds/refund-row.mapper'
+import { RefundsController, RefundsQueueController } from './refunds/refunds.controller'
 
 /** The money routes (payments design §7). Domain modules never import it; it calls them. */
 @Module({
@@ -76,6 +78,7 @@ import { RefundsController } from './refunds/refunds.controller'
     PayLaterController,
     PaymentGatewayController,
     RefundsController,
+    RefundsQueueController,
     ReceptionBillingDocumentsController,
     WalletController,
   ],
@@ -101,6 +104,8 @@ import { RefundsController } from './refunds/refunds.controller'
     PaymentMapper,
     PaymentsService,
     RefundMapper,
+    RefundOutcomes,
+    RefundRowMapper,
     WalletService,
     WriteOffService,
   ],

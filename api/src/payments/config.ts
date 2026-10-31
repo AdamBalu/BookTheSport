@@ -43,6 +43,8 @@ export const PAYMENT_RETURN_PATH = 'payment/return'
 // Refunds (payments design §4).
 export const PAYMENTS_PATH = 'payments'
 export const PAYMENT_REFUNDS_PATH = 'refunds'
+export const REFUNDS_PATH = 'refunds'
+export const REFUND_RESOLVE_PATH = 'resolve'
 
 // The two PDF downloads (payments design §4).
 export const BILLING_DOCUMENTS_PATH = 'billing-documents'

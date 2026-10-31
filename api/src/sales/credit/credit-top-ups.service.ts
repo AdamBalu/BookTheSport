@@ -53,6 +53,25 @@ export class CreditTopUpsService {
    * (Review Focus 2). A profile merged in the meantime has its money land on the survivor (§2.3). The lock only spares a
    * concurrent spend the version conflict; a top-up takes nothing down.
    */
+  /**
+   * A failed gateway refund gives the credit back (credit design §2.7, Review Focus 3): the `refund` reversal alone would
+   * leave the customer with neither the money nor the credit. Adding needs no balance, only the lock.
+   */
+  async restoreAfterFailedRefund(
+    tx: TenantTx,
+    topUp: TopUpOrder & { profileId: string; amountMinor: number },
+    actor: LedgerActor,
+    occurredAt: Date,
+  ): Promise<void> {
+    await this.credit.lock(tx, topUp.profileId)
+    await this.ledger.post(tx, {
+      kind: LedgerTransactionKind.credit_top_up,
+      actor,
+      occurredAt,
+      entries: creditTopUpEntries(topUp.orderId, topUp.duePartId, topUp.profileId, topUp.amountMinor),
+    })
+  }
+
   async charge(
     tx: TenantTx,
     topUp: TopUpOrder & { profileId: string; amountMinor: number },

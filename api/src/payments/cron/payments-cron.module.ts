@@ -14,6 +14,8 @@ import { BillingDocumentsRenderStep } from '../documents/billing-documents-rende
 import { PAYMENT_GATEWAYS, PaymentGateways } from '../gateway/payment-gateway.port'
 import { GatewayCredentialsModule } from '../gateway-account/gateway-credentials.module'
 import { PaymentConfirmer } from '../payment-confirmer'
+import { RefundOutcomes } from '../refunds/refund-outcomes'
+import { RefundSender } from '../refunds/refund-sender'
 import { ComgateIpsCheckTask } from './comgate-ips-check.task'
 import { PaymentsWorkTask } from './payments-work.task'
 import { ReconcileStep } from './reconcile.step'
@@ -44,6 +46,8 @@ import { ReconcileStep } from './reconcile.step'
     PaymentConfirmer,
     BillingDocumentsRenderStep,
     ReconcileStep,
+    RefundOutcomes,
+    RefundSender,
     ComgateIpsCheckTask,
     PaymentsWorkTask,
   ],

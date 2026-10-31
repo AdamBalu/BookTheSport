@@ -19,7 +19,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { BillingService } from '../billing/billing.service'
 import { CreditTopUpsService } from '../credit/credit-top-ups.service'
 import { LedgerService } from '../ledger/ledger.service'
-import { adjustmentEntries, LedgerActor } from '../ledger/posting'
+import { accountRefOf, adjustmentEntries, EntryDraft, LedgerActor } from '../ledger/posting'
 import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
   capToShares,
@@ -86,12 +86,22 @@ export interface ManualRefundRequest extends RefundContext {
   clientRequestId: string
 }
 
+/** Who ends a gateway refund, and when: the worker, or a person resolving it. */
+export interface RefundOutcomePosting {
+  actor: LedgerActor
+  updatedBy: string | null
+  now: Date
+}
+
+/** System refunds write nothing down (`requestSystemForPayment`), so a top-up's has no credit to give back. */
+const SYSTEM_REASONS: readonly RefundReason[] = [RefundReason.payment_too_late, RefundReason.surplus]
+
 type RefundAsk = Pick<RefundRequest, 'orderId' | 'bookingId' | 'amountMinor' | 'target' | 'initiator'>
 
 /**
  * The refund's ledger side (PAY-3, XC-11, payments design §2.7): it walks the settled money newest first, writes one
  * `Refund` per payment, order and booking and posts each in the caller's transaction. Never a gateway call: a gateway
- * refund stays `pending` for the worker (T6). A credit note is issued separately, last in the transaction, because its
+ * refund stays `pending` for the worker (`RefundSender`). A credit note is issued separately, last in the transaction, because its
  * number's row stays locked until commit (§6).
  */
 @Injectable()
@@ -204,6 +214,105 @@ export class RefundsService {
     }
   }
 
+  /**
+   * The gateway took the request (§2.7), or a person found that it did: the row says so, and its credit note comes last
+   * in the transaction (§6). False when the row is no longer in `from`.
+   */
+  async acceptRefund(
+    tx: TenantTx,
+    refundId: string,
+    from: readonly RefundStatus[],
+    posting: RefundOutcomePosting,
+  ): Promise<boolean> {
+    const { count } = await tx.refund.updateMany({
+      where: { id: refundId, status: { in: [...from] } },
+      data: { status: RefundStatus.accepted, acceptedAt: posting.now, updatedBy: posting.updatedBy },
+    })
+    if (count === 0) return false
+    await this.billing.issueCreditNote(tx, { id: refundId })
+    return true
+  }
+
+  /**
+   * The one way a refund fails (§2.7, ADR-E; credit design §8.1), refused, proven unsent, or found failed later: the row
+   * becomes `failed`, so the money counts as refundable again, and its `refund` transaction posts back with opposite
+   * signs, so the order reads overpaid. A write-down stays: a person re-issues the refund, and that one writes down
+   * nothing more. A top-up's reversal is undone too. The caller locked the order; false when the row is no longer in
+   * `from`.
+   */
+  async reverseRefund(
+    tx: TenantTx,
+    refundId: string,
+    from: readonly RefundStatus[],
+    posting: RefundOutcomePosting,
+  ): Promise<boolean> {
+    const { count } = await tx.refund.updateMany({
+      where: { id: refundId, status: { in: [...from] }, reversalTransactionId: null },
+      data: { status: RefundStatus.failed, updatedBy: posting.updatedBy },
+    })
+    if (count === 0) return false
+    const refund = await tx.refund.findUniqueOrThrow({
+      where: { id: refundId },
+      select: {
+        orderId: true,
+        reason: true,
+        ledgerTransaction: {
+          select: {
+            entries: {
+              select: {
+                amountMinor: true,
+                orderDuePartId: true,
+                bookingId: true,
+                account: {
+                  select: {
+                    kind: true,
+                    orderId: true,
+                    customerProfileId: true,
+                    benefitProviderId: true,
+                    passId: true,
+                    giftVoucherId: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    })
+    const { entries } = refund.ledgerTransaction
+    const posted = await this.ledger.post(tx, {
+      kind: LedgerTransactionKind.refund,
+      actor: posting.actor,
+      occurredAt: posting.now,
+      entries: entries.map((entry): EntryDraft => ({
+        account: accountRefOf(entry.account),
+        amountMinor: 0 - Number(entry.amountMinor),
+        ...(entry.orderDuePartId === null ? {} : { orderDuePartId: entry.orderDuePartId }),
+        ...(entry.bookingId === null ? {} : { bookingId: entry.bookingId }),
+      })),
+    })
+    if (posted === null) throw new Error('A refund posted an amount, so its reversal posts one.')
+    await tx.refund.update({ where: { id: refundId }, data: { reversalTransactionId: posted.transactionId } })
+    if (SYSTEM_REASONS.includes(refund.reason)) return true
+    const destination = await this.destinationOf(tx, refund.orderId, RefundTarget.original_method)
+    // An anonymised profile can hold no balance: the money stays on the order, overpaid, for a person to pay out.
+    if (destination?.topUp && destination.creditProfileId !== null)
+      for (const entry of entries)
+        if (entry.orderDuePartId !== null)
+          await this.topUps.restoreAfterFailedRefund(
+            tx,
+            {
+              orderId: refund.orderId,
+              duePartId: entry.orderDuePartId,
+              profileId: destination.creditProfileId,
+              amountMinor: Number(entry.amountMinor),
+            },
+            posting.actor,
+            posting.now,
+          )
+    return true
+  }
+
   /** The credit notes of what a booking's refunds handed back at once; last in the transaction (§6). */
   async issueDocuments(tx: TenantTx, e: { orderId: string; bookingId: string }): Promise<void> {
     await this.issueDocumentsOf(
@@ -216,7 +325,7 @@ export class RefundsService {
     )
   }
 
-  /** A gateway refund gets its credit note when the gateway accepts it (T6), so only `accepted` rows do here. */
+  /** A gateway refund gets its credit note when the gateway accepts it (`acceptRefund`), so only `accepted` rows do here. */
   async issueDocumentsOf(tx: TenantTx, refunds: readonly { id: string; status: RefundStatus }[]): Promise<void> {
     for (const refund of refunds)
       if (refund.status === RefundStatus.accepted) await this.billing.issueCreditNote(tx, refund)

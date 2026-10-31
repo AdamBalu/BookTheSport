@@ -124,6 +124,7 @@ export enum ErrorCodeEnum {
   REFUND_REASON_REQUIRED = 'REFUND_REASON_REQUIRED',
   // details = [refundableMinor].
   REFUND_TOO_LARGE = 'REFUND_TOO_LARGE',
+  REFUND_NOT_RESOLVABLE = 'REFUND_NOT_RESOLVABLE',
   REFUND_TARGET_UNAVAILABLE = 'REFUND_TARGET_UNAVAILABLE',
   INVALID_CANCELLATION_TIERS = 'INVALID_CANCELLATION_TIERS',
   // details = the 0-based positions of `courtLimit.groups` whose limit is not above the centre's (design §18.3).

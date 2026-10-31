@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsInt, IsUUID, Min } from 'class-validator'
+import { IsEnum, IsInt, IsUUID, Min } from 'class-validator'
 
 import { RefundReason, RefundStatus, RefundTarget, Tender } from '../../../generated/prisma'
 import { RefundChoiceDto } from '../../common/dto/refund-choice.dto'
+import { RefundOutcomeEnum } from './refunds.enum'
 
 /**
  * `POST /payments/:paymentId/refunds` (payments design §2.7, §4): up to what is refundable, in the order's money (409
@@ -17,6 +18,13 @@ export class CreateRefundDto extends RefundChoiceDto {
   @IsInt()
   @Min(1)
   amountMinor: number
+}
+
+/** `POST /refunds/:refundId/resolve` (payments design §2.7): what a person found in the gateway's portal. */
+export class ResolveRefundDto {
+  @ApiProperty({ enum: RefundOutcomeEnum, enumName: 'RefundOutcome' })
+  @IsEnum(RefundOutcomeEnum)
+  outcome: RefundOutcomeEnum
 }
 
 /** One `Refund`; the note is returned only on `DeskPaymentDto`, to staff who may refund. */
