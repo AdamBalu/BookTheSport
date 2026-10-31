@@ -176,6 +176,17 @@ export const pickDate = async (page: Page, scope: Locator, label: string, iso: s
   await expect(popup).toBeHidden()
 }
 
+// Picks a yearly day in a day-and-month field (`label`): opens its calendar, switches to the months from the header,
+// picks the month ("duben"), then the day ("1. dubna").
+export const pickDayMonth = async (page: Page, scope: Locator, label: string, month: string, day: string) => {
+  await scope.getByRole('button', { name: new RegExp(`^${label}:`) }).click()
+  const popup = page.getByRole('dialog', { name: label })
+  await popup.getByRole('button', { name: /, vybrat měsíc$/ }).click()
+  await popup.getByRole('radio', { name: month }).click()
+  await popup.getByRole('gridcell', { name: day, exact: true }).click()
+  await expect(popup).toBeHidden()
+}
+
 // Picks days in a DateRangePickerField opened from `label` ("Od – datum"): the admin range picker "Vyberte datum"
 // (screen-component-date-picker), each of `days` clicked in turn (the first sets the start, the second the end), then
 // "Použít". `inspect` sees the picker as it opened, before any click.

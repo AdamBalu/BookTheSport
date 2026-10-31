@@ -6,6 +6,7 @@ import {
   centreToday,
   expectApiError,
   expectThemeColour,
+  pickDayMonth,
   QE_PREFIX,
   SEED,
   switchTrack,
@@ -242,8 +243,8 @@ test.describe('Sporty a kurty as the centre admin', () => {
     await page.keyboard.press('Escape')
     await expect(dialog.getByRole('button', { name: 'Sporty: Tenis, Nohejbal' })).toBeVisible()
     await dialog.getByRole('switch', { name: /^Jen v sezóně/ }).click()
-    await dialog.getByRole('textbox', { name: 'Sezóna od' }).fill('1. 4.')
-    await dialog.getByRole('textbox', { name: 'Sezóna do' }).fill('31. 10.')
+    await pickDayMonth(page, dialog, 'Sezóna od', 'duben', '1. dubna')
+    await pickDayMonth(page, dialog, 'Sezóna do', 'říjen', '31. října')
     await dialog.getByRole('button', { name: 'Uložit' }).click()
     await expect(dialog).toBeHidden()
     await expect(page.getByText(`Kurt ${name} je přidaný.`)).toBeVisible()
