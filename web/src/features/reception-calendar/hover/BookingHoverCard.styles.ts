@@ -1,14 +1,23 @@
 import { Popper } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { enterAnimation, motion } from 'src/app/motion'
+import { enterAnimation, fadeEnter, growEnter, lateEnter, motion, ms, reducedMotionQuery } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { InfoNote } from 'src/components/InfoNote'
 
 const { receptionCalendar: cal, space } = mockupTokens
 
-export const CardPopper = styled(Popper)({ zIndex: 40 })
+// Closing fades out; a card that changes block moves there, its position being the only thing animated.
+export const CardPopper = styled(Popper)({
+  zIndex: 40,
+  transition: `opacity ${ms(motion.exit)} ${motion.ease}`,
+  '&[data-leaving="true"]': { opacity: 0 },
+  '&[data-switching="true"]': {
+    transition: `opacity ${ms(motion.exit)} ${motion.ease}, transform ${ms(motion.trackOut)} ${motion.ease}`,
+  },
+  [`@media ${reducedMotionQuery}`]: { '&, &[data-switching="true"]': { transition: 'none' } },
+})
 
 // Mockup .hovercard (G-R11): 290 px beside the block, the raised shadow, rows 10 px apart, 13 px text.
 export const Card = styled('div')(({ theme }) => ({
@@ -23,8 +32,25 @@ export const Card = styled('div')(({ theme }) => ({
   boxShadow: theme.vars.palette.shadow.raised,
   ...theme.typography.caption,
   color: theme.vars.palette.text.primary,
-  ...enterAnimation(motion.rise),
+  position: 'relative',
+  isolation: 'isolate',
+  ...enterAnimation(motion.rise, 0, motion.state),
+  // The gap beside the block counts as the card, so crossing it never touches the block next door.
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    left: -cal.hoverOffset,
+    right: -cal.hoverOffset,
+    zIndex: -1,
+  },
 }))
+
+export const Arrived = styled('span')(fadeEnter())
+
+export const LateStandIn = styled('span')({ display: 'inline-block', verticalAlign: 'top', ...lateEnter() })
+
+export const GrowIn = styled('div')(({ theme }) => growEnter(theme.spacing(layout.gap)))
 
 export const Who = styled('div')(({ theme }) => ({
   display: 'flex',

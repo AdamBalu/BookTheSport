@@ -7,6 +7,7 @@ import { formatMinute } from 'src/utils/localTime'
 
 import { BookingHoverCard } from '../hover/BookingHoverCard'
 import { useHoverIntent } from '../hover/useHoverIntent'
+import { useIdleSummaries } from '../hover/useIdleSummaries'
 import { MoveGhosts } from '../move/MoveGhosts'
 import { movingMinutes } from '../move/moveMode.types'
 import { useBlockDrag } from '../move/useBlockDrag'
@@ -86,6 +87,7 @@ export const CalendarGrid = ({
   const kept = useKeptScroll(boxed, root, openId)
   const currencySign = useCurrencySign()
   const hover = useHoverIntent()
+  useIdleSummaries({ columns, root, paused: move.moving !== null })
   const keyboard = useGridKeyboard(columns, root, () => {
     hover.close()
     onEscape()
@@ -228,9 +230,13 @@ export const CalendarGrid = ({
       </Grid>
       {hover.shown && hovered?.item.kind === 'booking' && (
         <BookingHoverCard
-          bookingId={hover.shown.id}
+          booking={hovered.item.booking}
+          resourceName={hovered.column.source.resourceName}
           anchor={hover.shown.anchor}
           flag={flagOf(hovered.column, hovered.item.booking)}
+          read={hover.shown.read}
+          switching={hover.shown.switching}
+          leaving={hover.leaving}
           onOpen={() => {
             const id = hover.shown?.id
             hover.close()

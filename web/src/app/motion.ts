@@ -29,8 +29,8 @@ const reducedMotion = `@media ${reducedMotionQuery}`
 const fade = keyframes`from { opacity: 0; }`
 const rise = (distance: number) => keyframes`from { opacity: 0; transform: translateY(${distance.toString()}px); }`
 
-export const enterAnimation = (distance: number, delay = 0): CSSObject => ({
-  animation: `${rise(distance)} ${ms(motion.enter)} ${motion.ease} ${ms(delay)} backwards`,
+export const enterAnimation = (distance: number, delay = 0, duration: number = motion.enter): CSSObject => ({
+  animation: `${rise(distance)} ${ms(duration)} ${motion.ease} ${ms(delay)} backwards`,
   [reducedMotion]: { animation: `${fade} ${ms(motion.enter / 2)} linear ${ms(delay / 2)} backwards` },
 })
 
@@ -50,6 +50,25 @@ export const staggerChildren = (): CSSObject => {
 // A surface's content arriving in place: no movement, only its opacity.
 export const fadeEnter = (): CSSObject => ({
   animation: `${fade} ${ms(motion.state)} ${motion.ease} backwards`,
+  [reducedMotion]: { animation: `${fade} ${ms(motion.state / 2)} linear backwards` },
+})
+
+// What stands in for late content: invisible until the loader's delay has passed (design language §5.3), so an answer
+// that comes in time never flashes it.
+export const lateEnter = (): CSSObject => ({
+  animation: `${fade} ${ms(motion.state)} ${motion.ease} ${ms(motion.loaderDelay)} backwards`,
+  [reducedMotion]: { animation: `${fade} ${ms(motion.state / 2)} linear ${ms(motion.loaderDelay)} backwards` },
+})
+
+const grow = keyframes`from { grid-template-rows: 0fr; opacity: 0; margin-top: calc(var(--grow-gap) * -1); }`
+
+// A part of a stack that arrives late takes its height smoothly, with the stack's gap; its one child must allow shrinking.
+export const growEnter = (gap: string): CSSObject => ({
+  '--grow-gap': gap,
+  display: 'grid',
+  gridTemplateRows: '1fr',
+  animation: `${grow} ${ms(motion.state)} ${motion.ease} backwards`,
+  '& > *': { minHeight: 0, overflow: 'hidden' },
   [reducedMotion]: { animation: `${fade} ${ms(motion.state / 2)} linear backwards` },
 })
 

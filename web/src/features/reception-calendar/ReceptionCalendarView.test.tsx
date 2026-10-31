@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { http, HttpResponse } from 'msw'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -26,7 +27,7 @@ import { mockViewport } from 'src/test/viewport'
 import { ReceptionCalendarView } from './ReceptionCalendarView'
 
 const NOW = '2026-10-30T14:40:00.000Z'
-const BELOW_INTENT = 300
+const BELOW_INTENT = 100
 const PAST_INTENT = 100
 const POLL = 4_000
 
@@ -296,7 +297,76 @@ describe('the hover card', () => {
       })
     })
 
-  it('asks for nothing under 400 ms of hover, and for the summary after it', async () => {
+  it('shows what the block knows at once, without a stand-in, while the summary is on its way', async () => {
+    useStaff()
+    let answer: () => void = () => undefined
+    const pending = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    server.use(
+      http.get('http://localhost/api/reception/bookings/:id/summary', async () => {
+        await pending
+        return HttpResponse.json(hoverSummary())
+      }),
+      ...calendarHandlers(),
+    )
+    renderCalendar()
+
+    await hover('Tomáš Dvořák')
+    const card = within(await screen.findByRole('dialog', { name: 'Booking details' }))
+    expect(card.getByText('Tomáš Dvořák')).toBeInTheDocument()
+    expect(card.getByText('16:00–17:00 · Kurt 1')).toBeInTheDocument()
+    expect(card.getByText('Left to pay')).toBeInTheDocument()
+    expect(card.queryByRole('link')).not.toBeInTheDocument()
+
+    answer()
+    expect(await card.findByRole('link', { name: '+420 732 410 998' })).toBeInTheDocument()
+  })
+
+  it('moves an open card to the next block at once, and reads there only if the pointer rests', async () => {
+    useStaff()
+    const onSummary = vi.fn()
+    server.use(...calendarHandlers({ onSummary }))
+    renderCalendar()
+
+    const first = await hover('Tomáš Dvořák')
+    const card = await screen.findByRole('dialog', { name: 'Booking details' })
+    await waitFor(() => {
+      expect(onSummary).toHaveBeenCalledTimes(1)
+    })
+
+    fireEvent.pointerLeave(first)
+    const next = screen.getByRole('button', { name: /^David Fiala,/ })
+    fireEvent.pointerEnter(next)
+    expect(screen.getByRole('dialog', { name: 'Booking details' })).toBe(card)
+    expect(within(card).getByText('David Fiala')).toBeInTheDocument()
+    expect(onSummary).toHaveBeenCalledTimes(1)
+
+    fireEvent.pointerLeave(next)
+    fireEvent.pointerEnter(first)
+    expect(onSummary).toHaveBeenCalledTimes(1)
+    await wait(BELOW_INTENT + PAST_INTENT)
+    expect(screen.getByRole('dialog', { name: 'Booking details' })).toBe(card)
+  })
+
+  it('opens nothing for a finger or a held button, or for the focus a press gives', async () => {
+    useStaff()
+    const onSummary = vi.fn()
+    server.use(...calendarHandlers({ onSummary }))
+    renderCalendar()
+
+    const target = await blockNamed('Tomáš Dvořák')
+    fireEvent.pointerEnter(target, { pointerType: 'touch' })
+    await wait(BELOW_INTENT + PAST_INTENT)
+    fireEvent.pointerLeave(target, { pointerType: 'touch' })
+    fireEvent.pointerEnter(target, { pointerType: 'mouse', buttons: 1 })
+    await wait(BELOW_INTENT + PAST_INTENT)
+    fireEvent.pointerLeave(target)
+    expect(screen.queryByRole('dialog', { name: 'Booking details' })).not.toBeInTheDocument()
+    expect(onSummary).not.toHaveBeenCalled()
+  })
+
+  it('asks for nothing under the open delay, and for the summary after it', async () => {
     useStaff()
     const onSummary = vi.fn()
     server.use(...calendarHandlers({ onSummary }))

@@ -38,7 +38,8 @@ const hover = async (summary: Partial<BookingHoverDto>) => {
   )
   renderWithProviders(
     <BookingHoverCard
-      bookingId="5d000000-0000-4000-8000-000000000001"
+      booking={block('Tomáš Dvořák', 1, 960, 1020)}
+      resourceName="Kurt 1"
       anchor={document.body}
       flag={null}
       onOpen={vi.fn()}

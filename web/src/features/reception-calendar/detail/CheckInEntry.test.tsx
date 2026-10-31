@@ -55,7 +55,8 @@ const renderHover = (checkIn: BookingHoverDto['checkIn']) => {
   renderWithProviders(
     <>
       <BookingHoverCard
-        bookingId={BOOKING_ID}
+        booking={{ ...tomas, id: BOOKING_ID }}
+        resourceName="Kurt 1"
         anchor={document.body}
         flag={null}
         onOpen={vi.fn()}

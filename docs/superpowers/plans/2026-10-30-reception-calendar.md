@@ -228,6 +228,8 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 - T8: the grid draws one element per row and column (6 courts × 30 rows = 180 line cells), as the mockup does. It is simple and keeps closed cells stripable per court; a wide centre (40 courts) would render 1 200 cells, which has not been measured in the browser. On a coarse pointer a block fills its 44 px row with no vertical margin, so neighbouring blocks touch and only their rings part them.
 - T10: G-R22's refused dialog is reached in v1 only by a centre admin or after a change under an open dialog: for reception the panel item is already locked (G-R19 and G-R22 draw both).
 
+- Owner timing change (no redraw, 2026-10-31): the hover card opens after 150 ms (was 400 ms, §2.8), an open card moves to the next block at once and reads there only after the same rest, and the blocks on screen are cached while the page is idle through `POST /reception/bookings/summaries`. That batch writes no `hover_view`; the card a person sees still reads the logged `GET …/summary` in the background, so the audit rows keep meaning "shown". This supersedes §2.8's "never prefetches a summary" (owner request; ADR candidate).
+
 ### Open questions
 
 - T9: multi-court desk bookings (G-R12, owner 2026-10-30): `POST /reception/bookings` and `POST /pricing/desk-quotes` take one court. Owner: api (a `resourceIds[]` create making one order with one booking per court, priced per court, as the online hold does), then the dialog's court field becomes a multi-select.

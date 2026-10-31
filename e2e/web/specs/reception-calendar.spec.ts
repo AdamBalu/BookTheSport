@@ -527,20 +527,32 @@ test.describe('hover card and its audit rows (CAL-2, XC-16, §2.8, G-R11)', () =
     const swept = await deskBook(client, { day: quiet, minute: H(11), courts: [squash(1)] })
     const profile = booking.customer.id
     try {
-      await openCalendar(page, RECEPTION, { activity: SEED.squash, date: quiet.date })
-      const grid = dayGrid(page)
-      await expect(block(grid, booking.customer.name)).toBeVisible()
-
-      // The grid and a quick sweep: names only, nothing asked, nothing logged.
       const summaries: string[] = []
       page.on('request', (sent) => {
         if (sent.url().endsWith('/summary')) summaries.push(sent.url())
       })
+      // The idle prefetch caches the blocks on screen, and is not a logged view of anybody.
+      const prefetched = page.waitForResponse(
+        (answer) => answer.url().endsWith('/reception/bookings/summaries') && answer.status() === 200,
+      )
+      await openCalendar(page, RECEPTION, { activity: SEED.squash, date: quiet.date })
+      const grid = dayGrid(page)
+      await expect(block(grid, booking.customer.name)).toBeVisible()
+      await prefetched
+
+      // The grid and a quick sweep: names only, nothing asked, nothing logged.
+      const centres = await Promise.all(
+        [booking, swept].map(async ({ customer }) => {
+          const box = await block(grid, customer.name).boundingBox()
+          if (!box) throw new Error('The block is on screen')
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+        }),
+      )
       for (let round = 0; round < 3; round += 1) {
-        await block(grid, booking.customer.name).hover()
-        await page.waitForTimeout(100)
-        await block(grid, swept.customer.name).hover()
-        await page.waitForTimeout(100)
+        for (const { x, y } of centres) {
+          await page.mouse.move(x, y)
+          await page.waitForTimeout(40)
+        }
       }
       await page.mouse.move(0, 0)
       await page.waitForTimeout(700)
@@ -552,6 +564,7 @@ test.describe('hover card and its audit rows (CAL-2, XC-16, §2.8, G-R11)', () =
       await block(grid, booking.customer.name).hover()
       const card = page.getByRole('dialog', { name: 'Podrobnosti rezervace' })
       await expect(card.getByText(booking.customer.name)).toBeVisible()
+      await expect(card.getByRole('link', { name: /^\+420/ })).toBeVisible()
       await expect.poll(() => dataAccessRows(profile, 'hover_view')).toBe(1)
       await page.mouse.move(0, 0)
       await expect(card).toHaveCount(0)

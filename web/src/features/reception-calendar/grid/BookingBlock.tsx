@@ -70,8 +70,13 @@ export const BookingBlock = ({
 }: BookingBlockProps) => {
   const { t } = useTranslation()
   const sub = held(booking) ? t('receptionCalendar.block.held') : booking.activityName
-  const start = (event: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) => {
-    onHoverStart(event.currentTarget)
+  // A finger has no hover, and a held button is a press or a drag, not a rest.
+  const startHover = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'touch' && event.buttons === 0) onHoverStart(event.currentTarget)
+  }
+  // Only keyboard focus: the focus a press gives must not open a card under the press.
+  const startFocus = (event: FocusEvent<HTMLElement>) => {
+    if (event.currentTarget.matches(':focus-visible')) onHoverStart(event.currentTarget)
   }
   return (
     <button
@@ -87,9 +92,9 @@ export const BookingBlock = ({
         state: t(`receptionCalendar.block.state.${stateKey(booking)}`),
       })}
       onClick={onOpen}
-      onPointerEnter={start}
+      onPointerEnter={startHover}
       onPointerLeave={onHoverEnd}
-      onFocus={start}
+      onFocus={startFocus}
       onBlur={onHoverEnd}
       onKeyDown={onKeyDown}
       {...drag}
