@@ -13,8 +13,9 @@ import { addDays, centreToday } from 'src/utils/localTime'
 
 import { applyChange } from './booking.params'
 import { storeLastActivity } from './booking.storage'
-import { Between, ToggleBox } from './BookingView.styles'
+import { Between, ModeRow, ToggleBox } from './BookingView.styles'
 import { CalendarPanel } from './CalendarPanel'
+import { CourtMap } from './CourtMap'
 import { DateChips } from './DateChips'
 import { firstColumn } from './dayColumns.model'
 import { TimeSlotsPanel } from './TimeSlotsPanel'
@@ -89,7 +90,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
       }}
     />
   )
-  const toggle =
+  const modeToggle =
     modes.length > 1 ? (
       <ToggleBox>
         <SegmentedControl<BookingPickMode>
@@ -105,6 +106,15 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
           }}
         />
       </ToggleBox>
+    ) : null
+  // A map of courts that state no surface would only repeat their names.
+  const courtMap = activity.surfaces.length > 0 ? <CourtMap activity={activity} date={date} /> : null
+  const toggle =
+    modeToggle || courtMap ? (
+      <ModeRow>
+        {modeToggle}
+        {courtMap}
+      </ModeRow>
     ) : null
   const linkTo = (nearest: NearestTimeDto) =>
     `?${applyChange(search, {

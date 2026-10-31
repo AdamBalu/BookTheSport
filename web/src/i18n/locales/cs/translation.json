@@ -1901,6 +1901,13 @@
     "empty": "Online tu zatím nic rezervovat nejde.",
     "contact": "Kontakt na recepci",
     "dayError": "Volné časy se nepodařilo načíst.",
+    "map": {
+      "title": "Mapa kurtů",
+      "indoor": "Uvnitř",
+      "outdoor": "Venku",
+      "note": "Schéma, ne skutečné rozmístění. Výběrem kurtu zvýrazníte časy, kdy je volný.",
+      "error": "Kurty se nepodařilo načíst."
+    },
     "modes": {
       "label": "Zobrazení",
       "calendar": "Kalendář",

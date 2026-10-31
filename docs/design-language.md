@@ -73,6 +73,23 @@ Distinct from the accent, so status never reads as brand.
 
 Status colours appear as text, icons and tints of themselves, rarely as large fills.
 
+### 2.5 Court surfaces (call, owner's court map 2026-10-31)
+
+Used only on the court map's little courts, always beside the surface's name, so colour never carries the meaning alone.
+
+| Token | Light | Dark |
+|---|---|---|
+| `court-clay` | `#C8673F` | `#B8633F` |
+| `court-hard` | `#3F7CAC` | `#4A83B0` |
+| `court-concrete` | `#8A949E` | `#6F7B87` |
+| `court-carpet` | `#8C5A8F` | `#94649A` |
+| `court-artificial-grass` | `#4E9A5B` | `#4A9157` |
+| `court-wood` | `#C79A5B` | `#A98450` |
+| `court-sand` | `#E0C27C` | `#BFA567` |
+| `court-other` | `#A9B4BE` | `#5F6C78` |
+| `court-none` (no stated surface) | `#E3E8ED` | `#2C3845` |
+| `court-line` (the court's white lines) | `rgba(255,255,255,.7)` | `rgba(255,255,255,.5)` |
+
 ## 3. Typography
 
 **Manrope (owner)**, self-hosted, with Czech and Slovak diacritics. Fallback: `system-ui, sans-serif`.

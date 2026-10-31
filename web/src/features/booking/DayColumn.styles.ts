@@ -5,6 +5,8 @@ import { motion, ms, pressable, staggeredEnter, trackHover } from 'src/app/motio
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
+import { COURT_LIT } from './courtHighlight'
+
 const { booking, space, type } = mockupTokens
 
 const FINE = '@media (pointer: fine)'
@@ -104,6 +106,8 @@ export const CourtChip = styled('button')(({ theme }) => ({
   color: theme.vars.palette.text.primary,
   overflowWrap: 'anywhere',
   cursor: 'pointer',
+  outline: `${px(space.focusRing)} solid var(${COURT_LIT}, transparent)`,
+  outlineOffset: px(space.hairline),
   ...pressable(),
   ...trackHover('box-shadow'),
   '&:hover': { boxShadow: `inset 0 0 0 ${px(space.hairline)} ${theme.vars.palette.primary.main}` },

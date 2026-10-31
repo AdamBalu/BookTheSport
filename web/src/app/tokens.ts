@@ -410,6 +410,48 @@ export const mockupTokens = {
   toast: { minWidth: 288, maxWidth: 440, autoHide: 5000, maxStack: 3 },
   // Mockup --stripe: the hatching of an image placeholder (.cu-stripe), outside `color` so Keycloak does not get it.
   stripe: { light: 'rgba(20,32,43,.05)', dark: 'rgba(255,255,255,.04)', width: 6 },
+  // screen-booking-timeslots T11-T15: a court's surface on the court map, always beside its name in words.
+  courtSurface: {
+    light: {
+      clay: '#C8673F',
+      hard: '#3F7CAC',
+      concrete: '#8A949E',
+      carpet: '#8C5A8F',
+      artificial_grass: '#4E9A5B',
+      wood: '#C79A5B',
+      sand: '#E0C27C',
+      other: '#A9B4BE',
+      none: '#E3E8ED',
+      line: 'rgba(255,255,255,.7)',
+    },
+    dark: {
+      clay: '#B8633F',
+      hard: '#4A83B0',
+      concrete: '#6F7B87',
+      carpet: '#94649A',
+      artificial_grass: '#4A9157',
+      wood: '#A98450',
+      sand: '#BFA567',
+      other: '#5F6C78',
+      none: '#2C3845',
+      line: 'rgba(255,255,255,.5)',
+    },
+  },
+  // Mockup .cm-*: the floating panel, its three tiles a row and the little court on each; a row without the court.
+  courtMap: {
+    panelWidth: 400,
+    panelRadius: 16,
+    panelEdge: 16,
+    layer: 40,
+    columns: 3,
+    tileRadius: 12,
+    tileMinHeight: 88,
+    plan: { height: 32, radius: 8, insetY: 4, insetX: 6, cornerRadius: 2 },
+    buttonHeight: 48,
+    toggleMin: 200,
+    rowRadius: 8,
+    quietOpacity: 0.45,
+  },
   // The reception customer search (screen-reception-customer-search): .search-anchor, .kbd, the result rows,
   // .rc-hl and the .cs-busy progress line.
   customerSearch: {

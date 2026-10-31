@@ -1,7 +1,8 @@
 import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { layout } from 'src/app/theme'
+import { layout, px } from 'src/app/theme'
+import { mockupTokens } from 'src/app/tokens'
 import { SignInButton } from 'src/auth/SignInButton'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
 
@@ -43,10 +44,29 @@ export const Between = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// The mode toggle fills the phone's width (mockup .seg.full) and hugs its labels on the desktop.
-export const ToggleBox = styled('div')(({ theme }) => ({
+// Mockup .cm-row: the mode toggle and "Mapa kurtů", one row on the phone that wraps when both do not fit.
+export const ModeRow = styled('div')(({ theme }) => ({
   flex: '1 1 100%',
-  [theme.breakpoints.up('md')]: { flex: '0 0 auto', [`& .${SEGMENTED_TRACK_CLASS}`]: { display: 'inline-flex' } },
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  minWidth: 0,
+  [theme.breakpoints.up('md')]: { flex: '0 0 auto' },
+}))
+
+// The mode toggle takes the phone's room left by the map button (mockup .seg.full) and hugs its labels on the desktop,
+// after the button.
+export const ToggleBox = styled('div')(({ theme }) => ({
+  flex: `1 1 ${px(mockupTokens.courtMap.toggleMin)}`,
+  minWidth: 0,
+  '& .MuiButtonBase-root': { paddingInline: theme.spacing(2) },
+  [theme.breakpoints.up('md')]: {
+    flex: '0 0 auto',
+    order: 1,
+    '& .MuiButtonBase-root': { paddingInline: theme.spacing(8) },
+    [`& .${SEGMENTED_TRACK_CLASS}`]: { display: 'inline-flex' },
+  },
 }))
 
 // "Délka hry" over its full-width lengths on the phone, beside them on the desktop.

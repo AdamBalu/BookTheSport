@@ -7,6 +7,7 @@ import { mockupTokens, tokens } from './tokens'
 
 import type { CentreLookDto, SchemePaletteDto } from 'src/api/model'
 
+type CourtSurfaceColors = Record<keyof (typeof mockupTokens.courtSurface)['light'], string>
 type Shadows = { card: string; container: string; popover: string; raised: string }
 type TypeScale = { size: number; weight: number; lineHeight: number; letterSpacing?: string }
 
@@ -25,6 +26,7 @@ declare module '@mui/material/styles' {
     successSoft: string
     scrim: string
     stripe: string
+    courtSurface: CourtSurfaceColors
     raised: string
     shadow: Shadows
   }
@@ -38,6 +40,7 @@ declare module '@mui/material/styles' {
     successSoft?: string
     scrim?: string
     stripe?: string
+    courtSurface?: CourtSurfaceColors
     raised?: string
     shadow?: Shadows
   }
@@ -107,6 +110,7 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       successSoft: mockupTokens.color[mode].successSoft,
       scrim: mockupTokens.color[mode].scrim,
       stripe: mockupTokens.stripe[mode],
+      courtSurface: mockupTokens.courtSurface[mode],
       raised: color.raised,
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,

@@ -1855,6 +1855,13 @@
     "empty": "Nothing can be booked online here yet.",
     "contact": "Contact the front desk",
     "dayError": "The free times could not be loaded.",
+    "map": {
+      "title": "Court map",
+      "indoor": "Indoors",
+      "outdoor": "Outdoors",
+      "note": "A schematic, not the real layout. Choose a court to highlight the times it is free.",
+      "error": "The courts could not be loaded."
+    },
     "modes": {
       "label": "View",
       "calendar": "Calendar",

@@ -142,6 +142,7 @@ export const Timeline = ({
           <span
             key={`${resource.id}-label`}
             className={`lab ${step(court)}`}
+            data-resource-id={resource.id}
             style={vertical ? { gridColumn: court + 2 } : { gridRow: court + 2 }}
           >
             <span>{resource.name}</span>
@@ -155,6 +156,7 @@ export const Timeline = ({
               <span
                 key={`${resource.id}-${String(start)}`}
                 className={`run ${kindOf(run)} ${step(court)}`}
+                data-resource-id={resource.id}
                 style={area(court, indexOf(start), length)}
               />
             )
@@ -188,6 +190,7 @@ export const Timeline = ({
                   className={classes.join(' ')}
                   style={area(court, indexOf(minute))}
                   data-cell={cellKey(spot)}
+                  data-resource-id={resource.id}
                   data-minute={minute}
                   tabIndex={focus.isTabStop(spot) ? 0 : -1}
                   aria-pressed={chosen(resource.id, minute)}

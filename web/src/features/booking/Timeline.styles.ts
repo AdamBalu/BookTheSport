@@ -6,6 +6,7 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 import { visuallyHidden } from 'src/components/visuallyHidden'
 
 import { Between } from './BookingView.styles'
+import { COURT_LIT_FILL } from './courtHighlight'
 
 const { booking, calendar, space } = mockupTokens
 const inner = booking.runRadius - space.ring
@@ -78,6 +79,7 @@ const shared = (theme: Theme): CSSObject => ({
     alignItems: 'center',
     gap: theme.spacing(3),
     minWidth: 0,
+    borderRadius: mockupTokens.courtMap.rowRadius,
     ...theme.typography.subtitle1,
     lineHeight: calendar.nameLineHeight,
   },
@@ -87,7 +89,7 @@ const shared = (theme: Theme): CSSObject => ({
     background: `repeating-linear-gradient(135deg, ${theme.vars.palette.stripe} 0 ${px(booking.hatch)}, transparent ${px(booking.hatch)} ${px(booking.hatchPeriod)})`,
   },
   '& .free': {
-    backgroundColor: theme.vars.palette.background.paper,
+    backgroundColor: `var(${COURT_LIT_FILL}, ${theme.vars.palette.background.paper})`,
     boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.primary.main}`,
   },
   '& .z': {
@@ -200,7 +202,7 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
     zIndex: booking.labelLayer,
     gridColumn: 1,
     paddingRight: theme.spacing(6),
-    backgroundColor: theme.vars.palette.background.paper,
+    backgroundColor: `var(${COURT_LIT_FILL}, ${theme.vars.palette.background.paper})`,
     ...(wide && { fontSize: tokens.type.cardTitle.size, fontWeight: tokens.type.cardTitle.weight }),
   },
   '& .run': { margin: theme.spacing(0, booking.runInset / 2) },
@@ -264,7 +266,7 @@ const vertical = (theme: Theme): CSSObject => ({
     padding: theme.spacing(calendar.namePadding / 2, 1, calendar.labelGap / 2),
     gap: theme.spacing(2),
     overflowWrap: 'break-word',
-    backgroundColor: theme.vars.palette.background.default,
+    backgroundColor: `var(${COURT_LIT_FILL}, ${theme.vars.palette.background.default})`,
     containerType: 'inline-size',
     [`@container (max-width: ${px(calendar.courtNameWrap - 1)})`]: {
       '& > span:first-of-type': { width: 'min-content' },
