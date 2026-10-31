@@ -222,7 +222,7 @@ export const deleteCustomers = async (request: APIRequestContext) => {
 export const SQUASH = SEED.squash
 export const kurt = (n: 5 | 6) => `ca7a0000-0000-4000-8000-00000002${String(n).padStart(4, '0')}`
 
-// The watched activity: Nohejbal has one court (Hřiště), so one desk customer can sell out an evening.
+// The watched activity: Nohejbal has one court (Kurt 5), so one desk customer can sell out an evening.
 export const NOHEJBAL = SEED.nohejbal
 const HRISTE = SEED.hriste
 
@@ -352,7 +352,7 @@ export const soldOutEvening = async (reception: CentreClient, { wholeDay = false
     }
     return { date, day, courtId: court.id, bookingIds }
   }
-  throw new Error('No free evening on Hřiště within the horizon.')
+  throw new Error('No free evening on Kurt 5 within the horizon.')
 }
 
 // §2.7's dates: "čt 12. 11. 2026, 18:00–19:00" / "Thu 12 Nov 2026, 18:00–19:00".

@@ -320,7 +320,7 @@ describe('QuotesController', () => {
         })
       })
 
-      it('Review Focus 2: Hřiště Út 3. 11. 10:00 is 250 Kč for Tenis and 200 Kč for Nohejbal', async () => {
+      it('Review Focus 2: Kurt 5 Út 3. 11. 10:00 is 250 Kč for Tenis and 200 Kč for Nohejbal', async () => {
         const hriste = (activityId: string) =>
           squash('2026-11-03T09:00:00.000Z', { activityId, resourceId: CATALOGUE_IDS.resources.hriste })
         const [tenis, nohejbal] = [await desk(hriste(ACT.tenis)), await desk(hriste(ACT.nohejbal))]

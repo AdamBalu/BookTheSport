@@ -132,7 +132,7 @@ describe('ClosureDialog', () => {
   it('sends a whole-day closure ending at 24:00 and lists it as whole days', async () => {
     const { user, hours, dialog, fill } = await openNew()
 
-    await fill('Hřiště', ['14 November', '0:00'], ['15 November', '24:00'], 'Krajský turnaj')
+    await fill('Kurt 5', ['14 November', '0:00'], ['15 November', '24:00'], 'Krajský turnaj')
     await user.click(dialog.getByRole('button', { name: 'Close court' }))
 
     await screen.findByText('The court is closed.')
@@ -142,7 +142,7 @@ describe('ClosureDialog', () => {
       endsOn: '2026-11-15',
       endsAtMinute: 1440,
     })
-    const row = await screen.findByRole('button', { name: /Hřiště/ })
+    const row = await screen.findByRole('button', { name: /^Kurt 5/ })
     expect(within(row).getByText('14–15/11 all day · Krajský turnaj')).toBeInTheDocument()
   })
 

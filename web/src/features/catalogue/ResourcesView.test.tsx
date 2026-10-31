@@ -82,7 +82,7 @@ describe('ResourcesView', () => {
     expect(tenis.getByRole('button', { name: /^Kurt 1 Outdoor · clay · floodlights · all year/ })).toBeInTheDocument()
     expect(tenis.getByRole('button', { name: /^Kurt 3 Indoor · carpet · all year/ })).toBeInTheDocument()
     expect(
-      tenis.getByRole('button', { name: /^Hřiště Multi-purpose · concrete · all year Tenis Nohejbal/ }),
+      tenis.getByRole('button', { name: /^Kurt 5 Multi-purpose · concrete · all year Tenis Nohejbal/ }),
     ).toBeInTheDocument()
     expect(tenis.getByText(/A multi-purpose court belongs to several sports/)).toBeInTheDocument()
   })

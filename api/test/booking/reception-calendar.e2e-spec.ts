@@ -44,7 +44,7 @@ const WEEK_STAMP = `${BASE}/${WEEK_PATH}/${STAMP_PATH}`
 const JIH = CENTRE_IDS.jih
 const TZ = 'Europe/Prague'
 const ACT = CATALOGUE_IDS.activities
-/** The seeded courts (prisma/seed/catalogue.seed.ts): Squash Kurt 1–6 are 1–6, Badminton 7–10, Tenis 13–16, Hřiště 19. */
+/** The seeded courts (prisma/seed/catalogue.seed.ts): Squash Kurt 1–6 are 1–6, Badminton 7–10, Tenis 13–16, Kurt 5 19. */
 const court = (n: number) => `ca7a0000-0000-4000-8000-0000000${String(20000 + n)}`
 const [K1, K2, K3, K4, K5, K6] = [1, 2, 3, 4, 5, 6].map(court) as [string, string, string, string, string, string]
 const BADMINTON_1 = court(7)
@@ -328,7 +328,7 @@ describe('CalendarController', () => {
       })
       expect({ deskMinutes: tenis.deskMinutes, courts: tenis.resources.map((r: { name: string }) => r.name) }).toEqual({
         deskMinutes: [60, 120],
-        courts: ['Kurt 1', 'Kurt 2', 'Kurt 3', 'Kurt 4', 'Hřiště'],
+        courts: ['Kurt 1', 'Kurt 2', 'Kurt 3', 'Kurt 4', 'Kurt 5'],
       })
     })
   })
@@ -422,7 +422,7 @@ describe('CalendarController', () => {
           status: BookingStatus.confirmed_paid,
           paid: true,
         })
-        // A booking of another activity on a shared court (Hřiště: Tenis and Nohejbal).
+        // A booking of another activity on a shared court (Kurt 5: Tenis and Nohejbal).
         ids.nohejbal = await book(tx, {
           resourceId: HRISTE,
           activityId: ACT.nohejbal,

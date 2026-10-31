@@ -123,12 +123,12 @@ test.describe('Sporty a kurty as the centre admin', () => {
 
     await selectSport(page, 'Tenis')
     const courts = main.getByRole('region', { name: 'Kurty pro tenis' })
-    await expectNames(courts.getByRole('button', { name: /^(Kurt|Hřiště)/ }), [
+    await expectNames(courts.getByRole('button', { name: /^Kurt/ }), [
       'Kurt 1 Venkovní · antuka · osvětlení · celoročně',
       'Kurt 2 Venkovní · antuka · osvětlení · celoročně',
       'Kurt 3 Krytý · koberec · celoročně',
       'Kurt 4 Krytý · beton · celoročně',
-      'Hřiště Víceúčelový · beton · celoročně Tenis Nohejbal',
+      'Kurt 5 Víceúčelový · beton · celoročně Tenis Nohejbal',
     ])
     await expect(
       courts.getByText(
@@ -136,7 +136,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
       ),
     ).toBeVisible()
     // The multi-purpose court's sport badges are the accent badge (mockup b-paid).
-    const badge = courts.getByRole('button', { name: /^Hřiště/ }).getByText('Nohejbal', { exact: true })
+    const badge = courts.getByRole('button', { name: /^Kurt 5/ }).getByText('Nohejbal', { exact: true })
     await expectThemeColour(badge, 'backgroundColor', 'palette-accentTint')
 
     // RES-3: a seasonal sport shows its season, its courts the "Sezónní" badge (neutral).

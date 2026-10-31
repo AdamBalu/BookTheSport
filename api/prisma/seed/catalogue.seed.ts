@@ -158,7 +158,7 @@ const JIH: CatalogueSeed = {
     {
       // RES-1: one resource, two activities.
       id: CATALOGUE_IDS.resources.hriste,
-      name: 'Hřiště',
+      name: 'Kurt 5',
       activityIds: [ACT.tenis, ACT.nohejbal],
       surface: CourtSurface.concrete,
       indoor: false,

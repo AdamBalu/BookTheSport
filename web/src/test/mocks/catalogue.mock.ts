@@ -92,7 +92,7 @@ const jihResources = [
   court(15, 'Kurt 3', [TENIS], { surface: 'carpet' }),
   court(16, 'Kurt 4', [TENIS], { surface: 'concrete' }),
   ...courts(17, 2, uuid(1, 5), { surface: 'sand', indoor: false, season: { startMmdd: 501, endMmdd: 930 } }),
-  court(19, 'Hřiště', [TENIS, NOHEJBAL], { surface: 'concrete', indoor: false }),
+  court(19, 'Kurt 5', [TENIS, NOHEJBAL], { surface: 'concrete', indoor: false }),
 ]
 
 const addOn = (n: number, activityId: string, name: string, priceMinor: number): AddOnDto => ({

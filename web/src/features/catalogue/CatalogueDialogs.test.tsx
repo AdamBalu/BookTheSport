@@ -43,7 +43,7 @@ describe('the court dialog', () => {
     await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
     await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
-    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Kurt 5' } })
+    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Kurt 6' } })
     return { user, store, dialog }
   }
 
@@ -61,10 +61,10 @@ describe('the court dialog', () => {
     await user.click(screen.getByRole('option', { name: 'Sand' }))
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Kurt 5 is added.')).toBeInTheDocument()
+    expect(await screen.findByText('Kurt 6 is added.')).toBeInTheDocument()
     expect(store.writes('POST', '/api/catalogue/resources')).toEqual([
       {
-        name: 'Kurt 5',
+        name: 'Kurt 6',
         activityIds: [TENIS, NOHEJBAL],
         surface: 'sand',
         indoor: false,
@@ -81,9 +81,9 @@ describe('the court dialog', () => {
     await pickDayMonth(user, 'Season to', 'September', '30 September')
     await user.click(dialog.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Tenis · Kurt 5 is added.')).toBeInTheDocument()
+    expect(await screen.findByText('Tenis · Kurt 6 is added.')).toBeInTheDocument()
     expect(store.writes('POST', '/api/catalogue/resources')).toMatchObject([
-      { name: 'Kurt 5', activityIds: [TENIS], season: { startMmdd: 501, endMmdd: 930 } },
+      { name: 'Kurt 6', activityIds: [TENIS], season: { startMmdd: 501, endMmdd: 930 } },
     ])
   })
 
@@ -91,9 +91,9 @@ describe('the court dialog', () => {
     const { user, store } = await renderResources()
     await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
 
-    await user.click(card('Courts for tenis').getByRole('button', { name: /^Hřiště/ }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Edit court · Hřiště' }))
-    expect(dialog.getByLabelText('Name')).toHaveValue('Hřiště')
+    await user.click(card('Courts for tenis').getByRole('button', { name: /^Kurt 5/ }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit court · Kurt 5' }))
+    expect(dialog.getByLabelText('Name')).toHaveValue('Kurt 5')
     expect(dialog.getByRole('button', { name: 'Sports: Tenis, Nohejbal' })).toBeInTheDocument()
     expect(dialog.getByRole('button', { name: 'Surface: Concrete' })).toBeInTheDocument()
     expect(dialog.getByRole('radio', { name: 'Outdoor' })).toBeChecked()

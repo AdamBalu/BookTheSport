@@ -564,10 +564,10 @@ describe('AvailabilityController', () => {
         expect(await ids(ACT.nohejbal)).toEqual([])
         expect(await ids(ACT.tenis)).toContain(CATALOGUE_IDS.resources.hriste)
         const all = await ids()
-        // 19 seeded, less the archived Badminton court; Nohejbal's only resource is the shared Hřiště.
+        // 19 seeded, less the archived Badminton court; Nohejbal's only resource is the shared Kurt 5.
         expect(all).toHaveLength(18)
         expect(all).toContain(CATALOGUE_IDS.resources.hriste)
-        // With both of its activities archived, Hřiště leaves the resolver too.
+        // With both of its activities archived, Kurt 5 leaves the resolver too.
         await inCentre(db, JIH, (tx) => tx.activity.update({ where: { id: ACT.tenis }, data: { archivedAt } }))
         expect(await ids()).not.toContain(CATALOGUE_IDS.resources.hriste)
         // … and so do Tenis's four courts.

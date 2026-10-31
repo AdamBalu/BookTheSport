@@ -379,7 +379,7 @@ test.describe('Ceníky as the centre admin', () => {
     await listSelect(page).click()
     const options = page.getByRole('listbox', { name: 'Ceník (období)' }).getByRole('option')
     await expect(options).toHaveText([
-      /^Hřiště tenis\s*1\. 9\. 2026 – bez konce\s*Zveřejněno$/,
+      /^Kurt 5 tenis\s*1\. 9\. 2026 – bez konce\s*Zveřejněno$/,
       /^Zima kryté 2026\/27\s*1\. 10\. 2026 – 30\. 4\. 2027\s*Zveřejněno$/,
       /^Léto antuka 2027\s*1\. 5\. 2027 – 30\. 9\. 2027\s*Zveřejněno$/,
     ])

@@ -240,7 +240,7 @@ const JIH: PricingSeed = {
       {
         id: PRICING_IDS.priceLists.tenisHriste,
         activityId: ACT.tenis,
-        name: 'Hřiště tenis',
+        name: 'Kurt 5 tenis',
         validFrom: '2026-09-01',
         validTo: null,
         surfaceFilter: CourtSurface.concrete,

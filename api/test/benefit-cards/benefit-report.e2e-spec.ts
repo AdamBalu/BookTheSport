@@ -451,7 +451,7 @@ describe('BenefitReportController', () => {
           '2026-05-04;10:00;Squash;Kurt 4;MultiSport;2;60;0,00',
           '2026-05-04;12:00;Squash;Kurt 4;MultiSport;1;30;200,00',
           '2026-05-05;10:00;Squash;Kurt 4;MultiSport;2;60;0,00',
-          '2026-05-05;10:00;Nohejbal;Hřiště;MultiSport;1;30;150,00',
+          '2026-05-05;10:00;Nohejbal;Kurt 5;MultiSport;1;30;150,00',
           '2026-05-06;10:00;Squash;Kurt 4;MultiSport;2;60;150,00',
           '2026-05-11;10:00;Squash;Kurt 4;Vypnutý;2;60;0,00',
         ])

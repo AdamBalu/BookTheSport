@@ -678,7 +678,7 @@ describe('Pricing constraints (pricing)', () => {
       const { tenis, nohejbal } = CATALOGUE_IDS.activities
       expect(jih.filters).toEqual([
         {
-          name: 'Hřiště tenis',
+          name: 'Kurt 5 tenis',
           activityId: tenis,
           validFrom: day('2026-09-01'),
           validTo: null,

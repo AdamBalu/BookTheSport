@@ -65,7 +65,7 @@ const TENIS_1 = seeded(13, 'Kurt 1', [ACT.tenis], OUTDOOR_CLAY)
 const TENIS_2 = seeded(14, 'Kurt 2', [ACT.tenis], OUTDOOR_CLAY)
 const TENIS_3 = seeded(15, 'Kurt 3', [ACT.tenis], { surface: 'carpet' })
 const TENIS_4 = seeded(16, 'Kurt 4', [ACT.tenis], { surface: 'concrete' })
-const HRISTE = seeded(19, 'Hřiště', [ACT.tenis, ACT.nohejbal], { surface: 'concrete', indoor: false })
+const HRISTE = seeded(19, 'Kurt 5', [ACT.tenis, ACT.nohejbal], { surface: 'concrete', indoor: false })
 const SQUASH_KURT_1 = seeded(1, 'Kurt 1', [ACT.squash], { surface: 'wood' })
 
 const newCourt = {
@@ -104,7 +104,7 @@ describe('ResourcesController', () => {
       expect(foreign.body).toEqual({ statusCode: 404, code: 'NOT_FOUND', message: expect.any(String) })
     })
 
-    it('lists the centre’s 19 resources in order, or one activity’s (RES-1: Hřiště serves two)', async () => {
+    it('lists the centre’s 19 resources in order, or one activity’s (RES-1: Kurt 5 serves two)', async () => {
       const all = await call('get', RESOURCES, { identity: 'test-reception' }).expect(200)
       expect(all.body.total).toBe(19)
       expect(all.body.data[0]).toEqual(SQUASH_KURT_1)
@@ -223,7 +223,7 @@ describe('ResourcesController', () => {
       expect(await auditEntries()).toEqual([])
 
       await create({ ...newCourt, name: 'Kurt 4', activityIds: [ACT.nohejbal] }).expect(201)
-      await create({ ...newCourt, name: 'Hřiště' }).expect(201)
+      await create({ ...newCourt, name: 'Kurt 5', activityIds: [ACT.padel] }).expect(201)
 
       await call('post', archiveOf(RES.squashKurt4)).expect(200)
       await create({ ...newCourt, name: 'Kurt 4' }).expect(201)
@@ -344,7 +344,7 @@ describe('ResourcesController', () => {
 
     it('writes no audit entry for a change to nothing', async () => {
       const res = await patch(RES.hriste, {
-        name: 'Hřiště',
+        name: 'Kurt 5',
         activityIds: [ACT.nohejbal, ACT.tenis],
         surface: 'concrete',
         season: null,

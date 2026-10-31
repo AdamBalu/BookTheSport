@@ -302,7 +302,7 @@ describe('AuditLogController', () => {
         const [last, first] = await list()
         expect(first?.changes).toEqual([{ field: 'startsAt', kind: 'date', from: firstFrom, to: secondFrom }])
         expect(last?.changes).toEqual([
-          { field: 'resource', kind: 'text', from: 'Hřiště', to: 'Kurt 4' },
+          { field: 'resource', kind: 'text', from: 'Kurt 5', to: 'Kurt 4' },
           { field: 'startsAt', kind: 'date', from: secondFrom, to: startsAt.toISOString() },
           { field: 'totalMinor', kind: 'money', from: '30000', to: '35000' },
         ])

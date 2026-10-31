@@ -509,7 +509,7 @@ describe('Catalogue constraints (resources-opening-hours)', () => {
       })
     })
 
-    it("seeds jih's catalogue: Tenis with 5 courts, Hřiště serving two sports, next Wednesday's closure", async () => {
+    it("seeds jih's catalogue: Tenis with 5 courts, Kurt 5 serving two sports, next Wednesday's closure", async () => {
       await seedCatalogue(seedDb)
       const jih = await inCentre(seedDb, JIH, async (tx) => ({
         activities: await tx.activity.findMany({
@@ -594,7 +594,7 @@ describe('Catalogue constraints (resources-opening-hours)', () => {
         { name: 'Kurt 2', surface: 'clay', indoor: false, floodlights: true },
         { name: 'Kurt 3', surface: 'carpet', indoor: true, floodlights: false },
         { name: 'Kurt 4', surface: 'concrete', indoor: true, floodlights: false },
-        { name: 'Hřiště', surface: 'concrete', indoor: false, floodlights: false },
+        { name: 'Kurt 5', surface: 'concrete', indoor: false, floodlights: false },
       ])
       expect(jih.hriste.map((link) => link.activity.name)).toEqual(['Tenis', 'Nohejbal'])
       const { startsAt, endsAt, ...closure } = jih.closure

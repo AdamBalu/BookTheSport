@@ -151,7 +151,7 @@ test.describe('Quotes over the seeded price lists', () => {
       minute,
       minutes,
     })
-    // Hřiště serves Tenis (its concrete list, 250) and Nohejbal (200).
+    // Kurt 5 serves Tenis (its concrete list, 250) and Nohejbal (200).
     expectQuote(await deskQuote(desk, court(SEED.tenis, SEED.hriste, '2026-11-03', H(10))), 25000, ['Všichni'], [25000])
     expectQuote(
       await deskQuote(desk, court(SEED.nohejbal, SEED.hriste, '2026-11-03', H(10))),
