@@ -7,9 +7,13 @@ import { LoggingModule } from '../../logging/logging.module'
 import { KeycloakAdminMapper } from './keycloak-admin.mapper'
 import { KeycloakAdminService } from './keycloak-admin.service'
 import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
+import { KeycloakUserEraser } from './keycloak-user.eraser'
 import { KeycloakUserReader } from './keycloak-user.reader'
 
-/** Only the staff module may import it, and the identity mirror for `KeycloakUserReader` (dependency-cruiser). */
+/**
+ * Only the staff module may import it, the identity mirror for `KeycloakUserReader`, and customer data for
+ * `KeycloakUserEraser` (dependency-cruiser).
+ */
 @Module({
   imports: [
     AppConfigModule,
@@ -26,7 +30,13 @@ import { KeycloakUserReader } from './keycloak-user.reader'
       inject: [AppConfigService],
     }),
   ],
-  providers: [KeycloakAdminAuthService, KeycloakAdminService, KeycloakAdminMapper, KeycloakUserReader],
-  exports: [KeycloakAdminService, KeycloakUserReader],
+  providers: [
+    KeycloakAdminAuthService,
+    KeycloakAdminService,
+    KeycloakAdminMapper,
+    KeycloakUserReader,
+    KeycloakUserEraser,
+  ],
+  exports: [KeycloakAdminService, KeycloakUserReader, KeycloakUserEraser],
 })
 export class KeycloakAdminModule {}

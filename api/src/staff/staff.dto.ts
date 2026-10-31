@@ -46,8 +46,13 @@ export class StaffMemberDto {
   @ApiProperty({ type: String, nullable: true })
   lastName: string | null
 
+  /** Null when the account was erased: the tombstone address is never shown. */
+  @ApiProperty({ type: String, nullable: true })
+  email: string | null
+
+  /** The person deleted their login: the row stays for the staff history (design §2.4), and cannot be reactivated. */
   @ApiProperty()
-  email: string
+  accountErased: boolean
 
   @ApiProperty({ enum: StaffRoleEnum, enumName: 'StaffRole' })
   role: StaffRoleEnum

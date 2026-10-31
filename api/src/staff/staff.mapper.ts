@@ -44,12 +44,16 @@ export class StaffMapper {
    */
   mapStaffMemberToDto(member: StaffMemberWithAccount, names?: StaffMemberNames): StaffMemberDto {
     const admin = member.role === StaffRole.centre_admin
-    const shown = names ?? (member.activatedAt === null ? HIDDEN_NAMES : member.userAccount)
+    const accountErased = member.userAccount.erasureRequestedAt !== null
+    const shown = accountErased
+      ? HIDDEN_NAMES
+      : (names ?? (member.activatedAt === null ? HIDDEN_NAMES : member.userAccount))
     return {
       id: member.id,
       firstName: shown.firstName,
       lastName: shown.lastName,
-      email: member.userAccount.email,
+      email: accountErased ? null : member.userAccount.email,
+      accountErased,
       role: ROLES[member.role],
       canRefund: admin || member.canRefund,
       canExport: admin || member.canExport,

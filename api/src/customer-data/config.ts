@@ -23,3 +23,9 @@ export const ANONYMISE_PATH = `:${CUSTOMER_PARAM}/anonymise`
 export const ME_DATA_EXPORT_PATH = 'data-export'
 export const CUSTOMER_DATA_EXPORT_PATH = `:${CUSTOMER_PARAM}/${ME_DATA_EXPORT_PATH}`
 export const CUSTOMER_LIST_EXPORT_PATH = 'export'
+
+// The customer's own erasure (design §4.1), under `/me`, beside `PROFILE_PATH`.
+export const ME_ERASURE_PREVIEW_PATH = 'erasure-preview'
+export const ME_ACCOUNT_PATH = 'account'
+/** Deleting needs a sign-in this recent (design §4.1, §14.1 call 7): a session left open must not delete a person. */
+export const RECENT_AUTH_MS = 15 * 60_000

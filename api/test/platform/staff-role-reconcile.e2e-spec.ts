@@ -75,6 +75,24 @@ describe('StaffRoleReconcileTask (ADR-0035 draft, design §10 T6)', () => {
   const revocationOf = (identity: TestUsername) => `${TEST_IDENTITIES[identity].subject}:staff`
   const operations = () => keycloakAdminFake.calls.map((call) => call.operation)
 
+  it('skips an account in erasure: Keycloak is not asked about a deleted user (customer-data-gdpr design §2.4)', async () => {
+    const accountId = await accountIdOf(db, 'test-reception')
+    await db.$executeRaw`SELECT app_account_erasure(${accountId}::uuid, 'request')`
+    const asked: (string | undefined)[] = []
+    keycloakAdminFake.beforeCall = (_operation, userId) => {
+      asked.push(userId)
+      return Promise.resolve()
+    }
+    try {
+      await run()
+      expect(asked).not.toContain(TEST_IDENTITIES['test-reception'].subject)
+      expect(asked.length).toBeGreaterThan(0)
+    } finally {
+      keycloakAdminFake.beforeCall = null
+      await db.userAccount.update({ where: { id: accountId }, data: { erasureRequestedAt: null } })
+    }
+  })
+
   async function setMember(
     identity: TestUsername,
     centreId: string,

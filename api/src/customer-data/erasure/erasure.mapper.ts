@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
-import { CustomerErasurePreviewDto } from './erasure.dto'
+import { CustomerErasurePreviewDto, ErasureCentreDto, ErasureResultDto } from './erasure.dto'
+import { LoginOutcomeEnum } from './erasure.enum'
 import { ErasurePreview } from './profile-erasure.service'
 
 @Injectable()
@@ -14,6 +15,26 @@ export class ErasureMapper {
       blockers: preview.blockers,
       mergedProfiles: preview.mergedProfiles,
       hasLogin: preview.hasLogin,
+    }
+  }
+
+  mapCentrePreviewToDto(preview: ErasurePreview, extra: { current: boolean }): ErasureCentreDto {
+    return {
+      centreName: preview.centreName,
+      current: extra.current,
+      upcomingBookings: preview.upcomingBookings,
+      debtMinor: preview.debtMinor,
+      currency: preview.currency,
+      blockers: preview.blockers,
+    }
+  }
+
+  /** `pending`: the login is on its way out, and only the outcome `removed` can be. */
+  mapResultToDto(loginOutcome: LoginOutcomeEnum, extra: { pending: boolean }): ErasureResultDto {
+    return {
+      loginRemoved: loginOutcome === LoginOutcomeEnum.REMOVED && !extra.pending,
+      loginOutcome,
+      pending: extra.pending,
     }
   }
 }

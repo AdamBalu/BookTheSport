@@ -1,16 +1,20 @@
 import { Module } from '@nestjs/common'
 
+import { KeycloakAdminModule } from '../apis/keycloak-admin/keycloak-admin.module'
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
 import { CustomerModule } from '../customer/customer.module'
 import { DocumentsModule } from '../documents/documents.module'
+import { IdentityModule } from '../identity/identity.module'
 import { LoggingModule } from '../logging/logging.module'
 import { SettlementModule } from '../sales/settlement/settlement.module'
 import { TenancyModule } from '../tenancy/tenancy.module'
+import { AccountErasureService } from './erasure/account-erasure.service'
 import { CustomerErasureController } from './erasure/customer-erasure.controller'
 import { CustomerErasureService } from './erasure/customer-erasure.service'
 import { ErasureMapper } from './erasure/erasure.mapper'
 import { ErasureReapplyService } from './erasure/erasure-reapply.service'
+import { MeErasureController } from './erasure/me-erasure.controller'
 import { ProfileErasureService } from './erasure/profile-erasure.service'
 import { CustomerCsvMapper } from './export/customer-csv.mapper'
 import { CustomerExportController } from './export/customer-export.controller'
@@ -26,20 +30,25 @@ import { PersonalDataStepsModule } from './personal-data-steps.module'
     AuthModule,
     CustomerModule,
     DocumentsModule,
+    IdentityModule,
+    KeycloakAdminModule,
     LoggingModule,
     PersonalDataStepsModule,
     SettlementModule,
     TenancyModule,
   ],
-  controllers: [MeDataController, CustomerExportController, CustomerErasureController],
+  controllers: [MeDataController, MeErasureController, CustomerExportController, CustomerErasureController],
   providers: [
     PersonalDataExportService,
     CustomerListExportService,
     CustomerCsvMapper,
+    AccountErasureService,
     CustomerErasureService,
     ErasureMapper,
     ErasureReapplyService,
     ProfileErasureService,
   ],
+  // The hourly task finishes a login's removal (design §2.4), and the job and a restore run the login rule.
+  exports: [AccountErasureService],
 })
 export class CustomerDataModule {}

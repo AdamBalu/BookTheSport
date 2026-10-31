@@ -3,3 +3,11 @@ export enum ErasureBlockerEnum {
   UPCOMING_BOOKING = 'upcoming_booking',
   DEBT = 'debt',
 }
+
+/** What happens to the shared login (design §2.4). Told to the customer only, never to a centre's staff (XC-3). */
+export enum LoginOutcomeEnum {
+  REMOVED = 'removed',
+  KEPT_OTHER_PROFILES = 'kept_other_profiles',
+  KEPT_STAFF = 'kept_staff',
+  KEPT_PLATFORM_ADMIN = 'kept_platform_admin',
+}

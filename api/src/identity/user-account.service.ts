@@ -48,7 +48,8 @@ export type AccountStep = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>
 export const isAccountConflict = (err: unknown): boolean =>
   err instanceof AppException && err.code === ErrorCodeEnum.ACCOUNT_CONFLICT
 
-const isErasurePending = (err: unknown): boolean =>
+/** The refusal `syncIdentity` answers for a subject in erasure. */
+export const isErasurePending = (err: unknown): boolean =>
   err instanceof AppException && err.code === ErrorCodeEnum.ACCOUNT_ERASURE_PENDING
 
 /** The platform-level identity mirror (ADR-0018 draft): written only through `app_sync_user_account`. */

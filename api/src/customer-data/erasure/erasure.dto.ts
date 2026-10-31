@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { IsBoolean } from 'class-validator'
 
 import { Currency } from '../../../generated/prisma'
-import { ErasureBlockerEnum } from './erasure.enum'
+import { ErasureBlockerEnum, LoginOutcomeEnum } from './erasure.enum'
 
 /** `POST /customers/:customerId/anonymise`. */
 export class AnonymiseCustomerDto {
@@ -12,11 +12,8 @@ export class AnonymiseCustomerDto {
   acceptDebt: boolean
 }
 
-/**
- * `GET /customers/:customerId/erasure-preview`: what the anonymise dialog needs. Of the login, only whether one exists:
- * staff of one centre never learn whether the customer has a profile at another (XC-3).
- */
-export class CustomerErasurePreviewDto {
+/** What holds an erasure back at one centre, with the amounts from the server. */
+class ErasureCountsDto {
   @ApiProperty({ type: 'integer' })
   upcomingBookings: number
 
@@ -28,7 +25,13 @@ export class CustomerErasurePreviewDto {
 
   @ApiProperty({ enum: ErasureBlockerEnum, enumName: 'ErasureBlocker', isArray: true })
   blockers: ErasureBlockerEnum[]
+}
 
+/**
+ * `GET /customers/:customerId/erasure-preview`: what the anonymise dialog needs. Of the login, only whether one exists:
+ * staff of one centre never learn whether the customer has a profile at another (XC-3).
+ */
+export class CustomerErasurePreviewDto extends ErasureCountsDto {
   /** Duplicates merged into this customer, anonymised with it. */
   @ApiProperty({ type: 'integer' })
   mergedProfiles: number
@@ -41,4 +44,43 @@ export class CustomerErasurePreviewDto {
 export class AnonymisedCustomerDto {
   @ApiProperty()
   anonymisedAt: Date
+}
+
+/** One centre of the caller's own: only their counts, never another centre's booking details. */
+export class ErasureCentreDto extends ErasureCountsDto {
+  @ApiProperty()
+  centreName: string
+
+  /** The centre of this request, listed first. */
+  @ApiProperty()
+  current: boolean
+}
+
+/** `GET /me/erasure-preview`: what the delete dialog needs, for both scopes (design §4.2). */
+export class ErasurePreviewDto {
+  /** The sign-in is too old: the first press signs in again (design §4.1). */
+  @ApiProperty()
+  reauthRequired: boolean
+
+  @ApiProperty({ type: [ErasureCentreDto] })
+  centres: ErasureCentreDto[]
+
+  @ApiProperty({ enum: LoginOutcomeEnum, enumName: 'LoginOutcome' })
+  loginAfterThisCentre: LoginOutcomeEnum
+
+  @ApiProperty({ enum: LoginOutcomeEnum, enumName: 'LoginOutcome' })
+  loginAfterEverywhere: LoginOutcomeEnum
+}
+
+/** `DELETE /me/profile`, `DELETE /me/account`. */
+export class ErasureResultDto {
+  @ApiProperty()
+  loginRemoved: boolean
+
+  @ApiProperty({ enum: LoginOutcomeEnum, enumName: 'LoginOutcome' })
+  loginOutcome: LoginOutcomeEnum
+
+  /** The profiles are gone or going, and the login's removal is finishing in the background (design §2.4). */
+  @ApiProperty()
+  pending: boolean
 }

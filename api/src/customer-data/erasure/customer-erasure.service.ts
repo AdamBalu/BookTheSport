@@ -6,6 +6,7 @@ import { DocumentService } from '../../documents/document.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
+import { AccountErasureService } from './account-erasure.service'
 import { AnonymiseCustomerDto, AnonymisedCustomerDto, CustomerErasurePreviewDto } from './erasure.dto'
 import { ErasureMapper } from './erasure.mapper'
 import { ProfileErasureService } from './profile-erasure.service'
@@ -20,6 +21,7 @@ export class CustomerErasureService {
     private readonly documents: DocumentService,
     private readonly centres: CentreContextStore,
     private readonly mapper: ErasureMapper,
+    private readonly logins: AccountErasureService,
   ) {}
 
   @Transactional()
@@ -27,21 +29,29 @@ export class CustomerErasureService {
     return this.mapper.mapCustomerPreviewToDto(await this.erasure.preview(this.txHost.tx, customerId, new Date()))
   }
 
-  /** One tenant step, then the bytes outside it (design §4.1, ADR-0021). A retry answers the first one's instant. */
+  /**
+   * One tenant step, then outside it the bytes and the login rule (design §2.3 step 6, ADR-0021). A retry answers the first
+   * one's instant. The answer says nothing about the login (XC-3), so the rule's failure is logged and never answered.
+   */
   async anonymise(customerId: string, body: AnonymiseCustomerDto): Promise<AnonymisedCustomerDto> {
     const centre = this.centres.get()
     if (!centre) throw new Error('An erasure needs a resolved centre (CentreScope required).')
     const mode = { kind: 'staff', acceptDebt: body.acceptDebt } as const
-    const { anonymisedAt, storageKeys } = await this.tenantDb.run(centre.id, async (tx) => {
+    const { anonymisedAt, storageKeys, accountId } = await this.tenantDb.run(centre.id, async (tx) => {
       const erased = await this.erasure.erase(tx, customerId, mode, new Date())
       const profile = await tx.customerProfile.findUniqueOrThrow({
         where: { id: customerId },
         select: { anonymisedAt: true },
       })
       if (profile.anonymisedAt === null) throw new Error('An erased profile has no anonymisedAt.')
-      return { anonymisedAt: profile.anonymisedAt, storageKeys: erased?.storageKeys ?? [] }
+      return {
+        anonymisedAt: profile.anonymisedAt,
+        storageKeys: erased?.storageKeys ?? [],
+        accountId: erased?.accountId,
+      }
     })
     await this.documents.removeFiles(storageKeys)
+    if (accountId) await this.logins.afterProfileErasedOrLog((fn) => this.tenantDb.run(centre.id, fn), accountId)
     return { anonymisedAt }
   }
 }

@@ -111,22 +111,20 @@ const rowsOf = async (db: ExtendedPrismaClient, table: string, centreId: string)
   return rows.map((row) => row.row)
 }
 
-/**
- * The account mirror is not the profile's: it holds the person until the login's own rule removes it (T4, design §2.4), so
- * the scan of a profile's erasure leaves it out by name. Any other table is scanned.
- */
-const NOT_THE_PROFILES = 'identity_user_account'
+/** The mirror's table: a login kept for another centre is the one row the scan may skip (design §2.4). */
+const ACCOUNT_MIRROR = 'identity_user_account'
 
 /** Each needle found in a table as `<table>: <needle>`, among the rows of `centreId` and the global ones. */
 export async function scanForCanaries(
   db: ExtendedPrismaClient,
   centreId: string,
   needles: readonly string[],
+  { keptAccountId }: { keptAccountId?: string } = {},
 ): Promise<string[]> {
-  const tables = (await allTables(db)).filter((table) => table !== NOT_THE_PROFILES)
   const hits = new Set<string>()
-  for (const table of tables) {
+  for (const table of await allTables(db)) {
     for (const row of await rowsOf(db, table, centreId)) {
+      if (table === ACCOUNT_MIRROR && (JSON.parse(row) as { id: string }).id === keptAccountId) continue
       const folded = fold(row)
       for (const needle of needles) if (folded.includes(fold(needle))) hits.add(`${table}: ${needle}`)
     }

@@ -36,7 +36,8 @@ export class StaffRoleReconcileTask {
   async run(): Promise<void> {
     const accounts = await this.platformDb.run((tx) =>
       tx.userAccount.findMany({
-        where: { staffMemberships: { some: {} } },
+        // An account in erasure has no user to reconcile: Keycloak would answer for a deleted user on every run.
+        where: { staffMemberships: { some: {} }, erasureRequestedAt: null },
         select: { keycloakSubject: true },
         orderBy: { keycloakSubject: 'asc' },
       }),

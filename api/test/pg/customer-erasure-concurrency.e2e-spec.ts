@@ -1,15 +1,18 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKING_PATH, BOOKINGS_PATH, WATCHES_PATH } from '../../src/booking/config'
+import { ME_TAG, PROFILE_PATH } from '../../src/customer/config'
 import { ANONYMISE_PATH } from '../../src/customer-data/config'
 import { MERGE_PATH, NOTES_PATH } from '../../src/customer-desk/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { deskProfile } from '../customer-desk/card-fixtures'
 import { customerUrl } from '../customer-desk/desk-fixtures'
+import { keycloakAdminFake } from '../mocks/keycloak-admin.mock'
 import { readPgSmokeRun } from '../pg-db'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
@@ -286,6 +289,44 @@ describe('Customer erasure concurrency on real PostgreSQL (§6)', () => {
           SELECT count(*)::int AS n FROM customer_note WHERE customer_profile_id = ${profileId}::uuid`,
       )
       expect(row?.n).toBe(0)
+    })
+  })
+
+  // Review Focus 3, at once rather than in a row: whichever waits on the account's row finds the request and joins it.
+  it('two presses of "Smazat" together: both answer, one entry, and the login goes once', async () => {
+    const subject = randomUUID()
+    const email = `dvakrat.${subject}@example.cz`
+    keycloakAdminFake.addUser({ id: subject, email, emailVerified: true })
+    const token = getAuthHeader('test-customer', { subject, email })
+    await api()
+      .post(centreUrl('jih', `/${ME_TAG}/${PROFILE_PATH}`))
+      .set(token)
+      .send({
+        firstName: 'Dvakrát',
+        lastName: 'Klikající',
+        phone: null,
+        language: 'cs',
+        acceptTerms: true,
+        marketingConsent: false,
+      })
+      .expect(201)
+    const { id: accountId } = await db.userAccount.findUniqueOrThrow({ where: { keycloakSubject: subject } })
+    const { id: profileId } = await onJih((tx) =>
+      tx.customerProfile.findFirstOrThrow({ where: { centreId: JIH, userAccountId: accountId } }),
+    )
+    const press = () =>
+      answer(
+        api()
+          .delete(centreUrl('jih', `/${ME_TAG}/${PROFILE_PATH}`))
+          .set(token),
+      )
+    const answers = await Promise.all([press(), press()])
+    expect(answers.map(({ status }) => status)).toEqual([200, 200])
+    expect(await erasureEntries(profileId)).toBe(1)
+    expect(keycloakAdminFake.users.has(subject)).toBe(false)
+    expect(await db.userAccount.findUniqueOrThrow({ where: { id: accountId } })).toMatchObject({
+      email: `deleted+${accountId}@invalid`,
+      erasedAt: expect.any(Date) as Date,
     })
   })
 })

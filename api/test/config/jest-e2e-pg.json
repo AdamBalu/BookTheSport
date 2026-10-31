@@ -8,7 +8,7 @@
     "/common/unique-violation\\.e2e-spec\\.ts$",
     "/platform/(centres|snapshots)\\.e2e-spec\\.ts$",
     "/customer/walk-in\\.e2e-spec\\.ts$",
-    "/customer-data/erasure-(canary|rules)\\.e2e-spec\\.ts$",
+    "/customer-data/(account-erasure|erasure-canary|erasure-rules)\\.e2e-spec\\.ts$",
     "/identity/account-erasure-functions\\.e2e-spec\\.ts$",
     "/catalogue/(activities|add-ons|catalogue-constraints|opening-schedules|opening-exceptions|resource-closures)\\.e2e-spec\\.ts$",
     "/tenancy/tenancy-invariants\\.e2e-spec\\.ts$",

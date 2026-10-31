@@ -24,7 +24,7 @@ import {
   SURVIVOR,
 } from './erasure-fixtures'
 
-/** Tables §2.1 maps but this fixture has no row in: not reachable from a profile, or the login's own (T4). */
+/** Tables §2.1 maps but this fixture has no row in: not reachable from a profile, or the login's own. */
 const NOT_FILLED = ['centre_support_grant', 'identity_user_account', 'identity_staff_member']
 
 /**
@@ -80,7 +80,8 @@ describe('Erasure canary scan', () => {
   })
 
   it('finds no canary in any table after the erasure', async () => {
-    expect(await scanForCanaries(db, JIH, needles)).toEqual([])
+    // The login stays for Sever (design §2.4), so its own mirror row is the one row left out.
+    expect(await scanForCanaries(db, JIH, needles, { keptAccountId: rich.accountId })).toEqual([])
   })
 
   it('applies each treatment of §2.1, soft-deleted rows included', async () => {
@@ -247,7 +248,7 @@ describe('Erasure canary scan', () => {
       await tx.checkInKiosk.updateMany({ data: { updatedBy: rich.accountId } })
       await tx.orderLine.updateMany({ where: { bookingId }, data: { label: CANARY.customerNumber } })
     })
-    const hits = await scanForCanaries(db, JIH, needles)
+    const hits = await scanForCanaries(db, JIH, needles, { keptAccountId: rich.accountId })
     expect([...new Set(hits.map((hit) => hit.slice(0, hit.indexOf(':'))))].sort()).toEqual(
       [
         'audit_log_entry',

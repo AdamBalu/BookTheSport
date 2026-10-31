@@ -104,6 +104,10 @@ const accountDisabled = () =>
     'The account with this e-mail address is disabled.',
   )
 
+/** A member whose login was deleted stays only for the history: nothing brings them back (design §2.4). */
+const accountBeingErased = () =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.ACCOUNT_ERASURE_PENDING, 'This account is being deleted.')
+
 const staffExists = () =>
   new AppException(
     HttpStatus.CONFLICT,
@@ -416,7 +420,11 @@ export class StaffService {
       ORDER BY id
       FOR UPDATE`
     const where = { centreId_id: { centreId, id: staffMemberId } }
-    const member = await this.txHost.tx.staffMember.findUniqueOrThrow({ where: { ...where, deletedAt: null } })
+    const { userAccount, ...member } = await this.txHost.tx.staffMember.findUniqueOrThrow({
+      where: { ...where, deletedAt: null },
+      include: { userAccount: { select: { erasureRequestedAt: true } } },
+    })
+    if (userAccount.erasureRequestedAt !== null) throw accountBeingErased()
     const acting = this.checkActingAdmin(locked, actor)
     this.checkAdminChange(locked, member.id, actor.staffMemberId, dto)
 
@@ -451,7 +459,7 @@ export class StaffService {
     const { firstName, lastName } = input.staff
     const userAccountId = isNew
       ? await this.userAccounts.syncIdentity(tx, { subject: user.id, email: user.email, firstName, lastName })
-      : ((await this.accountIdOf(tx, user.id)) ??
+      : ((await this.liveAccountIdOf(tx, user.id)) ??
         (await this.userAccounts.syncIdentity(tx, {
           subject: user.id,
           email: user.email,
@@ -624,6 +632,16 @@ export class StaffService {
     const { staff } = this.actors.get()
     if (!staff) throw new Error('Staff routes run only for active staff (Access.staff).')
     return staff
+  }
+
+  /** The account of a Keycloak user an invitation found; the sync would refuse one in erasure, so this does too. */
+  private async liveAccountIdOf(tx: Tx, subject: string): Promise<string | null> {
+    const account = await tx.userAccount.findUnique({
+      where: { keycloakSubject: subject },
+      select: { id: true, erasureRequestedAt: true },
+    })
+    if (account && account.erasureRequestedAt !== null) throw accountBeingErased()
+    return account?.id ?? null
   }
 
   private async accountIdOf(tx: Tx, subject: string): Promise<string | null> {

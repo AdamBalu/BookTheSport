@@ -151,6 +151,33 @@ export class KeycloakAdminService {
   }
 
   /**
+   * Whether the user holds `platform_admin` (through effective roles), or null only when Keycloak itself answers that it
+   * has no such user. Any other 404 answers 503: a caller may go on to delete the user on anything but true.
+   */
+  async findPlatformAdmin(userId: string): Promise<boolean | null> {
+    const response = await this.call<KeycloakRoleRepresentation[]>(
+      'findPlatformAdmin',
+      { method: 'get', url: `/users/${encodeURIComponent(userId)}/role-mappings/realm/composite` },
+      { accept: [NOT_FOUND] },
+    )
+    if (response.status !== NOT_FOUND) return response.data.some((role) => role.name === PLATFORM_ADMIN_ROLE)
+    if (isUserNotFoundBody(response.data)) return null
+    throw this.unavailable('findPlatformAdmin', 'status 404 without the user-not-found body')
+  }
+
+  /** Done also when Keycloak itself has no such user, so a retry is safe. Any other 404 or failure answers 503. */
+  async deleteUser(userId: string): Promise<void> {
+    const response = await this.call<unknown>(
+      'deleteUser',
+      { method: 'delete', url: `/users/${encodeURIComponent(userId)}` },
+      { accept: [NOT_FOUND] },
+    )
+    if (response.status === NOT_FOUND && !isUserNotFoundBody(response.data)) {
+      throw this.unavailable('deleteUser', 'status 404 without the user-not-found body')
+    }
+  }
+
+  /**
    * Grants the realm role `staff` unless the user already holds it. The role representation comes from the user's
    * available roles: `GET /roles/staff` needs `view-realm`, which the service account does not have (T1 probe).
    */

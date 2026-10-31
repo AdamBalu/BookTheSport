@@ -108,6 +108,15 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T2: a `CustomerErasure` entry has `oldValues: {}`, so it reads `CustomerErasure.changed` as the audit log's spec expects; `entityId` is the profile id, so the customer filter finds it (eaddaaa).
 - T2: `ErasureReapplyService` resolves a named duplicate to its survivor: the erasure took them together, and `erase` refuses a merged id.
 - T2: `CANARY`'s planted-leftover test and a mutation run both show the scan fails: dropping the soft-deleted notes and two `updated_by` clears from the steps gave `customer_note`, `benefit_card_use` and `sales_order_line` hits.
+- T4: `DELETE /me/profile` commits the request and the erasure in one tenant step. Its first statement is the sync, whose row lock on the account orders it against onboarding elsewhere; a refusal under the profile lock rolls the request back, so a blocked customer is never left signed out. Account lock before profile locks, the order a hold and a sync already take.
+- T4: `DELETE /me/account` preflights every centre, makes the request in its own step, then hands the rest to `resume`. A crash anywhere after that is the same path as the hourly task. `resume` erases with mode `everywhere`, not `resume`: a profile erased by the task needs its `CustomerErasure` entry, or a restore would bring it back (§2.8).
+- T4: a second press after the request answers 200 from the machine (and finishes it), not 409. After a per-centre delete with the login kept it answers 404 `PROFILE_NOT_FOUND`. `GET /me`, onboarding and the preview answer 409 in every state.
+- T4: all three self-service routes need a live profile at this centre, else 404. So `DELETE /me/account` at a centre where the caller has no profile answers 404, and a staff token with no profile gets §11.1's 404.
+- T4: the preview reads the platform role from the token, so it answers with Keycloak down. Only the delete asks the admin API.
+- T4: `KeycloakUserEraser.delete` re-reads the role itself, so the guard cannot be skipped by a caller; the realm's "never platform admins" deny policy is a second one. The probe confirmed `bookthesport-api-admin` may delete: `manage` on Users is enough, no realm change.
+- T4: the canary's exclusion of `identity_user_account` by name is gone. The scan now skips only the one row of a login kept for another centre (`keptAccountId`), and `account-erasure.e2e-spec.ts` scans with nothing skipped after the 24 h removal.
+- T4: orchestrator decision 6: `PATCH /staff/:id` on a member whose account is in erasure answers 409 `ACCOUNT_ERASURE_PENDING`, any field, not only reactivation. An invitation that finds an account in erasure answers the same.
+- T4: `accountErased` follows `erasureRequestedAt`, not the strip, so a member between request and strip already shows no e-mail or name.
 
 ### Deviations
 
@@ -126,6 +135,12 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T2: `PersonalDataInput` gains `language`, the centre's default, which the customer step writes (§2.2). §7.1 lists no such field.
 - T2: outside §11's list: `src/customer-data/erasure/customer-erasure.service.ts` (the controller's thin facade, holding the manual transaction), `src/customer-desk/card/*` (`anonymisedAt`), `src/booking/watches/watches.service.ts`, `src/booking/bookings/eligibility.service.ts`, `test/utils/notifications.utils.ts` (`workerHarness` takes a root module), `test/customer-data/erasure-outbox.e2e-spec.ts`.
 - T2: evidence on a throwaway database with seeded `test-customer-debt` (no Karel before T7, P2).
+- T4: the signed-in token for the evidence came from a scripted authorization-code + PKCE sign-in (the real Keycloak login form, `auth_time` present), not agent-browser. §11's `$ERASE` part waits for T7, so a fresh user with profiles at jih and sever stood in for it.
+- T4: `CustomerErasurePreviewDto` stays without `loginOutcome` and the staff answer without `ErasureResultDto` (T2, orchestrator decision 1). `ErasureCountsDto` is a new shared base of the two preview DTOs (jscpd).
+- T4: a body on `DELETE /me/*` answers 400 `VALIDATION_FAILED` through a small `NoBodyInterceptor`, because a `@Body()` DTO would put a body parameter into the generated clients.
+- T4: `resume` also holds an account with an active membership, which §2.4 does not name: an invitation could slip in between the request and the check. It logs `ACCOUNT_ERASURE_HELD` and deletes nothing.
+- T4: outside §11's list: `src/identity/user-account.service.ts` (`isErasurePending` exported), `src/staff/staff.service.ts` (decision 6), `src/customer-data/erasure/no-body.interceptor.ts`, `test/customer-data/erasure-{canary,fixtures}`, `test/pg/customer-erasure-concurrency.e2e-spec.ts`, `test/platform/staff-role-reconcile.e2e-spec.ts`, `test/staff/staff.e2e-spec.ts`, `test/config/jest-e2e-pg.json`.
+- T4: `StaffMemberDto.email` is nullable and `accountErased` required. T9 owns the web side.
 
 ### Tradeoffs
 
@@ -136,6 +151,10 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T2: clearing `updated_by` with `updateMany` also moves `updated_at` on those rows (Prisma's `@updatedAt`). No figure, status or `version` reads it; the figures spec compares every other column byte for byte.
 - T2: a `held` booking past its `holdExpiresAt` still blocks until the sweep writes it, as §2.3.1 says literally. The sweep runs every few minutes, and a booking row of an anonymised profile never stays live.
 - T2: until T4 lands, the staff route leaves the login alone: a customer anonymised at their only centre keeps a login with no profile.
+- T4: on the staff route and the job the login rule runs after the commit (§2.3 step 6). A crash in that gap leaves a login with no profile and nothing to resume it: the link is already null, and no state records it. Rare; the fix would be a new column.
+- T4: if Keycloak cannot answer the role check after a staff or job erasure, the rule makes the request anyway so the hourly task can finish. If that person is in fact a platform admin, the task never strips or deletes them, but `GET /me` answers 409 until an operator clears `erasure_requested_at`, and every run logs `ACCOUNT_ERASURE_HELD` to Sentry. `app_account_erasure` has no cancel step, and adding one needs a migration for a case this rare. Self-service and "everywhere" check first and answer 503, so they cannot reach this.
+- T4: a booking made between the "everywhere" preflight and its erasure is anonymised with the rest (§13.10: the request was accepted). The `request` step narrows the window but a hold does not sync, so it does not close it.
+- T4: the hourly task's failure reason logs the error's name only, because a Prisma message can carry values.
 
 ### Open questions
 
@@ -146,3 +165,5 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T2: T1's two questions are closed: the watch re-check is in, and `anonymisedAt` is on the card.
 - T2: a person who is also staff at the same centre keeps their account id on `audit_personal_data_access` and on staff work (§13.15). Staff work, not customer data; the canary fixture has no such person. For the lawyer's list if it matters.
 - T2 (orchestrator decision 7): a debt on an anonymised card is read-only in v1. Owner: payments: settling by order must still work on an anonymised profile.
+- T4: with `LOG_BODY_ENABLED=true` a request body is logged as sent, so `POST /me/profile` logs the name, and the test env has it on. Off in `.example.env`; not new here, and no T4 route takes a body. Owner: hosting: it must stay off in production.
+- T4: should the hourly task join the dev loop? P8 keeps it away from the live copy, and `notifications-loop.mjs` is what the live copy runs. It stays out for now; the line is in the report.

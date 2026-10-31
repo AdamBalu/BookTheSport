@@ -112,6 +112,10 @@ class KeycloakAdminFake {
   failSetupEmail = false
   /** Only `POST /users/{id}/logout` answers 500. */
   failLogout = false
+  /** Only `DELETE /users/{id}` answers 500, and the user stays. */
+  failUserDelete = false
+  /** `DELETE /users/{id}` deletes the user, then answers 500: the answer was lost. */
+  loseUserDeleteAnswer = false
   /** The users whose sessions the api ended, in order. */
   loggedOutUsers: string[] = []
   /** The next `createUser` finds the e-mail taken by a concurrent creation: the user appears, the answer is 409. */
@@ -150,6 +154,8 @@ class KeycloakAdminFake {
     this.realmMissing = false
     this.failSetupEmail = false
     this.failLogout = false
+    this.failUserDelete = false
+    this.loseUserDeleteAnswer = false
     this.loggedOutUsers = []
     this.raceCreate = false
     this.deletedCredentials = []
@@ -322,6 +328,22 @@ export const keycloakAdminHandlers = [
   http.get(
     `${ADMIN}/users/:id`,
     admin('GET /users/:id', (_request, id) => userOr404(id, (user) => HttpResponse.json(representation(user)))),
+  ),
+
+  http.delete(
+    `${ADMIN}/users/:id`,
+    admin('DELETE /users/:id', (_request, id) =>
+      userOr404(id, (user) => {
+        if (keycloakAdminFake.failUserDelete)
+          return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
+        keycloakAdminFake.users.delete(user.id)
+        if (keycloakAdminFake.loseUserDeleteAnswer) {
+          keycloakAdminFake.loseUserDeleteAnswer = false
+          return new HttpResponse(null, { status: HttpStatus.INTERNAL_SERVER_ERROR })
+        }
+        return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+      }),
+    ),
   ),
 
   http.get(

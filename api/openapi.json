@@ -5435,6 +5435,75 @@
         "tags": [
           "me"
         ]
+      },
+      "delete": {
+        "operationId": "MeErasure_deleteProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
       }
     },
     "/me/consents/marketing": {
@@ -6598,6 +6667,118 @@
             }
           },
           "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      }
+    },
+    "/me/erasure-preview": {
+      "get": {
+        "operationId": "MeErasure_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasurePreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customer-data"
+        ]
+      }
+    },
+    "/me/account": {
+      "delete": {
+        "operationId": "MeErasure_deleteAccount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "",
             "content": {
               "application/json": {
@@ -19332,6 +19513,117 @@
           "look"
         ]
       },
+      "ErasureBlocker": {
+        "type": "string",
+        "enum": [
+          "upcoming_booking",
+          "debt"
+        ]
+      },
+      "ErasureCentreDto": {
+        "type": "object",
+        "properties": {
+          "upcomingBookings": {
+            "type": "integer"
+          },
+          "debtMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureBlocker"
+            }
+          },
+          "centreName": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "upcomingBookings",
+          "debtMinor",
+          "currency",
+          "blockers",
+          "centreName",
+          "current"
+        ]
+      },
+      "LoginOutcome": {
+        "type": "string",
+        "enum": [
+          "removed",
+          "kept_other_profiles",
+          "kept_staff",
+          "kept_platform_admin"
+        ]
+      },
+      "ErasurePreviewDto": {
+        "type": "object",
+        "properties": {
+          "reauthRequired": {
+            "type": "boolean"
+          },
+          "centres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureCentreDto"
+            }
+          },
+          "loginAfterThisCentre": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoginOutcome"
+              }
+            ]
+          },
+          "loginAfterEverywhere": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoginOutcome"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reauthRequired",
+          "centres",
+          "loginAfterThisCentre",
+          "loginAfterEverywhere"
+        ]
+      },
+      "ErasureResultDto": {
+        "type": "object",
+        "properties": {
+          "loginRemoved": {
+            "type": "boolean"
+          },
+          "loginOutcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoginOutcome"
+              }
+            ]
+          },
+          "pending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loginRemoved",
+          "loginOutcome",
+          "pending"
+        ]
+      },
       "CustomerExportDto": {
         "type": "object",
         "properties": {
@@ -19340,13 +19632,6 @@
             "format": "uuid"
           }
         }
-      },
-      "ErasureBlocker": {
-        "type": "string",
-        "enum": [
-          "upcoming_booking",
-          "debt"
-        ]
       },
       "CustomerErasurePreviewDto": {
         "type": "object",
@@ -21168,7 +21453,11 @@
             "nullable": true
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
+          },
+          "accountErased": {
+            "type": "boolean"
           },
           "role": {
             "allOf": [
@@ -21207,6 +21496,7 @@
           "firstName",
           "lastName",
           "email",
+          "accountErased",
           "role",
           "canRefund",
           "canExport",
