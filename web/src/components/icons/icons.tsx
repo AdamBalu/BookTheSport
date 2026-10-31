@@ -14,6 +14,13 @@ export const SearchIcon = createOutlineIcon(
   </>,
   'SearchIcon',
 )
+export const BenefitCardIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M3 10h18M7 15h4" />
+  </>,
+  'BenefitCardIcon',
+)
 export const CalendarIcon = createOutlineIcon(
   <>
     <rect x="4" y="5" width="16" height="16" rx="3" />

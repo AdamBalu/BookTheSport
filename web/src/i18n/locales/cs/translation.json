@@ -13,6 +13,7 @@
     "openingHours": "Otevírací doba",
     "customerGroups": "Skupiny zákazníků",
     "bookingRules": "Pravidla rezervací",
+    "benefitCards": "Benefitní karty",
     "priceLists": "Ceníky",
     "myBookings": "Moje rezervace",
     "myBookingsTab": "Moje",
@@ -204,6 +205,9 @@
     }
   },
   "errors": {
+    "BENEFIT_PROVIDER_NAME_TAKEN": "Tento název už v centru používáte.",
+    "BENEFIT_PROVIDER_LIMIT_REACHED": "Centrum může mít nejvýš 20 poskytovatelů.",
+    "BENEFIT_NEEDS_CHECK_IN": "Benefitní karty potřebují check-in. Nejdřív je vypněte, nebo dořešte karty k ověření.",
     "KIOSK_LIMIT_REACHED": "Spárovat lze nejvýš 10 tabletů. Nejdřív některý odpojte v Pravidlech rezervací.",
     "SELF_CHECK_IN_OFF": "Samoobslužný check-in je v tomto centru vypnutý.",
     "SELF_CHECK_IN_NEEDS_DESK": "Zastavte se prosím na recepci.",
@@ -1400,15 +1404,62 @@
       "storageFailed": "Tento prohlížeč si spárování nemůže uložit. Zkontrolujte jeho nastavení a zkuste to znovu."
     }
   },
+  "benefitCards": {
+    "title": "Benefitní karty",
+    "caption": "Smlouvu s poskytovatelem má centrum, ne systém",
+    "loadError": "Poskytovatele se nepodařilo načíst",
+    "provider": {
+      "accept": "Přijímáme",
+      "acceptLabel": "Přijímáme: {{name}}",
+      "name": "Název",
+      "mark": "Značka v kalendáři",
+      "needsCheckIn": "Benefitní karty potřebují zapnutý check-in."
+    },
+    "coverage": {
+      "title": "Kolik hry pokryje jedna karta",
+      "label": "{{activity}}: minut na kartu",
+      "minutes": "{{count}} min",
+      "none": "nepokryto",
+      "invalid": "Zadejte 1 až 480 minut."
+    },
+    "add": {
+      "title": "Přidat poskytovatele",
+      "submit": "Přidat",
+      "namePlaceholder": "např. Studentská potvrzení",
+      "markPlaceholder": "např. SP",
+      "markHint": "Nejvýš 3 znaky",
+      "startsOff": "Poskytovatel se přidá vypnutý.",
+      "created": "Poskytovatel {{name}} je přidaný."
+    },
+    "report": {
+      "title": "Měsíční přehled návštěv",
+      "month": "Měsíc",
+      "csv": "Stáhnout CSV",
+      "csvDone": "Staženo",
+      "provider": "Poskytovatel",
+      "visits": "Návštěv",
+      "cards": "Použitých karet",
+      "noShows": "Nedostavení",
+      "remainder": "K doplacení",
+      "providerOff": "Vypnuto",
+      "note": "{{month}} · Počítají se jen návštěvy potvrzené při check-inu · K doplacení je účtováno, ne vybráno",
+      "unresolved": "Neuzavřených návštěv: {{count}}",
+      "empty": "V tomto měsíci žádné návštěvy",
+      "loading": "Načítám přehled…",
+      "loadError": "Přehled se nepodařilo načíst",
+      "retry": "Zkusit znovu"
+    }
+  },
   "bookingRules": {
     "checkIn": {
       "title": "Check-in",
+      "offBlocked": "Benefitní karty potřebují check-in",
       "caption": "Kdy musí recepce příchod potvrdit. Ostatní rezervace se po skončení uzavřou samy.",
       "recommended": "doporučeno",
       "mode": {
         "when_needed": {
           "title": "Jen když je co řešit",
-          "caption": "Nezaplaceno nebo dluh, neověřený nebo propadlý student"
+          "caption": "Nezaplaceno nebo dluh, neověřený nebo propadlý student, karty k ověření"
         },
         "off": {
           "title": "Vypnuto",

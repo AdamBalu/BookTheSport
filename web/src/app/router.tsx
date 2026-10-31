@@ -8,6 +8,7 @@ import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
+import { BenefitCardsView } from 'src/features/benefit-cards/BenefitCardsView'
 import { BookingView } from 'src/features/booking/BookingView'
 import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
@@ -37,6 +38,7 @@ import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
+  ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_DETAILS_ROUTE,
@@ -225,6 +227,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <BookingRulesView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_BENEFIT_CARDS_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <BenefitCardsView />
               </RequireStaff>
             ),
           },

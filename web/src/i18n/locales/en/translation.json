@@ -13,6 +13,7 @@
     "openingHours": "Opening hours",
     "customerGroups": "Customer groups",
     "bookingRules": "Booking rules",
+    "benefitCards": "Benefit cards",
     "priceLists": "Price lists",
     "myBookings": "My bookings",
     "myBookingsTab": "Bookings",
@@ -202,6 +203,9 @@
     }
   },
   "errors": {
+    "BENEFIT_PROVIDER_NAME_TAKEN": "You already use this name at this centre.",
+    "BENEFIT_PROVIDER_LIMIT_REACHED": "A centre can have at most 20 providers.",
+    "BENEFIT_NEEDS_CHECK_IN": "Benefit cards need check-in. Turn them off first, or settle the cards waiting to be verified.",
     "KIOSK_LIMIT_REACHED": "At most 10 tablets can be paired. Disconnect one in Booking rules first.",
     "SELF_CHECK_IN_OFF": "Self check-in is turned off at this centre.",
     "SELF_CHECK_IN_NEEDS_DESK": "Please stop by the reception.",
@@ -1371,15 +1375,62 @@
       "storageFailed": "This browser cannot store the pairing. Check its settings and try again."
     }
   },
+  "benefitCards": {
+    "title": "Benefit cards",
+    "caption": "The contract with a provider is the centre's, not the system's",
+    "loadError": "The providers could not be loaded",
+    "provider": {
+      "accept": "We accept",
+      "acceptLabel": "We accept: {{name}}",
+      "name": "Name",
+      "mark": "Mark in the calendar",
+      "needsCheckIn": "Benefit cards need check-in turned on."
+    },
+    "coverage": {
+      "title": "How much play one card covers",
+      "label": "{{activity}}: minutes per card",
+      "minutes": "{{count}} min",
+      "none": "not covered",
+      "invalid": "Enter 1 to 480 minutes."
+    },
+    "add": {
+      "title": "Add a provider",
+      "submit": "Add",
+      "namePlaceholder": "e.g. Student confirmations",
+      "markPlaceholder": "e.g. SC",
+      "markHint": "At most 3 characters",
+      "startsOff": "The provider is added turned off.",
+      "created": "Provider {{name}} is added."
+    },
+    "report": {
+      "title": "Monthly visits report",
+      "month": "Month",
+      "csv": "Download CSV",
+      "csvDone": "Downloaded",
+      "provider": "Provider",
+      "visits": "Visits",
+      "cards": "Cards used",
+      "noShows": "No-shows",
+      "remainder": "Left to pay",
+      "providerOff": "Off",
+      "note": "{{month}} · Only visits confirmed at check-in count · Left to pay is what was billed, not collected",
+      "unresolved": "Unresolved visits: {{count}}",
+      "empty": "No visits in this month",
+      "loading": "Loading the report…",
+      "loadError": "The report could not be loaded",
+      "retry": "Try again"
+    }
+  },
   "bookingRules": {
     "checkIn": {
       "title": "Check-in",
+      "offBlocked": "Benefit cards need check-in",
       "caption": "When the reception has to confirm an arrival. Other bookings close by themselves once they end.",
       "recommended": "recommended",
       "mode": {
         "when_needed": {
           "title": "Only when there is something to settle",
-          "caption": "Unpaid or a debt, an unverified or expired student"
+          "caption": "Unpaid or a debt, an unverified or expired student, cards to verify"
         },
         "off": {
           "title": "Off",

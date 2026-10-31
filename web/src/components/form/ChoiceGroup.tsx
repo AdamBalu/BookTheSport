@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { Fragment, useId } from 'react'
 import { Typography } from '@mui/material'
 
 import { Grid2 } from 'src/components/Grid2'
@@ -10,7 +10,15 @@ import { Card, Check, HiddenInput } from './SelectableCard.styles'
 
 import type { ReactNode } from 'react'
 
-export type ChoiceOption = { value: string; title: ReactNode; caption: ReactNode; icon?: ReactNode; disabled?: boolean }
+export type ChoiceOption = {
+  value: string
+  title: ReactNode
+  caption: ReactNode
+  icon?: ReactNode
+  disabled?: boolean
+  // A line under the option's card: why it is disabled (G-B13).
+  note?: ReactNode
+}
 
 type ChoiceGroupProps = {
   name: string
@@ -43,29 +51,32 @@ export const ChoiceGroup = ({
 }: ChoiceGroupProps) => {
   const labelId = useId()
   const cards = options.map((option) => (
-    <Card key={option.value} flat={!raised}>
-      <HiddenInput
-        type="radio"
-        name={name}
-        value={option.value}
-        checked={value === option.value}
-        disabled={option.disabled}
-        onChange={() => {
-          onChange(option.value)
-        }}
-        onBlur={onBlur}
-      />
-      {option.icon}
-      <ChoiceText>
-        <Typography variant="subtitle1" component="span">
-          {option.title}
-        </Typography>
-        {option.caption !== null && <Typography variant="caption">{option.caption}</Typography>}
-      </ChoiceText>
-      <Check round aria-hidden>
-        <CheckIcon />
-      </Check>
-    </Card>
+    <Fragment key={option.value}>
+      <Card flat={!raised}>
+        <HiddenInput
+          type="radio"
+          name={name}
+          value={option.value}
+          checked={value === option.value}
+          disabled={option.disabled}
+          onChange={() => {
+            onChange(option.value)
+          }}
+          onBlur={onBlur}
+        />
+        {option.icon}
+        <ChoiceText>
+          <Typography variant="subtitle1" component="span">
+            {option.title}
+          </Typography>
+          {option.caption !== null && <Typography variant="caption">{option.caption}</Typography>}
+        </ChoiceText>
+        <Check round aria-hidden>
+          <CheckIcon />
+        </Check>
+      </Card>
+      {option.note}
+    </Fragment>
   ))
   return (
     <Field role="radiogroup" aria-labelledby={labelId}>

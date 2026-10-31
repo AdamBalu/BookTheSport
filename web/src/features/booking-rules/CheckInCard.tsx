@@ -1,14 +1,18 @@
 import { useRef } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
+import { useQueryClient } from '@tanstack/react-query'
 
+import { getBookingRulesGetQueryKey } from 'src/api/endpoints/booking-rules/booking-rules'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { SectionCard } from 'src/components/SectionCard'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
+import { apiErrorCode } from 'src/utils/apiError'
 
 import { RecommendedBadge, RuleRow } from './BookingRulesView.styles'
 import { KioskList } from './KioskList'
@@ -27,19 +31,33 @@ const applyCheckIn = (form: RulesForm, change: (mode: CheckInMode, selfCheckIn: 
     return { ...state, body: { ...state.body, checkIn: { mode, selfCheckIn } } }
   })
 
-type CheckInCardProps = { form: RulesForm; kiosks: readonly KioskDto[] }
+type CheckInCardProps = { form: RulesForm; kiosks: readonly KioskDto[]; offBlocked: boolean }
 
 // "Check-in" (CHK-0, G-K20, AS1): the mode and the toggle each save when they change, their statuses at the end of their
 // rows. The api refuses self check-in under "Vypnuto", so that mode turns it off; the tablets stay paired either way.
-export const CheckInCard = ({ form, kiosks }: CheckInCardProps) => {
+// Benefit cards need check-in (G-B13): "Vypnuto" is disabled, and when another session got there first the save is
+// refused, the toast says why and the card returns to what is saved.
+export const CheckInCard = ({ form, kiosks, offBlocked }: CheckInCardProps) => {
   const { t } = useTranslation()
+  const { enqueueSnackbar } = useSnackbar()
+  const queryClient = useQueryClient()
   const { control, setValue } = form.methods
   const titleRef = useRef<HTMLHeadingElement>(null)
   const toggleRef = useRef<HTMLInputElement>(null)
   const saved = form.saver.saved().body.checkIn
   const modeSave = useFieldAutosave<CheckInMode>({
     initial: saved.mode,
-    save: (mode) => applyCheckIn(form, (_, selfCheckIn) => [mode, mode !== 'off' && selfCheckIn]),
+    save: (mode) =>
+      applyCheckIn(form, (_, selfCheckIn) => [mode, mode !== 'off' && selfCheckIn]).catch((error: unknown) => {
+        if (apiErrorCode(error) === 'BENEFIT_NEEDS_CHECK_IN') {
+          const current = form.saver.saved().body.checkIn
+          setValue('checkInMode', current.mode)
+          setValue('selfCheckIn', current.selfCheckIn)
+          enqueueSnackbar(t('errors.BENEFIT_NEEDS_CHECK_IN'), { variant: 'error' })
+          void queryClient.invalidateQueries({ queryKey: getBookingRulesGetQueryKey() })
+        }
+        throw error
+      }),
     describe: form.saver.describe,
   })
   const toggleSave = useFieldAutosave<boolean>({
@@ -96,6 +114,12 @@ export const CheckInCard = ({ form, kiosks }: CheckInCardProps) => {
                 </>
               ),
               caption: t(`bookingRules.checkIn.mode.${mode}.caption`),
+              disabled: mode === 'off' && offBlocked,
+              note: mode === 'off' && offBlocked && (
+                <Typography variant="caption" component="p">
+                  {t('bookingRules.checkIn.offBlocked')}
+                </Typography>
+              ),
             }))}
           />
         )}

@@ -477,7 +477,9 @@ describe('BookingRulesView', () => {
 
       expect(mode(/Only when there is something to settle/)).toBeChecked()
       expect(card('Check-in').getByText('recommended')).toBeInTheDocument()
-      expect(card('Check-in').getByText('Unpaid or a debt, an unverified or expired student')).toBeInTheDocument()
+      expect(
+        card('Check-in').getByText('Unpaid or a debt, an unverified or expired student, cards to verify'),
+      ).toBeInTheDocument()
       expect(card('Check-in').getByText('Attendance of every booking')).toBeInTheDocument()
       expect(card('Check-in').queryByText(/MultiSport|turnstile/i)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument()
@@ -509,6 +511,50 @@ describe('BookingRulesView', () => {
       expect(store.saved[0]?.checkIn).toEqual({ mode: 'when_needed', selfCheckIn: true })
       expect(card('Check-in').getByText('Paired tablets')).toBeInTheDocument()
       expect(card('Check-in').getByText('No paired tablet. Pair one on the tablet in Check-in.')).toBeInTheDocument()
+    })
+
+    it('disables "Off" with its reason while benefit cards need check-in', async () => {
+      const { user, store } = renderRules(withCheckIn({ mode: 'when_needed', offBlockedByBenefit: true }))
+      await page()
+
+      expect(mode(/^Off/)).toBeDisabled()
+      expect(card('Check-in').getByText('Benefit cards need check-in')).toBeInTheDocument()
+      await user.click(mode(/^Everyone/))
+      await waitFor(() => {
+        expect(store.saved).toHaveLength(1)
+      })
+      expect(store.saved[0]?.checkIn?.mode).toBe('everyone')
+    })
+
+    it('leaves "Off" enabled without the reason when nothing needs check-in', async () => {
+      renderRules(withCheckIn({ mode: 'when_needed', offBlockedByBenefit: false }))
+      await page()
+
+      expect(mode(/^Off/)).toBeEnabled()
+      expect(card('Check-in').queryByText('Benefit cards need check-in')).not.toBeInTheDocument()
+    })
+
+    it('returns to the saved mode with a toast when another session turned a provider on first', async () => {
+      const store = withCheckIn({ mode: 'when_needed', selfCheckIn: true })
+      const { user } = renderRules(store)
+      await page()
+      store.state.failNext = { status: 409, code: 'BENEFIT_NEEDS_CHECK_IN' }
+      store.state.rules = {
+        ...store.state.rules,
+        checkIn: { ...store.state.rules.checkIn, offBlockedByBenefit: true },
+      }
+
+      await user.click(mode(/^Off/))
+
+      expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent(
+        'Benefit cards need check-in. Turn them off first, or settle the cards waiting to be verified.',
+      )
+      expect(mode(/Only when there is something to settle/)).toBeChecked()
+      expect(selfCheckIn()).toBeChecked()
+      await waitFor(() => {
+        expect(mode(/^Off/)).toBeDisabled()
+      })
+      expect(card('Check-in').getByText('Benefit cards need check-in')).toBeInTheDocument()
     })
 
     it('"Off" turns self check-in off with it, disables the toggle and keeps the tablets', async () => {

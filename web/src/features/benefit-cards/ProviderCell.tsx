@@ -1,0 +1,88 @@
+import { useRef, useState } from 'react'
+
+import { CellInput } from 'src/components/CellInput'
+import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
+import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
+import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
+
+import { RefusedValue } from './refusedValue'
+
+import type { KeyboardEvent } from 'react'
+import type { FieldSaveError } from 'src/components/fieldSave/fieldSave'
+import type { ZodType } from 'zod'
+
+type ProviderCellProps<V> = {
+  label: string
+  initial: string
+  schema: ZodType<V, string>
+  // The text a valid value reads as once committed ("30" becomes "30 min").
+  format: (value: V) => string
+  save: (value: V) => Promise<unknown>
+  describe: (error: unknown) => FieldSaveError
+  cell?: typeof CellInput
+  placeholder?: string
+}
+
+// One cell of a provider's card that saves on its own (D5): on blur or Enter, with its status after it. A value the
+// client or the api refuses stays in the cell with the error ring; the X's tooltip has the reason and returns to it.
+export const ProviderCell = <V,>({
+  label,
+  initial,
+  schema,
+  format,
+  save,
+  describe,
+  cell: Cell = CellInput,
+  placeholder,
+}: ProviderCellProps<V>) => {
+  const [text, setText] = useState(initial)
+  const input = useRef<HTMLInputElement>(null)
+  const autosave = useFieldAutosave<string>({
+    initial,
+    save: (committed) => {
+      const parsed = schema.safeParse(committed)
+      return parsed.success ? save(parsed.data) : Promise.reject(new RefusedValue(parsed.error.issues[0]?.message))
+    },
+    describe,
+  })
+  const commit = () => {
+    const parsed = schema.safeParse(text)
+    const next = parsed.success ? format(parsed.data) : text
+    setText(next)
+    autosave.commit(next)
+  }
+  const invalid = autosave.status.state === 'error' && autosave.status.error.action === 'fix'
+
+  return (
+    <>
+      <Cell
+        centered
+        fullWidth
+        inputRef={input}
+        value={text}
+        placeholder={placeholder}
+        error={invalid}
+        onChange={(event) => {
+          setText(event.target.value)
+        }}
+        onBlur={commit}
+        inputProps={{
+          'aria-label': label,
+          'aria-invalid': invalid,
+          autoComplete: 'off',
+          onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            event.currentTarget.blur()
+          },
+        }}
+      />
+      <FieldSaveStatus
+        status={autosave.status}
+        onAction={() => {
+          runFieldSaveAction(autosave.status, { retry: autosave.retry, fix: () => input.current?.focus() })
+        }}
+      />
+    </>
+  )
+}

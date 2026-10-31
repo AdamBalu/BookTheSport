@@ -76,7 +76,7 @@ export const BookingRulesForm = ({ rules, activityOptions, groupOptions }: Booki
             groupOptions={groupOptions}
             trustedProfileCount={rules.payLater.trustedProfileCount}
           />
-          <CheckInCard form={form} kiosks={rules.checkIn.kiosks} />
+          <CheckInCard form={form} kiosks={rules.checkIn.kiosks} offBlocked={rules.checkIn.offBlockedByBenefit} />
           <RefundTargetCard form={form} refundTargets={rules.cancellation.refundTargets} />
         </SectionColumn>
         <SectionColumn>

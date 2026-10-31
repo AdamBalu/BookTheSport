@@ -386,6 +386,8 @@ export const mockupTokens = {
     dialogWidth: 520,
     courtDialogWidth: 560,
   },
+  // The benefit-cards screen (screen-admin-benefit-cards): the name's and the minutes' .ad-rg columns, its add dialog.
+  benefitCards: { nameColumn: 240, valueColumn: 120, dialogWidth: 380 },
   // The field save status (screen-component-field-save): the slot after a control, its title-row height, the ring,
   // the 44 px target's bleed, the tooltip's width, how long the check stays and the ring's turn (× enter).
   fieldSave: {

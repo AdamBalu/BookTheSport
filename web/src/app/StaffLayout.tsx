@@ -8,6 +8,7 @@ import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
 import {
+  BenefitCardIcon,
   CalendarIcon,
   ClockIcon,
   CourtIcon,
@@ -28,6 +29,7 @@ import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
 import {
+  ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_ROUTE,
@@ -104,6 +106,10 @@ export const StaffLayout = () => {
             <SideNavLink to={ADMIN_BOOKING_RULES_ROUTE}>
               <ListIcon />
               {t('nav.bookingRules')}
+            </SideNavLink>
+            <SideNavLink to={ADMIN_BENEFIT_CARDS_ROUTE}>
+              <BenefitCardIcon />
+              {t('nav.benefitCards')}
             </SideNavLink>
             <SideNavLink to={ADMIN_LOOK_ROUTE}>
               <PaletteIcon />

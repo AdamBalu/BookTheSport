@@ -104,6 +104,10 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T3: `MyOrderDto.benefit` sums the bookings that still take place, as the order's totals do, so a cancelled court leaves it (Review Focus 2). Its `cardsUsed` stays null until every counted use is confirmed.
 - T3: `buildCoverageCourts` takes each court's `bookingId`: null from `POST /booking/price`, the booking at confirmation. `settledByOthersMinor` is 0 there, since nothing is settled before a booking exists.
 - T3: `BenefitUseMapper` and `coverageCourtOf(row, settledByOthersMinor)` live in `src/booking/bookings/` (`benefit-use.mapper.ts`, `coverage-courts.ts`), because `benefit-cards-public-surface` admits no mapper and the DTO is booking's. T4's reception and hover answers reuse both. For a confirmed use, a reader passes the settlement less the use's own `coveredMinor`, because `settledByBooking` already includes it.
+- T7 (P1): started after check-in T9, so the rules card's disabled "Vypnuto" ships in the same commit as the admin screen. D3 ("K doplacení"), D5 (per-field autosave, no subtitle) and D7 (activity sub-rows, the unresolved count) ship here.
+- T7: the report opens on the last finished month, as G-B2 draws it. A month with neither a visit nor a no-show is the empty line; the CSV is enabled only with a visit, since it has one row per visit and a no-show has none.
+- T7: under G-B13's refused save (`BENEFIT_NEEDS_CHECK_IN`), the toast is as drawn, the card returns to the saved mode and self check-in, and the rules are refetched, so "Vypnuto" turns disabled. The title's X stays as well, because every failed autosave keeps one.
+- T7: a coverage, name or mark value the client refuses goes through the field's save as a rejected value, so it gets G-B1's X with its reason and no request, instead of the rules page's inline message.
 
 ### Deviations
 
@@ -120,6 +124,12 @@ Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 �
 - T3: §5.2's `declare` does not take `lockShared` itself. `coverageToDeclare` takes it and then reads the coverage, right before `freeze`: a read before the lock could pass on a provider that turned off, with check-in off, in between (§2.6), and waiting for the lock while holding booking rows could deadlock against a `lock()` holder. `coverageOfOrder` gains `activityId`, because a provider's coverage is per activity; `declare` drops `providerId`, which `OrderCoverage` carries.
 - T3: the confirmation without cards keeps its early PAYMENT_METHOD_UNAVAILABLE. With cards the check comes after the fingerprint and `BENEFIT_COVERAGE_CHANGED`, because it depends on the recomputed remainder.
 - T3: §11's evidence ran against a throwaway database (`bookthesport_bc_t3`, migrated and seeded, dropped afterwards) with the real Keycloak, because T2's routes were not on main, so the coverage could be neither created nor restored through the api. It ran on 2026-11-11 instead of next Monday: the seed's bookings take Squash on next Monday at 10:00 on Kurt 1 and Kurt 5, so a hold there answers SLOT_TAKEN. T6's C1 and C2 rely on the seed's cancel-overlapping-first rule for those slots.
+- T7: the month dropdown always offers 24 months. §10's "down to the centre's first" has no source: no web-readable DTO carries the centre's start. An older month reads as the empty line.
+- T7: with 24 options `AppSelect` shows its search box (above 10 options), which G-B2's crop of 7 does not draw. The shared behaviour is kept.
+- T7: `ChoiceOption` gains an optional `note`, because G-B13 draws the reason between two option cards.
+- T7: every provider card has the card icon. The mockup draws a graduation cap on "Studentská potvrzení", but a provider is an open-ended row with no stored icon.
+- T7: the add dialog's mark has no `maxlength` attribute, because `FormTextField`'s `maxLength` draws a counter G-B1 does not have. Too long a mark gets the validation message.
+- T7: the evidence ran on a throwaway database (`bookthesport_bc_t7`, migrated and seeded, dropped afterwards) with hand-inserted uses on October's bookings, because T6's seed is not on main and the shared database has no visits. The shared database was not touched. §9's figures are therefore not checked here; the table was compared with the api's answer. Playwright replaced agent-browser, which hung.
 
 ### Tradeoffs
 
