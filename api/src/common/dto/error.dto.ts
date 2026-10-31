@@ -147,6 +147,15 @@ export enum ErrorCodeEnum {
   NO_SHOW_NOT_ALLOWED = 'NO_SHOW_NOT_ALLOWED',
   // details = [version]: the booking's current version, so the panel refreshes.
   BOOKING_CHANGED = 'BOOKING_CHANGED',
+  // check-in (design §4.2): the web adds their cs + en copy.
+  CHECK_IN_OFF = 'CHECK_IN_OFF',
+  // details = [reason, opensAt?]: off, too_early, already_checked_in, completed, not_active, or ended from the kiosk.
+  CHECK_IN_NOT_ALLOWED = 'CHECK_IN_NOT_ALLOWED',
+  // details = [reason]: not_checked_in or day_over.
+  CHECK_IN_UNDO_NOT_ALLOWED = 'CHECK_IN_UNDO_NOT_ALLOWED',
+  SELF_CHECK_IN_OFF = 'SELF_CHECK_IN_OFF',
+  SELF_CHECK_IN_NEEDS_DESK = 'SELF_CHECK_IN_NEEDS_DESK',
+  KIOSK_LIMIT_REACHED = 'KIOSK_LIMIT_REACHED',
 }
 
 export class ErrorDto {

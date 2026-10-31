@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-30 — reception-calendar
+Last updated: 2026-10-31 — check-in
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -87,8 +87,8 @@ erDiagram
     uuid id PK
     uuid centreId FK, UK
     int holdMinutes "default 15"
-    CheckInMode checkInMode "pending: check-in"
-    bool selfCheckInEnabled "pending: check-in"
+    CheckInMode checkInMode "default when_needed"
+    bool selfCheckInEnabled "never with off"
     int lateCancelLimitCount "0 = off"
     int lateCancelPeriodDays
     int lateCancelDepositMinor
@@ -406,6 +406,7 @@ erDiagram
   Booking ||--|{ BookingParticipant : "is attended by"
   Booking ||--o{ BookingEvent : "has history"
   Booking |o--o{ Attendance : records
+  CheckInKiosk |o--o{ Attendance : "self check-ins"
   Booking ||--o{ BenefitCardUse : "is paid with"
   BenefitProvider ||--o{ BenefitCoverage : covers
   BenefitProvider ||--o{ BenefitCardUse : "is used in"
@@ -477,12 +478,21 @@ erDiagram
   Attendance {
     uuid id PK
     uuid centreId FK
-    uuid personId FK
+    uuid personId FK "Person, diagram 1"
     uuid bookingId FK "nullable, P4 camp session"
-    uuid staffId FK "nullable"
-    date day "UK with person and booking"
+    uuid staffId FK "nullable; the desk member who checked in"
+    uuid kioskId FK "nullable; set for self_service only"
+    date day "UK with person and booking among live rows"
     CheckInMethod method
     timestamptz checkedInAt
+  }
+  CheckInKiosk {
+    uuid id PK
+    uuid centreId FK
+    uuid createdByStaffId FK "StaffMember, diagram 1"
+    string tokenHash "sha256 hex, UK per centre"
+    timestamptz lastUsedAt
+    timestamptz revokedAt "revoked, never deleted"
   }
   BenefitProvider {
     uuid id PK
@@ -904,7 +914,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | BookingParticipant | `booking_participant` | Join table of who attends: a booking × a person. Version 1 has one row (the booker's self person). | XC-25 |
 | BookingEvent | `booking_event` | Append-only history of status changes, released holds, moves, fee waivers and lifted limits, with who and when; `limitStrike` marks late cancellations and no-shows counted by BKG-7. | BKG-10, BKG-7, BKG-8, BKG-9 |
 | BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day or part of it (afternoon, evening); one live watch per profile, activity and day; dead once the day passes. | BKG-16 |
-| Attendance | `checkin_attendance` | Who came, per person per day, written by check-in (desk scan, manual, or self check-in). `bookingId` is nullable, ready for camp sessions. | CHK-0–3, XC-25 |
+| Attendance | `checkin_attendance` | Who came: one row per participant per booking and centre-local day, written by check-in (desk scan, desk without a code, or self check-in at a paired tablet). Soft-deleted when reception undoes a check-in the same day. `bookingId` is nullable, ready for camp sessions. | CHK-0–3, XC-25 |
+| CheckInKiosk | `checkin_kiosk` | An entrance tablet paired by staff for self check-in. Holds only the sha256 of its token; revoked by the centre admin, never deleted. | CHK-0 |
 | BenefitProvider | `benefit_provider` | A centre-enabled benefit-card scheme (MultiSport, student confirmations). | BEN-1 |
 | BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity, effective from a date. | BEN-1, XC-26 |
 | BenefitCardUse | `benefit_card_use` | Cards declared at booking and cards confirmed used at check-in, for one booking and provider. Drives the remainder payable and the monthly report (a query). | BEN-2–5 |
@@ -1003,7 +1014,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 4. **Every sale is an Order** with immutable lines (the PRC-7 snapshot) and due parts settled through the ledger, including credit top-ups and fees. Alternative: payments attached directly to bookings, with a jsonb price snapshot. Why: one checkout and settlement path, and instalments come for free (XC-25).
 5. **The BKG-13 debt is "an outstanding due part past its due time"**: a fee adds a line plus a due part due now, and a pay-later part falls due at the booking's end. Alternative: a separate Debt/Receivable entity. Why: no second source of truth for what is owed.
 6. **XC-26 pattern:** (a) what a customer holds copies its terms (pass allowances, membership horizon, group validUntil) or references an immutable version (cancellation policy, price list); (b) price lists and cancellation policies are immutable once used, and an edit creates a superseding row from an effective date; (c) in-use configuration gets `archivedAt` and FK `Restrict`, never a delete; (d) live centre settings are plain current values with old and new values audited. Alternative: generic valid_from/valid_to temporal versioning on every config table. Why: smaller, and it covers every case the spec names.
-7. **Delete semantics:** configuration is archived (not in `SOFT_DELETE_MODELS`, so FK reads keep resolving). `SOFT_DELETE_MODELS` is limited to CustomerNote, OpeningException, ResourceClosure (Choice 31) and BookingWatch. Customer deletion anonymises CustomerProfile and Person in place and keeps orders and billing documents. UserAccount is hard-deleted. Ledger, history and log tables are append-only. Alternative: soft-delete everything. Why: soft-deleted configuration would vanish from bookings that still reference it.
+7. **Delete semantics:** configuration is archived (not in `SOFT_DELETE_MODELS`, so FK reads keep resolving). `SOFT_DELETE_MODELS` is limited to CustomerNote, OpeningException, ResourceClosure (Choice 31), BookingWatch and Attendance (Choice 68). Customer deletion anonymises CustomerProfile and Person in place and keeps orders and billing documents. UserAccount is hard-deleted. Ledger, history and log tables are append-only. Alternative: soft-delete everything. Why: soft-deleted configuration would vanish from bookings that still reference it.
 8. **One `Product` table with a `kind`** (pass, membership, gift voucher) and CHECK-guarded kind columns. Pass services are Activities, with sauna as a non-bookable activity. Alternative: three product tables plus a separate Service entity. Why: one catalogue, one sale flow, fewer joins. The cost is nullable columns.
 9. **Membership free hours are issued as a Pass per period.** Alternative: a separate free-time allowance ledger. Why: one usage mechanism for "uses left".
 10. **Composite tenant foreign keys** `(centre_id, x_id) → (centre_id, id)` for every tenant-to-tenant reference. Alternative: plain FKs plus RLS. Why: Postgres FK checks bypass RLS, so a plain FK can silently link rows across centres. Consequence: optional composite FKs cannot use `SetNull`, so they use `Restrict`.
@@ -1064,6 +1075,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 63. **A move appends `reversal` lines and the next revision's lines** (`OrderLine.revision`). Alternative: edit the lines; a new order per move; a `reversesLineId` FK (impossible: `OrderLine` has an int key, Choice 41). Why: the confirmed price stays provable (PRC-7) and the current price is one filter.
 64. **A move re-plans the charge due part in place.** Alternative: append signed adjustment parts. Why: due parts stay non-negative, the pay-later due time follows the new end, and a settlement allocated to the part stays attached.
 65. **Desk bookings are confirmed at once** (`source desk`, `createdByStaffId`, no hold). Why: the staff member is present; holds exist to stop customers parking courts (XC-12).
+66. **Completion is written by a sweep from the mode and the desk reasons, not derived per read.** Alternative: an effective status computed by every reader, as for stale holds. Why: the reasons need money and membership reads that a list or a search cannot afford per row; a 5-minute lag only delays a label.
+67. **`checked_in` is final; `completed` is a presumption a no-show may overrule.** Alternative: complete checked-in bookings too; or a grace period before completion. Why: "who came" stays provable, and a forgotten no-show can still be marked the next day (calendar call 9).
+68. **Attendance is soft-deleted on undo**, with a partial unique among live rows. Why: who undid what stays visible (`updatedBy`), and a re-check-in writes a fresh row.
+69. **Self check-in uses paired device tokens** (`CheckInKiosk`), not a staff session on an unattended tablet or the customer's QR alone. Why: an unattended staff session exposes customer data; a QR-only public route would let anyone record attendance from home.
 
 ## Notes for implementation
 

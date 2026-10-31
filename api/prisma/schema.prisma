@@ -101,6 +101,8 @@ model Centre {
   duplicateDismissals  CustomerDuplicateDismissal[]
   personalDataAccesses PersonalDataAccess[]
   supportGrants        SupportGrant[]
+  attendances          Attendance[]
+  checkInKiosks        CheckInKiosk[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -419,6 +421,8 @@ model StaffMember {
   dismissals       CustomerDuplicateDismissal[]
   grantedGroups    CustomerGroupMembership[]
   supportGrants    SupportGrant[]
+  attendances      Attendance[]
+  pairedKiosks     CheckInKiosk[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -622,6 +626,7 @@ model Person {
   centre            Centre               @relation(fields: [centreId], references: [id], onDelete: Restrict)
   profile           CustomerProfile      @relation(fields: [centreId, customerProfileId], references: [centreId, id], onDelete: Restrict)
   participations    BookingParticipant[]
+  attendances       Attendance[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1218,6 +1223,22 @@ enum WatchPart {
   @@map("watch_part")
 }
 
+enum CheckInMode {
+  when_needed
+  off
+  everyone
+
+  @@map("check_in_mode")
+}
+
+enum CheckInMethod {
+  desk_scan
+  desk_manual
+  self_service
+
+  @@map("check_in_method")
+}
+
 enum OrderStatus {
   open
   settled
@@ -1277,15 +1298,18 @@ enum OutboxStatus {
 /// audited, never versioned (ADR-0006 (d)); later cards add their columns (ERD Choice 33). Created with every centre
 /// (`defaultBookingRows`). Hand-SQL CHECK centre_settings_ranges.
 model CentreSettings {
-  id                     String @id @default(uuid(7)) @db.Uuid
-  centreId               String @unique @map("centre_id") @db.Uuid
-  holdMinutes            Int    @default(15) @map("hold_minutes")
-  lateCancelLimitCount   Int    @default(0) @map("late_cancel_limit_count")
-  lateCancelPeriodDays   Int    @default(90) @map("late_cancel_period_days")
-  lateCancelDepositMinor Int    @default(0) @map("late_cancel_deposit_minor")
+  id                     String      @id @default(uuid(7)) @db.Uuid
+  centreId               String      @unique @map("centre_id") @db.Uuid
+  holdMinutes            Int         @default(15) @map("hold_minutes")
+  lateCancelLimitCount   Int         @default(0) @map("late_cancel_limit_count")
+  lateCancelPeriodDays   Int         @default(90) @map("late_cancel_period_days")
+  lateCancelDepositMinor Int         @default(0) @map("late_cancel_deposit_minor")
   /// §18.2: courts per selection and live held bookings per customer (1–8). Hand-SQL CHECK centre_settings_max_courts_range.
-  maxCourtsAtOnce        Int    @default(4) @map("max_courts_at_once")
-  centre                 Centre @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  maxCourtsAtOnce        Int         @default(4) @map("max_courts_at_once")
+  /// CHK-0: the centre's check-in mode and the entrance tablet. Hand-SQL CHECK centre_settings_self_check_in: never with off.
+  checkInMode            CheckInMode @default(when_needed) @map("check_in_mode")
+  selfCheckInEnabled     Boolean     @default(false) @map("self_check_in_enabled")
+  centre                 Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1475,6 +1499,7 @@ model Booking {
   participants         BookingParticipant[]
   events               BookingEvent[]
   orderLines           OrderLine[]
+  attendances          Attendance[]
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1487,6 +1512,8 @@ model Booking {
   @@index([centreId, resourceId, startsAt])
   @@index([centreId, bookerProfileId, startsAt])
   @@index([centreId, status, holdExpiresAt])
+  // The completion sweep and the arrivals list (check-in design §3.1).
+  @@index([centreId, status, endsAt])
   // The customer search's today and last-90-days bookings (customers design §3.2).
   @@index([centreId, startsAt], map: "booking_centre_starts")
   @@map("booking")
@@ -1565,6 +1592,61 @@ model BookingWatch {
   @@unique([centreId, id])
   @@index([centreId, activityId, date])
   @@map("booking_watch")
+}
+
+/// Tenant-scoped (ADR-0004), soft-deleted when reception undoes a check-in the same day (ERD Choice 68): who came, one
+/// row per participant per booking and centre-local day (CHK-0–3, XC-25). bookingId is nullable, ready for camp sessions.
+/// Hand-SQL partial unique checkin_attendance_one_live; CHECK checkin_attendance_actor.
+model Attendance {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  centreId    String        @map("centre_id") @db.Uuid
+  personId    String        @map("person_id") @db.Uuid
+  bookingId   String?       @map("booking_id") @db.Uuid
+  staffId     String?       @map("staff_id") @db.Uuid
+  kioskId     String?       @map("kiosk_id") @db.Uuid
+  day         DateTime      @db.Date
+  method      CheckInMethod
+  checkedInAt DateTime      @map("checked_in_at") @db.Timestamptz(3)
+  centre      Centre        @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  person      Person        @relation(fields: [centreId, personId], references: [centreId, id], onDelete: Restrict)
+  booking     Booking?      @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
+  staff       StaffMember?  @relation(fields: [centreId, staffId], references: [centreId, id], onDelete: Restrict)
+  kiosk       CheckInKiosk? @relation(fields: [centreId, kioskId], references: [centreId, id], onDelete: Restrict)
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@index([centreId, bookingId])
+  @@index([centreId, personId, day])
+  @@map("checkin_attendance")
+}
+
+/// Tenant-scoped (ADR-0004): an entrance tablet paired by staff for self check-in (CHK-0, ERD Choice 69). Holds only the
+/// sha256 of its token; revoked by the centre admin, never deleted. Hand-SQL CHECK checkin_kiosk_token_hash.
+model CheckInKiosk {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  centreId         String       @map("centre_id") @db.Uuid
+  tokenHash        String       @map("token_hash")
+  createdByStaffId String       @map("created_by_staff_id") @db.Uuid
+  lastUsedAt       DateTime?    @map("last_used_at") @db.Timestamptz(3)
+  revokedAt        DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  centre           Centre       @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  createdByStaff   StaffMember  @relation(fields: [centreId, createdByStaffId], references: [centreId, id], onDelete: Restrict)
+  attendances      Attendance[]
+
+  // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@unique([centreId, id])
+  @@unique([centreId, tokenHash])
+  @@map("checkin_kiosk")
 }
 
 /// Tenant-scoped (ADR-0004): an e-mail written in the same transaction as its cause, sent by the notifications worker

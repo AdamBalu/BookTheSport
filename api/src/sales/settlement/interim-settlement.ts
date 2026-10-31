@@ -95,6 +95,16 @@ export class InterimSettlement implements Settlement {
     return owed
   }
 
+  /** Only fee parts count as debt here, so a booking's own charge share is never in `owedPastDue`: nothing to subtract. */
+  async otherDebtMany(
+    tx: TenantTx,
+    items: readonly { bookingId: string; profileId: string }[],
+    now: Date,
+  ): Promise<Map<string, number>> {
+    const owed = await this.owedPastDueOf(tx, [...new Set(items.map((item) => item.profileId))], now)
+    return new Map(items.map((item) => [item.bookingId, owed.get(item.profileId) ?? 0]))
+  }
+
   /** `owedPastDue` per part: what `feesCovered` takes off an order covers its fee parts in `seq` order. */
   async outstandingPastDue(tx: TenantTx, profileId: string, now: Date): Promise<OutstandingDuePart[]> {
     const parts = await tx.orderDuePart.findMany({

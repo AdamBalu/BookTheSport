@@ -32,6 +32,16 @@ export interface Settlement {
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** `owedPastDue` for many profiles in a fixed number of reads (search hits, list rows); every id is a key. */
   owedPastDueOf(tx: TenantTx, profileIds: readonly string[], now: Date): Promise<Map<string, number>>
+  /**
+   * Per booking: what its booker owes past due on anything except this booking's own share (CHK-2 "debt", check-in
+   * design §7.2); every booking id is a key. Posting contract for the ledger binding: `owedPastDue(profile)` minus the
+   * booking's own outstanding share counted in it (§18.5 allocation), never below 0.
+   */
+  otherDebtMany(
+    tx: TenantTx,
+    items: readonly { bookingId: string; profileId: string }[],
+    now: Date,
+  ): Promise<Map<string, number>>
   /** The customer's credit balance (BKG-7 deposit). */
   creditBalance(tx: TenantTx, profileId: string): Promise<number>
   /**

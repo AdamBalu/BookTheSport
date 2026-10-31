@@ -1,0 +1,49 @@
+import { LocalDate } from '../../catalogue/availability/local-time'
+import { TenantTx } from '../../sales/settlement/settlement.port'
+
+/**
+ * Check-in design §7.1: what needs the desk comes from reason sources, one ordered array behind this token. v1 lists the
+ * payment and the document source; benefit-cards adds its own by importing its class file only (ADR-0038 pattern).
+ */
+export const CHECK_IN_REASON_SOURCES = Symbol('CHECK_IN_REASON_SOURCES')
+
+/** The booking facts every source needs, batched over the bookings evaluated. */
+interface CheckInSubject {
+  bookingId: string
+  orderId: string
+  bookerProfileId: string
+  activityId: string
+  date: LocalDate
+  startsAt: Date
+  endsAt: Date
+}
+
+/** A reason the booking needs the desk (§2.2). Flat, as `CheckInReasonDto` is; a kind fills only its own fields. */
+interface CheckInReason {
+  kind: 'unpaid' | 'debt' | 'document_expired' | 'document_unverified' | 'verify_benefit'
+  amountMinor: number | null
+  payLater: boolean | null
+  groupId: string | null
+  groupName: string | null
+  date: LocalDate | null
+}
+
+/** Shown on the result, needs nothing (STU-1 "no card needed"). */
+interface CheckInConfirmation {
+  kind: 'document_valid'
+  groupId: string
+  groupName: string
+  validUntil: LocalDate | null
+}
+
+interface CheckInFindings {
+  reasons: CheckInReason[]
+  confirmations: CheckInConfirmation[]
+}
+
+export interface CheckInReasonSource {
+  /** Stable name: 'payment', 'document'; later 'benefit'. */
+  readonly name: string
+  /** Reasons and confirmations per booking id, batched over the subjects. */
+  evaluate(tx: TenantTx, subjects: readonly CheckInSubject[], now: Date): Promise<Map<string, CheckInFindings>>
+}

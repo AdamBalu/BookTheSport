@@ -8730,7 +8730,13 @@
           "SUPPORT_GRANT_NOT_ACTIVE",
           "BOOKING_NOT_MOVABLE",
           "NO_SHOW_NOT_ALLOWED",
-          "BOOKING_CHANGED"
+          "BOOKING_CHANGED",
+          "CHECK_IN_OFF",
+          "CHECK_IN_NOT_ALLOWED",
+          "CHECK_IN_UNDO_NOT_ALLOWED",
+          "SELF_CHECK_IN_OFF",
+          "SELF_CHECK_IN_NEEDS_DESK",
+          "KIOSK_LIMIT_REACHED"
         ]
       },
       "ErrorDto": {

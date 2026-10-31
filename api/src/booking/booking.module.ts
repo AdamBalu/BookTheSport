@@ -23,6 +23,7 @@ import { CalendarMapper } from './calendar/calendar.mapper'
 import { CalendarService } from './calendar/calendar.service'
 import { CalendarStampService } from './calendar/calendar-stamp.service'
 import { CancellationService } from './cancellation/cancellation.service'
+import { CheckInReasonsModule } from './check-in/check-in-reasons.module'
 import { CustomerBookingsReader } from './customer-summary/customer-bookings.reader'
 import { BookingFeesService } from './desk/booking-fees.service'
 import { BookingHoverMapper } from './desk/booking-hover.mapper'
@@ -54,7 +55,16 @@ import { WatchesService } from './watches/watches.service'
  * reachable (depcruise `booking-public-surface`).
  */
 @Module({
-  imports: [AuditModule, AuthModule, CatalogueModule, CustomerModule, PricingModule, SalesModule, TenancyModule],
+  imports: [
+    AuditModule,
+    AuthModule,
+    CatalogueModule,
+    CheckInReasonsModule,
+    CustomerModule,
+    PricingModule,
+    SalesModule,
+    TenancyModule,
+  ],
   controllers: [
     BookingAvailabilityController,
     BookingsController,

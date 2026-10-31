@@ -22,6 +22,8 @@ const BOOKING_TABLES = [
   'booking_participant',
   'booking_watch',
   'centre_settings',
+  'checkin_attendance',
+  'checkin_kiosk',
   'notification_outbox',
   'sales_order',
   'sales_order_due_part',
@@ -45,7 +47,7 @@ type BookingOverrides = Partial<Prisma.BookingUncheckedCreateInput>
  * trigger and the append-only grants reject one violating write by name, as the test owner inside `app.centre_id`. The
  * test owner is a superuser (PGlite's, and the dev cluster's under test:e2e:pg), which bypasses even FORCE RLS, so its
  * reads filter `centreId` explicitly; `app.centre_id` is set the way a non-superuser owner (the seed's) needs it. The
- * eleven tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and the composite FKs are the tenancy
+ * thirteen tables isolate per centre for `bts_app`. The RLS shape, `(centre_id, id)` and the composite FKs are the tenancy
  * invariants spec's job; the default rules of a new centre are the platform spec's.
  */
 describe('Booking constraints (customer-booking)', () => {
@@ -108,6 +110,35 @@ describe('Booking constraints (customer-booking)', () => {
   }
 
   const { expectRejected, expectUniqueViolation, expectExclusion } = constraintAssertions(() => db, JIH)
+
+  const kioskHash = (): string => randomBytes(32).toString('hex')
+  /** A jih staff member's id, the actor of a desk check-in and of a pairing. */
+  const jihStaffId = async (tx: OwnerTx): Promise<string> =>
+    (await tx.staffMember.findFirstOrThrow({ where: { centreId: JIH }, select: { id: true } })).id
+  /** A live kiosk paired at jih. */
+  const kiosk = async (tx: OwnerTx, tokenHash = kioskHash()) =>
+    tx.checkInKiosk.create({
+      data: { centreId: JIH, tokenHash, createdByStaffId: await jihStaffId(tx) },
+      select: { id: true },
+    })
+  /** An attendance row of the test customer's self person, a desk check-in on 9 January 2041 unless overridden. */
+  const attendance = async (tx: OwnerTx, overrides: Partial<Prisma.AttendanceUncheckedCreateInput> = {}) => {
+    const person = await tx.person.findFirstOrThrow({
+      where: { centreId: JIH, customerProfileId: CUSTOMER, relation: 'self' },
+      select: { id: true },
+    })
+    return tx.attendance.create({
+      data: {
+        centreId: JIH,
+        personId: person.id,
+        day: at(9, 0),
+        method: 'desk_manual',
+        checkedInAt: at(9, 10),
+        ...overrides,
+      },
+      select: { id: true },
+    })
+  }
 
   describe('CHECK constraints', () => {
     it('booking_window: starts before it ends', async () => {
@@ -243,6 +274,60 @@ describe('Booking constraints (customer-booking)', () => {
       })
     })
 
+    it('checkin_attendance_actor: a self check-in names its kiosk and no staff; a desk check-in names no kiosk', async () => {
+      const actor = 'checkin_attendance_actor'
+      await expectRejected((tx) => attendance(tx, { method: 'self_service' }), actor)
+      await expectRejected(async (tx) => {
+        const { id: kioskId } = await kiosk(tx)
+        return attendance(tx, { method: 'self_service', kioskId, staffId: await jihStaffId(tx) })
+      }, actor)
+      await expectRejected(async (tx) => {
+        const { id: kioskId } = await kiosk(tx)
+        return attendance(tx, { method: 'desk_scan', kioskId })
+      }, actor)
+      await inJih(async (tx) => {
+        const { id: kioskId } = await kiosk(tx)
+        await attendance(tx, { method: 'self_service', kioskId })
+        await attendance(tx, { method: 'desk_scan', staffId: await jihStaffId(tx) })
+        await attendance(tx, { method: 'desk_manual' }) // seeded history: no staff
+      })
+    })
+
+    it('checkin_kiosk_token_hash: 64 lower-case hex characters, never the token itself', async () => {
+      const hash = 'checkin_kiosk_token_hash'
+      await expectRejected(
+        (tx) =>
+          kiosk(
+            tx,
+            kioskHash()
+              .toUpperCase()
+              .replace(/^[0-9]*/, 'A'),
+          ),
+        hash,
+      )
+      await expectRejected((tx) => kiosk(tx, kioskHash().slice(1)), hash)
+      await expectRejected((tx) => kiosk(tx, randomBytes(32).toString('base64url')), hash)
+      await inJih((tx) => kiosk(tx))
+    })
+
+    it('centre_settings_self_check_in: never self check-in with the mode off; a new row takes the defaults', async () => {
+      const update = (data: Prisma.CentreSettingsUpdateInput) => (tx: OwnerTx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data })
+      await expectRejected(update({ checkInMode: 'off', selfCheckInEnabled: true }), 'centre_settings_self_check_in')
+      const defaults = await inJih((tx) =>
+        tx.centreSettings.findUniqueOrThrow({
+          where: { centreId: JIH },
+          select: { checkInMode: true, selfCheckInEnabled: true },
+        }),
+      )
+      expect(defaults).toEqual({ checkInMode: 'when_needed', selfCheckInEnabled: false })
+      await inJih(async (tx) => {
+        await update({ checkInMode: 'off', selfCheckInEnabled: false })(tx)
+        await update({ checkInMode: 'everyone', selfCheckInEnabled: true })(tx)
+        await update({ checkInMode: 'when_needed', selfCheckInEnabled: false })(tx)
+      })
+    })
+
     it('sales_order_due_part_amount: never negative', async () => {
       const part = (amountMinor: number) => async (tx: OwnerTx) => {
         const { id: orderId } = await order(tx)
@@ -292,6 +377,34 @@ describe('Booking constraints (customer-booking)', () => {
       // The soft-delete extension filters reads: only the live watch is visible.
       const live = await inJih((tx) => tx.bookingWatch.findMany({ where: { customerProfileId: CUSTOMER } }))
       expect(live.map((w) => w.id)).toEqual([second.id])
+    })
+
+    it('checkin_attendance_one_live: one live row per person, booking and day; a new one after an undo', async () => {
+      const { id: bookingId } = await inJih((tx) => booking(tx, { startsAt: at(5, 10), endsAt: at(5, 11) }))
+      const write = (tx: OwnerTx) => attendance(tx, { bookingId, day: at(5, 0) })
+      const first = await inJih(write)
+      await expectUniqueViolation(write, ['centre_id', 'person_id', 'booking_id', 'day'], 'checkin_attendance_one_live')
+      await inJih((tx) => tx.attendance.softDelete({ centreId_id: { centreId: JIH, id: first.id } }))
+      const second = await inJih(write)
+      expect(second.id).not.toBe(first.id)
+      // The soft-delete extension filters reads: only the live row is visible.
+      const live = await inJih((tx) => tx.attendance.findMany({ where: { centreId: JIH, bookingId } }))
+      expect(live.map((row) => row.id)).toEqual([second.id])
+      // A camp session has no booking yet (XC-25): the index does not apply.
+      await inJih(async (tx) => {
+        await attendance(tx, { day: at(5, 0) })
+        await attendance(tx, { day: at(5, 0) })
+      })
+    })
+
+    it('checkin_kiosk_centre_id_token_hash_key: a token hash is unique per centre', async () => {
+      const tokenHash = kioskHash()
+      await inJih((tx) => kiosk(tx, tokenHash))
+      await expectUniqueViolation(
+        (tx) => kiosk(tx, tokenHash),
+        ['centre_id', 'token_hash'],
+        'checkin_kiosk_centre_id_token_hash_key',
+      )
     })
 
     it('booking_centre_id_qr_token_key: the QR token is unique per centre (ERD Choice 49)', async () => {
@@ -543,6 +656,21 @@ describe('Booking constraints (customer-booking)', () => {
             startsAt: at(14, 10),
             endsAt: at(14, 11),
             qrToken: token(),
+          },
+        })
+        const staff = await tx.staffMember.findFirstOrThrow({ where, select: { id: true } })
+        const person = await tx.person.findFirstOrThrow({
+          where: { ...where, customerProfileId: severProfile.id },
+          select: { id: true },
+        })
+        await tx.checkInKiosk.create({ data: { centreId: SEVER, tokenHash: kioskHash(), createdByStaffId: staff.id } })
+        await tx.attendance.create({
+          data: {
+            centreId: SEVER,
+            personId: person.id,
+            day: at(14, 0),
+            method: 'desk_manual',
+            checkedInAt: at(14, 10),
           },
         })
       })

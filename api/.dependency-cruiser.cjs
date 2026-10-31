@@ -212,13 +212,31 @@ module.exports = {
       to: { path: '^(?!src/(common/|pricing/engine/money))', dependencyTypesNot: ['core'] },
     },
     {
+      name: 'check-in-pure',
+      comment:
+        'check-in design §8: the check-in rules, the reason rules and the completion rule are pure: no Nest, no Prisma, no generated client, nothing outside src/common/ but the effective status, the reasons port and the catalogue availability types and local-time conversions.',
+      severity: 'error',
+      from: { path: '^src/booking/(check-in/(check-in-rules|reason-rules)|completion/completion-rule)\\.ts$' },
+      to: {
+        path: '^(src/(?!booking/(bookings/booking-status|check-in/check-in-reasons\\.port)\\.ts$|catalogue/availability/(availability\\.types|local-time)\\.ts$|common/)|generated|node_modules/@nestjs|node_modules/@prisma)',
+      },
+    },
+    {
+      name: 'kiosk-minimal-surface',
+      comment:
+        'check-in design §8: the kiosk reaches only what self check-in needs: never the desk, the calendar, my bookings, availability, the customer desk or pricing.',
+      severity: 'error',
+      from: { path: '^src/booking/kiosk/' },
+      to: { path: '^src/(booking/(desk|calendar|me|availability)/|customer-desk/|pricing/)' },
+    },
+    {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
+        'customer-booking design §8: outside src/booking/ only the module, the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task)|rules/default-booking-rules|calendar/booking-touch)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service)\\.ts$)',
       },
     },
     {

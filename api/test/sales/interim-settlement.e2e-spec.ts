@@ -1,6 +1,7 @@
+import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { reversalOf } from '../../src/sales/orders/orders.service'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
-import { lineOf, OrderFixtures, orderFixtures } from './order-fixtures'
+import { at, JIH, lineOf, OrderFixtures, orderFixtures } from './order-fixtures'
 
 /**
  * Reception-calendar T1 (design §7.1): the interim settlement counts a paid booking's price lines of revision 0 only,
@@ -54,6 +55,42 @@ describe('InterimSettlement revisions (reception-calendar T1)', () => {
       [down.bookingId, 30_000],
       [unpaid.bookingId, 0],
     ])
+  })
+
+  it('otherDebtMany equals owedPastDue per booking, excludes parts not yet due and keys every booking (check-in T1)', async () => {
+    const lines = (id: string) => [lineOf(id, 'court_time', 30_000)]
+    const fined = await f.confirmedBooking(12, 9, lines)
+    const sibling = await f.confirmedBooking(12, 11, lines)
+    await f.inJih((tx) =>
+      tx.orderDuePart.createMany({
+        data: [
+          { centreId: JIH, orderId: fined.orderId, seq: 2, purpose: 'fee', amountMinor: 15_000, dueAt: at(12, 10) },
+          { centreId: JIH, orderId: sibling.orderId, seq: 2, purpose: 'fee', amountMinor: 5_000, dueAt: at(20, 0) },
+        ],
+      }),
+    )
+    const now = at(13, 0)
+    const profile = PEOPLE_IDS.jihCustomer
+    const debtless = '00000000-0000-4000-8000-000000000001'
+    const { owed, others } = await f.inJih(async (tx) => ({
+      owed: await settlement.owedPastDue(tx, profile, now),
+      others: await settlement.otherDebtMany(
+        tx,
+        [
+          { bookingId: fined.bookingId, profileId: profile },
+          { bookingId: sibling.bookingId, profileId: profile },
+          { bookingId: debtless, profileId: PEOPLE_IDS.jihTrusted },
+        ],
+        now,
+      ),
+    }))
+    expect(owed).toBe(15_000)
+    expect([...others.entries()]).toEqual([
+      [fined.bookingId, 15_000],
+      [sibling.bookingId, 15_000],
+      [debtless, 0],
+    ])
+    expect(await f.inJih((tx) => settlement.otherDebtMany(tx, [], now))).toEqual(new Map())
   })
 
   it('bookingMoved and bookingNoShow post nothing', async () => {
