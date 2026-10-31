@@ -1690,7 +1690,7 @@
       "sheetTitle": "Váš výběr · {{day}}",
       "pickPill": "Vyberte volný čas",
       "collapsedPill": "{{courts}} · zobrazit",
-      "hide": "Skrýt výběr"
+      "hide": "Sbalit"
     },
     "toast": {
       "notFree": "{{resource}} v {{time}} už volný není.",

@@ -579,16 +579,16 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     expect(await screen.findByText('Choose a free time')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: KURT2_1800 }))
     expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Hide selection' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Minimise' })).toBeInTheDocument()
     expect(screen.queryByText('Choose a free time')).not.toBeInTheDocument()
   })
 
   it('folds the floating summary to a pill and opens it again', async () => {
     desktop()
     renderPicker({ route: pickerPath(SQUASH_ID, undefined, { blocks: `${KURT(6)}~1110~30` }) })
-    await userEvent.click(await screen.findByRole('button', { name: 'Hide selection' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Minimise' }))
     await userEvent.click(await screen.findByRole('button', { name: /1 court · show/ }))
-    expect(await screen.findByRole('button', { name: 'Hide selection' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Minimise' })).toBeInTheDocument()
   })
 })
 

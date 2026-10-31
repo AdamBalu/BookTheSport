@@ -3,6 +3,7 @@ import { createOutlineIcon } from './createOutlineIcon'
 export const CheckIcon = createOutlineIcon(<path d="M5 12.5l4.5 4.5L19 7.5" />, 'CheckIcon')
 export const CloseIcon = createOutlineIcon(<path d="M6 6l12 12M18 6L6 18" />, 'CloseIcon')
 export const ChevronDownIcon = createOutlineIcon(<path d="M6 9l6 6 6-6" />, 'ChevronDownIcon')
+export const ChevronUpIcon = createOutlineIcon(<path d="M6 15l6-6 6 6" />, 'ChevronUpIcon')
 export const ChevronLeftIcon = createOutlineIcon(<path d="M15 6l-6 6 6 6" />, 'ChevronLeftIcon')
 export const ChevronRightIcon = createOutlineIcon(<path d="M9 6l6 6-6 6" />, 'ChevronRightIcon')
 export const ArrowRightIcon = createOutlineIcon(<path d="M5 12h14M13 6l6 6-6 6" />, 'ArrowRightIcon')

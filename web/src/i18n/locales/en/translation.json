@@ -1647,7 +1647,7 @@
       "sheetTitle": "Your selection · {{day}}",
       "pickPill": "Choose a free time",
       "collapsedPill": "{{courts}} · show",
-      "hide": "Hide selection"
+      "hide": "Minimise"
     },
     "toast": {
       "notFree": "{{resource}} is no longer free at {{time}}.",

@@ -3,7 +3,7 @@ import { Button, Typography } from '@mui/material'
 
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
 
-import { Dock, Figure, Grow, Hint } from './SelectionSummary.styles'
+import { BarEnd, Dock, Figure, Grow, Hint } from './SelectionSummary.styles'
 
 import type { PickedSelection } from './pickedSelection'
 import type { SummaryContent } from './useSummaryContent'
@@ -62,12 +62,18 @@ export const SelectionSummary = ({ picked, place, content }: SelectionSummaryPro
         {hint && !refusal ? <Hint>{hint}</Hint> : <Typography variant="caption">{caption}</Typography>}
         {refusal && <Hint role="alert">{refusal}</Hint>}
       </Grow>
-      {place === 'dock' && total && (
-        <Typography variant="h2" component="span">
-          <Figure>{total}</Figure>
-        </Typography>
+      {place === 'dock' ? (
+        <BarEnd>
+          {total && (
+            <Typography variant="h2" component="span">
+              <Figure>{total}</Figure>
+            </Typography>
+          )}
+          {action}
+        </BarEnd>
+      ) : (
+        action
       )}
-      {action}
     </Dock>
   )
 }

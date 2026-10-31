@@ -101,6 +101,21 @@ export const BarTotal = styled('div')({
   alignItems: 'flex-end',
 })
 
+// The bar's end: the total and a larger "Pokračovat", at the bottom right under the minimise button.
+export const BarEnd = styled('div')(({ theme }) => ({
+  flex: 'none',
+  alignSelf: 'flex-end',
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(8),
+  '& .MuiTypography-h2': { fontSize: px(calendar.floatTotal) },
+  '& button': {
+    height: px(calendar.floatActionHeight),
+    paddingInline: theme.spacing(14),
+    fontSize: px(calendar.floatActionFont),
+  },
+}))
+
 const barWidth = (theme: Theme) => `min(${px(calendar.floatWidth)}, calc(100vw - ${theme.spacing(layout.card * 2)}))`
 
 // owner 2026-10-31: from 1280 px the summary floats at the viewport's bottom centre; the pill and the bar centre in it.
@@ -143,15 +158,17 @@ export const FloatSpacer = styled('div')({ flex: '0 0 auto' })
 
 // The surface is the card here: the dock inside gives up its own, and its rise, or changing the courts would replay it.
 export const Expanded = styled('div')(({ theme }) => ({
+  position: 'relative',
   display: 'flex',
-  alignItems: 'center',
   width: barWidth(theme),
-  paddingRight: theme.spacing(2),
   ...enterAnimation(0),
   '& > section': {
     flex: 1,
     minWidth: 0,
-    paddingRight: theme.spacing(2),
+    // Room for the minimise button above "Pokračovat", so neither target covers the other.
+    minHeight: px(tokens.space.minTarget + calendar.floatActionHeight + tokens.space.cardPadding),
+    gap: theme.spacing(8),
+    padding: theme.spacing(layout.card, 12),
     borderRadius: 0,
     backgroundColor: 'transparent',
     boxShadow: 'none',
@@ -159,31 +176,39 @@ export const Expanded = styled('div')(({ theme }) => ({
   },
 }))
 
-// The panel's fold toggle: a 44 px chevron at the bar's end.
+// The surface clips, so a focus ring on a control that touches its edge goes inside.
+const insideRing = (theme: Theme) => ({
+  '&.Mui-focusVisible, &:focus-visible': {
+    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
+    outlineOffset: px(-space.focusRing),
+  },
+})
+
+// The card's minimise (owner 2026-10-31): a 44 px target in its top-right corner, a small minus with a smaller hover.
 export const HideButton = styled(ButtonBase)(({ theme }) => ({
-  flex: 'none',
+  position: 'absolute',
+  top: 0,
+  right: 0,
   width: tokens.space.minTarget,
   height: tokens.space.minTarget,
-  borderRadius: space.controlRadius,
   color: theme.vars.palette.text.secondary,
   ...pressable(),
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  '& svg': { fontSize: booking.tickIcon },
-  ...focusRing(theme),
+  '&::before': { content: '""', position: 'absolute', inset: theme.spacing(4), borderRadius: space.controlRadius },
+  '&:hover::before': { backgroundColor: theme.vars.palette.accentTint },
+  '& svg': { position: 'relative', fontSize: booking.tickIcon },
+  ...insideRing(theme),
 }))
 
 export const PillButton = styled(ButtonBase)(({ theme }) => ({
+  gap: theme.spacing(3),
   minHeight: tokens.space.minTarget,
   padding: theme.spacing(0, 8),
   ...theme.typography.subtitle1,
   color: theme.vars.palette.accentInk,
   ...pressable(),
   '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  // It fills the surface, which clips: the ring goes inside.
-  '&.Mui-focusVisible, &:focus-visible': {
-    outline: `${px(space.focusRing)} solid ${theme.vars.palette.accentInk}`,
-    outlineOffset: px(-space.focusRing),
-  },
+  '& svg': { fontSize: booking.tickIcon },
+  ...insideRing(theme),
   ...enterAnimation(0),
 }))
 

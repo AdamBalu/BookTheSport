@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMediaQuery } from '@mui/material'
+import { Tooltip, useMediaQuery } from '@mui/material'
 
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
-import { ChevronDownIcon } from 'src/components/icons/icons'
+import { ChevronUpIcon, MinusIcon } from 'src/components/icons/icons'
 import { useElementSize } from 'src/components/useElementSize'
 
 import {
@@ -27,7 +27,7 @@ type FloatingSummaryProps = { children: ReactNode; count: number; selectionKey: 
 
 // The desktop's summary in both modes (owner 2026-10-31): after the picker in the DOM, fixed at the bottom centre, a
 // polite live region; "Vyberte volný čas" until something is chosen, then the wide, low bar. The page keeps room for it
-// under the content, so every cell can scroll clear of it. It folds to a pill with its toggle; in the calendar on a
+// under the content, so every cell can scroll clear of it. It folds to a pill with its minimise; in the calendar on a
 // short screen (under 820 px) it folds by itself whenever a tap changes the selection, so the grid stays free to tap.
 export const FloatingSummary = ({ children, count, selectionKey, foldOnChange = false }: FloatingSummaryProps) => {
   const { t } = useTranslation()
@@ -53,18 +53,21 @@ export const FloatingSummary = ({ children, count, selectionKey, foldOnChange = 
                 }}
               >
                 {t('booking.summary.collapsedPill', { courts: t('booking.summary.courts', { count }) })}
+                <ChevronUpIcon />
               </PillButton>
             ) : (
               <Expanded>
                 {children}
-                <HideButton
-                  aria-label={t('booking.summary.hide')}
-                  onClick={() => {
-                    toggle(true)
-                  }}
-                >
-                  <ChevronDownIcon />
-                </HideButton>
+                <Tooltip title={t('booking.summary.hide')} placement="top">
+                  <HideButton
+                    aria-label={t('booking.summary.hide')}
+                    onClick={() => {
+                      toggle(true)
+                    }}
+                  >
+                    <MinusIcon />
+                  </HideButton>
+                </Tooltip>
               </Expanded>
             )}
           </FloatContent>
