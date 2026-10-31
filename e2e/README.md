@@ -82,3 +82,5 @@ The sameShard groups are in `spec-map.json`. To keep balance current, run `--rec
 `e2e-parallel` writes `summary.txt`, `merged.json`, `shard-<i>.log`, `shard-<i>.json` and `shard-<i>-results/` (traces) to `~/.bts-test-stack/runs/<time>/`, or `--report-dir`. It exits 0 only if every test passed. It refuses to start when less than 1.5 GB of memory per shard is available, unless `--force` is passed. Stacks come down on failure and on Ctrl+C; after a hard kill, their time to live stops them.
 
 `--preview` is faster but not equal to dev: it builds with `VITE_TEST_GUIDE=true` like the live copy, and `customer-search.spec.ts:71` measures the page before it settles and fails there. Single-worker baselines and the default run use dev.
+
+A dev run that includes `reception-calendar.spec.ts` ends with one more stack, on a production build, for its first paint budget (under 1 s, NFR-2): that test skips on a dev server, by the owner's decision.

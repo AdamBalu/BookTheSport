@@ -6,7 +6,8 @@
 //                                 [--record-durations] [--force]
 //
 // Specs go to shards by the durations in e2e/spec-durations.json, longest first; specs that must not run at the same time
-// stay together ("sameShard" in e2e/spec-map.json). Stacks run Vite dev like the single-worker runs; --preview serves the production build. Each run
+// stay together ("sameShard" in e2e/spec-map.json). Stacks run Vite dev like the single-worker runs; --preview serves the production build.
+// A dev run with reception-calendar.spec.ts ends with its first paint budget on a production stack of its own: it skips on dev. Each run
 // leaves <report-dir>/summary.txt, merged.json, shard-<i>.log and shard-<i>.json. Exit code 0 only if every test passed.
 
 import { spawn, spawnSync } from 'node:child_process'
@@ -85,6 +86,9 @@ const stackCommand = (...args) =>
     cwd: ROOT,
     encoding: 'utf8',
   })
+
+const BUDGET_SPEC = 'reception-calendar.spec.ts'
+const BUDGET_TEST = 'first paint'
 
 const startStack = (n, preview) =>
   new Promise((done, fail) => {
@@ -271,6 +275,10 @@ const main = async () => {
     index: index + 1,
     n: firstN + index,
   }))
+  const budget =
+    !preview && specs.includes(BUDGET_SPEC)
+      ? { index: shards.length + 1, n: firstN + shards.length, specs: [BUDGET_SPEC, '-g', BUDGET_TEST] }
+      : null
   for (const shard of shards) {
     console.log(`shard ${String(shard.index)}: ${minutes(shard.ms)} recorded, ${shard.specs.join(' ')}`)
   }
@@ -284,7 +292,7 @@ const main = async () => {
 
   const started = Date.now()
   const stopStacks = () => {
-    for (const { n } of shards) {
+    for (const { n } of [...shards, ...(budget?.started ? [budget] : [])]) {
       const result = stackCommand('down', String(n))
       if (result.status !== 0) console.error(`Stack ${String(n)} did not stop: ${result.stderr}`)
     }
@@ -305,13 +313,18 @@ const main = async () => {
     console.log(`${String(shards.length)} stacks up in ${minutes(Date.now() - started)}`)
 
     const results = await Promise.all(shards.map((shard) => runShard(shard, reportDir)))
+    if (budget) {
+      budget.started = true
+      await startStack(budget.n, true)
+      results.push(await runShard(budget, reportDir))
+    }
     const merged = mergeResults(results)
     const totalMs = Date.now() - started
     const { ok, text } = summaryText(merged, totalMs)
     writeFileSync(join(reportDir, 'merged.json'), JSON.stringify({ ok, totalMs, shards: merged }, null, 2))
     writeFileSync(join(reportDir, 'summary.txt'), `${text}\n`)
     console.log(`\n${text}\nReport: ${reportDir}`)
-    if (args.includes('--record-durations')) recordDurations(merged)
+    if (args.includes('--record-durations')) recordDurations(merged.slice(0, shards.length))
     exitCode = ok ? 0 : 1
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
