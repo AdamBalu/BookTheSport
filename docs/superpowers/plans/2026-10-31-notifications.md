@@ -1,0 +1,96 @@
+# Notifications Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** The rows the booking cards already write start reaching people: within about a minute, once per event, in the customer's language, in their centre's look, and never saying something that is no longer true. A mail-server failure loses nothing and blocks no booking.
+
+**Architecture:** see the design. In short:
+- `src/notifications/` owns the core: the moved `outbox.ts`, the `NOTIFICATION_SOURCES` port, the `MAIL_SENDER` port with `SmtpMailSender`, claims, the layout. It imports no domain module.
+- `notifications-send` is a cron task (ADR-0057), run per centre under `TenantDb.run`: claim with `FOR UPDATE SKIP LOCKED`, SMTP outside any transaction, re-read and re-check at send time.
+- `src/booking/notifications/` supplies the seven kinds' content and truth rules, and the `booking-reminders` sweep. Keycloak keeps sending sign-up and reset, with a small e-mail theme of ours.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, nodemailer, `qrcode`, Keycloak 26, React 19, MUI 9, Mailpit, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-31-notifications-design.md`. It is binding and cited as §N.
+- Its §11 is the task list (files, interfaces, tests and evidence per task) and §11.1 the security test plan. This plan does not repeat them; it adds only the decisions below.
+- Spec IDs: NOT-1, NOT-3, NFR-7, RES-7, BKG-16, CHK-1, TEN-5 (own e-mails only). NOT-2 kinds belong to their owner cards, NOT-4 is out of scope.
+- Mockups: `screen-admin-booking-rules`, `screen-account-profile`, `screen-reception-customer-search`, plus the gap drawings G-N1–G-N5 (§10.3), not drawn yet.
+
+## Global Constraints
+
+- **Dependencies are on main.** §1's list holds: the outbox rows, `src/booking/me/ics.ts`, `src/site/look/palette.ts`, the merge step, the rules and profile routes. Nothing here waits for check-in.
+- **Fidelity and copy:**
+  - Effective fidelity: strict. Deviations D1–D3 (§10.2) are recorded by T7.
+  - All copy goes through `t()` on the web and `Record<Language, …>` in mail, cs + en, and is gender-neutral. No customer names in e-mails.
+  - Copy promises e-mail only where §10.1 lists it. No online payment, credit, membership or refund promises.
+  - No explainer cards or KPI tiles. Settings autosave per field.
+- **Data and privacy:**
+  - Never edit an applied migration. `docs/erd.md` changes in the same commit as the schema (T1; never its line 3).
+  - No address, subject, token or name in logs or `outcome`. `SMTP_PASSWORD` is never logged.
+- **Gates (owner, 2026-10-30):**
+  - Per task: `ts:check`, `lint:check`, `knip`, `depcruise` in the touched workspace, plus only the touched or added suites. Use `npm run test:e2e -- --testPathPatterns=<yours>`; pg-only specs use `npm run test:e2e:pg -- --testPathPatterns=<yours>`.
+  - The full `node scripts/verify.mjs` and the full `npm run test:e2e:pg` run **once, at card end** (QE), not per phase. This overrides §11's "at each phase end".
+  - Every task still needs the real-runtime evidence named in §11, as the named `test-*` users with TOTP, against the agent's own api and Vite on free ports, never 4173 or 8113–8115. If agent-browser hangs, use the Playwright fallback in `.wiki/dev-environment.md`.
+  - Reviews never block the next task.
+- **Parallel agents:**
+  - **At most 3 tasks at once.**
+  - Each agent works in its own worktree of origin/main, with `node_modules` junctioned. It removes the junctions before `git worktree remove`.
+  - Commit from a private `GIT_INDEX_FILE`, then advance main with `git update-ref refs/heads/main NEW OLD` after checking `HEAD^ == OLD`, then push. A commit made with `commit-tree` skips the hooks, so run ts:check and lint first. Never use `--no-verify`, not even on temporary commits.
+  - Never touch `git stash`. Never delete rows from the shared dev database; restore with `npm run seed`, which is idempotent.
+  - Stop every api and Vite process before reporting.
+
+## Owner questions (§14)
+
+None. The owner is told of §14.1 call 5 (a watch gets at most one e-mail per 15 minutes); the plan proceeds with it, and overruling it removes one condition.
+
+## Plan decisions (beyond the design)
+
+- **P1 — `student_status_expiry` has a source from the start.** §1 leaves this kind to its owner card, but the student-status backend (running now) writes these rows, and a row with no source ends `failed` / `no_source`. If that writer is on main when T3 starts, T3 registers a small source for it: subject "Studentský status končí {{date}}" / "Your student status ends on {{date}}", one line "Prodloužíte ho na recepci." / "You can renew it at reception.", one extra G-N5 frame, and a truth rule that the membership is still live and its date unchanged. If it lands after T3, that task registers the source. §10.1's "stays out" for student-status copy on the web stands until the source is on main; credit and membership stay out regardless.
+- **P2 — The outbox move rebases others.** T1 moves `src/booking/outbox/outbox.ts` to `src/notifications/outbox.ts` on its final rebased tree (grep every importer there). Tasks of other cards that land after it fix their import when they rebase.
+- **P3 — Several cards change the schema at once.** Benefit cards and this card may run T1 together. Each generates its migration on a tree rebased onto the latest main, and reruns the drift check after its last rebase. ERD Choice numbers continue from the last one in `docs/erd.md` at landing.
+- **P4 — Gap drawings are patched directly.** §10.3's `/generate-mockups` is replaced by a dispatched agent patching `docs/html/files/mockups.html` with a script, because the fragments in the scratchpad have diverged from the repo. G-N3–G-N5 before T3; G-N1 and G-N2 before T7.
+- **P5 — The worker on the shared dev database.**
+  - `SMTP_*` in every worktree points at Mailpit (1025). Nothing ever points at a real server.
+  - A run settles every centre's queued rows, including those of other agents' runs. That is expected. Assertions search Mailpit by recipient and subject, never by total count, and nobody clears Mailpit.
+  - T5's "exactly the §9 table" runs on a throwaway database, dropped afterwards.
+- **P6 — T6 can start first.** §11 calls it independent. It may run beside T1, ahead of phase D.
+- **P7 — Keycloak's theme evidence uses a throwaway container.** The shared Keycloak bind-mounts the theme from the main checkout, which lags while agents push. T6 runs its own container from the worktree on a free port, with SMTP at Mailpit, and never recreates the shared one. The orchestrator applies `emailTheme` to the shared realm after resyncing the main checkout.
+- **P8 — The live copy.** Agents never start `notifications:loop` against the owner's live copy. The orchestrator does that after T5, and migrates the live database first.
+
+## Phases
+
+- **A:** T1, with T6 alongside it (P6).
+- **B:** T2 ∥ T4. Both need T1.
+- **Drawings:** G-N3–G-N5 (P4).
+- **C:** T3. It needs T2 and the drawings.
+- **D:** T5. It needs T3 and T4.
+- **Drawings:** G-N1, G-N2 (P4).
+- **E:** T7. It needs T4 and the drawings.
+- **F:** QE, then `/wiki-sync`.
+
+Dependency summary: T1 → {T2, T4}; T2 + G-N3–G-N5 → T3; T3 + T4 → T5; T4 + G-N1, G-N2 → T7; all → QE.
+
+## Review Focus
+
+§12 lists the cases reviewers check against the design. These are the failure modes the design implies but no task's tests exercise; each test below is added to the owning task.
+
+1. **The customer corrects their e-mail after the row was written, or removes it.** The mail goes to the address on the profile at send time, or nowhere.
+   - T2 test: a pending row, then the profile's e-mail changed → sent to the new address; removed → `skipped` / `no_address`.
+2. **One broken row.** A source that throws on one row must not hold back the rest of the queue or another centre.
+   - T2 test: a stub source throwing for one row: that row follows the retry path, the later rows of the same centre are sent, and the next centre runs.
+3. **Czech in the headers.** A centre name and subject with diacritics must arrive readable, in one header line each.
+   - T3 test: centre "Šťastná hala – Žižkov" and a subject with "ř": `From` and `Subject` decode to exactly those strings in the rendered message; the same in the Mailpit evidence.
+4. **Images turned off.** Many mail clients block inline images, and the QR is one.
+   - T3 test: the text part and the HTML's visible text name the day, time and court of every court, the QR images have a useful `alt`, and the mail links to the booking.
+5. **The centre changes the reminder lead between sweeps.** A customer must not get a second reminder for the same start.
+   - T4 test: a row written at lead 24, then the lead set to 48 and the sweep rerun → no second row for that booking and start; a lead lowered to 12 after a reminder went out → none either.
+
+## Implementation notes (running)
+
+### Design decisions
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions

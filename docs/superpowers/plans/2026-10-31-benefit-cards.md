@@ -1,0 +1,94 @@
+# Benefit Cards Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** A centre says which schemes it accepts and how much play one card covers per sport; a customer picks the scheme at checkout and sees what is covered and what is left; reception verifies the cards in the check-in action; the centre gets a monthly report per provider and activity.
+
+**Architecture:** see the design. In short:
+- A new module `src/benefit-cards/` owns providers, coverage, uses and the report. Booking calls it and keeps every booking write.
+- Coverage is a settlement recorded at check-in, never a line or a discount, so fees stay on the full price at the customer's group rate (BKG-13). Money reaches readers only through `SETTLEMENT`.
+- All figures come from the pure `coverage/card-coverage.ts`: one card count per order, allocated once in court display order, then each court owns its share. The use snapshots `minutesPerCard`.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, Keycloak 26, React 19, MUI 9 (cssVariables), TanStack Query, Orval, Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-31-benefit-cards-design.md`. It is binding and cited as §N.
+- Its §11 is the task list (files, interfaces, tests and evidence per task) and §11.1 the security test plan. This plan does not repeat them; it adds only the decisions below.
+- Spec IDs: BEN-1–BEN-5, BKG-3, BKG-5, BKG-7, BKG-9, BKG-13, CAL-7, CHK-0, XC-3, XC-8, XC-26. BEN-6 is P9, out of scope.
+- Mockups: `screen-admin-benefit-cards`, `screen-booking-checkout`, `screen-reception-check-in`, `screen-reception-payment`, plus the gap drawings G-B1–G-B13 (§10.2).
+
+## Global Constraints
+
+- **Dependencies:** customer booking, customers and the reception calendar are on main, and so are check-in T1–T4. Check-in T5, T6, T8 and T9 are not, and P1 says what waits for them.
+- **Fidelity and copy:**
+  - Effective fidelity: strict. Each deviation D1–D7 (§10.1) is recorded by the web task that ships it.
+  - All copy goes through `t()`, cs + en, and is gender-neutral.
+  - Copy promises only what v1 does: no online payment, no taking a payment at the desk, no credit, no partner app claim. "K doplacení", not "Doplaceno" (D3).
+  - Open-ended lists use dropdowns; chips only for short fixed sets. No explainer cards and no KPI or stat tiles. Settings autosave per field.
+- **Data and audit:**
+  - Never edit an applied migration. `docs/erd.md` changes in the same commit as the schema (T1; never its line 3).
+  - XC-8: no route accepts a covered or remainder figure other than `expectedRemainderMinor`, which only ever refuses.
+  - No customer data in the report or its CSV. No card count tied to a person in logs.
+- **Gates (owner, 2026-10-30):**
+  - Per task: `ts:check`, `lint:check`, `knip`, `depcruise` in the touched workspace, plus only the touched or added suites. Use `npm run test:e2e -- --testPathPatterns=<yours>`; pg-only specs use `npm run test:e2e:pg -- --testPathPatterns=<yours>`.
+  - The full `node scripts/verify.mjs` and the full `npm run test:e2e:pg` run **once, at card end** (QE), not per phase. This overrides §11's "at each phase end".
+  - Every task still needs the real-runtime evidence named in §11, as the named `test-*` users with TOTP, against the agent's own api and Vite on free ports, never 4173 or 8113–8115. If agent-browser hangs, use the Playwright fallback in `.wiki/dev-environment.md`.
+  - Reviews never block the next task.
+- **Parallel agents:**
+  - **At most 3 tasks at once.**
+  - Each agent works in its own worktree of origin/main, with `node_modules` junctioned. It removes the junctions before `git worktree remove`.
+  - Commit from a private `GIT_INDEX_FILE`, then advance main with `git update-ref refs/heads/main NEW OLD` after checking `HEAD^ == OLD`, then push. A commit made with `commit-tree` skips the hooks, so run ts:check and lint first. Never use `--no-verify`, not even on temporary commits.
+  - Never touch `git stash`. Never delete rows from the shared dev database; restore with `npm run seed`, which is idempotent.
+  - Stop every api and Vite process before reporting.
+
+## Owner questions (§14)
+
+None. The owner has been told of §14.1 call 5 (surcharges count as covered play) and call 10 (no-shows stay staff-marked); the plan proceeds with both.
+
+## Plan decisions (beyond the design)
+
+- **P1 — What waits for check-in.**
+  - T4 needs check-in T2, T5 and T6 (as §11 says).
+  - T9 needs check-in T8, because it edits `web/src/components/check-in/*`, which T8 creates.
+  - **T7's rules-card change needs check-in T9's `features/booking-rules/CheckInCard.tsx`**, which §11's "after" line does not state. T7 starts after check-in T9, or ships the admin screen first and adds the disabled "Vypnuto" in its own follow-up commit once that file exists. T7's report says which.
+- **P2 — Several cards change the schema at once.** Notifications may run its T1 together with this card's. Each generates its migration on a tree rebased onto the latest main, and reruns the drift check after its last rebase.
+- **P3 — ERD Choices renumber at landing.** §3.3's 70–75 continue from the last number in `docs/erd.md` at T1's landing; student status and notifications may take some first. Later references in the design and in code comments use the landed numbers.
+- **P4 — The drawings.** G-B1–G-B13 are being drawn by a dispatched agent, which patches `docs/html/files/mockups.html` directly rather than running §10.2's `/generate-mockups`. T7–T9 start after that commit is on main.
+- **P5 — T4's and T5's evidence comes before the seed.** T6 follows T4 and T5, but §11 has T4 use `<c3>` and T5 cite "after T6". So T4 creates its own Padel booking with two declared cards through the api, for `test-customer` as the booker, and shows the same results on it. T5 lands with its e2e and an empty-month curl. T6 carries the §11 T5 numbers (49 visits, 37, 12, 2 no-shows, 5, 54 CSV rows) in its evidence.
+- **P6 — Night runs.** The seed's "today" scenarios need a run between 8:00 and 20:00, as check-in's do. Outside those hours use a throwaway database with a shifted process clock, dropped afterwards. Never write future-dated rows into the shared database.
+
+## Phases
+
+- **A:** T1.
+- **B:** T2 ∥ T3 ∥ T5. All need T1.
+- **C:** T4. It needs T3 and check-in T2, T5 and T6.
+- **D:** T6. It needs T4 and T5.
+- **Drawings:** G-B1–G-B13 (P4).
+- **E:** T7 ∥ T8 ∥ T9. T7 needs T2, T5 and check-in T9 (P1); T8 needs T3; T9 needs T4 and check-in T8.
+- **F:** QE, then `/wiki-sync`.
+
+Dependency summary: T1 → {T2, T3, T5}; T3 + check-in T5, T6 → T4; T4 + T5 → T6; T2 + T5 + check-in T9 → T7; T3 → T8; T4 + check-in T8 → T9; all → QE.
+
+## Review Focus
+
+§12 and §13 list what reviewers check against the design. These are the failure modes the design implies but no task's tests exercise; each test below is added to the owning task.
+
+1. **The provider is turned off, or its coverage cleared, while a use is pending.** The booking was declared under the old terms and must still be resolvable at the desk.
+   - T4 test: a pending use, then the provider disabled and its coverage row cleared: the lookup still offers the use's options from the snapshot, and check-in with `cardsUsed` succeeds. A new card added at the desk under that provider is refused.
+2. **One court of a two-court order is cancelled.** Nothing re-allocates, and the cancelled court leaves every count.
+   - T3 test: cancel one court: the other keeps its share and expected remainder. T4 test: the cancelled court's use is in neither the unresolved list nor the visits.
+3. **Customers are merged while a use is pending.** The use must follow the booking to the survivor.
+   - T4 test: merge with a pending use on the duplicate's booking: the survivor's my bookings show the use, and check-in confirms it. No use row is left pointing at the merged profile.
+4. **The completion sweep after an undo.** An undone benefit booking is pending again and must not be completed behind reception's back.
+   - T4 test: check in, undo, run the sweep past the booking's end: the booking stays `confirmed_unpaid`, with a pending use, on the unresolved list.
+5. **Quick taps on the stepper.** The figures shown and sent must belong to the last count, not an older answer.
+   - T8 RTL test, with held-back price answers: tap 2 → 1 → 2 and release the answers out of order: the shown remainder and `expectedRemainderMinor` are for 2 cards, and the confirm button is disabled while the answer is pending. A prepay customer's button stays disabled until the matching answer says the remainder is 0.
+
+## Implementation notes (running)
+
+### Design decisions
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions
