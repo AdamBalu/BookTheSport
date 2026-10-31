@@ -34,7 +34,7 @@ const H = (hour: number): number => hour * 60
 
 /** Booked long before the reminder's moment, at any lead up to 48 h from today: design §9's "3 days ago". */
 const STORY_BOOKED_DAYS_AGO = 3
-/** Padel has no seeded price list and no other seeded booking, so its courts are free at this hour on any day. */
+/** The price of Padel's seeded list, for a seed run without it (the e2e specs). Nothing else books Padel tomorrow at 18:00. */
 const PADEL_HOURLY_MINOR = 30_000
 /** The largest lead a centre can set (0–168): beyond it no sweep reads a booking yet. */
 const MAX_LEAD_MS = 168 * HOUR_MS

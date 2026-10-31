@@ -102,3 +102,21 @@ export const NOTIFICATION_IDS = {
   walkIn: 'bec20000-0000-4000-8000-000000000003',
   sever: 'bec20000-0000-4000-8000-000000000004',
 } as const
+
+/**
+ * Fixed ids of the benefit-card scenarios (benefit-cards design §9, written by `benefit-cards.seed.ts`): the desk
+ * profiles, the Studentská potvrzení provider and C1–C6 (C4 is one order of two courts). Last month's visits and
+ * no-shows are `bec30000-…` by position.
+ */
+export const BENEFIT_IDS = {
+  radekBenes: 'c2000000-0000-4000-8000-000000000701',
+  alenaDuskova: 'c2000000-0000-4000-8000-000000000702',
+  studentProvider: 'be000000-0000-4000-8000-000000000001',
+  c1: 'bec30000-0000-4000-8000-000000000001',
+  c2: 'bec30000-0000-4000-8000-000000000002',
+  c3: 'bec30000-0000-4000-8000-000000000003',
+  c4Kurt1: 'bec30000-0000-4000-8000-000000000004',
+  c4Kurt2: 'bec30000-0000-4000-8000-000000000005',
+  c5: 'bec30000-0000-4000-8000-000000000006',
+  c6: 'bec30000-0000-4000-8000-000000000007',
+} as const

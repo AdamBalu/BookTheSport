@@ -5,6 +5,7 @@ import { MapTilesModule } from '../../src/apis/map-tiles/map-tiles.module'
 import { MapTilesService } from '../../src/apis/map-tiles/map-tiles.service'
 import { describeError } from '../../src/common/exceptions/error-description'
 import { createPrismaClient, ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { seedBenefitCards } from './benefit-cards.seed'
 import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
@@ -12,7 +13,7 @@ import { seedCheckIn } from './check-in.seed'
 import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
 import { seedNotifications } from './notifications.seed'
-import { seedPricing } from './pricing.seed'
+import { seedCoveredSportsPricing, seedPricing } from './pricing.seed'
 import { seedReception } from './reception.seed'
 import { seedSite } from './site.seed'
 import { seedStudentStatus } from './student-status.seed'
@@ -64,11 +65,13 @@ async function seed(): Promise<void> {
     await seedSite(client, maps?.get(MapTilesService) ?? null)
     await seedCatalogue(client)
     await seedPricing(client)
+    await seedCoveredSportsPricing(client)
     await seedBookings(client)
     await seedCustomers(client)
     await seedReception(client)
     await seedCheckIn(client)
     await seedStudentStatus(client)
+    await seedBenefitCards(client)
     await seedNotifications(client)
     const counts = {
       centre: await client.centre.count(),
@@ -145,6 +148,15 @@ async function seed(): Promise<void> {
       booking_watch: await countPerCentre(client, (tx, centreId) => tx.bookingWatch.count({ where: { centreId } })),
       checkin_attendance: await countPerCentre(client, (tx, centreId) => tx.attendance.count({ where: { centreId } })),
       checkin_kiosk: await countPerCentre(client, (tx, centreId) => tx.checkInKiosk.count({ where: { centreId } })),
+      benefit_provider: await countPerCentre(client, (tx, centreId) =>
+        tx.benefitProvider.count({ where: { centreId } }),
+      ),
+      benefit_coverage: await countPerCentre(client, (tx, centreId) =>
+        tx.benefitCoverage.count({ where: { centreId } }),
+      ),
+      benefit_card_use: await countPerCentre(client, (tx, centreId) =>
+        tx.benefitCardUse.count({ where: { centreId } }),
+      ),
       notification_outbox: await countPerCentre(client, (tx, centreId) =>
         tx.notificationOutbox.count({ where: { centreId } }),
       ),

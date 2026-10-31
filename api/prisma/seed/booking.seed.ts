@@ -1070,7 +1070,7 @@ export async function loadActors(
 /**
  * Writes a seed's bookings by fixed id (`owned`; `orderIdOf` names each booking's order): every owned booking first
  * leaves the overlap constraint, so rows that moved with the clock never collide; an active booking the seed did not
- * write that overlaps one is cancelled (`cancelOverlapping`); the owned attendance, events, participants, lines and due parts are
+ * write that overlaps one is cancelled (`cancelOverlapping`); the owned attendance, card uses, events, participants, lines and due parts are
  * replaced, so a move, a check-in, a cancellation or a no-show is undone (revision 0 only); owned bookings this run does not write
  * (another weekday, other hours) are removed with their orders.
  */
@@ -1092,6 +1092,8 @@ export async function writeBookings(
   const ownedOrderIds = owned.map(orderIdOf)
   // Live and undone alike: a soft-deleted row still holds its booking, and a live one would refuse the next check-in.
   await tx.attendance.deleteMany({ where: { bookingId: { in: [...owned] } } })
+  // A card added at the desk, or a seed's earlier use: a booking is written back without one, its seed adds its own.
+  await tx.benefitCardUse.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.bookingEvent.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.bookingParticipant.deleteMany({ where: { bookingId: { in: [...owned] } } })
   await tx.orderLine.deleteMany({

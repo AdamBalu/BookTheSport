@@ -33,6 +33,8 @@ export const PRICING_IDS = {
     tenisLeto: id(2, 3),
     tenisHriste: id(2, 4),
     nohejbal: id(2, 5),
+    padel: id(2, 6),
+    badminton: id(2, 7),
     severTennis: id(2, 101),
   },
 } as const
@@ -283,6 +285,28 @@ const SEVER: PricingSeed = {
   ],
 }
 
+/**
+ * What benefit cards need to book for real (benefit-cards plan, T6): at the prices the seeded Padel and Badminton
+ * bookings already carry without a list (300 and 320 Kč per hour), so no seeded figure moves. Not in `JIH`: the e2e
+ * specs that run `seedPricing` write their own lists on these two sports, and read them as unpriced.
+ */
+const COVERED_LISTS: readonly PriceListSeed[] = [
+  list(
+    { id: PRICING_IDS.priceLists.padel, activityId: ACT.padel, name: 'Padel', validFrom: '2026-09-01', validTo: null },
+    [[EVERY_DAY, [7, 22], 300]],
+  ),
+  list(
+    {
+      id: PRICING_IDS.priceLists.badminton,
+      activityId: ACT.badminton,
+      name: 'Badminton',
+      validFrom: '2026-09-01',
+      validTo: null,
+    },
+    [[EVERY_DAY, [7, 22], 320]],
+  ),
+]
+
 /** The centre's default group, created through `defaultGroupRow` when it is missing (a centre seeded after the backfill). */
 async function seedDefaultGroup(tx: Tx, centreId: string, language: Language): Promise<string> {
   const found = await tx.customerGroup.findFirst({
@@ -427,11 +451,11 @@ async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: stri
  * Idempotent demo pricing (design §8), after the catalogue seed: every seeded centre's default group (through
  * `defaultGroupRow`, as a new centre gets it), jih's four groups with the test customer's and Eva Svobodová's
  * memberships and its Squash, Tenis and Nohejbal lists, sever's Tennis list. Seeded lists are written `published`
- * directly; Badminton, Padel and Beach volejbal stay without a list. Runs as the schema owner with `app.centre_id` set
+ * directly; Badminton and Padel get theirs from `seedCoveredSportsPricing`, Beach volejbal stays without one. Runs as the schema owner with `app.centre_id` set
  * per centre, because FORCE row level security applies to the owner too (ADR-0010).
  *
  * A re-seed fails with 23P01 when someone published a list overlapping a seeded Squash, Tenis or Nohejbal list (same
- * filter); QE therefore uses Badminton, which the seed leaves unpriced. A live membership overlapping a seeded one is
+ * filter); QE therefore uses a sport without a seeded list. A live membership overlapping a seeded one is
  * revoked instead, so the seeded row can be restored.
  */
 export async function seedPricing(client: ExtendedPrismaClient): Promise<void> {
@@ -449,4 +473,32 @@ export async function seedPricing(client: ExtendedPrismaClient): Promise<void> {
       if (seed) await seedCentrePricing(tx, seed, defaultGroupId)
     })
   }
+}
+
+/**
+ * jih's Padel and Badminton lists, for `npm run seed` only, after `seedPricing`. Another published list of either sport
+ * (QE's, a hand-made one) is archived first, never deleted: it would refuse the seeded list with 23P01.
+ */
+export async function seedCoveredSportsPricing(client: ExtendedPrismaClient): Promise<void> {
+  const centreId = CENTRE_IDS.jih
+  const { defaultLanguage } = await client.centre.findUniqueOrThrow({
+    where: { id: centreId },
+    select: { defaultLanguage: true },
+  })
+  await client.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
+    const defaultGroupId = await seedDefaultGroup(tx, centreId, defaultLanguage)
+    for (const priceList of COVERED_LISTS) {
+      await tx.priceList.updateMany({
+        where: {
+          centreId,
+          activityId: priceList.activityId,
+          status: PriceListStatus.published,
+          id: { not: priceList.id },
+        },
+        data: { status: PriceListStatus.archived },
+      })
+      await seedPriceList(tx, centreId, defaultGroupId, priceList)
+    }
+  })
 }
