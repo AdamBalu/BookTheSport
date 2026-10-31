@@ -294,7 +294,7 @@ export const CONFIG_FILES: readonly FormatFile[] = [
       sortOrderColumn(),
       optional(
         'join_rule',
-        oneOf('automatic', 'manual', 'desk_verified'),
+        oneOf('automatic', 'manual', 'desk_verified', 'membership'),
         'Jak se člověk stane členem.',
         'How someone becomes a member.',
       ),

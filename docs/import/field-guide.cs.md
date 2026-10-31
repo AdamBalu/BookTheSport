@@ -163,7 +163,7 @@ Sloupec | Typ | Povinný | Popis
 `id` | text do 200 znaků | ano | Vaše vlastní ID řádku.
 `name` | text do 100 znaků | ano | Název.
 `sort_order` | celé číslo 0 až 2147483647 | ne | Pořadí v seznamech.
-`join_rule` | jedna z hodnot `automatic`, `manual`, `desk_verified` | ne | Jak se člověk stane členem.
+`join_rule` | jedna z hodnot `automatic`, `manual`, `desk_verified`, `membership` | ne | Jak se člověk stane členem.
 `validity_kind` | jedna z hodnot `permanent`, `until_date`, `yearly`, `months`, `document` | ne | Jak dlouho členství platí.
 `valid_until_date` | datum `YYYY-MM-DD` | ne | Platí do tohoto dne, u druhu until_date.
 `valid_until_month_day` | celé číslo 101 až 1231 | ne | Každoroční konec jako číslo, u druhu yearly.

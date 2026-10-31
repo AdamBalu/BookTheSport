@@ -163,7 +163,7 @@ Column | Type | Required | Description
 `id` | text up to 200 characters | yes | The row's id in your system.
 `name` | text up to 100 characters | yes | Name.
 `sort_order` | whole number 0 to 2147483647 | no | Position in lists.
-`join_rule` | one of `automatic`, `manual`, `desk_verified` | no | How someone becomes a member.
+`join_rule` | one of `automatic`, `manual`, `desk_verified`, `membership` | no | How someone becomes a member.
 `validity_kind` | one of `permanent`, `until_date`, `yearly`, `months`, `document` | no | How long membership lasts.
 `valid_until_date` | date `YYYY-MM-DD` | no | Valid until this day, for until_date.
 `valid_until_month_day` | whole number 101 to 1231 | no | Yearly end as a number, for yearly.
